@@ -5291,6 +5291,17 @@ def sl_band_env(c, dt, flo, fhi, eps):
     return u, np.abs(np.fft.ifft(U))[:n1]
 
 
+def sl_windows(d, o1, dt, n1, vlo, vhi, edge=1e-9):
+    '''sect. 3 item 3: the samples of the causal and of the acausal window,
+    mirrors about c = m/2, in whole numbers: twice a sample's distance from
+    the centre is 2 l - m.'''
+    m      = int(np.rint(-2.0 * o1 / dt))
+    lo, hi = 2.0 * (d / (vhi * dt) - edge), 2.0 * (d / (vlo * dt) + edge)
+    wp     = [l for l in range(n1) if lo <= 2 * l - m <= hi]
+    wn     = [l for l in range(n1) if lo <= m - 2 * l <= hi]
+    return np.array(wp, dtype=int), np.array(wn, dtype=int)
+
+
 def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=10,
                 dmin=0.0, dmax=np.inf):
     '''sect. 3 items 1 to 4, one pair at a time, straight from the spec.'''
@@ -5303,10 +5314,9 @@ def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=
             if d <= 0 or d < dmin or d > dmax:
                 continue
             u, e = sl_band_env(vol[m, r].astype('=f8'), dt, flo, fhi, eps)
-            wp = (lag >= d / vhi) & (lag <= d / vlo)
-            wn = (-lag >= d / vhi) & (-lag <= d / vlo)
-            idx = np.nonzero(wp | wn)[0]
-            if idx.size == 0:
+            wp, wn = sl_windows(d, o1, dt, n1, vlo, vhi)
+            idx = np.union1d(wp, wn)
+            if idx.size == 0 or len(wp) != len(wn):
                 continue
             ep, en = float((e[wp] ** 2).sum()), float((e[wn] ** 2).sum())
             a   = (ep - en) / (ep + en) if ep + en > 0 else 0.0
@@ -5441,6 +5451,67 @@ def test_pairasym(build, work):
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
     check('pairasym S3 refuses a volume whose masters are not every station',
           p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
+
+    ## S9, the two windows are mirrors: stations 400 m apart, a lag step
+    ## of 0.05 s, so every edge d/vlo and d/vhi is on a sample, and traces
+    ## that are exactly even about zero lag, on a sample and half-way
+    ## between two
+    xy9 = np.array([[0.0, 0.0], [400.0, 0.0], [800.0, 0.0], [1200.0, 0.0]])
+    rp9 = sl_recs(work, 's9', xy9)
+    rng = np.random.default_rng(9)
+    for tag, o9, n9 in (('on a sample', -10.0, 401), ('half-way between two samples', -10.025, 402)):
+        vol9 = np.zeros((4, 4, n9))
+        for m in range(4):
+            for r in range(m + 1, 4):
+                w = rng.standard_normal(n9)
+                vol9[m, r] = (w + w[::-1]).astype('=f4')
+                vol9[r, m] = vol9[m, r][::-1]
+        vp9 = sl_volume(work, f's9_{n9}', vol9, o9, 0.05)
+        p   = run(build, 'pairasym', f'recs={rp9}', *band, vp9, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S9 an even trace has E+ equal to E- and no asymmetry, zero lag {tag}',
+              g is not None and g.shape[0] == 6 and np.array_equal(g[:, 7], g[:, 8])
+              and bool(np.all(np.abs(g[:, 3]) < 1e-12)), f'{p.stderr} {g}')
+        ref9 = sl_asym_ref(vol9, xy9, o9, 0.05, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag {tag}',
+              g is not None and g.shape == ref9.shape and np.allclose(g, ref9, rtol=1e-5, atol=1e-6),
+              f'{np.abs(g - ref9).max(axis=0) if g is not None and g.shape == ref9.shape else g}')
+    ## the windows hold the edge samples on both sides: 0.2 to 0.8 s at
+    ## 400 m is the 13 samples 4 to 16 from zero lag
+    wp, wn = sl_windows(400.0, -10.0, 0.05, 401, 500.0, 2000.0)
+    check('pairasym S9 the reference windows at 400 m are samples 4 to 16 from zero lag on both sides',
+          np.array_equal(wp, 200 + np.arange(4, 17)) and np.array_equal(wn, 200 - np.arange(16, 3, -1)),
+          f'{wp} {wn}')
+
+    ## S10, a lag axis cut shorter on one side: symmetric arrivals at
+    ## +-d/800 on pairs of 600, 1900 and 2500 m. with the lags below
+    ## -1.5 s or above 1.5 s cut away, the windows of the two long pairs
+    ## no longer hold the same lags and the pairs are dropped and
+    ## counted; cut alike on both sides, every pair is measured
+    xy10 = np.array([[0.0, 0.0], [600.0, 0.0], [2500.0, 0.0]])
+    rp10 = sl_recs(work, 's10', xy10)
+    v10  = sl_line_volume(o1, dt, n1, xy10, 800.0, '+-', noise=1e-3)
+    said = '2 pair(s) whose two windows do not hold the same lags of the volume dropped'
+    for tag, a, b in (('below -1.5 s', 1850, n1), ('above 1.5 s', 0, 2151)):
+        vpc = sl_volume(work, f's10_{a}', v10[:, :, a:b], o1 + a * dt, dt)
+        p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S10 lags {tag} cut away: the pair at 600 m alone is measured, with no asymmetry',
+              g is not None and g.shape[0] == 1 and g[0, 2] == 600.0 and abs(g[0, 3]) < 1e-3,
+              f'{p.stderr} {g}')
+        check(f'pairasym S10 lags {tag} cut away: stderr counts the two pairs dropped',
+              said in p.stderr, p.stderr)
+        ref = sl_asym_ref(v10[:, :, a:b].astype('=f4'), xy10, o1 + a * dt, dt, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S10 lags {tag} cut away: the table equals the numpy evaluation of sect. 3',
+              g is not None and g.shape == ref.shape and np.allclose(g, ref, rtol=1e-5, atol=1e-6),
+              f'{g} against {ref}')
+    vpc = sl_volume(work, 's10_alike', v10[:, :, 1850:2151], -1.5, dt)
+    p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+    g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+    ref = sl_asym_ref(v10[:, :, 1850:2151].astype('=f4'), xy10, -1.5, dt, 1.0, 4.0, 500.0, 2000.0)
+    check('pairasym S10 cut alike on both sides, every pair is measured and none is counted as dropped',
+          g is not None and g.shape == (3, 9) and ref.shape == (3, 9) and 'dropped' not in p.stderr
+          and np.allclose(g, ref, rtol=1e-5, atol=1e-6), f'{p.stderr} {g}')
 
 
 def sl_stations(seed, n, span):
@@ -5596,6 +5667,93 @@ def test_backproject(build, work):
     p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'dx=250', vp, out=out)
     check('backproject refuses a missing vels=', p.returncode != 0 and 'vels= must be given'
           in p.stderr, p.stderr)
+
+    ## S11, two stations at one point: their lag is zero at every node,
+    ## the pair is dropped and counted, and the maps are those of the
+    ## other pairs; with every station at one point there is no pair
+    xyd  = np.vstack([xy, xy[:1]])
+    rpd  = sl_recs(work, 'bpd', xyd)
+    vold = np.zeros((n + 1, n + 1, n1))
+    vold[:n, :n] = vol
+    for m in range(n):
+        tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[0, 0], sy - xy[0, 1])) / v0
+        w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+        vold[m, n] = w
+        vold[n, m] = w[::-1]
+    vpd  = sl_volume(work, 's11', vold, o1, dt)
+    oa, ob = work / 'sl_s11_a.rsf', work / 'sl_s11_b.rsf'
+    args = [f'recs={rpd}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500']
+    pa = run(build, 'backproject', *args, vpd, out=oa)
+    pb = run(build, 'backproject', *args, 'dmin=1', vpd, out=ob)
+    check('backproject S11 a pair of stations at one point is dropped and counted on stderr',
+          pa.returncode == 0 and '1 pair(s) of stations at one point dropped' in pa.stderr, pa.stderr)
+    check('backproject S11 the maps are those without the pair, dmin=1, to the bit',
+          pa.returncode == 0 and pb.returncode == 0
+          and np.array_equal(read_output(oa), read_output(ob)), pa.stderr + pb.stderr)
+    rp1 = sl_recs(work, 'bp1', np.tile(xy[:1], (n, 1)))
+    p = run(build, 'backproject', f'recs={rp1}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=250',
+            'margin=500', vp, out=oa)
+    check('backproject S11 with every station at one point there is no pair, said in a line',
+          p.returncode != 0 and '28 pair(s) of stations at one point dropped' in p.stderr
+          and 'backproject: no pair to stack' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+
+
+def test_srcloc_scale(build, work):
+    ## S8, no result carries the unit of the volume. every sample is a
+    ## multiple of 2^-20 and none is zero, so a power of two scales the
+    ## float32 volume exactly, and every quotient the three tools take
+    ## must come out the same to the bit
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = sl_stations(31, 6, 4000.0)
+    rp   = sl_recs(work, 's8', xy)
+    gx, gy = sl_grid(xy, 250.0, 500.0)
+    sx, sy = gx[6], gy[9]
+    n    = len(xy)
+    rng  = np.random.default_rng(8)
+    vol  = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / 1000.0
+            q   = np.rint((sl_wavelet(n1, o1, dt, tau) + 1e-2 * rng.standard_normal(n1)) * 2.0 ** 20)
+            q[q == 0] = 1.0
+            vol[m, r] = q / 2.0 ** 20
+            vol[r, m] = vol[m, r][::-1]
+    tab, cost, maps = {}, {}, {}
+    for k in (0, -100, 100, -30, 30):
+        vp = sl_volume(work, f's8_{k}', vol * 2.0 ** k, o1, dt)
+        tp = work / f'sl_s8_{k}_tab.rsf'
+        p  = run(build, 'pairasym', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vhi=5000', vp, out=tp)
+        check(f'pairasym S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            return
+        tab[k] = read_output(tp).reshape(-1, 9)
+        if abs(k) == 30:
+            continue
+        cp, mp = work / f'sl_s8_{k}_cost.rsf', work / f'sl_s8_{k}_maps.rsf'
+        p = run(build, 'srclocate', f'recs={rp}', 'dx=250', 'margin=500', 'vmin=600', 'vmax=1400',
+                'nv=9', tp, cp)
+        check(f'srclocate S8 runs on the table of the volume times 2^{k}', p.returncode == 0, p.stderr)
+        cost[k] = read_output(cp) if p.returncode == 0 else None
+        p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000',
+                'dx=250', 'margin=500', vp, out=mp)
+        check(f'backproject S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        maps[k] = read_output(mp) if p.returncode == 0 else None
+    for k in (-100, 100):
+        check(f'pairasym S8 the asymmetry, peak lag, apparent velocity and ratio at 2^{k} are the unit volume\'s to the bit',
+              np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{np.abs(tab[k][:, :7] - tab[0][:, :7]).max(axis=0)}')
+        check(f'srclocate S8 the cost map at 2^{k} is the unit volume\'s to the bit',
+              cost[k] is not None and cost[0] is not None and np.array_equal(cost[k], cost[0]), '')
+        check(f'backproject S8 the maps at 2^{k} are the unit volume\'s to the bit',
+              maps[k] is not None and maps[0] is not None and np.array_equal(maps[k], maps[0]), '')
+    for k in (-30, 30):
+        ref = (tab[0][:, 7:].astype('=f8') * 4.0 ** k).astype('=f4')
+        check(f'pairasym S8 the energies at 2^{k} are the unit volume\'s times 4^{k} to the bit, the rest unchanged',
+              np.array_equal(tab[k][:, 7:], ref) and np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{tab[k][:, 7:]} against {ref}')
+    one = np.abs(tab[0][:, 3]) >= 0.5
+    check('pairasym S8 the planted source leaves one-sided pairs to scale',
+          int(one.sum()) >= 8 and bool(np.all(tab[-100][one, 3] == tab[0][one, 3])), f'{tab[0][:, 3]}')
 
 
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
@@ -9190,6 +9348,7 @@ def main():
         test_pairasym(build, work)
         test_srclocate(build, work)
         test_backproject(build, work)
+        test_srcloc_scale(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

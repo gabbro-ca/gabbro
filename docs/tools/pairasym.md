@@ -22,17 +22,21 @@ by a window on its transform, one from flo= to fhi= with raised
 cosine flanks taper= of each corner wide, over the smallest power of
 two at least twice its length, and its envelope formed from the
 analytic signal. The causal window holds the lags from d/vhi= to
-d/vlo=, the acausal window their mirror; the envelope's energy in
-each, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The
-largest envelope sample in either window is the peak: its lag, and
-d over that lag (at least one sample) the apparent velocity. The
+d/vlo=, the acausal window their mirror, sample for sample about the
+sample (or the half sample) nearest zero lag, a lag on an edge kept
+on both sides; the envelope's energy in each, E+ and E-, gives the
+asymmetry (E+ - E-)/(E+ + E-). The largest envelope sample in either
+window is the peak: its lag, and d over that lag (at least one
+sample) the apparent velocity. The
 signal-to-noise ratio is the peak over the rms of the band-passed
 trace at lags beyond d/vlo= + guard= seconds on either side, zero
 when fewer than nnoise= samples lie there. xcorr puts energy that
 reaches the master later at positive lag, so a source nearer the
 receiver makes a pair's asymmetry positive; a diffuse field scatters
 the asymmetries about zero. A pair whose windows hold no lag of the
-volume, or whose stations sit at one point, is dropped and counted.
+volume, whose two windows do not hold the same lags of it (a lag
+axis cut shorter on one side), or whose stations are at one point,
+is dropped and counted, each kind on its own line of stderr.
 Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag
 in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,
 acausal energy), one column per pair in (master, receiver) order with

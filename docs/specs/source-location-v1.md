@@ -1,6 +1,62 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 02:07 MST
+
+**Changed 2026-12-01 01:56 MST, issue #134: `backproject` drops a pair of
+stations at one point and counts it.** The lag a point source gives
+such a pair is zero at every node, for every velocity and sign, so the
+pair says nothing of the source. `pairasym` dropped and counted it;
+`backproject` stacked it, which added the same constant to every node
+of every map and lowered every ratio of a peak to its map's median,
+and with every station at one point it wrote a flat map and exited 0.
+The maintainer's ruling of 2026-12-01 01:33 MST: `backproject` drops
+the pair and counts it on stderr, as `pairasym` does (sect. 3, the
+pairs). With no pair left it says so and stops. D10 has the
+measurements and S11 is the test.
+
+**Changed 2026-12-01 01:55 MST, issue #125: a pair whose two windows do not
+hold the same lags of the volume is dropped and counted.** A pair was
+dropped only when both of its windows were outside the volume, and
+the energy of a window the volume holds less of was summed over what
+there was. On a lag axis cut shorter on one side (lags of -1 to 20 s)
+exactly symmetric arrivals were written with asymmetries of +0.64 to
++1.00 and high ratios, nothing was counted, and `srclocate` fitted
+the ten pairs as one-sided. The maintainer's ruling of 2026-12-01
+01:33 MST: such a pair is dropped and counted on stderr, the lag axis
+is not refused, and a pair whose windows are cut alike on both sides
+is measured as before. Since the two windows are mirrors (#126), they
+hold the same lags of the volume exactly when they hold the same
+number of its samples, and that is the test (sect. 3 item 3). D9 has
+the measurements and S10 is the test.
+
+**Changed 2026-12-01 01:51 MST, issue #126: the two windows are mirrors sample
+for sample.** The windows were tested on the lags as floats, each side
+for itself, and `o1 + d1 * l` is not odd about zero to the last bit: an
+edge $d/v_\mathrm{lo}$ or $d/v_\mathrm{hi}$ that fell on a sample was
+kept on one side and dropped on the other, so on a regular array with
+round velocities an exactly even correlation was written with $E_+$
+unlike $E_-$ and an asymmetry of up to 0.16. The windows are now ranges
+of samples about the sample, or the half sample, nearest zero lag, each
+the mirror of the other, with an edge on a sample kept on both sides
+(sect. 3 item 3). Where no edge is within $10^{-9}$ of a sample every
+output is the same to the bit, and no output of S1 to S8 or of the
+manuals' examples moves. D8 has the construction, the tolerance, what
+is done where zero lag is not on a sample, and the measurements; S9 is
+the test.
+
+**Changed 2026-12-01 01:46 MST, issue #123: no quotient has a floor under its
+divisor.** The sum $E_+ + E_-$ under the asymmetry, the noise under the
+signal-to-noise ratio and the root mean square `backproject` divides an
+envelope by were each held to at least $10^{-30}$, an absolute number
+in the unit of the volume or of its square. A one-sided pair of a
+volume with amplitudes near $10^{-17}$ was written with an asymmetry
+of 0.006 where its own two energies give 0.9999, and `srclocate` then
+found no one-sided pair in the table; near $10^{-30}$ the ratio had
+fallen as well and `backproject` kept no pair. Each quotient is now
+taken as it is, and is zero where its divisor is zero (sect. 3 items 3,
+4, 7 and 8), so no result of the three tools depends on the unit of the
+volume. Where no divisor was under the floor every output is the same
+to the bit. D7 has the measurements and S8 is the test.
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -87,8 +143,10 @@ $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
 ## 3. Definitions, pinned
 
 Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
-$d_{\min} \le d \le d_{\max}$, the trace $c(\tau_l)$,
-$\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
+$d_{\min} \le d \le d_{\max}$ and $d > 0$, the trace $c(\tau_l)$,
+$\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$; a pair of
+stations at one point, $d = 0$, is dropped and counted on stderr by
+`pairasym` and by `backproject` (D10):
 
 1. **The band.** $N$ is the smallest power of two not below
    $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\thinspace W)$ truncated
@@ -101,19 +159,35 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
 2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
    $N/2 - 1$ doubled, bins above $N/2$ zeroed;
    $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
-3. **The windows** (`pairasym`). $W_+ = \lbrace l : d/v_\mathrm{hi} \le
-   \tau_l \le d/v_\mathrm{lo}\rbrace$ and $W_-$ its mirror
-   $\lbrace l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\rbrace$.
+3. **The windows** (`pairasym`). Lags are counted in samples from
+   $l_0 = m/2$, $m = \operatorname{rint}(-2\thinspace o_1/d_1)$: the
+   sample, or the half sample, nearest zero lag, and zero lag itself
+   when that is on a sample or half-way between two. With
+   $k_\mathrm{lo} = d/(v_\mathrm{hi}\thinspace d_1)$ and
+   $k_\mathrm{hi} = d/(v_\mathrm{lo}\thinspace d_1)$,
+   $W_+ = \lbrace l : k_\mathrm{lo} - 10^{-9} \le l - l_0 \le k_\mathrm{hi} + 10^{-9}\rbrace$
+   and $W_-$ is its mirror
+   $\lbrace l : k_\mathrm{lo} - 10^{-9} \le l_0 - l \le k_\mathrm{hi} + 10^{-9}\rbrace$,
+   sample $l$ of the one against sample $m - l$ of the other. These
+   are the lags $d/v_\mathrm{hi} \le \pm\tau_l \le d/v_\mathrm{lo}$,
+   an edge that falls on a sample kept on both sides, whatever the
+   rounding of $o_1 + l\thinspace d_1$ (D8).
    $E_\pm = \sum_{W_\pm} e_l^2$, the asymmetry
    $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
    $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
-   lag $\tau^* = \tau_{l^*}$; the apparent velocity
-   $d/\max(\lvert\tau^*\rvert, d_1)$. A pair whose $W_+ \cup W_-$
-   holds no sample is dropped and counted on stderr.
+   lag $\tau^\ast = \tau_{l^\ast}$; the apparent velocity
+   $d/\max(\lvert\tau^\ast\rvert, d_1)$. Of each window the volume
+   holds the samples with $0 \le l < n_1$, $n_+$ of $W_+$ and $n_-$ of
+   $W_-$. A pair is measured when the two windows hold the same lags
+   of the volume, which, the windows being mirrors, is when
+   $n_+ = n_- > 0$; a pair with $n_+ = n_- = 0$ and a pair with
+   $n_+ \ne n_-$ are dropped and counted on stderr, each kind on its
+   own line (D9).
 4. **The signal-to-noise ratio.** The noise samples
    $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
    `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
-   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\thinspace u_l^2}$, else 0.
+   $\mathrm{snr} = e_{l^\ast} / \sqrt{\operatorname{mean}\nolimits_F\thinspace u_l^2}$,
+   zero when that mean is zero; else 0.
    `backproject` takes its peak over
    $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$ instead of
    $W_\pm$, and keeps a pair whose ratio is at least `smin=`.
@@ -142,13 +216,19 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
    (0.5 is no directionality).
 7. **The back-projection** (`backproject`). Each kept envelope is
    divided by its root mean square over
-   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$; when more than
-   `nsub=` pairs pass, `nsub=` are drawn as in item 6. At each node,
+   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$, and is
+   zero at every lag when that is zero; when more than `nsub=` pairs
+   pass, `nsub=` are drawn as in item 6. At each node,
    velocity and sign, the map is the mean over the pairs of the
    normalised envelope at sample $\mathrm{rint}((\hat\tau - o_1)/d_1)$,
    a sample outside the volume contributing zero (D3). `peakout=`
    gives each map's first maximum and the ratio of that maximum to
    the map's median.
+8. **The unit of the volume.** The asymmetry, the ratio and the
+   normalised envelope are quotients of two quantities of one trace.
+   Each is taken with no floor under its divisor, so every result of
+   the three tools is the same at every scale of the volume, the two
+   energies apart, which carry the unit squared (D7).
 
 ## 4. Verification, the plan this spec is
 
@@ -182,6 +262,37 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
 - **S7, real data**: the Kilauea `owills` ZZ cube at 1.2 to 2 Hz,
   black-box on Wendian, against `SRCTEST/RESULTS.md` (best source
   250 m from the footprint centroid). Real data holds the veto.
+- **S8, the unit of the volume** (#123): wavelets at the lags of a
+  source on a grid node, every sample of the volume a multiple of
+  $2^{-20}$ and none zero, so that a power of two scales it exactly
+  in float32. At $2^{-100}$ and $2^{100}$ times the volume,
+  `pairasym`'s asymmetries, peak lags, apparent velocities and
+  ratios, `srclocate`'s cost map on that table and `backproject`'s
+  maps are those of the volume itself to the bit; at $2^{-30}$ and
+  $2^{30}$ the two energies are the volume's times $4^{-30}$ and
+  $4^{30}$ to the bit.
+- **S9, mirrored windows** (#126): four stations 400 m apart on a
+  line, a lag step of 0.05 s and the window of 500 to 2000 m/s, so
+  that every edge is on a sample, and traces exactly even about zero
+  lag, with zero lag on a sample and half-way between two: `pairasym`
+  writes $E_+$ equal to $E_-$ and an asymmetry within $10^{-12}$ of
+  zero, and its table equals the numpy evaluation of item 3 with both
+  edge samples in each window (at 400 m, samples 4 to 16 from zero
+  lag).
+- **S10, a lag axis cut shorter on one side** (#125): the wavelets
+  of S2 on pairs of 600, 1900 and 2500 m, the lags below $-1.5$ s cut
+  away, and then those above 1.5 s: the pair at 600 m alone is in the
+  table, with an asymmetry within $10^{-3}$ of zero, stderr counts
+  two pairs whose two windows do not hold the same lags of the
+  volume, and the table equals the numpy evaluation of item 3. Cut
+  alike on both sides ($-1.5$ to 1.5 s), the three pairs are measured
+  and none is counted.
+- **S11, two stations at one point** (#134): the stations and the
+  wavelets of S6 with a ninth station at the place of the first:
+  `backproject` counts one pair of stations at one point on stderr
+  and its maps are those of `dmin=1` to the bit; with every station at
+  one point it stops, saying on stderr that the 28 pairs are dropped
+  and that there is no pair to stack.
 
 ## 5. Out of scope, on purpose
 
@@ -253,3 +364,140 @@ no Madagascar API, no licence text; they were read in full.
   samples, the 0.1 taper, the subset seeds 1 and 2) are parameters
   with the scripts' values as defaults; the scale-dependent ones
   (band, velocities, grid step) have no default, as in `pickdisp`.
+- **D7, no floor under a divisor** (#123, 2026-12-01 01:46 MST). The
+  scripts guarded their three divisions with $10^{-30}$ and the tools
+  kept the guard. It is an absolute number where the divisor carries
+  the unit of the volume (the noise, the root mean square) or its
+  square ($E_+ + E_-$), so it made the result depend on the unit: on a
+  volume of seven stations with a planted source and noise a hundredth
+  of the signal, an asymmetry was wrong by two thirds of its size at
+  $10^{-16}$ times the volume and by all of it from $10^{-20}$ down,
+  `srclocate` found no one-sided pair from $10^{-17}$ down, and at
+  $10^{-30}$ `backproject` kept no pair. The guard is gone. A divisor
+  is zero only for a trace that is zero over the lags it is taken
+  from, which after the band pass is a trace of zeros: its asymmetry
+  is zero as item 3 always said, its ratio is zero, D5's value for a
+  ratio that cannot be measured, and its envelope is stacked as zeros.
+  Measured on that volume, its samples made multiples of $2^{-20}$ so that a
+  power of two scales it exactly: at $2^k$ for
+  $k = -100, -60, -20, 20, 60, 100$ the table's first seven columns,
+  `srclocate`'s cost map, best fit and velocities, and `backproject`'s
+  maps and peaks are the same to the bit as at $k = 0$, and the
+  energies are those of $k = 0$ times $4^k$ to the bit where float32
+  holds them; at $10^k$ for
+  $k = -30, -27, -20, -17, -16, -10, 10, 18, 20, 30$, which float32
+  rounds, they agree within $3.7 \times 10^{-7}$ of their size. On
+  every input of S1 to S6 and of the manuals' examples the outputs are
+  the same to the bit as before the change. The two energies carry the
+  unit squared and are written as float32 holds them: they leave its
+  range near $10^{18}$ and near $10^{-22}$ times a unit amplitude, and
+  are then infinite or rounded towards zero. Nothing reads them back;
+  the asymmetry is taken from them before they are rounded.
+- **D8, the windows in samples** (#126, 2026-12-01 01:51 MST). The
+  windows were tested on the lags as floats, `o1 + d1 * l` against
+  $d/v_\mathrm{hi}$ and $d/v_\mathrm{lo}$, each side for itself. That
+  sum is not odd about zero lag to the last bit (with $d_1 = 0.05$ s
+  the sample at $+0.8$ s is 0.8000000000000007 and the one at $-0.8$ s
+  is $-0.7999999999999989$), so an edge on a sample was kept on one
+  side and dropped on the other, or dropped on both. On seven stations
+  of a 100 m grid with the window of 500 to 2000 m/s and exactly even
+  traces, 4 to 8 of the 21 pairs had $E_+$ unlike $E_-$ at five lag
+  steps of six (0.004, 0.008, 0.01, 0.025 and 0.05 s), with
+  asymmetries up to 0.156; at the sixth, 0.1 s, the two windows were
+  mirrors but without the edge samples the inequality keeps. Now the
+  windows are ranges of samples about $l_0$ and each is the other's
+  mirror by construction. The same six cases give $E_+$ equal to $E_-$
+  in the table for every pair and asymmetries within
+  $4.2 \times 10^{-16}$ of zero, the rounding of the transform; 4 to
+  8 rows of the 21 move, an energy by 2 to 46 per cent at the five
+  steps and by up to 113 per cent at 0.1 s, where a window is a few
+  samples long.
+  **The tolerance.** An edge within $10^{-9}$ of a sample is on it.
+  That has to cover the rounding of $d/(v\thinspace d_1)$, measured at
+  most $2.3 \times 10^{-10}$ of a sample over 132087 edges that are on
+  a sample exactly (steps of 0.001 to 1 s, velocities of 50 to
+  7000 m/s, distances float32 holds, up to sample $2 \times 10^6$),
+  and to stay far below the distance any other edge keeps from a
+  sample. Where no edge is that near a sample nothing changes: 24 of
+  24 tables on irregular arrays (coordinates to 0.1 m, six lag axes,
+  bands and velocities drawn at random) are the same to the bit as
+  before, and so is every output of S1 to S8 and of the manuals'
+  examples; S1's edges are on samples, and there the float test
+  happened to give the exact sets.
+  **Where zero lag is not on a sample.** Half-way between two samples
+  the axis is as symmetric as with zero lag on a sample: $l_0$ is a
+  half number and the rest is the same (36 of 36 rows of an irregular
+  array the same to the bit as before). Anywhere else no sample has a
+  mirror. The windows are then taken about $l_0$, at most a quarter of
+  a sample from zero lag: each holds the same number of samples, and
+  the lags of its interval moved by at most that quarter sample, one
+  way on one side and the other way on the other. Measured on nine
+  stations with a step of 0.01 s and zero lag 0.25, 0.1 and 0.4 of a
+  sample off, against the float test: 31, 17 and 16 of 36 rows move,
+  an energy by up to 2.2 per cent and the asymmetry of a one-sided
+  pair by up to 0.0024; for arrivals symmetric about zero lag the
+  largest asymmetry goes from 0.0114 to 0.0005, from 0.0114 to 0.0008,
+  and stays 0.0006. The float test let the two windows of such an axis
+  differ by a sample; the peak lag is the true lag of its sample
+  throughout. The axis is not refused.
+  **Not changed.** The noise samples of item 4 and `backproject`'s
+  $\lvert\tau_l\rvert \le d/v_\mathrm{lo}$ are still tested on the
+  float lags: an edge sample more or less there moves a mean over many
+  samples, not a comparison of two windows.
+- **D9, a window the volume holds less of than its mirror** (#125,
+  2026-12-01 01:55 MST; ruled by the maintainer 2026-12-01 01:33 MST).
+  Item 3 dropped a pair when $W_+ \cup W_-$ held no sample, which is what
+  the tool did, while S3 spoke of a window beyond the volume; the
+  energy of a window that the volume holds a part of, or none of,
+  was the sum over that part. What the volume does not hold is not
+  known, and it is not zero. The ruling: a pair whose two windows do
+  not hold the same lags of the volume is dropped and counted on
+  stderr; the lag axis is not refused; a pair whose windows are cut
+  alike on both sides is measured as before. In samples: $W_+$ and
+  $W_-$ are mirrors and both start at the same distance from $l_0$,
+  so the parts the volume holds are mirrors exactly when they are as
+  long, $n_+ = n_-$. Measured on the five stations and the symmetric
+  arrivals of the issue's script, ten pairs, the window of 500 to
+  2000 m/s. Lags of -20 to 20 s: ten rows, asymmetries within
+  $10^{-3}$ of zero, the same to the bit as before. Lags of -1 to
+  20 s, and of -20 to 1 s: before, ten rows with asymmetries of
+  0.64 to 1.00 in size, and `srclocate` fitted all ten as one-sided;
+  now ten pairs are counted as dropped and the tool says it has no
+  pair. Lags of -2 to 4 s: before, ten rows, seven of them with
+  asymmetries of 0.25 to 1.00; now the three pairs whose windows end
+  within 2 s are written, the same to the bit as before, and seven
+  are counted. Cut alike, lags of -3 to 3 s and of -1.5 to 1.5 s: ten
+  rows, the same to the bit as before; a window that reaches past
+  both ends alike is still measured on what the volume holds, as
+  ruled, and its ratio is zero where too few noise samples remain.
+  One sample short on one side (-20 to 19.99 s): ten rows, the same
+  to the bit, since no window reaches the end; a window that did
+  would lose its pair. The rule is in samples of the mirrored windows
+  and so needs no tolerance of its own. `backproject` does not read
+  $W_\pm$: its lags outside the volume count zero, as D3 says.
+- **D10, two stations at one point** (#134, 2026-12-01 01:56 MST; ruled by the
+  maintainer 2026-12-01 01:33 MST). The scripts had no such pair, and
+  the two tools parted: `pairasym` dropped and counted it, having no
+  window to measure at $d = 0$, and `backproject` kept it. Its
+  predicted lag
+  $\sigma\thinspace(\lVert s - x_m\rVert - \lVert s - x_r\rVert)/v$
+  is zero for every $s$, $v$ and $\sigma$, and its window
+  $\lvert\tau_l\rvert \le 0$ is the one sample at zero lag, so the
+  envelope read there is its own root mean square: the pair added
+  exactly one to the sum at every node. On the six stations of the
+  issue's script, the sixth at the place of the first: before, 15
+  pairs stacked, the extra one adding 0.999998 to 1.000002 at each of
+  110 nodes and the peak 3.187 times the median where `dmin=1` gave
+  3.327; now 14 pairs, one counted as dropped, and the maps of
+  `dmin=1`. With every station at one point: before, exit 0 and a map
+  of ones; now 15 pairs counted and "no pair to stack". The ruling:
+  `backproject` drops the pair and counts it as `pairasym` does, by
+  the same test, $d \le 0$, and with the same line. Whether the pair
+  was kept before also hung on a lag sample being zero to the bit:
+  on lags from -10.04 s every 0.01 s the sample nearest zero is
+  $1.8 \times 10^{-15}$ s, the window held nothing and the pair
+  failed the gate, 14 pairs of 15 stacked; 1788 of 8000 such axes
+  tried (steps of 0.004 to 0.1 s) have no sample that is zero to the
+  bit. That is gone with the pair. Where no two stations are at one
+  point nothing changes: every output of S1 to S10 and of the
+  manuals' examples is the same to the bit.

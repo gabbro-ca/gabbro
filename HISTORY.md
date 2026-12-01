@@ -103,6 +103,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8fda42c` (2026-12-01) source-location spec: an envelope with no energy inside its window is zero at every lag
+- `2874cd4` (2026-12-01) backproject: a pair of stations at one point is dropped and counted, as pairasym drops it
+- `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted
+- `5e21c82` (2026-12-01) pairasym: the causal and acausal windows are mirrors sample for sample
+- `37511e7` (2026-12-01) pairasym, backproject: every quotient is the same at every scale of the volume
 - `e6765a8` (2026-12-01) hypoloc: an event that starts or ends beside a column with no ground is not marked converged
 - `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
 - `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
