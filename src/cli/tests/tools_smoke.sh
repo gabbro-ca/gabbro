@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -353,6 +353,28 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# the python side never imports from the working directory: a gabbro/
+# or a numpy.py lying in a data directory was imported and run by any
+# flow verb or python-backed tool used there (outside review
+# 2026-12-01). the launcher leaves that directory off sys.path.
+mkdir -p "$WORK/planted/gabbro"
+printf 'print("PLANTED gabbro")\n' > "$WORK/planted/gabbro/__init__.py"
+printf 'print("PLANTED numpy")\n'  > "$WORK/planted/numpy.py"
+printf 'print("PLANTED json")\n'   > "$WORK/planted/json.py"
+if [ -n "$PY" ]; then
+check "a flow verb imports nothing lying in the working directory" "0 1" \
+    "$(cd "$WORK/planted" && "$GB" status > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'no flow file at flow.py' "$WORK/planted.out")"
+else
+    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&2
+    skips=$((skips + 1))
+fi
+if [ -n "$PYNP" ]; then
+check "a python-backed tool imports nothing lying in the working directory" "0 1" \
+    "$(cd "$WORK/planted" && "$GB"spike n1=4 n2=2 | "$GB"raytomo > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'raytomo: pairs= must be given' "$WORK/planted.out")"
+else
+    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&2
+    skips=$((skips + 1))
+fi
 # an output that is the file on standard input (the 2026-10-10 review,
 # L1): the named form was refused already; the redirect form truncated
 # the input under the reader and then removed what was left. both

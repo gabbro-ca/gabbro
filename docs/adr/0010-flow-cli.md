@@ -108,3 +108,35 @@ dispatches every one of them before it looks for a tool: `status`,
 `scripts/codegen.py` holds the one list (`FLOW_VERBS` and
 `DISCOVERY_VERBS`), checks `src/cli/main.c` against it, and rejects a
 `tool.toml` that takes any of them.
+
+## Addendum (2026-12-01 11:40 MST): the working directory is left off python's path
+
+The launcher no longer execs the module with `-m`. Under `-m` python
+puts the working directory first on `sys.path`, ahead of the standard
+library and of everything installed, so a `gabbro/` folder or a
+`numpy.py` lying in a data directory was imported and run by any
+flow verb or python-backed tool used there (outside review of
+2026-12-01, Joseph Capriotti). The launcher now execs
+
+    python3 -B -c <five lines> gabbro.flow.cli <verb> [args...]
+
+where the five lines (`PY_BOOT` in `src/cli/gbutil.c`) take the
+working directory off the front of `sys.path` and run the module
+through `runpy`, which is what `-m` calls: the same module, run as
+`__main__` with the same `sys.argv`. `-P` and `PYTHONSAFEPATH` do the
+same from python 3.11 only: an older interpreter dies on the option
+with nothing a user can act on and ignores the variable, and the
+variable would also reach every program a flow starts. The
+python-backed tools go through the same call.
+
+`load_flow` puts the flow file's own directory, then the working
+directory, back on `sys.path`, last. A flow's helper modules import
+as before, after the standard library and everything installed: a
+helper named like an installed module now gives way to it, where it
+used to hide it. A flow named by `-f` from another directory now
+finds a helper beside it, which it did not.
+
+The SLURM worker and step (ADR 0011, ADR 0012) are this package's own
+interpreter run on `-m`, and take `-P` when it is 3.11 or later.
+`python3 -m gabbro.flow.cli plan` by hand is unchanged: there the
+working directory is on the path because the user ran python in it.

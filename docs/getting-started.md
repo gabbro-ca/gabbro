@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-11-11 21:25 MST
+Updated 2026-12-01 11:40 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -323,7 +323,12 @@ names it. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
-remains for tasks no tool covers.
+remains for tasks no tool covers. A flow imports its own helper
+modules from the directory of the flow file, which `gb` puts last on
+python's path: after the standard library and everything installed,
+so a file lying in a data directory (`numpy.py`, a `gabbro/` folder)
+is never run in place of the real one, and a helper should not take
+the name of an installed module.
 
 The verbs live on `gb` and need only a stock `python3`:
 
