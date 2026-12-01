@@ -1,6 +1,6 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
-Updated 2026-10-13 08:22 MDT
+Updated 2026-11-30 12:17 MST
 
 **Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
 ends.** The Gaussian windows were normalized over the samples
@@ -69,7 +69,7 @@ trend; `trendout=` writes the trend beside the residual.
   the $h + 1$ samples nearest that end (the whole trace when
   shorter), so every window is whole. A line then comes off exactly.
   A window clipped at an end is one-sided, and its mean of a line of
-  slope $s$ lies $s\,\sigma\sqrt{2/\pi}$ inside it; mirroring the
+  slope $s$ lies $s\thinspace\sigma\sqrt{2/\pi}$ inside it; mirroring the
   end keeps that bias, and reflecting through the end sample removes
   it but pins the trend at the end to that one sample's noise. The
   line averages the noise over the window's reach instead.

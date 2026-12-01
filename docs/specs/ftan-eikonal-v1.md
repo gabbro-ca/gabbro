@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -100,10 +100,10 @@ $r_i$ from $m$, lag interval $\Delta t$, zero lag at sample
 $i_0 = \mathrm{round}(-o_1/\Delta t)$, $n_+ = n_1 - i_0$ lags from
 zero, band centre $f_k$, transform length $N$.
 
-1. **Sides and the zero-lag mute.** $x_+[t] = x[i_0 + t]\,w[t]$ and
-   $x_-[t] = x[i_0 - t]\,w[t]$ (zero where $i_0 - t < 0$) for
+1. **Sides and the zero-lag mute.** $x_+[t] = x[i_0 + t]\thinspace w[t]$ and
+   $x_-[t] = x[i_0 - t]\thinspace w[t]$ (zero where $i_0 - t < 0$) for
    $t = 0 \ldots n_+ - 1$. With `mutev=` zero, $w$ is 0 for
-   $t <$ `t0mute`, $\tfrac12\{1 - \cos[\pi(t - t_0 + \tfrac12)/t_0]\}$
+   $t <$ `t0mute`, $\tfrac12\lbrace 1 - \cos[\pi(t - t_0 + \tfrac12)/t_0]\rbrace$
    for $t_0 \le t < 2t_0$, and 1 beyond. With `mutev=` positive,
    $w = 1 - \exp(-t^2/2\sigma^2)$, $\sigma = \min(\sigma_{max},
    (r_i - r_0)/v_{mute})/\Delta t$ samples, and the fixed mute where
@@ -140,7 +140,7 @@ zero, band centre $f_k$, transform length $N$.
 5. **The pick.** On a band signal $a$ of $n$ samples, with the
    window clamped to $[1, n - 2]$: $t_b$ the first sample of
    largest $|a|$ in the window; the ratio $|a(t_b)|$ over the rms
-   of $\mathrm{Re}\,a$ at samples below the window's start less
+   of $\mathrm{Re}\thinspace a$ at samples below the window's start less
    $\lfloor 2/\Delta t \rfloor$ and from its end plus that many
    (`noise=both`), or at the second alone (`noise=after`,
    `METHODS.md` sect. 5 item 2), zero when fewer than 10 such
@@ -172,7 +172,7 @@ This section pins what `ftan` does with sect. 3, after
 3. **Per band** $f_k = f_{min} + k\Delta f$: $c_r$ = `ref=` at
    $f_k$ (linear between points, the end values beyond);
    $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
-   \texttt{stackwl}\,\lambda)$, or 0 when `stackr=0`;
+   \texttt{stackwl}\thinspace\lambda)$, or 0 when `stackr=0`;
    $r_{nb} = \tfrac12 n_{wl}\lambda$; then the band signals,
    energies, weights and sides of every receiver, `pos` and `neg`
    exchanged for the receivers below the master (item 4).
@@ -199,7 +199,7 @@ This section pins what `ftan` does with sect. 3, after
 6. **Reading and threads.** The volume is read once, a master's
    slab at a time; blocks before the chosen one are passed by a seek
    on a file and by reads on a pipe. Memory is one master's spectra
-   and band signals, about $32\,n_2 (N + n_+)$ bytes, and the
+   and band signals, about $32\thinspace n_2 (N + n_+)$ bytes, and the
    outputs, held to the end, 28 bytes a pair and band with 16 more
    for the first gather's times. The receivers run in parallel
    (OpenMP): at master $m$ those above it hold their pair's first
@@ -236,7 +236,7 @@ the velocity of the station's phase fit), zero where none.
 1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} =
    \texttt{moff}$, or the one `master=`, in index order.
 2. **Per band**, $c_r$ = `ref=` at $f_k$; $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
-   \texttt{stackwl}\,\lambda)$; the model time $t^{mod}_i = r_i/c_r$
+   \texttt{stackwl}\thinspace\lambda)$; the model time $t^{mod}_i = r_i/c_r$
    in virtual mode, $\sigma (d_m - d_i)/c_r$ in the source-aware
    modes, $d$ the distance from (`xsrc`, `ysrc`) (`point`) or the
    coordinate along `az=` (`plane`), $\sigma$ = `sign`, 1 for
@@ -262,7 +262,7 @@ the velocity of the station's phase fit), zero where none.
    with one within `radius=` moves its time by whole cycles to the
    value nearest the mean of their reduced times
    $t_p - t^{mod}$ plus its own $t^{mod}$, with
-   $t^{mod} = r\,s_{ref}$ in virtual mode and as in item 2
+   $t^{mod} = r\thinspace s_{ref}$ in virtual mode and as in item 2
    otherwise.
 6. **Gradients.** For the phase and then the group times, at every
    station with a time: the plane $t = a + g_x x + g_y y$ by least
@@ -283,7 +283,7 @@ the velocity of the station's phase fit), zero where none.
    degree sectors of $\psi$ over the full circle they fall in.
 8. **Per cell and band** with $n \ge$ `nmin` sources: $s_0$ the mean
    slowness and the scatter $\sqrt{\langle s^2\rangle - s_0^2}/s_0$;
-   when at least $\lceil 8\,\mathrm{cov}\rceil$ sectors are marked
+   when at least $\lceil 8\thinspace\mathrm{cov}\rceil$ sectors are marked
    (the phase's marks serve both maps) and the $3 \times 3$ normal
    system of $s = s_0 + \alpha\cos 2\psi + \beta\sin 2\psi$ has a
    determinant above $10^{-12} n^3$, its solution by Cramer's rule

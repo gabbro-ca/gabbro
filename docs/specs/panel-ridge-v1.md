@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -74,7 +74,7 @@ the bin's maximum, $m_k$ the bin's median, and $\ell_i = \ln c_i$.
    The seed scores zero. Each way, the path is walked back from the
    best-scoring state past the seed, when one scores above zero.
 4. **The ends.** Outward from the seed, a bin is good when the path
-   holds a state there with $B \ge \max(\text{bfac=}\, m_k,
+   holds a state there with $B \ge \max(\text{bfac=}\thinspace m_k,
    \text{bmin=})$. More than `ngap=` bins in a row that are not good
    end the ridge after the last good bin; a shorter run is bridged.
 5. **The curve.** A bin on the path takes its state's velocity; a
@@ -97,7 +97,7 @@ the program does not do.
 
 A numpy evaluation of sect. 3 written from this spec
 (`tests/tools/test_reference.py`, `test_pickpanel_ridge`), on
-synthetic panels: a fundamental $700 + 600\,e^{-1.5 f}$ m/s of width
+synthetic panels: a fundamental $700 + 600\thinspace e^{-1.5 f}$ m/s of width
 8 percent with a mode 1.6 times faster above 1 Hz, weaker at the
 band's ends, and uniform noise of 0.02 to 0.17.
 

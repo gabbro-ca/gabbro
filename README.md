@@ -6,7 +6,7 @@ A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
 **Status:** 0.1.0, the first public release: the C core and 88
-tools, the python package, the flow engine with its local and SLURM
+tools, the Python package, the flow engine with its local and SLURM
 executors, the formats and plotting, and the passive-seismic sibling.
 `docs/versioning.md` says what a version number promises: nothing
 yet, before 1.0.0, and what it will from there. `PLAN.md` is the design and roadmap, and each phase's review is
@@ -43,7 +43,7 @@ gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
     gbsmooth rect1=3 | gbattr
 ```
 
-`gb list` names every tool, `gb doc <tool>` prints its manual
+`gb list` names every tool; `gb doc <tool>` prints its manual
 (usage, what it reads, parameters, worked examples), `gb find
 <pattern>` searches all of them, and every tool answers `--help`.
 
@@ -65,8 +65,8 @@ gb why sm.rsf      # the causal chain when something rebuilds
 gb run --executor slurm && gb status   # the same on a cluster
 ```
 
-The flow verbs need only a stock `python3`; the python package
-(`import gabbro`, the examples' checks, the figures) needs python 3.11
+The flow verbs need only a stock `python3`; the Python package
+(`import gabbro`, the examples' checks, the figures) needs Python 3.11
 or newer, and its one install block is in `docs/getting-started.md`
 (Build).
 
@@ -111,11 +111,11 @@ which is safe to skip. Then, in order:
   to `CLA/README.md`, and to the READMEs beside the examples and the
   tests; `REUSE.toml` is the statement ci enforces. The manuals under
   `docs/tools/` are generated from the prose in `tools/*/tool.toml`,
-  which is contributed under both licences (`CONTRIBUTING.md`
+  which is contributed under both licenses (`CONTRIBUTING.md`
   sect. 1a).
 - **Copyright:** the gabbro authors, named in `AUTHORS` (ADR 0067).
 - **Every file, machine-readably:** its own header or `REUSE.toml`
-  states its licence and holder, with the texts in `LICENSES/`;
+  states its license and holder, with the texts in `LICENSES/`;
   `reuse lint` passes, and ci holds it there.
 
 Contributions are accepted under the DCO (see `CONTRIBUTING.md`); there

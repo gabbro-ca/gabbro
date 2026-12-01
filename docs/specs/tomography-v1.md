@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-10-13 08:22 MDT
+Updated 2026-11-30 12:17 MST
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -140,16 +140,16 @@ $t_k = r_k / c_k$:
 2. **The residual** $d_k = t_k - r_k s_0$ with $s_0 = 1/v_{\mathrm{ref}}$,
    seislib's delay formulation: the unknown is the slowness
    perturbation $\delta s$ about a uniform reference.
-3. **The regularization**: roughness $\rho^2 \|L\,\delta s\|^2$
+3. **The regularization**: roughness $\rho^2 \Vert L\thinspace\delta s\Vert^2$
    with $L$ the 5-point discrete Laplacian under Neumann (zero-flux)
    edges, the report's form (`reg=laplacian`, default): each
    cell's neighbours minus as many copies of itself as it has
    neighbours, self-adjoint, so the normal-equation term is $L^2$;
    or seislib's first differences,
    $\rho^2 \sum_{\langle ij \rangle} (\delta s_i - \delta s_j)^2$ (`reg=diff`); and the norm
-   $\mu^2 \|\delta s\|^2$; `rdamp=`$\rho$ and `ndamp=`$\mu$ in the
+   $\mu^2 \Vert\delta s\Vert^2$; `rdamp=`$\rho$ and `ndamp=`$\mu$ in the
    units that make the terms commensurate with
-   $\|G\delta s - d\|^2$ (seconds squared; $G$ in metres,
+   $\Vert G\delta s - d\Vert^2$ (seconds squared; $G$ in metres,
    $\delta s$ in s/m, so $\rho$ and $\mu$ carry metres). Only the
    pairs with a pick enter $G$ and $d$: the report's bad-pick mask.
 4. **The solve**: CGLS on the augmented system
@@ -172,7 +172,7 @@ $t_k = r_k / c_k$:
    $\rho / \sqrt{n_{\mathrm{picked}} / n_{\mathrm{pairs}}}$;
    `lcurve` inverts once per weight of a log-spaced sweep from
    `epsmin=` to `epsmax=` in `neps=` steps, records the misfit
-   $\|G\delta s - d\|$ and the roughness $\|L\delta s\|$ (or the
+   $\Vert G\delta s - d\Vert$ and the roughness $\Vert L\delta s\Vert$ (or the
    first-difference norm) as one point each in $\log_{10}$, and
    takes the corner: `triangle`, the point farthest from the chord
    between the sweep's ends (Castellanos and others 2002), the
@@ -193,7 +193,7 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   of $G$ sums to the pair distance to $10^{-9}$ relative; an
   axis-aligned ray through whole cells gives exactly `dx` per
   cell; a diagonal through a square cell gives exactly
-  $\sqrt{2}\,dx$; $G$ agrees with a dense-sampling estimate of the
+  $\sqrt{2}\thinspace dx$; $G$ agrees with a dense-sampling estimate of the
   same rays (one million points per ray) to $10^{-4}$ of the
   distance; `hitsout=` equals the count of nonzero entries per
   column.

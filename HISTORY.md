@@ -109,6 +109,12 @@ Newest entries appear at the top of each section.
 - `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
 - `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
 - `2c9de94` (2026-11-30) examples: the cube of earthquake_location reaches 1600 m, so that its events lie in it
+- `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
+- `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
+- `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
+- `387bf38` (2026-11-30) cwp audit: the ruling note gives the Pels manuscript's title
+- `bbff1c5` (2026-11-30) cwp audit: the polydip rows cite Pels and others (2027), by the ruling of 2026-11-30
+- `fc4da76` (2026-11-30) reviews: the two scripts never run on linux join the closed set
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11

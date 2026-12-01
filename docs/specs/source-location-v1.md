@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -80,7 +80,7 @@ float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
 map's median), one column per map.
 
 The two grid tools share one grid: nodes at
-$x_{\min} - $ `margin=` $+ i\,$`dx=` while below
+$x_{\min} - $ `margin=` $+ i\thinspace$`dx=` while below
 $x_{\max} + $ `margin=`, the same in $y$, with $x_{\min}$ and
 $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
 
@@ -88,10 +88,10 @@ $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
 
 Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
 $d_{\min} \le d \le d_{\max}$, the trace $c(\tau_l)$,
-$\tau_l = o_1 + l\,d_1$, $l = 0, \dots, n_1 - 1$:
+$\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
 
 1. **The band.** $N$ is the smallest power of two not below
-   $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\,W)$ truncated
+   $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\thinspace W)$ truncated
    to $n_1$ samples, with $W(f)$ one on $[f_\mathrm{lo}, f_\mathrm{hi}]$,
    $\tfrac12(1 - \cos(\pi (f - a)/(f_\mathrm{lo} - a)))$ on
    $[a, f_\mathrm{lo})$ with $a = f_\mathrm{lo}(1 - \epsilon)$,
@@ -101,9 +101,9 @@ $\tau_l = o_1 + l\,d_1$, $l = 0, \dots, n_1 - 1$:
 2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
    $N/2 - 1$ doubled, bins above $N/2$ zeroed;
    $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
-3. **The windows** (`pairasym`). $W_+ = \{l : d/v_\mathrm{hi} \le
-   \tau_l \le d/v_\mathrm{lo}\}$ and $W_-$ its mirror
-   $\{l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\}$.
+3. **The windows** (`pairasym`). $W_+ = \lbrace l : d/v_\mathrm{hi} \le
+   \tau_l \le d/v_\mathrm{lo}\rbrace$ and $W_-$ its mirror
+   $\lbrace l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\rbrace$.
    $E_\pm = \sum_{W_\pm} e_l^2$, the asymmetry
    $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
    $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
@@ -111,16 +111,16 @@ $\tau_l = o_1 + l\,d_1$, $l = 0, \dots, n_1 - 1$:
    $d/\max(\lvert\tau^*\rvert, d_1)$. A pair whose $W_+ \cup W_-$
    holds no sample is dropped and counted on stderr.
 4. **The signal-to-noise ratio.** The noise samples
-   $F = \{l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\}$, $g$ the
+   $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
    `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
-   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\, u_l^2}$, else 0.
+   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\thinspace u_l^2}$, else 0.
    `backproject` takes its peak over
-   $\{l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\}$ instead of
+   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$ instead of
    $W_\pm$, and keeps a pair whose ratio is at least `smin=`.
 5. **The lag convention.** `xcorr` puts energy arriving at the
    master later at positive lag. A source at $s$ heard at speed $v$
    therefore puts pair $(m, r)$'s arrival at
-   $\hat\tau = \sigma\,(\lVert s - x_m\rVert - \lVert s - x_r\rVert)/v$
+   $\hat\tau = \sigma\thinspace(\lVert s - x_m\rVert - \lVert s - x_r\rVert)/v$
    with $\sigma = +1$; `sign=-1` takes $\sigma = -1$ for a volume of
    the opposite convention, and `sign=both` scans both, as the
    scripts did (D1).
@@ -134,15 +134,15 @@ $\tau_l = o_1 + l\,d_1$, $l = 0, \dots, n_1 - 1$:
    the best is the first minimum in the order ($y$, $x$, $\sigma$
    with $+1$ first, $v$ ascending), the scripts' loop order. The
    diffuse residual is
-   $\min_v \mathrm{median}_k \lvert\,\lvert\tau^*_k\rvert - d_k/v\rvert$.
+   $\min_v \mathrm{median}_k \lvert\thinspace\lvert\tau^*_k\rvert - d_k/v\rvert$.
    With `refx=`, `refy=`, the reference residual is the cost at the
    node nearest the reference point, and stderr reports the share
    of one-sided pairs whose $\mathrm{sign}(a)$ equals
-   $\sigma\,\mathrm{sign}(\lVert x_\mathrm{ref} - x_m\rVert - \lVert x_\mathrm{ref} - x_r\rVert)$
+   $\sigma\thinspace\mathrm{sign}(\lVert x_\mathrm{ref} - x_m\rVert - \lVert x_\mathrm{ref} - x_r\rVert)$
    (0.5 is no directionality).
 7. **The back-projection** (`backproject`). Each kept envelope is
    divided by its root mean square over
-   $\{l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\}$; when more than
+   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$; when more than
    `nsub=` pairs pass, `nsub=` are drawn as in item 6. At each node,
    velocity and sign, the map is the mean over the pairs of the
    normalised envelope at sample $\mathrm{rint}((\hat\tau - o_1)/d_1)$,

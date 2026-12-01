@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-20 19:35 MDT
+Updated 2026-11-30 12:12 MST
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -302,6 +302,10 @@ and pyproject name it.
 - `tests/reviews/2026-09-26/tools1/t10` and `tools2/u22` could not be
   verified on macOS (`RLIMIT_AS`, bash 3.2's `PIPESTATUS`); run them on
   a Linux leg and add them to `run_closed.py` if green.
+  *Done 2026-11-30 12:12 MST (issue #75): both exit 0 on Rocky 9 (a compute
+  node, gcc 11.5, bash 5.1.8), alone and through `run_closed.py`, which
+  now lists them and skips them out loud where the system cannot set
+  `RLIMIT_AS` before exec or bash is older than 4.3.*
 - The two review records of 2026-09-26 name `cache.rsf_binary` as the
   parser to share; it is now `gabbro.header`. The records stay as
   written.

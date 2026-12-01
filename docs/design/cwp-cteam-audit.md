@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-17 09:43 MST.**
+**Updated 2026-11-30 22:56 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -528,7 +528,7 @@ instead of a regular $\Delta s$ grid. So the four collapse to one
 tool with two parameters: receiver rank, and delay model.
 
 $$p = \frac{\sin\theta}{v_0}, \qquad \text{out}(\omega, r) =
-\sum_s \text{in}(\omega, r, s)\, e^{\,i 2\pi\omega t_s}$$
+\sum_s \text{in}(\omega, r, s)\thinspace e^{\thinspace i 2\pi\omega t_s}$$
 
 | program | delay model | receiver rank | notes |
 |---|---|---|---|
@@ -568,7 +568,7 @@ carries three separate index errors.
    origin. Correct only when $\Delta s = \Delta x$ and $o_x = 0$.
 4. **Off-by-one delay, and the source origin never enters.**
    `tx += xdt` fires before first use, so shot 0 receives
-   $\Delta s\,p$ rather than 0, and `os` is read and then unused.
+   $\Delta s\thinspace p$ rather than 0, and `os` is read and then unused.
    The encoded gather is referenced to an origin one shot spacing
    from the survey's.
 5. **$v_0$ is unrecoverable from the output.** Axis 3 is written in
@@ -1233,7 +1233,7 @@ literature:
   convergence curve. `agirard/Mxcorr_allcomp_rms_gpu.cu` cites it
   in-source with equation numbers ("eqs 8-9") and reproduces the
   formula, so the derivation is already anchored:
-  $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\,\overline{x_{j,n}}\Big|^2}$$
+  $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\thinspace\overline{x_{j,n}}\Big|^2}$$
 - **Girard, A.J. (2020). Direct migration of ambient seismic data.
   *Geophysical Prospecting* 68. doi:10.1111/1365-2478.12792.**
   Same volume, adjacent DOI.
@@ -1324,7 +1324,7 @@ rotation is per-pair: the file states
 so swapping receiver and master turns the azimuth by $180°$, giving
 $R \to -R$ and $T \to -T$ while $Z$ and $P$ are unchanged. Hence
 
-$$C_{ij}(A,B) = (-1)^{h}\,\overline{C_{ji}(B,A)}, \qquad h = \#\{\text{horizontal components in } (i,j)\}$$
+$$C_{ij}(A,B) = (-1)^{h}\thinspace\overline{C_{ji}(B,A)}, \qquad h = \#\lbrace\text{horizontal components in } (i,j)\rbrace$$
 
 So RR, TT, RT, TR, ZZ, PP, PZ, ZP carry $+$, and the mixed
 horizontal-scalar blocks RZ, ZR, TZ, ZT, RP, PR, TP, PT carry
@@ -1351,7 +1351,7 @@ the same file, which is narrower than the directive implies. The
 spec must say so, and the cpu/gpu agreement gate must cover the
 decon-on case where no symmetry shortcut exists.
 
-**Recommended shape: one tool.** Component count $n \in \{1,3,4\}$
+**Recommended shape: one tool.** Component count $n \in \lbrace 1,3,4\rbrace$
 inferred from the number of inputs, $n^2$ outputs, rotation
 optional for $n \ge 3$, multi-GPU unconditional, Hermitian symmetry
 used whenever the two input sets are the same file. That replaces
@@ -1367,7 +1367,7 @@ lines today, nearly all of it duplicated.
   tool, not a separate program.
 - `claude/Mxcorr_ellipticity.cu` (543 lines) computes Rayleigh-wave
   ellipticity from ambient noise,
-  $\alpha(f) = (-i\,C_{ZR} + i\,C_{RZ})/C_{ZZ}$, water-level
+  $\alpha(f) = (-i\thinspace C_{ZR} + i\thinspace C_{RZ})/C_{ZZ}$, water-level
   regularized, entirely in the frequency domain with no inverse
   FFT, radial defined by per-pair azimuth. It consumes the
   nine-component output rather than competing with it. **In phase 7
@@ -1650,7 +1650,7 @@ correlated ambient ZZ virtual-shot-gather volume:
    (1993) and Meyer and others (2003), with embedded and intrinsic
    metric variants.
 3. **Sloth ratio** (`ifdg_ratio.c` 114):
-   $s^2 = V^*\,\nabla^2 V / [(i\omega)^2(|V|^2 + \epsilon|V|^2_{ref})]$
+   $s^2 = V^*\thinspace\nabla^2 V / [(i\omega)^2(|V|^2 + \epsilon|V|^2_{ref})]$
    with a median-scaled confidence mask. `Mifdg.c` fuses stages 2
    and 3; `Mifdg_pseudospectral.c` is a regular-grid reference twin
    that swaps the cotangent stencil for the exact spectral symbol
@@ -1711,6 +1711,21 @@ files stay unread. Davis's authorship offer stands on the adopted
 test, his unpublished code being in the tree, and is already on
 the ledger's offer list.
 
+**RULED 2026-11-30, added 2026-11-30 12:15 MST: the mode
+isolation cites Pels and others (2027).** The maintainer's word:
+the f-k polydip tool uses the Pels manuscript, soon to be
+submitted, Pels, Shragge and Girard (2027) with probably one to
+three more authors, its title on 2026-11-30 12:16 MST
+"Polynomial *f-k* Mode Separation". The three polydip rows below
+therefore read
+`Algorithm: Pels and others (2027)`; until this ruling they read
+`Algorithm: Davis and others (2026)` through "as above".
+`gridded_nufft_core.c`, the transform of the nonuniform variant,
+follows them through its own "as above"; the ruling did not name
+that row. Davis and others (2026) remains the anchor of the rest
+of the directory. The tool is not specified before the paper is
+out (issue #104).
+
 | file | lines | header | derivation | verdict | provenance |
 |---|---|---|---|---|---|
 | `Mifdg.c` | 485 | none, **flagged** | none declared | reimplement | `original work.` + `Algorithm: Davis and others (2026)` |
@@ -1718,7 +1733,7 @@ the ledger's offer list.
 | `Mlapcot.c` | 221 | none, **flagged** | none declared | reimplement | as above, + Pinkall and Polthier (1993), Meyer and others (2003) |
 | `lapcot_core.c`, `.h` | 745 | CSM 2026, GPL block; `.h` names Shragge | none declared | reimplement | as above |
 | `ifdg_ratio.c` | 114 | CSM 2026, GPL block | none declared | reimplement | `Algorithm: Davis and others (2026)` |
-| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | as above |
+| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | `Algorithm: Pels and others (2027)`, ruled 2026-11-30 |
 | `Mpolydipfilter3d_nonuniform.c` | 807 | CSM 2026, no GPL text | none declared | reimplement | as above |
 | `polydip_core.c`, `.h` | 720 | CSM 2026, GPL block; `.h` generated | none declared | reimplement | as above |
 | `gridded_nufft_core.c` | 416 | CSM 2026, GPL block | none declared | reimplement | as above, + Greengard and Lee (2004) |
