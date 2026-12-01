@@ -1,6 +1,20 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 01:46 MST
+
+**Changed 2026-12-01 01:46 MST, issue #123: no quotient has a floor under its
+divisor.** The sum $E_+ + E_-$ under the asymmetry, the noise under the
+signal-to-noise ratio and the root mean square `backproject` divides an
+envelope by were each held to at least $10^{-30}$, an absolute number
+in the unit of the volume or of its square. A one-sided pair of a
+volume with amplitudes near $10^{-17}$ was written with an asymmetry
+of 0.006 where its own two energies give 0.9999, and `srclocate` then
+found no one-sided pair in the table; near $10^{-30}$ the ratio had
+fallen as well and `backproject` kept no pair. Each quotient is now
+taken as it is, and is zero where its divisor is zero (sect. 3 items 3,
+4, 7 and 8), so no result of the three tools depends on the unit of the
+volume. Where no divisor was under the floor every output is the same
+to the bit. D7 has the measurements and S8 is the test.
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -113,7 +127,8 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
 4. **The signal-to-noise ratio.** The noise samples
    $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
    `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
-   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\thinspace u_l^2}$, else 0.
+   $\mathrm{snr} = e_{l^\ast} / \sqrt{\operatorname{mean}\nolimits_F\thinspace u_l^2}$,
+   zero when that mean is zero; else 0.
    `backproject` takes its peak over
    $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$ instead of
    $W_\pm$, and keeps a pair whose ratio is at least `smin=`.
@@ -142,13 +157,19 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
    (0.5 is no directionality).
 7. **The back-projection** (`backproject`). Each kept envelope is
    divided by its root mean square over
-   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$; when more than
+   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$, and stays zero
+   when that is zero; when more than
    `nsub=` pairs pass, `nsub=` are drawn as in item 6. At each node,
    velocity and sign, the map is the mean over the pairs of the
    normalised envelope at sample $\mathrm{rint}((\hat\tau - o_1)/d_1)$,
    a sample outside the volume contributing zero (D3). `peakout=`
    gives each map's first maximum and the ratio of that maximum to
    the map's median.
+8. **The unit of the volume.** The asymmetry, the ratio and the
+   normalised envelope are quotients of two quantities of one trace.
+   Each is taken with no floor under its divisor, so every result of
+   the three tools is the same at every scale of the volume, the two
+   energies apart, which carry the unit squared (D7).
 
 ## 4. Verification, the plan this spec is
 
@@ -182,6 +203,15 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
 - **S7, real data**: the Kilauea `owills` ZZ cube at 1.2 to 2 Hz,
   black-box on Wendian, against `SRCTEST/RESULTS.md` (best source
   250 m from the footprint centroid). Real data holds the veto.
+- **S8, the unit of the volume** (#123): wavelets at the lags of a
+  source on a grid node, every sample of the volume a multiple of
+  $2^{-20}$ and none zero, so that a power of two scales it exactly
+  in float32. At $2^{-100}$ and $2^{100}$ times the volume,
+  `pairasym`'s asymmetries, peak lags, apparent velocities and
+  ratios, `srclocate`'s cost map on that table and `backproject`'s
+  maps are those of the volume itself to the bit; at $2^{-30}$ and
+  $2^{30}$ the two energies are the volume's times $4^{-30}$ and
+  $4^{30}$ to the bit.
 
 ## 5. Out of scope, on purpose
 
@@ -253,3 +283,32 @@ no Madagascar API, no licence text; they were read in full.
   samples, the 0.1 taper, the subset seeds 1 and 2) are parameters
   with the scripts' values as defaults; the scale-dependent ones
   (band, velocities, grid step) have no default, as in `pickdisp`.
+- **D7, no floor under a divisor** (#123, 2026-12-01 01:46 MST). The
+  scripts guarded their three divisions with $10^{-30}$ and the tools
+  kept the guard. It is an absolute number where the divisor carries
+  the unit of the volume (the noise, the root mean square) or its
+  square ($E_+ + E_-$), so it made the result depend on the unit: on a
+  volume of seven stations with a planted source and noise a hundredth
+  of the signal, an asymmetry was wrong by two thirds of its size at
+  $10^{-16}$ times the volume and by all of it from $10^{-20}$ down,
+  `srclocate` found no one-sided pair from $10^{-17}$ down, and at
+  $10^{-30}$ `backproject` kept no pair. The guard is gone. A divisor
+  is zero only for a trace that is zero over the lags it is taken
+  from, which after the band pass is a trace of zeros: its asymmetry
+  is zero as item 3 always said, its ratio is zero, D5's value for a
+  ratio that cannot be measured, and its envelope stays zero. Measured
+  on that volume, its samples made multiples of $2^{-20}$ so that a
+  power of two scales it exactly: at $2^k$ for
+  $k = -100, -60, -20, 20, 60, 100$ the table's first seven columns,
+  `srclocate`'s cost map, best fit and velocities, and `backproject`'s
+  maps and peaks are the same to the bit as at $k = 0$, and the
+  energies are those of $k = 0$ times $4^k$ to the bit where float32
+  holds them; at $10^k$ for
+  $k = -30, -27, -20, -17, -16, -10, 10, 18, 20, 30$, which float32
+  rounds, they agree within $3.7 \times 10^{-7}$ of their size. On
+  every input of S1 to S6 and of the manuals' examples the outputs are
+  the same to the bit as before the change. The two energies carry the
+  unit squared and are written as float32 holds them: they leave its
+  range near $10^{18}$ and near $10^{-22}$ times a unit amplitude, and
+  are then infinite or rounded towards zero. Nothing reads them back;
+  the asymmetry is taken from them before they are rounded.

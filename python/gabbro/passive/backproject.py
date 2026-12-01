@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -91,9 +92,9 @@ def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
     nfar    = far.sum(1)
     noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
     pk      = (env * inw).max(1)
-    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
+    snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
     rms     = np.sqrt((env ** 2 * inw).sum(1) / np.maximum(inw.sum(1), 1))
-    return snr, (env / np.maximum(rms, 1e-30)[:, None]).astype('=f4')
+    return snr, cp.ratio(env, rms[:, None]).astype('=f4')
 
 
 def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):

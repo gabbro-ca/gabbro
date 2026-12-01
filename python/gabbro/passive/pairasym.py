@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -102,8 +103,8 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     far     = np.abs(lag[None, :]) > thi + guard
     nfar    = far.sum(1)
     noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
-    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
-    asym    = (epos - eneg) / np.maximum(epos + eneg, 1e-30)
+    snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
+    asym    = cp.ratio(epos - eneg, epos + eneg)
     vapp    = r / np.maximum(np.abs(tpk), dt)
     return valid, asym, tpk, vapp, snr, epos, eneg
 

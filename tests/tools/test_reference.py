@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -5598,6 +5598,64 @@ def test_backproject(build, work):
           in p.stderr, p.stderr)
 
 
+def test_srcloc_scale(build, work):
+    ## S8, no result carries the unit of the volume. every sample is a
+    ## multiple of 2^-20 and none is zero, so a power of two scales the
+    ## float32 volume exactly, and every quotient the three tools take
+    ## must come out the same to the bit
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = sl_stations(31, 6, 4000.0)
+    rp   = sl_recs(work, 's8', xy)
+    gx, gy = sl_grid(xy, 250.0, 500.0)
+    sx, sy = gx[6], gy[9]
+    n    = len(xy)
+    rng  = np.random.default_rng(8)
+    vol  = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / 1000.0
+            q   = np.rint((sl_wavelet(n1, o1, dt, tau) + 1e-2 * rng.standard_normal(n1)) * 2.0 ** 20)
+            q[q == 0] = 1.0
+            vol[m, r] = q / 2.0 ** 20
+            vol[r, m] = vol[m, r][::-1]
+    tab, cost, maps = {}, {}, {}
+    for k in (0, -100, 100, -30, 30):
+        vp = sl_volume(work, f's8_{k}', vol * 2.0 ** k, o1, dt)
+        tp = work / f'sl_s8_{k}_tab.rsf'
+        p  = run(build, 'pairasym', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vhi=5000', vp, out=tp)
+        check(f'pairasym S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            return
+        tab[k] = read_output(tp).reshape(-1, 9)
+        if abs(k) == 30:
+            continue
+        cp, mp = work / f'sl_s8_{k}_cost.rsf', work / f'sl_s8_{k}_maps.rsf'
+        p = run(build, 'srclocate', f'recs={rp}', 'dx=250', 'margin=500', 'vmin=600', 'vmax=1400',
+                'nv=9', tp, cp)
+        check(f'srclocate S8 runs on the table of the volume times 2^{k}', p.returncode == 0, p.stderr)
+        cost[k] = read_output(cp) if p.returncode == 0 else None
+        p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000',
+                'dx=250', 'margin=500', vp, out=mp)
+        check(f'backproject S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        maps[k] = read_output(mp) if p.returncode == 0 else None
+    for k in (-100, 100):
+        check(f'pairasym S8 the asymmetry, peak lag, apparent velocity and ratio at 2^{k} are the unit volume\'s to the bit',
+              np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{np.abs(tab[k][:, :7] - tab[0][:, :7]).max(axis=0)}')
+        check(f'srclocate S8 the cost map at 2^{k} is the unit volume\'s to the bit',
+              cost[k] is not None and cost[0] is not None and np.array_equal(cost[k], cost[0]), '')
+        check(f'backproject S8 the maps at 2^{k} are the unit volume\'s to the bit',
+              maps[k] is not None and maps[0] is not None and np.array_equal(maps[k], maps[0]), '')
+    for k in (-30, 30):
+        ref = (tab[0][:, 7:].astype('=f8') * 4.0 ** k).astype('=f4')
+        check(f'pairasym S8 the energies at 2^{k} are the unit volume\'s times 4^{k} to the bit, the rest unchanged',
+              np.array_equal(tab[k][:, 7:], ref) and np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{tab[k][:, 7:]} against {ref}')
+    one = np.abs(tab[0][:, 3]) >= 0.5
+    check('pairasym S8 the planted source leaves one-sided pairs to scale',
+          int(one.sum()) >= 8 and bool(np.all(tab[-100][one, 3] == tab[0][one, 3])), f'{tab[0][:, 3]}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -8939,6 +8997,7 @@ def main():
         test_pairasym(build, work)
         test_srclocate(build, work)
         test_backproject(build, work)
+        test_srcloc_scale(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
