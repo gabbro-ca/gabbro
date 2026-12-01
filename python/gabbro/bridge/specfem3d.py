@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -264,6 +265,39 @@ class Settings:
     @property
     def nsample(self):
         return int(round(self.dt_sample / self.dt))
+
+
+## ---------------------------------------------------------------- numbers
+
+def _decimals(vals, nd, kind='f'):
+    '''
+    The fewest decimals, nd or more, at which the text of every value
+    of vals reads back as the same double.
+    '''
+    vals = [float(v) for v in vals]
+    while any(v == v and float(('%.*' + kind) % (nd, v)) != v for v in vals):
+        nd += 1
+    return nd
+
+
+def _num(v, nd=1, kind='f'):
+    '''
+    A caller's number as a deck file carries it: with nd decimals, the
+    text the file has always had, when that text reads back as the
+    same double, and otherwise with the fewest decimals that do. A
+    fixed-point number stays fixed point and takes no exponent, so a
+    d0 suffix follows it as before.
+
+    Args:
+        v    (float): the number
+        nd   (int)  : the decimals the file has always carried
+        kind (str)  : 'f' fixed point, 'e' with an exponent (the
+                      moments and the force)
+
+    Returns:
+        str: the text.
+    '''
+    return ('%.*' + kind) % (_decimals([v], nd, kind), v)
 
 
 ## ---------------------------------------------------------------- models
@@ -635,7 +669,7 @@ def write_interfaces(d, mesh, top):
 def par_file(template, settings, nproc, force, zone):
     '''the Par_file text of the moment-tensor runs or the force runs.'''
     pml  = settings.absorbing == 'pml'
-    vals = {'NPROC': nproc, 'NSTEP': settings.nstep, 'DT': '%.6f' % settings.dt,
+    vals = {'NPROC': nproc, 'NSTEP': settings.nstep, 'DT': _num(settings.dt, 6),
             'NGNOD': 8, 'MODEL': 'tomo', 'TOMOGRAPHY_PATH': './DATA/tomo_files/',
             'TOPOGRAPHY': '.false.', 'ATTENUATION': '.false.',
             'PML_CONDITIONS': '.true.' if pml else '.false.',
@@ -682,22 +716,22 @@ def write_cmt(path, settings, x, y, depth_km, elem):
     '''CMTSOLUTION of one unit moment-tensor element at frame x, y [m].'''
     m = {e: 0.0 for e in MOMENTS}
     m[elem] = settings.m0_unit * DYNE_CM
-    rows = ['PDE %s 0.0 0.0 %.3f 0.0 0.0 %s' % (settings.event_time, depth_km, elem),
+    rows = ['PDE %s 0.0 0.0 %s 0.0 0.0 %s' % (settings.event_time, _num(depth_km, 3), elem),
             'event name:      %s' % elem, 'time shift:      0.0000',
-            'half duration:   %.4f' % settings.hdur, 'latorUTM:        %.3f' % y,
-            'longorUTM:       %.3f' % x, 'depth:           %.4f' % depth_km]
-    rows += ['%s:%s%.6e' % (e, ' ' * (13 - len(e)), m[e]) for e in MOMENTS]
+            'half duration:   %s' % _num(settings.hdur, 4), 'latorUTM:        %.3f' % y,
+            'longorUTM:       %.3f' % x, 'depth:           %s' % _num(depth_km, 4)]
+    rows += ['%s:%s%s' % (e, ' ' * (13 - len(e)), _num(m[e], 6, 'e')) for e in MOMENTS]
     Path(path).write_text('\n'.join(rows) + '\n')
 
 
 def write_force(path, settings, x, y, depth_km, comp):
     '''FORCESOLUTION of one unit force along comp at frame x, y [m].'''
     e, n, u = FORCES[comp]
-    rows = ['FORCE  001', 'time shift:     0.0000', 'hdurorf0:       %.4f' % settings.hdur,
+    rows = ['FORCE  001', 'time shift:     0.0000', 'hdurorf0:       %s' % _num(settings.hdur, 4),
             'latorUTM:       %.3f' % y, 'longorUTM:      %.3f' % x,
-            'depth:          %.4f' % depth_km,
+            'depth:          %s' % _num(depth_km, 4),
             'source time function:            %d' % settings.force_stf,
-            'factor force source:             %.3e' % settings.f_unit,
+            'factor force source:             %s' % _num(settings.f_unit, 3, 'e'),
             'component dir vect source E:     %.1f' % e,
             'component dir vect source N:     %.1f' % n,
             'component dir vect source Z_UP:  %.1f' % u]

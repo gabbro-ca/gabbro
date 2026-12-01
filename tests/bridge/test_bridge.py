@@ -25,6 +25,9 @@ SPECFEM3D or MTUQ installed.
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
   resolution, Courant, the absorbing layer, a template's missing key).
+- numbers the decimals of a deck file cannot hold (a time step of
+  4e-7 s, the half duration, depth, moment and force of a source)
+  read back from the deck as given.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -366,6 +369,53 @@ def test_refusals(tmp):
           f'no resolution warning: {m["checks"]["warnings"]}')
 
 
+def test_numbers(tmp):
+    '''a number the decimals of its file cannot hold is written in full.'''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    m   = small_model()
+    top = small_top()
+
+    def deck(name, mesh=MESH, settings=SET, model=m, top=top):
+        d = tmp / name
+        sf.write_deck(d, model['vp'], model['vs'], model['rho'], top, mesh, FRAME, settings,
+                      stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file')
+        return d
+
+    def val(path, k, sep='='):
+        return [l.split(sep)[1].split()[0] for l in Path(path).read_text().splitlines()
+                if l.split(sep)[0].strip() == k]
+
+    ## the time step (issue #141): a step six decimals cannot hold is in
+    ## both Par_files as given, in fixed point
+    for dt, text in ((3.125e-4, '0.0003125'), (4e-7, '0.0000004')):
+        ## the control: six decimals do not hold this step
+        check(float('%.6f' % dt) != dt, f'[control] six decimals hold dt={dt}')
+        d = deck(f'num_dt_{text}', settings=dc.replace(SET, dt=dt, dt_sample=10 * dt, t_rec=250 * dt))
+        for fn in ('Par_file', 'Par_file.force'):
+            check(val(d / 'DATA' / fn, 'DT') == [text] and float(text) == dt,
+                  f'{fn} DT of dt={dt}: {val(d / "DATA" / fn, "DT")}')
+    ## the numbers of a source: half duration, depth, moment and force
+    st  = dc.replace(SET, hdur=2.5e-5, m0_unit=1.2345678e13, f_unit=1.23456e10)
+    d   = deck('num_src', settings=st)
+    pos = dict(position(), depth_km=1.23456)
+    cmt = sf.write_source(d, pos, 'Mrt') / 'DATA/CMTSOLUTION'
+    frc = sf.write_source(d, pos, 'Fz') / 'DATA/FORCESOLUTION'
+    check(float(val(cmt, 'half duration', ':')[0]) == 2.5e-5
+          and float(val(frc, 'hdurorf0', ':')[0]) == 2.5e-5, 'half duration of 2.5e-5 s')
+    check(float(val(cmt, 'depth', ':')[0]) == 1.23456 and float(val(frc, 'depth', ':')[0]) == 1.23456
+          and cmt.read_text().splitlines()[0].split()[9] == '1.23456', 'depth of 1.23456 km')
+    check(float(val(cmt, 'Mrt', ':')[0]) == 1.2345678e13 * 1e7 and val(cmt, 'Mrr', ':') == ['0.000000e+00'],
+          f'moment of 1.2345678e13 N m: {val(cmt, "Mrt", ":")}')
+    check(float(val(frc, 'factor force source', ':')[0]) == 1.23456e10,
+          f'force of 1.23456e10 N: {val(frc, "factor force source", ":")}')
+    ## the control: a number its decimals hold keeps the text it always had
+    check(sf._num(0.005, 6) == '0.005000' and sf._num(0.1, 4) == '0.1000'
+          and sf._num(1e20, 6, 'e') == '1.000000e+20' and sf._num(1e10, 3, 'e') == '1.000e+10'
+          and sf._num(-4000.0) == '-4000.0' and sf._num(8000) == '8000.0',
+          '[control] a number its decimals hold changed its text')
+
+
 ## ---------------------------------------------------------------- runs
 
 FAKE_SOLVER = '''#!{py}
@@ -627,6 +677,7 @@ def main():
         test_geodesy()
         test_deck(tmp)
         test_refusals(tmp)
+        test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)
         test_mtuq(tmp, gf)

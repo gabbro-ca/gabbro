@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:19 MST
+Updated 2026-12-01 10:38 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -83,6 +83,27 @@ rows that follow `NMATERIALS` and `NREGIONS` are replaced in place
 (`replace_block`): one tomography material, one region over the
 whole block. Every key the bridge sets is in `par_file()` and
 `mesh_par()`; `Settings.par` adds or overrides any other.
+
+**Numbers.** A number of the caller's is written so that the file
+reads back as the double the checks used. It keeps the decimals its
+file has always carried when they hold it: `DT` six, the half
+duration and the depth of a source four (the depth on the `PDE` line
+three), a moment `%.6e` and the force `%.3e`. A deck those decimals
+held is therefore the same to the byte. A number they cannot hold
+takes the fewest decimals that read back as the same double, in the
+same form, fixed point staying fixed point with no exponent: a step
+of $3.125 \times 10^{-4}$ s is `DT = 0.0003125`, and a half duration
+of $2.5 \times 10^{-5}$ s is `0.000025`. The example files of the
+SPECFEM3D repository carry such values in fixed point with one to
+five decimals (`DT = 0.03`, `0.33333d0`, `0.005d0`; read 2026-12-01),
+and none with an exponent outside the moments and the force, so no
+new form enters a deck. The frame positions of the stations and the
+sources come from the projection and stay at `%.3f`, half a
+millimetre. Changed 2026-12-01 10:38 MST (issue #141): `DT` was written
+with `%.6f`, so a step of $3.125 \times 10^{-4}$ s became `0.000313`
+and one of $4 \times 10^{-7}$ s `0.000000`, while `NSTEP` and the
+Courant number of sect. 4 used the step as given; the half duration,
+depth, moment and force of a source were rounded the same way.
 
 **Stations.** `STATIONS` lists `S0001`, `S0002`, ... in the order
 given, network `Settings.network`, $y$ then $x$ in the frame, at the
@@ -249,7 +270,10 @@ each family.
 SAC from struct-packed fixtures both ways and both byte orders;
 geodesy against Vincenty's worked example and the projection's
 symmetries; a deck from a small model and stand-in templates written
-for the suite, file by file; the refusals of sect. 4, each by its reason; the installation
+for the suite, file by file; the refusals of sect. 4, each by its reason; numbers
+the decimals of their file cannot hold (a time step, and the half
+duration, depth, moment and force of a source) read back from the
+deck as given; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in
