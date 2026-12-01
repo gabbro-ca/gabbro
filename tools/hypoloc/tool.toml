@@ -37,29 +37,25 @@ vpvs= times the P times. ground= is the velocity cube the fields were
 made from, read for its ground surface (a node is air when its
 velocity is not finite or at most air=, which must be finite and leave
 some ground). hypo= holds one column per event, n1 at least 3 (x, y,
-depth in metres, the cube's frame), the start of each. The fields hold
-no time off their grid, so a start whose x or y is before the first or
-past the last node of ttp=, or whose depth is below its last node, is
-refused in one line that names the event and the axis, and so is such
-a depth of zstarts=; a start above the ground is put on the ground
-limit. A column of ground= with no ground holds no time either: a
-start over one is refused in one line that names the event. Every
-event is located at once by weighted Gauss-Newton: the unknowns are
+depth in metres, the cube's frame), the start of each. A start off
+the grid of ttp= in x or y, or below its last node (in hypo= or in
+zstarts=), is refused in one line that names the event and the axis,
+and so is a start over a column of ground= with no ground; a start
+above the ground is put on the ground limit. Every event is located at
+once by weighted Gauss-Newton: the unknowns are
 the position and an origin-time shift, the times and their gradients
 are read from the fields trilinearly, the gradient by central
-differences of h= metres (the vertical one from the event's point and
-the point h= below it, where the point h= above it would be above the
-ground surface; any of the three from the event's point and the point
-h= from it on the grid, where the other point would be off the grid of
-the fields), and each pick weighs one over its uncertainty. From
+differences of h= metres (one-sided, from the event's point and the
+point h= from it, where the other point would be above the ground
+surface or off the grid of the fields), and each pick weighs one over
+its uncertainty. From
 iteration rwfrom= on, the weights are Tukey's biweight of each pick's
 weighted residual about its event's median, with a cutoff of biweight=
 times the event's normalised median absolute deviation, floored at
 madfloor=. A step longer than maxstep= metres is shortened to it, a
-step that would leave the grid of the fields is shortened to the face
-it would cross (an event on a face keeps the part of its step along
-the face), a step that would end over a column with no ground is
-halved up to five times and then not taken, a step that would raise
+step is cut at a face of the grid of the fields, a step that would end
+over a column with no ground is halved up to five times and then not
+taken, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
 above the ground less below= metres. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
@@ -82,31 +78,13 @@ header's hypoloc_columns= names them. Held at the ground is 1 when the
 solution written is on the ground limit, the ground surface of its
 column less below=, and 0 for an event that the limit held on the way
 and that left it. No value written is nan or inf. residout= writes
-each pick's residual at its event's kept solution. The defaults of h=
-and steptol= are the tool's limit near the ground surface and on a
-coarse grid: there an event is found to one or two metres where a
-deeper one is found to centimetres. On a 100 m grid with exact picks,
-an event 100 m deep is found 1.19 m off from a start 200 m deep, and
-one 800 m deep to 0.00 m: with h= half the node spacing the central
-difference straddles two cells whose vertical slopes differ by a
-factor of two to three, each iteration closes about half of what is
-left (5.17, 2.44, 1.19 m), and steptol=5 ends it at the fourth. Of 200
-events 50 to 150 m deep, each started at the ground surface, 157, 195
-and 199 are found within 1 m on grids of 100, 50 and 25 m; of 200
-events 26 to 50 m deep, whose solution is itself within h= of the
-surface, 200, 70 and 103. Events 150 m deep or more are found within
-0.5 m on all three. Where events lie that close to the surface, or the
-grid is that coarse, give a smaller h=, a smaller steptol=, or both:
-h=10 finds the event 100 m deep to 0.08 m, and steptol=0.5 to 0.29 m
-in six iterations for four. On the three grids steptol=0.5 finds 200,
-200 and 200 of the events 50 to 150 m deep within 1 m and 200, 177 and
-197 of those 26 to 50 m deep; h=10 with steptol=0.5 finds 200, 198 and
-200 of each. A smaller h= has a cost of its own from a start at the
-ground surface: on the 50 m grid h=10 left one of the 200 events 50 to
-150 m deep 90 m off, marked converged, and one of 200 deeper ones
-368 m off, not converged, where the default and steptol=0.5 left none
-(D13 of the spec). Runs in the python package (numpy only), the fields
-read as a memory map; the outputs are named files. Float data only.
+each pick's residual at its event's kept solution. With the defaults
+an event near the ground surface, or on a plane of nodes of a coarse
+grid, is found to one or two metres where a deeper one is found to
+centimetres: a smaller h=, a smaller steptol=, or both find it, each
+at a cost (see h= and steptol= below, and D13 of the spec). Runs in
+the python package (numpy only), the fields read as a memory map; the
+outputs are named files. Float data only.
 """
 
 references = [
