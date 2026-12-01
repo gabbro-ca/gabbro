@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-11-30 23:47 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -57,10 +57,10 @@ it was copied.
 par_template, mesh_par_template)`.
 
 **Models.** `vp`, `vs` and `rho` are RSF cubes on one grid, $n_1 = x$,
-$n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and kg/m$^3$. A
-`unit=` key or an axis unit in km, km/s or g/cm$^3$ is refused, and
+$n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
+`unit=` key or an axis unit in km, km/s or $\text{g/cm}^3$ is refused, and
 so is a model whose largest vp is under 100 or largest rho under 100
-(km/s or g/cm$^3$ by the look of it). The grid is written as the
+(km/s or $\text{g/cm}^3$ by the look of it). The grid is written as the
 solver's tomography file, $x$ fastest, then $y$, then $z$ from the
 bottom, one line per node, `%.1f`. `top` is the topography, an RSF
 surface $n_1 = x$, $n_2 = y$, in m.
@@ -235,7 +235,7 @@ lune (Tape and Tape, 2012), $n_1$ = $\gamma$ from $-30$ to $30$ deg,
 $n_2$ = $\delta$ from $-90$ to $90$ deg, cell centres on the axes, the
 normalized weights summed per cell (the cells sum to one); the
 header carries the 95 per cent interval of $\delta$, the best
-solution, the depth, the effective sample size and the $\Delta$BIC of
+solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
 each family.
 
 ## 8. Tests and the parity case
@@ -285,7 +285,7 @@ cpu: `tests/bridge/parity.py` on the model D runs of
 `rev3/mtuq_agu26/sf3d_pml/D` (the paper's, solved 2026-11-09) against
 the folders `mt_sf3d_collect.py` wrote in its `gf/`.
 
-| position | traces | identical to the bit | worst $\lvert$difference$\rvert$ / peak | time axes differing |
+| position | traces | identical to the bit | worst $\lvert\text{difference}\rvert$ / peak | time axes differing |
 |:--|--:|--:|--:|--:|
 | `c992_ep0np1_z060` | 4914 | 2400 | $1.11 \times 10^{-7}$ | 0 |
 | `c992_ep0np1_z100` | 4914 | 2554 | $1.18 \times 10^{-7}$ | 0 |
