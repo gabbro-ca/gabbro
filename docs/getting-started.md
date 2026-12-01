@@ -131,7 +131,11 @@ headers with one name in two places never share, and the mapping
 runs backwards exactly, which is what `gb orphans` relies on. The
 header records the absolute binary path in `in=`. A header written
 inside `GB_DATAPATH` itself earns a loud caution on stderr: binaries
-live there, work does not. `docs/guide/data-model.md` (Where the
+live there, work does not. A binary is created by its own name and
+never through a symbolic link: one found at the binary's path, or in
+place of a directory of the mirror, is refused by name and nothing
+is written, so `GB_DATAPATH` should be a directory no other user can
+write to. `docs/guide/data-model.md` (Where the
 binary lives) walks the three layouts with real files and shows an
 orphan being found; ADR 0013 is the reasoning.
 

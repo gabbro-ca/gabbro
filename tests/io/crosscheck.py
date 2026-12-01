@@ -404,6 +404,85 @@ def keys_are_keys(build, work):
           rc == 0 and 'note="kept"' in text, err.strip() or text)
 
 
+def never_through_a_link(build, work):
+    '''a binary is created by its own name and never through a
+    symbolic link, by either writer (outside review 2026-12-01): the
+    mirror's path can be told in advance, so a link planted at it
+    under a root someone else can write to had its target
+    overwritten. the link is refused by name, what it points at is
+    untouched, no header is left, and the same holds for a link in
+    place of one of the mirror's directories.'''
+    from gabbro import datapath
+    here = (work / 'guards').resolve()
+    here.mkdir(exist_ok=True)
+    dp   = here / 'dp'
+    was  = os.environ.get('GB_DATAPATH')
+    os.environ['GB_DATAPATH'] = str(dp)
+
+    def write(who, hdr):
+        '''(refused, message) of one split write by C or by python.'''
+        if who == 'C':
+            p = subprocess.run([str(Path(build) / 'gbspike'), 'n1=4',
+                                f'out={hdr}'], capture_output=True,
+                               env={'GB_DATAPATH': str(dp),
+                                    'PATH': '/usr/bin:/bin'})
+            return p.returncode != 0, p.stderr.decode(errors='replace')
+        try:
+            with rsf.create(hdr, axes=[4]) as w:
+                w.array[:] = 1.0
+            return False, ''
+        except rsf.RsfError as exc:
+            return True, str(exc)
+
+    try:
+        for who in ('C', 'python'):
+            victim = here / f'victim_{who}.txt'
+            victim.write_text('precious\n')
+            hdr    = here / f'link_{who}.rsf'
+            binary, _note = datapath.mirror(hdr, dp)
+            binary.symlink_to(victim)
+            refused, msg = write(who, hdr)
+            check(f'{who}: a link planted at the binary is refused, by name',
+                  refused and 'is a symbolic link' in msg
+                  and str(binary) in msg, msg.strip())
+            check(f'{who}: what the link points at is untouched, and no '
+                  f'header is left',
+                  victim.read_text() == 'precious\n' and not hdr.exists()
+                  and binary.is_symlink())
+            binary.unlink()
+
+            sub  = here / f'sub_{who}'
+            away = here / f'away_{who}'
+            sub.mkdir()
+            away.mkdir()
+            mdir = datapath.mirror(sub / 'u.rsf', dp)[0].parent
+            mdir.rmdir()
+            mdir.symlink_to(away)
+            refused, msg = write(who, sub / 'u.rsf')
+            check(f'{who}: a link in place of a directory of the mirror is '
+                  f'refused',
+                  refused and 'under GB_DATAPATH is a symbolic link' in msg
+                  and not any(away.iterdir())
+                  and not (sub / 'u.rsf').exists(), msg.strip())
+            mdir.unlink()
+
+            ## and an ordinary split write is as it was, twice over:
+            ## the second finds the first's binary and replaces it.
+            hdr = here / f'plain_{who}.rsf'
+            first  = write(who, hdr)
+            second = write(who, hdr)
+            check(f'{who}: an ordinary split write, and a second over it, '
+                  f'are as before',
+                  not first[0] and not second[0]
+                  and float(np.asarray(rsf.open(hdr).array).sum()) == 4.0,
+                  first[1] + second[1])
+    finally:
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -849,6 +928,7 @@ def main():
     quotes_and_one_line(args.build, work)
     print('== a key is a key, and no binary through a link ==')
     keys_are_keys(args.build, work)
+    never_through_a_link(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     ## the synthetic corpus rides along so that the edge cases live in

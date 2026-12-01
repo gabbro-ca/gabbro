@@ -1206,6 +1206,45 @@ static int mkdir_p(char *path, gb_error *err)
     return 0;
 }
 
+/* create every directory of a mirrored binary's path below the root
+ * (the first rlen bytes of path), and hold each to being a directory
+ * and not a symbolic link. the path mirrors a realpath, so no link
+ * belongs in it: one planted under a root that someone else can write
+ * to would send the binary, and whatever is written after it, to
+ * wherever the link points. */
+static int mirror_dirs(char *path, size_t rlen, gb_error *err)
+{
+    char *p;
+
+    if (strlen(path) <= rlen) return 0;
+    for (p = path + rlen + 1; *p != '\0'; p++) {
+        struct stat st;
+        int         rc = 0;
+
+        if (*p != '/') continue;
+        *p = '\0';
+        if (mkdir(path, 0777) != 0 && errno != EEXIST)
+            rc = gb_error_set(err, GB_E_IO,
+                              "cannot create directory '%s': %s", path,
+                              strerror(errno));
+        else if (lstat(path, &st) != 0)
+            rc = gb_error_set(err, GB_E_IO, "cannot read '%s': %s", path,
+                              strerror(errno));
+        else if (S_ISLNK(st.st_mode))
+            rc = gb_error_set(err, GB_E_IO,
+                              "'%s' under GB_DATAPATH is a symbolic link, "
+                              "and a binary is never written through one",
+                              path);
+        else if (!S_ISDIR(st.st_mode))
+            rc = gb_error_set(err, GB_E_IO,
+                              "'%s' under GB_DATAPATH is not a directory",
+                              path);
+        *p = '/';
+        if (rc != 0) return rc;
+    }
+    return 0;
+}
+
 /* the mirror under $GB_DATAPATH (ADR 0013): <root>/myhome/<rest> for
  * a header under the user's home, <root>/<real absolute dir> for
  * anything else, then the header's own name plus @. invertible by
@@ -1327,7 +1366,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     }
     snprintf(out, need, "%.*s%s%s/%s@", (int)rlen, rroot, tag, rel, base);
 
-    if (mkdir_p(out, err) != 0) goto done;
+    if (mirror_dirs(out, rlen, err) != 0) goto done;
     f->in_val = dup_str(out);
     if (f->in_val == NULL) {
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
@@ -1733,10 +1772,27 @@ int gb_flush_header(gb_file *f, gb_error *err)
                                 strerror(errno));
         {
             struct stat st;
+            int         fd;
 
-            f->bin_made = stat(f->bin_path, &st) != 0;
+            /* lstat here and O_NOFOLLOW below: the binary's name is
+             * the writer's own (the mirror's, or the header's name
+             * plus @), so a symbolic link at it was put there by
+             * someone else, and writing through it would overwrite
+             * whatever it points at. it is refused, and it is not
+             * counted as made, so a discard leaves it alone too. */
+            f->bin_made = lstat(f->bin_path, &st) != 0;
+            fd = open(f->bin_path,
+                      O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
+            if (fd < 0 && !f->bin_made && S_ISLNK(st.st_mode))
+                return gb_error_set(err, GB_E_IO,
+                                    "cannot create binary '%s': it is a "
+                                    "symbolic link, and a binary is never "
+                                    "written through one", f->bin_path);
+            if (fd >= 0) {
+                f->bin_fp = fdopen(fd, "wb");
+                if (f->bin_fp == NULL) close(fd);
+            }
         }
-        f->bin_fp = fopen(f->bin_path, "wb");
         if (f->bin_fp == NULL)
             return gb_error_set(err, GB_E_IO,
                                 "cannot create binary '%s': %s", f->bin_path,

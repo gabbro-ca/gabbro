@@ -353,6 +353,26 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# a binary is created by its own name and never through a symbolic
+# link (outside review 2026-12-01): the mirror's path can be told in
+# advance, so a link planted at <GB_DATAPATH>/<dir>/<name>@ under a
+# root someone else can write to had its target overwritten. the link
+# is refused by name, what it points at is untouched and no header is
+# left; the same for a link in place of one of the mirror's
+# directories.
+"$GB"spike n1=4 out="$WORK/lnk_probe.rsf"
+LNKDIR=$(dirname "$(binof "$WORK/lnk_probe.rsf")")
+printf 'precious\n' > "$WORK/lnk_victim.txt"
+ln -s "$WORK/lnk_victim.txt" "$LNKDIR/lnk_t.rsf@"
+check "a link planted at the binary's path is refused, by name" "1 1" \
+    "$("$GB"spike n1=4 out="$WORK/lnk_t.rsf" >/dev/null 2>"$WORK/lnk.err"; echo $?) $(grep -c 'is a symbolic link, and a binary is never written through one' "$WORK/lnk.err")"
+check "what the link points at is untouched, and no header is left" "precious absent" \
+    "$(cat "$WORK/lnk_victim.txt") $(test -e "$WORK/lnk_t.rsf" && echo present || echo absent)"
+mkdir -p "$WORK/lnk_sub" "$WORK/lnk_else"
+ln -s "$WORK/lnk_else" "$LNKDIR/lnk_sub"
+check "a link in place of a directory of the mirror is refused" "1 1 0" \
+    "$("$GB"spike n1=4 out="$WORK/lnk_sub/u.rsf" >/dev/null 2>"$WORK/lnk.err"; echo $?) $(grep -c 'under GB_DATAPATH is a symbolic link' "$WORK/lnk.err") $(ls "$WORK/lnk_else" | wc -l | tr -d ' ')"
+rm -f "$LNKDIR/lnk_t.rsf@" "$LNKDIR/lnk_sub"
 # a name put writes is a header key: one holding a newline, a blank or
 # a quote would write a line that binds something else (a key of
 # "x<newline>n2" with the value 9 wrote n2=9 into the header). refused

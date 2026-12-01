@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -675,8 +675,34 @@ class RsfWriter:
             self._array = np.memmap(self.path, dtype=self.dtype, mode='r+',
                                     offset=off, shape=self.shape)
         else:
-            self._array = np.memmap(self.binary, dtype=self.dtype,
-                                    mode='w+', shape=self.shape)
+            self._array = self._map_binary(nbytes)
+
+    def _map_binary(self, nbytes):
+        '''the binary created and mapped writable, never through a
+        symbolic link: its name is the writer's own (the mirror's, or
+        the header's plus @), so a link at it was put there by someone
+        else, and writing through it would overwrite whatever it
+        points at (the C writer's rule, src/libgb/file.c). the map is
+        made on the descriptor that created the file, so nothing can
+        be put in its place between the two; the header already
+        written is taken back on a refusal.'''
+        flags = (os.O_RDWR | os.O_CREAT | os.O_TRUNC
+                 | getattr(os, 'O_NOFOLLOW', 0))
+        try:
+            fd = os.open(self.binary, flags, 0o666)
+        except OSError as exc:
+            self.path.unlink(missing_ok=True)
+            if self.binary.is_symlink():
+                raise RsfError(
+                    f"cannot create binary '{self.binary}': it is a "
+                    f"symbolic link, and a binary is never written "
+                    f"through one") from None
+            raise RsfError(f"cannot create binary '{self.binary}': "
+                           f"{exc.strerror}") from None
+        with os.fdopen(fd, 'r+b') as f:
+            f.truncate(nbytes)
+            return np.memmap(f, dtype=self.dtype, mode='r+',
+                             shape=self.shape)
 
     @property
     def shape(self):
