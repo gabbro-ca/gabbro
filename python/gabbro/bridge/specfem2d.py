@@ -616,24 +616,35 @@ def layer_vmin(ly):
     return float(v) if v else float(ly.get('vp_min', ly.get('vp')))
 
 
-def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
+def _aspect(hx, h):
+    '''the aspect ratio of an element hx wide and h tall.'''
+    return max(hx, h) / min(hx, h) if min(hx, h) > 0 else float('inf')
+
+
+def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=None):
     '''
     Resolution and cost, per layer: the Courant rule guards stability,
-    this guards the rest.
+    this guards the rest. The mesher spreads a layer's rows over its
+    thickness at every x, so its elements are hz tall at its thinnest
+    point and hz_max at its thickest.
 
         ppw    GLL points per minimum wavelength,
-               (NGLL - 1) lambda_min / max(hx, hz), with
+               (NGLL - 1) lambda_min / max(hx, hz_max), with
                lambda_min = vmin / (SHOULDER fpeak)
-        aspect max(hx, hz) / min(hx, hz)
+        aspect max(hx, h) / min(hx, h), the worse of h = hz and
+               h = hz_max
         m      dt / DT_courant, the solver steps per output sample
 
     Args:
         layers   (list)    : analyse_layers' list
-        hz       (dict)    : [m] element height per layer (and 'slab')
+        hz       (dict)    : [m] smallest element height per layer (and
+                             'slab'), the one the Courant rule takes
         hx       (float)   : [m] element width
         fpeak    (float)   : [Hz] the Ricker's peak
         m        (int)     : solver steps per output sample
         settings (Settings): the limits, and resolution
+        hz_max   (dict)    : [m] largest element height per layer; None
+                             for layers of one thickness (hz)
 
     Returns:
         dict: the report; a refusal raises unless settings.resolution
@@ -641,35 +652,46 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
     '''
     s = settings
     f_hi = SHOULDER * float(fpeak)
-    rows, warn, refuse = [], [], []
+    rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
         if ly.get('kind') == 'empty' or k not in hz:
             continue
-        h_eff  = max(hx, hz[k])
-        h_min  = min(hx, hz[k])
+        h_lo   = hz[k]
+        h_hi   = max(h_lo, (hz_max or hz).get(k, h_lo))
+        h_eff  = max(hx, h_hi)
         vmin   = layer_vmin(ly)
         lam    = vmin / f_hi
         ppw    = (NGLL - 1) * lam / h_eff
-        aspect = h_eff / h_min if h_min > 0 else float('inf')
+        h_asp  = h_lo if _aspect(hx, h_lo) >= _aspect(hx, h_hi) else h_hi
+        aspect = _aspect(hx, h_asp)
         rows.append({'layer': k, 'kind': ly.get('kind'), 'vmin': vmin, 'lambda_min': lam,
-                     'hz': hz[k], 'h_eff': h_eff, 'ppw': ppw, 'aspect': aspect})
-        tag = f'layer {k} ({ly.get("kind")})'
+                     'hz': h_lo, 'hz_max': h_hi, 'h_eff': h_eff, 'ppw': ppw, 'aspect': aspect})
+        thin.append(_aspect(hx, h_lo))
+        tag  = f'layer {k} ({ly.get("kind")})'
+        ## a layer with relief whose tallest elements are its coarse
+        ## dimension: say so, since hx alone does not show it
+        tall  = h_hi > max(hx, h_lo)
+        where = ', its tallest, where the layer is thickest' if tall else ''
+        size  = f', element {h_eff:g} m{where}'               if tall else ''
+        cure  = 'give the layer more rows, '                  if tall else ''
         if ppw < s.ppw_refuse:
             refuse.append(f'{tag}: {ppw:.2f} GLL points per minimum wavelength (vmin '
                           f'{vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
-                          f'element {h_eff:g} m), below {s.ppw_refuse:.1f}')
+                          f'element {h_eff:g} m{where}), below {s.ppw_refuse:.1f}')
         elif ppw < s.ppw_warn:
             warn.append(f'{tag}: only {ppw:.2f} GLL points per minimum wavelength '
-                        f'(vmin {vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz): '
-                        f'dispersion at the Ricker\'s shoulder; refine hx or lower fpeak')
+                        f'(vmin {vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz{size}): '
+                        f'dispersion at the Ricker\'s shoulder; {cure}refine hx or lower fpeak')
         if aspect > s.aspect_refuse:
+            why = ('the layer is far thinner than an element and collapses the time step'
+                   if h_asp < hx else 'its elements are far taller than they are wide')
             refuse.append(f'{tag}: element aspect ratio {aspect:.0f}:1 (hx {hx:g}, hz '
-                          f'{hz[k]:g}), above {s.aspect_refuse:.0f}; the layer is far '
-                          f'thinner than an element and collapses the time step')
+                          f'{h_asp:g}), above {s.aspect_refuse:.0f}; {why}')
         elif aspect > s.aspect_warn:
-            warn.append(f'{tag}: element aspect ratio {aspect:.1f}:1 (hx {hx:g}, hz {hz[k]:g})')
+            warn.append(f'{tag}: element aspect ratio {aspect:.1f}:1 (hx {hx:g}, hz {h_asp:g})')
     binding  = min(rows, key=lambda r: r['ppw']) if rows else None
-    thinnest = max(rows, key=lambda r: r['aspect']) if rows else None
+    worst    = max(rows, key=lambda r: r['aspect']) if rows else None
+    thinnest = rows[thin.index(max(thin))] if rows else None
     if m > s.msub_refuse:
         why = ('' if thinnest is None else
                f'; layer {thinnest["layer"]} ({thinnest["kind"]}), {thinnest["hz"]:g} m '
@@ -681,7 +703,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
     rep = {'shoulder': SHOULDER, 'fpeak': float(fpeak), 'layers': rows, 'm': int(m),
            'ppw_min': None if binding is None else binding['ppw'],
            'ppw_min_layer': None if binding is None else binding['layer'],
-           'aspect_max': None if thinnest is None else thinnest['aspect'],
+           'aspect_max': None if worst is None else worst['aspect'],
            'thresholds': {'ppw_warn': s.ppw_warn, 'ppw_refuse': s.ppw_refuse,
                           'aspect_warn': s.aspect_warn, 'aspect_refuse': s.aspect_refuse,
                           'm_warn': s.msub_warn, 'm_refuse': s.msub_refuse},
@@ -769,6 +791,11 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     DT = dt / m with m = ceil(dt / DT_courant) and m solver steps per
     output sample, so the seismograms land exactly on dt. t = 0 is the
     source time function's first sample: USER_T0 = 1.5 / fpeak.
+
+    The mesher spreads a layer's rows over its thickness at every x,
+    so its elements are thick_min / rows to thick_max / rows tall:
+    the Courant rule takes the smallest height (hz), the resolution
+    check the largest (resolution_report).
 
     Args:
         sem_dir     (str)     : the deck folder
@@ -1042,11 +1069,16 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             regions.append((1, nx_el, ra, rb, matnum[k]))
     reg_lines = ['%d %d %d %d %d' % tuple(int(v) for v in rg) for rg in regions]
 
-    ## ---- the time step: stability here, resolution and cost reported
-    hz = {}
+    ## ---- the time step: stability here, resolution and cost reported.
+    ## the mesher spreads a layer's rows over its thickness at every x:
+    ## its smallest element height (hz) sets the step, its largest
+    ## (hz_max) the resolution. the bottom layer ends at the flat zbot
+    hz, hz_max = {}, {}
     for k, ly in enumerate(layers):
-        th    = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
-        hz[k] = th / rows[k]
+        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
+        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
+        hz[k]     = th / rows[k]
+        hz_max[k] = tx / rows[k]
     if slab_rows:
         hz['slab'] = zslab / slab_rows
     vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
@@ -1056,7 +1088,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     m       = int(math.ceil(dt / dt_sugg - 1e-9))
     big_dt  = dt / m
     nstep   = nt * m
-    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log)
+    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max)
     t0      = 1.5 / fpeak
     seis    = max(m, (min(nstep, s.seismos_every) // m) * m)
 

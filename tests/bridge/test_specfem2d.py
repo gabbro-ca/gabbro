@@ -28,7 +28,8 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   reason: km units, axes contradicting the labels, gridded anisotropy,
   water below solid, a template missing a key; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
-  degenerate element is refused.
+  degenerate element is refused; a layer with relief is judged on its
+  tallest elements, and steps on its shortest.
 - a (z, x)-labelled model builds the same deck, and the same bytes
   unlabelled do not; wav= writes the external source; two shots write
   two sub-decks.
@@ -356,6 +357,69 @@ def test_resolution(tmp):
             'an aspect ratio of 50:1', 'aspect ratio')
 
 
+def sloping(d, top=60.0, bot=600.0, nx=61, nz=51, h=20.0):
+    '''a two-layer model whose sea floor deepens from top to bot across
+    it, so the water's elements grow with it.'''
+    d.mkdir(parents=True, exist_ok=True)
+    x     = np.arange(nx) * h
+    floor = top + (bot - top) * x / x[-1]
+    k     = ((np.arange(nz) * h)[:, None] >= floor[None, :]).astype(int)
+    grid  = [rsf.Axis(nx, h, 0.0, 'x', 'm'), rsf.Axis(nz, h, 0.0, 'z', 'm')]
+    for nm, vals, u in (('vp', [1500.0, 3000.0], 'm/s'), ('vs', [0.0, 1700.0], 'm/s'),
+                        ('rho', [1000.0, 2200.0], 'kg/m3')):
+        write(d / f'{nm}.rsf', np.choose(k, vals), grid, {'unit': u})
+    write(d / 'horizons.rsf', floor[None, :],
+          [rsf.Axis(nx, h, 0.0, 'x', 'm'), rsf.Axis(1, 1.0, 0.0, 'horizon')], dtype='float64')
+    points(d / 'sou.rsf', [[100.0, 20.0]], 'source')
+    points(d / 'rec.rsf', [[300.0, 10.0]], 'receiver')
+    return dict(fpeak=10.0, nt=500, dt=0.001, hx=h, pad=200.0)
+
+
+def test_relief(tmp):
+    ## a layer's rows are spread over its thickness at every x, so its
+    ## tallest elements set the resolution and its shortest the time
+    ## step (#140). three rows of water over a sea floor from 60 m to
+    ## 600 m: 200 m elements, 1.2 points of the water's 60 m wavelength
+    r  = tmp / 'relief'
+    kw = sloping(r)
+    refuses(lambda: deck_of(r, sett=sf.Settings(**kw, rows=[3, 10]), aniso=False),
+            '200 m elements in 600 m of water', 'layer 0 (water): 1.20 GLL points')
+    deck = deck_of(r, sett=sf.Settings(**kw, rows=[3, 10], resolution=False), aniso=False)[0]
+    wat, sol = deck['resolution']['layers']
+    check(abs(wat['hz'] - 20.0) < 1e-9 and abs(wat.get('hz_max', 0.0) - 200.0) < 1e-9
+          and abs(wat['h_eff'] - 200.0) < 1e-9 and abs(wat['ppw'] - 1.2) < 1e-9
+          and abs(wat['aspect'] - 10.0) < 1e-9,
+          f'the water under relief: {wat}')
+    ## the bottom layer, from the sea floor down to the flat bottom at 1000 m
+    check(abs(sol['hz'] - 40.0) < 1e-9 and abs(sol.get('hz_max', 0.0) - 94.0) < 1e-9
+          and abs(sol['ppw'] - (sf.NGLL - 1) * 68.0 / 94.0) < 1e-9
+          and abs(sol['aspect'] - 4.7) < 1e-9,
+          f'the bottom layer under relief: {sol}')
+    res = deck['resolution']
+    check(res['ppw_min_layer'] == 0 and abs(res['ppw_min'] - 1.2) < 1e-9
+          and abs(res['aspect_max'] - 10.0) < 1e-9,
+          f'the binding layer under relief: {res["ppw_min_layer"]}, {res["ppw_min"]}')
+    ## twelve rows: 5 m to 50 m elements. the tallest warn (4.8 points),
+    ## the shortest set the Courant step
+    log  = Log()
+    deck = deck_of(r, out='deck12', sett=sf.Settings(**kw, rows=[12, 10]), aniso=False, log=log)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(log.has('warning, resolution: layer 0 (water): only 4.80 GLL points')
+          and abs(wat['aspect'] - 4.0) < 1e-9, f'no warning for 50 m elements: {log.lines}')
+    want = sf.COURANT * sf.GLL_GAP * 5.0 / 1500.0
+    check(abs(deck['dt_suggested'] - want) < 1e-15,
+          f'the Courant step {deck["dt_suggested"]} is not the 5 m elements\' {want}')
+    ## the control: the same rows over a flat sea floor at 60 m are 20 m
+    ## elements at 12 points, one height, and build
+    c    = tmp / 'relief_flat'
+    kw   = sloping(c, bot=60.0)
+    deck = deck_of(c, sett=sf.Settings(**kw, rows=[3, 10]), aniso=False)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(wat['hz'] == wat.get('hz_max') == 20.0 and abs(wat['ppw'] - 12.0) < 1e-9
+          and abs(wat['aspect'] - 1.0) < 1e-9,
+          f'[control] a flat sea floor under the same rows: {wat}')
+
+
 def test_paths(tmp, base):
     ## a (z, x)-labelled model builds the same deck as the (x, z) one
     zx = tmp / 'zx'
@@ -597,7 +661,14 @@ def test_example(tmp):
           f'the example deck {deck["nx_el"]} x {deck["nz_el"]}, NSTEP {deck["NSTEP"]}')
     check(kinds == {0: 'water', 1: 'aniso', 2: 'iso'} and deck['taper_bands'] == 8
           and deck['pml_elems'] == 20, f'the example\'s layers {kinds}')
-    check(abs(deck['resolution']['ppw_min'] - 6.0) < 1e-9, 'the example\'s resolution')
+    ## the sediment's 16 rows span 310 m to 390 m of it: its tallest
+    ## elements, 24.375 m under the sea floor's crest, hold 4.92 points
+    ## of its 30 m wavelength, where its shortest alone gave 6 (#140)
+    res = deck['resolution']
+    sed = res['layers'][1]
+    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 24.375) < 1e-9 and res['ppw_min_layer'] == 1
+          and abs(sed['hz'] - 19.375) < 1e-9 and abs(sed.get('hz_max', 0.0) - 24.375) < 1e-9,
+          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}')
 
 
 ## ---------------------------------------------------------------- the real solver
@@ -678,6 +749,7 @@ def main():
             base = test_deck(tmp)
             test_refusals(tmp)
             test_resolution(tmp)
+            test_relief(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)
