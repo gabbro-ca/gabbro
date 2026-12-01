@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
 - `73c2eacc` (2026-12-01) specs: the example read for the number forms is named, and the depmen tolerance is the one coded
 - `10356eb9` (2026-12-01) sac: the writer holds npts, e and the sample statistics to its samples
 - `a59990e2` (2026-12-01) mtuq bridge: the posterior histogram sums to one over the samples it can place
