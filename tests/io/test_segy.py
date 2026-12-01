@@ -642,6 +642,48 @@ def test_unsigned_8_byte(tmp_path):
           'format 9 did not keep the ends of int64')
 
 
+def test_carried_table(tmp_path):
+    ## the ns and dt rows of a carried table are derived as hns and hdt
+    ## are: an array windowed and resampled, written with the headers
+    ## of the full file, reads back (issue #160).
+    full = tmp_path / 'full.sgy'
+    segy.write(full, np.arange(300, dtype=np.float32).reshape(3, 100),
+               reel={'hdt': 4000})
+    f     = segy.open(full)
+    table = f.headers.copy()
+    win   = tmp_path / 'win.sgy'
+    segy.write(win, f.data[:, :50:2], headers=f.headers, reel={'hdt': 8000})
+    try:
+        hdr = segy.open(win).headers
+    except segy.SegyError as exc:
+        check(False, f'a windowed write with the full table: {exc}')
+        return
+    rest = [k for k in range(92) if k not in (38, 39)]
+    check((hdr[:, 38] == 25).all() and (hdr[:, 39] == 8000).all(),
+          f'carried ns, dt rows are {hdr[0, 38]}, {hdr[0, 39]}, not 25, 8000')
+    check(np.array_equal(hdr[:, rest], table[:, rest]),
+          'a row other than ns and dt changed')
+    check(np.array_equal(f.headers, table),
+          'the table given to the writer was changed in place')
+    ## [control] a row that states nothing stays zero; with no interval
+    ## given the dt rows are the only statement and are kept; a count
+    ## past two bytes leaves the row stating nothing.
+    zero = table.copy()
+    zero[:, 38:40] = 0
+    segy.write(win, f.data[:, :50], headers=zero, reel={'hdt': 8000})
+    hz = segy.open(win).headers
+    check((hz[:, 38:40] == 0).all(), 'ns, dt rows of zero were filled')
+    segy.write(win, f.data[:, :50], headers=table)
+    hn = segy.open(win).headers
+    check((hn[:, 38] == 50).all() and (hn[:, 39] == 4000).all(),
+          f'with no interval given the rows are {hn[0, 38]}, {hn[0, 39]}')
+    segy.write(win, np.zeros((1, 70000), dtype=np.float32),
+               headers=table[:1], reel={'hdt': 4000})
+    g = segy.open(win)
+    check(g.ns == 70000 and g.headers[0, 38] == 0 and g.headers[0, 39] == 4000,
+          f'70000 samples wrote ns row {g.headers[0, 38]}')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -660,6 +702,7 @@ def main():
         test_unsigned_rows(tmp_path)
         test_swapped_revision(tmp_path)
         test_unsigned_8_byte(tmp_path)
+        test_carried_table(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

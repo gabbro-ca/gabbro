@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-01 14:23 MST
+Updated 2026-12-01 14:26 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -376,7 +376,20 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   the millisecond count is whole; an origin none of them carries is
   a refusal, never a rounding). Rows are written back
   to their bytes by name; a table row whose name is not in the
-  table above is a refusal.
+  table above is a refusal. The `ns` and `dt` rows of a table given
+  to the writer are derived as the reel's `hns` and `hdt` are, and
+  the data wins: a row that states nothing (zero) or the value
+  written is kept byte for byte, and a row that states another
+  value is set to the sample count of the data and to the interval
+  the reel is given (`hdt`, or `xhdt` under rev 2), or to zero when
+  that does not fit the row's two bytes. With no interval given,
+  the `dt` rows are the only statement of one and are kept. A file
+  read and written back unchanged keeps its bytes, since the reader
+  admits only `ns` rows of zero or of the file's count; a `dt` row
+  that disagreed with the reel's interval is the one thing set.
+  (Added 2026-12-01 14:26 MST, issue #160: the rows were written as given, so a
+  cube windowed or resampled and written with the table of the full
+  file gave a file the reader refuses for varying trace lengths.)
 - **The binary reel header** always converts, in two layers.
   Every nonzero named field is carried on the RSF cube as a
   `segy_<name>=` key (`segy_lino=41`, `segy_mfeet=1`), plus

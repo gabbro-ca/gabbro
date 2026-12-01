@@ -739,13 +739,42 @@ def _minimal_headers(ntraces, ns, hdt, delrt=0, tscal=0):
     return table
 
 
+def _derived_rows(table, ns, usec):
+    '''the ns and dt rows of a carried header table, derived as the
+    reel's hns and hdt are (spec, the three header kinds): a row that
+    states nothing (zero) or the value written is kept byte for byte,
+    and a row that states another value is set to the sample count of
+    the data and to the interval given, in microseconds, or to zero
+    when that does not fit the row's two bytes. with no interval
+    given (usec of zero) the dt rows are the only statement of one
+    and are left as they are. the caller's table is not changed.'''
+    table = np.asarray(table, dtype=np.int32)
+    if table.ndim != 2 or table.shape[1] != len(TRACE_ROWS):
+        return table
+    want = {'ns': ns if ns <= 0xffff else 0}
+    if usec:
+        whole = float(usec).is_integer() and 0 < usec <= 0xffff
+        want['dt'] = int(usec) if whole else 0
+    fresh = False
+    for name, val in want.items():
+        k = TRACE_NAMES[name] - 1
+        stale = (table[:, k] != 0) & (table[:, k] != val)
+        if stale.any():
+            if not fresh:
+                table, fresh = table.copy(), True
+            table[stale, k] = val
+    return table
+
+
 def write(path, data, headers=None, reel=None, text=None, xtext=None,
           fmt=None, ebcdic=True, binhdr=None):
     '''write one SEG-Y file, big-endian, rev 1 unless the reel fields
     say otherwise.
 
     data is (ntraces, ns), samples on the fast axis. headers is the
-    (ntraces, 92) int32 table, or None for the minimal table. reel
+    (ntraces, 92) int32 table, or None for the minimal table; its ns
+    and dt rows are derived from the data and the reel's interval
+    where they state another value (_derived_rows). reel
     holds named binary header fields to carry (structural ones are
     derived and win); binhdr is a carried 400-byte raw block whose
     rowless vendor bytes survive underneath the named fields. text
@@ -785,6 +814,10 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
 
     if headers is None:
         headers = _minimal_headers(ntraces, ns, hdt)
+    else:
+        rev2 = reel.get('rmajor', 1) >= 2
+        headers = _derived_rows(headers, ns,
+                                (reel.get('xhdt', 0) if rev2 else 0) or hdt)
     headers = np.asarray(headers, dtype=np.int32)
     hdr_bytes = _encode_trace_headers(headers, ntraces)
 
