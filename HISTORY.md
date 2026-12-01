@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
 - `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
 - `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
 - `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
