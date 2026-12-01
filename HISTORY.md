@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
 - `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
 - `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
