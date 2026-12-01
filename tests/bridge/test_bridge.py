@@ -527,6 +527,9 @@ def test_mtuq(tmp, gf):
           'a force is not cut back to its own record')
     check(tr.header['knetwk'] == 'XX' and tr.header['kstnm'] == 'B02' and tr.header['khole'] == '00',
           f'SAC names {tr.header}')
+    ## evdp is the depth in km: 1.2, not 1200
+    check(abs(tr.header['evdp'] - 1.2) < 1e-6 and abs(tf.header['evdp'] - 1.2) < 1e-6,
+          f'SAC evdp {tr.header["evdp"]} is not the depth in km')
     check(len(list((out / 'p1').glob('*.sac'))) == 2 * 9 * 3, 'SAC count')
     ## a stand-in driver, its stages, its posterior
     home = tmp / 'driver'
