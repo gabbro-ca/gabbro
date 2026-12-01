@@ -7,7 +7,7 @@
 `docs/design/maintainer-attestation.md` sect. 3, `HISTORY.md`
 (2026-09-04), `AUTHORS`, `NOTICE`, `REUSE.toml`
 
-Updated 2026-10-13 21:28 MDT
+Updated 2026-12-01 14:07 MST
 
 ## Context
 
@@ -28,7 +28,8 @@ to take full ownership. It is mine at this point." He confirmed
 Apache-2.0 for the code.
 
 "The gabbro authors" in the headers, `NOTICE` and `REUSE.toml`
-names the people listed in `AUTHORS`, at present Aaron Girard alone.
+names the people listed in `AUTHORS`, at present Aaron Girard alone
+(four people since the addendum of 2026-12-01).
 The headers keep that form rather than a personal name, so a later
 contributor joins `AUTHORS` without a pass over every file.
 
@@ -65,3 +66,20 @@ the narrower question that section framed for it. The counsel review
 of `PLAN.md` sect. 1, sect. 3 and `PROVENANCE.md` before the first
 public release still stands, and so does the CLA's draft status (ADR
 0024).
+
+## Addendum, 2026-12-01 14:07 MST
+
+The maintainer's ruling of 2026-12-01 12:21 MST on issue #182, which
+an outside review raised: `AUTHORS` lists the authors of the software
+paper, the four of `CITATION.cff` as ruled on 2026-11-30 (Aaron
+Girard, Jeffrey Shragge, Ahmed M. Ahmed, Daniel R. H. O'Connell).
+"The gabbro authors" of the headers, `NOTICE` and `REUSE.toml` names
+those four.
+
+The first line of `AUTHORS` called the people it lists "the holders
+of the copyright". With four names that is no longer what the list
+says: one of the four has no commit in the repository, and there is
+no CLA (ADR 0024), so a contributor who is not listed keeps the
+copyright in what they wrote and licenses it under Apache-2.0. The
+line is reworded to say so. How a later contributor joins the list
+was not asked and is not ruled here.
