@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:40 MST
+Updated 2026-12-01 10:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -95,7 +95,11 @@ fixed point staying fixed point with no exponent. The decimals each
 file has always carried:
 
 - `Par_file`: `DT` six. A step of $3.125 \times 10^{-4}$ s is
-  `DT = 0.0003125`.
+  `DT = 0.0003125`. `f0_FOR_PML` and the values of `Settings.par` are
+  written as python prints them, which reads back as given.
+- `Mesh_Par_file`: the four corners of the block, `DEPTH_BLOCK_KM`
+  and the three absorbing-layer thicknesses one, each followed by
+  `d0` as before. A bottom at $-4050$ m is `DEPTH_BLOCK_KM = 4.05d0`.
 - `CMTSOLUTION` and `FORCESOLUTION`: the half duration and the depth
   four (the depth on the `PDE` line three), a moment `%.6e`, the
   force `%.3e`. A half duration of $2.5 \times 10^{-5}$ s is
@@ -130,6 +134,12 @@ grid lines of `interfaces.dat` were written with `%.1f`, so a spacing
 of 12.25 m became 12.2 and the header contradicted its own node
 count; the node lines and the flat interfaces were rounded the same
 way.
+
+Changed 2026-12-01 10:41 MST (issue #143): `DEPTH_BLOCK_KM` was written with
+`%.1fd0`, so a bottom at $-4050$ m was meshed at $-4000$ m while the
+checks of sect. 4 and `deck.json` described the deeper block; the
+corners of the block and the absorbing-layer thickness were rounded
+to 0.1 m the same way.
 
 **Stations.** `STATIONS` lists `S0001`, `S0002`, ... in the order
 given, network `Settings.network`, $y$ then $x$ in the frame, at the
@@ -300,8 +310,9 @@ for the suite, file by file; the refusals of sect. 4, each by its reason; number
 the decimals of their file cannot hold (a time step, the half
 duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
-interface) read back from the deck as given, every node line of the
-tomography file among them; the installation
+interface, a block bottom, an absorbing-layer thickness) read back
+from the deck as given, every node line of the tomography file among
+them; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in

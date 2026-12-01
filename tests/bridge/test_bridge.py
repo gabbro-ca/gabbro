@@ -27,7 +27,8 @@ SPECFEM3D or MTUQ installed.
   resolution, Courant, the absorbing layer, a template's missing key).
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
-  grid spacing of 400.25 m) read back from the deck as given.
+  grid spacing of 400.25 m, a block bottom at -4050 m) read back from
+  the deck as given.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -446,6 +447,19 @@ def test_numbers(tmp):
           f'interfaces.dat grid lines {itf}')
     check((d / 'DATA/meshfem3D_files/interface_1.dat').read_text().split() == ['-1000.25'] * 4,
           'the inner interface at -1000.25 m')
+    ## the block (issue #143): a bottom at -4050 m, a corner and a width
+    ## off the 0.1 m, an absorbing layer of 1000.25 m
+    check(float('%.1f' % 4.05) != 4.05, '[control] one decimal holds a depth of 4.05 km')
+    axes = [(-4000.0, 1000.0, 9), (-4000.0, 1000.0, 9), (-4400.0, 400.0, 15)]
+    mb   = {k: (np.full((15, 9, 9), v), axes) for k, v in (('vp', 1800.0), ('vs', 1000.0), ('rho', 2000.0))}
+    d    = deck('num_block', mesh=dc.replace(MESH, x0=-3999.75, lx=7999.5, z_bottom=-4050.0),
+                settings=dc.replace(SET, pml_m=1000.25), model=mb)
+    mp   = d / 'DATA/meshfem3D_files/Mesh_Par_file'
+    for k, v in (('DEPTH_BLOCK_KM', '4.05d0'), ('LONGITUDE_MIN', '-3999.75d0'),
+                 ('LONGITUDE_MAX', '3999.75d0'), ('LATITUDE_MIN', '-4000.0d0'),
+                 ('LATITUDE_MAX', '4000.0d0'), ('THICKNESS_OF_X_PML', '1000.25d0'),
+                 ('THICKNESS_OF_Y_PML', '1000.25d0'), ('THICKNESS_OF_Z_PML', '1000.25d0')):
+        check(val(mp, k) == [v], f'Mesh_Par_file {k}: {val(mp, k)}')
 
 
 ## ---------------------------------------------------------------- runs

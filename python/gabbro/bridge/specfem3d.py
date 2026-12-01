@@ -632,14 +632,18 @@ def replace_block(text, key, lines, what):
 
 
 def mesh_par(template, mesh, settings, zone):
-    '''the Mesh_Par_file text: the template with the block's keys.'''
+    '''
+    The Mesh_Par_file text: the template with the block's keys. The
+    corners, the depth and the absorbing-layer thickness read back as
+    the block's own (_num), with the d0 suffix they always had.
+    '''
     nz  = sum(mesh.layers)
     nzd = list(mesh.doublings) + [0] * (2 - len(mesh.doublings))
-    pml = '%.1fd0' % (settings.pml_m if settings.absorbing == 'pml' else 0.0)
+    pml = _num(settings.pml_m if settings.absorbing == 'pml' else 0.0) + 'd0'
     s = patch_keys(template, {
-        'LATITUDE_MIN': '%.1fd0' % mesh.y0, 'LATITUDE_MAX': '%.1fd0' % (mesh.y0 + mesh.ly),
-        'LONGITUDE_MIN': '%.1fd0' % mesh.x0, 'LONGITUDE_MAX': '%.1fd0' % (mesh.x0 + mesh.lx),
-        'DEPTH_BLOCK_KM': '%.1fd0' % (-mesh.z_bottom / 1e3), 'UTM_PROJECTION_ZONE': zone,
+        'LATITUDE_MIN': _num(mesh.y0) + 'd0', 'LATITUDE_MAX': _num(mesh.y0 + mesh.ly) + 'd0',
+        'LONGITUDE_MIN': _num(mesh.x0) + 'd0', 'LONGITUDE_MAX': _num(mesh.x0 + mesh.lx) + 'd0',
+        'DEPTH_BLOCK_KM': _num(-mesh.z_bottom / 1e3) + 'd0', 'UTM_PROJECTION_ZONE': zone,
         'SUPPRESS_UTM_PROJECTION': '.true.',
         'INTERFACES_FILE': 'interfaces.dat', 'NEX_XI': mesh.nex_x, 'NEX_ETA': mesh.nex_y,
         'NPROC_XI': mesh.nproc_x, 'NPROC_ETA': mesh.nproc_y, 'USE_REGULAR_MESH': '.false.',
