@@ -104,13 +104,17 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
+- `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
 - `73c2eacc` (2026-12-01) specs: the example read for the number forms is named, and the depmen tolerance is the one coded
+- `b2775bec` (2026-12-01) specfem2d: a Settings value that cannot work is refused in a sentence naming it
 - `10356eb9` (2026-12-01) sac: the writer holds npts, e and the sample statistics to its samples
 - `a59990e2` (2026-12-01) mtuq bridge: the posterior histogram sums to one over the samples it can place
 - `8c342078` (2026-12-01) mtuq bridge: refine output that breaks the driver contract is refused naming the file
 - `3f311a20` (2026-12-01) specfem3d: the block is meshed to the bottom given, not to the nearest 0.1 km
 - `6a8f9330` (2026-12-01) specfem3d: a grid is written at its own spacing, not rounded to 0.1 m
+- `d48551cc` (2026-12-01) specfem2d: a value that is not finite is refused where it is read
 - `d08558a4` (2026-12-01) specfem3d: the time step is written as given, not to six decimals
+- `9dde8407` (2026-12-01) specfem2d: a layer is resolved on its tallest elements and stepped on its shortest
 - `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
 - `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
 - `8c8fd91` (2026-12-01) specfem2d: a model with no water is refused in one sentence
