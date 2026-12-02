@@ -637,6 +637,37 @@ def no_exponent_written(build, work):
                   c_toks.get(key))
 
 
+def integers_digit_for_digit(work):
+    '''an integer is written as its digits whatever its integral type
+    (the outside review of 2026-12-01, issue #158): a numpy integer
+    went through a double, so a nanosecond epoch or a byte offset past
+    2^53 lost its last digits. a key and an axis value read back as
+    written; a python int, a float and a bool are written as before.'''
+    ints = {'k_i64': np.int64(12345678901234567),
+            'k_u64': np.uint64(2 ** 64 - 1),
+            'k_min': np.int64(-2 ** 63),
+            'k_260': np.int64(2 ** 60),
+            'k_i32': np.int32(-7)}
+    path = work / 'py_ints.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, 1.0, np.int64(2 ** 55 + 1))],
+                    keys=ints, pack=True) as w:
+        w.array[:] = 0.0
+    hdr = rsf.open(path).header
+    for k, v in ints.items():
+        check(f'a {type(v).__name__} {int(v)} is written digit for digit',
+              rsf._fmt(v) == str(int(v)) and hdr.get(k) == str(int(v)),
+              f'{rsf._fmt(v)}, read back {hdr.get(k)}')
+    check('an axis origin of a numpy integer past 2^53 is its digits',
+          _axis_tokens(path).get('o1') == str(2 ** 55 + 1),
+          str(_axis_tokens(path).get('o1')))
+    for v, want in ((12345678901234567, '12345678901234567'), (2.5, '2.5'),
+                    (1e23, '100000000000000000000000'), (-0.0, '-0'),
+                    (True, '1'), (np.bool_(False), '0'),
+                    (np.float64(0.1), '0.1')):
+        check(f'[control] {v!r} is written {want} as before',
+              rsf._fmt(v) == want, rsf._fmt(v))
+
+
 ## ---- direction 3: both read the same file -------------------------------
 
 def both_read(build, files):
@@ -999,6 +1030,7 @@ def main():
     never_through_a_link(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
+    integers_digit_for_digit(work)
     ## the synthetic corpus rides along so that the edge cases live in
     ## every ci run: the property suite found two drifts this file's
     ## own generated files could not show, and the corpus carries

@@ -41,6 +41,7 @@ wrong makes every downstream bug a transpose.
 import builtins
 import functools
 import math
+import numbers
 import os
 import re
 import warnings
@@ -519,9 +520,14 @@ def _fmt(v):
     inf and nan are not integral and int() raises on them outright.
     The writer emits them rather than rejecting them, per ADR 0006, so
     they have to survive.
+
+    An integer of any integral type, python's or numpy's, is written
+    as its digits and never through a double (issue #158), so a numpy
+    int64 past 2^53, a nanosecond epoch or a byte offset, keeps every
+    digit.
     '''
-    if isinstance(v, int) and not isinstance(v, bool):
-        return str(v)
+    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+        return str(v) if isinstance(v, int) else str(int(v))
     f = float(v)
     if not math.isfinite(f):
         return repr(f)                          # inf, -inf, nan

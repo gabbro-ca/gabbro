@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-02 10:00 MST
+Updated 2026-12-02 10:12 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -431,6 +431,11 @@ tool sees a header that describes no shape it could act on.
   Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
   file under its reader, so rewriting a file from its own reader
   wrote zeros.
+- The python writer writes an integer value of any integral type,
+  python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
+  is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue
+  #158): a numpy integer went through a double, and one past $2^{53}$
+  lost its last digits.
 
 ## Interchange conventions (gabbro convention, 2026-11-05)
 
