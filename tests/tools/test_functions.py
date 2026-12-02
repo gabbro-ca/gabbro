@@ -177,7 +177,7 @@ def main():
     import gabbro
     from gabbro import ToolError
     from gabbro.io import rsf, store
-    from gabbro.passive import elevslice, membrane, noisesrc, velbody
+    from gabbro.passive import elevslice, membrane, noisecorr, noisesrc, velbody
 
     work = Path(tempfile.mkdtemp(prefix='gb-functions-'))
     os.chdir(work)
@@ -406,6 +406,56 @@ def main():
                   got is not None and got[0] == 'membrane' and got[2] == '' and p.returncode == 1
                   and p.stderr == f'membrane: {got[1]}\n' and not Path('mbbad.rsf').exists(),
                   f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- noisecorr: Green's functions in, correlations out -------------
+    rng = np.random.default_rng(5)
+    gv  = (rng.standard_normal((6, 13, 3)) + 1j * rng.standard_normal((6, 13, 3))).astype('=c8')
+    gax = [rsf.Axis(3, 1.0, 0.0, 'Station', None), rsf.Axis(13, 1.0, 0.0, 'Target', None),
+           rsf.Axis(6, 0.1, 0.5, 'Frequency', 'Hz')]
+    with rsf.create('g.rsf', gax, dtype='complex64', pack=True) as w:
+        w.array[:] = gv
+    g     = 'g.rsf'
+    calls = [
+        ('by the page\'s defaults', dict(srcs=srcs), [f'srcs={srcs}']),
+        ('with the local source and a stack', dict(srcs=srcs, seed=2, pow1=0.2, pow2=0.6, f1=0.55, f2=0.7,
+                                                   nstack=50, seedph=7, ntaper=1, maxlag=4, dt=0.5,
+                                                   chunk=1),
+         [f'srcs={srcs}', 'seed=2', 'pow1=0.2', 'pow2=0.6', 'f1=0.55', 'f2=0.7', 'nstack=50', 'seedph=7',
+          'ntaper=1', 'maxlag=4', 'dt=0.5', 'chunk=1']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'nc{i}.rsf'
+        p   = shell(build, 'noisecorr', *argv, g, out)
+        check(f'noisecorr {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('noisecorr', noisecorr.run, g, **kw)
+        same_as_file(f'noisecorr {what}', res, out, rsf, np)
+        rewritten(f'noisecorr {what}', res, out, work, store)
+        check(f'noisecorr {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and len(heard) == 1
+              and untimed([f'noisecorr: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    p = shell(build, 'noisecorr', f'srcs={srcs}', 'verbose=y', g, 'ncv.rsf')
+    _, _, heard = hear('noisecorr', noisecorr.run, g, srcs=srcs, level=logging.DEBUG)
+    check('noisecorr: run() reports each frequency at DEBUG, the lines verbose=y prints',
+          len(heard) == 7
+          and untimed([f'noisecorr: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+          f'{heard} vs {p.stderr!r}')
+    res, _, _ = hear('noisecorr', noisecorr.run, store.MemoryStore(gv, gax),
+                     srcs=held_copy(srcs, rsf, store, np))
+    same_as_file('noisecorr from stores held in memory', res, 'nc0.rsf', rsf, np)
+    check('noisecorr: the result carries the block\'s name and says where it came from',
+          res.header == {'xcorr_blocks': 'ZZ'} and len(res.history) == 1
+          and res.history[0].startswith('# noisecorr ') and 'srcs:(memory)' in res.history[0]
+          and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    for what, args, kw, argv in [
+            ('a real volume', [v], dict(srcs=srcs), [f'srcs={srcs}', v]),
+            ('a seed the table does not hold', [g], dict(srcs=srcs, seed=4), [f'srcs={srcs}', 'seed=4', g])]:
+        got = refused(noisecorr.run, *args, **kw)
+        p   = shell(build, 'noisecorr', *argv, 'ncbad.rsf')
+        check(f'noisecorr refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'noisecorr' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'noisecorr: {got[1]}\n' and not Path('ncbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
 
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0

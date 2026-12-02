@@ -85,7 +85,7 @@ STARTED_WITH = frozenset((
 NOT_YET = {
     'passive.backproject', 'passive.datavec', 'passive.ddreloc',
     'passive.hypoloc', 'passive.jointvs',
-    'passive.noisecorr', 'passive.pairasym', 'passive.pickdisp',
+    'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo', 'passive.recovery',
     'passive.refrhead', 'passive.srclocate',
 }
