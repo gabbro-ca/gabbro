@@ -6230,9 +6230,12 @@ static const char desc_window[] =
     "before the output exists. On a header table, rows= keeps\n"
     "axis-1 rows by the names key1=, key2=, ... give them, in\n"
     "the order listed, renamed key1..keym in the output; it\n"
-    "replaces f1, j1, n1, min1, and max1. A min or max on an axis\n"
-    "whose d is 0, or one that is not a number, is refused too. The\n"
-    "input streams one row of axis 1 at a time.\n";
+    "replaces f1, j1, n1, min1, and max1. A window of axis 1 by\n"
+    "those renames the rows kept the same way. Where squeeze moves a\n"
+    "single kept row behind the other axes, no key1..keym is written.\n"
+    "Other keys are kept as they were. A min or max on an axis whose\n"
+    "d is 0, or one that is not a number, is refused too. The input\n"
+    "streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",

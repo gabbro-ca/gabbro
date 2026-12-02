@@ -16,9 +16,12 @@ selects nothing, or reaches outside the input, is refused
 before the output exists. On a header table, rows= keeps
 axis-1 rows by the names key1=, key2=, ... give them, in
 the order listed, renamed key1..keym in the output; it
-replaces f1, j1, n1, min1, and max1. A min or max on an axis
-whose d is 0, or one that is not a number, is refused too. The
-input streams one row of axis 1 at a time.
+replaces f1, j1, n1, min1, and max1. A window of axis 1 by
+those renames the rows kept the same way. Where squeeze moves a
+single kept row behind the other axes, no key1..keym is written.
+Other keys are kept as they were. A min or max on an axis whose
+d is 0, or one that is not a number, is refused too. The input
+streams one row of axis 1 at a time.
 
 ## Inputs
 

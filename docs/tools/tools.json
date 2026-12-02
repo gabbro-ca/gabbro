@@ -4423,7 +4423,7 @@
    "name": "window",
    "binary": "gbwindow",
    "summary": "Keep a portion of a hypercube.",
-   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A min or max on an axis\nwhose d is 0, or one that is not a number, is refused too. The\ninput streams one row of axis 1 at a time.\n",
+   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A window of axis 1 by\nthose renames the rows kept the same way. Where squeeze moves a\nsingle kept row behind the other axes, no key1..keym is written.\nOther keys are kept as they were. A min or max on an axis whose\nd is 0, or one that is not a number, is refused too. The input\nstreams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "n1",

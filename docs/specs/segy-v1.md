@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-02 14:37 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -62,8 +62,18 @@ gbwindow rows=year,day,hour,minute hdr.rsf ymdh.rsf
 ```
 
 The kept rows come out in the order asked and are renamed
-`key1..key4`, so the result is itself a header table. Expressions
-go by the same names:
+`key1..key4`, so the result is itself a header table. A window of
+axis 1 by position (`f1=`, `j1=`, `n1=`) renames the same way: the
+names of the rows kept become `key1..keym` in their new order, and
+the names of the rows left out go. Where the default squeeze moves
+a single kept row behind the other axes, axis 1 no longer holds
+rows and no `key<k>` name is written. Only names of the form
+`key<k>` are rewritten; any other key, `keyword=` included, is
+carried as it was. (Added 2026-12-02 14:37 MST, issue #155: a
+window by `f1=`, `j1=`, `n1=` kept every name, so `rows=year`
+after `f1=2` returned the row that was `hour`; `rows=` dropped every
+key starting with "key" and wrote `key1` behind a squeezed row.)
+Expressions go by the same names:
 
 ```sh
 gbheadermath expr="hour*60+minute" hdr.rsf mins.rsf

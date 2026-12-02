@@ -161,6 +161,59 @@ def test_window(build, work):
               p.returncode == 0 and got == shape,
               f'exit {p.returncode}, shape {got}, {p.stderr}')
 
+    ## the row names key1..keyM of a header table name the rows kept,
+    ## in order, after a window of axis 1 by f1, j1, n1 or by rows=,
+    ## and are dropped where squeeze moves a single kept row behind
+    ## the other axes (issue #155). a free key that only starts with
+    ## "key" is not a row name and rides along.
+    names = ['year', 'day', 'hour', 'minute']
+    tab = np.tile(np.arange(4, dtype='=f4'), (2, 1))
+    tsrc = work / 'win_tab.rsf'
+    with rsf.create(tsrc, axes=[rsf.Axis(4, 1.0, 0.0, None, None),
+                                rsf.Axis(2, 1.0, 0.0, None, None)],
+                    data_format='native_float',
+                    keys={'keyword': 'kept', 'key1': 'year', 'key2': 'day',
+                          'key3': 'hour', 'key4': 'minute'}) as w:
+        w.array[:] = tab
+
+    def rownames(hdr):
+        return [hdr[f'key{k}'].strip('"') for k in range(1, 10)
+                if f'key{k}' in hdr]
+
+    for args, rows, ref in [
+        (['f1=2'],                   [2, 3],       tab[:, [2, 3]]),
+        (['f1=1', 'j1=2'],           [1, 3],       tab[:, [1, 3]]),
+        (['n1=3'],                   [0, 1, 2],    tab[:, :3]),
+        (['rows=minute,year'],       [3, 0],       tab[:, [3, 0]]),
+        (['rows=hour', 'squeeze=n'], [2],          tab[:, [2]]),
+        (['f1=2', 'n1=1'],           [],           tab[None, :, 2]),
+        (['rows=hour'],              [],           tab[None, :, 2]),
+        (['f2=1', 'squeeze=n'],      [0, 1, 2, 3], tab[1:]),
+    ]:
+        out = work / 'win_tab_out.rsf'
+        p = run(build, 'window', *args, tsrc, out=out)
+        if p.returncode != 0:
+            check(f'window {" ".join(args)} on a header table runs', False,
+                  p.stderr)
+            continue
+        f = rsf.RsfFile(out)
+        got = np.array(f.array)
+        want = [names[r] for r in rows]
+        ok = rownames(f.header) == want and \
+            f.header.get('keyword', '').strip('"') == 'kept' and \
+            got.shape == ref.shape and np.array_equal(got, ref)
+        tag = '[control] ' if args[0] == 'f2=1' else ''
+        check(f'{tag}window {" ".join(args)} names the rows kept '
+              f'{want or "nowhere"}', ok,
+              f'names {rownames(f.header)}, keyword '
+              f'{f.header.get("keyword")}, shape {got.shape}')
+    run(build, 'window', 'f1=2', tsrc, out=work / 'win_tab2.rsf')
+    p = run(build, 'window', 'rows=year', work / 'win_tab2.rsf',
+            out=work / 'win_tab_out.rsf')
+    check('window rows=year after a window f1=2 is refused: year is '
+          'no longer a row', p.returncode != 0 and
+          len(p.stderr.splitlines()) == 1, f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
