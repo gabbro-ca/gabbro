@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-01 14:22 MST
+Updated 2026-12-02 09:56 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -143,3 +143,14 @@ holds each converted `run()` to its command line byte for byte, and
 `noisesrc`. The other sixteen modules follow in batches. Until a
 module is converted its tool works as before, and the engine already
 starts it without its shim.
+
+**Ruled 2026-12-02 09:56 MST by the maintainer (issue #197):** what a tool reports
+beside its result goes on the logger `gabbro.tool.<name>`, and
+`run()` stamps a history line on the store it returns, both as
+written above. `convert` and `plot.cli` (`graph`, `grey`, `wiggle`)
+are exempt from rule 1: their work is not one store (`convert`
+writes formats other than rsf, the plot tools draw through
+`gabbro.plot`, whose functions a python caller already has), so they
+keep `main(argv)` alone, and the gate lists them as `EXEMPT`. Rules
+2 to 4 hold for them as for every python-backed tool. Fourteen
+modules are left to convert.

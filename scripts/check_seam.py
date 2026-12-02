@@ -25,10 +25,12 @@ the tree to that:
    and SEAM_BINARY of the package's flow/graph.py) says what the
    gbcli_python_tool calls of tools/*/main.c say;
 2. every module of the table has main, and has run unless it is on
-   NOT_YET below, the modules not yet converted. That list started at
-   sixteen and only shrinks: a module on it that has gained run must
-   come off, and a name that was never on it cannot be added, so a
-   new python-backed tool has run from its first commit;
+   NOT_YET below, the modules not yet converted, or on EXEMPT. That
+   list started at sixteen and only shrinks: a module on it that has
+   gained run must come off, and a name that was never on it cannot
+   be added, so a new python-backed tool has run from its first
+   commit. EXEMPT holds the two modules whose work is not a store
+   (convert writes other formats, plot.cli draws), ruled 2026-12-02;
 3. a converted run takes the page's parameters as its keyword-only
    arguments, no more and no fewer: every [[param]] of the tool's
    tool.toml, less the ones the module's OUTPUTS names (a parameter
@@ -81,14 +83,18 @@ STARTED_WITH = frozenset((
 ## the modules still to convert. take a name off when its module
 ## gains run(); the gate fails until you do.
 NOT_YET = {
-    'io.convert',
     'passive.backproject', 'passive.datavec', 'passive.ddreloc',
     'passive.hypoloc', 'passive.jointvs', 'passive.membrane',
     'passive.noisecorr', 'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo', 'passive.recovery',
     'passive.refrhead', 'passive.srclocate',
-    'plot.cli',
 }
+
+## the modules whose work is not one store, so they keep main(argv)
+## alone (ruled 2026-12-02, issue #197): convert writes formats other
+## than rsf, and plot.cli draws through the package's plot module,
+## whose functions a python caller already has.
+EXEMPT = frozenset(('io.convert', 'plot.cli'))
 
 _CALL = re.compile(r'gbcli_python_tool\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*([01])\s*,')
 _STARTS = ('system', 'popen', 'posix_spawn', 'posix_spawnp', 'startfile')
@@ -234,7 +240,7 @@ def problems(root, not_yet=None):
             if mod in not_yet:
                 out.append(f'{rel} has run(): take {mod} off NOT_YET in scripts/check_seam.py')
             converted.append((mod, defs['run'], tree, rel))
-        elif mod not in not_yet and not kept:
+        elif mod not in not_yet and not kept and mod not in EXEMPT:
             out.append(f'{rel} has no run(): a python-backed tool is a function first '
                        f'(ADR 0046, the amendment of 2026-12-01)')
     for mod in sorted(not_yet - set(trees)):
@@ -356,6 +362,7 @@ def self_test():
          {f'{_PY}/flow/graph.py': _GRAPH.format(named=())}, ny, 1),
         ('a module with no main', {f'{_PY}/passive/bb.py': _RUN.replace('def main', 'def other')}, ny, 1),
         ('a module with no run that is on no list', {f'{_PY}/passive/bb.py': _OLD}, ny, 1),
+        ('an exempt module with no run', {}, set(), 0),
         ('a module on the list that has run', {f'{_PY}/plot/cli.py': 'def run(*, x=1):\n    return x\n\n\n' + _OLD,
                                                'tools/pp/tool.toml': 'name = "pp"\n[[param]]\nname = "x"\ntype = "int"\n'}, ny, 1),
         ('a name put on the list that was never on it', {f'{_PY}/passive/bb.py': _OLD}, ny | {'passive.bb'}, 1),
@@ -406,8 +413,8 @@ def main():
               file=sys.stderr)
         return 1
     print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages, '
-          f'{len(NOT_YET)} still to convert; {nseen} modules start no program; the engine '
-          f'and the launcher start a module the same way.')
+          f'{len(NOT_YET)} still to convert, {len(EXEMPT)} exempt; {nseen} modules start '
+          f'no program; the engine and the launcher start a module the same way.')
     return 0
 
 
