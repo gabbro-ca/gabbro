@@ -134,6 +134,7 @@ def main(argv):
             fail('the input must be a pairasym table, n1 = 9')
         tab = np.asarray(src.array, dtype='=f8').reshape(-1, 9)
         xy  = cp.read_recs(opt['recs'], None, fail)
+        cp.finite_recs(xy, opt['recs'], fail)
         im  = tab[:, 0].astype(np.int64)
         ir  = tab[:, 1].astype(np.int64)
         if im.min() < 0 or max(im.max(), ir.max()) >= len(xy):

@@ -178,6 +178,7 @@ def main(argv):
             data, o1, dt = cp.read_block(vol, opt, fail)
             nrec, n1     = data.shape[1], data.shape[2]
             xy           = cp.read_recs(opt['recs'], nrec, fail)
+            cp.finite_recs(xy, opt['recs'], fail)
             im, ir, d    = cp.pair_list(xy, dmin, dmax)
             same         = d <= 0
             if same.any():

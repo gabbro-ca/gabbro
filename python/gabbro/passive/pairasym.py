@@ -176,6 +176,17 @@ def main(argv):
             nrec, n1      = data.shape[1], data.shape[2]
             xy            = cp.read_recs(opt['recs'], nrec, fail)
             im, ir, d     = cp.pair_list(xy, dmin, dmax)
+            ## a station that is not at a finite place has no distance to
+            ## measure: its pairs are dropped and counted (D15)
+            fin           = np.isfinite(xy).all(axis=1)
+            if not fin.all():
+                bad    = np.nonzero(~fin)[0]
+                i0, i1 = np.triu_indices(len(xy), 1)
+                print(f'{PROG}: {int((~(fin[i0] & fin[i1])).sum())} pair(s) of '
+                      f'station{"s" if len(bad) > 1 else ""} {", ".join(str(k) for k in bad)}, '
+                      f'whose coordinates are not finite, dropped', file=sys.stderr)
+                keep      = fin[im] & fin[ir]
+                im, ir, d = im[keep], ir[keep], d[keep]
             same          = d <= 0
             if same.any():
                 print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',

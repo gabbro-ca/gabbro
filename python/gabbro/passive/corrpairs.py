@@ -113,6 +113,16 @@ def read_recs(path, nrec, fail):
     return xy
 
 
+def finite_recs(xy, path, fail):
+    '''refuse a station whose coordinates are not finite, which no grid holds (D15).'''
+    bad = np.nonzero(~np.isfinite(xy).all(axis=1))[0]
+    if len(bad):
+        k    = int(bad[0])
+        more = f', and {len(bad) - 1} more station(s) are not either' if len(bad) > 1 else ''
+        fail(f'station {k} of recs={path} is at ({xy[k, 0]:g}, {xy[k, 1]:g}), not a finite '
+             f'place{more}')
+
+
 def pair_list(xy, dmin, dmax):
     '''
     Every pair (m, r) with r > m and dmin <= d <= dmax, in (master,

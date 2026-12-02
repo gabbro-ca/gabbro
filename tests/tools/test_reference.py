@@ -6031,6 +6031,43 @@ def test_srcloc_recs_shape(build, work):
           and np.array_equal(read_output(cv), read_output(cv0)), p0.stderr[-300:] + p1.stderr[-300:])
 
 
+def test_srcloc_nonfinite_recs(build, work):
+    ## S16, a station that is not at a finite place (#127): srclocate and
+    ## backproject refuse it in one line naming the station; pairasym
+    ## drops that station's pairs, counts them on their own line, and
+    ## writes the other pairs as it writes them with the sound table
+    xy, rp, vp, tp = sl_point_case(work, 's16', 16)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    t0, t1 = work / 'sl_s16_tab0.rsf', work / 'sl_s16_tab1.rsf'
+    p    = run(build, 'pairasym', f'recs={rp}', *pa, vp, out=t0)
+    check('pairasym S16 [control] the sound table gives 15 pairs and drops none',
+          p.returncode == 0 and read_output(t0).reshape(-1, 9).shape[0] == 15
+          and 'dropped' not in p.stderr, p.stderr[-400:])
+    if p.returncode != 0:
+        return
+    ref  = read_output(t0).reshape(-1, 9)
+    rest = ref[(ref[:, 0] != 2) & (ref[:, 1] != 2)]
+    out  = work / 'sl_s16_out.rsf'
+    for tag, col, val in (('x is nan', 0, np.nan), ('x is inf', 0, np.inf), ('y is -inf', 1, -np.inf)):
+        bad = xy.copy()
+        bad[2, col] = val
+        rb  = sl_recs(work, f's16_{col}_{val}', bad)
+        p   = run(build, 'pairasym', f'recs={rb}', *pa, vp, out=t1)
+        got = read_output(t1).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S16 {tag} of station 2: its five pairs are dropped and counted on their own line',
+              got is not None and 'pairasym: 5 pair(s) of station 2, whose coordinates are not finite, '
+              'dropped' in p.stderr.splitlines() and 'Traceback' not in p.stderr, p.stderr[-400:])
+        check(f'pairasym S16 {tag} of station 2: the other ten pairs are those of the sound table, to the bit',
+              got is not None and np.array_equal(got, rest), f'{got}')
+        for tool, args in (('srclocate', [f'recs={rb}', 'dx=500', 'margin=1000', 'vmin=500',
+                                          'vmax=1500', tp, out]),
+                           ('backproject', [f'recs={rb}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000',
+                                            'dx=500', 'margin=1000', vp, out])):
+            p = run(build, tool, *args)
+            check(f'{tool} S16 {tag} of station 2 is refused in one line naming the station',
+                  sl_refused(p, tool, f'station 2 of recs={rb}', 'not a finite place'), p.stderr[-400:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9628,6 +9665,7 @@ def main():
         test_srcloc_band(build, work)
         test_srcloc_summary(build, work)
         test_srcloc_recs_shape(build, work)
+        test_srcloc_nonfinite_recs(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

@@ -1,6 +1,18 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:39 MST
+Updated 2026-12-02 14:42 MST
+
+**Changed 2026-12-02 14:42 MST, issue #127: a station that is not at a finite
+place.** A coordinate of `recs=` that was NaN or infinite reached the
+grid builder of `srclocate` and `backproject`, which ended in a python
+traceback from `np.arange`, and `pairasym` lost that station's pairs:
+for a NaN in silence, since a NaN distance fails `dmin=`, and for an
+infinity under the count of pairs whose window holds no lag. The
+maintainer's ruling of 2026-12-02: `srclocate` and `backproject`
+refuse such a station in one line that names it, and `pairasym` drops
+its pairs and counts them on a line of their own (sect. 3, the pairs).
+A table whose coordinates are all finite gives what it gave, to the
+bit. D15 has the cases and S16 is the test.
 
 **Changed 2026-12-02 14:39 MST, issue #124: a `recs=` of two axes must have
 $n_1 = 2$.** The three tools read `recs=` as a flat list of $x$, $y$
@@ -195,7 +207,11 @@ Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
 $d_{\min} \le d \le d_{\max}$ and $d > 0$, the trace $c(\tau_l)$,
 $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$; a pair of
 stations at one point, $d = 0$, is dropped and counted on stderr by
-`pairasym` and by `backproject` (D10):
+`pairasym` and by `backproject` (D10). A station of `recs=` whose
+$x$ or $y$ is not finite has no distance: `pairasym` drops its pairs
+and counts them on their own line, and `srclocate` and `backproject`,
+whose grid spans the stations, refuse it in one line that names it
+(D15):
 
 1. **The band.** $N$ is the smallest power of two not below
    $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\thinspace W)$ truncated
@@ -379,6 +395,13 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
   file and $n_1$, and reads both on one axis to the curve of the
   tables, to the bit.
+- **S16, a station that is not at a finite place** (#127): the
+  stations, wavelets and table of S15 with $x$ of station 2 NaN, then
+  $+\infty$, and its $y$ $-\infty$. `pairasym` counts the five pairs of
+  station 2 as dropped on a line of their own and writes the other ten
+  as the rows of the sound table, to the bit; `srclocate` and
+  `backproject` each refuse the table in one line that names station
+  2.
 
 ## 5. Out of scope, on purpose
 
@@ -650,3 +673,24 @@ no Madagascar API, no licence text; they were read in full.
   closed review scripts that run them and of 53 further runs on
   tables of $n_1 = 2$ and of one axis are the same to the byte, and so
   is their stderr.
+- **D15, a station that is not at a finite place** (#127, 2026-12-02
+  14:42 MST; ruled by the maintainer 2026-12-02 14:16 MST). The values
+  of `recs=` were not looked at. On the six stations of the issue's
+  script with $x$ of station 2 NaN: before, `pairasym` wrote ten of the
+  15 pairs at exit 0 and said nothing of the other five, which left in
+  `pair_list` since a NaN distance is not at least `dmin=`;
+  `srclocate` and `backproject` ended in a python traceback, "arange:
+  cannot compute length". With $x = +\infty$, `pairasym` counted the
+  five under "whose window holds no lag of the volume", and the two
+  grid tools ended in "Maximum allowed size exceeded". Now `pairasym`
+  says "5 pair(s) of station 2, whose coordinates are not finite,
+  dropped", for NaN and for an infinity alike, and the other kinds of
+  drop no longer count them; the ten rows it writes are those it wrote
+  before, to the bit. `srclocate` and `backproject` say "station 2 of
+  recs=recs_bad.rsf is at (nan, 3500), not a finite place", and how
+  many more stations are not, since the grid of sect. 2 runs over the
+  stations' extent. The test is $x$ and $y$ finite, before any
+  distance is taken. Where every coordinate is finite nothing moves:
+  the outputs and stderr of S1 to S14, of the manuals' examples, of
+  the closed review scripts and of the 53 runs of D14 are the same to
+  the byte.
