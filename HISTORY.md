@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b81e4a93` (2026-12-02) check_seam: the package's name read from meta/project.toml, so the gate does not spell the project's name (gate 9b)
 - `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
 - `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
 - `7b3a341b` (2026-12-01) flow: a python-backed tool is started as its module, never through its shim; the task key is what it was
