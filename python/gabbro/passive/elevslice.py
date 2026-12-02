@@ -67,13 +67,13 @@ def run(v, *, th=None, zs=None, at=None):
     A column model hung from its surface, read at elevations.
 
     Args:
-        v:         the column model, a path or a store: x on axis 1, y on axis 2, layers on axis 3
-        th:        the thickness of each layer of each column [m], on the model's axes (a path or a store)
-        zs:        the surface elevation of each column [m], one slice on the model's x and y (a path or a store)
-        at (list): the elevations to read [m]
+        v  (str or Store): the column model: x on axis 1, y on axis 2, layers on axis 3
+        th (str or Store): the thickness of each layer of each column [m], on the model's axes
+        zs (str or Store): the surface elevation of each column [m], one slice on the model's x and y
+        at (list):         the elevations to read [m]
 
     Returns:
-        MemoryStore: one slice per elevation, float32, zero where a column holds no value there
+        (MemoryStore): one slice per elevation, float32, zero where a column holds no value there
 
     Raises:
         ToolError: the refusal the command line prints

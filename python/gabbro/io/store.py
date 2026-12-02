@@ -156,12 +156,12 @@ def as_store(src):
     The store behind a tool function's input.
 
     Args:
-        src: a path to an rsf file, or anything answering the Store
-             interface (what gabbro.open returns, a MemoryStore, a
-             ChunkStore)
+        src (str or Store): a path to an rsf file, or anything answering
+                            the Store interface (what gabbro.open
+                            returns, a MemoryStore, a ChunkStore)
 
     Returns:
-        Store: src itself, or the file opened for reading
+        (Store): src itself, or the file opened for reading
     '''
     if isinstance(src, (str, os.PathLike)):
         return rsf.open(src)
@@ -193,7 +193,7 @@ def write(path, store, history=None, keys=None, pack=None, binary=None):
         binary  (str):  'beside', as rsf.create takes it
 
     Returns:
-        the path written
+        (str): the path written
     '''
     arr   = np.asarray(store.array)
     lines = list(store.history) if history is None else history
