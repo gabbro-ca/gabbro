@@ -407,9 +407,15 @@ static const gb_param params_cat[] = {
       "already have it", NULL },
 };
 static const char desc_cat[] =
-    "Every other axis must agree across the inputs, and so must\n"
-    "the data format; the output takes its header from the first\n"
-    "input. A created axis gets d=1 and o=0. The standard input\n"
+    "Every other axis must agree across the inputs in n and in its\n"
+    "sampling d, and so must the data format. An origin o that\n"
+    "differs there is joined and said in one line on stderr, so that\n"
+    "windows cut from one trace at different start times join onto a\n"
+    "new axis. An axis one input lacks is not compared, nor is d on\n"
+    "an axis of one sample. The output takes its header from the\n"
+    "first input: on the joined axis n is the sum and d and o are the\n"
+    "first input's, and a d that differs there is said in one line.\n"
+    "A created axis gets d=1 and o=0. The standard input\n"
     "joins only where a '-' names it. The output is the standard\n"
     "output or -o; positionals are all inputs. Each input streams\n"
     "block by block; nothing is held whole.\n";
@@ -419,7 +425,7 @@ static const char *const usage_cat[] = {
 };
 static const gb_input inputs_cat[] = {
     { "a.rsf b.rsf ...", "one or more", "any, all one format",
-      "the files to join; every axis but the one named must agree. stdin joins only where a - names it" },
+      "the files to join; every axis but the one named must agree in n and d. stdin joins only where a - names it" },
 };
 static const gb_example examples_cat[] = {
     { "Join two traces side by side on a new axis",

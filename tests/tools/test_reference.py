@@ -432,6 +432,73 @@ def test_cat(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## the axes not joined (issue #152): a d that differs is refused in
+    ## one line naming the axis and both values; an o that differs is
+    ## joined and said in one line, which keeps windows cut from one
+    ## trace at different start times joinable onto a new axis.
+    tr = rng.standard_normal(40).astype('=f4')
+    write_input(work / 'cat_tr.rsf', tr, [rsf.Axis(40, 0.004, 0.0, 'Time', 's')])
+    for name, d1, o1, refuse in [
+        ('a d1 that differs', 0.25, -1.0, True),
+        ('a d1 and an o1 that differ', 0.25, 7.0, True),
+        ('an o1 that differs, and a d1 off by rounding', 0.5 * (1 + 2e-16),
+         7.0, False),
+    ]:
+        write_input(work / 'cat_z.rsf', y, [rsf.Axis(5, d1, o1, 'Time', 's')]
+                    + axes[1:])
+        out = work / 'cat_out.rsf'
+        p = run(build, 'cat', 'axis=3', work / 'cat_x.rsf',
+                work / 'cat_z.rsf', '-o', out)
+        lines = p.stderr.splitlines()
+        if refuse:
+            ok = p.returncode != 0 and len(lines) == 1 and \
+                 'input 2 has d1=0.25' in lines[0] and 'd1=0.5' in lines[0]
+        else:
+            got = read_output(out) if p.returncode == 0 else None
+            ok = got is not None and np.array_equal(
+                got, np.concatenate([x, y], axis=0)) and \
+                rsf.RsfFile(out).axes[0].o == -1.0 and \
+                len(lines) == 1 and 'o1=7' in lines[0]
+        check(f'cat axis=3 with {name} on axis 1 is '
+              f'{"refused" if refuse else "joined with a note"}', ok,
+              f'exit {p.returncode}: {p.stderr}')
+    for f, o in [('a', 0), ('b', 12)]:
+        run(build, 'window', f'f1={o}', 'n1=10', work / 'cat_tr.rsf',
+            out=work / f'cat_w{f}.rsf')
+    out = work / 'cat_out.rsf'
+    p = run(build, 'cat', work / 'cat_wa.rsf', work / 'cat_wb.rsf', '-o', out)
+    got = read_output(out) if p.returncode == 0 else None
+    check('cat joins windows cut from one trace at different start '
+          'times onto a new axis, with one line on stderr',
+          got is not None and np.array_equal(
+              got, np.stack([tr[:10], tr[12:22]])) and
+          len(p.stderr.splitlines()) == 1 and 'o1=0.048' in p.stderr,
+          f'exit {p.returncode}: {p.stderr}')
+    ## the joined axis takes the first input's d and o; a d that
+    ## differs there is said in one line, an o is not.
+    for name, d1, o1, nline in [('a d1', 0.25, -1.0, 1),
+                                ('[control] an o1 only', 0.5, 1.5, 0)]:
+        write_input(work / 'cat_z.rsf', y, [rsf.Axis(5, d1, o1, 'Time', 's')]
+                    + axes[1:])
+        p = run(build, 'cat', 'axis=1', work / 'cat_x.rsf',
+                work / 'cat_z.rsf', '-o', work / 'cat_out.rsf')
+        ax0 = rsf.RsfFile(work / 'cat_out.rsf').axes[0] \
+            if p.returncode == 0 else None
+        check(f'cat axis=1 with {name} that differs on the joined axis: '
+              f'exit 0, the first input\'s d1 and o1, {nline} line(s)',
+              ax0 is not None and (ax0.n, ax0.d, ax0.o) == (10, 0.5, -1.0)
+              and len(p.stderr.splitlines()) == nline,
+              f'exit {p.returncode}: {p.stderr}')
+    ## an axis one input lacks is not compared.
+    write_input(work / 'cat_t1.rsf', tr[:5], [rsf.Axis(5, 0.5, -1.0, 'Time', 's')])
+    write_input(work / 'cat_t2.rsf', tr[5:10][None, :],
+                [rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+                 rsf.Axis(1, 3.0, 9.0, None, None)])
+    p = run(build, 'cat', 'axis=3', work / 'cat_t1.rsf',
+            work / 'cat_t2.rsf', '-o', work / 'cat_out.rsf')
+    check('[control] cat does not compare an axis one input lacks',
+          p.returncode == 0 and p.stderr == '', f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- transp --------------------------------------------------------
 
