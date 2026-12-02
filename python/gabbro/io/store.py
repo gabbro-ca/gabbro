@@ -30,7 +30,9 @@ A function's result too large for memory is held in a temporary file
 (ruled 2026-12-02): result_array() gives zeros in memory up to half
 of mem_budget(), the C tools' memory budget, and beyond it zeros in
 an unlinked temporary file, mapped, so the command line's memory use
-is what it was when it wrote straight into its output.
+is what it was when it wrote straight into its output. The file is
+made where TMPDIR names (python's tempfile.gettempdir()): on a node
+whose /tmp is small, point TMPDIR at a scratch file system.
 '''
 import os
 import re
@@ -316,8 +318,9 @@ def result_array(shape, dtype):
     '''
     Zeros for a function's result: in memory when the array is at most
     half of mem_budget(), else in a temporary file under
-    tempfile.gettempdir(), unlinked at once and mapped read and write,
-    so the operating system pages it and nothing is left behind.
+    tempfile.gettempdir() (TMPDIR; point it at scratch where /tmp is
+    small), unlinked at once and mapped read and write, so the
+    operating system pages it and nothing is left behind.
 
     Args:
         shape (tuple): the array's shape, numpy order
