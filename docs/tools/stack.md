@@ -18,7 +18,8 @@ op=median, which holds the blocks along the stacked axis at
 once (for axis=2, the whole gather at each position above it)
 to sort the values of each sample; an even count takes the mean
 of the middle two, and a nan among them gives nan, as the mean
-would.
+would. min and max give nan too when any sample along the axis is
+nan, wherever it falls.
 
 count= says which samples mean, rms, and median take. count=all,
 the default, takes every sample along the axis. count=live takes

@@ -334,6 +334,27 @@ def test_refusals(tmp):
     for itf in (True, False):
         refuses(lambda itf=itf: deck_of(c, sett=sf.Settings(**kw), aniso=False, interfaces=itf),
                 f'a model with no water, interfaces {itf}', 'no water')
+    ## a layer that pinches out, its bottom horizon meeting the sea floor
+    ## at three columns, is refused naming the layer and where, with the
+    ## rows the bridge chooses and with rows given (#190)
+    p  = tmp / 'pinch'
+    kw = soft(p, 900.0, 10.0, 20.0)
+    h1 = np.full(121, 600.0)
+    h1[60:63] = 300.0
+    write(p / 'horizons.rsf', np.vstack([np.full(121, 300.0), h1]),
+          [rsf.Axis(121, 20.0, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
+    for rows in (None, [15, 15, 20]):
+        refuses(lambda rows=rows: deck_of(p, sett=sf.Settings(**kw, rows=rows), aniso=False),
+                f'a layer that pinches out, rows {rows}',
+                'layer 1 (iso) has no thickness at 3 of 121 columns, the first at x = 1200 m')
+    ## the control: the same horizon one depth step below the sea floor builds
+    h1[60:63] = 320.0
+    write(p / 'horizons.rsf', np.vstack([np.full(121, 300.0), h1]),
+          [rsf.Axis(121, 20.0, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
+    deck = deck_of(p, out='thin', sett=sf.Settings(**kw, rows=[15, 1, 20], resolution=False),
+                   aniso=False)[0]
+    check(deck['model']['layers'][1]['thick_min'] == 20.0,
+          '[control] a layer 20 m thick at its thinnest builds')
 
 
 def test_not_finite(tmp, base):

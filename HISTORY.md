@@ -108,6 +108,18 @@ Newest entries appear at the top of each section.
 - `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
 - `7b3a341b` (2026-12-01) flow: a python-backed tool is started as its module, never through its shim; the task key is what it was
 - `b3bf5e70` (2026-12-01) velbody, elevslice, noisesrc: each a function first, run(), with main(argv) its command line; a store held in memory, a writer for any store, and ToolError
+- `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
+- `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
+- `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
+- `2a2a603c` (2026-12-01) window: an empty axis stays empty for every j
+- `612e0d68` (2026-12-01) records: three pending rulings are ruled (rsf esize, the tomography weight, the sha beside a pin)
+- `f548594d` (2026-12-01) segy: the ns and dt rows of a carried header table follow the data written
+- `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
+- `367a9b09` (2026-12-01) pairasym, srclocate, backproject: a file that cannot be read or written is refused in one line
+- `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
+- `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
+- `187c2cce` (2026-12-01) records: ADR 0067 and the places that speak of the counsel review agree with the plan
+- `a67415a3` (2026-12-01) specfem2d: a layer that pinches out is refused naming the layer and where
 - `b66b7307` (2026-12-01) libgb: a header is not appended (>>) to a file that already holds data, and rsf.create's map keeps its filename; ADR 0010's addendum accepted
 - `eba71ab4` (2026-12-01) libgb: a redirected stdout the run did not empty is cut back on a failure, never removed
 - `d518b139` (2026-12-01) libgb, rsf.create: a binary is never written through a symbolic link, at its own path or in the mirror's directories

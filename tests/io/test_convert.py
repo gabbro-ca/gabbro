@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -374,6 +374,28 @@ def main():
                  str(tagged), str(tmp / 'tagged.rsf'), 'pack=y')
         check('byte-order' not in err,
               f'a file with the constant got the notice: {err!r}')
+
+        ## a cube windowed and resampled, written with the header table
+        ## of the full file: the ns and dt rows follow the cube, and the
+        ## file reads back (issue #160).
+        wcube = tmp / 'win.rsf'
+        with rsf.create(wcube, (rsf.Axis(10, 0.004, 0.0, 'Time', 's'),
+                                rsf.Axis(6, 1.0, 0.0, 'Trace', None)),
+                        dtype='float32', pack=True) as g:
+            g.array[:] = data[:, :20:2]
+        ok('a windowed cube with the full table', 'from=rsf', 'to=segy',
+           f'hdr={hdr}', str(wcube), str(tmp / 'win.sgy'))
+        try:
+            w  = segy.open(tmp / 'win.sgy')
+            wh = w.headers
+            check((wh[:, 38] == 10).all() and (wh[:, 39] == 4000).all()
+                  and w.reel['hdt'] == 4000 and (w.data == data[:, :20:2]).all(),
+                  f'windowed rows are ns {wh[0, 38]}, dt {wh[0, 39]}')
+            rest = [k for k in range(92) if k not in (38, 39)]
+            check(np.array_equal(wh[:, rest], table[:, rest]),
+                  'a row other than ns and dt changed on the way')
+        except segy.SegyError as exc:
+            check(False, f'the windowed file does not read back: {exc}')
 
     print(f'test_convert: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0

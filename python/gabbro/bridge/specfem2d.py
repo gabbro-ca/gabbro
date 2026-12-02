@@ -935,6 +935,17 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         raise Specfem2dError('the model has no water: no sample lies above the sea '
                              'floor. this bridge builds marine models, water over a '
                              'sea floor, and a land model is not built')
+    ## a layer of no thickness at a column cannot hold its element rows
+    for ly in layers:
+        if ly['thick_min'] is not None and ly['thick_min'] <= 0:
+            k    = ly['index']
+            top  = np.zeros(nx) if k == 0 else cg[k - 1]
+            gone = np.flatnonzero(cg[k] - top <= 0)
+            raise Specfem2dError(f'layer {k} ({ly["kind"]}) has no thickness at '
+                                 f'{gone.size} of {nx} columns, the first at x = '
+                                 f'{x[gone[0]]:g} m: its top and its bottom meet there, '
+                                 f'and a layer that pinches out cannot hold its '
+                                 f'element rows')
     ## the gridded sea floor agrees with curve 0 within one depth step
     first = np.array([z[np.argmax(vs[:, i] > 0)] if (vs[:, i] > 0).any() else np.inf
                       for i in range(nx)])

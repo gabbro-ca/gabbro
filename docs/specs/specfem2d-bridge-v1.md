@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-01 10:51 MST
+Updated 2026-12-01 14:11 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -141,7 +141,11 @@ decreases; no water at all (no sample above the sea floor: the
 bridge builds marine models, and a land model is refused in one
 sentence, issue #147 of 2026-12-01); water that is not homogeneous,
 or below solid; gridded
-anisotropy; interfaces that cross, or do not span the model; the
+anisotropy; interfaces that cross, or do not span the model; a layer
+with no thickness at some column, its top and bottom meeting there
+(a layer that pinches out cannot hold its element rows; the sentence
+names the layer and the first such x; issue #190, where it ended in a
+ZeroDivisionError, changed 2026-12-01 14:11 MST); the
 gridded sea floor more than a depth step from the sea-floor curve; a
 flat bottom above the deepest interface; `hx` not dividing the model's
 length; a C-PML that does not fit the pad; `rows` of the wrong length;
