@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ccbd5ebe` (2026-12-02) specfem3d: the survey mode writes, checks and imports marine and land surveys
 - `bf86fe57` (2026-12-02) bridge tests: stand-in templates for the survey suite hold the keys it sets
 - `41a82186` (2026-12-02) specfem3d spec: the survey mode is specified in sect. 11
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
