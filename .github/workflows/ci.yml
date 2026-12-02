@@ -207,10 +207,11 @@ jobs:
 
       ## the release's own scripts, proven able to fail before a tag
       ## needs them (.github/workflows/release.yml).
-      - name: the release gate and the bill of materials
+      - name: the release gate, the bill of materials and the rulesets of main
         run: |
           python3 scripts/release_check.py --self-test
           python3 scripts/sbom.py --self-test
+          python3 scripts/main_ruleset.py --self-test
 
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
