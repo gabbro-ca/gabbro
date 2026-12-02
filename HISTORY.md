@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
 - `ad7892ce` (2026-12-02) smoke: the cube of ones that cat joins to the fixture is on the fixture's grid
 - `2ea44c81` (2026-12-02) cat: a sampling d that differs on an axis not joined is refused, and an origin o that differs is joined and said
 - `94f0bd3e` (2026-12-02) eikonal, raytomo: a default grid of 1 or 2 cells on an axis is refused, asking for its d and o
