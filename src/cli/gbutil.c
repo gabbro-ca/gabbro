@@ -327,8 +327,9 @@ static void pkg_pythonpath(void)
  * module run the same way (runpy is what -m calls), with the working
  * directory taken off the front of sys.path first. under -m python
  * puts that directory ahead of the standard library and of everything
- * installed, so a gabbro/ or a numpy.py lying in a data directory was
- * imported and run by any python-backed tool or flow verb used there.
+ * installed, so a directory named for the package or a numpy.py lying
+ * in a data directory was imported and run by any python-backed tool
+ * or flow verb used there.
  * -c puts it there as the empty string, which one line removes on
  * every python 3; -P and PYTHONSAFEPATH do the same from 3.11 only
  * (an older interpreter dies on the option and ignores the variable),
