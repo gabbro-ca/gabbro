@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `29cb74eb` (2026-12-02) check_pin, ADR 0014: a sibling's ci says when its core pin is behind the core's latest release; the rule of issue #189 recorded
 - `efc9a46d` (2026-12-02) main_ruleset: the rules on main of the five repositories, one command on the day they go public; the owners bypass them
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
