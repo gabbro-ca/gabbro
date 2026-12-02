@@ -1,8 +1,8 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 11:03 MST
+Updated 2026-12-02 09:49 MST
 
-**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
+**Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
 SPECFEM and bring the results in. Just have the python call it"), so
 that the moment tensors of the Kilauea onset paper are computed
@@ -25,6 +25,13 @@ bundled or imported (`docs/design/dependency-policy.md`):
 
 gabbro writes the files each reads, runs them as separate processes,
 and reads their output back as RSF. Both bridges are numpy only.
+
+The SPECFEM3D bridge has two modes. The earthquake mode of sects. 2
+to 6 computes Green's functions for a moment-tensor inversion. The
+survey mode of sect. 11 (added 2026-12-02 09:49 MST) writes one
+survey, a source with its wavelet and receivers, over a marine or a
+land model, and reads the records back as RSF gathers. The two
+modes use different frames (sect. 11.2).
 
 The method is the maintainer's: his Kilauea scripts `mt_sf3d_build.py`
 (the deck), `mt_sf3d_collect.py` (the import), `mt_sf3d_client.py`
@@ -390,7 +397,9 @@ dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`
-(`tests/bridge/parity.py`).
+(`tests/bridge/parity.py`). The survey mode has a suite of its own,
+`tests/bridge/test_specfem3d_survey.py`, also run by `make bridge`
+(sect. 11.8).
 
 **The parity case.** The Kilauea model D runs of the onset
 earthquake hv73444992 at its best position (`c992_ep0np1`, five
@@ -481,6 +490,433 @@ largest difference is $6.7 \times 10^{-3}$ of a trace's peak (median
 $1.0 \times 10^{-4}$, 99th percentile $3.7 \times 10^{-3}$; root mean
 square median $7.0 \times 10^{-6}$ of the peak), the size expected of
 two GPU runs whose floating-point sums run in a different order.
+
+## 11. The survey mode
+
+Added 2026-12-02 09:49 MST (issue #194). The maintainer ruled every
+convention of the port's plan on 2026-12-02 at 09:40 MST; the choices
+the port made beyond that plan are in sect. 11.10.
+
+### 11.1 What it is
+
+The survey mode writes the input files of SPECFEM3D Cartesian for one
+survey (one source, its wavelet, and receivers) over a model given as
+RSF cubes, runs the solver through the machinery of sect. 5, and reads
+the records back as RSF gathers on the wavelet's own sampling. A
+**marine** model is one water layer over an isotropic elastic solid:
+a volume source in the water (an air gun), hydrophones in the water,
+and stations on the sea floor. A **land** model is an isotropic
+elastic solid under a free surface, flat or with topography: a force
+or an explosion in the solid, and geophones at or below the ground.
+
+The method is Ahmed M. Ahmed's `sem3d_bridge`, the version he sent on
+2026-12-02 (tarball sha256
+`79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`),
+Apache-2.0, Copyright 2026 Ahmed Ahmed: its RSF command, its writer
+of the input files (`sem3_deck.py`) and its reader of the records
+(`sem3_io.py`), ported onto gabbro's RSF I/O and this bridge's
+template patching. Its `LICENSE` and `NOTICE` travel in
+`third_party/sem3d_bridge/`. The code is
+`python/gabbro/bridge/specfem3d_survey.py`, a file of its own because
+its provenance line is not that of `specfem3d.py` and
+`CLEANROOM.md` sect. 3 gives a file one; its public names are reached
+from `gabbro.bridge.specfem3d`:
+
+    from gabbro.bridge import specfem3d as sf
+
+    sett = sf.SurveySettings(hsem=20.0, margin=40.0)
+    rep  = sf.write_survey('survey', 'vp.rsf', 'vs.rsf', 'rho.rsf', 'sou.rsf',
+                           'wav.rsf', sett, par_template=...,
+                           mesh_par_template=..., rec='rec.rsf',
+                           nodes='nodes.rsf', bathy='bathy.rsf')
+    inst = sf.Install.resolve()                    # SPECFEM_BIN, SPECFEM_LAUNCH
+    sf.run_mesher('survey', inst)                  # xmeshfem3D, xgenerate_databases
+    sf.run_solver('survey', inst)                  # xspecfem3D
+    sf.import_survey('survey', p='p.rsf', nodep='nodep.rsf',
+                     vx='vx.rsf', vy='vy.rsf', vz='vz.rsf')
+
+Not ported: the package's own RSF reader and writer (`gabbro.io.rsf`
+replaces it), its command for another wave code's input files and
+that code's record layouts and comparison, DAS cables, the
+homogeneous solid of its array route, its build script, and its
+`run.sh` (`run_mesher` and `run_solver` run the programs). Its two
+templates are SPECFEM3D's own files under GPL-3.0-or-later and are not
+carried: the caller's are patched, as in sect. 3.
+
+### 11.2 Two modes, two frames
+
+The two modes do not share a frame, and a model of one is not a model
+of the other. The earthquake mode (sects. 2 to 6) has $z$ elevation,
+rising, in a UTM frame, because it follows real topography in
+geographic coordinates. The survey mode has $z$ depth, positive down,
+0 at the sea surface (marine) or at the datum (land), and $x$, $y$ in
+metres in the model's own frame, because a survey model is a depth
+cube from a processing flow; this is the package's convention and the
+2-D bridge's. A land model's topography is the ground's elevation
+above the datum $z = 0$, positive up, as the package has it. Both
+modes write the solver's own frame, $z$ up: the survey mode writes
+$z_{\rm sem} = -z$.
+
+The solver's $x$ and $y$ are the model's less its origin, the $o$ of
+its $x$ and $y$ axes, because the solver's default build computes in
+four-byte reals and a large origin would spend their precision.
+`deck.json` records the origin, and the import adds it back.
+
+### 11.3 The inputs
+
+| input | convention |
+|:--|:--|
+| `vp`, `vs`, `rho` | 3-D RSF cubes on one grid ($n$, $o$, $d$ equal), m, m/s and $\text{kg/m}^3$. The axes are found from their labels, `z` or `depth`, `x`, `y`, in any order. An unlabelled cube is taken as $n_1 = x$, $n_2 = y$, $n_3 = z$, and the log says so; `axes='zxy'` (any order of the three letters, axis 1 first) reads an unlabelled cube in another order, and labels that contradict `axes` are refused. At least two samples in $x$ and in $y$; every spacing finite and above zero. |
+| units | SI. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft, ft/s or kft is refused, and so is a model whose largest vp or largest rho is under 100 (km/s or g/cc by the look of it). |
+| marine or land | The model decides. $v_s = 0$ on top of every column is marine, $v_s > 0$ everywhere is land. Water on some columns only (a shoreline), a column of water to the bottom, and water below the sea floor are refused. The water must be constant in vp and rho (relative $10^{-6}$). Without `topo`, the depth axis starts at 0. |
+| `bathy` | Marine, optional: $n_1 = x$, $n_2 = y$ on the model's $x$, $y$ grid, the sea floor's depth [m]. It must lie within one depth step, either side, of the first $v_s > 0$ sample of each column. Without it the sea floor is that sample's depth (`floor='sample'`, the default) or half a step above it (`floor='mid'`): a staircase at the depth step. |
+| `topo` | Land, optional: $n_1 = x$, $n_2 = y$ on the model's grid, the ground's elevation above the datum [m], positive up. The cube's $z$ stays depth below the datum, so its axis starts at or above the highest ground (a negative $o$); a start below it is a note, the top sample continued upward. Its deepest sample must lie below the lowest ground, and $v_s > 0$ at and below the ground. Samples above the ground are not used: each column is continued upward from its first sample at or below the ground. |
+| `sou` | $n_1 = 3$ ($x$, $y$, $z$), one point. Marine: in the water. Land: in the solid; `SurveySettings.source` is `'force'` (the default, along `fdir`, $z$ down, default vertical) or `'explosion'` (below the ground). |
+| `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$, $n_t \ge 2$. Marine: the volume rate $q(t)$ [$\text{m}^3$/s]. Land: the force [N] or the explosion's moment [N m]. $\Delta t$ and $n_t$ of the records are these. |
+| `rec` | $n_1 = 3$, $n_2$ = receivers. Marine: hydrophones in the water. Land: geophones at or below the ground. |
+| `nodes` | Marine only: $n_1 = 2$ ($x$, $y$), $n_2$ = stations on the sea floor. |
+
+With `topo`, the $z$ of `sou` and `rec` is the depth below the ground
+above the point (`SurveySettings.zref='surface'`, the default: $z = 0$
+is a geophone on the ground), or the model's own $z$
+(`zref='datum'`). Without `topo` the two are the same and `zref` is
+refused. Every value of every input must be finite. Each path may
+also be an `(array, axes)` pair, the array in numpy order and the axes
+`(o, d, n[, label, unit])`, axis 1 first, as the 2-D bridge takes
+them.
+
+### 11.4 The input files
+
+`write_survey(root, vp, vs, rho, sou, wav, settings, par_template,
+mesh_par_template, rec=, nodes=, bathy=, topo=, axes=)` checks
+everything (`check_survey`, sect. 11.5) and then writes, in `root`:
+`DATA/Par_file`, `STATIONS`, `FORCESOLUTION` (or `CMTSOLUTION` for an
+explosion), `stf.txt`, `DATA/meshfem3D_files/Mesh_Par_file`,
+`interfaces.dat`, `seafloor.dat` (marine), `top.dat`, `pmltop.dat`
+(C-PML), `DATA/tomo_files/tomography_model.xyz`,
+`OUTPUT_FILES/DATABASES_MPI/` and `deck.json`. Every text is built in
+memory first, so a refusal, a template's missing key among them,
+leaves no file.
+
+**The box.** The element edge $h$ in $x$ and $y$ is
+`SurveySettings.hsem`, or by default the five-point rule on whole
+model cells: $h = k\thinspace d_x$ with
+$k = \lfloor 4\lambda_{\min} / (5 d_x) \rfloor$,
+$\lambda_{\min} = v_{\min} / (2.5 f_{\rm peak})$ ($v_{\min}$ the
+smaller of the water's vp and the solid's smallest vs), lowered until
+$h$ divides both sides of the model. `margin` metres (whole elements,
+rounded up) are added at the four sides and `zmargin` (default
+`margin`) under the model; an MPI slice must hold whole elements, so
+elements are added on the far side until it does. These margins push
+the Stacey faces away from the model. With `cpml` $= N > 0$ the
+margins are a C-PML of $N$ elements at the four sides and the bottom
+instead, $N h$ thick, and `margin` and `zmargin` are not used (a note
+says so when they were given).
+
+**The mesh.** The internal mesher on a regular mesh. A marine model
+has two layers of element rows, the solid under the water, between
+the sea floor and the sea surface: the sea floor is the mesher's
+interface on the model's $x$, $y$ grid ($z_{\rm sem} = -B$), held
+constant into the margins, and the sea surface is flat at 0. A land
+model has one layer under the ground, flat at 0 or the elevation grid
+held constant into the margins. With a C-PML a flat interface at the
+model's bottom, $-z_{\rm bot}$, is added under them, with $N$ flat
+rows below it. The mesher's elements are eight-node, so the solver's
+sea floor and ground are bilinear per element between the element
+corners: `deck.json` records how far that surface is from the one
+given, at the model's nodes, and every station and the source are
+placed from the solver's surface, not from the one given. Rows by
+default: the water $\lceil B_{\max} / \min(h, 4\lambda_w / 5)\rceil$
+with $\lambda_w = v_w / (2.5 f_{\rm peak})$; the solid
+$\lceil (z_l - B_{\min}) / h\rceil$, $z_l$ the bottom of the
+stretched rows ($z_{\rm bot}$ with a C-PML, $z_{\rm bot}$ plus
+`zmargin` without); `SurveySettings.rows` gives them, water first.
+
+**The materials.** `MODEL = default`, with the water as material 1
+(acoustic: rho, vp, $v_s = 0$) and the solid as the tomography
+material $-1$ read from `tomography_model.xyz`. The tomography file
+is the cubes with every water sample replaced by its column's first
+solid sample (land under topography: every sample above the ground
+by the column's first sample at or below it), so the mesh never sees
+$v_s = 0$; its grid is continued by its edge values to cover the box,
+the margins and the deeper bottom included, and it is written by
+`write_tomography` (sect. 3), $z$ rising.
+
+**The time step.** The Courant rule on the smallest GLL spacing of
+the whole mesh,
+$\Delta t_C = C\thinspace g\thinspace\min(h, h_z^{\rm lo}) / v_{p,\max}$
+with $C$ `SurveySettings.courant` (0.4), $g = (1 - \sqrt{3/7})/2$ and
+$h_z^{\rm lo}$ the smallest element height of any layer; then
+$m = \lceil \Delta t / \Delta t_C \rceil$, raised to the next even
+number and to at least 2, `DT` $= \Delta t / m$,
+`NSTEP` $= (n_t + 1)\thinspace m$, and a seismogram sample every
+$m / 2$ steps. The solver's records are then samples at
+$k\thinspace\Delta t / 2$, and both clocks of sect. 11.7 are read from
+them without interpolation.
+
+**The source.** The external source time function `stf.txt` holds
+one value per solver step, the first at $t = 0$
+(`USE_EXTERNAL_SOURCE_FILE`), so the solver's time 0 is the wavelet's
+first sample. Marine: a force source in the fluid with factor
+$\kappa = \rho_w v_w^2$ and source time function
+$s(t) = \int_0^t q$, the trapezoid rule on $q$ resampled to `DT` by
+FFT interpolation; the pressure it radiates in open water is then
+$\rho_w \dot q(t - r/v_w) / (4\pi r)$, the package's result measured
+against the exact solution to 0.01 to 0.03 per cent. Land, a force:
+factor 1, the direction `fdir` normalised and written with its $z$
+turned up, the wavelet resampled. Land, an explosion: a
+`CMTSOLUTION` with $M_{rr} = M_{tt} = M_{pp} = 10^7$ dyne cm (1 N m),
+the wavelet resampled as $M(t)$.
+
+**The stations.** `STATIONS` lists `H000000`, `H000001`, ...
+(hydrophones), for each sea-floor station `NW00000` and `NX00000` (its
+water pair, 0.3 m and 0.6 m above the solver's sea floor) and `NS00000`
+and `NT00000` (its solid pair, as far below), and `G000000`, ...
+(geophones), network `SurveySettings.network` (`GB`), each line
+`name net y x 0.0 z_sem` (`USE_SOURCES_RECEIVERS_Z`). A station
+exactly on the fluid-solid face would be located in whichever element
+the solver finds first, so a sea-floor quantity is read from a pair
+and extrapolated onto the face (sect. 11.7);
+`SurveySettings.node_offsets` sets the pair.
+
+**The templates.** As in sect. 3, the caller's `Par_file` and
+`Mesh_Par_file` are patched key by key and a key not found exactly
+once is refused, naming it. `Par_file`: `SIMULATION_TYPE`,
+`SUPPRESS_UTM_PROJECTION`, `NPROC`, `NSTEP`, `DT`, `LTS_MODE`,
+`USE_LDDRK`, `NGNOD`, `MODEL`, `TOMOGRAPHY_PATH`,
+`APPROXIMATE_OCEAN_LOAD`, `TOPOGRAPHY`, `ANISOTROPY`, `GRAVITY`,
+`ATTENUATION`, `PML_CONDITIONS`, `STACEY_ABSORBING_CONDITIONS`,
+`STACEY_INSTEAD_OF_FREE_SURFACE`, `BOTTOM_FREE_SURFACE`,
+`MOVIE_SURFACE`, `MOVIE_VOLUME`, `CREATE_SHAKEMAP`,
+`SAVE_MESH_FILES`, `LOCAL_PATH`, `NTSTEP_BETWEEN_OUTPUT_INFO`,
+`USE_SOURCES_RECEIVERS_Z`, `USE_FORCE_POINT_SOURCE`,
+`USE_RICKER_TIME_FUNCTION`, `USE_EXTERNAL_SOURCE_FILE`,
+`PRINT_SOURCE_TIME_FUNCTION`, `NTSTEP_BETWEEN_OUTPUT_SEISMOS`,
+`NTSTEP_BETWEEN_OUTPUT_SAMPLE`, the five `SAVE_SEISMOGRAMS_*` keys
+(velocity, and pressure on a marine model), `USE_BINARY_FOR_SEISMOGRAMS`,
+`SU_FORMAT`, `ASDF_FORMAT`, `HDF5_FORMAT`, `WRITE_SEISMOGRAMS_BY_MAIN`,
+`SAVE_ALL_SEISMOS_IN_ONE_FILE`, `USE_TRICK_FOR_BETTER_PRESSURE`,
+`COUPLE_WITH_INJECTION_TECHNIQUE` and `GPU_MODE`, and with a C-PML
+also `PML_INSTEAD_OF_FREE_SURFACE`, `f0_FOR_PML` and
+`UNDO_ATTENUATION_AND_OR_PML`. `Mesh_Par_file`: the four corners,
+`DEPTH_BLOCK_KM`, `SUPPRESS_UTM_PROJECTION`, `INTERFACES_FILE`,
+`NEX_XI`, `NEX_ETA`, `NPROC_XI`, `NPROC_ETA`, `USE_REGULAR_MESH`,
+`NDOUBLINGS`, `ADD_PML_AS_EXTRA_MESH_LAYERS` and `LOCAL_PATH`, with a
+C-PML the three `THICKNESS_OF_*_PML`, and the material and region
+rows after `NMATERIALS` and `NREGIONS` (`replace_block`).
+`SurveySettings.par` adds or overrides any `Par_file` key.
+
+**Numbers.** As sect. 3 has it: each number keeps the decimals the
+package wrote it with when they hold it, and takes the fewest that do
+when they do not, a given number read back as the same double and a
+computed one held to the rounding of its arithmetic (`_num`). The
+package's decimals: nine for coordinates, `%.9g` for `f0` and the
+water's rho and vp, `%.12e` for the force factor and a force's
+direction, `%.12f` for `DEPTH_BLOCK_KM`, `%.17e` for `DT`. Data stay
+at fixed decimals whatever they are: the sea floor, the ground, the
+C-PML's top and every position placed on the solver's own sea floor or
+ground (`%.9f`, a nanometre), the source time function (`%.9e`), and
+vp, vs and rho in the tomography file (`%.1f`, sect. 3).
+
+**`deck.json`** records `mode` (`survey`), the origin, the box, the
+mesh, the sea floor or the ground and its misfit, the water, the
+solid, the source, the time axis and both clocks, the pair offsets,
+the resolution report, `clean_until`, every station, the warnings,
+the settings, every input path, and this spec's path.
+
+### 11.5 The checks (`check_survey`)
+
+Every refusal is one sentence, and every refusal is collected and
+raised together in one `Specfem3dError` before any file is written,
+as in sect. 4: the inputs' own refusals first (each input read and
+checked, the others still read), then the model's, the settings', the
+geometry's, the resolution's and the points'. A check that cannot be
+made because an earlier one failed (the resolution of a box whose
+element does not divide the model) is not made.
+
+Refusals, beyond those of sect. 11.3: a `SurveySettings` value that
+cannot work, naming it (`hsem`, `fpeak` or `courant` not finite or
+not above zero; `margin` or `zmargin` not finite or negative; `cpml`
+not a whole number, negative, or from 1 to 2, since a C-PML thinner
+than three elements does not absorb; `nproc` not two whole numbers of
+at least 1; `node_offsets` not finite or not $0 < a_1 < a_2$; `rows`
+of the wrong length or not whole numbers of at least 1; `fdir` not
+three finite numbers, not all zero; `source`, `floor` or `zref` not
+one of their words); a marine key on a land model or the reverse
+(`nodes`, `bathy`, `floor` on land; `source`, `fdir`, `zref`, `topo`
+on a marine model), no receivers, more than one source, an element
+that does not divide the model, a marine C-PML with `gpu=True` (the
+solver has no acoustic C-PML on a GPU), a sea floor not above the
+model's bottom, a source or a receiver outside the model's $x$, $y$
+extent or not in its medium (a marine source not strictly between
+the sea surface and the solver's sea floor, a hydrophone not in the
+water, a land point above the ground or below the model, an
+explosion on the ground), a sea-floor pair not inside one element row,
+and a spectral peak of 0 Hz.
+
+**Resolution and cost, per layer**, as the 2-D bridge's sect. 4: with
+$h$ the element edge, $h_z^{\rm lo}$ and $h_z^{\rm hi}$ a layer's
+smallest and largest element height (its rows spread over its
+thinnest and thickest point), $v_{\min}$ the water's vp or the
+solid's smallest vs,
+$n_\lambda = 4\thinspace\lambda_{\min} / \max(h, h_z^{\rm hi})$ at
+$\lambda_{\min} = v_{\min} / (2.5 f_{\rm peak})$, the aspect ratio
+the worse of $\max(h, h_z) / \min(h, h_z)$ at the two heights, and
+the solver steps per wavelet sample $m$. Below `ppw_warn` (5) warns,
+below `ppw_refuse` (2.5) refuses, naming the layer; so does an aspect
+ratio past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
+`msub_warn` (40) and `msub_refuse` (200).
+`SurveySettings(resolution=False)` reports these refusals as warnings
+and writes the same files byte for byte.
+
+**Notes**, in the log and in `deck.json`'s warnings, not refusals: a
+wavelet not decayed at its last sample (over 2 per cent of its peak:
+its FFT resampling rings over the last steps); an explosion on an
+element face or corner (the solver's moment-tensor source is several
+times less accurate there, measured by the package's author at 1.7
+to 3.6 per cent against 0.2 to 0.9 per cent a few metres away); with
+the Stacey faces, `clean_until` inside the record, the earliest time
+a side or bottom face's reflection can reach a receiver (straight
+rays at the fastest speed, a lower bound); a C-PML thinner than half
+the fastest P wavelength at $f_{\rm peak}$; a model that starts
+below the highest ground.
+
+### 11.6 The run
+
+The input folder is its own run folder. `Install.resolve()`,
+`run_mesher(root, inst)` and `run_solver(root, inst)` of sect. 5 run
+the three programs in it; the launcher carries its own count (for
+`nproc=(2, 2)`, `SPECFEM_LAUNCH='mpirun -np 4'`), and `deck.json`
+records `nproc`. `write_source` of sect. 6 on a survey folder is
+refused in one sentence.
+
+### 11.7 The import (`import_survey`)
+
+`import_survey(root, p=, nodep=, vx=, vy=, vz=, reccoord=,
+nodecoord=, clock='dt')` reads the run's seismograms and writes one
+RSF gather per quantity asked for:
+
+| file | what | model |
+|:--|:--|:--|
+| `p` | the hydrophones' pressure [Pa] | marine |
+| `nodep` | the sea-floor stations' pressure [Pa], from the water pair | marine |
+| `vx`, `vy`, `vz` | the sea-floor stations' velocity [m/s], from the solid pair (marine), or the geophones' (land) | both |
+| `reccoord`, `nodecoord` | $n_1 = 3$ ($x$, $y$, $z$), the receivers or the sea-floor stations in the gathers' order | both, marine |
+
+Each gather is $n_1$ `t` [s], $n_2$ receiver, $n_3$ shot (1), as the
+2-D bridge's `trs` layout. A quantity the run cannot give (`p` on a
+land model, `nodep` without sea-floor stations) is refused in a
+sentence.
+
+- `vz` is positive down, the solver's sign flipped, to match the
+  depth axis.
+- A sea-floor quantity is the linear extrapolation of its pair onto
+  the solver's sea floor, $f = (a_2 f_1 - a_1 f_2) / (a_2 - a_1)$,
+  $f_1$ and $f_2$ at $a_1$ and $a_2$ from the face.
+- `clock='dt'` (the default, the 2-D bridge's): every record at
+  $t = k\thinspace\Delta t$, $k < n_t$, the solver's sample $2k$.
+  `clock='staggered'` (the package's): pressure at
+  $(k + 1/2)\thinspace\Delta t$, the solver's sample $2k + 1$, and
+  velocity at $(k + 1)\thinspace\Delta t$, sample $2k + 2$, the clocks
+  of the finite-difference code the package was written to compare
+  with. One run holds both.
+- The coordinates are in the model's frame, its origin added back;
+  $z$ is the model's own $z$, the depth below the sea surface or the
+  datum (on a sea-floor station, the solver's sea floor there).
+- The header carries `comp`, `vz` (on `vz`), `depth`, `clock`,
+  `sem_DT`, `sem_sample` and this spec's path.
+
+The seismograms are read as the run writes them
+(`USE_BINARY_FOR_SEISMOGRAMS`): one file per station and channel,
+`<net>.<station>.<band>X<c>.semv` for velocity and `...P.semp` for
+pressure, four-byte samples, else two ASCII columns (time, value). A
+station with other than one file for a channel is refused, naming the
+station, and so is a file of the wrong length. `survey_records(root,
+clock=)` returns the same records as arrays.
+
+### 11.8 Tests and parity
+
+`tests/bridge/test_specfem3d_survey.py` (`make bridge`) needs no
+solver. It holds the package's own self-test checks of its RSF route,
+on gabbro's I/O; the refusals of sects. 11.3 and 11.5, each a
+one-thing-wrong copy of a good survey, with the controls that values
+at the edge of what works build; a value that is not finite in each
+input, refused naming the file and the place; several refusals raised
+together and no file written; the installation and a run through
+stand-in programs; the import from synthetic seismograms of a field
+linear in $x$, $y$ and depth, both clocks, the pairs extrapolated
+exactly, `vz` flipped, each with its control; and the input files of
+five stored surveys compared file by file with those the package
+wrote for the same inputs (below).
+
+**The stored surveys** (`tests/bridge/data/sf3d_survey/`, written by
+`tests/bridge/data/make_sf3d_survey.py`, which also builds the
+inputs): a marine model with `bathy`, the same without it (the
+staircase), a marine model under a C-PML, a flat land model with a
+force, and a land model under topography with an explosion and a
+C-PML. For each, the files the package wrote, run once here from the
+tarball named in sect. 11.1, except its `Par_file` and
+`Mesh_Par_file`, which are SPECFEM3D's text with edits: of those only
+the key lines the package sets, and the material and region rows, are
+stored. The comparison is file by file: every number read back as a
+double, equal to its last place, except where sect. 11.9 names a
+difference; `stf.txt` to $10^{-8}$ of its peak, since an FFT made it.
+
+Two legs run when their environment says so and announce their skip
+otherwise: `GB_SEM3D_PARITY`, the folder of the package, runs its RSF
+command as a separate process on the stored surveys' inputs (written
+by `gabbro.io.rsf`) and compares as above; `SPECFEM_BIN` with
+`SPECFEM_PAR_TEMPLATE` and `SPECFEM_MESH_PAR_TEMPLATE` runs a marine
+and a land survey through the solver.
+
+### 11.9 What differs from the package, on purpose
+
+- The text of a number the package's decimals cannot hold (sect.
+  11.4); vp, vs and rho in the tomography file to one decimal, and
+  its grid written by `write_tomography`.
+- The network code, `GB` by default where the package writes `CW`.
+- The comment lines of `interfaces.dat` name this bridge; the
+  `Mesh_Par_file`'s lines after its region rows are kept, where the
+  package drops them; no `run.sh`; `deck.json` has this bridge's
+  layout.
+- The aspect ratio is the 2-D bridge's (the worse of the two
+  heights), where the package divides the largest dimension of one
+  element by the smallest of another.
+- The default peak frequency is the 2-D bridge's, the spectrum padded
+  to $8 n_t$, where the package takes an unpadded spectrum.
+- A point outside the model's $x$, $y$ extent is refused, where the
+  package lets one in up to $0.01 h$ outside it.
+- Water that is not constant is refused, where the package takes its
+  medians and warns past 0.5 per cent; a `bathy` more than a depth
+  step from the cube's sea floor is refused, where the package does
+  not compare them.
+- Labels that contradict `axes` are refused, where the package lets
+  `axes` win; an unlabelled cube is $n_1 = x$, where the package
+  takes $n_1 = z$ (`axes='zxy'` reads it so).
+- One `Specfem3dError` with every refusal, where the package stops
+  at the first.
+- The records' clock is $k\thinspace\Delta t$ by default; the
+  package's is `clock='staggered'`.
+- The constant $g = (1 - \sqrt{3/7})/2$ is computed
+  (0.17267316464601146), where the package writes it to 16 digits
+  (0.1726731646460114); no survey of the suite changes its $m$.
+
+### 11.10 Choices made in the port, for the maintainer's review
+
+1. The C-PML keys of `Par_file` and the three `THICKNESS_OF_*_PML`
+   are set only under a C-PML, as the package does, so a Stacey
+   survey asks no C-PML key of the template.
+2. `reccoord` and `nodecoord` carry the model's own $z$ (depth below
+   the datum), not the depth below the ground, on a land model under
+   topography.
+3. Positions placed on the solver's sea floor or ground are data at
+   `%.9f` (sect. 11.4); positions given by the caller go through
+   `_num`.
+4. A marine source must lie strictly below the sea surface, as the
+   package has it; a hydrophone may lie on it.
+5. `SurveySettings.margin` defaults to 0, `gpu` to False and
+   `courant` to 0.4, the package's defaults; the earthquake mode's
+   `Settings` keeps its own.
 
 ## References
 
