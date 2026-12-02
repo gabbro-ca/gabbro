@@ -71,6 +71,15 @@ fn read_rsf(path: &Path) -> (String, PathBuf, Vec<f32>) {
     (hdr, bin_path, data)
 }
 
+/// The binary a header names is under the test's GB_DATAPATH, and named by
+/// an ordinary path (never Windows' verbatim `\\?\` form, which other
+/// programs reading the header can't use).
+fn assert_under_datapath(bin: &Path, dir: &Path) {
+    assert!(!bin.to_string_lossy().starts_with(r"\\?\"), "in= is a verbatim path: {}", bin.display());
+    let (b, root) = (fs::canonicalize(bin).unwrap(), fs::canonicalize(dir.join("dp")).unwrap());
+    assert!(b.starts_with(&root), "binary {} is not under {}", b.display(), root.display());
+}
+
 fn transposed(d: &[f32]) -> Vec<f32> {
     (0..N1).flat_map(|i| (0..N2).map(move |j| d[j * N1 + i])).collect()
 }
@@ -94,8 +103,7 @@ fn named_output_splits_under_datapath() {
     ok(gb(&dir, &["window", "--n1", "2", "in.rsf", "out.rsf"]).output().unwrap());
 
     let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
-    let root = fs::canonicalize(dir.join("dp")).unwrap();
-    assert!(bin.starts_with(&root), "binary {} is not under {}", bin.display(), root.display());
+    assert_under_datapath(&bin, &dir);
     assert!(bin.to_string_lossy().ends_with("out.rsf@"));
     let want: Vec<f32> = samples().chunks(N1).flat_map(|t| t[..2].to_vec()).collect();
     assert_eq!(data, want);
@@ -109,7 +117,7 @@ fn redirected_stdout_splits_under_datapath() {
     ok(gb(&dir, &["transp", "in.rsf"]).stdout(out).output().unwrap());
 
     let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
-    assert!(bin.starts_with(fs::canonicalize(dir.join("dp")).unwrap()), "binary at {}", bin.display());
+    assert_under_datapath(&bin, &dir);
     assert_eq!(data, transposed(&samples()));
 }
 
