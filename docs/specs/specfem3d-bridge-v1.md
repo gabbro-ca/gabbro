@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 10:21 MST
+Updated 2026-12-02 14:10 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -742,7 +742,8 @@ than three elements does not absorb; `nproc` not two whole numbers of
 at least 1; `node_offsets` not finite or not $0 < a_1 < a_2$; `rows`
 of the wrong length or not whole numbers of at least 1; `fdir` not
 three finite numbers, not all zero; `source`, `floor` or `zref` not
-one of their words); a marine key on a land model or the reverse
+one of their words); `fdir` given with `source='explosion'`, which
+has no direction; a marine key on a land model or the reverse
 (`nodes`, `bathy`, `floor` on land; `source`, `fdir`, `zref`, `topo`
 on a marine model), no receivers, more than one source, an element
 that does not divide the model, a marine C-PML with `gpu=True` (the
@@ -910,6 +911,8 @@ aspect ratio) each fail the suite. The package's own self-test gives
   medians and warns past 0.5 per cent; a `bathy` more than a depth
   step from the cube's sea floor is refused, where the package does
   not compare them.
+- `floor` given with `bathy`, and `fdir` given with an explosion, are
+  refused, where the package ignores each.
 - Labels that contradict `axes` are refused, where the package lets
   `axes` win; an unlabelled cube is $n_1 = x$, where the package
   takes $n_1 = z$ (`axes='zxy'` reads it so).
@@ -937,6 +940,18 @@ aspect ratio) each fail the suite. The package's own self-test gives
 5. `SurveySettings.margin` defaults to 0, `gpu` to False and
    `courant` to 0.4, the package's defaults; the earthquake mode's
    `Settings` keeps its own.
+
+Ruled by the maintainer, 2026-12-02 14:10 MST, one by one: the five
+above stand, and so do the port's other choices (`floor` with `bathy`
+refused; the default element and water rows at a fixed 5 points per
+wavelength, not `ppw_warn`; refusals collected in stages; the
+tolerances of water to a relative $10^{-6}$, `bathy` to one depth
+step and a surface's grid to $10^{-6}$ of a spacing; `import_survey`'s
+float32 gathers, float64 coordinates and the axis label `node`;
+`deck.json`'s `mode: survey` and `write_source`'s refusal of a survey
+folder), but one: `fdir` given with an explosion, which the package
+accepts and does not use, is refused (sect. 11.5), as `floor` with
+`bathy` is.
 
 ## References
 

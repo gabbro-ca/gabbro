@@ -675,6 +675,10 @@ def test_land(tmp):
     check(cm.count('1.0e7') == 3 and par(e / 'deck' / 'DATA' / 'Par_file')['USE_FORCE_POINT_SOURCE']
           == '.false.' and not (e / 'deck' / 'DATA' / 'FORCESOLUTION').exists(),
           'G2: an explosion is a CMTSOLUTION of 1 N m (1e7 dyne cm three times), no force file')
+    refused(lambda: survey(tmp / 'g_exf', land(tmp / 'g_exf'), hsem=20.0, source='explosion',
+                           fdir=(0.0, 0.0, 1.0)),
+            'an explosion given fdir (G2 is its control)',
+            "SurveySettings.fdir with source = 'explosion': fdir is the direction of a force")
     s0 = tmp / 'g_surf'
     refused(lambda: survey(s0, land(s0, src=(77.0, 101.0, 0.0)), hsem=20.0, source='explosion'),
             'G3: an explosion on the free surface', 'radiates nothing')

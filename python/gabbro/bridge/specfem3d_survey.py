@@ -754,6 +754,9 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
                        'everywhere): floor is a marine model\'s sea floor')
         if s.zref is not None and M.topo is None:
             bad.append('SurveySettings.zref is for a land model with topo')
+        if s.fdir is not None and s.source == 'explosion':
+            bad.append("SurveySettings.fdir with source = 'explosion': fdir is the direction "
+                       "of a force, and an explosion has none")
     sou = np.asarray(sou, float).reshape(-1, 3)
     if len(sou) != 1:
         bad.append(f'sou holds {len(sou)} sources; one per survey')
