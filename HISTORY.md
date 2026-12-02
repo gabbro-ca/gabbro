@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `597ce9e6` (2026-12-02) adversarial: a36's flow file puts the numpy import on a line of its own, so no format string reads as a tool name to the no-m8r gate
 - `8ad8b720` (2026-12-02) rsf: the file a writer unlinks to spare a reader is checked again at its resolved name, so a path changed since the first check unlinks nothing
 - `63662f2a` (2026-12-02) tools: a wrapper takes a value exactly where the tool's own parser takes it
 - `738d308b` (2026-12-02) proc: only a tool of the core is compared with the package's version, so a sibling's tool of its own version is described in silence
