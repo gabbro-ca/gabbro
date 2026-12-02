@@ -80,9 +80,10 @@ The in-process results are identical to the Rust CLI's.
 ## Python notes
 
 - A native, C-contiguous, aligned float32 or float64 array is used in place, including a read-only `np.memmap` from `gabbro.io.rsf`. The GIL is released while a kernel runs.
-- A split RSF file (binary at offset 0) maps aligned and is zero copy. A packed file puts its binary after a header of any length, so its memmap is often misaligned for float32, and the bindings copy it once (`np.require(..., requirements=["C", "A"])`).
-- A big-endian `xdr_float` memmap and strided views are also converted once.
-- `float64` input stays `float64`. `fft1` returns `complex128` for it.
+- Anything else is converted once with `np.require(a, dtype, ["C", "A"])`: a packed RSF memmap (its binary follows a header of any length, so it's often misaligned for float32), a big-endian `xdr_float` memmap, a strided or Fortran-ordered view, ints and lists. The checks use rust-numpy's own flags and dtypes (`is_c_contiguous`, `is_aligned`, `PyArrayDescr`). Its `as_slice` alone isn't enough, since it also accepts a Fortran-ordered array and the kernels would then read it in the wrong order.
+- `float64` input stays `float64` (as does a list), other floats and ints run in `float32`. `fft1` returns `complex128` for double input.
+- `out=` must be a writeable, C-contiguous, aligned array of the input's dtype, and not the input itself.
+- `gabbro-py/tests/test_bindings.py` checks these (every layout gives the same answer as a C-ordered array), run with `pytest gabbro-py/tests` after installing the wheel.
 
 ## Cross-platform
 

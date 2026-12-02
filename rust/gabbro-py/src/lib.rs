@@ -9,16 +9,20 @@
 //! Axis numbering follows RSF, as the tools do: axis 1 is the fastest
 //! (numpy's last) axis, so `rect1=` smooths along `a.shape[-1]`.
 //!
-//! A native, C-contiguous float32 or float64 array (a memmap included) is
-//! used in place. Any other real array (a big-endian `xdr_float` memmap, a
-//! strided view) is converted once with `np.ascontiguousarray` first.
+//! A native, C-contiguous, aligned float32 or float64 array (a memmap
+//! included) is used in place. Anything else (a big-endian `xdr_float`
+//! memmap, a misaligned packed one, a strided or Fortran-ordered view, ints,
+//! a list) is converted once with `np.require` first.
 
 use gabbro_core::kernels::bandpass::Bandpass;
 use gabbro_core::kernels::fft1::{good_size, half_len, Complex, Norm};
 use gabbro_core::kernels::window::{axis_window, window_bytes, AxisSel, Win};
 use gabbro_core::kernels::{bandpass as bp, fft1 as ft, smooth as sm, transp as tr};
 use gabbro_core::{Axis, Real, MAX_DIM};
-use numpy::{Element, PyArray, PyArrayMethods, PyReadonlyArrayDyn, PyReadwriteArrayDyn, PyUntypedArrayMethods};
+use numpy::{
+    BorrowError, dtype, Element, PyArray, PyArrayDescr, PyArrayDescrMethods, PyArrayDyn, PyArrayMethods, PyReadonlyArrayDyn, PyReadwriteArrayDyn,
+    PyUntypedArray, PyUntypedArrayMethods,
+};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -32,46 +36,51 @@ fn rsf_shape(shape: &[usize]) -> Vec<usize> {
     shape.iter().rev().copied().collect()
 }
 
-/// The precision of a real array, after converting anything that is not
-/// already a native, C-contiguous float32 or float64 array.
+/// A real array in the precision its kernel runs at.
 enum Arr<'py> {
     F32(PyReadonlyArrayDyn<'py, f32>),
     F64(PyReadonlyArrayDyn<'py, f64>),
 }
 
+/// numpy's `require(a, dtype, ["C", "A"])`: `a` itself when it is already
+/// a native, C-contiguous, aligned array of the dtype (or of any dtype, for
+/// `None`), else a converted copy.
+fn require<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, dt: Option<Bound<'py, PyAny>>) -> PyResult<Bound<'py, PyAny>> {
+    py.import("numpy")?.call_method1("require", (a, dt, ["C", "A"]))
+}
+
+/// `a` as a C-contiguous, aligned array of `T`: in place when it already is
+/// one, so a kernel can take it as a slice in RSF order. `as_slice` alone
+/// is not enough, since it also accepts a Fortran-ordered array.
+fn c_array<'py, T: Element>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<PyReadonlyArrayDyn<'py, T>> {
+    if let Ok(x) = a.cast::<PyArrayDyn<T>>()
+        && x.is_c_contiguous()
+        && x.is_aligned()
+    {
+        return Ok(x.try_readonly()?);
+    }
+    require(py, a, Some(dtype::<T>(py).into_any()))?.extract()
+}
+
+/// Whether an input should run in double: a float64 array, or a Python
+/// sequence (its floats are doubles). Other floats and ints run in float.
+fn wide(a: &Bound<'_, PyAny>, complex: bool) -> PyResult<bool> {
+    let Ok(x) = a.cast::<PyUntypedArray>() else { return Ok(true) };
+    let dt = x.dtype();
+    match (dt.kind(), complex) {
+        (b'f', false) => Ok(dt.itemsize() == 8),
+        (b'i' | b'u', false) => Ok(false),
+        (b'c', true) => Ok(dt.itemsize() == 16),
+        (b'f' | b'i' | b'u', true) => Ok(dt.itemsize() == 8),
+        _ => Err(PyTypeError::new_err(format!(
+            "{} data only, not dtype {dt}",
+            if complex { "complex" } else { "real (float or double)" }
+        ))),
+    }
+}
+
 fn real_array<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<Arr<'py>> {
-    // used in place only when Rust can view it as a slice: C-contiguous
-    // and aligned. a packed RSF file's binary follows a header of any
-    // length, so its memmap is often misaligned and is copied once below.
-    if let Ok(x) = a.extract::<PyReadonlyArrayDyn<'py, f32>>() {
-        if x.as_slice().is_ok() {
-            return Ok(Arr::F32(x));
-        }
-    }
-    if let Ok(x) = a.extract::<PyReadonlyArrayDyn<'py, f64>>() {
-        if x.as_slice().is_ok() {
-            return Ok(Arr::F64(x));
-        }
-    }
-    let np = py.import("numpy")?;
-    let arr = np.call_method1("asarray", (a,))?;
-    let dt = arr.getattr("dtype")?;
-    let kind: String = dt.getattr("kind")?.extract()?;
-    let size: usize = dt.getattr("itemsize")?.extract()?;
-    let want = match (kind.as_str(), size) {
-        ("f", 8) => "=f8",
-        ("f", _) | ("i", _) | ("u", _) => "=f4",
-        _ => return Err(PyTypeError::new_err(format!("real data only (float or double), not dtype {dt}"))),
-    };
-    let kw = PyDict::new(py);
-    kw.set_item("dtype", want)?;
-    kw.set_item("requirements", ["C", "A"])?;
-    let conv = np.call_method("require", (arr,), Some(&kw))?;
-    if want == "=f8" {
-        Ok(Arr::F64(conv.extract()?))
-    } else {
-        Ok(Arr::F32(conv.extract()?))
-    }
+    Ok(if wide(a, false)? { Arr::F64(c_array(py, a)?) } else { Arr::F32(c_array(py, a)?) })
 }
 
 fn kw<'py, T>(kwargs: Option<&Bound<'py, PyDict>>, key: &str) -> PyResult<Option<T>>
@@ -123,9 +132,15 @@ fn in_place<'py, T: Real + Element>(
             new_array(py, data, a.shape().to_vec())
         }
         Some(o) => {
-            let mut w: PyReadwriteArrayDyn<'py, T> = o
-                .extract()
-                .map_err(|_| PyTypeError::new_err("out= must be a writeable, contiguous array of the input's dtype"))?;
+            let bad = || PyTypeError::new_err("out= must be a writeable, C-contiguous, aligned array of the input's dtype");
+            let o_arr = o.cast::<PyArrayDyn<T>>().map_err(|_| bad())?;
+            if !(o_arr.is_c_contiguous() && o_arr.is_aligned()) {
+                return Err(bad());
+            }
+            let mut w: PyReadwriteArrayDyn<'py, T> = o_arr.try_readwrite().map_err(|e| match e {
+                BorrowError::NotWriteable => bad(),
+                _ => PyValueError::new_err("out= shares memory with the input; give a separate array"),
+            })?;
             if w.shape() != a.shape() {
                 return Err(PyValueError::new_err("out= must have the input's shape"));
             }
@@ -164,7 +179,7 @@ fn window<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, kwargs: Option<&Bound<'py
         };
         wins.push(axis_window(ax, &axis, &sel).map_err(err)?);
     }
-    let esize: usize = dtype.getattr("itemsize")?.extract()?;
+    let esize = dtype.itemsize();
     let src = bytes.as_slice()?;
     let out = py.detach(|| window_bytes(src, esize, &rshape, &wins, None));
     let oshape: Vec<usize> = wins.iter().rev().map(|w| w.n).collect();
@@ -263,7 +278,7 @@ where
     if opt {
         nfft = good_size(nfft);
     }
-    let ntr = if nin == 0 { 0 } else { x.len() / nin };
+    let ntr = x.len().checked_div(nin).unwrap_or(0);
     let src = x.as_slice()?;
     let spec = py.detach(|| ft::fft1_forward(src, nin, ntr, nfft, norm));
     let mut oshape = shape;
@@ -311,7 +326,7 @@ where
             "a real length of {nfft} does not match a half spectrum of {nc} bins"
         )));
     }
-    let ntr = if nc == 0 { 0 } else { x.len() / nc };
+    let ntr = x.len().checked_div(nc).unwrap_or(0);
     let src = x.as_slice()?;
     let out = py.detach(|| ft::fft1_inverse(src, ntr, nfft, norm));
     let mut oshape = shape;
@@ -329,37 +344,28 @@ where
 #[pyo3(signature = (spec, *, n1=None, norm="backward"))]
 fn ifft1<'py>(py: Python<'py>, spec: &Bound<'py, PyAny>, n1: Option<usize>, norm: &str) -> PyResult<Bound<'py, PyAny>> {
     let norm = Norm::parse(norm).map_err(err)?;
-    let np = py.import("numpy")?;
-    let arr = np.call_method1("asarray", (spec,))?;
-    let size: usize = arr.getattr("dtype")?.getattr("itemsize")?.extract()?;
-    let want = if size == 16 { "=c16" } else { "=c8" };
-    let kwd = PyDict::new(py);
-    kwd.set_item("dtype", want)?;
-    kwd.set_item("requirements", ["C", "A"])?;
-    let conv = np.call_method("require", (arr,), Some(&kwd))?;
-    if size == 16 {
-        inverse::<f64>(py, conv.extract()?, n1, norm)
+    if wide(spec, true)? {
+        inverse::<f64>(py, c_array(py, spec)?, n1, norm)
     } else {
-        inverse::<f32>(py, conv.extract()?, n1, norm)
+        inverse::<f32>(py, c_array(py, spec)?, n1, norm)
     }
 }
 
-/// The bytes, dtype and shape of `a` as a C-contiguous array.
-fn raw_bytes<'py>(
-    py: Python<'py>,
-    a: &Bound<'py, PyAny>,
-) -> PyResult<(PyReadonlyArrayDyn<'py, u8>, Bound<'py, PyAny>, Vec<usize>)> {
-    let np = py.import("numpy")?;
-    let kwd = PyDict::new(py);
-    kwd.set_item("requirements", ["C", "A"])?;
-    let arr = np.call_method("require", (a,), Some(&kwd))?;
-    let dtype = arr.getattr("dtype")?;
-    let shape: Vec<usize> = arr.getattr("shape")?.extract()?;
-    let bytes = arr.call_method1("view", (np.getattr("uint8")?,))?.call_method1("reshape", (-1,))?;
-    Ok((bytes.extract()?, dtype, shape))
+/// The bytes, dtype and shape of `a` (any dtype) as a C-contiguous array.
+type RawBytes<'py> = (PyReadonlyArrayDyn<'py, u8>, Bound<'py, PyArrayDescr>, Vec<usize>);
+
+fn raw_bytes<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<RawBytes<'py>> {
+    let arr = match a.cast::<PyUntypedArray>() {
+        Ok(x) if x.is_c_contiguous() && x.is_aligned() => a.clone(),
+        _ => require(py, a, None)?,
+    };
+    let x = arr.cast::<PyUntypedArray>()?;
+    let (dt, shape) = (x.dtype(), x.shape().to_vec());
+    let bytes = arr.call_method1("view", (dtype::<u8>(py),))?.call_method1("reshape", (-1,))?;
+    Ok((bytes.extract()?, dt, shape))
 }
 
-fn from_bytes<'py>(py: Python<'py>, data: Vec<u8>, dtype: &Bound<'py, PyAny>, shape: Vec<usize>) -> PyResult<Bound<'py, PyAny>> {
+fn from_bytes<'py>(py: Python<'py>, data: Vec<u8>, dtype: &Bound<'py, PyArrayDescr>, shape: Vec<usize>) -> PyResult<Bound<'py, PyAny>> {
     let flat = PyArray::from_vec(py, data).into_any();
     flat.call_method1("view", (dtype,))?.call_method1("reshape", (shape,))
 }
@@ -381,7 +387,7 @@ fn transp<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, plane: usize) -> PyResult
     while rshape.len() < pa.max(pb) {
         rshape.push(1);
     }
-    let esize: usize = dtype.getattr("itemsize")?.extract()?;
+    let esize = dtype.itemsize();
     let src = bytes.as_slice()?;
     let out = py.detach(|| tr::transp(src, esize, &rshape, pa, pb));
     rshape.swap(pa - 1, pb - 1);
