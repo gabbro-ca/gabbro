@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -27,6 +27,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 ## where the tools put the binaries of named outputs during this run
@@ -48,6 +49,74 @@ def check(name, ok, detail=''):
     if not ok:
         fails += 1
         print(f'FAIL {name}\n  {detail}', file=sys.stderr)
+
+
+def text(v):
+    '''a value as the flow puts it on a command line (cli_params).'''
+    return 'y' if v is True else 'n' if v is False else str(v)
+
+
+def parser_table(gb):
+    '''the tool's own parser is the judge (the outside review of
+    2026-12-01, issue #167): a value the wrapper takes runs as the flow
+    sends it, and a value it refuses is refused by the tool too, so a
+    wrong value is found as the flow is planned and not as the task
+    runs. noise's seed (int), spike's o1 (float) and window's squeeze
+    (bool) are checked by nothing past the parser. numpy's scalars are
+    tabled where numpy is installed; the wrappers need only stdlib.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-wrappers-'))
+    src  = work / 'seed.rsf'
+    subprocess.run([gb, 'spike', 'n1=4', f'out={src}', 'pack=y'],
+                   capture_output=True, check=True)
+    rows = {
+        'int':   ['12', '-12', '012', '-0', '+12', 2 ** 31 - 1, -2 ** 31,
+                  '2147483647', '-2147483648', 2 ** 31, -2 ** 31 - 1,
+                  2 ** 40, '2147483648', '-2147483649', '1_000',
+                  '١٢', '1e2', '1.5', ' 12', '12 ', '0x10', '',
+                  1.5, True],
+        'float': ['1.5', '-2', '+.5e-3', '1.', '.5', '1e-400', 'inf',
+                  '-Infinity', 'nan', 'NAN', 'nan(1)', '0x1.8p1', '0X10',
+                  '-0x1.8P+1', '0x.8', ' 1.5', '1.5 ', '\t1.5', '\r1.5',
+                  '1.797693134862315807e308', '1.7976931348623159e308',
+                  '1e400', '0x1p1024', '1_000', '١٢',
+                  ' 1.5', '\n1.5', '1e', 'e5', '.', '0x', '0x1p',
+                  'infin', 'nan(', '1,5', '', 2.5, 1e300, float('inf'),
+                  float('nan'), 10 ** 400, Fraction(1, 3), Fraction(3, 1),
+                  True],
+        'bool':  ['y', 'n', 'Y', 'N', 'yes', 'YES', 'True', 'FALSE', '1',
+                  '0', True, False, 'on', 't', ' y', 'y ', '', 'maybe',
+                  'ı']}
+    try:
+        import numpy as np
+        rows['int']   += [np.int32(-5), np.int64(2 ** 40), np.uint8(3),
+                          np.bool_(True)]
+        rows['float'] += [np.float32(0.1), np.float64(2.5), np.int64(7),
+                          np.bool_(False)]
+        rows['bool']  += [np.bool_(True), np.bool_(False)]
+    except ImportError:
+        print('test_wrappers: no numpy; its scalars are not tabled',
+              file=sys.stderr)
+    call = {'int':   (T.noise, 'seed',
+                      lambda v: [gb, 'noise', f'seed={v}', str(src)]),
+            'float': (T.spike, 'o1',
+                      lambda v: [gb, 'spike', 'n1=4', f'o1={v}']),
+            'bool':  (T.window, 'squeeze',
+                      lambda v: [gb, 'window', f'squeeze={v}', str(src)])}
+    for kind, vals in rows.items():
+        fn, key, argv = call[kind]
+        for v in vals:
+            try:
+                sent, took = text(fn(**{key: v})[1][key]), True
+            except TypeError:
+                sent, took = text(v), False
+            p = subprocess.run(argv(sent) + [str(work / 'o.rsf'), 'pack=y'],
+                               capture_output=True, text=True)
+            r = repr(v) if len(repr(v)) < 40 else repr(v)[:24] + '...'
+            check(f'the wrapper and the tool agree on {kind} {r}',
+                  took == (p.returncode == 0),
+                  f'the wrapper {"takes" if took else "refuses"} it, sent '
+                  f'{sent[:40]!r}; tool rc {p.returncode}: '
+                  f'{p.stderr.strip()[:120]}')
 
 
 def main():
@@ -153,6 +222,7 @@ def main():
                   sig == declared,
                   f'wrapper-only {sig - declared}, '
                   f'describe-only {declared - sig}')
+        parser_table(str(gb))
     else:
         print(f'test_wrappers: no gb under {args.build}; '
               'skipping the describe cross-check', file=sys.stderr)

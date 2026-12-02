@@ -103,7 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8ad8b720` (2026-12-02) rsf: the file a writer unlinks to spare a reader is checked again at its resolved name, so a path changed since the first check unlinks nothing
+- `63662f2a` (2026-12-02) tools: a wrapper takes a value exactly where the tool's own parser takes it
 - `738d308b` (2026-12-02) proc: only a tool of the core is compared with the package's version, so a sibling's tool of its own version is described in silence
+- `c5751329` (2026-12-02) rsf: a file of no samples reads as an empty array of its shape and type
+- `8e52a127` (2026-12-02) rsf: an integer of any integral type is written digit for digit
+- `0c761b75` (2026-12-02) rsf: a file rewritten while this process reads it holds what the reader read, not zeros
 - `8bacc38c` (2026-12-02) flow: a tool the engine cannot find is named with the step that gets it, and tools of another version are said once
 - `0025e47f` (2026-12-02) proc: fcntl is imported in the copy loop that widens the pipe, so the engine imports where there is no fcntl
 - `182775b3` (2026-12-02) proc: a relative path holding = or starting with - reaches the tool with ./ in front, so the tool reads a file

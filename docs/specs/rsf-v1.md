@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-02 10:14 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -416,11 +416,31 @@ tool sees a header that describes no shape it could act on.
   declares, neither fewer nor more. An `ascii_float` body cannot be
   measured at open; the read that meets its end before the header's
   element count fails, so a copy never propagates a short body.
+- A shape with an axis of zero samples declares zero bytes, and both
+  readers read such a file as one of no samples, split with an empty
+  binary or packed; the python reader gives an empty array of the
+  shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
+  reader raised from its map of an empty binary.
 - The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
 - The python writer refuses `data_format="ascii_float"` by name; only
   the C tools write it.
+- The python writer writes in place, under the target's own names
+  from the first byte, as the C writer does. Where a reader of the
+  same process still reads the target (an open `rsf.open` reader of
+  it, or an array mapped from it), the reader keeps the bytes it
+  opened: the writer maps such a reader's binary if it has not yet,
+  unlinks the old file and makes the new one under the same name. A
+  file nothing in the process reads is emptied in place, as before.
+  Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
+  file under its reader, so rewriting a file from its own reader
+  wrote zeros.
+- The python writer writes an integer value of any integral type,
+  python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
+  is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue
+  #158): a numpy integer went through a double, and one past $2^{53}$
+  lost its last digits.
 
 ## Interchange conventions (gabbro convention, 2026-11-05)
 
