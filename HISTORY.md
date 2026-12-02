@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0c761b75` (2026-12-02) rsf: a file rewritten while this process reads it holds what the reader read, not zeros
 - `b81e4a93` (2026-12-02) check_seam: the package's name read from meta/project.toml, so the gate does not spell the project's name (gate 9b)
 - `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
 - `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
