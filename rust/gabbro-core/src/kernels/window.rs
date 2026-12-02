@@ -1,0 +1,201 @@
+// window: keep a regular subset of every axis, by index or by coordinate.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/window/main.c and gbcli_axis_window in
+// src/cli/gbcli.c.
+
+use crate::fmt::snap;
+use crate::format::Axis;
+use crate::{bail, Result};
+
+const COORD_EPS: f64 = 1e-9;
+
+/// What was asked of one axis. Indices are 0-based; a negative `f`
+/// counts from the end. An explicit `f` or `n` wins over `min`/`max`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct AxisSel {
+    pub f: Option<i64>,
+    pub j: Option<i64>,
+    pub n: Option<i64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+}
+
+impl AxisSel {
+    pub fn is_empty(&self) -> bool {
+        *self == AxisSel::default()
+    }
+}
+
+/// One axis of a window: first index, stride, and samples kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Win {
+    pub f: usize,
+    pub j: usize,
+    pub n: usize,
+}
+
+fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<i64> {
+    if a.d == 0.0 {
+        bail!("{key}{ax}= on axis {ax}, whose d{ax}=0 gives no coordinate to select by; use f{ax}= and n{ax}=");
+    }
+    if c.is_nan() {
+        bail!("{key}{ax}={c} is not a coordinate");
+    }
+    let t = (c - a.o) / a.d;
+    if t.is_nan() {
+        bail!("{key}{ax}={c} cannot be placed on axis {ax}");
+    }
+    let t = if up { (t - COORD_EPS).ceil() } else { (t + COORD_EPS).floor() };
+    Ok(t.clamp(i32::MIN as f64, i32::MAX as f64) as i64)
+}
+
+/// Settle the window on axis `ax` (1-based) of an input axis `a`.
+pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
+    let n_in = a.n as i64;
+    let mut last = n_in - 1;
+    let j = s.j.unwrap_or(1);
+    if j < 1 {
+        bail!("j{ax}={j} must be positive");
+    }
+    let (lo_key, lo, hi_key, hi) = if a.d >= 0.0 {
+        ("min", s.min, "max", s.max)
+    } else {
+        ("max", s.max, "min", s.min)
+    };
+    let mut f = 0i64;
+    if let Some(given) = s.f {
+        f = if given < 0 { given + n_in } else { given };
+        if f < 0 || f >= n_in {
+            bail!("f{ax}={given} outside the axis of {n_in}");
+        }
+    } else if let Some(c) = lo {
+        let i = coord_index(ax, lo_key, c, a, true)?;
+        if i > last {
+            bail!("{lo_key}{ax} selects nothing on axis {ax}");
+        }
+        f = f.max(i);
+    }
+    let n = if let Some(n) = s.n {
+        if n < 1 {
+            bail!("n{ax}={n} must be positive");
+        }
+        if f + (n - 1) * j > last {
+            bail!("n{ax}={n} wants more than the axis holds");
+        }
+        n
+    } else {
+        if let Some(c) = hi {
+            let i = coord_index(ax, hi_key, c, a, false)?;
+            if i < f {
+                bail!("{hi_key}{ax} selects nothing on axis {ax}");
+            }
+            last = last.min(i);
+        }
+        // an empty axis keeps nothing (the C tool's truncating division
+        // made this 1 and invented samples)
+        if last < f {
+            0
+        } else {
+            (last - f) / j + 1
+        }
+    };
+    Ok(Win { f: f as usize, j: j as usize, n: n as usize })
+}
+
+/// The output axes of a window, before any squeeze.
+pub fn window_axes(axes: &[Axis], wins: &[Win]) -> Vec<Axis> {
+    axes.iter()
+        .zip(wins)
+        .map(|(a, w)| Axis {
+            n: w.n as i32,
+            o: snap(a.o + w.f as f64 * a.d),
+            d: snap(a.d * w.j as f64),
+            ..a.clone()
+        })
+        .collect()
+}
+
+/// Length-1 axes moved behind the others, order otherwise kept; when
+/// every axis is length 1 the first keeps its place.
+pub fn squeeze(axes: Vec<Axis>) -> Vec<Axis> {
+    let (mut keep, ones): (Vec<_>, Vec<_>) = axes.into_iter().partition(|a| a.n != 1);
+    keep.extend(ones);
+    keep
+}
+
+/// The window applied to a binary of `esize`-byte elements with input
+/// counts `nin` (axis 1 first). `rows`, when given, replaces axis 1's
+/// window with a gather of those row indices.
+pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows: Option<&[usize]>) -> Vec<u8> {
+    let n1 = nin[0];
+    let out_n1 = rows.map(|r| r.len()).unwrap_or(wins[0].n);
+    let picks: Vec<usize> = match rows {
+        Some(r) => r.to_vec(),
+        None => (0..wins[0].n).map(|i| wins[0].f + i * wins[0].j).collect(),
+    };
+    let nout: usize = out_n1 * wins[1..].iter().map(|w| w.n).product::<usize>();
+    let mut out = Vec::with_capacity(nout * esize);
+    // every kept row of axes 2.., in output order
+    let mut idx = vec![0usize; nin.len()];
+    if nout == 0 {
+        return out;
+    }
+    loop {
+        let mut row = 0usize;
+        let mut stride = 1usize;
+        for ax in 1..nin.len() {
+            row += (wins[ax].f + idx[ax] * wins[ax].j) * stride;
+            stride *= nin[ax];
+        }
+        let base = row * n1 * esize;
+        if esize == 4 && rows.is_none() && wins[0].j == 1 {
+            let s = base + wins[0].f * 4;
+            out.extend_from_slice(&src[s..s + out_n1 * 4]);
+        } else {
+            for &p in &picks {
+                let s = base + p * esize;
+                out.extend_from_slice(&src[s..s + esize]);
+            }
+        }
+        // odometer over axes 2..
+        let mut ax = 1;
+        loop {
+            if ax == nin.len() {
+                return out;
+            }
+            idx[ax] += 1;
+            if idx[ax] < wins[ax].n {
+                break;
+            }
+            idx[ax] = 0;
+            ax += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn index_and_coordinate_windows() {
+        let a = Axis::new(10, 0.5, 1.0);
+        let w = axis_window(1, &a, &AxisSel { f: Some(-3), ..Default::default() }).unwrap();
+        assert_eq!(w, Win { f: 7, j: 1, n: 3 });
+        let w = axis_window(1, &a, &AxisSel { min: Some(2.0), max: Some(3.0), ..Default::default() }).unwrap();
+        assert_eq!(w, Win { f: 2, j: 1, n: 3 });
+        assert!(axis_window(1, &a, &AxisSel { n: Some(11), ..Default::default() }).is_err());
+        let empty = Axis::new(0, 1.0, 0.0);
+        let w = axis_window(1, &empty, &AxisSel { j: Some(2), ..Default::default() }).unwrap();
+        assert_eq!(w.n, 0);
+    }
+
+    #[test]
+    fn bytes() {
+        let src: Vec<u8> = (0..12u8).collect(); // n1=4, n2=3, esize 1
+        let wins = [Win { f: 1, j: 2, n: 2 }, Win { f: 0, j: 2, n: 2 }];
+        assert_eq!(window_bytes(&src, 1, &[4, 3], &wins, None), vec![1, 3, 9, 11]);
+    }
+}

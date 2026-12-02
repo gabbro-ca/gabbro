@@ -1,0 +1,21 @@
+# the gb command-line tool: clap over gabbro-core.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+[package]
+name                   = "gabbro-cli"
+description            = "The gb command-line tools, over gabbro-core"
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+
+[[bin]]
+name = "gb"
+path = "src/main.rs"
+
+[dependencies]
+gabbro-core = { workspace = true }
+clap        = { workspace = true }

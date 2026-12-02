@@ -1,0 +1,394 @@
+// transp: swap two axes of a hypercube. data movement only.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/transp/main.c (the layout algebra); the
+// cache-blocked, chunked transpose is original work.
+//
+// The swap of axes a < b, seen from the memory: the axes below a are
+// contiguous and move whole, a unit of `run` elements. In units, an
+// input element sits at
+//     ia + na * (im + mid * (ib + nb * io))
+// and its output place is
+//     ib + nb * (im + mid * (ia + na * io))
+// with `mid` the axes between a and b and `outer` the axes above b.
+// For a fixed (io, im) that is a plain 2-D transpose of an nb x na
+// matrix of units, done here in cache tiles, with the unit copied as a
+// fixed-size `[u8; N]` when N is a small power of two (esize 4 and 8 with
+// run 1 are the hot cases; run 2 of floats moves as 8-byte units).
+
+use rayon::prelude::*;
+
+/// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
+/// on each side, comfortably inside L1.
+const TILE: usize = 32;
+
+/// Work below this many output bytes is not worth handing to rayon.
+const PAR_MIN: usize = 1 << 18;
+
+/// The swap reduced to five counts: `run` elements below a, `na`, `mid`
+/// between, `nb`, and `outer` above b.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plan {
+    pub run: usize,
+    pub na: usize,
+    pub mid: usize,
+    pub nb: usize,
+    pub outer: usize,
+}
+
+impl Plan {
+    /// The plan for swapping axes `a` and `b` (1-based, either order) of
+    /// `shape` (axis 1 first). Axes past the end of `shape` count as one
+    /// sample, so swapping 1 and 3 of a 2-D shape is legal.
+    pub fn new(shape: &[usize], a: usize, b: usize) -> Plan {
+        assert!(a >= 1 && b >= 1 && a != b, "transp: axes {a} and {b} are not two distinct axes");
+        let (a, b) = if a < b { (a, b) } else { (b, a) };
+        let n = |ax: usize| shape.get(ax - 1).copied().unwrap_or(1);
+        let prod = |r: std::ops::Range<usize>| r.map(n).product::<usize>();
+        Plan { run: prod(1..a), na: n(a), mid: prod(a + 1..b), nb: n(b), outer: prod(b + 1..shape.len().max(b) + 1) }
+    }
+
+    /// Elements in the whole cube.
+    pub fn len(&self) -> usize {
+        self.run * self.na * self.mid * self.nb * self.outer
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Swap axes `a` and `b` (1-based, RSF order, axis 1 fastest) of `src`,
+/// a cube of `esize`-byte elements with counts `shape`. The whole output
+/// is returned; see [`transp_chunked`] to stream it instead.
+pub fn transp(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
+    let mut out = vec![0u8; src.len()];
+    let plan = Plan::new(shape, a, b);
+    check(src, esize, &plan);
+    if !plan.is_empty() {
+        let u = plan.run * esize;
+        let span = Span { io: 0, ia: 0, nia: plan.na, im: 0, nim: plan.mid, ib: 0, nib: plan.nb };
+        for (io, dst) in out.chunks_mut(plan.na * plan.mid * plan.nb * u).enumerate() {
+            fill(src, u, &plan, Span { io, ..span }, dst);
+        }
+    }
+    out
+}
+
+/// As [`transp`], but the output goes to `sink` in order, in pieces of at
+/// most `chunk_bytes` (or one unit of `run * esize` bytes, when that is
+/// larger). Only one piece is held at a time, so a memory-mapped `src`
+/// lets the output of a cube larger than memory be written in bounded
+/// memory. The first error from `sink` stops the work and is returned.
+pub fn transp_chunked<E>(
+    src: &[u8],
+    esize: usize,
+    shape: &[usize],
+    a: usize,
+    b: usize,
+    chunk_bytes: usize,
+    mut sink: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<(), E> {
+    let plan = Plan::new(shape, a, b);
+    check(src, esize, &plan);
+    if plan.is_empty() {
+        return Ok(());
+    }
+    let u = plan.run * esize;
+    let line = plan.nb * u; // one (io, ia, im): every ib
+    let slab = plan.mid * line; // one (io, ia): every im and ib
+    let chunk = chunk_bytes.max(u);
+    let mut buf = vec![0u8; chunk.min(src.len())];
+    let mut emit = |s: Span, buf: &mut Vec<u8>| -> Result<(), E> {
+        let bytes = s.nia * s.nim * s.nib * u;
+        let dst = &mut buf[..bytes];
+        fill(src, u, &plan, s, dst);
+        sink(dst)
+    };
+    for io in 0..plan.outer {
+        if slab <= chunk {
+            // whole slabs: a run of ia, every im and ib
+            let k = chunk / slab;
+            for ia in (0..plan.na).step_by(k) {
+                let nia = k.min(plan.na - ia);
+                emit(Span { io, ia, nia, im: 0, nim: plan.mid, ib: 0, nib: plan.nb }, &mut buf)?;
+            }
+        } else if line <= chunk {
+            // whole lines inside one slab: a run of im
+            let k = chunk / line;
+            for ia in 0..plan.na {
+                for im in (0..plan.mid).step_by(k) {
+                    let nim = k.min(plan.mid - im);
+                    emit(Span { io, ia, nia: 1, im, nim, ib: 0, nib: plan.nb }, &mut buf)?;
+                }
+            }
+        } else {
+            // pieces of one line: a run of ib
+            let k = chunk / u;
+            for ia in 0..plan.na {
+                for im in 0..plan.mid {
+                    for ib in (0..plan.nb).step_by(k) {
+                        let nib = k.min(plan.nb - ib);
+                        emit(Span { io, ia, nia: 1, im, nim: 1, ib, nib }, &mut buf)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check(src: &[u8], esize: usize, plan: &Plan) {
+    assert!(esize > 0, "transp: esize must be positive");
+    assert_eq!(src.len(), plan.len() * esize, "transp: {} bytes do not hold the shape", src.len());
+}
+
+/// A box of the output inside one `io`: `nia` slabs from `ia`, `nim`
+/// lines from `im`, `nib` units from `ib`. Its output is laid out
+/// [ia][im][ib], which is contiguous in the file when the inner ranges
+/// are whole wherever an outer one has more than one entry.
+#[derive(Debug, Clone, Copy)]
+struct Span {
+    io: usize,
+    ia: usize,
+    nia: usize,
+    im: usize,
+    nim: usize,
+    ib: usize,
+    nib: usize,
+}
+
+/// Fill `dst` with the span, choosing the unit copy by its size.
+fn fill(src: &[u8], u: usize, p: &Plan, s: Span, dst: &mut [u8]) {
+    match u {
+        1 => fill_n::<1>(src, p, s, dst),
+        2 => fill_n::<2>(src, p, s, dst),
+        4 => fill_n::<4>(src, p, s, dst),
+        8 => fill_n::<8>(src, p, s, dst),
+        16 => fill_n::<16>(src, p, s, dst),
+        32 => fill_n::<32>(src, p, s, dst),
+        _ => fill_bytes(src, u, p, s, dst),
+    }
+}
+
+/// View bytes as `N`-byte units. `[u8; N]` has alignment 1, so any
+/// slice whose length is a multiple of N qualifies.
+fn units<const N: usize>(b: &[u8]) -> &[[u8; N]] {
+    debug_assert_eq!(b.len() % N, 0);
+    // SAFETY: [u8; N] has size N and alignment 1; the length is in range.
+    unsafe { std::slice::from_raw_parts(b.as_ptr() as *const [u8; N], b.len() / N) }
+}
+
+fn units_mut<const N: usize>(b: &mut [u8]) -> &mut [[u8; N]] {
+    debug_assert_eq!(b.len() % N, 0);
+    // SAFETY: as in `units`, and the borrow is exclusive.
+    unsafe { std::slice::from_raw_parts_mut(b.as_mut_ptr() as *mut [u8; N], b.len() / N) }
+}
+
+/// Split the span over rayon when it is big enough: by slabs, else by
+/// lines, else by pieces of the one line. `dst` holds `w` items per unit
+/// of `ub` bytes; `body` fills a sub-span.
+fn split<T: Send>(s: Span, dst: &mut [T], w: usize, ub: usize, body: &(dyn Fn(Span, &mut [T]) + Sync)) {
+    let total = s.nia * s.nim * s.nib;
+    if total * ub < PAR_MIN {
+        return body(s, dst);
+    }
+    let per = (PAR_MIN / ub).max(1); // units per task, at least
+    if s.nia > 1 {
+        let slab = s.nim * s.nib;
+        let k = per.div_ceil(slab).max(TILE.min(s.nia)).min(s.nia);
+        dst.par_chunks_mut(k * slab * w).enumerate().for_each(|(i, d)| {
+            let ia = s.ia + i * k;
+            body(Span { ia, nia: k.min(s.ia + s.nia - ia), ..s }, d)
+        });
+    } else if s.nim > 1 {
+        let k = per.div_ceil(s.nib).min(s.nim);
+        dst.par_chunks_mut(k * s.nib * w).enumerate().for_each(|(i, d)| {
+            let im = s.im + i * k;
+            body(Span { im, nim: k.min(s.im + s.nim - im), ..s }, d)
+        });
+    } else {
+        let k = per.max(TILE).min(s.nib);
+        dst.par_chunks_mut(k * w).enumerate().for_each(|(i, d)| {
+            let ib = s.ib + i * k;
+            body(Span { ib, nib: k.min(s.ib + s.nib - ib), ..s }, d)
+        });
+    }
+}
+
+fn fill_n<const N: usize>(src: &[u8], p: &Plan, s: Span, dst: &mut [u8]) {
+    let src = units::<N>(src);
+    let dst = units_mut::<N>(dst);
+    split(s, dst, 1, N, &|s, d| tile_n::<N>(src, p, s, d));
+}
+
+/// The serial tiled copy of one span. For each im, tiles of TILE ia by
+/// TILE ib: the input rows (fixed ib) are contiguous in ia, the output
+/// lines (fixed ia) contiguous in ib.
+fn tile_n<const N: usize>(src: &[[u8; N]], p: &Plan, s: Span, dst: &mut [[u8; N]]) {
+    let (na, mid, nb) = (p.na, p.mid, p.nb);
+    // input index of (ia, im, ib) = ia + na * (im + mid * (ib + nb * io))
+    let sb = na * mid; // input stride of ib
+    let base = na * mid * nb * s.io;
+    for a0 in (0..s.nia).step_by(TILE) {
+        let a1 = (a0 + TILE).min(s.nia);
+        for jm in 0..s.nim {
+            let im = s.im + jm;
+            for b0 in (0..s.nib).step_by(TILE) {
+                let b1 = (b0 + TILE).min(s.nib);
+                for ja in a0..a1 {
+                    let ia = s.ia + ja;
+                    let row = &mut dst[(ja * s.nim + jm) * s.nib..][b0..b1];
+                    let mut at = base + ia + na * im + sb * (s.ib + b0);
+                    for d in row.iter_mut() {
+                        *d = src[at];
+                        at += sb;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Units of any other size: each one a slice copy. Units this odd are
+/// either small and rare (run 3 of floats) or large enough that the
+/// copy, not the gather, is the cost.
+fn fill_bytes(src: &[u8], u: usize, p: &Plan, s: Span, dst: &mut [u8]) {
+    let body = |s: Span, d: &mut [u8]| {
+        let (na, mid, nb) = (p.na, p.mid, p.nb);
+        for ja in 0..s.nia {
+            for jm in 0..s.nim {
+                for jb in 0..s.nib {
+                    let i = s.ia + ja + na * (s.im + jm + mid * (s.ib + jb + nb * s.io));
+                    let o = ((ja * s.nim + jm) * s.nib + jb) * u;
+                    d[o..o + u].copy_from_slice(&src[i * u..(i + 1) * u]);
+                }
+            }
+        }
+    };
+    split(s, dst, u, u, &body);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The definition, one element at a time, any esize.
+    fn naive(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
+        let nd = shape.len().max(a).max(b);
+        let n: Vec<usize> = (0..nd).map(|i| shape.get(i).copied().unwrap_or(1)).collect();
+        let total: usize = n.iter().product();
+        let mut out = vec![0u8; total * esize];
+        let mut on = n.clone();
+        on.swap(a - 1, b - 1);
+        let mut idx = vec![0usize; nd];
+        for i in 0..total {
+            let mut r = i;
+            for (k, &nk) in n.iter().enumerate() {
+                idx[k] = r % nk;
+                r /= nk;
+            }
+            idx.swap(a - 1, b - 1);
+            let mut o = 0;
+            for k in (0..nd).rev() {
+                o = o * on[k] + idx[k];
+            }
+            out[o * esize..(o + 1) * esize].copy_from_slice(&src[i * esize..(i + 1) * esize]);
+        }
+        out
+    }
+
+    fn data(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * 131 + i / 251) as u8).collect()
+    }
+
+    #[test]
+    fn plan_counts() {
+        assert_eq!(Plan::new(&[2, 3, 4, 5], 2, 4), Plan { run: 2, na: 3, mid: 4, nb: 5, outer: 1 });
+        assert_eq!(Plan::new(&[2, 3], 3, 1), Plan { run: 1, na: 2, mid: 3, nb: 1, outer: 1 });
+        assert_eq!(Plan::new(&[2, 3, 4], 1, 2), Plan { run: 1, na: 2, mid: 1, nb: 3, outer: 4 });
+    }
+
+    #[test]
+    fn small_by_hand() {
+        // n1=2 n2=3, esize 1: rows [0 1] [2 3] [4 5] -> [0 2 4] [1 3 5]
+        let src: Vec<u8> = (0..6).collect();
+        assert_eq!(transp(&src, 1, &[2, 3], 1, 2), vec![0, 2, 4, 1, 3, 5]);
+        // plane 13 of a 2-D file: the data do not move
+        assert_eq!(transp(&src, 1, &[2, 3], 1, 3), vec![0, 2, 4, 1, 3, 5]);
+    }
+
+    #[test]
+    fn matches_definition() {
+        let shapes: &[&[usize]] = &[
+            &[7],
+            &[1, 1],
+            &[37, 45],
+            &[64, 33, 5],
+            &[3, 1, 70, 2],
+            &[5, 6, 7, 8],
+            &[1, 300, 1, 41],
+            &[2, 33, 1, 29, 3],
+        ];
+        for &shape in shapes {
+            for esize in [1, 2, 3, 4, 8, 16] {
+                let len: usize = shape.iter().product::<usize>() * esize;
+                let src = data(len);
+                for a in 1..=shape.len() + 1 {
+                    for b in a + 1..=shape.len() + 1 {
+                        let want = naive(&src, esize, shape, a, b);
+                        assert_eq!(transp(&src, esize, shape, a, b), want, "{shape:?} esize {esize} {a}{b}");
+                        assert_eq!(transp(&src, esize, shape, b, a), want);
+                        for chunk in [1, 5, 64, 1000, 1 << 30] {
+                            let mut got = Vec::new();
+                            transp_chunked(&src, esize, shape, a, b, chunk, |c| {
+                                assert!(c.len() <= chunk.max(esize * Plan::new(shape, a, b).run));
+                                got.extend_from_slice(c);
+                                Ok::<(), ()>(())
+                            })
+                            .unwrap();
+                            assert_eq!(got, want, "{shape:?} esize {esize} {a}{b} chunk {chunk}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn large_enough_to_go_parallel() {
+        for (shape, esize) in [(&[513usize, 1029][..], 4), (&[300, 7, 211][..], 8), (&[3, 900, 300][..], 1)] {
+            let len: usize = shape.iter().product::<usize>() * esize;
+            let src = data(len);
+            for (a, b) in [(1, 2), (1, 3), (2, 3)] {
+                let want = naive(&src, esize, shape, a, b);
+                assert_eq!(transp(&src, esize, shape, a, b), want, "{shape:?} {a}{b}");
+                let mut got = Vec::new();
+                transp_chunked(&src, esize, shape, a, b, 100_000, |c| {
+                    got.extend_from_slice(c);
+                    Ok::<(), ()>(())
+                })
+                .unwrap();
+                assert_eq!(got, want);
+            }
+        }
+    }
+
+    #[test]
+    fn sink_error_stops() {
+        let src = data(64);
+        let mut calls = 0;
+        let r = transp_chunked(&src, 1, &[8, 8], 1, 2, 8, |_| {
+            calls += 1;
+            Err("full")
+        });
+        assert_eq!(r, Err("full"));
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn empty_cube() {
+        assert!(transp(&[], 4, &[0, 5], 1, 2).is_empty());
+    }
+}

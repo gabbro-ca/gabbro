@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# a test adapter, not part of the product: the C tools' command line in front
+# of the rust gb, so the existing suites run unchanged against a mixed build.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+`gb <tool> key=value ...` as tests/tools/test_reference.py calls it. A tool
+the rust spike has ported runs the rust `gb <tool> --key=value ...`; every
+other tool runs the C `gb` unchanged. GB_RUST and GB_C name the binaries.
+'''
+import os
+import re
+import sys
+
+RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                              '..', 'target', 'release', 'gb'))
+C = os.environ.get('GB_C', 'gb-c')
+
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp'}
+## C bools that are flags in the rust cli: (tool, key) -> flag when true
+FLAGS = {
+    ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
+    ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+}
+TRUE = {'y', 'yes', 'true', '1'}
+KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
+
+
+def translate(tool, args):
+    out = []
+    for a in args:
+        m = KEY.match(a)
+        if not m:
+            out.append(a)
+            continue
+        key, val = m.groups()
+        on = val.lower() in TRUE
+        if key == 'pack':
+            if on:
+                out.append('--pack')
+        elif key == 'out':
+            out += ['--out', val]
+        elif key == 'binary':
+            out += ['--binary', val]
+        elif key == 'verbose':
+            if on:
+                out.append('--verbose')
+        elif (tool, key) in FLAGS:
+            flag = FLAGS[(tool, key)]
+            if tool == 'window' and key == 'squeeze':
+                if not on:
+                    out.append('--no-squeeze')
+            elif on:
+                out.append(flag)
+        else:
+            out.append(f'--{key}={val}')
+    return out
+
+
+def main():
+    argv = sys.argv[1:]
+    if argv and argv[0] in PORTED:
+        tool = argv[0]
+        os.execv(RUST, [RUST, tool] + translate(tool, argv[1:]))
+    os.execv(C, [C] + argv)
+
+
+if __name__ == '__main__':
+    main()

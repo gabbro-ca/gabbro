@@ -1,0 +1,37 @@
+# the rust spike: a library-first core, a clap cli over it, and python bindings.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+[workspace]
+resolver = "2"
+members  = ["gabbro-core", "gabbro-cli", "gabbro-py"]
+
+[workspace.package]
+version      = "0.1.0"
+edition      = "2021"
+license      = "Apache-2.0"
+rust-version = "1.80"
+
+[workspace.dependencies]
+gabbro-core = { path = "gabbro-core" }
+clap        = { version = "4.6", features = ["string"] }
+libc        = "0.2"
+memmap2     = "0.9"
+ndarray     = "0.17"
+numpy       = "0.30"
+pyo3        = { version = "0.30", features = ["extension-module", "abi3-py311"] }
+rayon       = "1.12"
+realfft     = "3.5"
+num-traits  = "0.2"
+filepath    = "0.2"
+same-file   = "1"
+serde       = { version = "1", features = ["derive"] }
+toml        = "1"
+
+[profile.release]
+opt-level     = 3
+debug         = 1
+codegen-units = 1
+lto           = "thin"

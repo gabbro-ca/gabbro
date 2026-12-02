@@ -1,0 +1,24 @@
+# the core: rsf i/o and the numerical kernels, as a library.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+[package]
+name                   = "gabbro-core"
+description            = "RSF I/O and seismic processing kernels for gabbro"
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+
+[dependencies]
+memmap2 = { workspace = true }
+rayon   = { workspace = true }
+realfft = { workspace = true }
+num-traits = { workspace = true }
+filepath   = { workspace = true }
+same-file  = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
