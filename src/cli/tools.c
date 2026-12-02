@@ -5549,7 +5549,9 @@ static const gb_param params_stack[] = {
 };
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
-    "Arithmetic runs in double. Float data only; run dd first\n"
+    "The row names key1=, key2=, ... of a header table name the rows\n"
+    "of axis 1, so a stack along axis 1 drops them, and a stack along\n"
+    "another axis keeps them. Arithmetic runs in double. Float data only; run dd first\n"
     "for anything else. The input streams one block below the\n"
     "stacked axis at a time; nothing is held whole, except under\n"
     "op=median, which holds the blocks along the stacked axis at\n"
@@ -5758,7 +5760,9 @@ static const gb_param params_transp[] = {
 };
 static const char desc_transp[] =
     "The axes trade places whole: n, d, o, label, and unit move\n"
-    "together. Naming an axis past the input's last treats it as\n"
+    "together. The row names key1=, key2=, ... of a header table name\n"
+    "the rows of axis 1, so a swap that moves axis 1 drops them, and\n"
+    "one that leaves it in place keeps them. Naming an axis past the input's last treats it as\n"
     "length one, so plane=13 on a 2-D file makes a 3-D one. An\n"
     "input that fits mem= is read in one sequence, from a file or a\n"
     "pipe. A larger one is read out of order from a file in tiles\n"

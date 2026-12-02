@@ -502,6 +502,30 @@ def test_cat(build, work):
 
 ## ---- transp --------------------------------------------------------
 
+KEY_ROWS = ['year', 'day', 'hour', 'minute']
+
+
+def key_table(path):
+    '''a header table of four named rows and two traces, row k holding
+    k - 1, with a free key that only starts with "key".'''
+    tab = np.tile(np.arange(4, dtype='=f4'), (2, 1))
+    keys = {'keyword': 'kept'}
+    keys.update({f'key{k}': v for k, v in enumerate(KEY_ROWS, start=1)})
+    with rsf.create(path, axes=[rsf.Axis(4, 1.0, 0.0, None, None),
+                                rsf.Axis(2, 1.0, 0.0, None, None)],
+                    data_format='native_float', keys=keys) as w:
+        w.array[:] = tab
+    return tab
+
+
+def row_names(hdr):
+    '''the values of key1, key2, ... in order, while they run.'''
+    names = []
+    while f'key{len(names) + 1}' in hdr:
+        names.append(hdr[f'key{len(names) + 1}'].strip('"'))
+    return names
+
+
 def test_transp(build, work):
     rng = np.random.default_rng(20260830)
     arr = rng.standard_normal((3, 4, 5)).astype('=f4')
@@ -593,6 +617,26 @@ def test_transp(build, work):
     if p.returncode == 0:
         check('transp from a pipe equals numpy swapaxes',
               np.array_equal(read_output(out), np.swapaxes(arr, -2, -3)))
+
+    ## the row names key1..keyN name the rows of axis 1 (issue #155):
+    ## a transp that moves axis 1 drops them, one that leaves it keeps
+    ## them, and a free key that only starts with "key" rides along.
+    tab = key_table(work / 'tr_tab.rsf')
+    for plane, names, ref in [('12', [], tab.T),
+                              ('13', [], tab.T[:, :, None]),
+                              ('23', KEY_ROWS, tab[:, None, :])]:
+        out = work / 'tr_tab_out.rsf'
+        p = run(build, 'transp', f'plane={plane}', work / 'tr_tab.rsf', out=out)
+        f = rsf.RsfFile(out) if p.returncode == 0 else None
+        got = np.array(f.array) if f else None
+        tag = '[control] ' if names else ''
+        check(f'{tag}transp plane={plane} on a header table '
+              f'{"keeps" if names else "drops"} the row names',
+              f is not None and row_names(f.header) == names and
+              f.header.get('keyword', '').strip('"') == 'kept' and
+              np.array_equal(got.reshape(ref.shape), ref),
+              f'exit {p.returncode}, {p.stderr}, '
+              f'{row_names(f.header) if f else None}')
 
 
 ## ---- pad -----------------------------------------------------------
@@ -876,6 +920,26 @@ def test_stack(build, work):
         check(f'[control] stack op={op} of a column without nan',
               got.shape == ref.shape and got[0, 3] == ref[0, 3],
               f'{got} vs {ref}')
+
+    ## the row names key1..keyN name the rows of axis 1 (issue #155):
+    ## a stack along axis 1 leaves no rows and drops them, a stack
+    ## along another axis keeps them, and a free key that only starts
+    ## with "key" rides along.
+    tab = key_table(work / 'stk_tab.rsf')
+    for axis, names, ref in [(1, [], tab.mean(axis=1, keepdims=True)),
+                             (2, KEY_ROWS, tab.mean(axis=0, keepdims=True))]:
+        out = work / 'stk_tab_out.rsf'
+        p = run(build, 'stack', f'axis={axis}', work / 'stk_tab.rsf', out=out)
+        f = rsf.RsfFile(out) if p.returncode == 0 else None
+        got = np.array(f.array) if f else None
+        tag = '[control] ' if names else ''
+        check(f'{tag}stack axis={axis} on a header table '
+              f'{"keeps" if names else "drops"} the row names',
+              f is not None and row_names(f.header) == names and
+              f.header.get('keyword', '').strip('"') == 'kept' and
+              np.allclose(got.reshape(ref.shape), ref),
+              f'exit {p.returncode}, {p.stderr}, '
+              f'{row_names(f.header) if f else None}')
 
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------

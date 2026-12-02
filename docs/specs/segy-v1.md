@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-02 14:37 MST
+Updated 2026-12-02 15:02 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -73,6 +73,12 @@ carried as it was. (Added 2026-12-02 14:37 MST, issue #155: a
 window by `f1=`, `j1=`, `n1=` kept every name, so `rows=year`
 after `f1=2` returned the row that was `hour`; `rows=` dropped every
 key starting with "key" and wrote `key1` behind a squeezed row.)
+`gbtransp` with a plane that moves axis 1 (`plane=12`, `plane=13`,
+...) and `gbstack axis=1` leave axis 1 holding no rows of the table,
+so they drop the `key<k>` names and carry every other key; a
+`gbtransp` that leaves axis 1 in place and a `gbstack` along another
+axis keep them. (Added 2026-12-02 15:02 MST, issue #155: both kept
+`key1..keyN`, which then named rows axis 1 no longer held.)
 Expressions go by the same names:
 
 ```sh
