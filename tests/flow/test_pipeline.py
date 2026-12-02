@@ -521,6 +521,43 @@ def main():
         check(f'{what} with non-utf-8 stderr that fails raises ProcError',
               err.startswith('ProcError') and '� odd' in err, err)
 
+    ## a relative path holding = or starting with - (outside review
+    ## 2026-12-01, issue #166) reaches the tool with ./ in front, so
+    ## it reads a file and not key=value or an option: as a pipeline's
+    ## positional input, and as a plain task's input and output. a
+    ## plain relative path goes as it is [control].
+    ew = hw / 'eq'
+    for d in ('run=3', '--d', 'plain'):
+        (ew / d).mkdir(parents=True)
+    cwd = os.getcwd()
+    os.chdir(ew)
+    try:
+        for d in ('plain', 'run=3', '--d'):
+            eflow = Flow(workdir=ew / '.gabbro')
+            eflow.resolver = resolve
+            eflow.tool(resolve('cp'))
+            eflow.run(f'./{d}/sp.rsf', pipeline=[('spike', {'n1': 8})],
+                      name='sp')
+            eflow.run(f'{d}/sm.rsf', inputs=[f'./{d}/sp.rsf'],
+                      pipeline=[('smooth', {'rect1': 2})], name='sm')
+            eflow.add(Task(name='cp', tool='cp', inputs=[f'{d}/sp.rsf'],
+                           output=f'{d}/cp.rsf'))
+            if d == 'plain':
+                argv = ProcExecutor(eflow).argv(eflow.by_name['cp'])
+                check('a plain relative path goes to the tool as it is',
+                      argv[-3:] == ['plain/sp.rsf', 'plain/cp.rsf', 'pack=y'],
+                      str(argv))
+            try:
+                done, err = eflow.run(executor=ProcExecutor(eflow)), ''
+            except ProcError as exc:
+                done, err = 0, str(exc)
+            check(f'{d}/: a positional input and a named output are files',
+                  done == 3 and attr(build, 'mean', ew / d / 'sm.rsf') == '1'
+                  and attr(build, 'mean', ew / d / 'cp.rsf') == '1',
+                  f'ran {done}: {err}')
+    finally:
+        os.chdir(cwd)
+
     ## a multi-megabyte output through the loop, values intact.
     bflow = Flow(workdir=hw / '.gabbro-big')
     bflow.resolver = resolve

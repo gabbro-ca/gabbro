@@ -348,6 +348,18 @@ def seam_start(tool, info, env):
     return head, add
 
 
+def cli_path(path):
+    '''a path as the engine hands it to a tool on a command line. a
+    relative path that holds = or starts with - takes ./ in front, so
+    the tool reads a file and not key=value or an option (outside
+    review 2026-12-01, issue #166); any other path goes as it is, and
+    the history line a tool writes of it is what it was.'''
+    s = str(path)
+    if not os.path.isabs(s) and ('=' in s or s.startswith('-')):
+        return f'./{s}'
+    return s
+
+
 def shown(argv):
     '''a command line as an error names it: the launcher's lines of
     python, which no reader wants in a message, by a word.'''
@@ -440,12 +452,12 @@ class ProcExecutor:
         without also handing it to the tool a second time, where it
         would land in the output slot. the first input is exempt so a
         tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream.'''
+        keeps its stream. each is spelled by cli_path.'''
         named = {os.path.normpath(str(v)) for v in params.values()
                  if isinstance(v, str) and v}
         ins = [str(p) for p in inputs]
-        return ins[:1] + [p for p in ins[1:]
-                          if os.path.normpath(p) not in named]
+        return [cli_path(p) for p in ins[:1] + [
+            p for p in ins[1:] if os.path.normpath(p) not in named]]
 
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the
@@ -482,7 +494,7 @@ class ProcExecutor:
         return (head +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
                 self.positionals(task.inputs, rendered) +
-                [str(task.output)] + self._pack_arg(task, info)), add
+                [cli_path(task.output)] + self._pack_arg(task, info)), add
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task; for a pipeline whose output was hashed as
