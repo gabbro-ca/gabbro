@@ -1,0 +1,70 @@
+## the rust spike under rust/: build, unit tests, the gb round trips
+## (gabbro-cli/tests/roundtrip.rs) and clippy, on linux and windows.
+## the round trips are the cross-platform check: where a split binary
+## lands under GB_DATAPATH, a redirected stdin and stdout, pipes, the
+## same-file refusals and the cleanup after a failure. on the windows
+## runner the checkout is on D: and the home directory on C:, so the
+## drive-letter branch of the GB_DATAPATH mirror is the one exercised.
+##
+## on github's runners. the mac leg is left out while the fork is
+## private (macos minutes bill at 10x); macos arm64 is the machine the
+## spike is developed on.
+##
+## the toolchain is the workspace's rust-version, so this also says the
+## declared minimum still builds.
+
+name: rust
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  workflow_dispatch:
+
+env:
+  RUST_VERSION: '1.98'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: the toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - name: build
+        run: cargo build --release --locked
+
+      - name: unit tests and round trips
+        run: cargo test --release --locked
+
+      - name: clippy
+        run: cargo clippy --release --locked --all-targets -- -D warnings

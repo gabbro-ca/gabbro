@@ -1,0 +1,202 @@
+// round trips through the gb binary: where outputs land under GB_DATAPATH,
+// redirected and piped standard streams, same-file refusals, and cleanup on
+// failure. written to run unchanged on linux, macos and windows.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: original work.
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+const GB: &str = env!("CARGO_BIN_EXE_gb");
+const SEP: &[u8] = b"\x0c\x0c\x04";
+const N1: usize = 4;
+const N2: usize = 3;
+
+/// A fresh, empty directory for one test, inside the target directory.
+fn workdir(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join("roundtrip").join(name);
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// The test samples, trace by trace: sample i of trace j is 10 j + i.
+fn samples() -> Vec<f32> {
+    (0..N2).flat_map(|j| (0..N1).map(move |i| (10 * j + i) as f32)).collect()
+}
+
+/// A packed RSF file of `samples()`, n1=4 by n2=3.
+fn packed(data: &[f32]) -> Vec<u8> {
+    let mut v = format!("n1={N1}\nn2={N2}\nd1=0.004\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+    v.extend_from_slice(SEP);
+    data.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    v
+}
+
+fn gb(dir: &Path, args: &[&str]) -> Command {
+    let mut c = Command::new(GB);
+    c.args(args).current_dir(dir).env("GB_DATAPATH", dir.join("dp"));
+    c
+}
+
+fn ok(o: Output) -> Output {
+    assert!(o.status.success(), "gb failed: {}", String::from_utf8_lossy(&o.stderr));
+    o
+}
+
+/// The header part of an RSF file and the binary it points at: the inline
+/// bytes for a packed file, else the file named by its last `in=`.
+fn read_rsf(path: &Path) -> (String, PathBuf, Vec<f32>) {
+    let raw = fs::read(path).unwrap();
+    let (hdr, bin_path, bin) = match raw.windows(3).position(|w| w == SEP) {
+        Some(k) => (String::from_utf8_lossy(&raw[..k]).into_owned(), PathBuf::from("stdin"), raw[k + 3..].to_vec()),
+        None => {
+            let hdr = String::from_utf8_lossy(&raw).into_owned();
+            let line = hdr.lines().rev().find(|l| l.starts_with("in=")).expect("an in= line");
+            // a relative in= is relative to the header's own directory
+            let p = path.parent().unwrap().join(line[3..].trim_matches('"'));
+            let bin = fs::read(&p).unwrap_or_else(|e| panic!("cannot read binary {}: {e}", p.display()));
+            (hdr, p, bin)
+        }
+    };
+    let data = bin.as_chunks::<4>().0.iter().map(|&c| f32::from_ne_bytes(c)).collect();
+    (hdr, bin_path, data)
+}
+
+fn transposed(d: &[f32]) -> Vec<f32> {
+    (0..N1).flat_map(|i| (0..N2).map(move |j| d[j * N1 + i])).collect()
+}
+
+/// Every file left under a directory, recursively.
+fn files_under(d: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(d) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() { out.extend(files_under(&p)) } else { out.push(p) }
+        }
+    }
+    out
+}
+
+#[test]
+fn named_output_splits_under_datapath() {
+    let dir = workdir("named");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "--n1", "2", "in.rsf", "out.rsf"]).output().unwrap());
+
+    let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
+    let root = fs::canonicalize(dir.join("dp")).unwrap();
+    assert!(bin.starts_with(&root), "binary {} is not under {}", bin.display(), root.display());
+    assert!(bin.to_string_lossy().ends_with("out.rsf@"));
+    let want: Vec<f32> = samples().chunks(N1).flat_map(|t| t[..2].to_vec()).collect();
+    assert_eq!(data, want);
+}
+
+#[test]
+fn redirected_stdout_splits_under_datapath() {
+    let dir = workdir("redirect");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let out = File::create(dir.join("out.rsf")).unwrap();
+    ok(gb(&dir, &["transp", "in.rsf"]).stdout(out).output().unwrap());
+
+    let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
+    assert!(bin.starts_with(fs::canonicalize(dir.join("dp")).unwrap()), "binary at {}", bin.display());
+    assert_eq!(data, transposed(&samples()));
+}
+
+#[test]
+fn redirected_stdin_reads_a_split_input() {
+    // a split input on stdin: its relative in= resolves against the file
+    // behind stdin, not the working directory
+    let dir = workdir("stdin");
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    let mut hdr = format!("n1={N1}\nn2={N2}\ndata_format=\"native_float\"\nin=\"in.rsf@\"\n").into_bytes();
+    hdr.push(b'\n');
+    fs::write(dir.join("sub").join("in.rsf"), hdr).unwrap();
+    let bin: Vec<u8> = samples().iter().flat_map(|x| x.to_ne_bytes()).collect();
+    fs::write(dir.join("sub").join("in.rsf@"), bin).unwrap();
+
+    let inp = File::open(dir.join("sub").join("in.rsf")).unwrap();
+    let o = ok(gb(&dir, &["transp", "--pack"]).stdin(inp).output().unwrap());
+    fs::write(dir.join("out.rsf"), o.stdout).unwrap();
+    assert_eq!(read_rsf(&dir.join("out.rsf")).2, transposed(&samples()));
+}
+
+#[test]
+fn pipes_pack() {
+    let dir = workdir("pipe");
+    let mut child = gb(&dir, &["transp"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&packed(&samples())).unwrap();
+    let o = ok(child.wait_with_output().unwrap());
+    fs::write(dir.join("out.rsf"), &o.stdout).unwrap();
+    let (hdr, bin, data) = read_rsf(&dir.join("out.rsf"));
+    assert_eq!(bin, Path::new("stdin"), "a pipe should get a packed file:\n{hdr}");
+    assert_eq!(data, transposed(&samples()));
+    assert!(files_under(&dir.join("dp")).is_empty());
+}
+
+#[test]
+fn pack_and_beside() {
+    let dir = workdir("layouts");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["transp", "--pack", "in.rsf", "a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["transp", "--binary", "beside", "a.rsf", "b.rsf"]).output().unwrap());
+    let (_, bin_a, a) = read_rsf(&dir.join("a.rsf"));
+    assert_eq!(bin_a, Path::new("stdin"));
+    assert_eq!(a, transposed(&samples()));
+    // twice transposed is the input again, and the binary sits beside
+    let (_, _, b) = read_rsf(&dir.join("b.rsf"));
+    assert!(dir.join("b.rsf@").is_file());
+    assert_eq!(b, samples());
+}
+
+#[test]
+fn refuses_to_overwrite_its_input() {
+    let dir = workdir("same");
+    let bytes = packed(&samples());
+    fs::write(dir.join("in.rsf"), &bytes).unwrap();
+
+    let o = gb(&dir, &["transp", "in.rsf", "-o", "in.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    // the same file reached through stdin
+    let inp = File::open(dir.join("in.rsf")).unwrap();
+    let o = gb(&dir, &["transp", "-o", "in.rsf"]).stdin(inp).output().unwrap();
+    assert!(!o.status.success());
+    assert_eq!(fs::read(dir.join("in.rsf")).unwrap(), bytes);
+}
+
+#[test]
+fn failure_leaves_nothing_behind() {
+    // the header promises three traces and the pipe holds two
+    let dir = workdir("fail");
+    let mut short = packed(&samples());
+    short.truncate(short.len() - N1 * 4);
+    let mut child = gb(&dir, &["fft1", "-o", "out.rsf"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&short).unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("ended early"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(!dir.join("out.rsf").exists());
+    assert!(files_under(&dir.join("dp")).is_empty(), "left behind: {:?}", files_under(&dir.join("dp")));
+}
+
+#[test]
+fn smooth_and_bandpass_round_trip_through_files() {
+    // the float tools through split files: smoothing a constant keeps it,
+    // and a bandpass of zeros stays zero
+    let dir = workdir("float");
+    let c = vec![2.5f32; N1 * N2];
+    fs::write(dir.join("c.rsf"), packed(&c)).unwrap();
+    ok(gb(&dir, &["smooth", "--rect1", "3", "--rect2", "2", "c.rsf", "s.rsf"]).output().unwrap());
+    for (x, y) in read_rsf(&dir.join("s.rsf")).2.iter().zip(&c) {
+        assert!((x - y).abs() < 1e-6, "{x} != {y}");
+    }
+    fs::write(dir.join("z.rsf"), packed(&[0.0; N1 * N2])).unwrap();
+    ok(gb(&dir, &["bandpass", "--flo", "5", "--fhi", "60", "z.rsf", "b.rsf"]).output().unwrap());
+    assert!(read_rsf(&dir.join("b.rsf")).2.iter().all(|&x| x == 0.0));
+}

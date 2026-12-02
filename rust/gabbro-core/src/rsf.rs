@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Seek, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use filepath::FilePath;
 use memmap2::Mmap;
@@ -284,9 +284,37 @@ fn is_stdin(path: &Path) -> bool {
     Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
-#[allow(deprecated)] // un-deprecated in later toolchains; the behaviour we want either way
 fn home_dir() -> Option<PathBuf> {
     std::env::home_dir()
+}
+
+/// Where a binary for a header in the absolute, resolved directory `dir`
+/// goes under GB_DATAPATH, relative to it (ADR 0013): `myhome/<rest>`
+/// under the home directory, else the whole path without its root. A
+/// Windows drive becomes its letter (`D:\data` -> `D/data`), and a share
+/// `unc/<server>/<share>`, so the result is always relative and joining
+/// it never replaces the root.
+fn mirror_rel(dir: &Path, home: Option<&Path>) -> PathBuf {
+    if let Some(rest) = home.and_then(|h| dir.strip_prefix(h).ok()) {
+        return Path::new(HOME_TAG).join(rest);
+    }
+    let mut rel = PathBuf::new();
+    for c in dir.components() {
+        match c {
+            Component::Prefix(p) => match p.kind() {
+                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => rel.push(char::from(d).to_ascii_uppercase().to_string()),
+                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                    rel.push("unc");
+                    rel.push(server);
+                    rel.push(share);
+                }
+                Prefix::Verbatim(x) | Prefix::DeviceNS(x) => rel.push(x),
+            },
+            Component::Normal(n) => rel.push(n),
+            Component::RootDir | Component::CurDir | Component::ParentDir => {}
+        }
+    }
+    rel
 }
 
 // ---- reading -------------------------------------------------------------
@@ -728,7 +756,7 @@ impl Output {
                 path.display()
             );
         }
-        if !root.starts_with('/') {
+        if !Path::new(&root).is_absolute() {
             bail!("GB_DATAPATH must be an absolute path, not '{root}'");
         }
         fs::create_dir_all(&root).map_err(|e| Error::new(format!("cannot create directory '{root}': {e}")))?;
@@ -748,11 +776,7 @@ impl Output {
             ));
         }
         let rhome = home_dir().and_then(|h| fs::canonicalize(h).ok());
-        let rel: PathBuf = match rhome.as_ref().and_then(|h| rdir.strip_prefix(h).ok()) {
-            Some(rest) => Path::new(HOME_TAG).join(rest),
-            None => rdir.strip_prefix("/").unwrap_or(&rdir).to_path_buf(),
-        };
-        let mut bin = rroot.join(rel).join(&base).into_os_string();
+        let mut bin = rroot.join(mirror_rel(&rdir, rhome.as_deref())).join(&base).into_os_string();
         bin.push("@");
         let bin = PathBuf::from(bin);
         mkdir_parents(&bin)?;
@@ -880,6 +904,36 @@ impl Drop for Output {
     fn drop(&mut self) {
         if !self.finished {
             self.discard();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn mirror_unix() {
+        let home = Path::new("/home/me");
+        assert_eq!(mirror_rel(Path::new("/home/me/proj/a"), Some(home)), Path::new("myhome/proj/a"));
+        assert_eq!(mirror_rel(Path::new("/home/me"), Some(home)), Path::new("myhome"));
+        assert_eq!(mirror_rel(Path::new("/data/survey"), Some(home)), Path::new("data/survey"));
+        assert_eq!(mirror_rel(Path::new("/home/meet"), Some(home)), Path::new("home/meet"));
+        assert_eq!(mirror_rel(Path::new("/"), None), Path::new(""));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn mirror_windows() {
+        let home = Path::new(r"\\?\C:\Users\me");
+        assert_eq!(mirror_rel(Path::new(r"\\?\C:\Users\me\proj"), Some(home)), Path::new(r"myhome\proj"));
+        assert_eq!(mirror_rel(Path::new(r"\\?\D:\data\survey"), Some(home)), Path::new(r"D\data\survey"));
+        assert_eq!(mirror_rel(Path::new(r"d:\data"), None), Path::new(r"D\data"));
+        assert_eq!(mirror_rel(Path::new(r"\\?\UNC\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
+        assert_eq!(mirror_rel(Path::new(r"\\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
+        for d in [r"\\?\D:\data", r"\\?\UNC\srv\share\x"] {
+            assert!(mirror_rel(Path::new(d), None).is_relative());
         }
     }
 }

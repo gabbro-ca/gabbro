@@ -86,11 +86,15 @@ The in-process results are identical to the Rust CLI's.
 
 ## Cross-platform
 
-The only platform-specific questions the core asks are about the standard streams: is stdin or stdout a regular file, which path is behind it, and is it the same file as a given path. These use the `filepath` and `same-file` crates (`/proc/self/fd` on Linux, `F_GETPATH` on macOS, `GetFinalPathNameByHandleW` on Windows). The node's physical memory, for the default memory budget, uses `sysconf` on unix and falls back to an 8 GiB default elsewhere. `gabbro-core` and `gb` type-check for `x86_64-pc-windows-msvc`, but nothing has run on Windows.
+The only platform-specific questions the core asks are about the standard streams: is stdin or stdout a regular file, which path is behind it, and is it the same file as a given path. These use the `filepath` and `same-file` crates (`/proc/self/fd` on Linux, `F_GETPATH` on macOS, `GetFinalPathNameByHandleW` on Windows). The node's physical memory, for the default memory budget, uses `sysconf` on unix and falls back to an 8 GiB default elsewhere.
+
+`GB_DATAPATH` takes any absolute path, and a header outside the home directory mirrors with its root dropped and a Windows drive as its letter, so `D:\data\x.rsf` puts its binary at `<GB_DATAPATH>/D/data/x.rsf@` (and a share at `unc/<server>/<share>/...`). The `in=` a header records is still a native path, so a header written on Windows points at a Windows path.
+
+`gabbro-cli/tests/roundtrip.rs` runs `gb` itself through those cases: a named and a redirected output split under `GB_DATAPATH`, a split input on stdin, pipes, `--pack` and `--binary beside`, the same-file refusals, and nothing left behind after a failure. The `rust` workflow (`.github/workflows/rust.yml`) runs it with the unit tests and clippy on Linux and Windows, on Rust 1.98. The Python wheel and the reference suite have not run on Windows.
 
 ## Not done
 
 - `ascii_float` input is refused.
 - `--describe` and the flow engine's integration are not ported, so `gb run` still drives the C tools.
 - `smooth` holds the whole array in memory, as the C tool does, and `window` reads a piped input whole (a file input is memory-mapped). `fft1`, `bandpass` and `transp` stream.
-- No CI, no conda or PyPI packaging, and no Windows run.
+- CI covers the Rust tests on Linux and Windows only: no wheel builds, no reference suite there, and no conda or PyPI packaging.
