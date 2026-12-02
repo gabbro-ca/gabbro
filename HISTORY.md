@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9415823e` (2026-12-02) PROVENANCE: the survey mode records what of sem3d_bridge was read, run and ported
 - `6af4795c` (2026-12-02) third_party: sem3d_bridge carries its licence and notice, and NOTICE names it
 - `005eff9a` (2026-12-02) bridge tests: the survey suite holds the survey mode to the package and to closed forms
 - `7ee15576` (2026-12-02) bridge tests: five stored surveys hold what the package wrote for them
