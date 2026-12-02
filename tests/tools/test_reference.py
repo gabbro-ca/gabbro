@@ -5274,6 +5274,29 @@ def test_raytomo(build, work):
           p.returncode != 0 and 'outside the grid' in p.stderr)
     p = run(build, 'raytomo', f'pairs={pp}', f'ny={ny}', cp, out=out)
     check('raytomo R5 refuses a missing nx=', p.returncode != 0)
+    ## the default grid (issue #156): an nx or ny of 1 or 2 with neither
+    ## its d nor its o given is refused in one line asking for them; the
+    ## stations' box with a one-cell margin takes three cells
+    sxy = np.array([[0.0, 0.0], [1000.0, 0.0], [0.0, 1000.0]])
+    ia, ib = np.triu_indices(3, 1)
+    cpg, ppg = rt_write(work, 'grid', sxy[ia, 0], sxy[ia, 1], sxy[ib, 0], sxy[ib, 1],
+                        np.full((3, 1), 1500.0))
+    for grid, refuse, ask in ((['nx=1', 'ny=1'], True, 'nx=1'),
+                              (['nx=2', 'ny=2'], True, 'nx=2'),
+                              (['nx=3', 'ny=2'], True, 'ny=2'),
+                              (['nx=3', 'ny=3'], False, ''),
+                              (['nx=2', 'dx=1500', 'ox=-250', 'ny=3'], False, '')):
+        p = run(build, 'raytomo', f'pairs={ppg}', *grid, 'epsmode=fixed', 'minrays=1', cpg,
+                out=out)
+        lines = [ln for ln in p.stderr.splitlines() if 'GB_DATAPATH' not in ln]
+        if refuse:
+            ok = p.returncode != 0 and len(lines) == 1 and ask in lines[0] and \
+                f'give d{ask[1]}= and o{ask[1]}=' in lines[0]
+        else:
+            ok = p.returncode == 0
+        check(f'{"" if refuse else "[control] "}raytomo R5 {" ".join(grid)} with the '
+              f'grid\'s other edges left to it {"is refused" if refuse else "runs"}',
+              ok, f'exit {p.returncode}: {p.stderr}')
 
     ## R6: the report's additions
     v = rng.standard_normal(nx * ny)
@@ -7461,6 +7484,31 @@ def test_eikonal(build, work):
                       (rc2 + ['noise=before'], 'noise=')):
         p = run(build, 'eikonal', f'recs={rp}', *args, vp, out=work / 'ek_r.rsf')
         check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
+
+    ## E5, the default grid (issue #156): an nx or ny of 1 or 2 with
+    ## neither its d nor its o given is refused in one line asking for
+    ## them, since the stations' box with a one-cell margin takes three
+    ## cells; with either given the run goes as before.
+    rpg = sl_recs(work, 'ekg', np.array([[0.0, 0.0], [1000.0, 0.0], [0.0, 1000.0]]))
+    vpg = sl_volume(work, 'ekg', np.zeros((3, 3, 401)), -2.0, 0.01)
+    cpg = ft_curve(work, 'ekg', [1.0, 8.0], [1000.0, 1000.0])
+    rg  = [f'ref={cpg}', 'fmin=2', 'fmax=2', 'nf=1', 'vmin=500', 'vmax=2000']
+    for grid, refuse, ask in ((['nx=1', 'ny=1'], True, 'nx=1'),
+                              (['nx=2', 'ny=2'], True, 'nx=2'),
+                              (['nx=3', 'ny=2'], True, 'ny=2'),
+                              (['nx=3', 'ny=3'], False, ''),
+                              (['nx=1', 'dx=3000', 'ny=3'], False, ''),
+                              (['nx=2', 'ox=-500', 'ny=3'], False, '')):
+        p = run(build, 'eikonal', f'recs={rpg}', *rg, *grid, vpg, out=work / 'ek_g.rsf')
+        lines = p.stderr.splitlines()
+        if refuse:
+            ok = p.returncode != 0 and len(lines) == 1 and ask in lines[0] and \
+                f'give d{ask[1]}= and o{ask[1]}=' in lines[0]
+        else:
+            ok = p.returncode == 0
+        check(f'{"" if refuse else "[control] "}eikonal E5 {" ".join(grid)} with the '
+              f'grid\'s other edges left to it {"is refused" if refuse else "runs"}',
+              ok, f'exit {p.returncode}: {p.stderr}')
 
 
 ## ---- pickheatmap ----------------------------------------------------

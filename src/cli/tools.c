@@ -1591,9 +1591,11 @@ static const gb_param params_eikonal[] = {
       "the fast edge of the window and of the slownesses kept, m/s; "
       "must be given", NULL },
     { "nx",              "int",    "none",
-      "cells along x; must be given", NULL },
+      "cells along x; must be given; 1 or 2 is refused unless dx= "
+      "or ox= is given, since the default grid takes three", NULL },
     { "ny",              "int",    "none",
-      "cells along y; must be given", NULL },
+      "cells along y; must be given; 1 or 2 is refused unless dy= "
+      "or oy= is given, since the default grid takes three", NULL },
     { "dx",              "float",  "the box over nx-2",
       "cell width, metres", NULL },
     { "dy",              "float",  "the box over ny-2",
@@ -4640,9 +4642,11 @@ static const gb_param params_raytomo[] = {
       "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
       "must be given", NULL },
     { "nx",        "int",    "none",
-      "cells along x; must be given", NULL },
+      "cells along x; must be given; 1 or 2 is refused unless dx= "
+      "or ox= is given, since the default grid takes three", NULL },
     { "ny",        "int",    "none",
-      "cells along y; must be given", NULL },
+      "cells along y; must be given; 1 or 2 is refused unless dy= "
+      "or oy= is given, since the default grid takes three", NULL },
     { "dx",        "float",  "the box over nx-2",
       "cell width, metres", NULL },
     { "dy",        "float",  "the box over ny-2",
@@ -4708,8 +4712,9 @@ static const char desc_raytomo[] =
     "no pick; pairs= is its pairout=, n1 = 6 (master, receiver, master\n"
     "x, y, receiver x, y in metres). The map is nx= by ny= cells of\n"
     "dx= by dy= metres from the edges ox=, oy= (defaults: the stations'\n"
-    "bounding box with a one-cell margin), a station outside the grid\n"
-    "refusing the run. Per frequency, every pair with a pick becomes a\n"
+    "bounding box with a one-cell margin, so an nx= or ny= of 1 or 2\n"
+    "needs its d or o given), a station outside the grid refusing the\n"
+    "run. Per frequency, every pair with a pick becomes a\n"
     "straight ray between its stations with traveltime distance over\n"
     "velocity. A straight ray is also an infinitely thin one, which\n"
     "holds only where the Fresnel zone, about sqrt(lambda r / 2), is\n"
