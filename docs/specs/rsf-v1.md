@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-02 10:00 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -421,6 +421,16 @@ tool sees a header that describes no shape it could act on.
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
 - The python writer refuses `data_format="ascii_float"` by name; only
   the C tools write it.
+- The python writer writes in place, under the target's own names
+  from the first byte, as the C writer does. Where a reader of the
+  same process still reads the target (an open `rsf.open` reader of
+  it, or an array mapped from it), the reader keeps the bytes it
+  opened: the writer maps such a reader's binary if it has not yet,
+  unlinks the old file and makes the new one under the same name. A
+  file nothing in the process reads is emptied in place, as before.
+  Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
+  file under its reader, so rewriting a file from its own reader
+  wrote zeros.
 
 ## Interchange conventions (gabbro convention, 2026-11-05)
 

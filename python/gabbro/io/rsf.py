@@ -44,9 +44,11 @@ import math
 import os
 import re
 import warnings
+import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from stat import S_ISREG
 
 import numpy as np
 
@@ -61,6 +63,13 @@ _AXIS_KEY  = re.compile(r'n([1-9][0-9]*)')
 _EPOCH     = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
                         r'[0-9]{2})(?:\.([0-9]{1,9}))?Z')
 _EXTRA     = re.compile(r'coord_([A-Za-z0-9_]+?)')
+
+## what this process reads (issue #157): the open readers that have not
+## mapped their binary yet, and every live map a reader made, by the
+## device and inode of the file it maps. a writer whose target one of
+## them reads leaves it the bytes it opened.
+_READERS = weakref.WeakSet()
+_MAPS    = weakref.WeakValueDictionary()
 
 ## data_format to a numpy dtype. '=' is host order, which is what
 ## native_ means; '>' is big-endian, which is what xdr_ means. the eight
@@ -148,6 +157,15 @@ def _num(text, default):
         return default
 
 
+def _ident(path, stat=os.stat):
+    '''(device, inode) of the regular file at path, or None.'''
+    try:
+        st = stat(path)
+    except (OSError, TypeError):
+        return None
+    return (st.st_dev, st.st_ino) if S_ISREG(st.st_mode) else None
+
+
 class RsfFile:
     '''an rsf file opened for reading: the header parsed now, the
     binary mapped read-only on first use. public attributes: path,
@@ -158,7 +176,9 @@ class RsfFile:
     binary_offset (where the bytes are), and array (the memmap, or
     the parsed values of an ascii_float file); epochs, coords and
     extra_coords read the interchange keys of docs/specs/rsf-v1.md.
-    indexing the file indexes the array; a with block closes the map.'''
+    indexing the file indexes the array; a with block closes the map.
+    an open reader keeps reading the bytes it opened when this process
+    writes over its file with rsf.create.'''
 
     def __init__(self, path):
         self.path = Path(path)
@@ -240,6 +260,7 @@ class RsfFile:
         self._inline_offset = inline
         self._binary_path  = None if inline is not None else self._binary_file()
         self._array = None
+        _READERS.add(self)
 
     ## ---- binary location ------------------------------------------
 
@@ -406,6 +427,11 @@ class RsfFile:
         '''
         if self._array is None:
             self._array = self._load()
+            _READERS.discard(self)
+            ident = _ident(self.binary_path)
+            if isinstance(self._array, np.memmap) and ident is not None:
+                self._array._gb_ident = ident
+                _MAPS[id(self._array)] = self._array
         return self._array
 
     def _load(self):
@@ -452,6 +478,7 @@ class RsfFile:
     def close(self):
         arr = self._array
         self._array = None
+        _READERS.discard(self)
         if isinstance(arr, np.memmap):
             del arr
 
@@ -552,6 +579,13 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
 
     used as `with rsf.create(...) as w:`, a block that raises removes
     the header and the binary the writer made.
+
+    the files are written in place, under their own names from the
+    first byte. a reader of this process that still reads the target
+    (one rsf.open returned and not yet closed, or an array mapped from
+    it) keeps the bytes it opened: the old file is unlinked first and
+    the new one made under the same name, so `f = rsf.open(p)` then
+    `rsf.create(p, ...)` filled from `f.array` writes what it read.
     '''
     return RsfWriter(path, axes, dtype, data_format, keys, pack, binary,
                      history)
@@ -655,6 +689,7 @@ class RsfWriter:
                 warnings.warn(f'{self.path}: {note}', RsfLayoutWarning,
                               stacklevel=3)
 
+        self._spare_readers()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         ## written in place, under the names the header states, as the
         ## C writer does (the maintainer's ruling of 2026-10-12 on the
@@ -676,6 +711,37 @@ class RsfWriter:
                                     offset=off, shape=self.shape)
         else:
             self._array = self._map_binary(nbytes)
+
+    def _spare_readers(self):
+        '''leave a reader of this process the bytes it opened (issue
+        #157), where emptying the target in place would hand it the new
+        zeros: an open reader of a target that has not mapped its
+        binary yet maps it now, and a target a live map holds is
+        unlinked, so the write below makes a new file under the same
+        name while the map keeps the old one. a target nothing here
+        reads is emptied in place, as before. the header is followed
+        where it is a link, as its write follows it; the binary is
+        not, as its write never goes through one.'''
+        mine = {}
+        for p, stat in ((self.path, os.stat), (self.binary, os.lstat)):
+            ident = _ident(p, stat) if p is not None else None
+            if ident is not None:
+                mine[ident] = p
+        if not mine:
+            return
+        for r in list(_READERS):
+            if _ident(r.binary_path) in mine:
+                try:
+                    r.array
+                except (OSError, ValueError, RsfError):
+                    pass
+        for arr in list(_MAPS.values()):
+            p = mine.pop(getattr(arr, '_gb_ident', None), None)
+            if p is not None:
+                try:
+                    os.unlink(os.path.realpath(p))
+                except OSError:
+                    pass                # written in place, as before
 
     def _map_binary(self, nbytes):
         '''the binary created and mapped writable, never through a

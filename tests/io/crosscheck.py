@@ -189,6 +189,73 @@ def failed_block_discarded(work):
             os.environ['GB_DATAPATH'] = was
 
 
+def create_onto_its_reader(work):
+    '''a write onto a file a reader of this process still reads leaves
+    the reader the bytes it opened (the outside review of 2026-12-01,
+    issue #157): the writer emptied its target in place, so a reader
+    opened on it read zeros where its values had been, and rewriting
+    a file from its own reader wrote zeros. packed or split, the
+    target is still written under its own name; a file nothing here
+    reads is still emptied in place, the same file as before.'''
+    from gabbro.io import store
+    here = work / 'inplace'
+    here.mkdir(exist_ok=True)
+
+    def vals(path):
+        return np.asarray(rsf.open(path).array).tolist()
+
+    def write(path, v, **kw):
+        with rsf.create(path, [len(v)], **kw) as w:
+            w.array[:] = v
+
+    for how, kw in (('packed', {'pack': True}), ('split', {})):
+        p = here / f'ip_{how}.rsf'
+        write(p, np.arange(1, 5), **kw)
+        f = rsf.open(p)
+        with rsf.create(p, f.axes, **kw) as w:
+            w.array[:] = np.asarray(f.array) * 2
+        check(f'a {how} file rewritten from its open reader holds what '
+              f'the reader read', vals(p) == [2, 4, 6, 8], str(vals(p)))
+        check(f'and the {how} reader still reads what it opened',
+              np.asarray(f.array).tolist() == [1, 2, 3, 4])
+        f.close()
+
+        g = rsf.open(p)
+        store.write(p, g, **kw)
+        check(f'a {how} file written from its own store keeps its values',
+              vals(p) == [2, 4, 6, 8], str(vals(p)))
+        g.close()
+
+        a = rsf.open(p).array
+        write(p, np.full(4, 5.0), **kw)
+        check(f'a map that outlives its {how} reader keeps its values',
+              np.asarray(a).tolist() == [2, 4, 6, 8]
+              and vals(p) == [5, 5, 5, 5], str(np.asarray(a)))
+        del a
+
+        on   = rsf.open(p).binary_path
+        ino  = os.stat(on).st_ino
+        write(p, np.full(4, 6.0), **kw)
+        check(f'[control] a {how} file nothing here reads is written in '
+              f'place, the same file', os.stat(on).st_ino == ino
+              and vals(p) == [6, 6, 6, 6], str(vals(p)))
+
+    ## a split file's header is read once, at open: a packed write over
+    ## a header whose binary lies elsewhere takes nothing the reader
+    ## still reads, and is written in place.
+    s = here / 'ip_beside.rsf'
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+        write(s, np.arange(1, 4), binary='beside')
+    k   = rsf.open(s)
+    ino = os.stat(s).st_ino
+    write(s, np.zeros(3), pack=True)
+    check('[control] a header whose binary is elsewhere is rewritten in '
+          'place', os.stat(s).st_ino == ino
+          and np.asarray(k.array).tolist() == [1, 2, 3] and vals(s) == [0] * 3)
+    k.close()
+
+
 def packed_open_reads_the_header(work):
     '''opening a packed file reads its header and not its binary
     (review 2026-10-08: an 800 MB file took 789 MB to open), and the
@@ -920,6 +987,7 @@ def main():
     c_writes_python_reads(args.build, work)
     zero_axis_refused(work)
     failed_block_discarded(work)
+    create_onto_its_reader(work)
     packed_open_reads_the_header(work)
     array_protocol(work)
     print('== python writes, C reads ==')
