@@ -5922,6 +5922,115 @@ def test_srcloc_summary(build, work):
           and b[7] == 15.0, f'{p.stderr} {b}')
 
 
+def sl_point_case(work, tag, seed, n1=2001, o1=-10.0, dt=0.01, src=(3000.0, 2500.0), v0=1000.0):
+    '''six stations, a volume of wavelets at the lags of a point source and
+    the table of those lags exactly: the inputs of S15 on.'''
+    xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                    [2000.0, 1500.0], [500.0, 2000.0]])
+    n   = len(xy)
+    rng = np.random.default_rng(seed)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(src[0] - xy[m, 0], src[1] - xy[m, 1])
+                   - np.hypot(src[0] - xy[r, 0], src[1] - xy[r, 1])) / v0
+            w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    im, ir = np.triu_indices(n, 1)
+    tau = (np.hypot(src[0] - xy[im, 0], src[1] - xy[im, 1])
+           - np.hypot(src[0] - xy[ir, 0], src[1] - xy[ir, 1])) / v0
+    tp, _, _ = sl_table(work, tag, xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    return xy, sl_recs(work, tag, xy), sl_volume(work, tag, vol, o1, dt), tp
+
+
+def sl_refused(p, tool, *said):
+    '''one line on stderr in the tool's name holding every piece of said,
+    a status that is not zero, and no traceback.'''
+    line = p.stderr.strip().splitlines()
+    return (p.returncode != 0 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+            and all(s in line[0] for s in said) and 'Traceback' not in p.stderr)
+
+
+def test_srcloc_recs_shape(build, work):
+    ## S15, the shape of recs= (#124): a table of two axes or more must
+    ## have n1 = 2 and is refused in one line that names the file and its
+    ## n1; one axis of an even count is read as x, y pairs in order, as
+    ## before, and so is one with a trailing axis of one sample.
+    ## pickdisp's recs= and ref= take the same rule
+    xy, rp, vp, tp = sl_point_case(work, 's15', 15)
+    n    = len(xy)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+
+    def ax2(n1, n2):
+        return [rsf.Axis(n1, 1.0, 0.0, None, None), rsf.Axis(n2, 1.0, 0.0, 'Station', None)]
+
+    r3   = work / 'sl_s15_recs_n1_3.rsf'
+    write_input(r3, np.column_stack([xy, np.zeros(n)]).astype('=f4'), ax2(3, n))
+    r34  = work / 'sl_s15_recs_n1_3_n2_4.rsf'
+    write_input(r34, np.column_stack([xy, np.zeros(n)])[:4].astype('=f4'), ax2(3, 4))
+    r1   = work / 'sl_s15_recs_one_axis.rsf'
+    write_input(r1, xy.ravel().astype('=f4'), [rsf.Axis(2 * n, 1.0, 0.0, None, None)])
+    r1t  = work / 'sl_s15_recs_one_axis_n2_1.rsf'
+    write_input(r1t, xy.ravel().astype('=f4'), ax2(2 * n, 1))
+    r1o  = work / 'sl_s15_recs_odd.rsf'
+    write_input(r1o, xy.ravel()[:-1].astype('=f4'), [rsf.Axis(2 * n - 1, 1.0, 0.0, None, None)])
+    out  = {k: work / f'sl_s15_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
+    runs = {'pairasym':    lambda r, o: run(build, 'pairasym', f'recs={r}', *pa, vp, out=o),
+            'backproject': lambda r, o: run(build, 'backproject', f'recs={r}', *bp, vp, out=o),
+            'srclocate':   lambda r, o: run(build, 'srclocate', f'recs={r}', *sl, tp, o)}
+    outs = {'pairasym': out['tab'], 'backproject': out['maps'], 'srclocate': out['cost']}
+    for tool, go in runs.items():
+        p = go(r3, outs[tool])
+        check(f'{tool} S15 recs= of n1 = 3 (x, y, depth) is refused in one line naming the file and n1',
+              sl_refused(p, tool, f'recs={r3}', 'n1=3'), p.stderr[-400:])
+        p = go(r1o, outs[tool])
+        check(f'{tool} S15 recs= of one axis of an odd count is refused in one line naming the file',
+              sl_refused(p, tool, f'recs={r1o}', f'{2 * n - 1} values'), p.stderr[-400:])
+        p = go(rp, out['ref'])
+        check(f'{tool} S15 [control] recs= of n1 = 2 runs', p.returncode == 0, p.stderr[-400:])
+        for tag, r in (('one axis', r1), ('one axis and n2 = 1', r1t)):
+            p = go(r, outs[tool])
+            check(f'{tool} S15 [control] recs= of {tag} is read as x, y pairs in order, to the bit',
+                  p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
+                  p.stderr[-400:])
+    ## n1 = 3, n2 = 4 holds the twelve values of six stations
+    p = runs['pairasym'](r34, out['tab'])
+    check('pairasym S15 recs= of n1 = 3, n2 = 4 for six stations is refused, not read as six pairs',
+          sl_refused(p, 'pairasym', f'recs={r34}', 'n1=3'), p.stderr[-400:])
+
+    ## pickdisp: two stations 3 km apart, a reference curve of two points
+    src, prec, _, _ = pd_volume_j0(work, 2001, 0.004, 3000.0, lambda f: np.full_like(f, 1500.0),
+                                   noise=0.0, name='sl_s15_pd.rsf')
+    pref = pd_ref(work, [1.0, 8.0], [1500.0, 1500.0], name='sl_s15_pd_ref.rsf')
+    pxy  = read_output(prec).reshape(-1, 2)
+    pfv  = read_output(pref).reshape(-1, 2)
+    pd3  = work / 'sl_s15_pd_recs_n1_3.rsf'
+    write_input(pd3, np.column_stack([pxy, np.zeros(2)]).astype('=f4'), ax2(3, 2))
+    pf3  = work / 'sl_s15_pd_ref_n1_3.rsf'
+    write_input(pf3, np.column_stack([pfv, np.zeros(2)]).astype('=f4'), ax2(3, 2))
+    pd1  = work / 'sl_s15_pd_recs_one_axis.rsf'
+    write_input(pd1, pxy.ravel().astype('=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    pf1  = work / 'sl_s15_pd_ref_one_axis.rsf'
+    write_input(pf1, pfv.ravel().astype('=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    pd   = ['fmin=2', 'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341']
+    cv, cv0 = work / 'sl_s15_pd_cv.rsf', work / 'sl_s15_pd_cv0.rsf'
+    for key, rec, ref in (('recs', pd3, pref), ('ref', prec, pf3)):
+        p    = run(build, 'pickdisp', f'recs={rec}', f'ref={ref}', *pd, src, out=cv)
+        name = rec if key == 'recs' else ref
+        last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+        check(f'pickdisp S15 {key}= of n1 = 3 is refused in a line naming the file and n1',
+              p.returncode != 0 and last.startswith('pickdisp: ') and f'{key}={name}' in last
+              and 'n1=3' in last and 'Traceback' not in p.stderr, p.stderr[-400:])
+    p0 = run(build, 'pickdisp', f'recs={prec}', f'ref={pref}', *pd, src, out=cv0)
+    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pf1}', *pd, src, out=cv)
+    check('pickdisp S15 [control] recs= and ref= of one axis are read as pairs in order, to the bit',
+          p0.returncode == 0 and p1.returncode == 0
+          and np.array_equal(read_output(cv), read_output(cv0)), p0.stderr[-300:] + p1.stderr[-300:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9518,6 +9627,7 @@ def main():
         test_srcloc_unreadable(build, work)
         test_srcloc_band(build, work)
         test_srcloc_summary(build, work)
+        test_srcloc_recs_shape(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

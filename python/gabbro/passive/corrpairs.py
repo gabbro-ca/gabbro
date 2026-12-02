@@ -76,10 +76,38 @@ def read_block(vol, opt, fail):
     return data, float(ax[0].o), float(ax[0].d)
 
 
+def as_pairs(f, key, name, fail):
+    '''
+    The values of a table of pairs, recs= or ref=, as [n, 2] in the
+    file's own type (D14): a table of two axes or more has n1 = 2, one
+    pair per column, and one axis of an even count is read as pairs in
+    order. Trailing axes of one sample do not count.
+
+    Args:
+        f    (rsf file): the table
+        key  (str):      its parameter, recs or ref
+        name (str):      the file as given
+        fail (callable): raises the tool's error
+
+    Returns:
+        array: the pairs [n, 2]
+    '''
+    shp = list(f.rsf_shape)
+    while len(shp) > 1 and shp[-1] == 1:
+        shp.pop()
+    if len(shp) > 1 and shp[0] != 2:
+        fail(f'{key}={name} has n1={shp[0]}, where a table of two axes takes n1 = 2, '
+             f'one pair per column')
+    if len(shp) == 1 and shp[0] % 2:
+        fail(f'{key}={name} holds {shp[0]} values on one axis, an odd count, which is not '
+             f'a list of pairs')
+    return np.asarray(f.array).reshape(-1, 2)
+
+
 def read_recs(path, nrec, fail):
     '''station coordinates [nrec, 2] in metres from recs=, float64.'''
     recs = rsf.open(path)
-    xy   = np.asarray(recs.array, dtype='=f8').reshape(-1, 2)
+    xy   = np.asarray(as_pairs(recs, 'recs', path, fail), dtype='=f8')
     if nrec is not None and xy.shape[0] != nrec:
         fail(f'recs= holds {xy.shape[0]} stations for {nrec} receivers')
     return xy

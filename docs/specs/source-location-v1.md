@@ -1,6 +1,20 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 14:33 MST
+Updated 2026-12-02 14:39 MST
+
+**Changed 2026-12-02 14:39 MST, issue #124: a `recs=` of two axes must have
+$n_1 = 2$.** The three tools read `recs=` as a flat list of $x$, $y$
+pairs whatever its axes, so a station table of $n_1 = 3$ ($x$, $y$,
+depth) was read across its columns: `srclocate` fitted a source to the
+scrambled coordinates at exit 0, `pairasym` ended in a python traceback
+where the count of values was odd, and took a table of $n_1 = 3$,
+$n_2 = 4$ as six stations. The maintainer's ruling of 2026-12-02: a
+table of two axes or more must have $n_1 = 2$, else it is refused in
+one line that names the file and its $n_1$; one axis of an even count
+is read as pairs in order, as before (sect. 2). `pickdisp` takes the
+same rule for its `recs=` and `ref=`. Every table that was read before
+and has $n_1 = 2$, or one axis, is read as before, to the bit. D14 has
+the cases and S15 is the test.
 
 **Changed 2026-12-01 14:33 MST, issue #137: `srclocate`'s summary says how many pairs
 are one-sided and how many of them are fitted.** When `nsub=` made the
@@ -138,8 +152,10 @@ receivers on axis 2, masters on axis 3, blocks on axis 4, every
 station a master ($n_3 = n_2$), `block=` by the name in
 `xcorr_blocks=` (default `ZZ`) or by index: `pickdisp`'s reading,
 unchanged. `recs=`: float, $n_1 = 2$ ($x$, $y$ in metres),
-$n_2$ = receivers. Pairs are $(m, r)$ with $r > m$, in that order,
-as `pickdisp` writes them.
+$n_2$ = receivers; a table of two axes or more with another $n_1$ is
+refused, and one axis of an even count is read as $x$, $y$ pairs in
+order, trailing axes of one sample not counted (D14). Pairs are
+$(m, r)$ with $r > m$, in that order, as `pickdisp` writes them.
 
 **`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
 given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
@@ -352,6 +368,17 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   fitted of 15 one-sided, of 15" and column 8 of `bestout=` is 4; with
   `nsub=` at its default it reads "15 one-sided pairs of 15", as
   before, and column 8 is 15.
+- **S15, the shape of `recs=`** (#124): six stations and the wavelets
+  and table of a source on a grid node. A `recs=` of $n_1 = 3$ ($x$,
+  $y$, depth) and one of eleven values on one axis are refused by each
+  of the three tools in one line that names the file, and the first
+  names $n_1 = 3$; `pairasym` refuses $n_1 = 3$, $n_2 = 4$, twelve
+  values that were read as six stations. The same coordinates as one
+  axis of twelve values, and as $n_1 = 12$, $n_2 = 1$, give each
+  tool's output of the table of $n_1 = 2$ to the bit. `pickdisp`
+  refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
+  file and $n_1$, and reads both on one axis to the curve of the
+  tables, to the bit.
 
 ## 5. Out of scope, on purpose
 
@@ -600,3 +627,26 @@ no Madagascar API, no licence text; they were read in full.
   keeps its old words, so that nothing a run without a draw prints
   moves; of the runs of S1 to S11 one draws a subset, S5's, and its
   summary is the one line of stderr that changes.
+- **D14, the shape of `recs=`** (#124, 2026-12-02 14:39 MST; ruled by
+  the maintainer 2026-12-02 14:18 MST). The reader took the values of
+  `recs=` in file order, two at a time, and looked at no axis. On the
+  six stations of the issue's script, written as $n_1 = 3$ ($x$, $y$,
+  depth, the form `ttfield` and `hypoloc` take): before, `srclocate`
+  put the source at (2000, 2500) m and 1400 m/s with a residual of
+  0.446 s at exit 0, where the table of $n_1 = 2$ gives the planted
+  (3000, 2500) m and 1000 m/s; `pairasym` on five such stations, 15
+  values, ended in a python traceback; and $n_1 = 3$, $n_2 = 4$, twelve
+  values, passed for six stations at exit 0. Now each is refused in one
+  line, "recs=recs3.rsf has n1=3, where a table of two axes takes
+  n1 = 2, one pair per column". The ruling keeps one axis readable: a
+  list of an even count is $x_0, y_0, x_1, y_1, \dots$, as it was read
+  before, and an odd count, which ended in a traceback, is refused in
+  one line. Axes are counted as the file has them less any trailing
+  axes of one sample, so $n_1 = 12$, $n_2 = 1$ is one axis, as it is
+  to every reader of the format, while $n_1 = 1$, $n_2 = 12$ is a
+  table and is refused. `pickdisp` reads `recs=` and `ref=` by the same
+  function. Nothing that was read before and keeps being read moves:
+  the outputs of S1 to S14, of the four tools' manual examples, of the
+  closed review scripts that run them and of 53 further runs on
+  tables of $n_1 = 2$ and of one axis are the same to the byte, and so
+  is their stderr.
