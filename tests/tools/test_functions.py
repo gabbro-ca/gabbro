@@ -177,7 +177,7 @@ def main():
     import gabbro
     from gabbro import ToolError
     from gabbro.io import rsf, store
-    from gabbro.passive import elevslice, membrane, noisecorr, noisesrc, velbody
+    from gabbro.passive import elevslice, membrane, noisecorr, noisesrc, recovery, velbody
 
     work = Path(tempfile.mkdtemp(prefix='gb-functions-'))
     os.chdir(work)
@@ -455,6 +455,47 @@ def main():
         check(f'noisecorr refuses {what} as ToolError in the command line\'s words, printing nothing',
               got is not None and got[0] == 'noisecorr' and got[2] == '' and p.returncode == 1
               and p.stderr == f'noisecorr: {got[1]}\n' and not Path('ncbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- recovery: several fields in, a table out ----------------------
+    grid = ['n1=5', 'n2=5', 'd1=100', 'd2=100', 'o1=-200', 'o2=-200', 'o3=0.4']
+    rec  = make(build, 'rec.rsf', 'math', *grid, 'n3=3', 'd3=0.1', 'result=1000+x1+2*x2+100*x3')
+    rec0 = make(build, 'rec0.rsf', 'math', *grid, 'n3=3', 'd3=0.1', 'result=1000+0.5*x1+300*x3')
+    ref  = make(build, 'ref.rsf', 'math', *grid, 'n3=5', 'd3=0.05', 'result=1000-x2+50*x3+0.001*x1*x1')
+    ref0 = make(build, 'ref0.rsf', 'math', *grid, 'n3=3', 'd3=0.1', 'result=1000+40*x3')
+    zone = dict(xz=[0, 100], yz=[0, -100], rz=[150, 120], xr=0, yr=0, r1=200, r2=300)
+    args = ['xz=0,100', 'yz=0,-100', 'rz=150,120', 'xr=0', 'yr=0', 'r1=200', 'r2=300']
+    calls = [
+        ('against a reference on a finer axis 3', dict(ref=ref, **zone), [f'ref={ref}'] + args),
+        ('with both nulls and amin', dict(ref=ref, rec0=rec0, ref0=ref0, amin=0.01, **zone),
+         [f'ref={ref}', f'rec0={rec0}', f'ref0={ref0}', 'amin=0.01'] + args),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'rc{i}.rsf'
+        p   = shell(build, 'recovery', *argv, rec, out)
+        check(f'recovery {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('recovery', recovery.run, rec, **kw)
+        same_as_file(f'recovery {what}', res, out, rsf, np)
+        rewritten(f'recovery {what}', res, out, work, store)
+        check(f'recovery {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'recovery: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('recovery', recovery.run, held_copy(rec, rsf, store, np),
+                     ref=held_copy(ref, rsf, store, np), **zone)
+    same_as_file('recovery from stores held in memory', res, 'rc0.rsf', rsf, np)
+    check('recovery: the result says where it came from',
+          len(res.history) == 1 and res.history[0].startswith('# recovery ')
+          and 'ref:(memory) xz:0,100 yz:0,-100 rz:150,120' in res.history[0]
+          and res.history[0].endswith('< (memory)'), str(res.history))
+    for what, kw, argv in [
+            ('no reference', zone, args),
+            ('zone lists of unequal length', dict(zone, ref=ref, rz=[150]),
+             [f'ref={ref}', 'rz=150'] + args[:2] + args[3:])]:
+        got = refused(recovery.run, rec, **kw)
+        p   = shell(build, 'recovery', *argv, rec, 'rcbad.rsf')
+        check(f'recovery refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'recovery' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
     print(f'test_functions: {checks} checks, {fails} failed')
