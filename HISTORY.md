@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4d2e996c` (2026-12-02) specfem3d: an explosion given fdir is refused, and the port's choices are ruled
 - `f48aafba` (2026-12-02) check_hardcoded_name: the sem3d_bridge manifest may quote its author, who names the project
 - `bf3a0fa8` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode's parity run here
 - `0d5c104a` (2026-12-02) records: the audit and ADR 0075 record the survey mode of sem3d_bridge
