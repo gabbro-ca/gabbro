@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 09:49 MST
+Updated 2026-12-02 10:21 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -868,6 +868,26 @@ command as a separate process on the stored surveys' inputs (written
 by `gabbro.io.rsf`) and compares as above; `SPECFEM_BIN` with
 `SPECFEM_PAR_TEMPLATE` and `SPECFEM_MESH_PAR_TEMPLATE` runs a marine
 and a land survey through the solver.
+
+**Run here**, 2026-12-02 10:21 MST (macOS arm64, Python 3.14, numpy
+2.5.5, no solver): the suite gives 205 checks, 0 failed, and 275, 0
+failed, with `GB_SEM3D_PARITY` naming the package's folder. Written
+with the network `CW`, the input files of the five stored surveys are
+the package's to the byte in `STATIONS`, `FORCESOLUTION`,
+`CMTSOLUTION`, `stf.txt`, `seafloor.dat`, `top.dat`, `pmltop.dat`,
+and `interfaces.dat` but for its comment lines, with two exceptions:
+the flat land survey's force direction $(1, 2, 2)/3$, which the
+package's `%.12e` cannot hold and the bridge writes in full (at most
+$3.3 \times 10^{-14}$ from the package's), and the tomography file,
+equal in every number and written in `write_tomography`'s text. Every
+key the package sets in the two parameter files has the same text in
+the bridge's. $m$, `NSTEP`, `DT` and `clean_until` are equal; the
+aspect ratio differs only on the topography survey, 1.086 against the
+package's 1.101, by the definition of sect. 11.9. Four mutations of
+the module (`vz` unflipped, the `dt` clock read on the staggered
+samples, the source time function scaled by 1.01, the package's
+aspect ratio) each fail the suite. The package's own self-test gives
+46 of 46 here with `DATAPATH` unset.
 
 ### 11.9 What differs from the package, on purpose
 
