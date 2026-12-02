@@ -119,6 +119,11 @@ def main(argv):
         nsub   = geti(opt, 'nsub', 40000)
         seed   = geti(opt, 'seed', 1)
         signs  = cp.signs_of(opt, fail)
+        ## a grid or a scan needs finite numbers; dmax= and the like may be inf (D17)
+        for name, val in (('dx', dx), ('dy', dy), ('margin', margin), ('vmin', vmin),
+                          ('vmax', vmax)):
+            if not np.isfinite(val):
+                fail(f'{name}={opt[name]} is not a finite number')
         if dx <= 0 or dy <= 0 or margin < 0:
             fail('need positive dx and dy and margin >= 0')
         if not (0 < vmin <= vmax) or nv < 1 or (nv > 1 and vmin == vmax):

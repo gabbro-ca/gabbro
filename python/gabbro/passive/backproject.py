@@ -166,6 +166,13 @@ def main(argv):
             fail(f'vels= takes a comma list of velocities, not {opt["vels"]!r}')
         if not (0 < flo < fhi) or vlo <= 0 or not (0 < taper < 1):
             fail('need 0 < flo < fhi, vlo > 0 and 0 < taper < 1')
+        ## the grid and the stack need finite numbers; dmax= may be inf (D17)
+        for name, val in (('dx', dx), ('dy', dy), ('margin', margin)):
+            if not np.isfinite(val):
+                fail(f'{name}={opt[name]} is not a finite number')
+        bad = [s.strip() for s, v in zip(opt['vels'].split(','), vels) if not np.isfinite(v)]
+        if bad:
+            fail(f'vels={opt["vels"]} holds {bad[0]}, which is not a finite velocity')
         if np.any(vels <= 0):
             fail('every velocity of vels= must be positive')
         if dx <= 0 or dy <= 0 or margin < 0 or nsub < 1 or nnoise < 1:

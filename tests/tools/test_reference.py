@@ -6144,6 +6144,49 @@ def test_srcloc_real_data(build, work):
                   p.stderr[-400:])
 
 
+def test_srcloc_finite_params(build, work):
+    ## S18, a velocity, grid step or margin that is not finite (#131): each
+    ## is refused in one line that names the parameter and its value; an
+    ## infinite dmax= and pairasym's vhi=inf keep working
+    xy, rp, vp, tp = sl_point_case(work, 's18', 18)
+    out  = work / 'sl_s18_out.rsf'
+    sl   = {'dx': '500', 'margin': '1000', 'vmin': '500', 'vmax': '1500', 'nv': '11'}
+    bp   = {'flo': '1', 'fhi': '4', 'vlo': '300', 'vels': '1000', 'dx': '500', 'margin': '1000'}
+    for tool, base, cases, inp in (
+            ('srclocate', sl, [('dx', 'nan'), ('dy', 'nan'), ('dx', 'inf'), ('margin', 'nan'),
+                               ('margin', 'inf'), ('vmin', 'nan'), ('vmax', 'inf'), ('vmax', 'nan')], tp),
+            ('backproject', bp, [('dx', 'nan'), ('dy', 'inf'), ('margin', 'nan'), ('margin', 'inf'),
+                                 ('vels', 'nan'), ('vels', 'inf'), ('vels', '1000,nan'),
+                                 ('vels', '-inf,1000')], vp)):
+        for key, val in cases:
+            par = dict(base, **{key: val})
+            p   = run(build, tool, f'recs={rp}', *[f'{k}={v}' for k, v in par.items()], inp, out)
+            tok = next(s for s in val.split(',') if not np.isfinite(float(s)))
+            said = (f'vels={val} holds {tok}, which is not a finite velocity' if key == 'vels'
+                    else f'{key}={val} is not a finite number')
+            check(f'{tool} S18 {key}={val} is refused in one line naming it',
+                  sl_refused(p, tool, said), p.stderr[-400:])
+    ## infinite where infinity is a right answer
+    o1, o2 = work / 'sl_s18_a.rsf', work / 'sl_s18_b.rsf'
+    pa = ['flo=1', 'fhi=4', 'vlo=300']
+    p1 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=inf', vp, out=o1)
+    p2 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=1e300', vp, out=o2)
+    check('pairasym S18 [control] vhi=inf gives the windows of vhi=1e300, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+    p1 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=5000', 'dmax=inf', vp, out=o1)
+    p2 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=5000', vp, out=o2)
+    check('pairasym S18 [control] dmax=inf is the default, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+    args = [f'{k}={v}' for k, v in bp.items()]
+    p1 = run(build, 'backproject', f'recs={rp}', *args, 'dmax=inf', vp, out=o1)
+    p2 = run(build, 'backproject', f'recs={rp}', *args, vp, out=o2)
+    check('backproject S18 [control] dmax=inf is the default, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9743,6 +9786,7 @@ def main():
         test_srcloc_recs_shape(build, work)
         test_srcloc_nonfinite_recs(build, work)
         test_srcloc_real_data(build, work)
+        test_srcloc_finite_params(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

@@ -1,6 +1,19 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:47 MST
+Updated 2026-12-02 14:51 MST
+
+**Changed 2026-12-02 14:51 MST, issue #131: a velocity, grid step or margin
+that is not finite is refused.** The checks of these parameters were
+comparisons, which NaN passes, and an infinity passed them too:
+`backproject` with `vels=nan` or `vels=inf` and `srclocate` with
+`vmax=inf` wrote maps and a best source that meant nothing at exit 0,
+and a NaN `dx=`, `dy=` or `margin=`, or `margin=inf`, ended in a
+python traceback. The maintainer's ruling of 2026-12-02: each of
+`vels=`, `vmin=`, `vmax=`, `dx=`, `dy=` and `margin=` that is not
+finite is refused in one line that names it, while `dmax=inf` and
+`pairasym`'s `vhi=inf`, which give right answers, keep working
+(sect. 2). Finite values are checked as before. D17 has the cases and
+S18 is the test.
 
 **Changed 2026-12-02 14:47 MST, issue #130: complex data is refused.** The
 manuals said "Float data only." and the tools read whatever format
@@ -214,6 +227,11 @@ The two grid tools share one grid: nodes at
 $x_{\min} - $ `margin=` $+ i\thinspace$`dx=` while below
 $x_{\max} + $ `margin=`, the same in $y$, with $x_{\min}$ and
 $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
+The grid's `dx=`, `dy=` and `margin=`, `srclocate`'s `vmin=` and
+`vmax=` and every velocity of `backproject`'s `vels=` must be finite
+numbers; one that is not is refused in one line that names it. An
+infinite `dmax=`, or `pairasym`'s `vhi=`, is a right answer and is
+taken (D17).
 
 ## 3. Definitions, pinned
 
@@ -424,6 +442,15 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   numbers for the int file) give the float ones' outputs, to the bit:
   the volume and `recs=` of `pairasym` and `backproject`, and the
   `recs=` and the double table of `srclocate`.
+- **S18, parameters that are not finite** (#131): the stations,
+  wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
+  `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
+  `vmax=nan`, and `backproject` with `dx=nan`, `dy=inf`, `margin=nan`,
+  `margin=inf`, `vels=nan`, `vels=inf`, `vels=1000,nan` and
+  `vels=-inf,1000`, are each refused in one line that names the
+  parameter and the value. `pairasym` with `vhi=inf` writes the table
+  of `vhi=1e300`, and `dmax=inf` gives `pairasym`'s and
+  `backproject`'s outputs at the default, to the bit.
 
 ## 5. Out of scope, on purpose
 
@@ -737,3 +764,27 @@ no Madagascar API, no licence text; they were read in full.
   closed review scripts and of the 53 runs of D14, which hold double
   and int volumes and `recs=` and a double table, are the same to the
   byte.
+- **D17, parameters that are not finite** (#131, 2026-12-02 14:51 MST;
+  ruled by the maintainer 2026-12-02 14:16 MST). Each check was a
+  comparison, `vels <= 0`, `0 < vmin <= vmax`, `dx <= 0`,
+  `margin < 0`, false for NaN and passed by an infinity of the right
+  sign. On the four stations of the issue's scripts: before,
+  `backproject` with `vels=nan` named "nan m/s" the sharpest map, peak
+  at the grid's first node, and wrote `backproject_vels=nan`; with
+  `vels=inf` it did the same for "inf m/s"; `srclocate` with
+  `vmax=inf` scanned the velocities `np.linspace` gives, NaN and then
+  infinities, and named the grid's first node the best source at "nan
+  m/s" with a residual of infinity, its cost map holding no finite
+  value; a NaN `dx=`, `dy=` or
+  `margin=` ended in "arange: cannot compute length" and `margin=inf`
+  in "Maximum allowed size exceeded", both python tracebacks. Now each
+  is refused in one line, "srclocate: vmax=inf is not a finite number",
+  "backproject: vels=1000,nan holds nan, which is not a finite
+  velocity". The ruling refuses by parameter, since infinity is a
+  right answer elsewhere: `dmax=inf` is the default of both tools, and
+  `pairasym`'s `vhi=inf` opens its window at zero lag, as `vhi=1e300`
+  does. The test, `np.isfinite`, runs before the tools' own checks, so
+  a finite value meets them as before: the outputs and stderr of S1 to
+  S14, of the manuals' examples, of the closed review scripts and of
+  the 53 runs of D14, `vhi=inf` and `dmax=inf` among them, are the
+  same to the byte.
