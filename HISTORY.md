@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0025e47f` (2026-12-02) proc: fcntl is imported in the copy loop that widens the pipe, so the engine imports where there is no fcntl
 - `182775b3` (2026-12-02) proc: a relative path holding = or starting with - reaches the tool with ./ in front, so the tool reads a file
 - `bed593db` (2026-12-02) proc: a tool stderr that is not utf-8 is read with its bad bytes replaced, so the exit codes decide
 - `809e98ca` (2026-12-02) header: an axis and in= make a header to the engine, as to the readers, so the task key follows its binary
