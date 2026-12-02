@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits
 - `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows
 - `1d34cd83` (2026-12-02) srclocate, backproject: a negative seed= is refused in one line where a subset is drawn with it
 - `12e803c6` (2026-12-02) srclocate, backproject: a velocity, grid step or margin that is not finite is refused in one line naming it
