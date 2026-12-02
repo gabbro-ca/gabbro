@@ -160,6 +160,17 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
     int rc;
 
     if (reject_unknown(tool, key, err) != 0) return -1;
+    /* a name a tool with open parameters takes (put) is written to
+     * the header as a key: one the reader would not bind as that one
+     * key, with a newline, a blank, a quote or an equals sign in it,
+     * would write a line that binds something else, n2= say, so it
+     * is refused here, before anything is written. the registry's
+     * own names all pass. */
+    if (!gb_hdr_key_ok(key))
+        return gb_error_set(err, GB_E_USAGE, "a parameter name is "
+                            "letters, digits and underscores, not "
+                            "starting with a digit; this one would be "
+                            "read from a header as something else");
     /* a value lands in a header as one line: one holding a newline
      * or the separator would write a header the reader splits
      * elsewhere, so it is refused here, before anything is written. */

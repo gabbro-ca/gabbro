@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -59,6 +59,9 @@ struct gb_file {
     char     *hdr_path;         /* write: the header file, or null  */
     char     *bin_path;         /* binary path, null when inline    */
     int       hdr_made;         /* write: this handle made the file */
+    int64_t   hdr_keep;         /* write: bytes of a redirected stdout that
+                                 * are not this run's and a discard keeps;
+                                 * -1 none, -2 not to be cut back at all */
     int       bin_made;         /* write: this handle made the binary */
     char     *mirror_root;      /* write: the resolved GB_DATAPATH, or null */
     char     *in_val;           /* what the in= key will record      */
@@ -434,6 +437,14 @@ static int put_guard(const gb_file *f, const char *key, gb_error *err)
     if (f->flushed)
         return gb_error_set(err, GB_E_USAGE,
                             "header already written; key '%s' is frozen", key);
+    /* a key the reader would not bind as that one key is never
+     * written: with a newline, a blank or a quote in it the line
+     * binds something else (gb_hdr_key_ok). */
+    if (!gb_hdr_key_ok(key))
+        return gb_error_set(err, GB_E_USAGE, "not a header key: a key is "
+                            "letters, digits and underscores, not opening "
+                            "with a digit, under %d characters",
+                            GB_HDR_KEY_MAX);
     return 0;
 }
 
@@ -540,8 +551,9 @@ static gb_file *alloc_handle(gb_error *err)
         return NULL;
     }
     gb_dict_init(&f->dict);
-    f->fmt     = GB_NATIVE_FLOAT;
-    f->bin_off = 0;
+    f->fmt      = GB_NATIVE_FLOAT;
+    f->bin_off  = 0;
+    f->hdr_keep = -1;
     return f;
 }
 
@@ -1198,6 +1210,45 @@ static int mkdir_p(char *path, gb_error *err)
     return 0;
 }
 
+/* create every directory of a mirrored binary's path below the root
+ * (the first rlen bytes of path), and hold each to being a directory
+ * and not a symbolic link. the path mirrors a realpath, so no link
+ * belongs in it: one planted under a root that someone else can write
+ * to would send the binary, and whatever is written after it, to
+ * wherever the link points. */
+static int mirror_dirs(char *path, size_t rlen, gb_error *err)
+{
+    char *p;
+
+    if (strlen(path) <= rlen) return 0;
+    for (p = path + rlen + 1; *p != '\0'; p++) {
+        struct stat st;
+        int         rc = 0;
+
+        if (*p != '/') continue;
+        *p = '\0';
+        if (mkdir(path, 0777) != 0 && errno != EEXIST)
+            rc = gb_error_set(err, GB_E_IO,
+                              "cannot create directory '%s': %s", path,
+                              strerror(errno));
+        else if (lstat(path, &st) != 0)
+            rc = gb_error_set(err, GB_E_IO, "cannot read '%s': %s", path,
+                              strerror(errno));
+        else if (S_ISLNK(st.st_mode))
+            rc = gb_error_set(err, GB_E_IO,
+                              "'%s' under GB_DATAPATH is a symbolic link, "
+                              "and a binary is never written through one",
+                              path);
+        else if (!S_ISDIR(st.st_mode))
+            rc = gb_error_set(err, GB_E_IO,
+                              "'%s' under GB_DATAPATH is not a directory",
+                              path);
+        *p = '/';
+        if (rc != 0) return rc;
+    }
+    return 0;
+}
+
 /* the mirror under $GB_DATAPATH (ADR 0013): <root>/myhome/<rest> for
  * a header under the user's home, <root>/<real absolute dir> for
  * anything else, then the header's own name plus @. invertible by
@@ -1319,7 +1370,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     }
     snprintf(out, need, "%.*s%s%s/%s@", (int)rlen, rroot, tag, rel, base);
 
-    if (mkdir_p(out, err) != 0) goto done;
+    if (mirror_dirs(out, rlen, err) != 0) goto done;
     f->in_val = dup_str(out);
     if (f->in_val == NULL) {
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
@@ -1400,6 +1451,27 @@ static void prune_mirror(const char *bin_path, const char *root)
     free(p);
 }
 
+/* a redirected stdout that was opened to append (`>>`), or that
+ * already holds bytes when the tool first looks, is the user's file
+ * and not this run's: `>` emptied the file for this run, `>>` did
+ * not. it is never removed, and a discard cuts it back to the length
+ * it had, so a failed run leaves it exactly as it was. where this
+ * run's bytes do not go to its end (a descriptor opened over old
+ * bytes without append) there is no length to cut back to, and a
+ * discard leaves it as it stands. */
+static void keep_theirs(gb_file *f, int fd)
+{
+    struct stat st;
+    int         fl  = fcntl(fd, F_GETFL);
+    int         app = fl != -1 && (fl & O_APPEND) != 0;
+
+    if (fstat(fd, &st) != 0) return;
+    if (!app && st.st_size == 0) return;
+    f->hdr_made = 0;
+    f->hdr_keep = (app || lseek(fd, 0, SEEK_CUR) == st.st_size)
+                      ? (int64_t)st.st_size : -2;
+}
+
 gb_file *gb_open_write(const char *path, gb_error *err)
 {
     gb_file    *f;
@@ -1436,6 +1508,26 @@ gb_file *gb_open_write(const char *path, gb_error *err)
                 free_handle(f);
                 return NULL;
             }
+            /* `>>` onto a file that already holds data: a header
+             * cannot follow other bytes and be read back, so the
+             * append is refused before a byte is written and the
+             * file is left as it was. `>>` onto a new or an empty
+             * file is an ordinary output. */
+            {
+                struct stat ast;
+                int         afl = fcntl(fileno(stdout), F_GETFL);
+
+                if (afl != -1 && (afl & O_APPEND) != 0 &&
+                    fstat(fileno(stdout), &ast) == 0 &&
+                    S_ISREG(ast.st_mode) && ast.st_size > 0) {
+                    gb_error_set(err, GB_E_USAGE, "standard output is "
+                                 "appended (>>) to '%s', which already "
+                                 "holds data; a header cannot follow it: "
+                                 "write to a new name", redir);
+                    free_handle(f);
+                    return NULL;
+                }
+            }
             f->hdr_path = dup_str(redir);
             if (f->hdr_path == NULL) {
                 gb_error_set(err, GB_E_NOMEM, "cannot keep the output path");
@@ -1443,6 +1535,7 @@ gb_file *gb_open_write(const char *path, gb_error *err)
                 return NULL;
             }
             f->hdr_made = 1;
+            keep_theirs(f, fileno(stdout));
             if (g_layout != GB_LAYOUT_PACKED) {
                 if (plan_binary(f, redir, err) != 0) {
                     free_handle(f);
@@ -1512,15 +1605,28 @@ gb_file *gb_open_write(const char *path, gb_error *err)
  * unlinked, and where it cannot be (a directory that allows no unlink)
  * its bytes go instead; a file that was there before the open is
  * emptied and keeps its name, since the handle never deletes what it
- * did not create. a redirected stdout counts as made: the shell
- * emptied it for this run. a binary the handle never opened is left
- * alone. */
-static void remove_output(FILE *fp, const char *path, int made)
+ * did not create. a redirected stdout counts as made when the shell
+ * emptied it for this run (`>`); one that held bytes of its own, or
+ * was opened to append (`>>`), is cut back to those bytes (keep, from
+ * keep_theirs) and nothing else is done to it. a binary the handle
+ * never opened is left alone. */
+static void remove_output(FILE *fp, const char *path, int made,
+                          int64_t keep)
 {
     struct stat st;
 
     if (path == NULL) return;
     if (fp != NULL) fflush(fp);
+    if (keep != -1) {
+        /* a cut that fails leaves this run's bytes after the user's;
+         * nothing more can be done from here. */
+        if (keep >= 0 && fp != NULL) {
+            int rc = ftruncate(fileno(fp), (off_t)keep);
+
+            (void)rc;
+        }
+        return;
+    }
     /* only a file the name holds is removed: a named pipe or a device
      * given as the output (out=/dev/null) is not the tool's, and
      * unlinking it, as root, removes the node itself. */
@@ -1534,9 +1640,9 @@ void gb_discard(gb_file *f)
 {
     if (f == NULL || !f->writing || f->discarded) return;
     f->discarded = 1;
-    remove_output(f->hdr_fp, f->hdr_path, f->hdr_made);
+    remove_output(f->hdr_fp, f->hdr_path, f->hdr_made, f->hdr_keep);
     if (f->bin_path != NULL) {
-        remove_output(f->bin_fp, f->bin_path, f->bin_made);
+        remove_output(f->bin_fp, f->bin_path, f->bin_made, -1);
         prune_mirror(f->bin_path, f->mirror_root);
     }
 }
@@ -1725,10 +1831,27 @@ int gb_flush_header(gb_file *f, gb_error *err)
                                 strerror(errno));
         {
             struct stat st;
+            int         fd;
 
-            f->bin_made = stat(f->bin_path, &st) != 0;
+            /* lstat here and O_NOFOLLOW below: the binary's name is
+             * the writer's own (the mirror's, or the header's name
+             * plus @), so a symbolic link at it was put there by
+             * someone else, and writing through it would overwrite
+             * whatever it points at. it is refused, and it is not
+             * counted as made, so a discard leaves it alone too. */
+            f->bin_made = lstat(f->bin_path, &st) != 0;
+            fd = open(f->bin_path,
+                      O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
+            if (fd < 0 && !f->bin_made && S_ISLNK(st.st_mode))
+                return gb_error_set(err, GB_E_IO,
+                                    "cannot create binary '%s': it is a "
+                                    "symbolic link, and a binary is never "
+                                    "written through one", f->bin_path);
+            if (fd >= 0) {
+                f->bin_fp = fdopen(fd, "wb");
+                if (f->bin_fp == NULL) close(fd);
+            }
         }
-        f->bin_fp = fopen(f->bin_path, "wb");
         if (f->bin_fp == NULL)
             return gb_error_set(err, GB_E_IO,
                                 "cannot create binary '%s': %s", f->bin_path,
