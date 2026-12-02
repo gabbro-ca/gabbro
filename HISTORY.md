@@ -103,11 +103,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
+- `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
 - `2a2a603c` (2026-12-01) window: an empty axis stays empty for every j
 - `612e0d68` (2026-12-01) records: three pending rulings are ruled (rsf esize, the tomography weight, the sha beside a pin)
 - `f548594d` (2026-12-01) segy: the ns and dt rows of a carried header table follow the data written
 - `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
+- `367a9b09` (2026-12-01) pairasym, srclocate, backproject: a file that cannot be read or written is refused in one line
 - `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
 - `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
 - `187c2cce` (2026-12-01) records: ADR 0067 and the places that speak of the counsel review agree with the plan

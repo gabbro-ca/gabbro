@@ -186,6 +186,7 @@ def main(argv):
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
             rows = []
             masters = np.unique(im)
             prog = cp.Progress(PROG, 'masters', len(masters), verb)
@@ -226,7 +227,7 @@ def main(argv):
                   f'with |asymmetry| >= 0.5, median apparent velocity '
                   f'{np.median(tab[:, 5]):.0f} m/s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

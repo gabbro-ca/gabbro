@@ -5801,6 +5801,127 @@ def test_srcloc_scale(build, work):
           int(one.sum()) >= 8 and bool(np.all(tab[-100][one, 3] == tab[0][one, 3])), f'{tab[0][:, 3]}')
 
 
+def test_srcloc_unreadable(build, work):
+    ## S12, a file that cannot be read or written: one line in the tool's
+    ## name that names the file, a status that is not zero, and no python
+    ## traceback; the same calls with the files in place run
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0]])
+    rp   = sl_recs(work, 's12', xy)
+    sx, sy = 3000.0, 2500.0
+    n    = len(xy)
+    rng  = np.random.default_rng(12)
+    vol  = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / 1000.0
+            w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    vp   = sl_volume(work, 's12', vol, o1, dt)
+    im, ir = np.triu_indices(n, 1)
+    tau  = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / 1000.0
+    tp, _, _ = sl_table(work, 's12', xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    gone  = work / 'sl_s12_absent.rsf'
+    adir  = work / 'sl_s12_dir'
+    adir.mkdir()
+    plain = work / 'sl_s12_plain'
+    plain.write_text('not a folder\n')
+    out   = work / 'sl_s12_out.rsf'
+    pa    = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp    = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=500']
+    sl    = ['dx=500', 'margin=500', 'vmin=500', 'vmax=1500']
+    for tag, tool, args, name in (
+            ('the volume does not exist', 'pairasym',    [f'recs={rp}', *pa, gone, out],           gone.name),
+            ('recs= does not exist',      'pairasym',    [f'recs={gone}', *pa, vp, out],           gone.name),
+            ('the volume does not exist', 'backproject', [f'recs={rp}', *bp, gone, out],           gone.name),
+            ('recs= does not exist',      'backproject', [f'recs={gone}', *bp, vp, out],           gone.name),
+            ('the table does not exist',  'srclocate',   [f'recs={rp}', *sl, gone, out],           gone.name),
+            ('recs= does not exist',      'srclocate',   [f'recs={gone}', *sl, tp, out],           gone.name),
+            ('recs= is a folder',         'srclocate',   [f'recs={adir}', *sl, tp, out],           adir.name),
+            ('the table is given as -',   'srclocate',   [f'recs={rp}', *sl, '-', out],            'named'),
+            ('out= is under a plain file', 'pairasym',   [f'recs={rp}', *pa, vp, plain / 't.rsf'], plain.name)):
+        p    = run(build, tool, *args)
+        said = p.stderr.strip().splitlines()
+        check(f'{tool} S12 {tag}: one line in the tool\'s name that names it, and no traceback',
+              p.returncode != 0 and len(said) == 1 and said[0].startswith(f'{tool}: ')
+              and name in said[0] and 'Traceback' not in p.stderr, p.stderr[-400:])
+    for tool, args in (('pairasym', [f'recs={rp}', *pa, vp, out]),
+                       ('backproject', [f'recs={rp}', *bp, vp, out]),
+                       ('srclocate', [f'recs={rp}', *sl, tp, out])):
+        p = run(build, tool, *args)
+        check(f'{tool} S12 [control] the same call with its files in place runs',
+              p.returncode == 0, p.stderr[-400:])
+
+
+def test_srcloc_band(build, work):
+    ## S13, a band that holds no frequency of the transform: W of sect. 3
+    ## item 1 is zero at every frequency, there is nothing to measure, and
+    ## the tool says so in one line; a band that holds one frequency runs
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = np.array([[0.0, 0.0], [1000.0, 0.0], [2500.0, 0.0], [600.0, 800.0]])
+    rp   = sl_recs(work, 's13', xy)
+    vp   = sl_volume(work, 's13', sl_line_volume(o1, dt, n1, xy, 800.0, '+', noise=1e-3), o1, dt)
+    nfft = 8192
+    tab, maps = work / 'sl_s13_tab.rsf', work / 'sl_s13_maps.rsf'
+    grid = ['vels=1000', 'dx=500', 'margin=500']
+    said = 'holds no frequency of the transform'
+    for tag, band, par in (('below the first frequency', ['flo=0.001', 'fhi=0.002'], (0.001, 0.002, 0.1)),
+                           ('between two frequencies', ['flo=1', 'fhi=1.0001', 'taper=0.00001'],
+                            (1.0, 1.0001, 0.00001))):
+        check(f'S13 the reference window of the band {tag} is zero at every frequency',
+              not sl_window(nfft, dt, *par).any(), f'{par}')
+        for tool, args, out in (('pairasym',    [*band, 'vlo=500', 'vhi=2000'], tab),
+                                ('backproject', [*band, 'vlo=500', *grid], maps),
+                                ('backproject', [*band, 'vlo=500', 'smin=0', *grid], maps)):
+            p    = run(build, tool, f'recs={rp}', *args, vp, out=out)
+            line = p.stderr.strip().splitlines()
+            check(f'{tool} S13 a band {tag} is refused in one line that names it'
+                  f'{", smin=0" if "smin=0" in args else ""}',
+                  p.returncode != 0 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+                  and said in line[0] and band[0] in line[0] and band[1] in line[0]
+                  and not out.exists(), p.stderr[-400:])
+    ## one frequency of the transform, 82 / (8192 * 0.01) Hz, is in the band
+    one = ['flo=1.0005', 'fhi=1.0015', 'taper=0.00001']
+    check('S13 [control] the reference window of a band about one frequency holds that one',
+          np.count_nonzero(sl_window(nfft, dt, 1.0005, 1.0015, 0.00001)) == 1, '')
+    p = run(build, 'pairasym', f'recs={rp}', *one, 'vlo=500', 'vhi=2000', vp, out=tab)
+    g = read_output(tab).reshape(-1, 9) if p.returncode == 0 else None
+    check('pairasym S13 [control] a band that holds one frequency is measured',
+          g is not None and g.shape[0] == 6 and bool(np.all(g[:, 7] + g[:, 8] > 0)), f'{p.stderr} {g}')
+    p = run(build, 'backproject', f'recs={rp}', *one, 'vlo=500', 'smin=0', *grid, vp, out=maps)
+    m = read_output(maps) if p.returncode == 0 else None
+    check('backproject S13 [control] a band that holds one frequency is stacked',
+          m is not None and float(m.max()) > 0, f'{p.stderr}')
+
+
+def test_srcloc_summary(build, work):
+    ## S14, the counts of srclocate's summary: 15 pairs, every one of
+    ## them one-sided; with nsub=4 the summary says that 4 are fitted of
+    ## 15 one-sided, and with no subset drawn it reads as it always did
+    xy   = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                     [2000.0, 1500.0], [500.0, 2000.0]])
+    rp   = sl_recs(work, 's14', xy)
+    sx, sy = 3000.0, 2500.0
+    im, ir = np.triu_indices(len(xy), 1)
+    tau  = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / 1000.0
+    tp, _, _ = sl_table(work, 's14', xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    best, cost = work / 'sl_s14_best.rsf', work / 'sl_s14_cost.rsf'
+    scan = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    p    = run(build, 'srclocate', f'recs={rp}', *scan, 'nsub=4', f'bestout={best}', tp, cost)
+    last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+    b    = read_output(best).reshape(-1) if p.returncode == 0 else None
+    check('srclocate S14 with nsub=4 the summary says 4 pairs are fitted of 15 one-sided, of 15',
+          b is not None and last.startswith('srclocate: 4 pairs fitted of 15 one-sided, of 15; best source at ')
+          and b[7] == 4.0, f'{p.stderr} {b}')
+    p    = run(build, 'srclocate', f'recs={rp}', *scan, f'bestout={best}', tp, cost)
+    last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+    b    = read_output(best).reshape(-1) if p.returncode == 0 else None
+    check('srclocate S14 [control] with no subset drawn the summary reads as before, 15 one-sided pairs of 15',
+          b is not None and last.startswith('srclocate: 15 one-sided pairs of 15; best source at (3000, 2500) m')
+          and b[7] == 15.0, f'{p.stderr} {b}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9394,6 +9515,9 @@ def main():
         test_srclocate(build, work)
         test_backproject(build, work)
         test_srcloc_scale(build, work)
+        test_srcloc_unreadable(build, work)
+        test_srcloc_band(build, work)
+        test_srcloc_summary(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

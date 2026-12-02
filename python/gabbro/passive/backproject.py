@@ -191,6 +191,7 @@ def main(argv):
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
 
             ## pass 1: the normalised envelopes of the pairs the gate keeps
             envs, kms, krs = [], [], []
@@ -264,7 +265,7 @@ def main(argv):
                   f'map is {peaks[b, 0]:g} m/s, sign {int(peaks[b, 1]):+d}, peak at '
                   f'({peaks[b, 2]:g}, {peaks[b, 3]:g}) m', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 
