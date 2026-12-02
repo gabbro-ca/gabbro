@@ -223,6 +223,9 @@ def main(argv):
             kr  = np.concatenate(krs)
             npass = len(km)
             if npass > nsub:
+                if seed < 0:
+                    fail(f'seed={seed} is negative, where the draw of {nsub} pairs of {npass} '
+                         f'takes a seed of zero or more')
                 sel = np.random.default_rng(seed).choice(npass, nsub, replace=False)
                 env, km, kr = env[sel], km[sel], kr[sel]
             xm, ym = xy[km, 0], xy[km, 1]

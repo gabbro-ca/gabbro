@@ -153,6 +153,9 @@ def main(argv):
                  f'among {len(tab)}: lower amin= or smin=')
         nside = len(sel)
         if nside > nsub:
+            if seed < 0:
+                fail(f'seed={seed} is negative, where the draw of {nsub} pairs of {nside} '
+                     f'takes a seed of zero or more')
             sel = np.random.default_rng(seed).choice(sel, nsub, replace=False)
         xm, ym = xy[im[sel], 0], xy[im[sel], 1]
         xr, yr = xy[ir[sel], 0], xy[ir[sel], 1]

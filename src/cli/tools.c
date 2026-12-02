@@ -203,7 +203,8 @@ static const gb_param params_backproject[] = {
       "the most pairs stacked; more are subsampled without "
       "replacement", NULL },
     { "seed",    "int",    "2",
-      "the seed of the subsample's generator", NULL },
+      "the seed of the subsample's generator, zero or more; used "
+      "only when a subset is drawn", NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
@@ -5458,7 +5459,8 @@ static const gb_param params_srclocate[] = {
       "the most pairs fitted; more are subsampled without "
       "replacement", NULL },
     { "seed",    "int",    "1",
-      "the seed of the subsample's generator", NULL },
+      "the seed of the subsample's generator, zero or more; used "
+      "only when a subset is drawn", NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },

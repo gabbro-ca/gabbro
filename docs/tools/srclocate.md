@@ -60,7 +60,7 @@ files. Real data (float, double or int); complex is refused.
 | `amin=` | float | 0.5 | a pair is one-sided when its asymmetry is at least this in size |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a pair fitted |
 | `nsub=` | int | 40000 | the most pairs fitted; more are subsampled without replacement |
-| `seed=` | int | 1 | the seed of the subsample's generator |
+| `seed=` | int | 1 | the seed of the subsample's generator, zero or more; used only when a subset is drawn |
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |

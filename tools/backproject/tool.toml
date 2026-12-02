@@ -181,7 +181,7 @@ doc  = "the most pairs stacked; more are subsampled without replacement"
 name = "seed"
 type = "int"
 default = "2"
-doc  = "the seed of the subsample's generator"
+doc  = "the seed of the subsample's generator, zero or more; used only when a subset is drawn"
 
 [[param]]
 name = "sign"

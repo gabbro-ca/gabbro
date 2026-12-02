@@ -6187,6 +6187,27 @@ def test_srcloc_finite_params(build, work):
           and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
 
 
+def test_srcloc_seed(build, work):
+    ## S19, a negative seed= (#132): refused in one line where the tool
+    ## draws a subset with it, and not used, nor refused, where no draw
+    ## is made; seed=0 draws
+    xy, rp, vp, tp = sl_point_case(work, 's19', 19)
+    o1, o2 = work / 'sl_s19_a.rsf', work / 'sl_s19_b.rsf'
+    sl = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    bp = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    for tool, args, inp in (('srclocate', sl, tp), ('backproject', bp, vp)):
+        p = run(build, tool, f'recs={rp}', *args, 'nsub=3', 'seed=-1', inp, o1)
+        check(f'{tool} S19 seed=-1 with a draw of three pairs is refused in one line naming it',
+              sl_refused(p, tool, 'seed=-1 is negative', 'draw of 3 pairs'), p.stderr[-400:])
+        p1 = run(build, tool, f'recs={rp}', *args, 'seed=-1', inp, o1)
+        p2 = run(build, tool, f'recs={rp}', *args, inp, o2)
+        check(f'{tool} S19 [control] seed=-1 with no draw is not used: the default\'s output, to the bit',
+              p1.returncode == 0 and p2.returncode == 0 and p1.stderr == p2.stderr
+              and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+        p = run(build, tool, f'recs={rp}', *args, 'nsub=3', 'seed=0', inp, o1)
+        check(f'{tool} S19 [control] seed=0 draws three pairs', p.returncode == 0, p.stderr[-400:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9787,6 +9808,7 @@ def main():
         test_srcloc_nonfinite_recs(build, work)
         test_srcloc_real_data(build, work)
         test_srcloc_finite_params(build, work)
+        test_srcloc_seed(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

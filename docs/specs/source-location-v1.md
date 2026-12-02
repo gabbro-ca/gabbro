@@ -1,6 +1,16 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:51 MST
+Updated 2026-12-02 14:54 MST
+
+**Changed 2026-12-02 14:54 MST, issue #132: a negative `seed=` is refused where
+a subset is drawn.** `seed=` was not checked. With every pair used it
+was not read and the tools ran; once `nsub=` was below the number of
+pairs it reached numpy's `default_rng`, which takes no negative seed,
+and the run ended in a python traceback. The maintainer's ruling of
+2026-12-02: a negative seed is refused in one line where the tool
+draws with it, and where no draw is made it is not used and not
+refused, as before (sect. 3 items 6 and 7). Nothing a seed of zero or
+more gives moves. D18 has the cases and S19 is the test.
 
 **Changed 2026-12-02 14:51 MST, issue #131: a velocity, grid step or margin
 that is not finite is refused.** The checks of these parameters were
@@ -304,6 +314,9 @@ whose grid spans the stations, refuse it in one line that names it
    `nsub=` of them are drawn without replacement by numpy's
    `default_rng(seed)`, and the summary on stderr gives both counts,
    the pairs fitted and the one-sided pairs they are drawn from (D13).
+   The generator takes a seed of zero or more: a negative `seed=` is
+   refused in one line when a draw is made, and is not used, nor
+   refused, when none is (D18).
    The velocities are `nv=` values evenly from
    `vmin=` to `vmax=`. At each node, the cost is the minimum over
    $(\sigma, v)$ of $\operatorname{median}\nolimits_k \lvert \tau_k^* - \hat\tau_k\rvert$;
@@ -451,6 +464,11 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   parameter and the value. `pairasym` with `vhi=inf` writes the table
   of `vhi=1e300`, and `dmax=inf` gives `pairasym`'s and
   `backproject`'s outputs at the default, to the bit.
+- **S19, a negative `seed=`** (#132): the stations, wavelets and table
+  of S15. With `nsub=3`, so that a subset is drawn, `seed=-1` is
+  refused by `srclocate` and by `backproject` in one line that names
+  it; with every pair used, `seed=-1` gives the outputs and stderr of
+  the default seed, to the bit; `seed=0` draws.
 
 ## 5. Out of scope, on purpose
 
@@ -788,3 +806,20 @@ no Madagascar API, no licence text; they were read in full.
   S14, of the manuals' examples, of the closed review scripts and of
   the 53 runs of D14, `vhi=inf` and `dmax=inf` among them, are the
   same to the byte.
+- **D18, a negative `seed=`** (#132, 2026-12-02 14:54 MST; ruled by the
+  maintainer 2026-12-02 14:16 MST). The seed reaches `default_rng`
+  only on the branch that draws a subset. On the six stations of the
+  issue's script: before, `srclocate` and `backproject` with
+  `seed=-1` ran at exit 0 with every pair used and ended in a python
+  traceback, "expected non-negative integer", with `nsub=3`. The issue
+  asked for `seed=-1` refused whatever the number of pairs; the ruling
+  refuses it only where a draw is made, since with no draw the seed is
+  not used and the run is right. Now with `nsub=3` each says
+  "seed=-1 is negative, where the draw of 3 pairs of 15 takes a seed
+  of zero or more" (of 5, for `backproject`, the pairs that pass its
+  gate), and with no draw nothing changes. The manuals' `seed=` says
+  "zero or more; used only when a subset is drawn". The test is made
+  just before the draw, so a seed of zero or more meets it as before:
+  the outputs and stderr of S1 to S14, of the manuals' examples, of
+  the closed review scripts and of the 53 runs of D14, `seed=-1` with
+  no draw and `seed=0` with one among them, are the same to the byte.
