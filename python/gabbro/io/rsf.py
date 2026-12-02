@@ -751,12 +751,20 @@ class RsfWriter:
                 except (OSError, ValueError, RsfError):
                     pass
         for arr in list(_MAPS.values()):
-            p = mine.pop(getattr(arr, '_gb_ident', None), None)
-            if p is not None:
-                try:
-                    os.unlink(os.path.realpath(p))
-                except OSError:
-                    pass                # written in place, as before
+            ident = getattr(arr, '_gb_ident', None)
+            p     = mine.pop(ident, None)
+            if p is None:
+                continue
+            ## the file unlinked is the one the map holds, checked again
+            ## at the resolved name, so a path changed since the check
+            ## above unlinks nothing and the write goes in place
+            real = os.path.realpath(p)
+            if _ident(real, os.lstat) != ident:
+                continue
+            try:
+                os.unlink(real)
+            except OSError:
+                pass                    # written in place, as before
 
     def _map_binary(self, nbytes):
         '''the binary created and mapped writable, never through a
