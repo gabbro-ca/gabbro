@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `12e803c6` (2026-12-02) srclocate, backproject: a velocity, grid step or margin that is not finite is refused in one line naming it
 - `3d0a2113` (2026-12-02) pairasym, srclocate, backproject: a complex volume, recs= or table is refused in one line naming the file
 - `6111493e` (2026-12-02) pairasym, srclocate, backproject: a station that is not at a finite place is dropped and counted, or refused naming it
 - `d4349630` (2026-12-02) pairasym, srclocate, backproject, pickdisp: a recs= of two axes must have n1 = 2
