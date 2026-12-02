@@ -566,6 +566,29 @@ def main():
                         ('window', {'j1': 2})])
     done = bflow.run(executor=ProcExecutor(bflow))
     prov = json.loads((hw / 'big.rsf.prov.json').read_text())
+    ## the pipe widening is linux's fcntl, imported where it is used:
+    ## the engine imports, and the copy loop runs, where there is no
+    ## fcntl (outside review 2026-12-01, issue #168). the first
+    ## command is the issue's.
+    penv = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    p = subprocess.run([sys.executable, '-B', '-c',
+                        'import sys; sys.modules["fcntl"] = None; '
+                        'import gabbro.flow'],
+                       capture_output=True, text=True, env=penv)
+    check('the engine imports without fcntl', p.returncode == 0,
+          p.stderr.strip()[-200:])
+    p = subprocess.run([sys.executable, '-B', '-c',
+                        'import os, sys\nsys.modules["fcntl"] = None\n'
+                        'from gabbro.flow.proc import stream_digest\n'
+                        'r, w = os.pipe()\nos.write(w, b"abc")\nos.close(w)\n'
+                        'print(stream_digest(r, sys.argv[1])[0])\n',
+                        str(hw / 'nofcntl.bin')],
+                       capture_output=True, text=True, env=penv)
+    check('the copy loop runs without fcntl',
+          p.returncode == 0 and p.stdout.strip() == '3'
+          and (hw / 'nofcntl.bin').read_bytes() == b'abc',
+          p.stderr.strip()[-200:])
+
     check('a 16 MB output streams and verifies',
           done == 1 and attr(build, 'mean', hw / 'big.rsf') == '1'
           and prov['output_hash'] ==

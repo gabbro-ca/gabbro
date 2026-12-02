@@ -49,7 +49,6 @@ have given, and the executor starts the tool's module itself, in a
 process of its own as before. The task key is untouched: the tool's
 identity is still its binary and its package's source.
 '''
-import fcntl
 import io
 import json
 import os
@@ -167,7 +166,13 @@ def stream_digest(fd, path, bufsize=COPY_BUF):
     the reads come off a pipe, so each returns what the pipe holds:
     64 KB on macos, up to the buffer here on linux once the pipe is
     widened to it. the buffer is allocated once; a fresh allocation
-    per read cost a third of the throughput when measured.'''
+    per read cost a third of the throughput when measured. fcntl is
+    imported here and only here: where there is none (windows) the
+    pipe keeps its size and the engine still imports (issue #168).'''
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
     if hasattr(fcntl, 'F_SETPIPE_SZ'):
         try:
             fcntl.fcntl(fd, fcntl.F_SETPIPE_SZ, bufsize)
