@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows
 - `1d34cd83` (2026-12-02) srclocate, backproject: a negative seed= is refused in one line where a subset is drawn with it
 - `12e803c6` (2026-12-02) srclocate, backproject: a velocity, grid step or margin that is not finite is refused in one line naming it
 - `3d0a2113` (2026-12-02) pairasym, srclocate, backproject: a complex volume, recs= or table is refused in one line naming the file
