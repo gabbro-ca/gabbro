@@ -81,6 +81,7 @@ path = [
     "tests/bridge/data/sf2d_templates/*",
     "tests/bridge/data/sf2d_run/**",
     "tests/bridge/data/sf3d_survey_templates/*",
+    "tests/bridge/data/sf3d_survey/*/*",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"
