@@ -122,21 +122,22 @@ def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0
     Green's functions.
 
     Args:
-        g:                  the Green's functions, a path or a store: complex, stations on axis 1, targets on axis 2, frequencies evenly spaced on axis 3 [Hz]
-        srcs:               the target table membrane was given, a path or a store: n1 >= 3 (x, y [m], group)
-        seed       (int):   the group of annulus sources summed; also seeds the cross terms
-        pow1       (float): the local source's power at and below f1, relative to the annulus total
-        pow2       (float): its power at and above f2; pow1 when None
-        f1, f2     (float): the frequencies the power ramps between [Hz]; the first and the last when None
-        nstack     (int):   K, the spectral estimates the stack holds; 0 makes the sources exactly uncorrelated
-        seedph     (int):   added to the seed to seed the cross terms' generator
-        ntaper     (int):   frequencies tapered by a cosine at each end
-        maxlag     (float): the largest lag [s]; half the period of the frequency step when None
-        dt         (float): the lag step [s]; a quarter period of the highest frequency when None
-        chunk      (int):   masters summed to lags at once
+        g      (str or Store): the Green's functions: complex, stations on axis 1, targets on axis 2, frequencies evenly spaced on axis 3 [Hz]
+        srcs   (str or Store): the target table membrane was given: n1 >= 3 (x, y [m], group)
+        seed   (int):          the group of annulus sources summed; also seeds the cross terms
+        pow1   (float):        the local source's power at and below f1, relative to the annulus total
+        pow2   (float):        its power at and above f2; pow1 when None
+        f1     (float):        the frequency the power ramps from [Hz]; the first when None
+        f2     (float):        the frequency the power ramps to [Hz]; the last when None
+        nstack (int):          K, the spectral estimates the stack holds; 0 makes the sources exactly uncorrelated
+        seedph (int):          added to the seed to seed the cross terms' generator
+        ntaper (int):          frequencies tapered by a cosine at each end
+        maxlag (float):        the largest lag [s]; half the period of the frequency step when None
+        dt     (float):        the lag step [s]; a quarter period of the highest frequency when None
+        chunk  (int):          masters summed to lags at once
 
     Returns:
-        MemoryStore: float32, lag on axis 1 [s], receivers on axis 2, masters on axis 3, one block on axis 4, xcorr_blocks=ZZ
+        (MemoryStore): float32, lag on axis 1 [s], receivers on axis 2, masters on axis 3, one block on axis 4, xcorr_blocks=ZZ
 
     Raises:
         ToolError: the refusal the command line prints

@@ -95,18 +95,21 @@ def run(rec, *, ref=None, rec0=None, ref0=None, xz=None, yz=None, rz=None, xr=No
     share of the reference anomaly it holds.
 
     Args:
-        rec:                the recovered field, a path or a store: x and y on axes 1 and 2 [m], any third axis
-        ref:                the reference field, a true or an observed model (a path or a store)
-        rec0:               a recovered field whose anomaly is taken from rec's (a path or a store); none when None
-        ref0:               a reference field whose anomaly is taken from ref's (a path or a store); none when None
-        xz, yz     (list):  each zone's centre [m]
-        rz         (list):  each zone's radius [m]
-        xr, yr     (float): the reference ring's centre [m]
-        r1, r2     (float): the ring's inner and outer radii [m]
-        amin       (float): the least size of the reference anomaly a ratio is taken over
+        rec  (str or Store): the recovered field: x and y on axes 1 and 2 [m], any third axis
+        ref  (str or Store): the reference field, a true or an observed model
+        rec0 (str or Store): a recovered field whose anomaly is taken from rec's; none when None
+        ref0 (str or Store): a reference field whose anomaly is taken from ref's; none when None
+        xz   (list):         x of each zone's centre [m]
+        yz   (list):         y of each zone's centre [m]
+        rz   (list):         each zone's radius [m]
+        xr   (float):        x of the reference ring's centre [m]
+        yr   (float):        y of the reference ring's centre [m]
+        r1   (float):        the ring's inner radius [m]
+        r2   (float):        the ring's outer radius [m]
+        amin (float):        the least size of the reference anomaly a ratio is taken over
 
     Returns:
-        MemoryStore: float32, n1 = 5 (the recovered anomaly, the reference anomaly, the ratio, 1 where it was taken, the zone's cells), zones on axis 2, rec's axis 3 on axis 3
+        (MemoryStore): float32, n1 = 5 (the recovered anomaly, the reference anomaly, the ratio, 1 where it was taken, the zone's cells), zones on axis 2, rec's axis 3 on axis 3
 
     Raises:
         ToolError: the refusal the command line prints

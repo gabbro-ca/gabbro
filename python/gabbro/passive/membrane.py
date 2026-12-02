@@ -314,23 +314,24 @@ def run(c, *, recs=None, srcs=None, ppw=12.0, hmax=200.0, margin=500.0, xc=None,
     phase-velocity maps.
 
     Args:
-        c:                  the phase velocity [m/s], a path or a store: x and y on axes 1 and 2 [m], frequency on axis 3 [Hz]
-        recs:               the stations, a path or a store: n1 = 2 (x, y [m]), n2 = stations
-        srcs:               the targets, a path or a store: n1 >= 2 (x, y [m], as noisesrc writes them)
-        ppw        (float): grid steps per slowest wavelength, at least 4
-        hmax       (float): the coarsest grid step [m]
-        margin     (float): interior beyond the farthest station or target when half is None [m]
-        xc, yc     (float): the grid's centre [m]; the middle of the stations' and targets' box when None
-        half       (float): the interior's half width [m]; the farthest station or target plus margin when None
-        pmlwl      (float): the absorbing layer's thickness in background wavelengths
-        pmlmin     (int):   the absorbing layer's least thickness in grid steps
-        rpml       (float): the absorbing layer's nominal reflection, between 0 and 1
-        leaf       (int):   nodes in a leaf of the nested-dissection order
-        chunk      (int):   stations solved together
-        nproc      (int):   frequencies solved at once, each in its own forked process
+        c      (str or Store): the phase velocity [m/s]: x and y on axes 1 and 2 [m], frequency on axis 3 [Hz]
+        recs   (str or Store): the stations: n1 = 2 (x, y [m]), n2 = stations
+        srcs   (str or Store): the targets: n1 >= 2 (x, y [m], as noisesrc writes them)
+        ppw    (float):        grid steps per slowest wavelength, at least 4
+        hmax   (float):        the coarsest grid step [m]
+        margin (float):        interior beyond the farthest station or target when half is None [m]
+        xc     (float):        x of the grid's centre [m]; the middle of the stations' and targets' box when None
+        yc     (float):        y of the grid's centre [m]; the middle of the stations' and targets' box when None
+        half   (float):        the interior's half width [m]; the farthest station or target plus margin when None
+        pmlwl  (float):        the absorbing layer's thickness in background wavelengths
+        pmlmin (int):          the absorbing layer's least thickness in grid steps
+        rpml   (float):        the absorbing layer's nominal reflection, between 0 and 1
+        leaf   (int):          nodes in a leaf of the nested-dissection order
+        chunk  (int):          stations solved together
+        nproc  (int):          frequencies solved at once, each in its own forked process
 
     Returns:
-        MemoryStore: complex64, stations on axis 1, targets on axis 2, the input's frequencies on axis 3
+        (MemoryStore): complex64, stations on axis 1, targets on axis 2, the input's frequencies on axis 3
 
     Raises:
         ToolError: the refusal the command line prints
