@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1f31bb66` (2026-12-02) membrane, noisecorr, recovery: the run() docstrings the site renders give each argument its own line and type, and each return its type
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
 - `96695192` (2026-12-02) ADR 0046, python API: membrane, noisecorr and recovery are converted, eleven modules left
 - `82cc4528` (2026-12-02) recovery: a function first, run() returning the recovery table as a store held in memory, main(argv) its command line
