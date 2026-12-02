@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -80,6 +80,7 @@ path = [
     "tests/bridge/data/templates/*",
     "tests/bridge/data/sf2d_templates/*",
     "tests/bridge/data/sf2d_run/**",
+    "tests/bridge/data/sf3d_survey_templates/*",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"
