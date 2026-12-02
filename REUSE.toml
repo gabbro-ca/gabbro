@@ -114,6 +114,24 @@ path = "third_party/m8r_specfem2d/NOTICE"
 SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
 SPDX-License-Identifier = "Apache-2.0"
 
+## the SPECFEM3D bridge's survey mode is derived from sem3d_bridge,
+## whose author's Apache-2.0 notice travels beside our own; its NOTICE
+## is carried byte for byte (third_party/sem3d_bridge/MANIFEST.toml).
+[[annotations]]
+path = [
+    "python/gabbro/bridge/specfem3d_survey.py",
+    "tests/bridge/test_specfem3d_survey.py",
+    "tests/bridge/data/make_sf3d_survey.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "third_party/sem3d_bridge/NOTICE"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
+
 ## the translation of seislib's picker carries seislib's MIT notice
 ## beside our own (third_party/seislib/MANIFEST.toml, NOTICE).
 [[annotations]]
