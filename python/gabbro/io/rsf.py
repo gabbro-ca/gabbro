@@ -424,7 +424,9 @@ class RsfFile:
         Memory-mapped and read-only for the fixed-width formats, so
         slicing costs nothing and a file larger than memory is fine.
         ascii_float has no fixed element width, so it is parsed once
-        and held; that is not zero-copy and cannot be.
+        and held; that is not zero-copy and cannot be. a file of no
+        samples whose binary is an empty file of its own reads as an
+        empty read-only array of its shape and type.
         '''
         if self._array is None:
             self._array = self._load()
@@ -455,6 +457,13 @@ class RsfFile:
             raise RsfError(
                 f"{self.path}: binary '{where}' holds {have} bytes, header "
                 f'declares {want}')
+        ## no samples in a binary of its own: an empty file cannot be
+        ## mapped, so the array of its shape and type is made, read-only
+        ## like a map (issue #159). a packed one maps as before.
+        if want == 0 and self.binary_offset == 0:
+            empty = np.empty(self.shape, dtype=self.dtype)
+            empty.flags.writeable = False
+            return empty
 
         return np.memmap(self.binary_path, dtype=self.dtype, mode='r',
                          offset=self.binary_offset, shape=self.shape)

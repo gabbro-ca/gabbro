@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-02 10:12 MST
+Updated 2026-12-02 10:14 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -416,6 +416,11 @@ tool sees a header that describes no shape it could act on.
   declares, neither fewer nor more. An `ascii_float` body cannot be
   measured at open; the read that meets its end before the header's
   element count fails, so a copy never propagates a short body.
+- A shape with an axis of zero samples declares zero bytes, and both
+  readers read such a file as one of no samples, split with an empty
+  binary or packed; the python reader gives an empty array of the
+  shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
+  reader raised from its map of an empty binary.
 - The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.

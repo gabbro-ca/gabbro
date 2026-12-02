@@ -302,6 +302,46 @@ def array_protocol(work):
     f.close()
 
 
+def no_samples_read_empty(build, work):
+    '''a file whose axes hold no samples reads as an empty array of its
+    shape and type (the outside review of 2026-12-01, issue #159), as
+    the C tools read it: split with an empty binary, packed, and as a
+    tool writes one. the map raised "cannot mmap an empty file". a
+    binary holding bytes for no samples is still refused.'''
+    here = work / 'nosamples'
+    here.mkdir(exist_ok=True)
+    z = here / 'z.rsf'
+    z.write_bytes(b'n1=0 n2=3 esize=4 data_format="native_float" '
+                  b'in="z.bin"\n')
+    (here / 'z.bin').write_bytes(b'')
+    zc = here / 'zc.rsf'
+    zc.write_bytes(b'n1=4 n2=0 esize=8 data_format="native_complex" '
+                   b'in="stdin"\n\n' + rsf.SEPARATOR)
+    out = here / 'zw.rsf'
+    rc, _o, err = run(build, 'window', str(z), str(out), 'pack=y')
+    check('C reads a file of no samples and writes one', rc == 0, err.strip())
+    for path, shape, dtype in ((z, (3, 0), '=f4'), (zc, (0, 4), '=c8'),
+                               (out, (3, 0), '=f4')):
+        try:
+            a = rsf.open(path).array
+            got = (a.shape, a.dtype.str, a.size)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(f'python reads {path.name} as an empty {shape} array',
+              got == (shape, np.dtype(dtype).str, 0), str(got))
+        rc, out_, err = run(build, 'in', '--json', str(path))
+        check(f'C reads {path.name} as no samples',
+              rc == 0 and json.loads(out_)['elements'] == 0, err.strip())
+    (here / 'z.bin').write_bytes(bytes(4))
+    try:
+        rsf.open(z).array
+        check('[control] a binary of 4 bytes for no samples is refused',
+              False, 'read')
+    except rsf.RsfError as exc:
+        check('[control] a binary of 4 bytes for no samples is refused',
+              'holds 4 bytes' in str(exc), str(exc))
+
+
 def c_writes_python_reads(build, work):
     '''gbdd converts a file we hand it; python must see the same values.'''
     src = work / 'seed.rsf'
@@ -1021,6 +1061,7 @@ def main():
     create_onto_its_reader(work)
     packed_open_reads_the_header(work)
     array_protocol(work)
+    no_samples_read_empty(args.build, work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== quotes, backslashes and one line ==')
