@@ -5977,7 +5977,7 @@ def test_srcloc_recs_shape(build, work):
     write_input(r1t, xy.ravel().astype('=f4'), ax2(2 * n, 1))
     r1o  = work / 'sl_s15_recs_odd.rsf'
     write_input(r1o, xy.ravel()[:-1].astype('=f4'), [rsf.Axis(2 * n - 1, 1.0, 0.0, None, None)])
-    out  = {k: work / f'sl_s15_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
+    out  = {k: work / f'sl_s15_out_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
     runs = {'pairasym':    lambda r, o: run(build, 'pairasym', f'recs={r}', *pa, vp, out=o),
             'backproject': lambda r, o: run(build, 'backproject', f'recs={r}', *bp, vp, out=o),
             'srclocate':   lambda r, o: run(build, 'srclocate', f'recs={r}', *sl, tp, o)}
@@ -6066,6 +6066,82 @@ def test_srcloc_nonfinite_recs(build, work):
             p = run(build, tool, *args)
             check(f'{tool} S16 {tag} of station 2 is refused in one line naming the station',
                   sl_refused(p, tool, f'station 2 of recs={rb}', 'not a finite place'), p.stderr[-400:])
+
+
+def sl_write_as(path, arr, axes, fmt):
+    '''arr written in data_format fmt.'''
+    with rsf.create(path, axes=axes, data_format=fmt) as w:
+        w.array[:] = np.asarray(arr).astype(rsf.DTYPES[fmt]).reshape(w.array.shape)
+    return path
+
+
+def test_srcloc_real_data(build, work):
+    ## S17, real data only (#130): a complex volume, recs= or table is
+    ## refused in one line that names the file, from a file or from
+    ## stdin; an int or double file holding the values of the float one
+    ## gives the float one's output, to the bit, as before
+    xy, rp, vp, tp = sl_point_case(work, 's17', 17)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    vf   = rsf.RsfFile(vp)
+    vol  = np.array(vf.array)
+    vax  = list(vf.axes)
+    rax  = list(rsf.RsfFile(rp).axes)
+    tab  = read_output(tp)
+    tax  = list(rsf.RsfFile(tp).axes)
+    vc   = sl_write_as(work / 'sl_s17_vol_c.rsf', vol + 1j * vol[:, :, ::-1], vax, 'native_complex')
+    rc   = sl_write_as(work / 'sl_s17_recs_c.rsf', xy + 0j, rax, 'native_complex')
+    tc   = sl_write_as(work / 'sl_s17_tab_c.rsf', tab + 0j, tax, 'native_complex')
+    out  = {k: work / f'sl_s17_out_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
+    runs = {'pairasym':    lambda r, v, t, o: run(build, 'pairasym', f'recs={r}', *pa, v, out=o),
+            'backproject': lambda r, v, t, o: run(build, 'backproject', f'recs={r}', *bp, v, out=o),
+            'srclocate':   lambda r, v, t, o: run(build, 'srclocate', f'recs={r}', *sl, t, o)}
+    outs = {'pairasym': out['tab'], 'backproject': out['maps'], 'srclocate': out['cost']}
+    for tool, go in runs.items():
+        outs[tool].unlink(missing_ok=True)
+        if tool != 'srclocate':
+            p = go(rp, vc, tp, outs[tool])
+            check(f'{tool} S17 a complex volume is refused in one line naming the file',
+                  sl_refused(p, tool, f'{vc} holds complex data') and not outs[tool].exists(),
+                  p.stderr[-400:])
+            with open(vc, 'rb') as fh:
+                p = subprocess.run([str(Path(build) / 'gb'), tool, f'recs={rp}',
+                                    *(pa if tool == 'pairasym' else bp), f'out={outs[tool]}'],
+                                   stdin=fh, capture_output=True, text=True,
+                                   env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+            check(f'{tool} S17 a complex volume on stdin is refused in one line naming stdin',
+                  sl_refused(p, tool, 'stdin holds complex data'), p.stderr[-400:])
+        else:
+            p = go(rp, vp, tc, outs[tool])
+            check('srclocate S17 a complex table is refused in one line naming the file',
+                  sl_refused(p, tool, f'{tc} holds complex data') and not outs[tool].exists(),
+                  p.stderr[-400:])
+        p = go(rc, vp, tp, outs[tool])
+        check(f'{tool} S17 a complex recs= is refused in one line naming the file',
+              sl_refused(p, tool, f'recs={rc} holds complex data'), p.stderr[-400:])
+        p = go(rp, vp, tp, out['ref'])
+        check(f'{tool} S17 [control] the float files run', p.returncode == 0, p.stderr[-400:])
+        for fmt in ('native_double', 'native_int'):
+            tag  = fmt.split('_')[1]
+            rr   = sl_write_as(work / f'sl_s17_recs_{tag}.rsf', xy, rax, fmt)
+            what = 'volume and recs=' if tool != 'srclocate' else 'recs=' + (
+                ' and table' if fmt == 'native_double' else '')
+            if tool == 'srclocate':
+                ## the table's lags are fractions: a double table only
+                tt    = tp if fmt == 'native_int' else sl_write_as(
+                    work / f'sl_s17_tab_{tag}.rsf', tab, tax, fmt)
+                files = (rr, vp, tt)
+            else:
+                ## whole numbers, so that int holds the values exactly
+                vr  = np.rint(vol * 2.0 ** 20)
+                vp2 = sl_write_as(work / 'sl_s17_vol_f.rsf', vr, vax, 'native_float')
+                p   = go(rp, vp2, tp, out['ref'])
+                files = (rr, sl_write_as(work / f'sl_s17_vol_{tag}.rsf', vr, vax, fmt), tp)
+            p = go(*files, outs[tool])
+            check(f'{tool} S17 [control] a {tag} {what} give the float output, to the bit',
+                  p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
+                  p.stderr[-400:])
 
 
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
@@ -9666,6 +9742,7 @@ def main():
         test_srcloc_summary(build, work)
         test_srcloc_recs_shape(build, work)
         test_srcloc_nonfinite_recs(build, work)
+        test_srcloc_real_data(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

@@ -38,19 +38,19 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Float data only.
+files. Real data (float, double or int); complex is refused.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `table.rsf` | one | float | the pairasym table, n1 = 9, n2 = pairs; named, never stdin |
+| `table.rsf` | one | float, double or int | the pairasym table, n1 = 9, n2 = pairs; named, never stdin |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
+| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
 | `dx=` | float | none | the grid step in x, metres; must be given |
 | `dy=` | float | dx | the grid step in y, metres |
 | `margin=` | float | 0 | metres the grid reaches beyond the stations' extent on every side |

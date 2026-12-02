@@ -42,19 +42,20 @@ peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
 kept envelopes are held whole, pairs times lags in float32, and the
 stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Float data only.
+terminal; the outputs are named files. Real data (float, double or
+int); complex is refused.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float, double or int | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `block=` | string | `-` | the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |

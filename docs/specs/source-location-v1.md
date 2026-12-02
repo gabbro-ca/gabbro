@@ -1,6 +1,17 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:42 MST
+Updated 2026-12-02 14:47 MST
+
+**Changed 2026-12-02 14:47 MST, issue #130: complex data is refused.** The
+manuals said "Float data only." and the tools read whatever format
+they were given as numbers: a complex volume was measured on its real
+part, its imaginary part dropped with numpy's `ComplexWarning` as the
+only notice, at exit 0, and a complex `recs=` or table the same. The
+maintainer's ruling of 2026-12-02: a complex volume, `recs=` or table
+is refused in one line that names the file, int and double files keep
+being read as numbers, since they give right answers, and the manuals
+say "real data (float, double or int); complex is refused" (sect. 2).
+No real file moves. D16 has the cases and S17 is the test.
 
 **Changed 2026-12-02 14:42 MST, issue #127: a station that is not at a finite
 place.** A coordinate of `recs=` that was NaN or infinite reached the
@@ -163,11 +174,14 @@ question (sect. 5).
 receivers on axis 2, masters on axis 3, blocks on axis 4, every
 station a master ($n_3 = n_2$), `block=` by the name in
 `xcorr_blocks=` (default `ZZ`) or by index: `pickdisp`'s reading,
-unchanged. `recs=`: float, $n_1 = 2$ ($x$, $y$ in metres),
+unchanged. `recs=`: real, $n_1 = 2$ ($x$, $y$ in metres),
 $n_2$ = receivers; a table of two axes or more with another $n_1$ is
 refused, and one axis of an even count is read as $x$, $y$ pairs in
 order, trailing axes of one sample not counted (D14). Pairs are
 $(m, r)$ with $r > m$, in that order, as `pickdisp` writes them.
+Every input of the three tools, the volume, `recs=` and the table, is
+real data (float, double or int), read as numbers; a complex one is
+refused in one line that names the file, or stdin (D16).
 
 **`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
 given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
@@ -402,6 +416,14 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   as the rows of the sound table, to the bit; `srclocate` and
   `backproject` each refuse the table in one line that names station
   2.
+- **S17, real data** (#130): the stations, wavelets and table of S15.
+  A complex volume, from a file and on stdin, a complex `recs=` and,
+  for `srclocate`, a complex table are each refused in one line that
+  names the file, or stdin, and no output is written. Double and int
+  files holding the values of the float ones (the volume made whole
+  numbers for the int file) give the float ones' outputs, to the bit:
+  the volume and `recs=` of `pairasym` and `backproject`, and the
+  `recs=` and the double table of `srclocate`.
 
 ## 5. Out of scope, on purpose
 
@@ -694,3 +716,24 @@ no Madagascar API, no licence text; they were read in full.
   the outputs and stderr of S1 to S14, of the manuals' examples, of
   the closed review scripts and of the 53 runs of D14 are the same to
   the byte.
+- **D16, complex data** (#130, 2026-12-02 14:47 MST; ruled by the
+  maintainer 2026-12-02 14:16 MST). The tools took the array of each
+  file and cast it to float64 without a look at `data_format=`. On the
+  four stations of the issue's script, whose complex volume holds the
+  planted source in its real part and a ten times stronger field of
+  another source in its imaginary part: before, `pairasym` wrote the
+  table of the real part alone, bit for bit, at exit 0, with numpy's
+  `ComplexWarning` on stderr, and `backproject` stacked the real part
+  and named 1000 m/s the sharpest map. Now each says "c_complex.rsf
+  holds complex data; the tool reads real data (float, double or
+  int)", the same for a volume on stdin under the name stdin, for a
+  complex `recs=` under its `recs=` name, and for `srclocate`'s
+  table. The test is the format, before any value is read. The ruling
+  keeps int and double files: they are read as numbers, as before,
+  and the manuals' "Float data only." is now "Real data (float, double
+  or int); complex is refused.", their input's format "float, double
+  or int" and `recs=` "real". Every real file is read as before: the
+  outputs and stderr of S1 to S14, of the manuals' examples, of the
+  closed review scripts and of the 53 runs of D14, which hold double
+  and int volumes and `recs=` and a double table, are the same to the
+  byte.

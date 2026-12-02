@@ -130,6 +130,7 @@ def main(argv):
             fail('refx= and refy= go together')
 
         src = rsf.open(files[0])
+        cp.real_data(src, files[0], fail)
         if src.axes[0].n != 9:
             fail('the input must be a pairasym table, n1 = 9')
         tab = np.asarray(src.array, dtype='=f8').reshape(-1, 9)

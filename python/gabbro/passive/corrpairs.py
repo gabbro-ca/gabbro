@@ -29,14 +29,24 @@ from ..io import rsf
 
 
 def open_input(name, scratch, fail):
-    '''the named file, or stdin spooled to a file in scratch.'''
+    '''the named file, or stdin spooled to a file in scratch; real data only.'''
     if name not in (None, '-'):
-        return rsf.open(name)
+        f = rsf.open(name)
+        real_data(f, name, fail)
+        return f
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
     spool = Path(scratch) / 'stdin.rsf'
     spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    f = rsf.open(spool)
+    real_data(f, 'stdin', fail)
+    return f
+
+
+def real_data(f, name, fail):
+    '''refuse a complex file, whose imaginary part a cast to real would drop (D16).'''
+    if f.data_format == 'native_complex':
+        fail(f'{name} holds complex data; the tool reads real data (float, double or int)')
 
 
 def read_block(vol, opt, fail):
@@ -107,6 +117,7 @@ def as_pairs(f, key, name, fail):
 def read_recs(path, nrec, fail):
     '''station coordinates [nrec, 2] in metres from recs=, float64.'''
     recs = rsf.open(path)
+    real_data(recs, f'recs={path}', fail)
     xy   = np.asarray(as_pairs(recs, 'recs', path, fail), dtype='=f8')
     if nrec is not None and xy.shape[0] != nrec:
         fail(f'recs= holds {xy.shape[0]} stations for {nrec} receivers')
