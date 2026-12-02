@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 14:10 MST
+Updated 2026-12-02 14:18 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -889,6 +889,21 @@ the module (`vz` unflipped, the `dt` clock read on the staggered
 samples, the source time function scaled by 1.01, the package's
 aspect ratio) each fail the suite. The package's own self-test gives
 46 of 46 here with `DATAPATH` unset.
+
+**The real-run leg**, 2026-12-02 14:16 MST, Wendian job 4197975 on
+g002: SPECFEM3D Cartesian built at devel `7e77ed7` for the purpose
+(CPU, MPI, one process), its templates the `Par_file` and
+`Mesh_Par_file` of its `sep_bathymetry` example. The marine survey
+found the source, every hydrophone and the two water stations of each
+sea-floor node in the fluid and its two solid stations in the solid, `DT`
+under the solver's own suggested step, the gathers equal to the
+records and `vz` with its sign turned missing them; the land survey
+found the source and every geophone in the solid. 211 checks, 0
+failed; the earthquake mode's suite on the same installation, 234
+checks, 0 failed. The installation of the paper's runs (devel
+`7a1c764`, 2024) has no `ADD_PML_AS_EXTRA_MESH_LAYERS` in its mesher
+template, and the survey mode refuses it as a template of another
+version (sect. 3, Templates); the earthquake mode runs on it.
 
 ### 11.9 What differs from the package, on purpose
 
