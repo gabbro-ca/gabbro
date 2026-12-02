@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -15,7 +15,9 @@ the cluster's reporting verbs status, cancel and resources, and the
 recovery verbs lineage, orphans and repro, which need no flow file.
 
 The `gb` binary execs this module (ADR 0010), so `gb plan` and
-`python3 -m gabbro.flow.cli plan` are the same command. The flow is a
+`python3 -m gabbro.flow.cli plan` are the same command, but for the
+working directory, which `gb` leaves off the front of sys.path
+(load_flow puts the flow's own directory back, last). The flow is a
 user python file, flow.py by default, defining
 
     def build(f):    # f is a gabbro.flow.Flow
@@ -146,12 +148,27 @@ def _flow_failed(exc, path, traceback):
                      ) from None
 
 
+def _flow_dirs_last(root):
+    '''the flow file's directory, then the working directory, at the
+    END of sys.path when they are not on it already. the launcher
+    leaves the working directory off the path (PY_BOOT in
+    src/cli/gbutil.c), so that a gabbro/ or a numpy.py lying in a data
+    directory is never imported in place of the real one; a flow's own
+    helper modules still import from beside it, after the standard
+    library and everything installed. a helper named like an installed
+    module therefore gives way to it, where it used to hide it.'''
+    for d in (str(root), os.getcwd()):
+        if d not in sys.path:
+            sys.path.append(d)
+
+
 def load_flow(file, workdir, traceback=False):
     path = Path(file)
     if not path.exists():
         raise SystemExit(f'no flow file at {path}. a flow is a python '
                          f'file defining build(f); -f names one '
                          f'explicitly.')
+    _flow_dirs_last(path.resolve().parent)
     _watch_tree(path.resolve().parent)
     spec = importlib.util.spec_from_file_location('gb_flowfile', path)
     mod  = importlib.util.module_from_spec(spec)

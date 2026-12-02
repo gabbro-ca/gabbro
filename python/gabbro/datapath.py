@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -60,7 +60,23 @@ def mirror(header, root):
     except ValueError:
         sub = Path(*hdir.parts[1:])
     out = root / sub / (hdr.name + '@')
-    out.parent.mkdir(parents=True, exist_ok=True)
+    ## made one by one and each held to being a directory and not a
+    ## symbolic link, as the C writer does (mirror_dirs): the path
+    ## mirrors a resolved one, so no link belongs in it, and one
+    ## planted under a root someone else can write to would send the
+    ## binary wherever it points.
+    d = root
+    for part in sub.parts:
+        d = d / part
+        try:
+            os.mkdir(d)
+        except FileExistsError:
+            pass
+        if d.is_symlink():
+            raise ValueError(f"'{d}' under GB_DATAPATH is a symbolic link, "
+                             f"and a binary is never written through one")
+        if not d.is_dir():
+            raise ValueError(f"'{d}' under GB_DATAPATH is not a directory")
     return out, note
 
 

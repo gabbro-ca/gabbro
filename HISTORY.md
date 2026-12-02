@@ -115,6 +115,7 @@ Newest entries appear at the top of each section.
 - `ccbd5ebe` (2026-12-02) specfem3d: the survey mode writes, checks and imports marine and land surveys
 - `bf86fe57` (2026-12-02) bridge tests: stand-in templates for the survey suite hold the keys it sets
 - `41a82186` (2026-12-02) specfem3d spec: the survey mode is specified in sect. 11
+- `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
 - `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
@@ -127,6 +128,11 @@ Newest entries appear at the top of each section.
 - `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
 - `187c2cce` (2026-12-01) records: ADR 0067 and the places that speak of the counsel review agree with the plan
 - `a67415a3` (2026-12-01) specfem2d: a layer that pinches out is refused naming the layer and where
+- `b66b7307` (2026-12-01) libgb: a header is not appended (>>) to a file that already holds data, and rsf.create's map keeps its filename; ADR 0010's addendum accepted
+- `eba71ab4` (2026-12-01) libgb: a redirected stdout the run did not empty is cut back on a failure, never removed
+- `d518b139` (2026-12-01) libgb, rsf.create: a binary is never written through a symbolic link, at its own path or in the mirror's directories
+- `5deb5da7` (2026-12-01) put, libgb: a name that is not a header key is refused before anything is written
+- `4130c835` (2026-12-01) launcher: python no longer imports from the working directory, and a flow's helpers import from its own directory, last
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
 - `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
 - `73c2eacc` (2026-12-01) specs: the example read for the number forms is named, and the depmen tolerance is the one coded

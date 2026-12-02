@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -603,6 +603,19 @@ static void check_errors(void)
             CHECK_INT(gb_history_stamp(f, "# a" GB_SEP, &e), -1);
             gb_error_clear(&e);
             CHECK_INT(gb_put_string(f, "note", "one line", &e), 0);
+            /* nor is a key anything but a key: one holding a newline
+             * would write a second binding, n2= here, into the
+             * header (outside review 2026-12-01). */
+            CHECK_INT(gb_put_string(f, "x\nn2", "9", &e), -1);
+            CHECK_INT(e.code, GB_E_USAGE);
+            CHECK(strstr(gb_error_msg(&e), "not a header key") != NULL);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_int(f, "foo n2", 7, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_int64(f, "a\"b", 7, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_float(f, "1x", 7.0, &e), -1);
+            gb_error_clear(&e);
             gb_discard(f);
             gb_close(f, &e);
         }

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -133,6 +133,32 @@ int main(void)
     CHECK_INT(gb_hdr_value_ok("a" GB_SEP "b"), 0);
     CHECK_INT(gb_hdr_value_ok("a\x0cb"), 1);
     CHECK_INT(gb_hdr_value_ok(NULL), 0);
+
+    /* a key is what the reader binds as one key: a letter or an
+     * underscore, then letters, digits and underscores, under the
+     * reader's cap. a newline, a blank, a quote or an equals sign in
+     * one would write a line that binds something else. */
+    CHECK_INT(gb_hdr_key_ok("n1"), 1);
+    CHECK_INT(gb_hdr_key_ok("_private"), 1);
+    CHECK_INT(gb_hdr_key_ok("xcorr_blocks"), 1);
+    CHECK_INT(gb_hdr_key_ok("x\nn2"), 0);
+    CHECK_INT(gb_hdr_key_ok("foo n2"), 0);
+    CHECK_INT(gb_hdr_key_ok("a\"b"), 0);
+    CHECK_INT(gb_hdr_key_ok("a=b"), 0);
+    CHECK_INT(gb_hdr_key_ok("1x"), 0);
+    CHECK_INT(gb_hdr_key_ok("caf\xc3\xa9"), 0);
+    CHECK_INT(gb_hdr_key_ok(""), 0);
+    CHECK_INT(gb_hdr_key_ok(NULL), 0);
+    {
+        char long_key[GB_HDR_KEY_MAX + 1];
+
+        memset(long_key, 'k', sizeof long_key);
+        long_key[GB_HDR_KEY_MAX - 1] = '\0';
+        CHECK_INT(gb_hdr_key_ok(long_key), 1);
+        long_key[GB_HDR_KEY_MAX - 1] = 'k';
+        long_key[GB_HDR_KEY_MAX]     = '\0';
+        CHECK_INT(gb_hdr_key_ok(long_key), 0);
+    }
 
     /* a parameter value is plain: one line, no double quote, and no
      * backslash before another or at its end. */
