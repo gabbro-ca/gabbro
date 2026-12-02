@@ -97,7 +97,7 @@ def describe(binary):
     p = subprocess.run([str(binary), '--describe'], capture_output=True)
     if p.returncode != 0:
         raise ProcError(f'{binary} --describe failed: '
-                        f'{p.stderr.decode().strip()}')
+                        f'{p.stderr.decode(errors="replace").strip()}')
     try:
         d = json.loads(p.stdout)
     except ValueError as exc:
@@ -498,7 +498,7 @@ class ProcExecutor:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: {shown(argv)} '
                             f'exited {p.returncode}: '
-                            f'{p.stderr.decode().strip()}')
+                            f'{p.stderr.decode(errors="replace").strip()}')
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
@@ -615,9 +615,12 @@ class ProcExecutor:
             procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
         errs = []
+        ## a tool's stderr is whatever bytes it wrote: undecodable ones
+        ## are replaced, so the exit codes decide and a failure is
+        ## named and discarded as any other (issue #165).
         for ef in errfs:
             ef.seek(0)
-            errs.append(ef.read().decode().strip())
+            errs.append(ef.read().decode(errors='replace').strip())
             ef.close()
 
         if any(rcs):

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
-                         ProcExecutor, Task, ToolInfo, resolve)
+                         ProcExecutor, Task, ToolInfo, describe, resolve)
 
 fails  = []
 checks = 0
@@ -473,6 +473,53 @@ def main():
     check('a mid-stream failure leaves no output',
           not (hw / 'mid.rsf').exists() and
           not (hw / 'mid.rsf.prov.json').exists())
+
+    ## a stage whose stderr is not utf-8 (outside review 2026-12-01,
+    ## issue #165): the exit codes decide, not the decoding. a stage
+    ## that succeeded is recorded; one that failed leaves nothing and
+    ## is named; a plain task and --describe report the same way.
+    for rc in (0, 3):
+        ff = hw / f'ff{rc}.sh'
+        ff.write_text(f'#!/bin/sh\nprintf "\\377 odd\\n" >&2\ncat\n'
+                      f'exit {rc}\n')
+        ff.chmod(0o755)
+        uflow = Flow(workdir=hw / f'.gabbro-ff{rc}')
+        uflow.resolver = resolve
+        uflow.tool(ToolInfo(name=f'ff{rc}', tool_id=f'ff{rc}@1',
+                            binary=str(ff)))
+        uflow.run(str(hw / f'ff{rc}.rsf'),
+                  pipeline=[('spike', {'n1': 10}), (f'ff{rc}', {})])
+        try:
+            done, err = uflow.run(executor=ProcExecutor(uflow)), ''
+        except Exception as exc:                              # noqa: BLE001
+            done, err = 0, f'{type(exc).__name__}: {exc}'
+        if rc == 0:
+            check('a stage with non-utf-8 stderr that exits 0 is recorded',
+                  done == 1 and uflow.stale() == set()
+                  and attr(build, 'max', hw / 'ff0.rsf') == '1', err)
+        else:
+            check('a stage with non-utf-8 stderr that fails is named',
+                  err.startswith('ProcError') and
+                  'stage 2 (ff3) exited 3: � odd' in err, err)
+            check('a stage with non-utf-8 stderr that fails leaves nothing',
+                  not (hw / 'ff3.rsf').exists())
+    fx = hw / 'ffx.sh'
+    fx.write_text('#!/bin/sh\nprintf "\\377 odd\\n" >&2\nexit 3\n')
+    fx.chmod(0o755)
+    xflow = Flow(workdir=hw / '.gabbro-ffx')
+    xflow.tool(ToolInfo(name='ffx', tool_id='ffx@1', binary=str(fx)))
+    xflow.add(Task(name='ffx', tool='ffx', inputs=[],
+                   output=str(hw / 'ffx.rsf')))
+    for what, call in (('a plain task',
+                        lambda: xflow.run(executor=ProcExecutor(xflow))),
+                       ('--describe', lambda: describe(fx))):
+        try:
+            call()
+            err = 'no exception'
+        except Exception as exc:                              # noqa: BLE001
+            err = f'{type(exc).__name__}: {exc}'
+        check(f'{what} with non-utf-8 stderr that fails raises ProcError',
+              err.startswith('ProcError') and '� odd' in err, err)
 
     ## a multi-megabyte output through the loop, values intact.
     bflow = Flow(workdir=hw / '.gabbro-big')
