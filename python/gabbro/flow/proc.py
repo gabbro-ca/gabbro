@@ -96,13 +96,20 @@ class ProcError(RuntimeError):
 _VERSIONS_SAID = set()
 
 
-def _say_version(binary, version):
-    '''say once on stderr when a tool's version is not the package's:
-    the C tools and the python package are built and installed apart,
-    so they can drift. a flag, never a refusal, and nothing of it
-    enters a task key (the tool's version is in its tool_id already).'''
+def _say_version(binary, name, version):
+    '''say once on stderr when a tool of the core is not the package's
+    version: the C tools and the python package are built and
+    installed apart, so they can drift. a tool the package has no
+    wrapper for is a sibling's, versioned with its own repository
+    (ADR 0014), and is not compared. a flag, never a refusal, and
+    nothing of it enters a task key (the tool's version is in its
+    tool_id already).'''
     from .. import __version__
+    from .. import tools as wrappers
     if not version or version == __version__ or version in _VERSIONS_SAID:
+        return
+    wrapper = getattr(wrappers, name or '', None)
+    if getattr(wrapper, '__module__', None) != wrappers.__name__:
         return
     _VERSIONS_SAID.add(version)
     print(f'warning: the tools are version {version} ({binary}) and the '
@@ -112,7 +119,8 @@ def _say_version(binary, version):
 
 def describe(binary):
     '''a ToolInfo built from what the tool says about itself. a tool
-    whose version is not the package's is said once on stderr.'''
+    of the core whose version is not the package's is said once on
+    stderr.'''
     p = subprocess.run([str(binary), '--describe'], capture_output=True)
     if p.returncode != 0:
         raise ProcError(f'{binary} --describe failed: '
@@ -121,7 +129,7 @@ def describe(binary):
         d = json.loads(p.stdout)
     except ValueError as exc:
         raise ProcError(f'{binary} --describe is not json: {exc}') from None
-    _say_version(binary, d.get('version'))
+    _say_version(binary, d.get('name'), d.get('version'))
     ## bool defaults normalize to the y/n the wrappers put on a
     ## command line, so stating one is the same stage as omitting it
     ## whatever the tool.toml spelling ("true") was. the type is

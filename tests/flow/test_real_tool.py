@@ -260,7 +260,9 @@ def missing_tool_checks(work, build):
     new user can act on: the package runs the C tools and does not
     carry them, make install builds them, and they go on PATH. a tool
     whose --describe version is not the package's is said once on
-    stderr and run; the real tool says nothing [control].'''
+    stderr and run; the real tool says nothing [control], and nor does
+    a sibling's tool, which the package does not wrap and which keeps
+    its own version (ADR 0014).'''
     f = Flow(workdir=work / '.miss')
     try:
         f.run(str(work / 'x.rsf'), pipeline=[('spike', {'n1': 4})])
@@ -315,6 +317,20 @@ def missing_tool_checks(work, build):
           and p.stdout.split() == ['spike@9.9.9', 'spike@9.9.9', 'cp@9.9.9']
           and len(lines) == 1 and lines[0].startswith('warning:')
           and '9.9.9' in lines[0], p.stderr or p.stdout)
+    ## a sibling's tool: the core's describe output under a name the
+    ## package has no wrapper for, at a version of its own
+    sib = old / 'gbsibtool'
+    sib.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then '
+                   f'"{real}" --describe | /usr/bin/sed -e '
+                   f'\'s/"version":"[^"]*"/"version":"0.0.0"/\' -e '
+                   f'\'s/"name":"spike"/"name":"sibtool"/\'; '
+                   f'exit 0; fi\nexit 99\n')
+    sib.chmod(0o755)
+    p = subprocess.run([sys.executable, '-B', '-c', probe, str(sib)],
+                       capture_output=True, text=True, env=penv)
+    check('a sibling\'s tool of its own version is described in silence',
+          p.returncode == 0 and p.stdout.split() == ['sibtool@0.0.0']
+          and p.stderr == '', p.stderr or p.stdout)
 
 
 def build_flow(work, build, dd_params):
