@@ -55,6 +55,12 @@ fn is_reserved(k: &str) -> bool {
 }
 
 impl Header {
+    /// The keys that are not the axes, the format or `in=`, in order:
+    /// what a tool carries from input to output.
+    pub fn keys(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| (kv.key.as_str(), kv.val.as_str()))
+    }
+
     /// The highest axis with a count bound.
     pub fn ndim(&self) -> usize {
         (1..=MAX_DIM)
@@ -383,6 +389,10 @@ pub struct Input {
     pub header: Header,
     /// The header's path, or None for stdin.
     pub path: Option<PathBuf>,
+    /// Where the binary is on disk, as a file and a byte offset (the
+    /// header itself for a packed file), when it is a file at all; another
+    /// program can map it from there (numpy's memmap, say).
+    pub binary: Option<(PathBuf, usize)>,
     src: Source,
 }
 
@@ -467,6 +477,7 @@ impl Input {
         }
         let want = (header.size().unwrap() as usize) * header.esize();
 
+        let mut binary = None;
         let src = match rest {
             Some(rest) if seekable => {
                 // packed and seekable: map the whole file, binary after the separator
@@ -477,6 +488,7 @@ impl Input {
                     bail!("{name}: packed binary holds {have} bytes, header declares {want}");
                 }
                 drop(rest);
+                binary = stream_path.clone().map(|p| (p, off));
                 Source::Mapped { map, off, len: want, pos: 0 }
             }
             Some(rest) => Source::Stream {
@@ -514,10 +526,11 @@ impl Input {
                         bin_path.display()
                     );
                 }
+                binary = Some((bin_path, 0));
                 Source::Mapped { map: map_file(&bf)?, off: 0, len: want, pos: 0 }
             }
         };
-        Ok(Input { header, path: path.map(Path::to_path_buf), src })
+        Ok(Input { header, path: path.map(Path::to_path_buf), binary, src })
     }
 
     /// The whole binary as one slice, when it is memory-mapped.

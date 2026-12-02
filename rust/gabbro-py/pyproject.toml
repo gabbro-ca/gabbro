@@ -15,5 +15,8 @@ license         = "Apache-2.0"
 dynamic         = ["version"]
 
 [tool.maturin]
-module-name = "_gabbro_rs"
+## the extension is gabbro_rs._gabbro_rs, under the python package in
+## python/gabbro_rs (the Cube and the functions that keep axes)
+module-name   = "gabbro_rs._gabbro_rs"
+python-source = "python"
 features    = []

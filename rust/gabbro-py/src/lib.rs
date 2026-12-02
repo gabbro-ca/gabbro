@@ -15,10 +15,16 @@
 //! a list) is converted once with `np.require` first.
 
 use gabbro_core::kernels::bandpass::Bandpass;
-use gabbro_core::kernels::fft1::{good_size, half_len, Complex, Norm};
-use gabbro_core::kernels::window::{axis_window, window_bytes, AxisSel, Win};
+use std::path::Path;
+
+use gabbro_core::fmt::{fmt_double, parse_double, parse_int64};
+use gabbro_core::kernels::fft1::{
+    forward_axis, good_size, half_len, inverse_axis, inverse_len, Complex, Norm, Replaced, KEY_D, KEY_LABEL, KEY_N,
+    KEY_O, KEY_UNIT,
+};
+use gabbro_core::kernels::window::{axis_window, squeeze as squeeze_axes, window_axes, window_bytes, AxisSel, Win};
 use gabbro_core::kernels::{bandpass as bp, fft1 as ft, smooth as sm, transp as tr};
-use gabbro_core::{Axis, Real, MAX_DIM};
+use gabbro_core::{Axis, Format, Input, Layout, Output, Real, MAX_DIM};
 use numpy::{
     BorrowError, dtype, Element, PyArray, PyArrayDescr, PyArrayDescrMethods, PyArrayDyn, PyArrayMethods, PyReadonlyArrayDyn, PyReadwriteArrayDyn,
     PyUntypedArray, PyUntypedArrayMethods,
@@ -34,6 +40,42 @@ fn err(e: gabbro_core::Error) -> PyErr {
 /// RSF counts (axis 1 first) of a numpy shape.
 fn rsf_shape(shape: &[usize]) -> Vec<usize> {
     shape.iter().rev().copied().collect()
+}
+
+/// An axis as Python sees it: (n, d, o, label, unit).
+type AxisTuple = (i32, f64, f64, Option<String>, Option<String>);
+
+/// An axis from any object with `n`, `d`, `o`, `label` and `unit`
+/// attributes (`gabbro.io.rsf.Axis`, `gabbro_rs.Axis`, a namedtuple).
+fn axis_from(ob: &Bound<'_, PyAny>) -> PyResult<Axis> {
+    let s = |name: &str| -> PyResult<Option<String>> {
+        let v = ob.getattr(name)?;
+        if v.is_none() { Ok(None) } else { Ok(Some(v.str()?.to_string())) }
+    };
+    Ok(Axis {
+        n: ob.getattr("n")?.extract()?,
+        d: ob.getattr("d")?.extract()?,
+        o: ob.getattr("o")?.extract()?,
+        label: s("label")?,
+        unit: s("unit")?,
+    })
+}
+
+fn axis_to(a: &Axis) -> AxisTuple {
+    (a.n, a.d, a.o, a.label.clone(), a.unit.clone())
+}
+
+/// Axes given for an array: as many as it has dimensions, each as long as
+/// the matching one (RSF order, axis 1 first).
+fn axes_for(given: &[Bound<'_, PyAny>], rshape: &[usize]) -> PyResult<Vec<Axis>> {
+    let axes: Vec<Axis> = given.iter().map(axis_from).collect::<PyResult<_>>()?;
+    let counts: Vec<usize> = axes.iter().map(|a| a.n.max(0) as usize).collect();
+    if counts != rshape {
+        return Err(PyValueError::new_err(format!(
+            "the axes count {counts:?} (axis 1 first) but the array has {rshape:?}"
+        )));
+    }
+    Ok(axes)
 }
 
 /// A real array in the precision its kernel runs at.
@@ -152,24 +194,38 @@ fn in_place<'py, T: Real + Element>(
     }
 }
 
-/// window(a, *, f1=None, j1=None, n1=None, min1=None, max1=None, d1=1.0, o1=0.0, ...)
+/// window(a, *, axes=None, squeeze=True, f1=None, j1=None, n1=None, min1=None, max1=None, d1=1.0, o1=0.0, ...)
 ///
-/// Keep a regular subset of every axis, as `gb window` does. Coordinates
-/// for min/max come from d<i>/o<i> (defaults 1 and 0). Any dtype.
+/// Keep a regular subset of every axis, as `gb window` does, and return
+/// the result with its axes (RSF order). Coordinates for min/max come from
+/// `axes` when given, else from d<i>/o<i> (defaults 1 and 0). With
+/// squeeze, length-1 axes move behind the others, as the tool does. Any
+/// dtype.
 #[pyfunction]
-#[pyo3(signature = (a, **kwargs))]
-fn window<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, kwargs: Option<&Bound<'py, PyDict>>) -> PyResult<Bound<'py, PyAny>> {
+#[pyo3(signature = (a, *, axes=None, squeeze=true, **kwargs))]
+fn window<'py>(
+    py: Python<'py>,
+    a: &Bound<'py, PyAny>,
+    axes: Option<Vec<Bound<'py, PyAny>>>,
+    squeeze: bool,
+    kwargs: Option<&Bound<'py, PyDict>>,
+) -> PyResult<(Bound<'py, PyAny>, Vec<AxisTuple>)> {
     check_keys("window", kwargs, &["f", "j", "n", "min", "max", "d", "o"], &[])?;
     let (bytes, dtype, shape) = raw_bytes(py, a)?;
     let rshape = rsf_shape(&shape);
+    let given = axes.map(|g| axes_for(&g, &rshape)).transpose()?;
+    let mut iaxes = Vec::with_capacity(rshape.len());
     let mut wins: Vec<Win> = Vec::with_capacity(rshape.len());
     for (i, &n) in rshape.iter().enumerate() {
         let ax = i + 1;
-        let axis = Axis::new(
-            n as i32,
-            kw(kwargs, &format!("d{ax}"))?.unwrap_or(1.0),
-            kw(kwargs, &format!("o{ax}"))?.unwrap_or(0.0),
-        );
+        let (d, o) = (kw::<f64>(kwargs, &format!("d{ax}"))?, kw::<f64>(kwargs, &format!("o{ax}"))?);
+        let axis = match &given {
+            Some(_) if d.is_some() || o.is_some() => {
+                return Err(PyValueError::new_err(format!("d{ax}/o{ax} come from the axes when they're given")));
+            }
+            Some(g) => g[i].clone(),
+            None => Axis::new(n as i32, d.unwrap_or(1.0), o.unwrap_or(0.0)),
+        };
         let sel = AxisSel {
             f: kw(kwargs, &format!("f{ax}"))?,
             j: kw(kwargs, &format!("j{ax}"))?,
@@ -178,12 +234,154 @@ fn window<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, kwargs: Option<&Bound<'py
             max: kw(kwargs, &format!("max{ax}"))?,
         };
         wins.push(axis_window(ax, &axis, &sel).map_err(err)?);
+        iaxes.push(axis);
+    }
+    for ax in rshape.len() + 1..=MAX_DIM {
+        for k in ["f", "j", "n", "min", "max"] {
+            if kw::<f64>(kwargs, &format!("{k}{ax}"))?.is_some() {
+                return Err(PyValueError::new_err(format!("axis {ax} outside the input's {}", rshape.len())));
+            }
+        }
     }
     let esize = dtype.itemsize();
     let src = bytes.as_slice()?;
     let out = py.detach(|| window_bytes(src, esize, &rshape, &wins, None));
-    let oshape: Vec<usize> = wins.iter().rev().map(|w| w.n).collect();
-    from_bytes(py, out, &dtype, oshape)
+    let mut oax = window_axes(&iaxes, &wins);
+    if squeeze {
+        oax = squeeze_axes(oax);
+    }
+    let oshape: Vec<usize> = oax.iter().rev().map(|a| a.n as usize).collect();
+    Ok((from_bytes(py, out, &dtype, oshape)?, oax.iter().map(axis_to).collect()))
+}
+
+/// fft1_axis(axis, nfft) -> (axis, keys)
+///
+/// Axis 1 of `fft1`'s half spectrum of a trace axis padded to nfft, and
+/// the header keys it records so the inverse gives the axis back, as
+/// `gb fft1` writes them.
+#[pyfunction]
+fn fft1_axis(axis: &Bound<'_, PyAny>, nfft: usize) -> PyResult<(AxisTuple, Vec<(String, String)>)> {
+    let (out, rec) = forward_axis(&axis_from(axis)?, nfft).map_err(err)?;
+    let mut keys = vec![
+        (KEY_N.to_string(), nfft.to_string()),
+        (KEY_O.to_string(), fmt_double(rec.o.unwrap_or(0.0))),
+        (KEY_D.to_string(), fmt_double(rec.d.unwrap_or(1.0))),
+    ];
+    if let Some(l) = rec.label {
+        keys.push((KEY_LABEL.to_string(), l));
+    }
+    if let Some(u) = rec.unit {
+        keys.push((KEY_UNIT.to_string(), u));
+    }
+    Ok((axis_to(&out), keys))
+}
+
+/// fft_size(n) -> int
+///
+/// The smallest length at least n whose prime factors are 2, 3, 5, 7 and
+/// 11: what `fft1`'s opt rounds up to.
+#[pyfunction]
+fn fft_size(n: usize) -> usize {
+    good_size(n)
+}
+
+/// ifft1_axis(axis, nc, n1, keys) -> (nfft, axis)
+///
+/// The real length and axis 1 that `fft1`'s inverse restores from a
+/// spectrum axis of nc bins: n1 when given, else what the forward recorded
+/// in `keys`, else derived, as `gb fft1 --inv` does.
+#[pyfunction]
+#[pyo3(signature = (axis, nc, n1=None, keys=None))]
+fn ifft1_axis(
+    axis: &Bound<'_, PyAny>,
+    nc: usize,
+    n1: Option<i64>,
+    keys: Option<Vec<(String, String)>>,
+) -> PyResult<(usize, AxisTuple)> {
+    let keys = keys.unwrap_or_default();
+    let get = |k: &str| keys.iter().rev().find(|(key, _)| key == k).map(|(_, v)| v.as_str());
+    let rec = Replaced {
+        n: get(KEY_N).and_then(parse_int64),
+        o: get(KEY_O).and_then(parse_double),
+        d: get(KEY_D).and_then(parse_double),
+        label: get(KEY_LABEL).map(str::to_string),
+        unit: get(KEY_UNIT).map(str::to_string),
+    };
+    let nfft = inverse_len(nc, n1, &rec).map_err(err)?;
+    Ok((nfft, axis_to(&inverse_axis(&axis_from(axis)?, nfft, &rec))))
+}
+
+/// read_rsf(path) -> dict
+///
+/// An RSF header read by the core, as `gb` reads it: `axes` (RSF order),
+/// the free `keys`, the `history` lines, the `data_format`, and `binary`,
+/// the (file, offset) to map the samples from.
+#[pyfunction]
+fn read_rsf<'py>(py: Python<'py>, path: std::path::PathBuf) -> PyResult<Bound<'py, PyDict>> {
+    let inp = Input::open(Some(&path)).map_err(err)?;
+    let h = &inp.header;
+    let d = PyDict::new(py);
+    d.set_item("axes", h.axes().iter().map(axis_to).collect::<Vec<_>>())?;
+    d.set_item("keys", h.keys().map(|(k, v)| (k.to_string(), v.to_string())).collect::<Vec<_>>())?;
+    d.set_item("history", h.history.clone())?;
+    d.set_item("data_format", h.format.name())?;
+    d.set_item("binary", inp.binary.clone())?;
+    Ok(d)
+}
+
+/// The RSF format numpy's `dtype` is written as.
+fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
+    let native = dt.is_native_byteorder() != Some(false);
+    Ok(match (dt.kind(), dt.itemsize(), native) {
+        (b'f', 4, true) => Format::NativeFloat,
+        (b'f', 4, false) if dt.byteorder() == b'>' => Format::XdrFloat,
+        (b'f', 8, true) => Format::NativeDouble,
+        (b'c', 8, true) => Format::NativeComplex,
+        (b'i', 4, true) => Format::NativeInt,
+        (b'i', 2, true) => Format::NativeShort,
+        (b'u', 1, _) => Format::NativeUchar,
+        _ => return Err(PyTypeError::new_err(format!("RSF has no format for dtype {dt}"))),
+    })
+}
+
+/// write_rsf(path, a, axes, keys=(), history=(), pack=False, beside=False)
+///
+/// Write `a` as an RSF file with the core's writer, so it lands where a
+/// `gb` tool would put it (under GB_DATAPATH, packed, or beside) and its
+/// header reads the same. `axes` are in RSF order; `keys` are the free
+/// header keys and `history` the "# " lines, kept in order.
+#[pyfunction]
+#[pyo3(signature = (path, a, axes, keys=None, history=None, pack=false, beside=false))]
+#[allow(clippy::too_many_arguments)]
+fn write_rsf<'py>(
+    py: Python<'py>,
+    path: std::path::PathBuf,
+    a: &Bound<'py, PyAny>,
+    axes: Vec<Bound<'py, PyAny>>,
+    keys: Option<Vec<(String, String)>>,
+    history: Option<Vec<String>>,
+    pack: bool,
+    beside: bool,
+) -> PyResult<()> {
+    let (bytes, dtype, shape) = raw_bytes(py, a)?;
+    let axes = axes_for(&axes, &rsf_shape(&shape))?;
+    let layout = match (pack, beside) {
+        (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
+        (true, false) => Layout::Packed,
+        (false, true) => Layout::Beside,
+        (false, false) => Layout::Auto,
+    };
+    let mut out = Output::create(Some(Path::new(&path)), layout).map_err(err)?;
+    out.header.set_format(format_of(&dtype)?);
+    for (i, ax) in axes.iter().enumerate() {
+        out.header.set_axis(i + 1, ax).map_err(err)?;
+    }
+    for (k, v) in keys.unwrap_or_default() {
+        out.header.put_string(&k, &v).map_err(err)?;
+    }
+    out.header.history = history.unwrap_or_default();
+    out.write(bytes.as_slice()?).map_err(err)?;
+    out.finish().map_err(err)
 }
 
 /// smooth(a, *, rect1=1, ..., rect9=1, repeat=1, out=None)
@@ -403,5 +601,10 @@ fn _gabbro_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(fft1, m)?)?;
     m.add_function(wrap_pyfunction!(ifft1, m)?)?;
     m.add_function(wrap_pyfunction!(transp, m)?)?;
+    m.add_function(wrap_pyfunction!(fft1_axis, m)?)?;
+    m.add_function(wrap_pyfunction!(fft_size, m)?)?;
+    m.add_function(wrap_pyfunction!(ifft1_axis, m)?)?;
+    m.add_function(wrap_pyfunction!(read_rsf, m)?)?;
+    m.add_function(wrap_pyfunction!(write_rsf, m)?)?;
     Ok(())
 }

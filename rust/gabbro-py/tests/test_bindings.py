@@ -8,7 +8,7 @@
 import numpy as np
 import pytest
 
-import _gabbro_rs as g
+import gabbro_rs as g
 
 RNG = np.random.default_rng(0)
 A = RNG.standard_normal((6, 50, 64))

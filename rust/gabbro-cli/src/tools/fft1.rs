@@ -5,18 +5,15 @@
 // Provenance: port of tools/fft1/main.c.
 
 use clap::{Arg, ArgMatches, Command};
-use gabbro_core::fmt::snap;
-use gabbro_core::kernels::fft1::{good_size, half_len, Complex, Fft1Plan, Norm};
+use gabbro_core::kernels::fft1::{
+    forward_axis, good_size, half_len, inverse_axis, inverse_len, Complex, Fft1Plan, Norm, Replaced, KEY_D, KEY_LABEL,
+    KEY_N, KEY_O, KEY_UNIT,
+};
 use gabbro_core::rsf::decode;
-use gabbro_core::{bail, Axis, Format, Input, Output, Precision, Result, Sample};
+use gabbro_core::{bail, Format, Input, Output, Precision, Result, Sample};
 
 use crate::cli;
 
-const KEY_N: &str = "fft1_n";
-const KEY_O: &str = "fft1_o1";
-const KEY_D: &str = "fft1_d1";
-const KEY_LABEL: &str = "fft1_label1";
-const KEY_UNIT: &str = "fft1_unit1";
 
 pub fn command() -> Command {
     let cmd = Command::new("fft1")
@@ -104,7 +101,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         );
     }
 
-    let (nfft, nc) = if !inverse {
+    let nfft = if !inverse {
         let mut nfft = n1_arg.unwrap_or(nin);
         if nfft < nin {
             bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
@@ -115,26 +112,16 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         if opt {
             nfft = good_size(nfft as usize) as i64;
         }
-        (nfft, half_len(nfft as usize) as i64)
+        nfft
     } else {
         let nc = nin;
-        let nfft = match n1_arg {
-            Some(n) => n,
-            None => inp.header.get_int(KEY_N).unwrap_or(2 * (nc - 1)),
-        };
-        if nfft < 1 || nfft > i32::MAX as i64 || nfft / 2 + 1 != nc {
-            bail!(
-                "a real length of {nfft} does not match a half spectrum of {nc} bins ({} or {} would)",
-                2 * (nc - 1),
-                2 * nc - 1
-            );
-        }
+        let nfft = inverse_len(nc as usize, n1_arg, &recorded(&inp))? as i64;
         if opt {
             eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
         }
-        (nfft, nc)
+        nfft
     };
-    let (nfft, nc, nin) = (nfft as usize, nc as usize, nin as usize);
+    let (nfft, nin) = (nfft as usize, nin as usize);
 
     let ntr = match inp.header.size() {
         Some(s) => s as usize / nin,
@@ -147,47 +134,26 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let plan = Fft1Plan::new(nfft);
 
     let mut out = cli::create_output("fft1", m, &inputs, output.as_deref())?;
-    let mut oax: Axis = ax1.clone();
     if !inverse {
+        let (oax, rec) = forward_axis(&ax1, nfft)?;
         out.header.copy_meta(&inp.header, None)?;
         out.header.set_format(Format::NativeComplex);
-        oax.n = nc as i32;
-        oax.d = snap(1.0 / (nfft as f64 * ax1.d));
-        oax.o = 0.0;
-        oax.label = Some("Frequency".into());
-        oax.unit = match ax1.unit.as_deref() {
-            None | Some("") => None,
-            Some("s") => Some("Hz".into()),
-            Some(u) => Some(format!("1/{u}")),
-        };
         out.header.set_axis(1, &oax)?;
         out.header.put_int(KEY_N, nfft as i64);
         out.header.put_float(KEY_O, ax1.o);
         out.header.put_float(KEY_D, ax1.d);
-        if let Some(l) = &ax1.label {
+        if let Some(l) = &rec.label {
             out.header.put_string(KEY_LABEL, l)?;
         }
-        if let Some(u) = &ax1.unit {
+        if let Some(u) = &rec.unit {
             out.header.put_string(KEY_UNIT, u)?;
         }
     } else {
+        // the forward recorded the axis it replaced, so the round trip
+        // gives back the typed values; a spectrum from elsewhere is derived
+        let oax = inverse_axis(&ax1, nfft, &recorded(&inp));
         out.header.copy_meta(&inp.header, Some("fft1_"))?;
         out.header.set_format(Format::NativeFloat);
-        // the forward recorded the interval it replaced, so the round
-        // trip gives back the typed value; a spectrum from elsewhere is
-        // derived.
-        oax.n = nfft as i32;
-        oax.d = match inp.header.get_float(KEY_D) {
-            Some(d) if d > 0.0 => d,
-            _ => snap(1.0 / (nfft as f64 * ax1.d)),
-        };
-        oax.o = inp.header.get_float(KEY_O).unwrap_or(0.0);
-        oax.label = Some(inp.header.get(KEY_LABEL).unwrap_or("Time").to_string());
-        oax.unit = match inp.header.get(KEY_UNIT) {
-            Some(u) => Some(u.to_string()),
-            None if ax1.unit.as_deref() == Some("Hz") => Some("s".into()),
-            None => None,
-        };
         out.header.set_axis(1, &oax)?;
     }
 
@@ -202,6 +168,18 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         }
     }
     out.finish()
+}
+
+/// What a forward transform recorded in this header, if it made it.
+fn recorded(inp: &Input) -> Replaced {
+    let h = &inp.header;
+    Replaced {
+        n: h.get_int(KEY_N),
+        o: h.get_float(KEY_O),
+        d: h.get_float(KEY_D),
+        label: h.get(KEY_LABEL).map(str::to_string),
+        unit: h.get(KEY_UNIT).map(str::to_string),
+    }
 }
 
 /// Forward over `T` samples; the spectrum goes out as native_complex,

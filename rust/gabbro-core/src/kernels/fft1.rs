@@ -29,7 +29,92 @@ use rayon::prelude::*;
 pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::{bail, Real, Result};
+use crate::fmt::snap;
+use crate::{bail, Axis, Real, Result};
+
+/// Header keys a forward transform records about the axis it replaced,
+/// so the inverse gives axis 1 back as typed: the real length, and the
+/// origin, interval, label and unit of the time axis.
+pub const KEY_N: &str = "fft1_n";
+pub const KEY_O: &str = "fft1_o1";
+pub const KEY_D: &str = "fft1_d1";
+pub const KEY_LABEL: &str = "fft1_label1";
+pub const KEY_UNIT: &str = "fft1_unit1";
+
+/// What a forward transform records about the time axis (the `KEY_*`
+/// keys), each part optional on the way back in, since a spectrum may
+/// come from elsewhere.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Replaced {
+    pub n: Option<i64>,
+    pub o: Option<f64>,
+    pub d: Option<f64>,
+    pub label: Option<String>,
+    pub unit: Option<String>,
+}
+
+/// Axis 1 of the half spectrum of `ax1` padded to `nfft`, and what to
+/// record about `ax1`: frequency from 0 in steps of 1/(nfft d1), labeled
+/// Frequency, in Hz for seconds and 1/unit otherwise.
+pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
+    if ax1.d.is_nan() || ax1.d <= 0.0 {
+        bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
+    }
+    let out = Axis {
+        n: half_len(nfft) as i32,
+        d: snap(1.0 / (nfft as f64 * ax1.d)),
+        o: 0.0,
+        label: Some("Frequency".into()),
+        unit: match ax1.unit.as_deref() {
+            None | Some("") => None,
+            Some("s") => Some("Hz".into()),
+            Some(u) => Some(format!("1/{u}")),
+        },
+    };
+    let rec = Replaced {
+        n: Some(nfft as i64),
+        o: Some(ax1.o),
+        d: Some(ax1.d),
+        label: ax1.label.clone(),
+        unit: ax1.unit.clone(),
+    };
+    Ok((out, rec))
+}
+
+/// The real length an inverse of `nc` bins restores: `n1` when given,
+/// else the recorded one, else 2 (nc - 1).
+pub fn inverse_len(nc: usize, n1: Option<i64>, rec: &Replaced) -> Result<usize> {
+    let nc = nc as i64;
+    let nfft = n1.or(rec.n).unwrap_or(2 * (nc - 1));
+    if nfft < 1 || nfft > i32::MAX as i64 || nfft / 2 + 1 != nc {
+        bail!(
+            "a real length of {nfft} does not match a half spectrum of {nc} bins ({} or {} would)",
+            2 * (nc - 1),
+            2 * nc - 1
+        );
+    }
+    Ok(nfft as usize)
+}
+
+/// Axis 1 after the inverse of a spectrum axis `ax1` to `nfft` samples:
+/// the recorded time axis when there is one, so the round trip gives
+/// back the typed values, else one derived from the frequency axis.
+pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
+    Axis {
+        n: nfft as i32,
+        d: match rec.d {
+            Some(d) if d > 0.0 => d,
+            _ => snap(1.0 / (nfft as f64 * ax1.d)),
+        },
+        o: rec.o.unwrap_or(0.0),
+        label: Some(rec.label.clone().unwrap_or_else(|| "Time".into())),
+        unit: match &rec.unit {
+            Some(u) => Some(u.clone()),
+            None if ax1.unit.as_deref() == Some("Hz") => Some("s".into()),
+            None => None,
+        },
+    }
+}
 
 /// Which direction carries the 1/n, in numpy's names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

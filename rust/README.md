@@ -79,6 +79,17 @@ The in-process results are identical to the Rust CLI's.
 
 ## Python notes
 
+The package is `gabbro_rs`: a thin Python layer (`gabbro-py/python/gabbro_rs`) over the extension (`gabbro_rs._gabbro_rs`, also reachable as `gabbro_rs.kernels`). Each function takes a plain array or a cube. A plain array gives back a plain array. A `Cube` (data, axes in RSF order, free header keys and history), an RSF file object from `gabbro.io.rsf`, or a path gives back a `Cube` whose axes and keys are updated the way the `gb` tool updates its header, with a history line for the call:
+
+```python
+import gabbro_rs as gr
+spec = gr.fft1(gr.window(gr.bandpass("shots.rsf", flo=5, fhi=60), n1=256))
+spec.axes[0]          # Axis(n=129, d=0.9765625, o=0.0, label='Frequency', unit='Hz')
+spec.write("spec.rsf")
+```
+
+That gives the same axes, keys and samples as `gb bandpass --flo 5 --fhi 60 shots.rsf | gb window --n1 256 | gb fft1`, without the subprocesses or the intermediate files (`gabbro-py/tests/test_cube.py` checks each function against the tool). `bandpass` reads `d1` from the cube, `window`'s `min`/`max` work in the cube's coordinates, `fft1` records the time axis it replaced and `ifft1` gives it back. `gr.open` maps the samples where they lie (the core reports the file and offset) and `Cube.write` uses the core's writer, so files land where a `gb` tool would put them. The axis rules for `fft1` moved from the CLI into the core (`kernels::fft1::{forward_axis, inverse_axis, inverse_len}`), so both sides use one copy.
+
 - A native, C-contiguous, aligned float32 or float64 array is used in place, including a read-only `np.memmap` from `gabbro.io.rsf`. The GIL is released while a kernel runs.
 - Anything else is converted once with `np.require(a, dtype, ["C", "A"])`: a packed RSF memmap (its binary follows a header of any length, so it's often misaligned for float32), a big-endian `xdr_float` memmap, a strided or Fortran-ordered view, ints and lists. The checks use rust-numpy's own flags and dtypes (`is_c_contiguous`, `is_aligned`, `PyArrayDescr`). Its `as_slice` alone isn't enough, since it also accepts a Fortran-ordered array and the kernels would then read it in the wrong order.
 - `float64` input stays `float64` (as does a list), other floats and ints run in `float32`. `fft1` returns `complex128` for double input.
