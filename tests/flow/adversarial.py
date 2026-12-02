@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -1338,6 +1338,66 @@ def a33_getattr_dispatch(eng, root):
         _out))
 
 
+def a36_one_function_two_arrays(eng, root):
+    '''two tasks of one function, each a partial over a 2000-element
+    array of its own, and then an array changed in place inside one
+    Flow object (outside review 2026-12-01, issue #163). the memo of
+    an action's identity was keyed by repr(), which numpy shortens
+    past 1000 elements: the second task took the first's identity,
+    and an edit to the middle of an array was not seen. numpy is
+    optional here: without it the arrays are lists, and the scenario
+    says so.'''
+    root = _fresh_root(root)
+    try:
+        import numpy                                          # noqa: F401
+        pre, arr, note = 'import numpy as np\n', 'np.zeros(2000)', ''
+    except ImportError:
+        pre, arr = '', '[0.0] * 2000'
+        note     = 'numpy absent: the arrays are lists'
+    steps = ("from pathlib import Path\n"
+             "def save(arr, inputs, output, params):\n"
+             "    Path(output).write_text(str(float(sum(arr))))\n")
+    flow  = ("import functools\n"
+             "from pathlib import Path\n"
+             "from gabbro.flow import Task\n"
+             "%(pre)sfrom steps import save\n"
+             "A = %(arr)s\n"
+             "B = %(arr)s\n"
+             "B[1000] = %%s\n"
+             "def build(f):\n"
+             "    for name, arr in (('ta', A), ('tb', B)):\n"
+             "        f.add(Task(name=name, tool='py', inputs=[],\n"
+             "                   output=str(Path(%(work)r) / (name + '.txt')),\n"
+             "                   action=functools.partial(save, arr)))\n"
+             ) % dict(pre=pre, arr=arr, work=str(root / 'work'))
+    name = 'a36 one function, two arrays'
+
+    def out(task):
+        return (root / 'work' / f'{task}.txt').read_text()
+
+    _write(root, {'steps.py': steps, 'flow.py': flow % '1'})
+    eng.run(_load(root))
+    _write(root, {'flow.py': flow % '9'})
+    f = _load(root)
+    r = _cmp(f'{name}: the second array edited', eng.plan_set(f), {'tb'})
+    if not r.passed:
+        return r
+    eng.run(f)
+    if out('tb') != '9.0':
+        return Result(name, False, f'tb.txt holds {out("tb")!r}, not 9.0',
+                      critical=True)
+    f.by_name['ta'].action.args[0][1000] = 7
+    r = _cmp(f'{name}: an array changed in place in one Flow object',
+             eng.plan_set(f), {'ta'})
+    if not r.passed:
+        return r
+    eng.run(f)
+    if out('ta') != '7.0':
+        return Result(name, False, f'ta.txt holds {out("ta")!r}, not 7.0',
+                      critical=True)
+    return Result(name, True, note)
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -1388,4 +1448,5 @@ ALL = [
     a33_getattr_dispatch,
     a34_non_ascii_header_still_folds,
     a35_prose_in_binds_nothing,
+    a36_one_function_two_arrays,
 ]
