@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bf3a0fa8` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode's parity run here
 - `0d5c104a` (2026-12-02) records: the audit and ADR 0075 record the survey mode of sem3d_bridge
 - `9415823e` (2026-12-02) PROVENANCE: the survey mode records what of sem3d_bridge was read, run and ported
 - `6af4795c` (2026-12-02) third_party: sem3d_bridge carries its licence and notice, and NOTICE names it
