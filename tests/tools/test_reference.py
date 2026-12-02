@@ -6260,6 +6260,24 @@ def test_srcloc_table_checks(build, work):
     check('srclocate S20 [control] the sound table runs', p.returncode == 0, p.stderr[-400:])
 
 
+def test_srcloc_vels_key(build, work):
+    ## S21, backproject_vels= (#135): each velocity of vels= is in the key
+    ## as it was given, to the last digit; one that six significant
+    ## digits hold is written in them, as before
+    xy, rp, vp, tp = sl_point_case(work, 's21', 21)
+    out  = work / 'sl_s21_maps.rsf'
+    args = ['flo=1', 'fhi=4', 'vlo=300', 'dx=500', 'margin=1000']
+    third = repr(1e4 / 3)
+    for given, want in (('1234.5678,666.66667,1000', '1234.5678,666.66667,1000'),
+                        (f'1000,2000.0000000001,{third}', f'1000,2000.0000000001,{third}'),
+                        ('750,1e3,1250.5,0.5e4', '750,1000,1250.5,5000')):
+        p   = run(build, 'backproject', f'recs={rp}', *args, f'vels={given}', vp, out=out)
+        key = rsf.RsfFile(out).header.get('backproject_vels') if p.returncode == 0 else None
+        back = [float(s) for s in key.split(',')] if key else []
+        check(f'backproject S21 vels={given}: the key is {want} and reads back as given',
+              key == want and back == [float(s) for s in given.split(',')], f'{key} {p.stderr[-300:]}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9862,6 +9880,7 @@ def main():
         test_srcloc_finite_params(build, work)
         test_srcloc_seed(build, work)
         test_srcloc_table_checks(build, work)
+        test_srcloc_vels_key(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

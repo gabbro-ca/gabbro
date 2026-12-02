@@ -126,6 +126,13 @@ def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
     return val
 
 
+def vel_text(v):
+    '''a velocity as backproject_vels= holds it: six significant digits
+    where they read back as v, and every digit v needs otherwise (D20).'''
+    s = f'{v:g}'
+    return s if float(s) == v else repr(float(v))
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__)
@@ -258,7 +265,7 @@ def main(argv):
                     rsf.Axis(len(vels), 1.0, 0.0, 'Velocity index', None),
                     rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
                              'Sign', None)]
-            keys = {'backproject_vels': ','.join(f'{v:g}' for v in vels)}
+            keys = {'backproject_vels': ','.join(vel_text(v) for v in vels)}
             with rsf.create(out, axes, dtype='float32', keys=keys, history=line,
                             pack=pack) as g:
                 g.array[:] = maps.astype('=f4')

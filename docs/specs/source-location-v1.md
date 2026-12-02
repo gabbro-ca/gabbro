@@ -1,6 +1,15 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:57 MST
+Updated 2026-12-02 15:00 MST
+
+**Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
+velocities as given.** The key was written with python's `g` format,
+six significant digits, so `vels=1234.5678,666.66667,1000` gave maps
+whose key said "1234.57,666.667,1000". The maintainer's ruling of
+2026-12-02: a velocity is written as before wherever the six digits
+read back as it, and with every digit it needs otherwise, so that no
+key that held its velocities exactly moves (sect. 2). D20 has the
+cases and S21 is the test.
 
 **Changed 2026-12-02 14:57 MST, issue #133: `srclocate` checks its table on
 both sides.** The table was read with one check, that no master is
@@ -247,8 +256,10 @@ m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
 `nnoise=` as `pairasym`; `smin=` (3), `nsub=` (400000), `seed=` (2),
 `dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float,
 $n_1$ = $x$, $n_2$ = $y$, $n_3$ = velocity (an index axis, the
-values in the header key `backproject_vels=`), $n_4$ = sign (one
-or two, $+1$ first), the mean normalised envelope. `peakout=`:
+values in the header key `backproject_vels=`, each with six
+significant digits where they read back as the velocity given, and
+with every digit it needs otherwise, D20), $n_4$ = sign (one or two,
+$+1$ first), the mean normalised envelope. `peakout=`:
 float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
 map's median), one column per map.
 
@@ -495,6 +506,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   no cost map is written; a table of no rows is refused in one line
   that names it. A NaN peak lag in a pair below `amin=` is not read:
   the map is that of the same table with the lag a number, to the bit.
+- **S21, the key `backproject_vels=`** (#135): the stations and
+  wavelets of S15. `vels=1234.5678,666.66667,1000` writes that key to
+  the last digit, and `vels=1000,2000.0000000001,3333.3333333333335`
+  the same; `vels=750,1e3,1250.5,0.5e4` writes
+  "750,1000,1250.5,5000", as before. Each key reads back as the
+  velocities given.
 
 ## 5. Out of scope, on purpose
 
@@ -874,3 +891,19 @@ no Madagascar API, no licence text; they were read in full.
   sound table meets the checks as before: the outputs and stderr of S1
   to S14, of the manuals' examples, of the closed review scripts and of
   the 53 runs of D14 are the same to the byte.
+- **D20, the key `backproject_vels=`** (#135, 2026-12-02 15:00 MST;
+  ruled by the maintainer 2026-12-02 14:16 MST). The velocities of
+  `vels=` are axis 3 of the maps as an index, and the key is where
+  their values are; it was written `f'{v:g}'`. On the issue's script,
+  `vels=1234.5678,666.66667,1000`: before, the key was
+  "1234.57,666.667,1000" while the history line of the same header
+  held the velocities as given; now it is "1234.5678,666.66667,1000".
+  Each velocity is written `f'{v:g}'` where that reads back as $v$ and
+  `repr(float(v))`, the shortest text that reads back as $v$, where it
+  does not, so a key of velocities that six digits hold is what it
+  was: S6's "800,1000,1200" and "750,1000,1250.5,5000" from
+  `vels=750,1e3,1250.5,0.5e4` are unchanged, and so are the outputs
+  and stderr of S1 to S14, of the manuals' examples, of the closed
+  review scripts and of the 53 runs of D14, to the byte. The lines on
+  stderr are not changed: they keep `g` for velocities and
+  coordinates.
