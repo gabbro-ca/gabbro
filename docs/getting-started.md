@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-11-11 21:25 MST
+Updated 2026-12-01 13:46 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -131,7 +131,11 @@ headers with one name in two places never share, and the mapping
 runs backwards exactly, which is what `gb orphans` relies on. The
 header records the absolute binary path in `in=`. A header written
 inside `GB_DATAPATH` itself earns a loud caution on stderr: binaries
-live there, work does not. `docs/guide/data-model.md` (Where the
+live there, work does not. A binary is created by its own name and
+never through a symbolic link: one found at the binary's path, or in
+place of a directory of the mirror, is refused by name and nothing
+is written, so `GB_DATAPATH` should be a directory no other user can
+write to. `docs/guide/data-model.md` (Where the
 binary lives) walks the three layouts with real files and shows an
 orphan being found; ADR 0013 is the reasoning.
 
@@ -323,7 +327,12 @@ names it. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
-remains for tasks no tool covers.
+remains for tasks no tool covers. A flow imports its own helper
+modules from the directory of the flow file, which `gb` puts last on
+python's path: after the standard library and everything installed,
+so a file lying in a data directory (`numpy.py`, a `gabbro/` folder)
+is never run in place of the real one, and a helper should not take
+the name of an installed module.
 
 The verbs live on `gb` and need only a stock `python3`:
 
@@ -452,5 +461,10 @@ tool starts, and the tool, holding only the open stream, cannot remove
 it, so a refusal leaves an empty `spikes.rsf`. Naming the output
 instead (`gbspike n1=10 spikes.rsf` or `out=spikes.rsf`) leaves
 nothing; after a redirect, trust the exit status, not the file's
-presence. If a tool says "run dd
+presence. A tool that writes a header refuses to append it to a file
+that already holds data (`>> notes.txt`): a header cannot follow
+other bytes and be read, so the file is left as it was. A file an
+earlier command of the same redirect already wrote to is not the
+tool's either: a failure cuts it back to what it held before the tool
+wrote, and never removes it. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.
