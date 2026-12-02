@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ee15576` (2026-12-02) bridge tests: five stored surveys hold what the package wrote for them
 - `ccbd5ebe` (2026-12-02) specfem3d: the survey mode writes, checks and imports marine and land surveys
 - `bf86fe57` (2026-12-02) bridge tests: stand-in templates for the survey suite hold the keys it sets
 - `41a82186` (2026-12-02) specfem3d spec: the survey mode is specified in sect. 11
