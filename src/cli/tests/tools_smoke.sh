@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -353,6 +353,85 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# a binary is created by its own name and never through a symbolic
+# link (outside review 2026-12-01): the mirror's path can be told in
+# advance, so a link planted at <GB_DATAPATH>/<dir>/<name>@ under a
+# root someone else can write to had its target overwritten. the link
+# is refused by name, what it points at is untouched and no header is
+# left; the same for a link in place of one of the mirror's
+# directories.
+"$GB"spike n1=4 out="$WORK/lnk_probe.rsf"
+LNKDIR=$(dirname "$(binof "$WORK/lnk_probe.rsf")")
+printf 'precious\n' > "$WORK/lnk_victim.txt"
+ln -s "$WORK/lnk_victim.txt" "$LNKDIR/lnk_t.rsf@"
+check "a link planted at the binary's path is refused, by name" "1 1" \
+    "$("$GB"spike n1=4 out="$WORK/lnk_t.rsf" >/dev/null 2>"$WORK/lnk.err"; echo $?) $(grep -c 'is a symbolic link, and a binary is never written through one' "$WORK/lnk.err")"
+check "what the link points at is untouched, and no header is left" "precious absent" \
+    "$(cat "$WORK/lnk_victim.txt") $(test -e "$WORK/lnk_t.rsf" && echo present || echo absent)"
+mkdir -p "$WORK/lnk_sub" "$WORK/lnk_else"
+ln -s "$WORK/lnk_else" "$LNKDIR/lnk_sub"
+check "a link in place of a directory of the mirror is refused" "1 1 0" \
+    "$("$GB"spike n1=4 out="$WORK/lnk_sub/u.rsf" >/dev/null 2>"$WORK/lnk.err"; echo $?) $(grep -c 'under GB_DATAPATH is a symbolic link' "$WORK/lnk.err") $(ls "$WORK/lnk_else" | wc -l | tr -d ' ')"
+rm -f "$LNKDIR/lnk_t.rsf@" "$LNKDIR/lnk_sub"
+# `>>` onto a file that holds something: the file is the user's and
+# not the run's. a tool that writes a header refuses to append it
+# there, before it writes a byte, whether the run would have failed
+# or not (it was unlinked on a failure: `echo precious > keep.txt;
+# ... | put >> keep.txt` lost keep.txt; and on a success the header
+# followed the user's bytes, which no reader takes). `>>` onto a new
+# or an empty file is an ordinary output, a tool that writes text
+# appends as before, and a line an earlier command of the same
+# redirect wrote is kept when the run fails. `>` onto a name of the
+# run's own still leaves nothing, as checked above.
+printf 'precious\n' > "$WORK/app_keep.txt"
+check "a failed run appending to a file leaves it exactly as it was" "1 precious 9" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y >> "$WORK/app_keep.txt" 2>/dev/null; echo $?) $(cat "$WORK/app_keep.txt") $(wc -c < "$WORK/app_keep.txt" | tr -d ' ')"
+check "a run that would succeed is refused the append too, and says why" "1 precious 9 add: standard output is appended (>>)" \
+    "$("$GB"add pack=y < "$WORK/trunc_full.rsf" >> "$WORK/app_keep.txt" 2> "$WORK/app.err"; echo $?) $(cat "$WORK/app_keep.txt") $(wc -c < "$WORK/app_keep.txt" | tr -d ' ') $(head -n 1 "$WORK/app.err" | cut -c 1-37)"
+rm -f "$WORK/app_new.rsf"
+check ">> onto a new file is an ordinary output" "0 60000" \
+    "$("$GB"add pack=y < "$WORK/trunc_full.rsf" >> "$WORK/app_new.rsf" 2>/dev/null; echo $?) $("$GB"attr want=nonzero < "$WORK/app_new.rsf" 2>/dev/null | tr -dc '0-9')"
+: > "$WORK/app_empty.rsf"
+check "a failed run appending to an empty file leaves it empty" "1 0" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y >> "$WORK/app_empty.rsf" 2>/dev/null; echo $?) $(wc -c < "$WORK/app_empty.rsf" | tr -d ' ')"
+check "a tool that writes text still appends to a file that holds data" "precious 2" \
+    "$("$GB"attr want=max < "$WORK/a.rsf" >> "$WORK/app_keep.txt" 2>/dev/null; head -n 1 "$WORK/app_keep.txt") $(wc -l < "$WORK/app_keep.txt" | tr -d ' ')"
+check "a failed run keeps what an earlier command of the redirect wrote" "earlier 8" \
+    "$( (echo earlier; cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y) > "$WORK/app_sub.txt" 2>/dev/null; cat "$WORK/app_sub.txt") $(wc -c < "$WORK/app_sub.txt" | tr -d ' ')"
+# a name put writes is a header key: one holding a newline, a blank or
+# a quote would write a line that binds something else (a key of
+# "x<newline>n2" with the value 9 wrote n2=9 into the header). refused
+# before anything is written.
+KEYNL=$(printf 'x\nn2')
+refuses "put refuses a key holding a newline" "put: a parameter name is letters" "$WORK/a.rsf" put "--$KEYNL=9"
+refuses "put refuses a key holding a blank" "put: a parameter name is letters" "$WORK/a.rsf" put "--foo n2=7"
+refuses "put refuses a key holding a quote" "put: a parameter name is letters" "$WORK/a.rsf" put '--a"b=c'
+refuses "put refuses a key starting with a digit" "put: a parameter name is letters" "$WORK/a.rsf" put '--1x=c'
+check "put still writes a key that is one" 'note="kept"' \
+    "$("$GB"put --note=kept pack=y < "$WORK/a.rsf" | grep -a '^note=')"
+# the python side never imports from the working directory: a
+# directory named for the package or a numpy.py lying in a data
+# directory was imported and run by any flow verb or python-backed
+# tool used there (outside review 2026-12-01). the launcher leaves
+# that directory off sys.path.
+mkdir -p "$WORK/planted/$NAME"
+printf 'print("PLANTED package")\n' > "$WORK/planted/$NAME/__init__.py"
+printf 'print("PLANTED numpy")\n'  > "$WORK/planted/numpy.py"
+printf 'print("PLANTED json")\n'   > "$WORK/planted/json.py"
+if [ -n "$PY" ]; then
+check "a flow verb imports nothing lying in the working directory" "0 1" \
+    "$(cd "$WORK/planted" && "$GB" status > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'no flow file at flow.py' "$WORK/planted.out")"
+else
+    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&2
+    skips=$((skips + 1))
+fi
+if [ -n "$PYNP" ]; then
+check "a python-backed tool imports nothing lying in the working directory" "0 1" \
+    "$(cd "$WORK/planted" && "$GB"spike n1=4 n2=2 | "$GB"raytomo > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'raytomo: pairs= must be given' "$WORK/planted.out")"
+else
+    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&2
+    skips=$((skips + 1))
+fi
 # an output that is the file on standard input (the 2026-10-10 review,
 # L1): the named form was refused already; the redirect form truncated
 # the input under the reader and then removed what was left. both

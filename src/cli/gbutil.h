@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -59,7 +59,9 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
 void gbcli_set_argv0(const char *argv0);
 
 /* the python seam the flow verbs and the python-backed tools share:
- * exec `python3 -B -m <project>.<tail> argv...` with PYTHONPATH
+ * exec python3 on the module <project>.<tail> with argv, as `-B -m`
+ * would run it but with the working directory left off sys.path
+ * (PY_BOOT in gbutil.c says why), with PYTHONPATH
  * pointed at the package (a checkout or an installed prefix, probed
  * from the binary's real location), GB_BIN at the binary's own
  * directory, and GB_PREFIX and GB_TOOL_VERSION set. $GB_PYTHON picks

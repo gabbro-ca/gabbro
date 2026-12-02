@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -323,6 +323,26 @@ static void pkg_pythonpath(void)
     setenv("PYTHONPATH", merged, 1);
 }
 
+/* what the interpreter is handed in place of `-m <module>`: the same
+ * module run the same way (runpy is what -m calls), with the working
+ * directory taken off the front of sys.path first. under -m python
+ * puts that directory ahead of the standard library and of everything
+ * installed, so a directory named for the package or a numpy.py lying
+ * in a data directory was imported and run by any python-backed tool
+ * or flow verb used there.
+ * -c puts it there as the empty string, which one line removes on
+ * every python 3; -P and PYTHONSAFEPATH do the same from 3.11 only
+ * (an older interpreter dies on the option and ignores the variable),
+ * and the variable would also reach every program a flow starts. the
+ * flow cli puts the flow file's own directory back itself, last
+ * (load_flow), so a flow's helper modules still import. */
+static const char PY_BOOT[] =
+    "import sys\n"
+    "if sys.path and sys.path[0] == '':\n"
+    "    del sys.path[0]\n"
+    "import runpy\n"
+    "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n";
+
 int gbcli_exec_python(const char *tail, int argc, char **argv)
 {
     const char *py = getenv("GB_PYTHON");
@@ -333,17 +353,18 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
     if (py == NULL || py[0] == '\0') py = "python3";
     snprintf(module, sizeof module, "%s.%s", GB_NAME, tail);
 
-    pargs = malloc(((size_t)argc + 5) * sizeof *pargs);
+    pargs = malloc(((size_t)argc + 6) * sizeof *pargs);
     if (pargs == NULL) {
         fprintf(stderr, "%s: out of memory\n", GB_CLI_PREFIX);
         return 127;
     }
     pargs[0] = (char *)py;
     pargs[1] = (char *)"-B";
-    pargs[2] = (char *)"-m";
-    pargs[3] = module;
-    for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
-    pargs[4 + argc] = NULL;
+    pargs[2] = (char *)"-c";
+    pargs[3] = (char *)PY_BOOT;
+    pargs[4] = module;
+    for (i = 0; i < argc; i++) pargs[5 + i] = argv[i];
+    pargs[5 + argc] = NULL;
 
     /* the python side resolves tool names to binaries and stamps
      * histories; the launcher knows where its tools live, what they

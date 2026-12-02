@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-11-12 21:36 MST
+Updated 2026-12-01 11:40 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -31,9 +31,12 @@ Two rules for new users: `GB_DATAPATH` is a directory of their own
 on scratch, gabbro's alone; and work happens in home or a project
 directory, never in scratch, because gabbro moves the large binaries
 there itself and keeps their paths spelling out where the headers
-are. The "Where are my binaries" section of `docs/getting-started.md`
-says why, and names `gbin`, `gb orphans`, and `gb lineage` for when
-things go wrong.
+are. It should be a directory no other user can write to: a tool
+refuses a symbolic link it finds where a binary or one of its
+directories should be, and the directory's own permissions are what
+keep anyone else from putting things there. The "Where are my
+binaries" section of `docs/getting-started.md` says why, and names
+`gbin`, `gb orphans`, and `gb lineage` for when things go wrong.
 
 A first pipeline, checkable by hand:
 
