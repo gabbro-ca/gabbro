@@ -331,7 +331,7 @@ def run(c, *, recs=None, srcs=None, ppw=12.0, hmax=200.0, margin=500.0, xc=None,
         nproc  (int):          frequencies solved at once, each in its own forked process
 
     Returns:
-        (MemoryStore): complex64, stations on axis 1, targets on axis 2, the input's frequencies on axis 3
+        (MemoryStore): complex64, stations on axis 1, targets on axis 2, the input's frequencies on axis 3; a result over half of gabbro.io.store.mem_budget() is held in a temporary file, not in memory
 
     Raises:
         ToolError: the refusal the command line prints
@@ -384,7 +384,7 @@ def run(c, *, recs=None, srcs=None, ppw=12.0, hmax=200.0, margin=500.0, xc=None,
                 half=half, par=par, mods=mods)
     order = sorted(range(len(f)), key=lambda k: -f[k])
     t0    = time.time()
-    G     = np.zeros((len(f), len(txy), len(sxy)), np.complex64)
+    G     = store.result_array((len(f), len(txy), len(sxy)), np.complex64)
     if nproc == 1:
         it   = map(_solve_k, order)
         pool = None

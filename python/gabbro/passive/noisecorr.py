@@ -137,7 +137,7 @@ def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0
         chunk  (int):          masters summed to lags at once
 
     Returns:
-        (MemoryStore): float32, lag on axis 1 [s], receivers on axis 2, masters on axis 3, one block on axis 4, xcorr_blocks=ZZ
+        (MemoryStore): float32, lag on axis 1 [s], receivers on axis 2, masters on axis 3, one block on axis 4, xcorr_blocks=ZZ; a result over half of gabbro.io.store.mem_budget() is held in a temporary file, not in memory
 
     Raises:
         ToolError: the refusal the command line prints
@@ -203,7 +203,7 @@ def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0
             rsf.Axis(nsta, 1.0, 0.0, 'Receiver', None),
             rsf.Axis(nsta, 1.0, 0.0, 'Master', None),
             rsf.Axis(1, 1.0, 0.0, 'Block', None)]
-    vol  = np.zeros((1, nsta, nsta, nlag), '=f4')
+    vol  = store.result_array((1, nsta, nsta, nlag), '=f4')
     arr  = vol.reshape(nsta, nsta, nlag)
     for m0 in range(0, nsta, chunk):
         m1 = min(m0 + chunk, nsta)

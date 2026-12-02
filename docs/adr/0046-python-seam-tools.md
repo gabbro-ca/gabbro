@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-02 15:38 MST
+Updated 2026-12-02 16:05 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -156,3 +156,5 @@ writes formats other than rsf, the plot tools draw through
 keep `main(argv)` alone, and the gate lists them as `EXEMPT`. Rules
 2 to 4 hold for them as for every python-backed tool. Fourteen
 modules are left to convert.
+
+**Ruled 2026-12-02 16:05 MST by the maintainer:** a result over half the memory budget (`gabbro.io.store.mem_budget`, the C tools' budget without `mem=`) is held in a temporary file, not in memory (`gabbro.io.store.result_array`), so the command line's memory use is what it was; `membrane` and `noisecorr` allocate their results through it.

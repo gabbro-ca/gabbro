@@ -38,6 +38,7 @@ import argparse
 import contextlib
 import io
 import logging
+import mmap
 import os
 import re
 import subprocess
@@ -136,6 +137,27 @@ def refused(fn, *args, **kw):
     return None
 
 
+def file_backed(a):
+    '''whether an array's memory is a mapped file.'''
+    while a is not None:
+        if isinstance(a, mmap.mmap):
+            return True
+        a = getattr(a, 'base', None)
+    return False
+
+
+@contextlib.contextmanager
+def small_budget(store, nbytes=64):
+    '''store.mem_budget forced to nbytes within the block, so any
+    result but an empty one goes to a temporary file.'''
+    real = store.mem_budget
+    store.mem_budget = lambda: nbytes
+    try:
+        yield
+    finally:
+        store.mem_budget = real
+
+
 def held_copy(path, rsf, store, np):
     '''a file's samples and axes as a store held in memory.'''
     f = rsf.open(path)
@@ -222,6 +244,31 @@ def main():
           issubclass(ToolError, ValueError) and gabbro.ToolError is ToolError
           and ToolError('velbody', 'need rad >= 0').tool == 'velbody'
           and str(ToolError('velbody', 'need rad >= 0')) == 'need rad >= 0')
+
+    ## ---- the memory budget, and a result too large for memory ---------
+    slurm = ('SLURM_MEM_PER_NODE', 'SLURM_MEM_PER_CPU', 'SLURM_CPUS_ON_NODE')
+    saved = {k: os.environ.pop(k, None) for k in slurm}
+    try:
+        os.environ['SLURM_MEM_PER_NODE'] = '100'
+        node = store.mem_budget()
+        del os.environ['SLURM_MEM_PER_NODE']
+        os.environ.update(SLURM_MEM_PER_CPU='10', SLURM_CPUS_ON_NODE='4')
+        cpu = store.mem_budget()
+    finally:
+        for k, val in saved.items():
+            os.environ.pop(k, None)
+            if val is not None:
+                os.environ[k] = val
+    check('mem_budget takes the slurm job\'s memory as the C tools do: 0.7 of SLURM_MEM_PER_NODE, '
+          'else of SLURM_MEM_PER_CPU times SLURM_CPUS_ON_NODE, at least 64 MB',
+          node == int(100 * 1048576 * 0.7) and cpu == 64 << 20, f'{node} {cpu}')
+    small = store.result_array((4, 5), '=c8')
+    with small_budget(store):
+        big = store.result_array((4, 5), '=c8')
+    check('result_array: zeros in memory within half the budget, in a mapped temporary file beyond it',
+          not file_backed(small) and file_backed(big) and big.shape == small.shape == (4, 5)
+          and big.dtype == small.dtype == np.dtype('=c8') and not big.any() and not small.any(),
+          f'{type(small)} {type(big)}')
 
     ## ---- velbody -------------------------------------------------------
     calls = [
@@ -396,6 +443,16 @@ def main():
               len(res.history) == 1 and res.history[0].startswith('# membrane ')
               and 'recs:(memory)' in res.history[0] and res.history[0].endswith('< (memory)'),
               str(res.history))
+        check('membrane: a small result is held in memory', not file_backed(res.array))
+        with small_budget(store):
+            res, _, _ = hear('membrane', membrane.run, c, recs=recs, srcs=srcs)
+            rc, _ = quiet(membrane.main, tabs + [c, 'mbf.rsf', 'pack=y'])
+        check('membrane: over the budget the result is held in a temporary file',
+              file_backed(res.array), str(type(res.array)))
+        same_as_file('membrane held in a temporary file', res, 'mb0.rsf', rsf, np)
+        rewritten('membrane held in a temporary file', res, 'mb0.rsf', work, store)
+        check('membrane: the command line over the budget writes the file it writes in memory',
+              rc == 0 and Path('mbf.rsf').read_bytes() == Path('mb0.rsf').read_bytes(), str(rc))
         for what, kw, argv in [
                 ('no stations', dict(srcs=srcs), [f'srcs={srcs}']),
                 ('a grid that leaves a target out', dict(recs=recs, srcs=srcs, half=10),
@@ -447,6 +504,16 @@ def main():
           res.header == {'xcorr_blocks': 'ZZ'} and len(res.history) == 1
           and res.history[0].startswith('# noisecorr ') and 'srcs:(memory)' in res.history[0]
           and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    check('noisecorr: a small result is held in memory', not file_backed(res.array))
+    with small_budget(store):
+        res, _, _ = hear('noisecorr', noisecorr.run, g, srcs=srcs)
+        rc, _ = quiet(noisecorr.main, [f'srcs={srcs}', g, 'ncf.rsf', 'pack=y'])
+    check('noisecorr: over the budget the result is held in a temporary file',
+          file_backed(res.array), str(type(res.array)))
+    same_as_file('noisecorr held in a temporary file', res, 'nc0.rsf', rsf, np)
+    rewritten('noisecorr held in a temporary file', res, 'nc0.rsf', work, store)
+    check('noisecorr: the command line over the budget writes the file it writes in memory',
+          rc == 0 and Path('ncf.rsf').read_bytes() == Path('nc0.rsf').read_bytes(), str(rc))
     for what, args, kw, argv in [
             ('a real volume', [v], dict(srcs=srcs), [f'srcs={srcs}', v]),
             ('a seed the table does not hold', [g], dict(srcs=srcs, seed=4), [f'srcs={srcs}', 'seed=4', g])]:
