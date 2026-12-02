@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `94f0bd3e` (2026-12-02) eikonal, raytomo: a default grid of 1 or 2 cells on an axis is refused, asking for its d and o
 - `73662127` (2026-12-02) window: a window of axis 1 renames the row names key1..keym to the rows kept
 - `4a30ef57` (2026-12-02) correlate: the default maxlag is the longer length less one, every lag at which the two inputs overlap
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
