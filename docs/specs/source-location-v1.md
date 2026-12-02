@@ -1,6 +1,21 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 14:54 MST
+Updated 2026-12-02 14:57 MST
+
+**Changed 2026-12-02 14:57 MST, issue #133: `srclocate` checks its table on
+both sides.** The table was read with one check, that no master is
+negative: a receiver of $-1$ passed and python took it as the last
+station, an index that was NaN was cast to an integer the platform
+chose (0 on arm64), one NaN peak lag among the pairs fitted made every
+cost NaN and the grid's first node was named the best source at exit
+0, and a table of no rows ended in a python traceback. The
+maintainer's ruling of 2026-12-02 refuses the NaN peak lag and checks
+an index before the cast. Now a row whose master or receiver is not a
+station of `recs=` is refused, both sides alike, in one line that
+names the row; an index that is not finite is refused before the
+cast; a NaN peak lag of a pair fitted is refused; and a table of no
+rows is refused in one line (sect. 2). A sound table gives what it
+gave, to the bit. D19 has the cases and S20 is the test.
 
 **Changed 2026-12-02 14:54 MST, issue #132: a negative `seed=` is refused where
 a subset is drawn.** `seed=` was not checked. With every pair used it
@@ -221,7 +236,11 @@ given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
 grid nodes, the median absolute lag residual in s. `vout=`: the
 signed velocity of each node's minimum, the map's axes.
 `bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
-diffuse residual, reference residual, pairs used).
+diffuse residual, reference residual, pairs used). The table must
+hold a row; the master and the receiver of every row must be finite
+and name stations of `recs=`, and the peak lag of every pair fitted
+must be a number. A table that breaks one of these is refused in one
+line that names the row (D19).
 
 **`backproject`**: `flo=`, `fhi=`, `vlo=`, `vels=` (a comma list in
 m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
@@ -469,6 +488,13 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   refused by `srclocate` and by `backproject` in one line that names
   it; with every pair used, `seed=-1` gives the outputs and stderr of
   the default seed, to the bit; `seed=0` draws.
+- **S20, `srclocate`'s table** (#133): the stations and table of S15.
+  A receiver of $-1$, a master of $-1$, a receiver of 6, a master
+  that is NaN, a receiver that is infinite, and a NaN peak lag of a
+  one-sided pair are each refused in one line that names the row, and
+  no cost map is written; a table of no rows is refused in one line
+  that names it. A NaN peak lag in a pair below `amin=` is not read:
+  the map is that of the same table with the lag a number, to the bit.
 
 ## 5. Out of scope, on purpose
 
@@ -823,3 +849,28 @@ no Madagascar API, no licence text; they were read in full.
   the outputs and stderr of S1 to S14, of the manuals' examples, of
   the closed review scripts and of the 53 runs of D14, `seed=-1` with
   no draw and `seed=0` with one among them, are the same to the byte.
+- **D19, `srclocate`'s table** (#133, 2026-12-02 14:57 MST; ruled by
+  the maintainer 2026-12-02 14:16 MST). The table was checked for a
+  negative master and for an index past the last station, and for
+  nothing else. On the six stations and exact table of the issue's
+  script: before, a receiver of $-1$ in row 0 ran at exit 0 as the
+  sound table did, python reading it as the last station; a NaN peak
+  lag in row 3 made every cost NaN, and the tool named the grid's
+  first node, (-1000, -1000) m at 500 m/s, the best source with a
+  residual of infinity at exit 0; and a table of no rows ended in a
+  python traceback, "zero-size array to reduction operation minimum".
+  Now the receiver gets the line the master got, with the row and the
+  values, "the table names stations beyond the 6 of recs=: row 0 has
+  master 0 and receiver -1"; the NaN lag gets "the peak lag of row 3
+  of tab_nan.rsf, a one-sided pair, is not a number", since the cost
+  of sect. 3 item 6 is a median over the pairs fitted and has no value
+  at any node then; and the empty table gets "tab_empty.rsf holds no
+  pair". An index that is not finite is refused before it is cast to
+  an integer, whose value for a NaN depends on the platform (0 on
+  arm64), "row 4 of t.rsf names master nan and receiver 5, which are
+  not both station indices". The range is checked on the integers, as
+  before, so a finite index the tool took before it takes now, and a
+  NaN lag in a pair that is not fitted is not read, as before. A
+  sound table meets the checks as before: the outputs and stderr of S1
+  to S14, of the manuals' examples, of the closed review scripts and of
+  the 53 runs of D14 are the same to the byte.

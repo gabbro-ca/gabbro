@@ -6208,6 +6208,58 @@ def test_srcloc_seed(build, work):
         check(f'{tool} S19 [control] seed=0 draws three pairs', p.returncode == 0, p.stderr[-400:])
 
 
+def test_srcloc_table_checks(build, work):
+    ## S20, srclocate's table checked on both sides (#133): a receiver out
+    ## of range is refused as a master is, an index that is not finite is
+    ## refused before it is cast, a NaN peak lag of a pair fitted is
+    ## refused, and a table of no rows is refused in one line
+    xy, rp, vp, tp = sl_point_case(work, 's20', 20)
+    tab  = read_output(tp).reshape(-1, 9).astype('=f8')
+    tax  = list(rsf.RsfFile(tp).axes)
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    out  = work / 'sl_s20_cost.rsf'
+    ref  = work / 'sl_s20_ref.rsf'
+
+    def table(tag, row, col, val):
+        t = tab.copy()
+        t[row, col] = val
+        return sl_write_as(work / f'sl_s20_{tag}.rsf', t, tax, 'native_float')
+
+    for tag, row, col, val, said in (
+            ('receiver -1', 0, 1, -1.0, 'beyond the 6 of recs=: row 0 has master 0 and receiver -1'),
+            ('master -1',   0, 0, -1.0, 'beyond the 6 of recs=: row 0 has master -1 and receiver 1'),
+            ('receiver 6',  2, 1, 6.0,  'beyond the 6 of recs=: row 2 has master 0 and receiver 6'),
+            ('master nan',  4, 0, np.nan, 'row 4 of '),
+            ('receiver inf', 4, 1, np.inf, 'row 4 of '),
+            ('peak lag nan', 3, 4, np.nan, 'the peak lag of row 3 of ')):
+        out.unlink(missing_ok=True)
+        tb = table(tag.replace(' ', '_'), row, col, val)
+        p  = run(build, 'srclocate', f'recs={rp}', *sl, tb, out)
+        check(f'srclocate S20 a {tag} in row {row} is refused in one line that says where',
+              sl_refused(p, 'srclocate', said) and not out.exists(), p.stderr[-400:])
+    ## a NaN lag in a pair that is not fitted is not read: the table with
+    ## that pair below amin= gives the same map whatever its lag
+    low       = tab.copy()
+    low[3, 3] = 0.1
+    p0 = run(build, 'srclocate', f'recs={rp}', *sl,
+             sl_write_as(work / 'sl_s20_low.rsf', low, tax, 'native_float'), ref)
+    low[3, 4] = np.nan
+    p1 = run(build, 'srclocate', f'recs={rp}', *sl,
+             sl_write_as(work / 'sl_s20_low_nan.rsf', low, tax, 'native_float'), out)
+    check('srclocate S20 [control] a NaN lag in a pair that is not one-sided is not read: the same map, to the bit',
+          p0.returncode == 0 and p1.returncode == 0 and np.array_equal(read_output(out), read_output(ref)),
+          p0.stderr[-300:] + p1.stderr[-300:])
+    ## a table of no rows
+    empty = work / 'sl_s20_empty.rsf'
+    with open(empty, 'wb') as fh:
+        fh.write(b'n1=9\nn2=0\nesize=4\ndata_format="native_float"\nin="stdin"\n\x0c\x0c\x04')
+    p = run(build, 'srclocate', f'recs={rp}', *sl, empty, out)
+    check('srclocate S20 a table of no rows is refused in one line naming it',
+          sl_refused(p, 'srclocate', f'{empty} holds no pair'), p.stderr[-400:])
+    p = run(build, 'srclocate', f'recs={rp}', *sl, tp, out)
+    check('srclocate S20 [control] the sound table runs', p.returncode == 0, p.stderr[-400:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9809,6 +9861,7 @@ def main():
         test_srcloc_real_data(build, work)
         test_srcloc_finite_params(build, work)
         test_srcloc_seed(build, work)
+        test_srcloc_table_checks(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
