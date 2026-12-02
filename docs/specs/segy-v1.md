@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-11-05 21:26 MST
+Updated 2026-12-01 14:26 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -376,7 +376,20 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   the millisecond count is whole; an origin none of them carries is
   a refusal, never a rounding). Rows are written back
   to their bytes by name; a table row whose name is not in the
-  table above is a refusal.
+  table above is a refusal. The `ns` and `dt` rows of a table given
+  to the writer are derived as the reel's `hns` and `hdt` are, and
+  the data wins: a row that states nothing (zero) or the value
+  written is kept byte for byte, and a row that states another
+  value is set to the sample count of the data and to the interval
+  the reel is given (`hdt`, or `xhdt` under rev 2), or to zero when
+  that does not fit the row's two bytes. With no interval given,
+  the `dt` rows are the only statement of one and are kept. A file
+  read and written back unchanged keeps its bytes, since the reader
+  admits only `ns` rows of zero or of the file's count; a `dt` row
+  that disagreed with the reel's interval is the one thing set.
+  (Added 2026-12-01 14:26 MST, issue #160: the rows were written as given, so a
+  cube windowed or resampled and written with the table of the full
+  file gave a file the reader refuses for varying trace lengths.)
 - **The binary reel header** always converts, in two layers.
   Every nonzero named field is carried on the RSF cube as a
   `segy_<name>=` key (`segy_lino=41`, `segy_mfeet=1`), plus
@@ -488,6 +501,17 @@ absence or zero means rev 0). Rev 1 is the most commonly used
 revision in circulation and is the primary read and write target;
 rev 0 files are read as the layout above; rev 2 and 2.1 are read
 targets after rev 1. The writer defaults to rev 1.
+
+A writer on a little-endian machine that stored the rev 1 revision
+field as one 16-bit number left the two bytes in the wrong order:
+rev 1.0 as the bytes 0, 1 and rev 2.0 as the bytes 0, 2. The reader
+takes those two pairs as revision 1.0 and 2.0; no revision 0.1 or
+0.2 was published, so no true revision is read differently, and the
+bytes 0, 0 stay rev 0. The `segy_rmajor=` and `segy_rminor=` keys
+carry the bytes as read, so the file is written back with the same
+two bytes. (Added 2026-12-01 14:23 MST, issue #162: the pair was
+tested as a major above 2 with a minor of at most 2, which neither
+swapped pair meets, so both read as revision 0.1 and 0.2.)
 
 ## Open items
 

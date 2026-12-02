@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-11-11 21:27 MST
+Updated 2026-12-01 14:24 MST
 
 The tools build from a source checkout. The Python package alone
 also installs from PyPI, and a conda-forge package follows the first
@@ -24,7 +24,16 @@ gb list | head                    # the tools, one per line
 ```
 
 There is one binary, `gb`; `gbwindow` and the rest are links to it.
-CMake works too (`cmake -B build && cmake --build build`).
+CMake works too, with the line the tests are built with:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+```
+
+With no build type given, a Makefile or Ninja build takes
+`RelWithDebInfo` and says so; that is the optimisation `make` builds
+with (`-O2 -g`).
 
 ## The Python package
 
