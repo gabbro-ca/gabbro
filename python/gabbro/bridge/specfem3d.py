@@ -53,6 +53,11 @@ inside the block and outside the absorbing layer, the resolution in
 GLL points per minimum shear wavelength and the Courant number of
 each layer are within their limits. A check past its warning limit
 warns; past its refusal limit the deck is refused, naming the layer.
+
+The survey mode (the spec's sect. 11: one source, its wavelet and
+receivers over a marine or a land model, depth positive down) is in
+specfem3d_survey.py, derived from another author's package; its names
+(SURVEY below) are reached from this module.
 '''
 import csv
 import json
@@ -81,11 +86,21 @@ NGLL     = 5                                  # GLL points per element edge
 GLL_GAP  = (1.0 - math.sqrt(3.0 / 7.0)) / 2.0 # smallest GLL spacing per element size
 DYNE_CM  = 1.0e7                              # [dyne cm] per [N m]
 SOLVED   = 'End of the simulation'            # the solver's closing line
+SURVEY   = ('SurveySettings', 'SurveyModel', 'read_survey_model', 'check_survey',
+            'write_survey', 'import_survey', 'survey_records')
 
 
 class Specfem3dError(ValueError):
     '''a deck, an installation or a run this module refuses, with
     every reason at once.'''
+
+
+def __getattr__(name):
+    '''the survey mode's names, from specfem3d_survey.py.'''
+    if name in SURVEY:
+        from . import specfem3d_survey
+        return getattr(specfem3d_survey, name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
 ## ---------------------------------------------------------------- setup
@@ -782,6 +797,10 @@ def write_force(path, settings, x, y, depth_km, comp):
 def _settings_of(d):
     '''the settings, mesh and frame a deck.json records.'''
     man = json.loads(Path(d, 'deck.json').read_text())
+    if man.get('mode') == 'survey':
+        raise Specfem3dError(f'{d} holds a survey (the spec\'s sect. 11), whose source is '
+                             f'written with it; write_source writes the earthquake mode\'s '
+                             f'runs')
     return Settings(**man['settings']), Mesh(**man['mesh']), Frame(**man['frame']), man
 
 
