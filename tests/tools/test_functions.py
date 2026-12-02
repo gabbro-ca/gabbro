@@ -26,9 +26,11 @@ way in. This holds each converted tool to that:
 - a refusal is gabbro.ToolError carrying the sentence the command
   line prints after the tool's name, and nothing is printed;
 - what the command line prints on stderr beside its result, run()
-  reports on the logger gabbro.tool.<name> and nowhere else.
+  reports on the logger gabbro.tool.<name> and nowhere else; the lines
+  of a tool that times itself are compared with the seconds taken out.
 
-needs numpy; skips out loud without.
+needs numpy; skips out loud without, and skips membrane out loud
+without scipy.
 
     python3 -B tests/tools/test_functions.py [--build build-make]
 '''
@@ -37,6 +39,7 @@ import contextlib
 import io
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,6 +53,9 @@ sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 checks = 0
 fails  = 0
+
+## a wall-clock time a tool reports, as "0 s" or "1.2 s"
+SECS = re.compile(r'\b\d+(\.\d+)? s\b')
 
 
 def check(name, ok, detail=''):
@@ -94,6 +100,48 @@ def quiet(fn, *args, **kw):
     return res, out.getvalue() + err.getvalue()
 
 
+def hear(prog, fn, *args, level=logging.INFO, **kw):
+    '''a call of a tool's function: (result, what was printed, the
+    lines its logger said at level and above).'''
+    log   = logging.getLogger(f'gabbro.tool.{prog}')
+    heard = Heard()
+    heard.setLevel(level)
+    was   = log.level
+    log.addHandler(heard)
+    log.setLevel(level)
+    try:
+        res, printed = quiet(fn, *args, **kw)
+    finally:
+        log.removeHandler(heard)
+        log.setLevel(was)
+    return res, printed, heard.lines
+
+
+def untimed(lines):
+    '''lines with the seconds taken out: two runs of a tool that times
+    itself differ only there.'''
+    return [SECS.sub('<t> s', x) for x in lines]
+
+
+def refused(fn, *args, **kw):
+    '''(tool, sentence, what was printed) of a call that refuses with
+    ToolError; None for a call that does not.'''
+    from gabbro import ToolError
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            fn(*args, **kw)
+    except ToolError as e:
+        return e.tool, str(e), out.getvalue() + err.getvalue()
+    return None
+
+
+def held_copy(path, rsf, store, np):
+    '''a file's samples and axes as a store held in memory.'''
+    f = rsf.open(path)
+    return store.MemoryStore(np.asarray(f.array).copy(), f.axes)
+
+
 def same_as_file(name, res, path, rsf, np):
     '''the store run() returned against the file the command line wrote.'''
     f = rsf.open(path)
@@ -129,7 +177,7 @@ def main():
     import gabbro
     from gabbro import ToolError
     from gabbro.io import rsf, store
-    from gabbro.passive import elevslice, noisesrc, velbody
+    from gabbro.passive import elevslice, membrane, noisesrc, velbody
 
     work = Path(tempfile.mkdtemp(prefix='gb-functions-'))
     os.chdir(work)
@@ -298,6 +346,66 @@ def main():
             got = (e.tool, str(e))
         check(f'noisesrc refuses {what} as ToolError, in the command line\'s words',
               got == ('noisesrc', words), str(got))
+
+    ## ---- membrane: a sparse solve per frequency, scipy needed ---------
+    srcs = 'srcs.rsf'
+    p    = shell(build, 'noisesrc', 'x0=0', 'y0=0', 'r1=1000', 'r2=2000', 'nsrc=6', 'seeds=1,2',
+                 'xloc=100', 'yloc=-50', f'out={srcs}')
+    check('noisesrc makes the targets of membrane and noisecorr', p.returncode == 0, p.stderr)
+    recs = make(build, 'recs.rsf', 'math', 'n1=2', 'n2=2', 'result=-300+500*x1+700*x2-1000*x1*x2')
+    try:
+        import scipy                                           # noqa: F401
+        have_scipy = True
+    except ImportError:
+        have_scipy = False
+        print('test_functions: membrane skipped, scipy is not importable (the tool refuses '
+              'without it)', file=sys.stderr)
+    if have_scipy:
+        c = make(build, 'c.rsf', 'math', 'n1=4', 'n2=3', 'n3=2', 'd1=1000', 'd2=1000', 'd3=0.25',
+                 'o1=-1500', 'o2=-1000', 'o3=0.5', 'result=1000+100*x3+0.05*x1')
+        tabs  = [f'recs={recs}', f'srcs={srcs}']
+        calls = [
+            ('by the page\'s defaults', dict(recs=recs, srcs=srcs), tabs),
+            ('on a grid of its own', dict(recs=recs, srcs=srcs, ppw=6, hmax=150, xc=0, yc=0, half=2500,
+                                          pmlwl=1.5, pmlmin=8, rpml=1e-4, leaf=16, chunk=1),
+             tabs + ['ppw=6', 'hmax=150', 'xc=0', 'yc=0', 'half=2500', 'pmlwl=1.5', 'pmlmin=8',
+                     'rpml=1e-4', 'leaf=16', 'chunk=1']),
+            ('in two processes', dict(recs=recs, srcs=srcs, nproc=2), tabs + ['nproc=2']),
+        ]
+        for i, (what, kw, argv) in enumerate(calls):
+            out = f'mb{i}.rsf'
+            p   = shell(build, 'membrane', *argv, c, out)
+            check(f'membrane {what}: the command line runs', p.returncode == 0, p.stderr)
+            res, printed, heard = hear('membrane', membrane.run, c, **kw)
+            same_as_file(f'membrane {what}', res, out, rsf, np)
+            rewritten(f'membrane {what}', res, out, work, store)
+            check(f'membrane {what}: run() prints nothing and reports the command line\'s stderr line',
+                  printed == '' and len(heard) == 1
+                  and untimed([f'membrane: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+                  f'{printed!r} {heard} vs {p.stderr!r}')
+        p = shell(build, 'membrane', *tabs, 'verbose=y', c, 'mbv.rsf')
+        _, _, heard = hear('membrane', membrane.run, c, recs=recs, srcs=srcs, level=logging.DEBUG)
+        check('membrane: run() reports each frequency at DEBUG, the lines verbose=y prints',
+              len(heard) == 3
+              and untimed([f'membrane: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{heard} vs {p.stderr!r}')
+        res, _, _ = hear('membrane', membrane.run, held_copy(c, rsf, store, np),
+                         recs=held_copy(recs, rsf, store, np), srcs=held_copy(srcs, rsf, store, np))
+        same_as_file('membrane from stores held in memory', res, 'mb0.rsf', rsf, np)
+        check('membrane: the result says where it came from',
+              len(res.history) == 1 and res.history[0].startswith('# membrane ')
+              and 'recs:(memory)' in res.history[0] and res.history[0].endswith('< (memory)'),
+              str(res.history))
+        for what, kw, argv in [
+                ('no stations', dict(srcs=srcs), [f'srcs={srcs}']),
+                ('a grid that leaves a target out', dict(recs=recs, srcs=srcs, half=10),
+                 tabs + ['half=10'])]:
+            got = refused(membrane.run, c, **kw)
+            p   = shell(build, 'membrane', *argv, c, 'mbbad.rsf')
+            check(f'membrane refuses {what} as ToolError in the command line\'s words, printing nothing',
+                  got is not None and got[0] == 'membrane' and got[2] == '' and p.returncode == 1
+                  and p.stderr == f'membrane: {got[1]}\n' and not Path('mbbad.rsf').exists(),
+                  f'{got} {p.returncode} {p.stderr!r}')
 
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0

@@ -84,7 +84,7 @@ STARTED_WITH = frozenset((
 ## gains run(); the gate fails until you do.
 NOT_YET = {
     'passive.backproject', 'passive.datavec', 'passive.ddreloc',
-    'passive.hypoloc', 'passive.jointvs', 'passive.membrane',
+    'passive.hypoloc', 'passive.jointvs',
     'passive.noisecorr', 'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo', 'passive.recovery',
     'passive.refrhead', 'passive.srclocate',
