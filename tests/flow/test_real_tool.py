@@ -210,6 +210,49 @@ def seam_start_checks(work, build):
           and 'the shim was run' not in err, err)
 
 
+def header_class_checks(work, build):
+    '''the engine follows a binary into the task key where the readers
+    read one (ADR 0026, the amendment of 2026-12-02; issue #164): an
+    axis and in= are enough, since both readers take a header with
+    neither esize nor data_format as native_float, and a text file
+    that binds in= and no axis is a header to none of the three. the
+    full header is the [control].'''
+    from gabbro.flow.cache import Cache, rsf_binary
+    d = work / 'hdrclass'
+    d.mkdir()
+    (d / 'm.bin').write_bytes(struct.pack('<4f', 0, 1, 2, 3))
+    probe = ('import sys\nfrom gabbro.io import rsf\n'
+             'rsf.open(sys.argv[1]).array.sum()\n')
+    penv  = {**os.environ, 'PYTHONPATH': str(ROOT / 'python')}
+    for name, text, want in (
+            ('full.rsf', 'n1=4\nesize=4\ndata_format="native_float"\n'
+                         'in="m.bin"\n', True),
+            ('bare.rsf', 'n1=4 in="m.bin"\n', True),
+            ('n2.rsf',   'n2=4 in="m.bin"\n', True),
+            ('note.txt', 'in="m.bin"\nsome notes\n', False)):
+        (d / name).write_text(text)
+        c_reads  = subprocess.run([str(Path(build) / 'gbattr'), name], cwd=d,
+                                  capture_output=True).returncode == 0
+        py_reads = subprocess.run([sys.executable, '-B', '-c', probe, name],
+                                  cwd=d, capture_output=True,
+                                  env=penv).returncode == 0
+        follows  = rsf_binary(str(d / name)) is not None
+        check(f'{name}: the readers and the engine agree that it is '
+              f'{"" if want else "not "}a header',
+              c_reads == py_reads == follows == want,
+              f'C reader {c_reads}, python reader {py_reads}, '
+              f'engine {follows}')
+    ## the issue's case: the binary edited behind a header with
+    ## neither key moves the digest the task key is built from
+    c  = Cache(d / 'probe.db')
+    d1 = c.file_digest(str(d / 'bare.rsf'), verify='hash')
+    (d / 'm.bin').write_bytes(struct.pack('<4f', 100, 101, 102, 103))
+    d2 = c.file_digest(str(d / 'bare.rsf'), verify='hash')
+    check('a binary edited behind a header with neither esize nor '
+          'data_format moves its digest', d1 != d2, d1)
+    c.close()
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -349,6 +392,7 @@ def main():
 
     seam_checks(work, build)
     seam_start_checks(work, build)
+    header_class_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     if auto and not fails:

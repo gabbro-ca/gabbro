@@ -365,7 +365,7 @@ def a09_cache_db_deleted_mid_run(eng, root):
 def a10_coincidental_text_is_not_a_header(eng, root):
     '''a text input that happens to bind in= is not an rsf header
     unless it also binds the structure a real header cannot lack
-    (n1 and esize or data_format, the phase 3 gate's ruling). the
+    (an axis, the phase 3 gate's ruling as amended 2026-12-02). the
     task here reads only the text file itself, so editing the file
     the text merely mentions must not rebuild anything.'''
     root = Path(root)
@@ -412,8 +412,9 @@ def a10_coincidental_text_is_not_a_header(eng, root):
 
 def a11_header_without_esize_still_folds(eng, root):
     '''a header binding n1 and data_format but no esize is still a
-    header: the classifier needs esize OR data_format, not both.
-    the binary edit behind it must rebuild.'''
+    header: the classifier needs an axis and in=, and neither esize
+    nor data_format (a37 holds the header with neither). the binary
+    edit behind it must rebuild.'''
     flow = _steady(eng, root)
     hdr  = Path(root) / 'raw' / 'seed.rsf'
     pay  = Path(f'{hdr}@')
@@ -435,6 +436,21 @@ def a12_header_without_data_format_still_folds(eng, root):
     eng.run(flow)
     pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
     return _cmp('a12 header without data_format still folds',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a37_header_without_esize_or_data_format_still_folds(eng, root):
+    '''an axis and in=, and neither esize nor data_format: both
+    readers read it, as native_float, so the key must follow its
+    binary (outside review 2026-12-01, issue #164, ruled that the
+    engine follows the readers).'''
+    flow = _steady(eng, root)
+    hdr  = Path(root) / 'raw' / 'seed.rsf'
+    pay  = Path(f'{hdr}@')
+    hdr.write_text(f'n1={pay.stat().st_size // 4}\nin="{hdr.name}@"\n')
+    eng.run(flow)
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a37 header without esize or data_format still folds',
                 eng.plan_set(flow), {'t1', 't2'})
 
 
@@ -1449,4 +1465,5 @@ ALL = [
     a34_non_ascii_header_still_folds,
     a35_prose_in_binds_nothing,
     a36_one_function_two_arrays,
+    a37_header_without_esize_or_data_format_still_folds,
 ]
