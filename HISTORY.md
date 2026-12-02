@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
 - `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
 - `7b3a341b` (2026-12-01) flow: a python-backed tool is started as its module, never through its shim; the task key is what it was
 - `b3bf5e70` (2026-12-01) velbody, elevslice, noisesrc: each a function first, run(), with main(argv) its command line; a store held in memory, a writer for any store, and ToolError

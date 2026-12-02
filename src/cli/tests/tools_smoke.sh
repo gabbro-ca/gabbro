@@ -409,12 +409,13 @@ refuses "put refuses a key holding a quote" "put: a parameter name is letters" "
 refuses "put refuses a key starting with a digit" "put: a parameter name is letters" "$WORK/a.rsf" put '--1x=c'
 check "put still writes a key that is one" 'note="kept"' \
     "$("$GB"put --note=kept pack=y < "$WORK/a.rsf" | grep -a '^note=')"
-# the python side never imports from the working directory: a gabbro/
-# or a numpy.py lying in a data directory was imported and run by any
-# flow verb or python-backed tool used there (outside review
-# 2026-12-01). the launcher leaves that directory off sys.path.
-mkdir -p "$WORK/planted/gabbro"
-printf 'print("PLANTED gabbro")\n' > "$WORK/planted/gabbro/__init__.py"
+# the python side never imports from the working directory: a
+# directory named for the package or a numpy.py lying in a data
+# directory was imported and run by any flow verb or python-backed
+# tool used there (outside review 2026-12-01). the launcher leaves
+# that directory off sys.path.
+mkdir -p "$WORK/planted/$NAME"
+printf 'print("PLANTED package")\n' > "$WORK/planted/$NAME/__init__.py"
 printf 'print("PLANTED numpy")\n'  > "$WORK/planted/numpy.py"
 printf 'print("PLANTED json")\n'   > "$WORK/planted/json.py"
 if [ -n "$PY" ]; then
