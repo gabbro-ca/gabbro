@@ -11,6 +11,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use gabbro_core::header::{parse, Dict};
+
 const GB: &str = env!("CARGO_BIN_EXE_gb");
 const SEP: &[u8] = b"\x0c\x0c\x04";
 const N1: usize = 4;
@@ -56,9 +58,11 @@ fn read_rsf(path: &Path) -> (String, PathBuf, Vec<f32>) {
         Some(k) => (String::from_utf8_lossy(&raw[..k]).into_owned(), PathBuf::from("stdin"), raw[k + 3..].to_vec()),
         None => {
             let hdr = String::from_utf8_lossy(&raw).into_owned();
-            let line = hdr.lines().rev().find(|l| l.starts_with("in=")).expect("an in= line");
+            // the header grammar (quoting, last value wins) is the core's;
             // a relative in= is relative to the header's own directory
-            let p = path.parent().unwrap().join(line[3..].trim_matches('"'));
+            let mut dict = Dict::new();
+            parse(&mut dict, &raw).unwrap();
+            let p = path.parent().unwrap().join(dict.get("in").expect("an in= key"));
             let bin = fs::read(&p).unwrap_or_else(|e| panic!("cannot read binary {}: {e}", p.display()));
             (hdr, p, bin)
         }

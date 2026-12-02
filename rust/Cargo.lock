@@ -160,6 +160,7 @@ dependencies = [
  "rayon",
  "realfft",
  "same-file",
+ "winapi-util",
 ]
 
 [[package]]

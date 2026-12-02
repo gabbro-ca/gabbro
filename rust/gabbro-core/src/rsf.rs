@@ -266,22 +266,74 @@ impl Header {
 // F_GETPATH on macOS, GetFinalPathNameByHandleW on Windows), and is it the
 // same file as a path (same-file: device and inode, or volume and index).
 
+#[derive(Clone, Copy)]
+enum Std {
+    In,
+    Out,
+}
+
+/// A standard stream is a regular file (one that can be mapped and has a
+/// path), not a pipe or a console. On Windows a pipe's metadata also says
+/// `is_file`, so there the handle's type is asked as well.
+fn std_is_file(which: Std, h: &Handle) -> bool {
+    let file = h.as_file().metadata().map(|m| m.is_file()).unwrap_or(false);
+    #[cfg(windows)]
+    let file = file && {
+        use winapi_util::{file::typ, HandleRef};
+        let r = match which {
+            Std::In => HandleRef::stdin(),
+            Std::Out => HandleRef::stdout(),
+        };
+        typ(r).map(|t| t.is_disk()).unwrap_or(false)
+    };
+    #[cfg(not(windows))]
+    let _ = which;
+    file
+}
+
 /// The path of the regular file behind a standard stream, when there is one.
-fn stream_path(h: &Handle) -> Option<PathBuf> {
-    let f = h.as_file();
-    if !f.metadata().map(|m| m.is_file()).unwrap_or(false) {
+fn stream_path(which: Std, h: &Handle) -> Option<PathBuf> {
+    if !std_is_file(which, h) {
         return None;
     }
-    f.path().ok()
+    h.as_file().path().ok().map(plain)
 }
 
 /// `path` names the regular file on standard input.
 fn is_stdin(path: &Path) -> bool {
     let Ok(stdin) = Handle::stdin() else { return false };
-    if !stdin.as_file().metadata().map(|m| m.is_file()).unwrap_or(false) {
+    if !std_is_file(Std::In, &stdin) {
         return false;
     }
     Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
+}
+
+/// `p` in its ordinary form: on Windows, without the verbatim prefix that
+/// `fs::canonicalize` and the handle queries return (`\\?\D:\x` -> `D:\x`,
+/// `\\?\UNC\srv\share` -> `\\srv\share`), since these paths end up in `in=`
+/// for other programs to read. Elsewhere, `p` itself.
+fn plain(p: PathBuf) -> PathBuf {
+    let mut c = p.components();
+    if let Some(Component::Prefix(pre)) = c.next() {
+        let rest = c.as_path();
+        match pre.kind() {
+            Prefix::VerbatimDisk(d) => return PathBuf::from(format!("{}:", char::from(d))).join(rest),
+            Prefix::VerbatimUNC(server, share) => {
+                let mut unc = std::ffi::OsString::from(r"\\");
+                unc.push(server);
+                unc.push(r"\");
+                unc.push(share);
+                return PathBuf::from(unc).join(rest);
+            }
+            _ => {}
+        }
+    }
+    p
+}
+
+/// `fs::canonicalize`, in the ordinary form ([`plain`]).
+fn resolve(p: &Path) -> io::Result<PathBuf> {
+    fs::canonicalize(p).map(plain)
 }
 
 fn home_dir() -> Option<PathBuf> {
@@ -380,17 +432,17 @@ impl Input {
         // handle that never closes it
         let owned;
         let stdin;
-        let (file, stream_path): (&File, Option<PathBuf>) = match path {
+        let (file, stream_path, seekable): (&File, Option<PathBuf>, bool) = match path {
             Some(p) => {
                 owned = File::open(p).map_err(|e| Error::new(format!("cannot open '{}': {e}", p.display())))?;
-                (&owned, Some(p.to_path_buf()))
+                let regular = owned.metadata().map(|m| m.is_file()).unwrap_or(false);
+                (&owned, Some(p.to_path_buf()), regular)
             }
             None => {
                 stdin = Handle::stdin()?;
-                (stdin.as_file(), stream_path(&stdin))
+                (stdin.as_file(), stream_path(Std::In, &stdin), std_is_file(Std::In, &stdin))
             }
         };
-        let seekable = file.metadata().map(|m| m.is_file()).unwrap_or(false);
         let start = if seekable { (&mut &*file).stream_position()? } else { 0 };
         let (text, rest) = slurp(&mut &*file)?;
         if let Some(nul) = text.iter().position(|&c| c == 0) {
@@ -688,7 +740,7 @@ impl Output {
         };
         match path {
             None => {
-                let redir = Handle::stdout().ok().as_ref().and_then(stream_path);
+                let redir = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h));
                 out.hdr = Some(BufWriter::with_capacity(1 << 20, Box::new(io::stdout())));
                 if let Some(r) = redir {
                     if is_stdin(&r) {
@@ -760,12 +812,12 @@ impl Output {
             bail!("GB_DATAPATH must be an absolute path, not '{root}'");
         }
         fs::create_dir_all(&root).map_err(|e| Error::new(format!("cannot create directory '{root}': {e}")))?;
-        let rroot = fs::canonicalize(&root).map_err(|e| Error::new(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
+        let rroot = resolve(Path::new(&root)).map_err(|e| Error::new(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
         let dir = match path.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => std::env::current_dir()?,
         };
-        let rdir = fs::canonicalize(&dir).map_err(|e| {
+        let rdir = resolve(&dir).map_err(|e| {
             Error::new(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display()))
         })?;
         if rdir.starts_with(&rroot) {
@@ -775,7 +827,7 @@ impl Output {
                 path.display()
             ));
         }
-        let rhome = home_dir().and_then(|h| fs::canonicalize(h).ok());
+        let rhome = home_dir().and_then(|h| resolve(&h).ok());
         let mut bin = rroot.join(mirror_rel(&rdir, rhome.as_deref())).join(&base).into_os_string();
         bin.push("@");
         let bin = PathBuf::from(bin);
@@ -934,6 +986,23 @@ mod tests {
         assert_eq!(mirror_rel(Path::new(r"\\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
         for d in [r"\\?\D:\data", r"\\?\UNC\srv\share\x"] {
             assert!(mirror_rel(Path::new(d), None).is_relative());
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn plain_windows() {
+        let p = |s: &str| plain(PathBuf::from(s));
+        assert_eq!(p(r"\\?\D:\data\x.rsf"), Path::new(r"D:\data\x.rsf"));
+        assert_eq!(p(r"\\?\UNC\srv\share\x"), Path::new(r"\\srv\share\x"));
+        assert_eq!(p(r"D:\data"), Path::new(r"D:\data"));
+        assert_eq!(p(r"\\?\Volume{abc}\x"), Path::new(r"\\?\Volume{abc}\x"));
+    }
+
+    #[test]
+    fn plain_leaves_ordinary_paths() {
+        for s in ["/data/x.rsf", "rel/x", "x"] {
+            assert_eq!(plain(PathBuf::from(s)), Path::new(s));
         }
     }
 }
