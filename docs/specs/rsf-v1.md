@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-01 11:40 MST
+Updated 2026-12-01 14:26 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -402,8 +402,10 @@ tool sees a header that describes no shape it could act on.
   names (`esize=8` with `native_float`, `esize=0`) is refused; a
   value that is not an integer is ignored. `ascii_float` has no width
   on disk and its `esize` is held to nothing. Whether one of the two
-  should instead win is the first review's pending ruling 4.9;
-  refusing is the side a raw copy needs (the 2026-09-26 review, 3.9).
+  should instead win was the first review's pending ruling 4.9.
+  **Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
+  stays.** It is the side a raw copy needs (the 2026-09-26 review,
+  3.9).
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
 - The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A

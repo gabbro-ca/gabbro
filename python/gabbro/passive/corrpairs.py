@@ -129,6 +129,13 @@ def band_window(nfft, dt, flo, fhi, taper):
     return w
 
 
+def band_check(win, nfft, dt, flo, fhi, taper, fail):
+    '''refuse a band whose window is zero at every frequency of the transform (D12).'''
+    if not win.any():
+        fail(f'the band flo={flo:g} to fhi={fhi:g} Hz, taper={taper:g}, holds no frequency of the '
+             f'transform, which has one every {1.0 / (nfft * dt):g} Hz: there is nothing to measure')
+
+
 def nfft_of(n1):
     '''the smallest power of two not below 2 n1.'''
     return 1 << int(np.ceil(np.log2(2 * n1)))

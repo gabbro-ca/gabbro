@@ -7,7 +7,7 @@
 `docs/design/maintainer-attestation.md` sect. 3, `HISTORY.md`
 (2026-09-04), `AUTHORS`, `NOTICE`, `REUSE.toml`
 
-Updated 2026-10-13 21:28 MDT
+Updated 2026-12-01 14:14 MST
 
 ## Context
 
@@ -65,3 +65,16 @@ the narrower question that section framed for it. The counsel review
 of `PLAN.md` sect. 1, sect. 3 and `PROVENANCE.md` before the first
 public release still stands, and so does the CLA's draft status (ADR
 0024).
+
+## Addendum, 2026-12-01 14:14 MST: counsel's review is not a gate
+
+Two sentences above say that the counsel review of `PLAN.md` sect. 1,
+sect. 3 and `PROVENANCE.md` stands "before the first public release":
+the third consequence, and the addendum of 2026-10-13. Both were true
+when written. `PLAN.md` was amended on 2026-11-05 22:32 MST (the
+maintainer's ruling, under phase 9): counsel's review is not a gate on
+making the repositories public or on any release, and the review may
+still be sought, beside development rather than ahead of it. This ADR
+is read with that amendment; an outside review of 2026-12-01 (issue
+#183) found the two in disagreement. Whether and when the review is
+sought stays the maintainer's.

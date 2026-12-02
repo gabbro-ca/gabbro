@@ -649,7 +649,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
             }
             if (hi < last) last = hi;
         }
-        w->n = (last - w->f) / w->j + 1;
+        w->n = last < w->f ? 0 : (last - w->f) / w->j + 1;
     }
     return 0;
 }

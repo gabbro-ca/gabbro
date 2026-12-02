@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 14:26 MST
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -426,3 +426,10 @@ maintainer's and needs no offer.
   longer returns a corner in a range that is all
   under-regularised. The scaling itself, and `epsmode=`'s default,
   stay the maintainer's.
+  **Ruled 2026-12-01 14:26 MST by the maintainer (issue #68): the
+  dimensionless scaling is declined for this version.** The weight
+  keeps its units, the default sweep of $10^2$ to $10^7$ stands, and
+  a flow whose rays are of another scale sets `epsmin=` and
+  `epsmax=`. The scaling stays recorded here as the proposal for a
+  v2 of this spec, and the anchors are not re-tuned. D6 stays as
+  ruled, per frequency, since the weight stays dimensional.
