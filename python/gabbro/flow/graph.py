@@ -881,11 +881,18 @@ class Flow:
 
         for i, (tool, params) in enumerate(stages):
             if tool not in self.tools:
+                ## what a new user can act on (issue #169): the package
+                ## runs the C tools and does not carry them.
                 if self.resolver is None:
                     raise FlowError(
                         f'pipeline names tool {tool!r}, which is not '
-                        f'registered and there is no resolver; '
-                        f'f.tool(describe(<binary>)) registers it')
+                        f'registered and this flow has no resolver. the '
+                        f'python package runs the C tools and does not '
+                        f'carry them: build and install them with make '
+                        f'install (docs/install.md) and put them on PATH, '
+                        f'then run the flow with gb run, which finds them '
+                        f'itself, or set f.resolver = gabbro.flow.resolve; '
+                        f'f.tool(describe(<binary>)) registers one by hand')
                 self.tool(self.resolver(tool))
             ## out= is every tool's universal option, not a declared
             ## param: the last stage may name the task's output with it

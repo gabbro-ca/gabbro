@@ -91,8 +91,28 @@ class ProcError(RuntimeError):
     pass
 
 
+## the tool versions already said to differ from the package's, so
+## each is said once in a process (issue #169)
+_VERSIONS_SAID = set()
+
+
+def _say_version(binary, version):
+    '''say once on stderr when a tool's version is not the package's:
+    the C tools and the python package are built and installed apart,
+    so they can drift. a flag, never a refusal, and nothing of it
+    enters a task key (the tool's version is in its tool_id already).'''
+    from .. import __version__
+    if not version or version == __version__ or version in _VERSIONS_SAID:
+        return
+    _VERSIONS_SAID.add(version)
+    print(f'warning: the tools are version {version} ({binary}) and the '
+          f'python package is {__version__}; install both from one '
+          f'release', file=sys.stderr)
+
+
 def describe(binary):
-    '''a ToolInfo built from what the tool says about itself.'''
+    '''a ToolInfo built from what the tool says about itself. a tool
+    whose version is not the package's is said once on stderr.'''
     p = subprocess.run([str(binary), '--describe'], capture_output=True)
     if p.returncode != 0:
         raise ProcError(f'{binary} --describe failed: '
@@ -101,6 +121,7 @@ def describe(binary):
         d = json.loads(p.stdout)
     except ValueError as exc:
         raise ProcError(f'{binary} --describe is not json: {exc}') from None
+    _say_version(binary, d.get('version'))
     ## bool defaults normalize to the y/n the wrappers put on a
     ## command line, so stating one is the same stage as omitting it
     ## whatever the tool.toml spelling ("true") was. the type is
@@ -308,8 +329,13 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
-                    f'{name} in $GB_BIN and on PATH')
+                    f'{name} in $GB_BIN and on PATH. the python package '
+                    f'runs the C tools and does not carry them: build and '
+                    f'install them with make install (docs/install.md), '
+                    f'then put the bin directory of the install on PATH '
+                    f'or name it in GB_BIN')
 
 
 def seam_start(tool, info, env):
@@ -487,12 +513,21 @@ class ProcExecutor:
     def argv(self, task):
         return self._start(task)[0]
 
+    @staticmethod
+    def _unregistered(task, tool):
+        '''a task naming a tool with no binary registered: what a new
+        user can act on (issue #169).'''
+        return ProcError(f'task {task.name}: no binary registered for tool '
+                         f'{tool!r}; f.tool(describe(find_tool({tool!r}))) '
+                         f'registers it once the C tools, which the python '
+                         f'package does not carry, are built and installed '
+                         f'with make install (docs/install.md) and on PATH')
+
     def _start(self, task):
         '''(argv, env additions) of a plain task.'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
-            raise ProcError(f'task {task.name}: no binary registered '
-                            f'for tool {task.tool!r}')
+            raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
         head, add = self._head(task, task.tool, info, rendered)
@@ -563,8 +598,7 @@ class ProcExecutor:
         for i, (tool, params) in enumerate(task.pipeline):
             info = self.flow.tools.get(tool)
             if info is None or info.binary is None:
-                raise ProcError(f'task {task.name}: no binary registered '
-                                f'for tool {tool!r}')
+                raise self._unregistered(task, tool)
             head, add = self._head(task, tool, info, params)
             adds.append(add)
             argv = (head +

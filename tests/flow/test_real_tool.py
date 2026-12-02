@@ -47,7 +47,8 @@ os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
-from gabbro.flow import Flow, ProcError, ProcExecutor, Task, describe  # noqa: E402
+from gabbro.flow import (Flow, FlowError, ProcError, ProcExecutor,  # noqa: E402
+                         Task, describe, find_tool)
 from gabbro.flow.graph import PYTHON_SEAM                     # noqa: E402
 
 fails = []
@@ -253,6 +254,69 @@ def header_class_checks(work, build):
     c.close()
 
 
+def missing_tool_checks(work, build):
+    '''a tool the engine cannot find, and tools of another version
+    (outside review 2026-12-01, issue #169). the messages say what a
+    new user can act on: the package runs the C tools and does not
+    carry them, make install builds them, and they go on PATH. a tool
+    whose --describe version is not the package's is said once on
+    stderr and run; the real tool says nothing [control].'''
+    f = Flow(workdir=work / '.miss')
+    try:
+        f.run(str(work / 'x.rsf'), pipeline=[('spike', {'n1': 4})])
+        err = 'no error'
+    except FlowError as exc:
+        err = str(exc)
+    check('a flow with no resolver says how to get and find the tools',
+          all(w in err for w in ('make install', 'PATH', 'resolver',
+                                 'gb run')), err)
+    try:
+        find_tool('nosuchtool')
+        err = 'no error'
+    except ProcError as exc:
+        err = str(exc)
+    check('a tool not found says how to build it and where it is looked for',
+          all(w in err for w in ('make install', 'PATH', 'GB_BIN')), err)
+    f = Flow(workdir=work / '.miss')
+    f.add(Task(name='unreg', tool='spike', inputs=[],
+               output=str(work / 'unreg.rsf'), params={'n1': 4}))
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = 'no error'
+    except ProcError as exc:
+        err = str(exc)
+    check('a task whose tool nobody registered says how to register it',
+          all(w in err for w in ('make install', 'PATH', 'find_tool')), err)
+
+    real = Path(build) / 'gbspike'
+    old  = work / 'old'
+    old.mkdir()
+    for name in ('gbspike', 'gbcp'):
+        stub = old / name
+        stub.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then '
+                        f'"{Path(build) / name}" --describe | /usr/bin/sed '
+                        f'\'s/"version":"[^"]*"/"version":"9.9.9"/\'; '
+                        f'exit 0; fi\nexit 99\n')
+        stub.chmod(0o755)
+    probe = ('import sys\nfrom gabbro.flow import describe\n'
+             'for b in sys.argv[1:]:\n    print(describe(b).tool_id)\n')
+    penv  = {**os.environ, 'PYTHONPATH': str(ROOT / 'python')}
+    p = subprocess.run([sys.executable, '-B', '-c', probe, str(real)],
+                       capture_output=True, text=True, env=penv)
+    check('a tool of the package\'s own version is described in silence',
+          p.returncode == 0 and p.stderr == '', p.stderr)
+    p = subprocess.run([sys.executable, '-B', '-c', probe,
+                        str(old / 'gbspike'), str(old / 'gbspike'),
+                        str(old / 'gbcp')],
+                       capture_output=True, text=True, env=penv)
+    lines = p.stderr.strip().splitlines()
+    check('tools of another version are described, and said once',
+          p.returncode == 0
+          and p.stdout.split() == ['spike@9.9.9', 'spike@9.9.9', 'cp@9.9.9']
+          and len(lines) == 1 and lines[0].startswith('warning:')
+          and '9.9.9' in lines[0], p.stderr or p.stdout)
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -393,6 +457,7 @@ def main():
     seam_checks(work, build)
     seam_start_checks(work, build)
     header_class_checks(work, build)
+    missing_tool_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     if auto and not fails:
