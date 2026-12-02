@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8ad8b720` (2026-12-02) rsf: the file a writer unlinks to spare a reader is checked again at its resolved name, so a path changed since the first check unlinks nothing
 - `63662f2a` (2026-12-02) tools: a wrapper takes a value exactly where the tool's own parser takes it
 - `c5751329` (2026-12-02) rsf: a file of no samples reads as an empty array of its shape and type
 - `8e52a127` (2026-12-02) rsf: an integer of any integral type is written digit for digit
