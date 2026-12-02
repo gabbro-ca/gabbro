@@ -22,7 +22,7 @@ and main(argv) and the shim are the shell's way in. This gate holds
 the tree to that:
 
 1. the engine's table of python-backed tools (PYTHON_SEAM, SEAM_NAMED
-   and SEAM_BINARY of python/gabbro/flow/graph.py) says what the
+   and SEAM_BINARY of the package's flow/graph.py) says what the
    gbcli_python_tool calls of tools/*/main.c say;
 2. every module of the table has main, and has run unless it is on
    NOT_YET below, the modules not yet converted. That list started at
@@ -38,8 +38,8 @@ the tree to that:
    imports, imports subprocess or calls os.system, os.popen or an
    os.exec* or os.spawn* function: a python-backed tool imports what
    it needs and starts nothing;
-5. the lines the engine starts a module with (PY_BOOT of
-   python/gabbro/flow/proc.py) are the launcher's (PY_BOOT of
+5. the lines the engine starts a module with (PY_BOOT of the
+   package's flow/proc.py) are the launcher's (PY_BOOT of
    src/cli/gbutil.c), so the two ways in cannot drift apart.
 
 Standard library only; nothing is imported from the package, so the
@@ -58,7 +58,12 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-PACKAGE = 'gabbro'
+## the package is named for the project, and the project's name is
+## stated once, in meta/project.toml (gate 9b). --root checks another
+## tree with this gate, so the name stays this tree's.
+with open(Path(__file__).resolve().parent.parent / 'meta/project.toml', 'rb') as _fp:
+    PACKAGE = tomllib.load(_fp)['project']['name']
+_PY = f'python/{PACKAGE}'
 
 ## the modules that had no run() when the rule was made, 2026-12-01.
 ## never add a name: a new python-backed tool is a function from its
@@ -282,9 +287,9 @@ def problems(root, not_yet=None):
     mine = _assigned(ast.parse(proc.read_text()), 'PY_BOOT') if proc.is_file() else None
     his  = _c_boot(util.read_text()) if util.is_file() else None
     if mine is None or his is None:
-        out.append('PY_BOOT is missing from python/gabbro/flow/proc.py or src/cli/gbutil.c')
+        out.append(f'PY_BOOT is missing from {_PY}/flow/proc.py or src/cli/gbutil.c')
     elif mine != his:
-        out.append('PY_BOOT of python/gabbro/flow/proc.py is not the launcher\'s '
+        out.append(f'PY_BOOT of {_PY}/flow/proc.py is not the launcher\'s '
                    '(src/cli/gbutil.c): the engine and the shell would start a module '
                    'differently')
     return out, len(trees), len(converted), len(seen)
@@ -312,20 +317,20 @@ _OLD  = 'def main(argv):\n    return 0\n'
 def _tree(tmp, **over):
     '''a tree that passes, with the files of `over` replaced.'''
     files = {
-        'python/gabbro/flow/graph.py':  _GRAPH.format(named=('pp',)),
-        'python/gabbro/flow/proc.py':   _BOOT_PY,
-        'src/cli/gbutil.c':             _BOOT_C,
-        'tools/aa/main.c':              _SHIM.format(n='aa', m='passive.aa', f=0),
-        'tools/bb/main.c':              _SHIM.format(n='bb', m='passive.bb', f=0),
-        'tools/pp/main.c':              _SHIM.format(n='pp', m='plot.cli', f=1),
-        'tools/in/main.c':              'int gb_tool_in(void) { return 0; }\n',
-        'tools/aa/tool.toml':           _PAGE.format(n='aa'),
-        'tools/bb/tool.toml':           _PAGE.format(n='bb'),
-        'python/gabbro/passive/aa.py':  'from . import helper\n' + _RUN,
-        'python/gabbro/passive/bb.py':  _RUN,
-        'python/gabbro/passive/helper.py': 'import os\n',
-        'python/gabbro/io/info.py':     _OLD,
-        'python/gabbro/plot/cli.py':    _OLD,
+        f'{_PY}/flow/graph.py':     _GRAPH.format(named=('pp',)),
+        f'{_PY}/flow/proc.py':      _BOOT_PY,
+        'src/cli/gbutil.c':         _BOOT_C,
+        'tools/aa/main.c':          _SHIM.format(n='aa', m='passive.aa', f=0),
+        'tools/bb/main.c':          _SHIM.format(n='bb', m='passive.bb', f=0),
+        'tools/pp/main.c':          _SHIM.format(n='pp', m='plot.cli', f=1),
+        'tools/in/main.c':          'int gb_tool_in(void) { return 0; }\n',
+        'tools/aa/tool.toml':       _PAGE.format(n='aa'),
+        'tools/bb/tool.toml':       _PAGE.format(n='bb'),
+        f'{_PY}/passive/aa.py':     'from . import helper\n' + _RUN,
+        f'{_PY}/passive/bb.py':     _RUN,
+        f'{_PY}/passive/helper.py': 'import os\n',
+        f'{_PY}/io/info.py':        _OLD,
+        f'{_PY}/plot/cli.py':       _OLD,
     }
     files.update(over)
     root = Path(tempfile.mkdtemp(prefix='check-seam-', dir=tmp))
@@ -348,28 +353,28 @@ def self_test():
         ('a table entry with another module',
          {'tools/bb/main.c': _SHIM.format(n='bb', m='passive.other', f=0)}, ny, 1),
         ('a tool that passes its name and is not in SEAM_NAMED',
-         {'python/gabbro/flow/graph.py': _GRAPH.format(named=())}, ny, 1),
-        ('a module with no main', {'python/gabbro/passive/bb.py': _RUN.replace('def main', 'def other')}, ny, 1),
-        ('a module with no run that is on no list', {'python/gabbro/passive/bb.py': _OLD}, ny, 1),
-        ('a module on the list that has run', {'python/gabbro/plot/cli.py': 'def run(*, x=1):\n    return x\n\n\n' + _OLD,
+         {f'{_PY}/flow/graph.py': _GRAPH.format(named=())}, ny, 1),
+        ('a module with no main', {f'{_PY}/passive/bb.py': _RUN.replace('def main', 'def other')}, ny, 1),
+        ('a module with no run that is on no list', {f'{_PY}/passive/bb.py': _OLD}, ny, 1),
+        ('a module on the list that has run', {f'{_PY}/plot/cli.py': 'def run(*, x=1):\n    return x\n\n\n' + _OLD,
                                                'tools/pp/tool.toml': 'name = "pp"\n[[param]]\nname = "x"\ntype = "int"\n'}, ny, 1),
-        ('a name put on the list that was never on it', {'python/gabbro/passive/bb.py': _OLD}, ny | {'passive.bb'}, 1),
+        ('a name put on the list that was never on it', {f'{_PY}/passive/bb.py': _OLD}, ny | {'passive.bb'}, 1),
         ('a run with an argument the page lacks',
-         {'python/gabbro/passive/bb.py': _RUN.replace('x0=None', 'x0=None, extra=1')}, ny, 1),
+         {f'{_PY}/passive/bb.py': _RUN.replace('x0=None', 'x0=None, extra=1')}, ny, 1),
         ('a run that lacks a parameter of the page',
-         {'python/gabbro/passive/bb.py': _RUN.replace('x0=None', 'y0=None')}, ny, 1),
+         {f'{_PY}/passive/bb.py': _RUN.replace('x0=None', 'y0=None')}, ny, 1),
         ('a run that takes **kwargs',
-         {'python/gabbro/passive/bb.py': _RUN.replace('x0=None', 'x0=None, **kw')}, ny, 1),
+         {f'{_PY}/passive/bb.py': _RUN.replace('x0=None', 'x0=None, **kw')}, ny, 1),
         ('an OUTPUTS name the page lacks',
-         {'python/gabbro/passive/bb.py': _RUN.replace("('sideout',)", "('sideout', 'ghost')")}, ny, 1),
+         {f'{_PY}/passive/bb.py': _RUN.replace("('sideout',)", "('sideout', 'ghost')")}, ny, 1),
         ('a module that imports subprocess',
-         {'python/gabbro/passive/bb.py': 'import subprocess\n' + _RUN}, ny, 1),
+         {f'{_PY}/passive/bb.py': 'import subprocess\n' + _RUN}, ny, 1),
         ('a helper that calls os.system',
-         {'python/gabbro/passive/helper.py': 'import os\n\n\ndef f():\n    os.system("gbspike")\n'}, ny, 1),
+         {f'{_PY}/passive/helper.py': 'import os\n\n\ndef f():\n    os.system("gbspike")\n'}, ny, 1),
         ('a helper that calls os.execvp',
-         {'python/gabbro/passive/helper.py': 'import os\n\n\ndef f():\n    os.execvp("gbspike", [])\n'}, ny, 1),
+         {f'{_PY}/passive/helper.py': 'import os\n\n\ndef f():\n    os.execvp("gbspike", [])\n'}, ny, 1),
         ('boot lines that differ from the launcher\'s',
-         {'python/gabbro/flow/proc.py': _BOOT_PY.replace('x = 1', 'x = 2')}, ny, 1),
+         {f'{_PY}/flow/proc.py': _BOOT_PY.replace('x = 1', 'x = 2')}, ny, 1),
     ]
     bad = 0
     for what, over, not_yet, want in cases:
