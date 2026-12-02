@@ -165,7 +165,7 @@ static const char *const refs_attr[] = {
 
 static const gb_param params_backproject[] = {
     { "recs",    "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "block",   "string", NULL,
       "the block stacked, by name from xcorr_blocks= (default ZZ) "
@@ -203,7 +203,8 @@ static const gb_param params_backproject[] = {
       "the most pairs stacked; more are subsampled without "
       "replacement", NULL },
     { "seed",    "int",    "2",
-      "the seed of the subsample's generator", NULL },
+      "the seed of the subsample's generator, zero or more; used "
+      "only when a subset is drawn", NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
@@ -244,13 +245,14 @@ static const char desc_backproject[] =
     "which is sharpest. Runs in the python package (numpy only); the\n"
     "kept envelopes are held whole, pairs times lags in float32, and the\n"
     "stack visits every node once per map, with a progress line on a\n"
-    "terminal; the outputs are named files. Float data only.\n";
+    "terminal; the outputs are named files. Real data (float, double or\n"
+    "int); complex is refused.\n";
 static const char *const usage_backproject[] = {
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
 };
 static const gb_input inputs_backproject[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float, double or int",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_backproject[] = {
@@ -3710,7 +3712,7 @@ static const gb_example examples_pad[] = {
 
 static const gb_param params_pairasym[] = {
     { "recs",   "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "block",  "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
@@ -3764,21 +3766,23 @@ static const char desc_pairasym[] =
     "receiver makes a pair's asymmetry positive; a diffuse field scatters\n"
     "the asymmetries about zero. A pair whose windows hold no lag of the\n"
     "volume, whose two windows do not hold the same lags of it (a lag\n"
-    "axis cut shorter on one side), or whose stations are at one point,\n"
-    "is dropped and counted, each kind on its own line of stderr.\n"
+    "axis cut shorter on one side), whose stations are at one point, or\n"
+    "one of whose stations is not at a finite place in recs=, is dropped\n"
+    "and counted, each kind on its own line of stderr.\n"
     "Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag\n"
     "in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,\n"
     "acausal energy), one column per pair in (master, receiver) order with\n"
     "receiver above master, as pickdisp orders them. stderr says the\n"
     "median asymmetry and apparent velocity. Runs in the python package\n"
     "(numpy only), a master at a time, with a progress line on a\n"
-    "terminal; the output is a named file. Float data only.\n";
+    "terminal; the output is a named file. Real data (float, double or\n"
+    "int); complex is refused.\n";
 static const char *const usage_pairasym[] = {
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
 };
 static const gb_input inputs_pairasym[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float, double or int",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_pairasym[] = {
@@ -5448,7 +5452,7 @@ static const gb_example examples_spray[] = {
 
 static const gb_param params_srclocate[] = {
     { "recs",    "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
       "stations, those of the table; must be given", NULL },
     { "dx",      "float",  "none",
       "the grid step in x, metres; must be given", NULL },
@@ -5471,7 +5475,8 @@ static const gb_param params_srclocate[] = {
       "the most pairs fitted; more are subsampled without "
       "replacement", NULL },
     { "seed",    "int",    "1",
-      "the seed of the subsample's generator", NULL },
+      "the seed of the subsample's generator, zero or more; used "
+      "only when a subset is drawn", NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
@@ -5516,13 +5521,13 @@ static const char desc_srclocate[] =
     "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
     "fitted). Runs in the python package (numpy only), a row of nodes at\n"
     "a time, with a progress line on a terminal; the outputs are named\n"
-    "files. Float data only.\n";
+    "files. Real data (float, double or int); complex is refused.\n";
 static const char *const usage_srclocate[] = {
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
 };
 static const gb_input inputs_srclocate[] = {
-    { "table.rsf", "one", "float",
+    { "table.rsf", "one", "float, double or int",
       "the pairasym table, n1 = 9, n2 = pairs; named, never stdin" },
 };
 static const gb_example examples_srclocate[] = {

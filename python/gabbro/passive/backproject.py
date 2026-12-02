@@ -126,6 +126,13 @@ def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
     return val
 
 
+def vel_text(v):
+    '''a velocity as backproject_vels= holds it: six significant digits
+    where they read back as v, and every digit v needs otherwise (D20).'''
+    s = f'{v:g}'
+    return s if float(s) == v else repr(float(v))
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__)
@@ -166,6 +173,13 @@ def main(argv):
             fail(f'vels= takes a comma list of velocities, not {opt["vels"]!r}')
         if not (0 < flo < fhi) or vlo <= 0 or not (0 < taper < 1):
             fail('need 0 < flo < fhi, vlo > 0 and 0 < taper < 1')
+        ## the grid and the stack need finite numbers; dmax= may be inf (D17)
+        for name, val in (('dx', dx), ('dy', dy), ('margin', margin)):
+            if not np.isfinite(val):
+                fail(f'{name}={opt[name]} is not a finite number')
+        bad = [s.strip() for s, v in zip(opt['vels'].split(','), vels) if not np.isfinite(v)]
+        if bad:
+            fail(f'vels={opt["vels"]} holds {bad[0]}, which is not a finite velocity')
         if np.any(vels <= 0):
             fail('every velocity of vels= must be positive')
         if dx <= 0 or dy <= 0 or margin < 0 or nsub < 1 or nnoise < 1:
@@ -178,6 +192,7 @@ def main(argv):
             data, o1, dt = cp.read_block(vol, opt, fail)
             nrec, n1     = data.shape[1], data.shape[2]
             xy           = cp.read_recs(opt['recs'], nrec, fail)
+            cp.finite_recs(xy, opt['recs'], fail)
             im, ir, d    = cp.pair_list(xy, dmin, dmax)
             same         = d <= 0
             if same.any():
@@ -215,6 +230,9 @@ def main(argv):
             kr  = np.concatenate(krs)
             npass = len(km)
             if npass > nsub:
+                if seed < 0:
+                    fail(f'seed={seed} is negative, where the draw of {nsub} pairs of {npass} '
+                         f'takes a seed of zero or more')
                 sel = np.random.default_rng(seed).choice(npass, nsub, replace=False)
                 env, km, kr = env[sel], km[sel], kr[sel]
             xm, ym = xy[km, 0], xy[km, 1]
@@ -247,7 +265,7 @@ def main(argv):
                     rsf.Axis(len(vels), 1.0, 0.0, 'Velocity index', None),
                     rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
                              'Sign', None)]
-            keys = {'backproject_vels': ','.join(f'{v:g}' for v in vels)}
+            keys = {'backproject_vels': ','.join(vel_text(v) for v in vels)}
             with rsf.create(out, axes, dtype='float32', keys=keys, history=line,
                             pack=pack) as g:
                 g.array[:] = maps.astype('=f4')

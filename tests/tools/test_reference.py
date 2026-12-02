@@ -6170,6 +6170,362 @@ def test_srcloc_summary(build, work):
           and b[7] == 15.0, f'{p.stderr} {b}')
 
 
+def sl_point_case(work, tag, seed, n1=2001, o1=-10.0, dt=0.01, src=(3000.0, 2500.0), v0=1000.0):
+    '''six stations, a volume of wavelets at the lags of a point source and
+    the table of those lags exactly: the inputs of S15 on.'''
+    xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                    [2000.0, 1500.0], [500.0, 2000.0]])
+    n   = len(xy)
+    rng = np.random.default_rng(seed)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(src[0] - xy[m, 0], src[1] - xy[m, 1])
+                   - np.hypot(src[0] - xy[r, 0], src[1] - xy[r, 1])) / v0
+            w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    im, ir = np.triu_indices(n, 1)
+    tau = (np.hypot(src[0] - xy[im, 0], src[1] - xy[im, 1])
+           - np.hypot(src[0] - xy[ir, 0], src[1] - xy[ir, 1])) / v0
+    tp, _, _ = sl_table(work, tag, xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    return xy, sl_recs(work, tag, xy), sl_volume(work, tag, vol, o1, dt), tp
+
+
+def sl_refused(p, tool, *said):
+    '''one line on stderr in the tool's name holding every piece of said,
+    a status that is not zero, and no traceback.'''
+    line = p.stderr.strip().splitlines()
+    return (p.returncode != 0 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+            and all(s in line[0] for s in said) and 'Traceback' not in p.stderr)
+
+
+def test_srcloc_recs_shape(build, work):
+    ## S15, the shape of recs= (#124): a table of two axes or more must
+    ## have n1 = 2 and is refused in one line that names the file and its
+    ## n1; one axis of an even count is read as x, y pairs in order, as
+    ## before, and so is one with a trailing axis of one sample.
+    ## pickdisp's recs= and ref= take the same rule
+    xy, rp, vp, tp = sl_point_case(work, 's15', 15)
+    n    = len(xy)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+
+    def ax2(n1, n2):
+        return [rsf.Axis(n1, 1.0, 0.0, None, None), rsf.Axis(n2, 1.0, 0.0, 'Station', None)]
+
+    r3   = work / 'sl_s15_recs_n1_3.rsf'
+    write_input(r3, np.column_stack([xy, np.zeros(n)]).astype('=f4'), ax2(3, n))
+    r34  = work / 'sl_s15_recs_n1_3_n2_4.rsf'
+    write_input(r34, np.column_stack([xy, np.zeros(n)])[:4].astype('=f4'), ax2(3, 4))
+    r1   = work / 'sl_s15_recs_one_axis.rsf'
+    write_input(r1, xy.ravel().astype('=f4'), [rsf.Axis(2 * n, 1.0, 0.0, None, None)])
+    r1t  = work / 'sl_s15_recs_one_axis_n2_1.rsf'
+    write_input(r1t, xy.ravel().astype('=f4'), ax2(2 * n, 1))
+    r1o  = work / 'sl_s15_recs_odd.rsf'
+    write_input(r1o, xy.ravel()[:-1].astype('=f4'), [rsf.Axis(2 * n - 1, 1.0, 0.0, None, None)])
+    out  = {k: work / f'sl_s15_out_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
+    runs = {'pairasym':    lambda r, o: run(build, 'pairasym', f'recs={r}', *pa, vp, out=o),
+            'backproject': lambda r, o: run(build, 'backproject', f'recs={r}', *bp, vp, out=o),
+            'srclocate':   lambda r, o: run(build, 'srclocate', f'recs={r}', *sl, tp, o)}
+    outs = {'pairasym': out['tab'], 'backproject': out['maps'], 'srclocate': out['cost']}
+    for tool, go in runs.items():
+        p = go(r3, outs[tool])
+        check(f'{tool} S15 recs= of n1 = 3 (x, y, depth) is refused in one line naming the file and n1',
+              sl_refused(p, tool, f'recs={r3}', 'n1=3'), p.stderr[-400:])
+        p = go(r1o, outs[tool])
+        check(f'{tool} S15 recs= of one axis of an odd count is refused in one line naming the file',
+              sl_refused(p, tool, f'recs={r1o}', f'{2 * n - 1} values'), p.stderr[-400:])
+        p = go(rp, out['ref'])
+        check(f'{tool} S15 [control] recs= of n1 = 2 runs', p.returncode == 0, p.stderr[-400:])
+        for tag, r in (('one axis', r1), ('one axis and n2 = 1', r1t)):
+            p = go(r, outs[tool])
+            check(f'{tool} S15 [control] recs= of {tag} is read as x, y pairs in order, to the bit',
+                  p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
+                  p.stderr[-400:])
+    ## n1 = 3, n2 = 4 holds the twelve values of six stations
+    p = runs['pairasym'](r34, out['tab'])
+    check('pairasym S15 recs= of n1 = 3, n2 = 4 for six stations is refused, not read as six pairs',
+          sl_refused(p, 'pairasym', f'recs={r34}', 'n1=3'), p.stderr[-400:])
+
+    ## pickdisp: two stations 3 km apart, a reference curve of two points
+    src, prec, _, _ = pd_volume_j0(work, 2001, 0.004, 3000.0, lambda f: np.full_like(f, 1500.0),
+                                   noise=0.0, name='sl_s15_pd.rsf')
+    pref = pd_ref(work, [1.0, 8.0], [1500.0, 1500.0], name='sl_s15_pd_ref.rsf')
+    pxy  = read_output(prec).reshape(-1, 2)
+    pfv  = read_output(pref).reshape(-1, 2)
+    pd3  = work / 'sl_s15_pd_recs_n1_3.rsf'
+    write_input(pd3, np.column_stack([pxy, np.zeros(2)]).astype('=f4'), ax2(3, 2))
+    pf3  = work / 'sl_s15_pd_ref_n1_3.rsf'
+    write_input(pf3, np.column_stack([pfv, np.zeros(2)]).astype('=f4'), ax2(3, 2))
+    pd1  = work / 'sl_s15_pd_recs_one_axis.rsf'
+    write_input(pd1, pxy.ravel().astype('=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    pf1  = work / 'sl_s15_pd_ref_one_axis.rsf'
+    write_input(pf1, pfv.ravel().astype('=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    pd   = ['fmin=2', 'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341']
+    cv, cv0 = work / 'sl_s15_pd_cv.rsf', work / 'sl_s15_pd_cv0.rsf'
+    for key, rec, ref in (('recs', pd3, pref), ('ref', prec, pf3)):
+        p    = run(build, 'pickdisp', f'recs={rec}', f'ref={ref}', *pd, src, out=cv)
+        name = rec if key == 'recs' else ref
+        last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+        check(f'pickdisp S15 {key}= of n1 = 3 is refused in a line naming the file and n1',
+              p.returncode != 0 and last.startswith('pickdisp: ') and f'{key}={name}' in last
+              and 'n1=3' in last and 'Traceback' not in p.stderr, p.stderr[-400:])
+    p0 = run(build, 'pickdisp', f'recs={prec}', f'ref={pref}', *pd, src, out=cv0)
+    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pf1}', *pd, src, out=cv)
+    check('pickdisp S15 [control] recs= and ref= of one axis are read as pairs in order, to the bit',
+          p0.returncode == 0 and p1.returncode == 0
+          and np.array_equal(read_output(cv), read_output(cv0)), p0.stderr[-300:] + p1.stderr[-300:])
+
+
+def test_srcloc_nonfinite_recs(build, work):
+    ## S16, a station that is not at a finite place (#127): srclocate and
+    ## backproject refuse it in one line naming the station; pairasym
+    ## drops that station's pairs, counts them on their own line, and
+    ## writes the other pairs as it writes them with the sound table
+    xy, rp, vp, tp = sl_point_case(work, 's16', 16)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    t0, t1 = work / 'sl_s16_tab0.rsf', work / 'sl_s16_tab1.rsf'
+    p    = run(build, 'pairasym', f'recs={rp}', *pa, vp, out=t0)
+    check('pairasym S16 [control] the sound table gives 15 pairs and drops none',
+          p.returncode == 0 and read_output(t0).reshape(-1, 9).shape[0] == 15
+          and 'dropped' not in p.stderr, p.stderr[-400:])
+    if p.returncode != 0:
+        return
+    ref  = read_output(t0).reshape(-1, 9)
+    rest = ref[(ref[:, 0] != 2) & (ref[:, 1] != 2)]
+    out  = work / 'sl_s16_out.rsf'
+    for tag, col, val in (('x is nan', 0, np.nan), ('x is inf', 0, np.inf), ('y is -inf', 1, -np.inf)):
+        bad = xy.copy()
+        bad[2, col] = val
+        rb  = sl_recs(work, f's16_{col}_{val}', bad)
+        p   = run(build, 'pairasym', f'recs={rb}', *pa, vp, out=t1)
+        got = read_output(t1).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S16 {tag} of station 2: its five pairs are dropped and counted on their own line',
+              got is not None and 'pairasym: 5 pair(s) of station 2, whose coordinates are not finite, '
+              'dropped' in p.stderr.splitlines() and 'Traceback' not in p.stderr, p.stderr[-400:])
+        check(f'pairasym S16 {tag} of station 2: the other ten pairs are those of the sound table, to the bit',
+              got is not None and np.array_equal(got, rest), f'{got}')
+        for tool, args in (('srclocate', [f'recs={rb}', 'dx=500', 'margin=1000', 'vmin=500',
+                                          'vmax=1500', tp, out]),
+                           ('backproject', [f'recs={rb}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000',
+                                            'dx=500', 'margin=1000', vp, out])):
+            p = run(build, tool, *args)
+            check(f'{tool} S16 {tag} of station 2 is refused in one line naming the station',
+                  sl_refused(p, tool, f'station 2 of recs={rb}', 'not a finite place'), p.stderr[-400:])
+
+
+def sl_write_as(path, arr, axes, fmt):
+    '''arr written in data_format fmt.'''
+    with rsf.create(path, axes=axes, data_format=fmt) as w:
+        w.array[:] = np.asarray(arr).astype(rsf.DTYPES[fmt]).reshape(w.array.shape)
+    return path
+
+
+def test_srcloc_real_data(build, work):
+    ## S17, real data only (#130): a complex volume, recs= or table is
+    ## refused in one line that names the file, from a file or from
+    ## stdin; an int or double file holding the values of the float one
+    ## gives the float one's output, to the bit, as before
+    xy, rp, vp, tp = sl_point_case(work, 's17', 17)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    vf   = rsf.RsfFile(vp)
+    vol  = np.array(vf.array)
+    vax  = list(vf.axes)
+    rax  = list(rsf.RsfFile(rp).axes)
+    tab  = read_output(tp)
+    tax  = list(rsf.RsfFile(tp).axes)
+    vc   = sl_write_as(work / 'sl_s17_vol_c.rsf', vol + 1j * vol[:, :, ::-1], vax, 'native_complex')
+    rc   = sl_write_as(work / 'sl_s17_recs_c.rsf', xy + 0j, rax, 'native_complex')
+    tc   = sl_write_as(work / 'sl_s17_tab_c.rsf', tab + 0j, tax, 'native_complex')
+    out  = {k: work / f'sl_s17_out_{k}.rsf' for k in ('tab', 'maps', 'cost', 'ref')}
+    runs = {'pairasym':    lambda r, v, t, o: run(build, 'pairasym', f'recs={r}', *pa, v, out=o),
+            'backproject': lambda r, v, t, o: run(build, 'backproject', f'recs={r}', *bp, v, out=o),
+            'srclocate':   lambda r, v, t, o: run(build, 'srclocate', f'recs={r}', *sl, t, o)}
+    outs = {'pairasym': out['tab'], 'backproject': out['maps'], 'srclocate': out['cost']}
+    for tool, go in runs.items():
+        outs[tool].unlink(missing_ok=True)
+        if tool != 'srclocate':
+            p = go(rp, vc, tp, outs[tool])
+            check(f'{tool} S17 a complex volume is refused in one line naming the file',
+                  sl_refused(p, tool, f'{vc} holds complex data') and not outs[tool].exists(),
+                  p.stderr[-400:])
+            with open(vc, 'rb') as fh:
+                p = subprocess.run([str(Path(build) / 'gb'), tool, f'recs={rp}',
+                                    *(pa if tool == 'pairasym' else bp), f'out={outs[tool]}'],
+                                   stdin=fh, capture_output=True, text=True,
+                                   env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+            check(f'{tool} S17 a complex volume on stdin is refused in one line naming stdin',
+                  sl_refused(p, tool, 'stdin holds complex data'), p.stderr[-400:])
+        else:
+            p = go(rp, vp, tc, outs[tool])
+            check('srclocate S17 a complex table is refused in one line naming the file',
+                  sl_refused(p, tool, f'{tc} holds complex data') and not outs[tool].exists(),
+                  p.stderr[-400:])
+        p = go(rc, vp, tp, outs[tool])
+        check(f'{tool} S17 a complex recs= is refused in one line naming the file',
+              sl_refused(p, tool, f'recs={rc} holds complex data'), p.stderr[-400:])
+        p = go(rp, vp, tp, out['ref'])
+        check(f'{tool} S17 [control] the float files run', p.returncode == 0, p.stderr[-400:])
+        for fmt in ('native_double', 'native_int'):
+            tag  = fmt.split('_')[1]
+            rr   = sl_write_as(work / f'sl_s17_recs_{tag}.rsf', xy, rax, fmt)
+            what = 'volume and recs=' if tool != 'srclocate' else 'recs=' + (
+                ' and table' if fmt == 'native_double' else '')
+            if tool == 'srclocate':
+                ## the table's lags are fractions: a double table only
+                tt    = tp if fmt == 'native_int' else sl_write_as(
+                    work / f'sl_s17_tab_{tag}.rsf', tab, tax, fmt)
+                files = (rr, vp, tt)
+            else:
+                ## whole numbers, so that int holds the values exactly
+                vr  = np.rint(vol * 2.0 ** 20)
+                vp2 = sl_write_as(work / 'sl_s17_vol_f.rsf', vr, vax, 'native_float')
+                p   = go(rp, vp2, tp, out['ref'])
+                files = (rr, sl_write_as(work / f'sl_s17_vol_{tag}.rsf', vr, vax, fmt), tp)
+            p = go(*files, outs[tool])
+            check(f'{tool} S17 [control] a {tag} {what} give the float output, to the bit',
+                  p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
+                  p.stderr[-400:])
+
+
+def test_srcloc_finite_params(build, work):
+    ## S18, a velocity, grid step or margin that is not finite (#131): each
+    ## is refused in one line that names the parameter and its value; an
+    ## infinite dmax= and pairasym's vhi=inf keep working
+    xy, rp, vp, tp = sl_point_case(work, 's18', 18)
+    out  = work / 'sl_s18_out.rsf'
+    sl   = {'dx': '500', 'margin': '1000', 'vmin': '500', 'vmax': '1500', 'nv': '11'}
+    bp   = {'flo': '1', 'fhi': '4', 'vlo': '300', 'vels': '1000', 'dx': '500', 'margin': '1000'}
+    for tool, base, cases, inp in (
+            ('srclocate', sl, [('dx', 'nan'), ('dy', 'nan'), ('dx', 'inf'), ('margin', 'nan'),
+                               ('margin', 'inf'), ('vmin', 'nan'), ('vmax', 'inf'), ('vmax', 'nan')], tp),
+            ('backproject', bp, [('dx', 'nan'), ('dy', 'inf'), ('margin', 'nan'), ('margin', 'inf'),
+                                 ('vels', 'nan'), ('vels', 'inf'), ('vels', '1000,nan'),
+                                 ('vels', '-inf,1000')], vp)):
+        for key, val in cases:
+            par = dict(base, **{key: val})
+            p   = run(build, tool, f'recs={rp}', *[f'{k}={v}' for k, v in par.items()], inp, out)
+            tok = next(s for s in val.split(',') if not np.isfinite(float(s)))
+            said = (f'vels={val} holds {tok}, which is not a finite velocity' if key == 'vels'
+                    else f'{key}={val} is not a finite number')
+            check(f'{tool} S18 {key}={val} is refused in one line naming it',
+                  sl_refused(p, tool, said), p.stderr[-400:])
+    ## infinite where infinity is a right answer
+    o1, o2 = work / 'sl_s18_a.rsf', work / 'sl_s18_b.rsf'
+    pa = ['flo=1', 'fhi=4', 'vlo=300']
+    p1 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=inf', vp, out=o1)
+    p2 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=1e300', vp, out=o2)
+    check('pairasym S18 [control] vhi=inf gives the windows of vhi=1e300, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+    p1 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=5000', 'dmax=inf', vp, out=o1)
+    p2 = run(build, 'pairasym', f'recs={rp}', *pa, 'vhi=5000', vp, out=o2)
+    check('pairasym S18 [control] dmax=inf is the default, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+    args = [f'{k}={v}' for k, v in bp.items()]
+    p1 = run(build, 'backproject', f'recs={rp}', *args, 'dmax=inf', vp, out=o1)
+    p2 = run(build, 'backproject', f'recs={rp}', *args, vp, out=o2)
+    check('backproject S18 [control] dmax=inf is the default, to the bit',
+          p1.returncode == 0 and p2.returncode == 0
+          and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+
+
+def test_srcloc_seed(build, work):
+    ## S19, a negative seed= (#132): refused in one line where the tool
+    ## draws a subset with it, and not used, nor refused, where no draw
+    ## is made; seed=0 draws
+    xy, rp, vp, tp = sl_point_case(work, 's19', 19)
+    o1, o2 = work / 'sl_s19_a.rsf', work / 'sl_s19_b.rsf'
+    sl = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    bp = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+    for tool, args, inp in (('srclocate', sl, tp), ('backproject', bp, vp)):
+        p = run(build, tool, f'recs={rp}', *args, 'nsub=3', 'seed=-1', inp, o1)
+        check(f'{tool} S19 seed=-1 with a draw of three pairs is refused in one line naming it',
+              sl_refused(p, tool, 'seed=-1 is negative', 'draw of 3 pairs'), p.stderr[-400:])
+        p1 = run(build, tool, f'recs={rp}', *args, 'seed=-1', inp, o1)
+        p2 = run(build, tool, f'recs={rp}', *args, inp, o2)
+        check(f'{tool} S19 [control] seed=-1 with no draw is not used: the default\'s output, to the bit',
+              p1.returncode == 0 and p2.returncode == 0 and p1.stderr == p2.stderr
+              and np.array_equal(read_output(o1), read_output(o2)), p1.stderr[-300:] + p2.stderr[-300:])
+        p = run(build, tool, f'recs={rp}', *args, 'nsub=3', 'seed=0', inp, o1)
+        check(f'{tool} S19 [control] seed=0 draws three pairs', p.returncode == 0, p.stderr[-400:])
+
+
+def test_srcloc_table_checks(build, work):
+    ## S20, srclocate's table checked on both sides (#133): a receiver out
+    ## of range is refused as a master is, an index that is not finite is
+    ## refused before it is cast, a NaN peak lag of a pair fitted is
+    ## refused, and a table of no rows is refused in one line
+    xy, rp, vp, tp = sl_point_case(work, 's20', 20)
+    tab  = read_output(tp).reshape(-1, 9).astype('=f8')
+    tax  = list(rsf.RsfFile(tp).axes)
+    sl   = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    out  = work / 'sl_s20_cost.rsf'
+    ref  = work / 'sl_s20_ref.rsf'
+
+    def table(tag, row, col, val):
+        t = tab.copy()
+        t[row, col] = val
+        return sl_write_as(work / f'sl_s20_{tag}.rsf', t, tax, 'native_float')
+
+    for tag, row, col, val, said in (
+            ('receiver -1', 0, 1, -1.0, 'beyond the 6 of recs=: row 0 has master 0 and receiver -1'),
+            ('master -1',   0, 0, -1.0, 'beyond the 6 of recs=: row 0 has master -1 and receiver 1'),
+            ('receiver 6',  2, 1, 6.0,  'beyond the 6 of recs=: row 2 has master 0 and receiver 6'),
+            ('master nan',  4, 0, np.nan, 'row 4 of '),
+            ('receiver inf', 4, 1, np.inf, 'row 4 of '),
+            ('peak lag nan', 3, 4, np.nan, 'the peak lag of row 3 of ')):
+        out.unlink(missing_ok=True)
+        tb = table(tag.replace(' ', '_'), row, col, val)
+        p  = run(build, 'srclocate', f'recs={rp}', *sl, tb, out)
+        check(f'srclocate S20 a {tag} in row {row} is refused in one line that says where',
+              sl_refused(p, 'srclocate', said) and not out.exists(), p.stderr[-400:])
+    ## a NaN lag in a pair that is not fitted is not read: the table with
+    ## that pair below amin= gives the same map whatever its lag
+    low       = tab.copy()
+    low[3, 3] = 0.1
+    p0 = run(build, 'srclocate', f'recs={rp}', *sl,
+             sl_write_as(work / 'sl_s20_low.rsf', low, tax, 'native_float'), ref)
+    low[3, 4] = np.nan
+    p1 = run(build, 'srclocate', f'recs={rp}', *sl,
+             sl_write_as(work / 'sl_s20_low_nan.rsf', low, tax, 'native_float'), out)
+    check('srclocate S20 [control] a NaN lag in a pair that is not one-sided is not read: the same map, to the bit',
+          p0.returncode == 0 and p1.returncode == 0 and np.array_equal(read_output(out), read_output(ref)),
+          p0.stderr[-300:] + p1.stderr[-300:])
+    ## a table of no rows
+    empty = work / 'sl_s20_empty.rsf'
+    with open(empty, 'wb') as fh:
+        fh.write(b'n1=9\nn2=0\nesize=4\ndata_format="native_float"\nin="stdin"\n\x0c\x0c\x04')
+    p = run(build, 'srclocate', f'recs={rp}', *sl, empty, out)
+    check('srclocate S20 a table of no rows is refused in one line naming it',
+          sl_refused(p, 'srclocate', f'{empty} holds no pair'), p.stderr[-400:])
+    p = run(build, 'srclocate', f'recs={rp}', *sl, tp, out)
+    check('srclocate S20 [control] the sound table runs', p.returncode == 0, p.stderr[-400:])
+
+
+def test_srcloc_vels_key(build, work):
+    ## S21, backproject_vels= (#135): each velocity of vels= is in the key
+    ## as it was given, to the last digit; one that six significant
+    ## digits hold is written in them, as before
+    xy, rp, vp, tp = sl_point_case(work, 's21', 21)
+    out  = work / 'sl_s21_maps.rsf'
+    args = ['flo=1', 'fhi=4', 'vlo=300', 'dx=500', 'margin=1000']
+    third = repr(1e4 / 3)
+    for given, want in (('1234.5678,666.66667,1000', '1234.5678,666.66667,1000'),
+                        (f'1000,2000.0000000001,{third}', f'1000,2000.0000000001,{third}'),
+                        ('750,1e3,1250.5,0.5e4', '750,1000,1250.5,5000')):
+        p   = run(build, 'backproject', f'recs={rp}', *args, f'vels={given}', vp, out=out)
+        key = rsf.RsfFile(out).header.get('backproject_vels') if p.returncode == 0 else None
+        back = [float(s) for s in key.split(',')] if key else []
+        check(f'backproject S21 vels={given}: the key is {want} and reads back as given',
+              key == want and back == [float(s) for s in given.split(',')], f'{key} {p.stderr[-300:]}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9791,6 +10147,13 @@ def main():
         test_srcloc_unreadable(build, work)
         test_srcloc_band(build, work)
         test_srcloc_summary(build, work)
+        test_srcloc_recs_shape(build, work)
+        test_srcloc_nonfinite_recs(build, work)
+        test_srcloc_real_data(build, work)
+        test_srcloc_finite_params(build, work)
+        test_srcloc_seed(build, work)
+        test_srcloc_table_checks(build, work)
+        test_srcloc_vels_key(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
