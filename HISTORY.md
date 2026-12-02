@@ -103,7 +103,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `738d308b` (2026-12-02) proc: only a tool of the core is compared with the package's version, so a sibling's tool of its own version is described in silence
+- `8bacc38c` (2026-12-02) flow: a tool the engine cannot find is named with the step that gets it, and tools of another version are said once
+- `0025e47f` (2026-12-02) proc: fcntl is imported in the copy loop that widens the pipe, so the engine imports where there is no fcntl
+- `182775b3` (2026-12-02) proc: a relative path holding = or starting with - reaches the tool with ./ in front, so the tool reads a file
 - `d6f656c3` (2026-12-02) check_seam, ADR 0046: convert and plot.cli exempt from run(), and the logger and the history line of run() ruled as written (issue #197)
+- `bed593db` (2026-12-02) proc: a tool stderr that is not utf-8 is read with its bad bytes replaced, so the exit codes decide
+- `809e98ca` (2026-12-02) header: an axis and in= make a header to the engine, as to the readers, so the task key follows its binary
+- `c947ce73` (2026-12-02) graph: the action memo folds its values as the key does, so a second task of one function keeps its own identity
 - `b81e4a93` (2026-12-02) check_seam: the package's name read from meta/project.toml, so the gate does not spell the project's name (gate 9b)
 - `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
 - `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
