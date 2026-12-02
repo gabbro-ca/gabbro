@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small
 - `2e34e4ad` (2026-12-02) store, membrane, noisecorr: a result over half the memory budget is held in a temporary file, not in memory
 - `1f31bb66` (2026-12-02) membrane, noisecorr, recovery: the run() docstrings the site renders give each argument its own line and type, and each return its type
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
