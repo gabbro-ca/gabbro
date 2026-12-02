@@ -82,18 +82,21 @@ def run(v, *, op='null', x0=None, y0=None, rad=None, r1=None, r2=None,
     A gridded velocity field edited inside a disk.
 
     Args:
-        v:                  the field, a path or a store: x on axis 1, y on axis 2, a third axis
-        op         (str):   null, scale or column
-        x0, y0     (float): the centre of the disk [m]
-        rad        (float): the radius of the disk [m]
-        r1, r2     (float): op=null, the ring the mean is taken on [m]; r1 is rad when None
-        fac        (float): op=scale, the factor
-        amin, amax (float): op=scale, the coordinates touched; no limit when None
-        coord:              op=scale, a volume holding the coordinate (a path or a store), axis 3's when None
-        col:                op=column, the value of each slice (a path or a store)
+        v     (str or Store): the field: x on axis 1, y on axis 2, a third axis
+        op    (str):          null, scale or column
+        x0    (float):        x of the centre of the disk [m]
+        y0    (float):        y of the centre of the disk [m]
+        rad   (float):        the radius of the disk [m]
+        r1    (float):        op=null, the inner radius of the ring the mean is taken on [m]; rad when None
+        r2    (float):        op=null, the outer radius of that ring [m]
+        fac   (float):        op=scale, the factor
+        amin  (float):        op=scale, the least coordinate touched; no limit when None
+        amax  (float):        op=scale, the greatest coordinate touched; no limit when None
+        coord (str or Store): op=scale, a volume holding the coordinate; axis 3's when None
+        col   (str or Store): op=column, the value of each slice
 
     Returns:
-        MemoryStore: the edited field, float32, on the field's three axes
+        (MemoryStore): the edited field, float32, on the field's three axes
 
     Raises:
         ToolError: the refusal the command line prints

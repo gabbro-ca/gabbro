@@ -67,15 +67,18 @@ def run(*, x0=None, y0=None, r1=None, r2=None, nsrc=1000, seeds=(1,), seedpos=10
     in area on an annulus, then the local source.
 
     Args:
-        x0, y0     (float): the centre of the annulus [m]
-        r1, r2     (float): its radii [m]
-        nsrc       (int):   sources per seed
-        seeds      (list):  the seeds, each a group of the table, 1 or more
-        seedpos    (int):   offset of each seed's generator
-        xloc, yloc (float): the local source [m], group 0, written last; none when None
+        x0      (float): x of the centre of the annulus [m]
+        y0      (float): y of the centre of the annulus [m]
+        r1      (float): the inner radius of the annulus [m]
+        r2      (float): the outer radius of the annulus [m]
+        nsrc    (int):   sources per seed
+        seeds   (list):  the seeds, each a group of the table, 1 or more
+        seedpos (int):   offset of each seed's generator
+        xloc    (float): x of the local source [m], group 0, written last; none when None
+        yloc    (float): y of the local source [m]; none when None
 
     Returns:
-        MemoryStore: the table, float32: x [m], y [m] and group on axis 1, one source per row
+        (MemoryStore): the table, float32: x [m], y [m] and group on axis 1, one source per row
 
     Raises:
         ToolError: the refusal the command line prints
