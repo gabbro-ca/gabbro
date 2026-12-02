@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4a30ef57` (2026-12-02) correlate: the default maxlag is the longer length less one, every lag at which the two inputs overlap
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
 - `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
