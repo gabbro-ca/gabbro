@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{ArgMatches, Command};
 use gabbro_core::kernels::smooth::smooth;
-use gabbro_core::{bail, Input, Precision, Real, Result, MAX_DIM};
+use gabbro_core::{bail, Input, Precision, Result, Sample, MAX_DIM};
 
 use crate::cli;
 
@@ -76,7 +76,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
 /// Read, smooth, and write in the input's precision; the output keeps
 /// the input's format (xdr stays xdr).
-fn apply<T: Real>(
+fn apply<T: Sample>(
     m: &ArgMatches,
     inputs: &[Option<PathBuf>],
     output: Option<&Path>,

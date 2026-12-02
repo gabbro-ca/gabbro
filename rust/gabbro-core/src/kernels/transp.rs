@@ -175,15 +175,15 @@ fn fill(src: &[u8], u: usize, p: &Plan, s: Span, dst: &mut [u8]) {
 /// View bytes as `N`-byte units. `[u8; N]` has alignment 1, so any
 /// slice whose length is a multiple of N qualifies.
 fn units<const N: usize>(b: &[u8]) -> &[[u8; N]] {
-    debug_assert_eq!(b.len() % N, 0);
-    // SAFETY: [u8; N] has size N and alignment 1; the length is in range.
-    unsafe { std::slice::from_raw_parts(b.as_ptr() as *const [u8; N], b.len() / N) }
+    let (units, rest) = b.as_chunks();
+    debug_assert!(rest.is_empty());
+    units
 }
 
 fn units_mut<const N: usize>(b: &mut [u8]) -> &mut [[u8; N]] {
-    debug_assert_eq!(b.len() % N, 0);
-    // SAFETY: as in `units`, and the borrow is exclusive.
-    unsafe { std::slice::from_raw_parts_mut(b.as_mut_ptr() as *mut [u8; N], b.len() / N) }
+    let (units, rest) = b.as_chunks_mut();
+    debug_assert!(rest.is_empty());
+    units
 }
 
 /// Split the span over rayon when it is big enough: by slabs, else by

@@ -82,7 +82,7 @@ pub fn good_size(n: usize) -> usize {
     loop {
         let mut m = n;
         for p in [2, 3, 5, 7, 11] {
-            while m % p == 0 {
+            while m.is_multiple_of(p) {
                 m /= p;
             }
         }
@@ -152,14 +152,14 @@ impl Fft1Plan {
             || self.scratch(),
             |w, (src, dst)| {
                 for (h, &x) in w.real.iter_mut().zip(src) {
-                    *h = Real::to_f64(x);
+                    *h = x.as_();
                 }
                 w.real[n1..].fill(0.0);
                 self.r2c
                     .process_with_scratch(&mut w.real, &mut w.spec, &mut w.work)
                     .expect("buffers sized by the plan");
                 for (o, c) in dst.iter_mut().zip(&w.spec) {
-                    *o = Complex::new(<T as Real>::from_f64(c.re * s), <T as Real>::from_f64(c.im * s));
+                    *o = Complex::new(T::from_f64(c.re * s).unwrap(), T::from_f64(c.im * s).unwrap());
                 }
             },
         );
@@ -178,7 +178,7 @@ impl Fft1Plan {
             || self.scratch(),
             |w, (src, dst)| {
                 for (c, x) in w.spec.iter_mut().zip(src) {
-                    *c = Complex::new(Real::to_f64(x.re), Real::to_f64(x.im));
+                    *c = Complex::new(x.re.as_(), x.im.as_());
                 }
                 w.spec[0].im = 0.0;
                 if nfft % 2 == 0 {
@@ -188,7 +188,7 @@ impl Fft1Plan {
                     .process_with_scratch(&mut w.spec, &mut w.real, &mut w.work)
                     .expect("buffers sized by the plan, edge bins real");
                 for (o, &h) in dst.iter_mut().zip(&w.real) {
-                    *o = <T as Real>::from_f64(h * s);
+                    *o = T::from_f64(h * s).unwrap();
                 }
             },
         );

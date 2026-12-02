@@ -13,6 +13,7 @@ license.workspace      = true
 rust-version.workspace = true
 
 [dependencies]
+bytemuck   = { workspace = true }
 memmap2 = { workspace = true }
 rayon   = { workspace = true }
 realfft = { workspace = true }

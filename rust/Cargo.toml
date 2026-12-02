@@ -7,19 +7,23 @@
 [workspace]
 resolver = "2"
 members  = ["gabbro-core", "gabbro-cli", "gabbro-py"]
+# gabbro-py is an extension module and links only under maturin
+default-members = ["gabbro-core", "gabbro-cli"]
 
 [workspace.package]
 version      = "0.1.0"
-edition      = "2021"
+edition      = "2024"
 license      = "Apache-2.0"
-rust-version = "1.80"
+rust-version = "1.98"
 
 [workspace.dependencies]
 gabbro-core = { path = "gabbro-core" }
+bytemuck    = "1.25"
 clap        = { version = "4.6", features = ["string"] }
 libc        = "0.2"
 memmap2     = "0.9"
 ndarray     = "0.17"
+num-complex = { version = "0.4", features = ["bytemuck"] }
 numpy       = "0.30"
 pyo3        = { version = "0.30", features = ["extension-module", "abi3-py311"] }
 rayon       = "1.12"

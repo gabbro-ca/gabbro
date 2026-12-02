@@ -106,15 +106,14 @@ pub fn files(m: &ArgMatches, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<P
         Some(o) => dash(&o),
         None => pos.get(n).and_then(|p| dash(p)),
     };
-    if let Some(o) = &output {
-        if inputs.iter().flatten().any(|i| same_file(i, o)) {
+    if let Some(o) = &output
+        && inputs.iter().flatten().any(|i| same_file(i, o)) {
             bail!(
                 "output '{}' is also an input; a tool cannot read and overwrite one file. write to another \
                  name, then mv",
                 o.display()
             );
         }
-    }
     Ok((inputs, output))
 }
 

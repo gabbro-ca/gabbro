@@ -50,11 +50,10 @@ pub fn cgroup_limit() -> Option<u64> {
         } else {
             format!("/sys/fs/cgroup/memory{group}/memory.limit_in_bytes")
         };
-        if let Some(v) = std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse::<u64>().ok()) {
-            if v > 0 && v < (1 << 60) {
+        if let Some(v) = std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse::<u64>().ok())
+            && v > 0 && v < (1 << 60) {
                 return Some(v);
             }
-        }
         match group.rfind('/') {
             Some(i) if !group.is_empty() && group != "/" => group.truncate(i),
             _ => return None,

@@ -8,7 +8,7 @@ use clap::{Arg, ArgMatches, Command};
 use gabbro_core::fmt::snap;
 use gabbro_core::kernels::fft1::{good_size, half_len, Complex, Fft1Plan, Norm};
 use gabbro_core::rsf::decode;
-use gabbro_core::{bail, Axis, Format, Input, Output, Precision, Real, Result};
+use gabbro_core::{bail, Axis, Format, Input, Output, Precision, Result, Sample};
 
 use crate::cli;
 
@@ -54,17 +54,8 @@ pub fn command() -> Command {
     cli::common(cmd, "the input")
 }
 
-/// Bytes of native complex samples, as they go to disk.
-fn complex_bytes(v: &[Complex<f32>]) -> &[u8] {
-    // SAFETY: Complex<f32> is repr(C) {re, im} with no padding, and any
-    // byte pattern is a valid u8.
-    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
-}
-
 fn decode_complex(bytes: &[u8], out: &mut [Complex<f32>]) {
-    for (o, c) in out.iter_mut().zip(bytes.chunks_exact(8)) {
-        *o = Complex::new(f32::from_ne_bytes([c[0], c[1], c[2], c[3]]), f32::from_ne_bytes([c[4], c[5], c[6], c[7]]));
-    }
+    bytemuck::cast_slice_mut(out).copy_from_slice(bytes);
 }
 
 /// The next `buf.len()` bytes of the binary: borrowed from the map, or
@@ -215,7 +206,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
 /// Forward over `T` samples; the spectrum goes out as native_complex,
 /// each f64 bin rounded once to f32 (RSF has no double complex).
-fn forward_blocks<T: Real>(
+fn forward_blocks<T: Sample>(
     inp: &mut Input,
     out: &mut Output,
     plan: &Fft1Plan,
@@ -229,17 +220,17 @@ fn forward_blocks<T: Real>(
     let zero = Complex::new(T::zero(), T::zero());
     let mut spec = vec![zero; block * nc];
     let mut spec32 = vec![Complex::new(0.0f32, 0.0); block * nc];
-    let mut raw = vec![0u8; block * nin * T::SIZE];
+    let mut raw = vec![0u8; block * nin * size_of::<T>()];
     let (mut pos, mut done) = (0usize, 0usize);
     while done < ntr {
         let nb = (ntr - done).min(block);
-        let bytes = next_bytes(inp, &mut pos, &mut raw[..nb * nin * T::SIZE])?;
+        let bytes = next_bytes(inp, &mut pos, &mut raw[..nb * nin * size_of::<T>()])?;
         let reals = decode::<T>(bytes, fmt);
         plan.forward_into(&reals, nin, &mut spec[..nb * nc], norm);
         for (o, c) in spec32.iter_mut().zip(&spec[..nb * nc]) {
-            *o = Complex::new(Real::to_f64(c.re) as f32, Real::to_f64(c.im) as f32);
+            *o = Complex::new(c.re.as_() as f32, c.im.as_() as f32);
         }
-        out.write(complex_bytes(&spec32[..nb * nc]))?;
+        out.write(bytemuck::cast_slice(&spec32[..nb * nc]))?;
         done += nb;
     }
     Ok(())

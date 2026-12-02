@@ -18,7 +18,7 @@ use same_file::Handle;
 use crate::fmt::{fmt_double, parse_double, parse_int, parse_int64};
 use crate::format::{Axis, Format, MAX_DIM};
 use crate::header::{self, Dict, HDR_MAX, SEP};
-use crate::real::{Precision, Real};
+use crate::real::{Precision, Sample};
 use crate::{bail, Error, Result};
 
 const HOME_TAG: &str = "myhome";
@@ -206,11 +206,10 @@ impl Header {
             bail!("the product of n1..n{} overflows int64", self.ndim());
         }
         if self.format != Format::AsciiFloat {
-            if let Some(n) = self.dict.get("esize").and_then(parse_int) {
-                if n as usize != self.format.esize() {
+            if let Some(n) = self.dict.get("esize").and_then(parse_int)
+                && n as usize != self.format.esize() {
                     bail!("esize={n} disagrees with {}", self.format.name());
                 }
-            }
             if self.size().and_then(|s| s.checked_mul(self.esize() as i64)).is_none() {
                 bail!("the byte count of the shape overflows int64");
             }
@@ -523,13 +522,27 @@ impl Input {
 
     /// The whole binary as native samples of type `T`: f32 from native or
     /// xdr floats, f64 from native doubles.
-    pub fn reals<T: Real>(&mut self) -> Result<Vec<T>> {
+    pub fn reals<T: Sample>(&mut self) -> Result<Vec<T>> {
         let fmt = self.header.format;
         if !fits::<T>(fmt) {
             bail!("data_format is {}, not {}", fmt.name(), T::FORMAT.name());
         }
         let bytes = self.bytes()?;
-        Ok(decode::<T>(&bytes, fmt))
+        Ok(decode::<T>(&bytes, fmt).into_owned())
+    }
+
+    /// The next `out.len()` samples, read straight into `out` (xdr
+    /// swapped to native).
+    pub fn read_reals<T: Sample>(&mut self, out: &mut [T]) -> Result<()> {
+        let fmt = self.header.format;
+        if !fits::<T>(fmt) {
+            bail!("data_format is {}, not {}", fmt.name(), T::FORMAT.name());
+        }
+        self.read_exact(bytemuck::cast_slice_mut(out))?;
+        if fmt != T::FORMAT {
+            swap_bytes(out);
+        }
+        Ok(())
     }
 
     /// The whole binary as native floats (xdr swapped).
@@ -543,35 +556,43 @@ impl Input {
 }
 
 /// `fmt` holds samples of type `T`.
-fn fits<T: Real>(fmt: Format) -> bool {
+fn fits<T: Sample>(fmt: Format) -> bool {
     fmt == T::FORMAT || (T::FORMAT == Format::NativeFloat && fmt == Format::XdrFloat)
 }
 
-/// Samples from bytes in `fmt` (native, or big-endian for xdr).
-pub fn decode<T: Real>(bytes: &[u8], fmt: Format) -> Vec<T> {
-    let read: fn(&[u8]) -> T = if fmt == Format::XdrFloat { T::read_be } else { T::read_ne };
-    bytes.chunks_exact(T::SIZE).map(read).collect()
-}
-
-/// Bytes in `fmt` from samples.
-pub fn encode<T: Real>(data: &[T], fmt: Format) -> Vec<u8> {
-    let mut out = Vec::with_capacity(data.len() * T::SIZE);
-    if fmt == Format::XdrFloat {
-        data.iter().for_each(|v| v.write_be(&mut out));
-    } else {
-        data.iter().for_each(|v| v.write_ne(&mut out));
+/// Reverse each sample's bytes: big-endian (xdr) to native, or back, on a
+/// little-endian host. A big-endian host already has xdr's order.
+fn swap_bytes<T: Sample>(data: &mut [T]) {
+    if cfg!(target_endian = "little") {
+        let n = size_of::<T>();
+        bytemuck::cast_slice_mut::<T, u8>(data).chunks_exact_mut(n).for_each(<[u8]>::reverse);
     }
-    out
 }
 
-/// Floats from bytes in `fmt` (native or big-endian).
-pub fn decode_f32(bytes: &[u8], fmt: Format) -> Vec<f32> {
-    decode::<f32>(bytes, fmt)
+/// Samples from bytes in `fmt` (native, or big-endian for xdr): borrowed
+/// in place when native and aligned, else copied once.
+pub fn decode<T: Sample>(bytes: &[u8], fmt: Format) -> Cow<'_, [T]> {
+    if fmt == T::FORMAT
+        && let Ok(s) = bytemuck::try_cast_slice(bytes) {
+            return Cow::Borrowed(s);
+        }
+    let mut v = vec![T::zero(); bytes.len() / size_of::<T>()];
+    let n = size_of_val(v.as_slice());
+    bytemuck::cast_slice_mut(&mut v).copy_from_slice(&bytes[..n]);
+    if fmt != T::FORMAT {
+        swap_bytes(&mut v);
+    }
+    Cow::Owned(v)
 }
 
-/// Bytes in `fmt` from floats.
-pub fn encode_f32(data: &[f32], fmt: Format) -> Vec<u8> {
-    encode::<f32>(data, fmt)
+/// Bytes in `fmt` from samples: borrowed when `fmt` is native.
+pub fn encode<T: Sample>(data: &[T], fmt: Format) -> Cow<'_, [u8]> {
+    if fmt == T::FORMAT {
+        return Cow::Borrowed(bytemuck::cast_slice(data));
+    }
+    let mut v = data.to_vec();
+    swap_bytes(&mut v);
+    Cow::Owned(bytemuck::cast_slice(&v).to_vec())
 }
 
 // ---- writing -------------------------------------------------------------
@@ -791,15 +812,13 @@ impl Output {
 
     /// Write samples of type `T` in the output's format, which must hold
     /// them (set it with `header.set_format(T::FORMAT)` or keep an xdr one).
-    pub fn write_reals<T: Real>(&mut self, data: &[T]) -> Result<()> {
+    pub fn write_reals<T: Sample>(&mut self, data: &[T]) -> Result<()> {
         let fmt = self.header.format;
         if !fits::<T>(fmt) {
             bail!("data_format is {}; cannot write {} samples", fmt.name(), T::FORMAT.name());
         }
         if fmt == T::FORMAT {
-            // SAFETY: f32 and f64 have no padding and any byte pattern is valid u8.
-            let bytes = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, std::mem::size_of_val(data)) };
-            return self.write(bytes);
+            return self.write(bytemuck::cast_slice(data));
         }
         for chunk in data.chunks(1 << 16) {
             self.write(&encode(chunk, fmt))?;

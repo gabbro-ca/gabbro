@@ -18,7 +18,7 @@ use gabbro_core::kernels::fft1::{good_size, half_len, Complex, Norm};
 use gabbro_core::kernels::window::{axis_window, window_bytes, AxisSel, Win};
 use gabbro_core::kernels::{bandpass as bp, fft1 as ft, smooth as sm, transp as tr};
 use gabbro_core::{Axis, Real, MAX_DIM};
-use numpy::{Element, PyArray, PyArrayDyn, PyArrayMethods, PyReadonlyArrayDyn, PyReadwriteArrayDyn, PyUntypedArrayMethods};
+use numpy::{Element, PyArray, PyArrayMethods, PyReadonlyArrayDyn, PyReadwriteArrayDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;

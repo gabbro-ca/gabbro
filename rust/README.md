@@ -6,16 +6,18 @@ The motivation is in the outside review notes (`gabbro-review.md` and `gabbro-ru
 
 ## Layout
 
-- `gabbro-core`: RSF reading and writing, the header grammar, the `GB_DATAPATH` placement rules, and the kernels. A kernel is a plain function over a slice in RSF order (axis 1 fastest), generic over `f32` and `f64` through the `Real` trait. No I/O in the kernels.
+- `gabbro-core`: RSF reading and writing, the header grammar, the `GB_DATAPATH` placement rules, and the kernels. A kernel is a plain function over a slice in RSF order (axis 1 fastest), generic over `f32` and `f64`. `Real` is only a name for the num-traits bounds a kernel needs (`Float`, `AsPrimitive<f64>`, plus `FftNum` and `bytemuck::Pod`), and `Sample` adds the one thing num-traits can't give, the RSF format tag, for the I/O. No I/O in the kernels.
 - `gabbro-cli`: the `gb` command, one `clap` subcommand per tool (`gb window --f1 300 --n1 400 in.rsf out.rsf`). RSF on stdin and stdout, so pipes work as before. It does not keep the old `key=value` grammar.
 - `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import _gabbro_rs`).
 - `compat/gb`: a test adapter, not part of the product. It puts the old `key=value` command line in front of the Rust tools so the existing test suites run unchanged against a mixed build.
 
 ## Building and testing
 
+It needs Rust 1.98 or newer (edition 2024).
+
 ```sh
 cd rust
-cargo build --release                # target/release/gb
+cargo build --release                # target/release/gb (gabbro-py builds only under maturin)
 cargo test -p gabbro-core
 uvx maturin build --release -m gabbro-py/Cargo.toml -o wheels
 ```
@@ -38,27 +40,31 @@ Byte parity against the C tools, on packed outputs (header and binary):
 - `smooth` is identical on both platforms. Apple clang fuses `acc += w*x` into a fused multiply-add on arm64 and gcc does not on x86-64, so the C output itself differs between the two. The port follows the local rule (`mul_add` on aarch64 only) to stay identical to the C build beside it. It would be cleaner to pick one rule everywhere.
 - `fft1` and `bandpass` replace PocketFFT with `realfft`. Small and medium cases are identical. On large inputs a handful of values differ by 1 ulp (53 of 125M for `fft1` and 12 of 250M for `bandpass` on the Mac).
 
-Speed on 1 GB of float32 (n1=2000, n2=125000), file in and file out, best of 3. The Mac's C build has no OpenMP, so C runs on one core there.
+Speed on 1 GB of float32 (n1=2000, n2=125000), file in and file out, best of 3, with `RAYON_NUM_THREADS` and `OMP_NUM_THREADS` setting the threads. On macOS arm64 (6 performance and 12 efficiency cores), where the C build has no OpenMP, so C runs on one core:
 
-| tool | C (1 core) | Rust (1 core) | Rust (18 cores) |
-|---|---|---|---|
-| window | 0.23 s | 0.06 s | 0.06 s |
-| smooth (rect1=10 rect2=3) | 6.67 s | 3.37 s | 0.64 s |
-| fft1 | 0.51 s | 1.11 s | 0.45 s |
-| bandpass (flo=5 fhi=60) | 0.95 s | 1.89 s | 0.53 s |
-| transp (plane=12) | 1.79 s | 0.29 s | 0.20 s |
+| tool | C (1) | Rust (1) | Rust (4) | Rust (8) | Rust (18) |
+|---|---|---|---|---|---|
+| window | 0.39 s | 0.08 s | 0.08 s | 0.08 s | 0.08 s |
+| smooth (rect1=10 rect2=3) | 6.82 s | 3.04 s | 0.97 s | 0.63 s | 0.45 s |
+| fft1 | 0.49 s | 0.91 s | 0.33 s | 0.26 s | 0.20 s |
+| bandpass (flo=5 fhi=60) | 1.00 s | 1.58 s | 0.51 s | 0.36 s | 0.26 s |
+| transp (plane=12) | 1.67 s | 0.28 s | 0.20 s | 0.19 s | 0.19 s |
 
-On Linux x86-64 (480 MB, n1=2000, one P-core pinned with `taskset`, then 8 threads for both, since that C build has OpenMP):
+On Linux x86-64 (8 P-cores and 16 E-cores, not pinned), where the C build has OpenMP:
 
-| tool | C (1) | Rust (1) | C (8) | Rust (8) |
-|---|---|---|---|---|
-| window | 0.09 s | 0.06 s | 0.09 s | 0.07 s |
-| smooth | 5.88 s | 2.01 s | 5.58 s | 0.70 s |
-| fft1 | 0.44 s | 0.50 s | 0.26 s | 0.36 s |
-| bandpass | 0.71 s | 0.62 s | 0.31 s | 0.39 s |
-| transp | 0.68 s | 0.27 s | 0.66 s | 0.22 s |
+| tool | C (1) | Rust (1) | C (8) | Rust (8) | C (24) | Rust (24) |
+|---|---|---|---|---|---|---|
+| window | 0.29 s | 0.16 s | 0.28 s | 0.16 s | 0.29 s | 0.16 s |
+| smooth | 13.09 s | 3.80 s | 13.11 s | 1.19 s | 13.11 s | 1.00 s |
+| fft1 | 0.78 s | 0.66 s | 0.38 s | 0.50 s | 0.34 s | 0.36 s |
+| bandpass | 1.43 s | 0.92 s | 0.48 s | 0.39 s | 0.37 s | 0.34 s |
+| transp | 1.36 s | 0.43 s | 1.36 s | 0.31 s | 1.35 s | 0.31 s |
 
-`window`, `smooth` and `transp` are faster from better algorithms alone. The FFT tools are about 2x slower than C on one Mac core at n1=2000. `realfft` keeps up with PocketFFT at powers of two (0.35 s against 0.38 s at n=2048) and falls behind at lengths with factors of 5, which are common trace lengths. On x86-64 the gap mostly closes. An investigation of the aarch64 gap is in progress.
+`window`, `smooth` and `transp` are faster from better algorithms alone, and only `fft1` and `bandpass` are threaded in the C tools. On x86-64 both FFT tools level off near 0.35 s for C and Rust alike past 8 threads, which I think is the cost of reading and writing 1 GB rather than compute (the Rust `fft1` at 8 threads is noise from running unpinned). `transp` and `window` are bound by memory bandwidth, so threads barely help them.
+
+The FFT tools are slower than C on one Mac core. That comes from rustfft: its NEON planner uses the generic mixed-radix algorithm with scalar transposes at lengths with factors of 5 (common trace lengths, like 2000), while its AVX planner has fast kernels for them, so on x86-64 `realfft` is already 1.5 to 2x faster than PocketFFT. rustfft's master branch (upstream PR #210, not yet released) moves the NEON planner to its RadixN algorithm. Patched to that commit, the transform at n=2000 is about 2.5x faster on the Mac and slightly ahead of PocketFFT, and on one core `bandpass` matched C (0.91 s against 0.93 s) and `fft1` came down to 0.66 s (both measured before the switch to `bytemuck` below). The reference suite passes with the patch too. The branch stays on the released 6.4.1 until a release includes it.
+
+Reading samples with `bytemuck` (borrowed straight from the memory map when native and aligned, else read straight into the sample buffer) took the per-sample decode off the main thread. That alone made one core 8 to 15% faster on the FFT tools, and on 18 cores it took `fft1` from a 1.7x to a 4.6x speedup and `bandpass` from 2.5x to 6.0x.
 
 Calling a tool from Python on a numpy array (in process) against writing an RSF file, running the tool, and reading the result back (subprocess), best of 5:
 

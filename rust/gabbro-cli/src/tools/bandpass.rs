@@ -6,7 +6,7 @@
 
 use clap::{ArgMatches, Command};
 use gabbro_core::kernels::bandpass::{Bandpass, BandpassPlan};
-use gabbro_core::{bail, Format, Input, Output, Precision, Real, Result};
+use gabbro_core::{bail, Input, Output, Precision, Result, Sample};
 
 use crate::cli;
 
@@ -87,21 +87,15 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 }
 
 /// Filter the input block by block, a whole number of traces at a time.
-fn stream<T: Real>(inp: &mut Input, out: &mut Output, plan: &BandpassPlan, n1: usize, total: usize) -> Result<()> {
-    let fmt = inp.header.format;
-    let read: fn(&[u8]) -> T = if fmt == Format::XdrFloat { T::read_be } else { T::read_ne };
+fn stream<T: Sample>(inp: &mut Input, out: &mut Output, plan: &BandpassPlan, n1: usize, total: usize) -> Result<()> {
     let ntr = total / n1;
-    let nblk = (BLOCK_BYTES / (T::SIZE * n1)).clamp(1, ntr);
-    let mut raw = vec![0u8; nblk * n1 * T::SIZE];
-    let mut data = vec![T::default(); nblk * n1];
+    let nblk = (BLOCK_BYTES / (size_of::<T>() * n1)).clamp(1, ntr);
+    let mut data = vec![T::zero(); nblk * n1];
     let mut tr = 0;
     while tr < ntr {
         let nb = nblk.min(ntr - tr);
-        let (bytes, block) = (&mut raw[..nb * n1 * T::SIZE], &mut data[..nb * n1]);
-        inp.read_exact(bytes)?;
-        for (v, b) in block.iter_mut().zip(bytes.chunks_exact(T::SIZE)) {
-            *v = read(b);
-        }
+        let block = &mut data[..nb * n1];
+        inp.read_reals(block)?;
         plan.apply(block)?;
         out.write_reals(block)?;
         tr += nb;

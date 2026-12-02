@@ -19,7 +19,7 @@ pub mod rsf;
 
 pub use error::{Error, Result};
 pub use format::{Axis, Format, MAX_DIM};
-pub use real::{Precision, Real};
+pub use real::{Precision, Real, Sample};
 pub use rsf::{Header, Input, Layout, Output};
 
 /// The version stamped into history lines.

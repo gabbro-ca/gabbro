@@ -48,14 +48,14 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, w: &[f64]) {
             if i - (r - 1) >= 0 && i + (r - 1) < ni {
                 // the interior: every lag is in range, no mirror needed
                 for l in -(r - 1)..=r - 1 {
-                    acc = fmac(acc, w[l.unsigned_abs() as usize], Real::to_f64(s[(i + l) as usize]));
+                    acc = fmac(acc, w[l.unsigned_abs() as usize], s[(i + l) as usize].as_());
                 }
             } else {
                 for l in -(r - 1)..=r - 1 {
-                    acc = fmac(acc, w[l.unsigned_abs() as usize], Real::to_f64(s[reflect(i + l, ni)]));
+                    acc = fmac(acc, w[l.unsigned_abs() as usize], s[reflect(i + l, ni)].as_());
                 }
             }
-            *out = <T as Real>::from_f64(acc);
+            *out = T::from_f64(acc).unwrap();
         }
     });
 }
@@ -80,11 +80,11 @@ fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, w: &
                 let wl = w[l.unsigned_abs() as usize];
                 let row = block + reflect(i + l, ni) * stride + j0;
                 for (a, &x) in acc.iter_mut().zip(&src[row..row + len]) {
-                    *a = fmac(*a, wl, Real::to_f64(x));
+                    *a = fmac(*a, wl, x.as_());
                 }
             }
             for (o, &a) in d[j0..j0 + len].iter_mut().zip(acc.iter()) {
-                *o = <T as Real>::from_f64(a);
+                *o = T::from_f64(a).unwrap();
             }
         }
     });

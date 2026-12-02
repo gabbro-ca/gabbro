@@ -61,24 +61,21 @@ impl Bandpass {
         if self.flo.is_none() && self.fhi.is_none() {
             bail!("no flo or fhi names a corner");
         }
-        if let Some(f) = self.flo {
-            if f.is_nan() || f <= 0.0 {
+        if let Some(f) = self.flo
+            && (f.is_nan() || f <= 0.0) {
                 bail!("flo must be a positive frequency");
             }
-        }
-        if let Some(f) = self.fhi {
-            if f.is_nan() || f <= 0.0 {
+        if let Some(f) = self.fhi
+            && (f.is_nan() || f <= 0.0) {
                 bail!("fhi must be a positive frequency");
             }
-        }
         if self.nlo < 1 || self.nhi < 1 {
             bail!("nlo and nhi are orders; at least 1");
         }
-        if let (Some(lo), Some(hi)) = (self.flo, self.fhi) {
-            if lo >= hi {
+        if let (Some(lo), Some(hi)) = (self.flo, self.fhi)
+            && lo >= hi {
                 bail!("flo={} is at or above fhi={}, an empty band", fmt_double(lo), fmt_double(hi));
             }
-        }
         Ok(())
     }
 
@@ -109,7 +106,7 @@ fn good_size(mut n: usize) -> usize {
     loop {
         let mut m = n;
         for p in [2, 3, 5, 7, 11] {
-            while m % p == 0 {
+            while m.is_multiple_of(p) {
                 m /= p;
             }
         }
@@ -133,7 +130,7 @@ fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
         rate = fhi * (PI / (2.0 * p.nhi as f64)).sin();
     }
     let mut len = ((1e6f64).ln() / (2.0 * PI * rate * d)).ceil();
-    if flo > 0.0 && p.nlo % 2 != 0 && len < n as f64 {
+    if flo > 0.0 && !p.nlo.is_multiple_of(2) && len < n as f64 {
         len = n as f64;
     }
     len
@@ -209,7 +206,7 @@ impl BandpassPlan {
     fn trace<T: Real>(&self, t: &mut [T], w: &mut Scratch) {
         let n1 = self.n1;
         for (x, &v) in w.x[..n1].iter_mut().zip(t.iter()) {
-            *x = Real::to_f64(v);
+            *x = v.as_();
         }
         w.x[n1..].fill(0.0);
         // lengths are the plan's own, so neither transform can fail
@@ -219,13 +216,13 @@ impl BandpassPlan {
         }
         // the half-complex form has no imaginary part at 0 or Nyquist
         w.c[0].im = 0.0;
-        if self.nfft % 2 == 0 {
+        if self.nfft.is_multiple_of(2) {
             w.c[self.nfft / 2].im = 0.0;
         }
         self.inv.process_with_scratch(&mut w.c, &mut w.x, &mut w.s).expect("inverse transform");
         let scale = 1.0 / self.nfft as f64;
         for (v, &x) in t.iter_mut().zip(&w.x[..n1]) {
-            *v = <T as Real>::from_f64(x * scale);
+            *v = T::from_f64(x * scale).unwrap();
         }
     }
 
@@ -233,7 +230,7 @@ impl BandpassPlan {
     /// axis 1 fastest) in place, traces in parallel. Each trace is
     /// computed alone, so the result does not depend on the threads.
     pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
-        if data.len() % self.n1 != 0 {
+        if !data.len().is_multiple_of(self.n1) {
             bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
         }
         data.par_chunks_mut(self.n1).for_each_init(|| self.scratch(), |w, t| self.trace(t, w));
