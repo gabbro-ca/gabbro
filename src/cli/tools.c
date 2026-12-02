@@ -595,7 +595,7 @@ static const char *const refs_convolve[] = {
 };
 
 static const gb_param params_correlate[] = {
-    { "maxlag", "int", "the full overlap",
+    { "maxlag", "int", "the longer length less one",
       "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
       "them", NULL },
 };
@@ -607,11 +607,11 @@ static const char desc_correlate[] =
     "interval, centred so that o1 = oa - ob - maxlag d: the axis\n"
     "carries the true time lag, origins included, and the\n"
     "autocorrelation of a file with itself peaks at lag zero. maxlag=\n"
-    "is in samples and covers the full overlap of the two lengths\n"
-    "unless said; one past any overlap is refused. The intervals must\n"
-    "match exactly. Both inputs are held whole in memory, and the\n"
-    "output beside them. Float data only; run dd first for anything\n"
-    "else.\n";
+    "is in samples and is the longer length less one unless said,\n"
+    "every lag at which the two lengths overlap; one past any overlap\n"
+    "is refused. The intervals must match exactly. Both inputs are\n"
+    "held whole in memory, and the output beside them. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",

@@ -334,7 +334,7 @@
    "name": "correlate",
    "binary": "gbcorrelate",
    "summary": "Cross-correlate traces along axis 1 onto a lag axis.",
-   "description": "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\nthe second input is either one trace, correlated against every\ntrace of the first, or the first's shape exactly, correlated\npairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\ninterval, centred so that o1 = oa - ob - maxlag d: the axis\ncarries the true time lag, origins included, and the\nautocorrelation of a file with itself peaks at lag zero. maxlag=\nis in samples and covers the full overlap of the two lengths\nunless said; one past any overlap is refused. The intervals must\nmatch exactly. Both inputs are held whole in memory, and the\noutput beside them. Float data only; run dd first for anything\nelse.\n",
+   "description": "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\nthe second input is either one trace, correlated against every\ntrace of the first, or the first's shape exactly, correlated\npairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\ninterval, centred so that o1 = oa - ob - maxlag d: the axis\ncarries the true time lag, origins included, and the\nautocorrelation of a file with itself peaks at lag zero. maxlag=\nis in samples and is the longer length less one unless said,\nevery lag at which the two lengths overlap; one past any overlap\nis refused. The intervals must match exactly. Both inputs are\nheld whole in memory, and the output beside them. Float data\nonly; run dd first for anything else.\n",
    "params": [
     {
      "name": "maxlag",

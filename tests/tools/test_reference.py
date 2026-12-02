@@ -1704,12 +1704,12 @@ def test_correlate(build, work):
     write_input(wsrc, wav, [rsf.Axis(9, 0.004, -0.016, 'Time', 's')])
 
     ## c(l) = sum_i a[i+l] b[i] is numpy.correlate(a, b, 'full')
-    ## indexed at l + nb - 1.
+    ## indexed at l + nb - 1, and zero at a lag past its range.
     def corr(a, b, maxlag):
         full = np.correlate(a.astype('=f8'), b.astype('=f8'), 'full')
         nb = b.size
-        return np.array([full[l + nb - 1]
-                         for l in range(-maxlag, maxlag + 1)])
+        return np.array([full[l + nb - 1] if 0 <= l + nb - 1 < full.size
+                         else 0.0 for l in range(-maxlag, maxlag + 1)])
 
     for name, second, other, maxlag in [
         ('pairwise', bsrc, brr,               10),
@@ -1735,6 +1735,47 @@ def test_correlate(build, work):
           f.axes[0].label == 'Lag' and
           np.isclose(f.axes[0].o, 0.2 - (-0.016) - 8 * 0.004),
           repr(f.axes[0]))
+
+    ## the default maxlag is max(na, nb) - 1, every lag at which the
+    ## two lengths overlap (issue #151): it stopped at the shorter
+    ## length, and a peak past it was written as zeros at exit 0.
+    ssrc = work / 'cor_s.rsf'
+    write_input(ssrc, arr[:, :9], [rsf.Axis(9, 0.004, 0.2, 'Time', 's'),
+                                   rsf.Axis(4, 0.1, 0.0, None, None)])
+    write_input(work / 'cor_l.rsf', brr[0],
+                [rsf.Axis(30, 0.004, 0.0, 'Time', 's')])
+    for name, first, second, aa, other, ob in [
+        ('[control] equal lengths', asrc, bsrc, arr, brr, 0.2),
+        ('a longer first', asrc, wsrc, arr, [wav] * 4, -0.016),
+        ('a longer second', ssrc, work / 'cor_l.rsf', arr[:, :9],
+         [brr[0]] * 4, 0.0),
+    ]:
+        out = work / 'cor_def.rsf'
+        p = run(build, 'correlate', first, second, out=out)
+        if p.returncode != 0:
+            check(f'correlate at the default maxlag, {name}', False,
+                  p.stderr)
+            continue
+        maxlag = max(aa.shape[1], other[0].size) - 1
+        ref = np.stack([corr(a, b, maxlag) for a, b in zip(aa, other)])
+        got = read_output(out)
+        f = rsf.RsfFile(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6) and np.isclose(
+            f.axes[0].o, 0.2 - ob - maxlag * 0.004)
+        check(f'correlate at the default maxlag, {name}, covers lags '
+              f'-{maxlag}..{maxlag}', ok,
+              f'shape {got.shape} vs {ref.shape}, o1 {f.axes[0].o}')
+    run(build, 'spike', 'n1=6', 'k1=5', out=work / 'cor_p.rsf')
+    run(build, 'spike', 'n1=2', 'k1=1', out=work / 'cor_q.rsf')
+    p = run(build, 'correlate', work / 'cor_p.rsf', work / 'cor_q.rsf',
+            out=work / 'cor_pq.rsf')
+    got = read_output(work / 'cor_pq.rsf') if p.returncode == 0 else None
+    check('correlate at the default maxlag holds the peak of 6 and 2 '
+          'samples at lag +4',
+          got is not None and got.size == 11 and got.ravel()[9] == 1.0
+          and np.count_nonzero(got) == 1,
+          f'exit {p.returncode}, {got}, {p.stderr}')
 
 
 ## ---- histogram -----------------------------------------------------
