@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cb7ceb53` (2026-12-03) repro: the watch names a write in the second of a whole-second time
 - `fd5d6e5e` (2026-12-03) cache: a fingerprint whose whole-second time a later write could share is not trusted
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
