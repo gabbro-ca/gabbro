@@ -126,7 +126,7 @@ def run(tab, *, recs=None, dx=None, dy=None, margin=0.0, vmin=None, vmax=None, n
         refy   (float):        y of a reference source for the sign test [m]; none when None
 
     Returns:
-        (dict): name to MemoryStore, float32: out the cost map (x on axis 1, y on axis 2 [m]) [s], vout the signed best velocity at each node [m/s], bestout the best node (x, y, velocity, sign, residual, diffuse residual, residual at the reference, pairs fitted)
+        (dict): name to MemoryStore, float32, float64 each when the table is double: out the cost map (x on axis 1, y on axis 2 [m]) [s], vout the signed best velocity at each node [m/s], bestout the best node (x, y, velocity, sign, residual, diffuse residual, residual at the reference, pairs fitted)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -243,10 +243,11 @@ def run(tab, *, recs=None, dx=None, dy=None, margin=0.0, vmin=None, vmax=None, n
     line = cliargs.stamp_call(PROG, call, [name])
     axes = [rsf.Axis(len(gx), dx, float(gx[0]), 'x', 'm'),
             rsf.Axis(len(gy), dy, float(gy[0]), 'y', 'm')]
+    odt  = cp.out_type(src)
     row  = np.array([[gx[ix], gy[iy], bvel, bsign, best[0], res0, rref, len(sel)]],
-                    dtype='=f4')
-    res  = {'out':     store.MemoryStore(cost.astype('=f4'), axes, history=[line]),
-            'vout':    store.MemoryStore(vbst.astype('=f4'), axes, history=[line]),
+                    dtype=odt)
+    res  = {'out':     store.MemoryStore(cost.astype(odt), axes, history=[line]),
+            'vout':    store.MemoryStore(vbst.astype(odt), axes, history=[line]),
             'bestout': store.MemoryStore(row, [rsf.Axis(8, 1.0, 0.0, None, None),
                                                rsf.Axis(1, 1.0, 0.0, None, None)],
                                          history=[line])}

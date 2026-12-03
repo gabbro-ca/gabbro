@@ -1151,6 +1151,20 @@ def source_location(build, work, rsf, store, np):
               all(len(r.history) == 1 and r.history[0].startswith('# srclocate ')
                   and 'recs:(memory) dx:500' in r.history[0] and r.history[0].endswith('< (memory)')
                   for r in res.values()), str(res['out'].history))
+    ## a double table (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same table as native_double
+    t64 = np.asarray(rsf.open('pa64.rsf').array)
+    tax = rsf.open('pa64.rsf').axes
+    p   = shell(build, 'srclocate', *sargs, 'vout=sl64_v.rsf', 'bestout=sl64_b.rsf', 'pa64.rsf', 'sl64.rsf')
+    check('srclocate on a double table: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('srclocate', srclocate.run, store.MemoryStore(t64.copy(), tax), **scan)
+    if r64 is not None and p.returncode == 0:
+        held_out('srclocate on a float64 store held in memory', r64, ('out', 'vout', 'bestout'),
+                 ['sl64.rsf', 'sl64_v.rsf', 'sl64_b.rsf'], work, rsf, store, np)
+        check('srclocate: a float64 table gives float64 outputs, which the command line writes as '
+              'native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double'
+                      for f in ('sl64.rsf', 'sl64_v.rsf', 'sl64_b.rsf')), str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('a grid step of zero', dict(scan, dx=0), sargs[:1] + ['dx=0'] + sargs[2:]),
             ('a margin that is not a number', dict(scan, margin=float('nan')),

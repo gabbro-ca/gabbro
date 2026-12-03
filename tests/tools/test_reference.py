@@ -6492,6 +6492,7 @@ def test_srclocate(build, work):
     if p.returncode != 0:
         return
     got = read_output(cost).reshape(len(gy), len(gx))
+    got5 = got
     xm, ym, xr, yr = xy[im[sel], 0], xy[im[sel], 1], xy[ir[sel], 0], xy[ir[sel], 1]
     ref = np.empty_like(got, dtype='=f8')
     for iy, y0 in enumerate(gy):
@@ -6507,6 +6508,48 @@ def test_srclocate(build, work):
     p = run(build, 'srclocate', f'recs={rp}', *scan, 'amin=0.95', tq, cost)
     check('srclocate refuses when no pair is one-sided',
           p.returncode != 0 and 'no one-sided pair' in p.stderr, p.stderr)
+
+    ## S23, double through (issue #195): a double table whose lags
+    ## float32 cannot hold, with the stations as a double recs=, gives
+    ## double maps and a double best node, the cost map equal to the
+    ## brute force in float64; recs= is a table of the stations and does
+    ## not decide the type
+    rpd = work / 'sl_s23_recs.rsf'
+    rax = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(xy), 1.0, 0.0, 'Receiver', None)]
+    write_double(rpd, xy, rax)
+    t64 = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / v0
+    t64 = t64 + 0.05 * np.random.default_rng(23).standard_normal(len(t64))
+    d64 = np.hypot(xy[ir, 0] - xy[im, 0], xy[ir, 1] - xy[im, 1])
+    tab = np.column_stack([im, ir, d64, 0.9 * np.where(t64 >= 0, 1.0, -1.0), t64,
+                           d64 / np.maximum(np.abs(t64), 0.01), np.full(len(im), 10.0),
+                           np.ones(len(im)), np.ones(len(im))])
+    td  = work / 'sl_s23_tab.rsf'
+    write_double(td, tab, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(len(im), 1.0, 0.0, 'Pair', None)])
+    c23, v23, b23 = work / 'sl_s23_cost.rsf', work / 'sl_s23_v.rsf', work / 'sl_s23_best.rsf'
+    p = run(build, 'srclocate', f'recs={rpd}', *scan, f'vout={v23}', f'bestout={b23}', td, c23)
+    check('srclocate S23 the table holds lags float32 cannot', bool(np.all(t64 != t64.astype('=f4'))))
+    check('srclocate S23 a double table writes the cost map, vout= and bestout= as native_double',
+          p.returncode == 0 and all(out_format(f) == 'native_double' for f in (c23, v23, b23)),
+          p.stderr + ' '.join(out_format(f) for f in (c23, v23, b23) if f.exists()))
+    if p.returncode == 0:
+        got = read_output(c23).reshape(len(gy), len(gx))
+        ref = np.empty((len(gy), len(gx)))
+        xm, ym, xr, yr = xy[im, 0], xy[im, 1], xy[ir, 0], xy[ir, 1]
+        for iy, y0 in enumerate(gy):
+            for ix, x0 in enumerate(gx):
+                dd = np.hypot(x0 - xm, y0 - ym) - np.hypot(x0 - xr, y0 - yr)
+                ref[iy, ix] = min(np.median(np.abs(t64 - dd / v)) for v in vels)
+        check('srclocate S23 the double cost map equals the brute force of sect. 3 item 6 in float64 to 1e-12',
+              np.allclose(got, ref, rtol=1e-12, atol=0), f'{np.abs(got / ref - 1).max()}')
+        b = read_output(b23).reshape(-1)
+        check('srclocate S23 the best residual is the least of the brute force to 1e-12',
+              abs(b[4] / ref.min() - 1) < 1e-12, f'{b[4]} against {ref.min()}')
+    ## the float stations of S5 in a double recs=: the S5 map, float
+    write_double(rpd, xy.astype('=f4'), rax)
+    p = run(build, 'srclocate', f'recs={rpd}', *scan, f'nsub={nsub}', 'seed=3', tq, c23)
+    check('srclocate S23 [control] a float table with a double recs= writes native_float, the S5 map to the bit',
+          p.returncode == 0 and out_format(c23) == 'native_float'
+          and np.array_equal(read_output(c23).reshape(len(gy), len(gx)), got5), p.stderr)
 
 
 def test_backproject(build, work):
@@ -6937,7 +6980,7 @@ def sl_write_as(path, arr, axes, fmt):
 
 ## the source-location tools that write double for a double volume or
 ## table (issue #195)
-SL_DOUBLE = {'pairasym'}
+SL_DOUBLE = {'pairasym', 'srclocate'}
 
 
 def test_srcloc_real_data(build, work):

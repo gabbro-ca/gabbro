@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 14:18 MST
+Updated 2026-12-03 14:26 MST
 
 **Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
 output.** `pairasym` read a double volume and wrote its table as
@@ -9,7 +9,9 @@ float32, so float64 work was narrowed at its write. It now writes
 throughout as before; a float or int volume gives the float table,
 the same to the byte. `recs=` is a table of the stations and does
 not decide the type (sect. 2). S22 is the test, and S17's double
-case now expects double.
+case now expects double. `srclocate` does the same for a double
+table, its cost map, `vout=` and `bestout=` (2026-12-03 14:26 MST); S23 is its
+test.
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -251,7 +253,9 @@ pairs.
 given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
 `margin=` (0 m), `nv=` (17), `amin=` (0.5), `smin=` (3), `nsub=`
 (40000), `seed=` (1), `sign=` (`1`; `-1`, `both`), `refx=`, `refy=`
-(off). Output: the cost map, float, $n_1$ = $x$, $n_2$ = $y$ at the
+(off). Output: the cost map, float, double when the table is double
+(issue #195; `recs=` does not decide, nor does it for `vout=` and
+`bestout=`), $n_1$ = $x$, $n_2$ = $y$ at the
 grid nodes, the median absolute lag residual in s. `vout=`: the
 signed velocity of each node's minimum, the map's axes.
 `bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
@@ -495,8 +499,9 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   numbers for the int file) give the float ones' outputs, to the bit:
   the volume and `recs=` of `pairasym` and `backproject`, and the
   `recs=` and the double table of `srclocate`. Since issue #195 a
-  double volume gives `pairasym` a double table, whose narrowing to
-  float is the float one's to the bit.
+  double volume gives `pairasym` a double table, and a double table
+  gives `srclocate` a double cost map, whose narrowing to float is
+  the float one's to the bit.
 - **S18, parameters that are not finite** (#131): the stations,
   wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
   `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
@@ -529,6 +534,14 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   hold. `pairasym` writes `native_double`, and its table equals the
   numpy evaluation of sect. 3 in float64 to a relative $10^{-12}$. A
   float volume with a double `recs=` writes the S1 table, float, to
+  the bit [control].
+- **S23, double through for `srclocate`** (#195): the stations of S4
+  as a double `recs=` and a double table of their lags plus noise,
+  every pair one-sided, the lags ones float32 cannot hold. The cost
+  map, `vout=` and `bestout=` are `native_double`, the cost map
+  equals the brute force of sect. 3 item 6 in float64 to a relative
+  $10^{-12}$, and so does the best residual. The float table of S5
+  with its stations in a double `recs=` writes the S5 map, float, to
   the bit [control].
 
 ## 5. Out of scope, on purpose

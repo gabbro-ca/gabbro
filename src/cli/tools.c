@@ -5520,8 +5520,9 @@ static const gb_param params_srclocate[] = {
       "where to write each node's best velocity times its sign, the "
       "map's axes", NULL },
     { "bestout", "string", NULL,
-      "where to write the best fit: float, n1 = 8 (x, y, velocity, "
-      "sign, cost, diffuse cost, reference cost, pairs fitted)", NULL },
+      "where to write the best fit: float, double for a double "
+      "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
+      "reference cost, pairs fitted)", NULL },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -5552,7 +5553,11 @@ static const char desc_srclocate[] =
     "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
     "fitted). Runs in the python package (numpy only), a row of nodes at\n"
     "a time, with a progress line on a terminal; the outputs are named\n"
-    "files. Real data (float, double or int); complex is refused.\n";
+    "files. Real data (float, double or int); complex is refused. A\n"
+    "double table gives the cost map, vout= and bestout= as double\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_srclocate[] = {
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
