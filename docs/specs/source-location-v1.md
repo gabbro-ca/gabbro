@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-02 15:00 MST
+Updated 2026-12-03 04:18 MST
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -264,8 +264,8 @@ float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
 map's median), one column per map.
 
 The two grid tools share one grid: nodes at
-$x_{\min} - $ `margin=` $+ i\thinspace$`dx=` while below
-$x_{\max} + $ `margin=`, the same in $y$, with $x_{\min}$ and
+$x_{\min} -$ `margin=` $+ i\thinspace$`dx=` while below
+$x_{\max} +$ `margin=`, the same in $y$, with $x_{\min}$ and
 $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
 The grid's `dx=`, `dy=` and `margin=`, `srclocate`'s `vmin=` and
 `vmax=` and every velocity of `backproject`'s `vels=` must be finite
