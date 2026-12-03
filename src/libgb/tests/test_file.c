@@ -753,7 +753,7 @@ static const char *const mirror_rows[][3] = {
 
 #define NMIRROR (sizeof mirror_rows / sizeof mirror_rows[0])
 
-/* every row lands where the table says, and no two directories under
+/* every row maps where the table says, and no two directories under
  * one home share a place: before the amendment $HOME/x and a real
  * top-level /myhome/x both went to <root>/myhome/x. */
 static void check_mirror_rule(void)

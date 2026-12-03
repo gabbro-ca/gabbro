@@ -1291,17 +1291,18 @@ char *gb_mirror_path(const char *root, size_t rlen, const char *home,
 
 /* the mirror under $GB_DATAPATH (ADR 0013): <root>/myhome/<rest> for
  * a header under the user's home, <root>/<real absolute dir> for
- * anything else, then the header's own name plus @; gb_mirror_path
- * states the rule. outside the home, a first component of myhome,
- * alone or followed by underscores, takes one underscore more, so a
- * real /myhome/x has its own place and never meets $HOME/x (issue
- * #174, ADR 0013 amended 2026-12-02). invertible by construction:
- * from a binary's path under the root the header's path follows
- * exactly, which is what lets gb orphans walk the root and name what
- * is stale instead of guessing. the header's directory is realpath'd
- * so two spellings of one place land together and the mirror says
- * where the header really is; home comes from the passwd entry. in=
- * records the absolute result. no random names, ever.
+ * anything else, then the header's own name plus @. invertible by
+ * construction: from a binary's path under the root the header's
+ * path follows exactly, which is what lets gb orphans walk the root
+ * and name what is stale instead of guessing. the header's directory
+ * is realpath'd so two spellings of one place land together and the
+ * mirror says where the header really is; home comes from the passwd
+ * entry. in= records the absolute result. no random names, ever.
+ *
+ * gb_mirror_path states the rule: outside the home, a first component
+ * of myhome, alone or followed by underscores, takes one underscore
+ * more, so a real /myhome/x has a place of its own and never meets
+ * $HOME/x (issue #174, ADR 0013 amended 2026-12-02).
  *
  * a header that itself sits under the root is written by the same
  * rule and earns a note: binaries live there, work does not. */
