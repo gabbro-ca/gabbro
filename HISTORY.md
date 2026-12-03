@@ -103,8 +103,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e4bc10b1` (2026-12-03) mtuq: the summary's numbers are finite, each refusal or note names its value, a family that makes no header key is left out and said, and a complex array is named only when there is one
 - `f9510652` (2026-12-03) sac: a refusal names its value on one line, the computed e names b and delta, and the None exceptions are tested
 - `422a545a` (2026-12-03) sac: a key given as None is taken as not given, and a value its word cannot hold is refused naming the key
+- `c1dc8669` (2026-12-03) mtuq: a delta_95 that does not read as numbers is refused, a summary value that is not a number is left out and said, and a complex sample is dropped and counted
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197

@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 00:56 MST
+Updated 2026-12-03 11:34 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -491,13 +491,38 @@ $n_2$ = $\delta$ from $-90$ to $90$ deg, cell centres on the axes, the
 normalized weights summed per cell (the cells sum to one); the
 header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
-each family.
+each family. Each value is written as a finite number: a json number
+as given, and text that reads as a number (as the text of an array
+is read, below) as that number; NaN and the infinities, which json
+does not hold but python writes and reads in it (`NaN`, `Infinity`),
+are no finite number. `delta_95` is required (below); the others are
+written when the json has them: `null` is absent, and a value that
+is not a finite number, a `best_full` or a `dbic_at_zbest` that is
+not a json object, or a family whose name makes no header key
+(letters, digits and underscores, a dot written `p`) is left out of
+the header and said once through `log`, naming the file, the key and
+the value, since the histogram does not need them. `fit_ok` is a
+flag, written 1 when the json's `fit_ok` is true by python's truth
+and 0 otherwise, absent and `null` among them. Changed 2026-12-03 11:34 MST
+(issue #217): the summary was written as the json gave it: text
+quoted and a boolean as 1 or 0, NaN and the infinities as `nan` and
+`inf`, and a `null` left out, so a `delta_95` of text, a boolean,
+NaN, an infinity or a `null` gave no interval of $\delta$ in the
+header; an object or a list ended in a `TypeError` of the RSF
+writer, and a family whose name makes no header key in the writer's
+`RsfError`, which named neither the file nor `dbic_at_zbest`. A
+`best_full` that was not a json object, `null` among them, ended in
+an `AttributeError`, and so did a `dbic_at_zbest` that was not one,
+except an empty one, `0` or `false`, which was read as absent
+without a note.
 
 A sample that cannot be placed or weighted is dropped and counted,
-not refused: one whose $\gamma$, $\delta$ or log weight is NaN, whose
-log weight is $+\infty$, or that lies off the lune ($\gamma$ outside
-$-30$ to $30$ deg, $\delta$ outside $-90$ to $90$ deg; the edge is on
-it). The weights are normalized over the samples kept, so the cells
+not refused: one whose $\gamma$, $\delta$ or log weight is NaN, or
+complex with an imaginary part that is not zero, whose log weight is
+$+\infty$, or that lies off the lune ($\gamma$ outside $-30$ to $30$
+deg, $\delta$ outside $-90$ to $90$ deg; the edge is on it). An array
+whose imaginary parts are all zero is read as its real parts. The
+weights are normalized over the samples kept, so the cells
 sum to one whatever was dropped. A log weight of $-\infty$ is a
 weight of zero and is kept. The header key `nsamples` is the number
 of samples kept and `ndropped` the number dropped, 0 when none, and
@@ -506,11 +531,14 @@ is not zero. Changed 2026-12-01 10:45 MST (issue #145): the weights were normali
 before the samples off the lune fell out of the histogram, so its
 cells summed to less than one, and one NaN log weight, or log
 weights all $-\infty$, made every cell NaN; `nsamples` counted every
-sample each time.
+sample each time. Changed 2026-12-03 10:54 MST (issue #217): a complex value was
+read as its real part, under numpy's `ComplexWarning`, so a sample
+whose imaginary part was not zero was placed on the lune.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json that does not read as json or holds no `delta_95` pair, an npz
+json that does not read as json or holds no `delta_95` pair of
+finite numbers (the value and its index named), an npz
 that does not read as one (empty or cut short among them) or lacks
 one of the three arrays, an array that does not read from it, the
 npz being damaged (each array is read to its end, where zipfile
@@ -612,8 +640,12 @@ flipped in a header or in the central directory, a header naming a
 narrower type, stored and deflated; the same arrays undamaged, and
 beside a damaged fourth array, imported), and an index or a template
 that does not read as a json object;
-samples with a NaN, an infinite weight or a position off the lune
-dropped and counted, the histogram that of the samples kept. Two legs
+samples with a NaN, an infinite weight, a position off the lune or an
+imaginary part that is not zero dropped and counted, the histogram
+that of the samples kept; a `delta_95` that is not a pair of finite numbers refused, and
+a value of the summary that is not a finite number, a `best_full` or
+a `dbic_at_zbest` that is not a json object, or a family whose name
+makes no header key, left out of the header and said. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`
