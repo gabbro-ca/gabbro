@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-03 14:24 MST
+Updated 2026-12-03 15:14 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -273,15 +273,15 @@ selection in v1 (D2). *Amended 2026-09-26 11:13 MDT: stale since
 `stat=stalta` (the item above; sect. 10 D2, ADR 0042); `stat=rms`,
 the default, is the selection this sentence describes. Found by the
 ADR backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
-*Amended 2026-12-03 14:24 MST: `winselect` takes float64 (`native_double`) as well
-as float32 (issue #195, the order in
+*Amended 2026-12-03 14:24 MST: `winselect` takes float64
+(`native_double`) as well as float32 (issue #195, the order in
 `docs/adr/0032-zarr-v3-chunkstore.md`), so sect. 2's float32 and its
 refusal of non-float input read "float or double" for this tool. A
 double input is ranked, held, spilled and copied as double and its
-survivors are written as double; `rmsout=` follows the input's type,
-since $\rho_k$ is a statistic of the samples, and `keepout=` and
-`drop=` stay int, since they hold indices. A float input gives the
-same bytes as before.*
+kept windows are written as double; `rmsout=` follows the input's
+type, since $\rho_k$ is a statistic of the samples, and `keepout=`
+and `drop=` stay int, since they hold indices. A float input gives
+the same bytes as before.*
 
 Memory: the volume (correction 4). *Correction 3, 2026-09-16*: the
 windows are axis 3 and only axis 3; an axis beyond it with more
