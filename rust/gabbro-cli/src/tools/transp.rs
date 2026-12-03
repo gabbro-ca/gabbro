@@ -7,8 +7,8 @@
 
 use clap::{ArgMatches, Command};
 use gabbro_core::fmt::fmt_double;
-use gabbro_core::kernels::transp::{transp_chunked, Plan};
-use gabbro_core::{bail, Axis, Input, Result, MAX_DIM};
+use gabbro_core::kernels::transp::{transp_chunked, transp_meta, Plan};
+use gabbro_core::{bail, Input, Meta, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -58,9 +58,13 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let (inputs, output) = cli::files(m, 1)?;
     let mut inp = Input::open(inputs[0].as_deref())?;
-    let nd = inp.header.ndim().max(pb);
-    let mut oax: Vec<Axis> = (1..=nd).map(|i| inp.header.axis(i)).collect();
-    let shape: Vec<usize> = oax.iter().map(|a| a.n.max(0) as usize).collect();
+    // an axis named past the input's last is read from the header as C
+    // reads it (a stray d3= without n3= still counts), then swapped
+    let mut meta = Meta::of(&inp.header);
+    while meta.axes.len() < pb {
+        meta.axes.push(inp.header.axis(meta.axes.len() + 1));
+    }
+    let shape = meta.counts();
     let esize = inp.header.esize();
     if inp.header.size().unwrap_or(0) <= 0 || esize == 0 {
         bail!("the input holds nothing to move");
@@ -77,12 +81,9 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let room = if inp.mapped().is_some() { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    oax.swap(pa - 1, pb - 1);
     let mut out = cli::create_output("transp", m, &inputs, output.as_deref())?;
-    out.header.copy_meta(&inp.header, None)?;
-    for (i, a) in oax.iter().enumerate() {
-        out.header.set_axis(i + 1, a)?;
-    }
+    out.header.set_format(inp.header.format);
+    transp_meta(&meta, pa, pb).apply(&mut out.header)?;
 
     let sub = [plan.run, plan.na, plan.mid, plan.nb];
     match inp.mapped() {

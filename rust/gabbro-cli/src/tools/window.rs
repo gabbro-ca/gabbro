@@ -5,8 +5,8 @@
 // Provenance: port of tools/window/main.c.
 
 use clap::{Arg, ArgMatches, Command};
-use gabbro_core::kernels::window::{axis_window, squeeze, window_axes, window_bytes, AxisSel};
-use gabbro_core::{bail, Input, Result, MAX_DIM};
+use gabbro_core::kernels::window::{window_bytes, window_meta, AxisSel};
+use gabbro_core::{bail, Input, Meta, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -48,13 +48,8 @@ fn sel(m: &ArgMatches, ax: usize) -> AxisSel {
 pub fn run(m: &ArgMatches) -> Result<()> {
     let (inputs, output) = cli::files(m, 1)?;
     let mut inp = Input::open(inputs[0].as_deref())?;
-    let axes = inp.header.axes();
-    let nd = axes.len();
-    for ax in nd + 1..=MAX_DIM {
-        if !sel(m, ax).is_empty() {
-            bail!("axis {ax} outside the input's {nd}");
-        }
-    }
+    let meta = Meta::of(&inp.header);
+    let axes = &meta.axes;
 
     // --rows gathers named rows of axis 1 instead of a regular window
     let names: Option<Vec<String>> = m.get_many::<String>("rows").map(|v| v.cloned().collect());
@@ -76,38 +71,22 @@ pub fn run(m: &ArgMatches) -> Result<()> {
                     })?;
                 idx.push(k - 1);
             }
-            if idx.is_empty() {
-                bail!("--rows names nothing");
-            }
             Some(idx)
         }
     };
 
-    let mut wins = Vec::with_capacity(nd);
-    for (i, a) in axes.iter().enumerate() {
-        wins.push(axis_window(i + 1, a, &sel(m, i + 1))?);
-    }
-    if let Some(r) = &rows {
-        wins[0] = gabbro_core::kernels::window::Win { f: r[0], j: 1, n: r.len() };
-    }
-    let mut oax = window_axes(&axes, &wins);
-    if !m.get_flag("no-squeeze") {
-        oax = squeeze(oax);
+    let sels: Vec<AxisSel> = (1..=MAX_DIM).map(|ax| sel(m, ax)).collect();
+    let (wins, mut ometa) = window_meta(&meta, &sels, rows.as_deref(), !m.get_flag("no-squeeze"))?;
+    if let Some(names) = &names {
+        ometa.remove_prefix("key");
+        for (i, name) in names.iter().enumerate() {
+            ometa.set_str(&format!("key{}", i + 1), name)?;
+        }
     }
 
     let mut out = cli::create_output("window", m, &inputs, output.as_deref())?;
-    match &names {
-        Some(names) => {
-            out.header.copy_meta(&inp.header, Some("key"))?;
-            for (i, name) in names.iter().enumerate() {
-                out.header.put_string(&format!("key{}", i + 1), name)?;
-            }
-        }
-        None => out.header.copy_meta(&inp.header, None)?,
-    }
-    for (i, a) in oax.iter().enumerate() {
-        out.header.set_axis(i + 1, a)?;
-    }
+    out.header.set_format(inp.header.format);
+    ometa.apply(&mut out.header)?;
 
     let esize = inp.header.esize();
     let nin = inp.header.shape();

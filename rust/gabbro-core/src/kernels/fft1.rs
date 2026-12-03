@@ -29,8 +29,8 @@ use rayon::prelude::*;
 pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::fmt::snap;
-use crate::{bail, Axis, Real, Result};
+use crate::fmt::{parse_double, parse_int64, snap};
+use crate::{bail, Axis, Meta, Real, Result};
 
 /// Header keys a forward transform records about the axis it replaced,
 /// so the inverse gives axis 1 back as typed: the real length, and the
@@ -114,6 +114,50 @@ pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
             None => None,
         },
     }
+}
+
+/// What a forward transform recorded in `m`, when it made it.
+pub fn recorded(m: &Meta) -> Replaced {
+    Replaced {
+        n: m.get(KEY_N).and_then(parse_int64),
+        o: m.get(KEY_O).and_then(parse_double),
+        d: m.get(KEY_D).and_then(parse_double),
+        label: m.get(KEY_LABEL).map(str::to_string),
+        unit: m.get(KEY_UNIT).map(str::to_string),
+    }
+}
+
+/// The header of the half spectrum of `m` padded to `nfft`: axis 1
+/// becomes frequency ([`forward_axis`]) and the axis it replaced is
+/// recorded in the `KEY_*` keys.
+pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
+    let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+    let (oax, rec) = forward_axis(ax1, nfft)?;
+    let mut out = m.clone();
+    out.axes[0] = oax;
+    out.set_int(KEY_N, nfft as i64)?;
+    out.set_float(KEY_O, ax1.o)?;
+    out.set_float(KEY_D, ax1.d)?;
+    if let Some(l) = &rec.label {
+        out.set_str(KEY_LABEL, l)?;
+    }
+    if let Some(u) = &rec.unit {
+        out.set_str(KEY_UNIT, u)?;
+    }
+    Ok(out)
+}
+
+/// The real length and header of the inverse of the spectrum `m`: `n1`
+/// when given, else what the forward recorded; the recorded axis comes
+/// back and the `fft1_` keys go.
+pub fn inverse_meta(m: &Meta, n1: Option<i64>) -> Result<(usize, Meta)> {
+    let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+    let rec = recorded(m);
+    let nfft = inverse_len(ax1.n.max(0) as usize, n1, &rec)?;
+    let mut out = m.clone();
+    out.remove_prefix("fft1_");
+    out.axes[0] = inverse_axis(ax1, nfft, &rec);
+    Ok((nfft, out))
 }
 
 /// Which direction carries the 1/n, in numpy's names.

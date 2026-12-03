@@ -13,6 +13,7 @@ pub mod fmt;
 pub mod format;
 pub mod header;
 pub mod kernels;
+pub mod meta;
 pub mod mem;
 pub mod real;
 pub mod rsf;
@@ -20,6 +21,7 @@ pub mod rsf;
 pub use error::{Error, Result};
 pub use format::{Axis, Format, MAX_DIM};
 pub use real::{Precision, Real, Sample};
+pub use meta::Meta;
 pub use rsf::{Header, Input, Layout, Output};
 
 /// The version stamped into history lines.

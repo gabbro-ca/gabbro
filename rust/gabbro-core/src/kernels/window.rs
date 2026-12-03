@@ -7,7 +7,7 @@
 
 use crate::fmt::snap;
 use crate::format::Axis;
-use crate::{bail, Result};
+use crate::{bail, Meta, Result};
 
 const COORD_EPS: f64 = 1e-9;
 
@@ -102,6 +102,32 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
         }
     };
     Ok(Win { f: f as usize, j: j as usize, n: n as usize })
+}
+
+/// The windows and output header of `gb window` on `m`: `sels` per axis
+/// (missing ones keep everything), `rows` a gather on axis 1 in place of
+/// its window, and squeeze moving length-1 axes behind the others.
+pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_ones: bool) -> Result<(Vec<Win>, Meta)> {
+    let nd = m.axes.len();
+    if let Some((i, _)) = sels.iter().enumerate().skip(nd).find(|(_, s)| !s.is_empty()) {
+        bail!("axis {} outside the input's {nd}", i + 1);
+    }
+    let none = AxisSel::default();
+    let mut wins = Vec::with_capacity(nd);
+    for (i, a) in m.axes.iter().enumerate() {
+        wins.push(axis_window(i + 1, a, sels.get(i).unwrap_or(&none))?);
+    }
+    if let Some(r) = rows {
+        if r.is_empty() {
+            bail!("--rows names nothing");
+        }
+        wins[0] = Win { f: r[0], j: 1, n: r.len() };
+    }
+    let mut axes = window_axes(&m.axes, &wins);
+    if squeeze_ones {
+        axes = squeeze(axes);
+    }
+    Ok((wins, Meta { axes, ..m.clone() }))
 }
 
 /// The output axes of a window, before any squeeze.

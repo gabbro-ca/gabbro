@@ -135,7 +135,7 @@ def test_plain_arrays_stay_plain(work):
 def test_axes_must_match_the_data():
     with pytest.raises(ValueError, match="axes count"):
         Cube(np.zeros((3, 4)), (Axis(3), Axis(4)))
-    c = Cube.from_array(np.zeros((3, 4)))
+    c = Cube(np.zeros((3, 4)))  # unit axes when none are given
     assert c.axes == (Axis(4), Axis(3))
     with pytest.raises(ValueError, match="positive sampling interval"):
         gr.fft1(Cube(np.zeros((3, 4), "f4"), (Axis(4, 0.0), Axis(3))))
@@ -146,3 +146,39 @@ def test_gabbro_io_rsf_files_are_cubes(work):
     f = rsf.open("in.rsf")
     gb("fft1", "in.rsf", "ref.rsf")
     same(gr.fft1(f), "ref.rsf")
+
+
+def test_cube_and_axis_are_the_rust_types():
+    assert type(Axis(3)).__module__ == "gabbro_rs" and gr.Cube is gr.kernels.Cube
+    a = Axis(4, 0.5, 1.0, "Time", "s")
+    with pytest.raises(AttributeError):
+        a.n = 5  # immutable
+    np.testing.assert_array_equal(a.coords(), [1.0, 1.5, 2.0, 2.5])
+    assert repr(a) == "Axis(n=4, d=0.5, o=1, label='Time', unit='s')"
+
+
+def test_pickle_round_trip(work):
+    import pickle
+
+    c = gr.fft1("in.rsf")
+    back = pickle.loads(pickle.dumps(c))
+    assert back.axes == c.axes and back.keys == c.keys and back.history == c.history
+    np.testing.assert_array_equal(back.data, c.data)
+
+
+def test_replace_and_copies():
+    c = Cube(np.zeros((3, 4), "f4"), keys={"survey": "x"})
+    c.keys["survey"] = "changed"  # keys and history are copies
+    assert c.keys == {"survey": "x"}
+    r = c.replace(axes=(Axis(4, 0.004, 0.0, "Time", "s"), Axis(3)), keys={"line": 7})
+    assert r.axes[0].label == "Time" and r.keys == {"line": "7"} and c.axes[0].label is None
+    with pytest.raises(ValueError, match="axes count"):
+        c.replace(data=np.zeros((2, 4)))
+    with pytest.raises(ValueError, match="not as a key"):
+        Cube(np.zeros(3), keys={"n1": 4})
+
+
+def test_keys_set_in_python_are_written_like_gb_writes_them(work):
+    Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf", pack=True)
+    text = Path("k.rsf").read_bytes().split(b"\x0c\x0c\x04")[0].decode()
+    assert "line=7\n" in text and 'survey="north"' in text

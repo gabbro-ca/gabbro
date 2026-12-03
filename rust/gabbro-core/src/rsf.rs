@@ -43,7 +43,7 @@ impl Default for Header {
 
 /// The keys the writer emits from the shape and the binary, last, so
 /// that they win over any stray binding of the same name.
-fn is_reserved(k: &str) -> bool {
+pub fn is_reserved(k: &str) -> bool {
     if k == "esize" || k == "data_format" || k == "in" {
         return true;
     }

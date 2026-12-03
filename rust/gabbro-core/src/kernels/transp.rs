@@ -19,6 +19,9 @@
 
 use rayon::prelude::*;
 
+use crate::format::Axis;
+use crate::Meta;
+
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
 /// on each side, comfortably inside L1.
 const TILE: usize = 32;
@@ -57,6 +60,17 @@ impl Plan {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+}
+
+/// The header after swapping axes `a` and `b` (1-based): they trade
+/// places whole, and an axis past the last is a unit one.
+pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
+    let mut out = m.clone();
+    while out.axes.len() < a.max(b) {
+        out.axes.push(Axis::default());
+    }
+    out.axes.swap(a - 1, b - 1);
+    out
 }
 
 /// Swap axes `a` and `b` (1-based, RSF order, axis 1 fastest) of `src`,

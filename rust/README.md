@@ -79,16 +79,18 @@ The in-process results are identical to the Rust CLI's.
 
 ## Python notes
 
-The package is `gabbro_rs`: a thin Python layer (`gabbro-py/python/gabbro_rs`) over the extension (`gabbro_rs._gabbro_rs`, also reachable as `gabbro_rs.kernels`). Each function takes a plain array or a cube. A plain array gives back a plain array. A `Cube` (data, axes in RSF order, free header keys and history), an RSF file object from `gabbro.io.rsf`, or a path gives back a `Cube` whose axes and keys are updated the way the `gb` tool updates its header, with a history line for the call:
+The package is `gabbro_rs`, the extension (`gabbro_rs._gabbro_rs`, also reachable as `gabbro_rs.kernels`) re-exported by a two-line Python package. Each function takes a plain array or a cube. A plain array gives back a plain array. A `Cube`, an RSF file object from `gabbro.io.rsf`, or a path gives back a `Cube` whose axes and keys are updated the way the `gb` tool updates its header, with a history line for the call:
 
 ```python
 import gabbro_rs as gr
 spec = gr.fft1(gr.window(gr.bandpass("shots.rsf", flo=5, fhi=60), n1=256))
-spec.axes[0]          # Axis(n=129, d=0.9765625, o=0.0, label='Frequency', unit='Hz')
+spec.axes[0]          # Axis(n=129, d=0.9765625, o=0, label='Frequency', unit='Hz')
 spec.write("spec.rsf")
 ```
 
-That gives the same axes, keys and samples as `gb bandpass --flo 5 --fhi 60 shots.rsf | gb window --n1 256 | gb fft1`, without the subprocesses or the intermediate files (`gabbro-py/tests/test_cube.py` checks each function against the tool). `bandpass` reads `d1` from the cube, `window`'s `min`/`max` work in the cube's coordinates, `fft1` records the time axis it replaced and `ifft1` gives it back. `gr.open` maps the samples where they lie (the core reports the file and offset) and `Cube.write` uses the core's writer, so files land where a `gb` tool would put them. The axis rules for `fft1` moved from the CLI into the core (`kernels::fft1::{forward_axis, inverse_axis, inverse_len}`), so both sides use one copy.
+That gives the same axes, keys and samples as `gb bandpass --flo 5 --fhi 60 shots.rsf | gb window --n1 256 | gb fft1`, without the subprocesses or the intermediate files (`gabbro-py/tests/test_cube.py` checks each function against the tool).
+
+`Cube` and `Axis` are Rust classes. A `Cube` is the core's `Meta` (axes, free keys and history: a header without the format and the binary's location) plus a numpy array, so memmaps, `out=` and zero-copy input all work as before. Each tool's header rules are one core function from `Meta` to `Meta` (`fft1::forward_meta`, `fft1::inverse_meta`, `window::window_meta`, `transp::transp_meta`), and both the `gb` tools and the Python functions call them, so the two can't drift apart (the CLI's output is byte-identical to before the change). `Meta` keeps whether each key is written quoted, which is what keeps those bytes the same. `gr.open` maps the samples where the core's reader says they are, and `Cube.write` uses the core's writer. `Axis` is immutable and `keys`/`history` hand back copies, so a changed cube comes from `cube.replace(...)`. Both classes pickle.
 
 - A native, C-contiguous, aligned float32 or float64 array is used in place, including a read-only `np.memmap` from `gabbro.io.rsf`. The GIL is released while a kernel runs.
 - Anything else is converted once with `np.require(a, dtype, ["C", "A"])`: a packed RSF memmap (its binary follows a header of any length, so it's often misaligned for float32), a big-endian `xdr_float` memmap, a strided or Fortran-ordered view, ints and lists. The checks use rust-numpy's own flags and dtypes (`is_c_contiguous`, `is_aligned`, `PyArrayDescr`). Its `as_slice` alone isn't enough, since it also accepts a Fortran-ordered array and the kernels would then read it in the wrong order.

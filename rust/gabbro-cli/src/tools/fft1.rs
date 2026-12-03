@@ -5,12 +5,9 @@
 // Provenance: port of tools/fft1/main.c.
 
 use clap::{Arg, ArgMatches, Command};
-use gabbro_core::kernels::fft1::{
-    forward_axis, good_size, half_len, inverse_axis, inverse_len, Complex, Fft1Plan, Norm, Replaced, KEY_D, KEY_LABEL,
-    KEY_N, KEY_O, KEY_UNIT,
-};
+use gabbro_core::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Complex, Fft1Plan, Norm};
 use gabbro_core::rsf::decode;
-use gabbro_core::{bail, Format, Input, Output, Precision, Result, Sample};
+use gabbro_core::{bail, Format, Input, Meta, Output, Precision, Result, Sample};
 
 use crate::cli;
 
@@ -101,7 +98,8 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         );
     }
 
-    let nfft = if !inverse {
+    let meta = Meta::of(&inp.header);
+    let (nfft, ometa) = if !inverse {
         let mut nfft = n1_arg.unwrap_or(nin);
         if nfft < nin {
             bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
@@ -112,16 +110,17 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         if opt {
             nfft = good_size(nfft as usize) as i64;
         }
-        nfft
+        (nfft as usize, forward_meta(&meta, nfft as usize)?)
     } else {
-        let nc = nin;
-        let nfft = inverse_len(nc as usize, n1_arg, &recorded(&inp))? as i64;
+        // the forward recorded the axis it replaced, so the round trip
+        // gives back the typed values; a spectrum from elsewhere is derived
+        let (nfft, ometa) = inverse_meta(&meta, n1_arg)?;
         if opt {
             eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
         }
-        nfft
+        (nfft, ometa)
     };
-    let (nfft, nin) = (nfft as usize, nin as usize);
+    let nin = nin as usize;
 
     let ntr = match inp.header.size() {
         Some(s) => s as usize / nin,
@@ -134,28 +133,8 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let plan = Fft1Plan::new(nfft);
 
     let mut out = cli::create_output("fft1", m, &inputs, output.as_deref())?;
-    if !inverse {
-        let (oax, rec) = forward_axis(&ax1, nfft)?;
-        out.header.copy_meta(&inp.header, None)?;
-        out.header.set_format(Format::NativeComplex);
-        out.header.set_axis(1, &oax)?;
-        out.header.put_int(KEY_N, nfft as i64);
-        out.header.put_float(KEY_O, ax1.o);
-        out.header.put_float(KEY_D, ax1.d);
-        if let Some(l) = &rec.label {
-            out.header.put_string(KEY_LABEL, l)?;
-        }
-        if let Some(u) = &rec.unit {
-            out.header.put_string(KEY_UNIT, u)?;
-        }
-    } else {
-        // the forward recorded the axis it replaced, so the round trip
-        // gives back the typed values; a spectrum from elsewhere is derived
-        let oax = inverse_axis(&ax1, nfft, &recorded(&inp));
-        out.header.copy_meta(&inp.header, Some("fft1_"))?;
-        out.header.set_format(Format::NativeFloat);
-        out.header.set_axis(1, &oax)?;
-    }
+    out.header.set_format(if inverse { Format::NativeFloat } else { Format::NativeComplex });
+    ometa.apply(&mut out.header)?;
 
     // a block of traces at a time, so memory is a few megabytes, not the file
     let block = plan.block_traces(nin, ntr);
@@ -168,18 +147,6 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         }
     }
     out.finish()
-}
-
-/// What a forward transform recorded in this header, if it made it.
-fn recorded(inp: &Input) -> Replaced {
-    let h = &inp.header;
-    Replaced {
-        n: h.get_int(KEY_N),
-        o: h.get_float(KEY_O),
-        d: h.get_float(KEY_D),
-        label: h.get(KEY_LABEL).map(str::to_string),
-        unit: h.get(KEY_UNIT).map(str::to_string),
-    }
 }
 
 /// Forward over `T` samples; the spectrum goes out as native_complex,
