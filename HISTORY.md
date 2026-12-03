@@ -106,6 +106,7 @@ Newest entries appear at the top of each section.
 - `3196723b` (2026-12-03) smooth: the time does not grow with rect, the input is held once, and mem= states what is held
 - `88008fb4` (2026-12-03) build: a Mac builds with OpenMP when asked, OPENMP=y, and on one thread by default, as before
 - `a7b9c930` (2026-12-03) build: a Mac with Homebrew's libomp builds with OpenMP, and the build says in one line whether it is on
+- `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
