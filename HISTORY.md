@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
 - `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
 - `1759fe4f` (2026-12-03) adr 0046: datavec's textout as a string is a departure from rule 1 that waits on the maintainer's ruling
 - `581d8f79` (2026-12-03) check_seam: STARTED_WITH names datavec and ddreloc again; only NOT_YET loses them
