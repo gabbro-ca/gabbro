@@ -1104,24 +1104,42 @@ def main():
     ## starts in, and the rerun waits out 2.5 s, so that time has
     ## settled by the census after it. a census that held slow.txt by
     ## its lstat alone after the rerun would compare its digest with
-    ## nothing and name it.
-    slow = flowdir('slow', SLOWFLOW, seed=False)
-    gb_run(slow, 'run')
-    time.sleep(1.0 - time.time() % 1.0 + 0.01)
-    sec = time.time_ns() // 10**9 * 10**9
-    (slow / 'slow.txt').write_text('wait\n')
-    os.utime(slow / 'slow.txt', ns=(sec, sec))
-    p   = repro(slow)
-    end = time.time_ns()
-    check('[control] slow: the rerun ended two seconds past the time '
-          'slow.txt was given', end >= sec + 2 * 10**9,
-          f'{(end - sec) / 1e9:.2f} s')
+    ## nothing and name it. the census before the rerun comes at least
+    ## 2.5 s before gb repro ends, so an end within 4.5 s of that second
+    ## puts it inside the two seconds; tried again in a fresh directory
+    ## when it did not, which the case needs.
+    for k in range(3):
+        slow = flowdir(f'slow{k}', SLOWFLOW, seed=False)
+        ran  = subprocess.run([str(gb), 'run'], cwd=slow, env=env,
+                              capture_output=True, text=True)
+        time.sleep(1.0 - time.time() % 1.0 + 0.01)
+        sec = time.time_ns() // 10**9 * 10**9
+        (slow / 'slow.txt').write_text('wait\n')
+        os.utime(slow / 'slow.txt', ns=(sec, sec))
+        before = snapshot(slow)
+        p      = subprocess.run([str(gb), 'repro'], cwd=slow, env=env,
+                                capture_output=True, text=True)
+        end    = time.time_ns() - sec
+        moved  = changed(before, snapshot(slow))
+        r      = kept(p.stdout)
+        if r is not None:
+            shutil.rmtree(r)
+        if end < 45 * 10**8:
+            break
+    check('slow: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] slow: the rerun waited out its 2.5 s',
+          end >= 25 * 10**8,
+          f'gb repro ended {end / 1e9:.2f} s after the time slow.txt was given')
+    check('[control] slow: the census before the rerun came within two '
+          'seconds of the time slow.txt was given', end < 45 * 10**8,
+          f'gb repro ended {end / 1e9:.2f} s after that time')
+    check('slow: gb repro exits 0', p.returncode == 0,
+          f'exit {p.returncode}: {p.stderr.strip()}')
     check('slow: a file left alone through a rerun longer than two '
           'seconds is not named',
           'changed while the rerun ran' not in p.stderr, p.stderr)
-    r = kept(p.stdout)
-    if r is not None:
-        shutil.rmtree(r)
+    check('slow: nothing under the flow directory moved', moved == [],
+          repr(moved))
 
     ## ---- the census holds a link by its target (issue #221) ------------
     ## a link retargeted to a name of the same length keeps its size, and
