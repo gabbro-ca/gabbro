@@ -10,6 +10,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,10 +37,11 @@ static const char *num(char *buf, double v)
 }
 
 /* a lag of whole samples, r, as the index takes it. past nin, or
- * before -(nin + nf), the filter meets none of the data and every sum
- * is zero; a lag there is moved to that edge, which gives the same
- * zeros, so no lag is too far and the cast stays in range (issue
- * #218, where a clip to an int was read as a lag off the grid). */
+ * before -(nin + nf), an infinite r included, the filter meets none
+ * of the data and every sum is zero; a lag there is moved to that
+ * edge, which gives the same zeros, so no lag is too far and the cast
+ * stays in range (issue #218, where a clip to an int was read as a
+ * lag off the grid). */
 static int64_t clip_lag(double r, int nin, int nf)
 {
     if (r > (double)nin)                 return nin;
@@ -134,8 +136,7 @@ int gb_tool_convolve(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    lag = axf.o / ax1.d;
-    if (!isfinite(lag)) {
+    if (!isfinite(axf.o)) {
         char b1[GB_NUM_MAX];
 
         fprintf(stderr, "convolve: the filter's o1=%s is not finite\n",
@@ -143,8 +144,17 @@ int gb_tool_convolve(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    whole = floor(lag + 0.5);
-    if (fabs(lag - whole) > 1e-6) {
+    /* on the grid: o1 / d1 within a millionth of a sample of a whole
+     * number, or within 2 DBL_EPSILON |lag| where that is more (past
+     * about 2^31), more than rounding o1, d1 and the quotient moves a
+     * whole lag of a d1 no double holds, as 0.004. round(), since
+     * floor(lag + 0.5) takes an odd lag between 2^52 and 2^53 to the
+     * even one above. a quotient past a double is past any data and
+     * passes, as every lag past 2^50 does (issue #218). */
+    lag   = axf.o / ax1.d;
+    whole = round(lag);
+    if (isfinite(lag) &&
+        fabs(lag - whole) > fmax(1e-6, 2.0 * DBL_EPSILON * fabs(lag))) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
         fprintf(stderr, "convolve: the filter's o1=%s does not land on "
