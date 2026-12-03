@@ -21,18 +21,31 @@ stdlib only, so this runs anywhere the flow suite does.
     python3 -B tests/tools/test_wrappers.py [--build build-make]
 '''
 import argparse
+import atexit
 import inspect
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from fractions import Fraction
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'test_wrappers: left in {path}', file=sys.stderr)
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -65,6 +78,7 @@ def parser_table(gb):
     (bool) are checked by nothing past the parser. numpy's scalars are
     tabled where numpy is installed; the wrappers need only stdlib.'''
     work = Path(tempfile.mkdtemp(prefix='gb-wrappers-'))
+    atexit.register(tidy, work)
     src  = work / 'seed.rsf'
     subprocess.run([gb, 'spike', 'n1=4', f'out={src}', 'pack=y'],
                    capture_output=True, check=True)

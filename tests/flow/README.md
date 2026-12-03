@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 11:34 MDT
+Updated 2026-12-02 23:12 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -31,7 +31,10 @@ on, the flow suites through `make scenarios` to `make flowbench`.
 Every runner takes `--workdir`;
 without it each makes a fresh directory under the temp root (`TMPDIR`)
 and removes it when the suite passes, and a failing run leaves it for
-inspection.
+inspection and names it. The directory a suite's tools write their
+binaries to (`GB_DATAPATH`) is made and removed the same way, so a
+passing run leaves nothing under the temp root (issue #207,
+2026-12-02).
 
 ## Layout
 

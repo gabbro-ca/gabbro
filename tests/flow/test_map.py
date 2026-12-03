@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,12 +32,23 @@ purpose, because a documented blade beats a hidden one.
     tests/flow/test_map.py --build build-make
 '''
 import argparse
+import atexit
 import os
 import shutil
 import struct
 import sys
 import tempfile
 from pathlib import Path
+
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'map: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -86,6 +97,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowmap-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     if not (build / 'gbspike').exists():
@@ -227,8 +239,6 @@ def main():
           sflow.cache.file_digest(hits[1], verify='trust_stat') == db)
 
     print(f'map: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

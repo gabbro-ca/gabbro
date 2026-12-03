@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,6 +28,7 @@ nodes can see. No sbatch here means skip (exit 77), never failure.
     tests/flow/test_slurm_real.py --build build-make [--workdir DIR]
 '''
 import argparse
+import atexit
 import json
 import os
 import re
@@ -39,9 +40,20 @@ import time
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'real_slurm: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 fails  = []
 checks = 0
@@ -125,6 +137,8 @@ def main():
 
     work = (Path(args.workdir) if args.workdir
             else Path(tempfile.mkdtemp(prefix='gb-slurm-real-')))
+    if not args.workdir:
+        atexit.register(tidy, work)
     part = os.environ.get('GB_SLURM_PARTITION') or None
     acct = os.environ.get('GB_SLURM_ACCOUNT') or None
     seed_dir(work, part, acct)

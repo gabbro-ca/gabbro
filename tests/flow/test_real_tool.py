@@ -30,6 +30,7 @@ runs anywhere the tools do.
     tests/flow/test_real_tool.py --build build-make
 '''
 import argparse
+import atexit
 import json
 import os
 import re
@@ -40,9 +41,20 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'real_tool: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -352,6 +364,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-realtool-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     if not (build / 'gbdd').exists():
@@ -476,8 +489,6 @@ def main():
     missing_tool_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

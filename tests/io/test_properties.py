@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,16 +29,32 @@ or standalone, which is what the Makefile does:
 
     python -B tests/io/test_properties.py
 '''
+import atexit
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+## the properties that did not hold
+fails = []
+
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'properties: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 import numpy as np
 
@@ -194,7 +210,6 @@ def test_c_agrees(spec):
 
 def main():
     '''standalone runner, so the suite works without pytest.'''
-    failures = 0
     for name, fn in sorted(globals().items()):
         if not name.startswith('test_') or not callable(fn):
             continue
@@ -203,11 +218,11 @@ def main():
             fn()
             print('   ok')
         except Exception as exc:                              # noqa: BLE001
-            failures += 1
+            fails.append(name)
             print(f'   FAIL {type(exc).__name__}: {exc}')
     print()
-    print('all properties held' if not failures else f'{failures} failed')
-    return 1 if failures else 0
+    print('all properties held' if not fails else f'{len(fails)} failed')
+    return 1 if fails else 0
 
 
 if __name__ == '__main__':

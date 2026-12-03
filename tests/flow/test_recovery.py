@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,6 +29,7 @@ the same renderers gb plan uses.
     tests/flow/test_recovery.py --build build-make
 '''
 import argparse
+import atexit
 import json
 import os
 import re
@@ -39,9 +40,20 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'recovery: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## the mirror root for this run; every named output's binary lands here
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 fails  = []
 checks = 0
@@ -93,6 +105,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowrecover-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -428,10 +441,7 @@ def main():
           'missing' not in p.stdout and 'subflow/sub/ints.rsf' in p.stdout
           and 'subflow/seed.rsf' in p.stdout, p.stdout)
 
-    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 
