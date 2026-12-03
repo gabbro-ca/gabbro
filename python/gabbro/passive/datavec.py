@@ -419,6 +419,25 @@ def restamp(text, line):
     return '%s\n## %s\n%s' % (first, line.lstrip('# '), rest.partition('\n')[2])
 
 
+def text_store(text, keys, line):
+    '''the text form as a store of its bytes: native_uchar, one axis'''
+    raw = np.frombuffer(text.encode('utf-8'), dtype=np.uint8).copy()
+    return store.MemoryStore(raw, [rsf.Axis(len(raw), 1.0, 0.0, 'text', None)], header=keys, history=[line])
+
+
+def text_from(st):
+    '''
+    The text form a text store holds.
+
+    Args:
+        st (Store): the textout store run() returns
+
+    Returns:
+        (str): the table in the program's text form
+    '''
+    return np.asarray(st[:], dtype=np.uint8).tobytes().decode('utf-8')
+
+
 ## ---------------------------------------------------------------- the tool
 
 def parse_args(argv):
@@ -656,7 +675,7 @@ def run(*, eik=None, eikscat=None, eikhits=None, eikgroup=None, tomo=None, check
         bandtol  (float):        within this two band frequencies are one band [Hz]
 
     Returns:
-        (dict): out, the table, float64, n1 = 7 (f, value, sigma, type, mode, cell, depth), rows on axis 2; cellsout, the cells, n1 = 5 (ix, iy, x, y, surface), n2 = 0 when the vector holds array rows only; agreeout, per station and band n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted); textout (str), the table in the program's text form
+        (dict): out, the table, float64, n1 = 7 (f, value, sigma, type, mode, cell, depth), rows on axis 2; cellsout, the cells, n1 = 5 (ix, iy, x, y, surface), n2 = 0 when the vector holds array rows only; agreeout, per station and band n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted); textout, the table in the program's text form as a store of its bytes (native_uchar, n1 = its length), which text_from() turns back into the text
 
     Raises:
         ToolError: the refusal the command line prints
@@ -705,7 +724,7 @@ def run(*, eik=None, eikscat=None, eikhits=None, eikgroup=None, tomo=None, check
                                           rsf.Axis(len(fr), fr[1] - fr[0] if len(fr) > 1 else 1.0, fr[0], 'band',
                                                    'Hz'),
                                           rsf.Axis(len(a), 1.0, 0.0, 'station', None)], header=ak, history=[line]),
-        'textout': text_of(rows, cells, line),
+        'textout': text_store(text_of(rows, cells, line), keys, line),
     }
 
 
@@ -734,7 +753,7 @@ def main(argv):
             store.write(opt['agreeout'], res['agreeout'], history=line, pack=pack)
         if opt.get('textout'):
             with open(opt['textout'], 'w') as o:
-                o.write(restamp(res['textout'], line))
+                o.write(restamp(text_from(res['textout']), line))
         return 0
     except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)

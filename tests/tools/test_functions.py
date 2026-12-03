@@ -928,11 +928,17 @@ def location(build, work):
             same_as_file(f'datavec {what}, {name}', res[name], path, rsf, np)
             rewritten(f'datavec {what}, {name}', res[name], path, work, store)
         line = rsf.open(out).history[0]
+        text = datavec.text_from(res['textout'])
+        check(f'datavec {what}: textout is a store of the text\'s bytes, stamped as the table is',
+              isinstance(res['textout'], store.MemoryStore) and res['textout'].dtype == np.uint8
+              and res['textout'].rsf_shape == (len(text.encode()),) and res['textout'].axes[0].label == 'text'
+              and res['textout'].history == res['out'].history,
+              f'{type(res["textout"])}')
         check(f'datavec {what}: the text form under the command line\'s history line is its textout=, '
               'byte for byte, and run()\'s own carries its own',
-              datavec.restamp(res['textout'], line) == Path(txt).read_text()
-              and res['textout'].splitlines()[1] == '## ' + res['out'].history[0].lstrip('# '),
-              f'{res["textout"][:300]!r}')
+              datavec.restamp(text, line) == Path(txt).read_text()
+              and text.splitlines()[1] == '## ' + res['out'].history[0].lstrip('# '),
+              f'{text[:300]!r}')
         check(f'datavec {what}: run() prints nothing and reports the command line\'s stderr lines',
               printed == '' and [f'datavec: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
