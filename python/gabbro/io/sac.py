@@ -170,15 +170,19 @@ def write(path, data, delta, b=0.0, little=True, **keys):
 
     Returns:
         None. npts, e, depmin, depmax and depmen are computed from the
-        samples and are what the file holds. One of them given as a
-        key is accepted when it agrees with the computed value (the
-        floats to single precision) and refused when it does not; so
-        are nvhdr other than 6 or 7, iftype other than 1 and leven
-        other than 1.
+        samples and are what the file holds. One of them given as None
+        is computed, as if it were left out, so npts=None is the length
+        of the data. One given as a number is accepted when it agrees
+        with the computed value (the floats to single precision) and
+        refused when it does not; so are nvhdr other than 6 or 7,
+        iftype other than 1 and leven other than 1.
     '''
     x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     if not np.isfinite(delta) or delta <= 0:
         raise SacError(f'delta {delta} is not a positive sample interval')
+    ## a computed value given as None is computed, as if left out
+    keys = {k: v for k, v in keys.items()
+            if not (v is None and k in ('npts', 'e', 'depmin', 'depmax', 'depmen'))}
     flt = [UNDEF_F] * NFLOAT
     its = [UNDEF_I] * NINT
     txt = bytearray(b' ' * NCHAR)

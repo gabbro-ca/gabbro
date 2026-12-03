@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-01 10:51 MST
+Updated 2026-12-02 23:01 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -29,6 +29,13 @@ samples.** `write` computed `npts`, `e`, `depmin`, `depmax` and
 `e=99` a header whose last time is not that of its last sample. A
 key that disagrees with the samples is now refused, and so is a
 header version or a file type the module does not write (sect. 3).
+
+**Changed 2026-12-02 23:01 MST (issue #192): a computed value given as
+`None` is computed.** `write(npts=None)` ended in a `TypeError`, and
+so did `e`, `depmin`, `depmax` or `depmen` given as `None`, from a
+conversion to a number. Such a key is now left out, so `npts=None` is
+the length of the data and the file is the one written without the
+key (sect. 3).
 
 ## 1. Scope
 
@@ -70,7 +77,9 @@ unset by the writer and ignored by the reader.
   `depmin`, `depmax` and `depmen`, and sets `nvhdr` 6, `iftype` 1,
   `leven` 1 and `iztype` 9.
 - **Computed values given as keys.** The five computed values are
-  what the file holds. One of them passed to `write` as a key is
+  what the file holds. One of them passed to `write` as `None` is
+  computed, as if it were not given: `npts=None` is the length of the
+  data. One passed as a number is
   accepted when it agrees with the computation and refused when it
   does not, in one sentence naming the key, the value given and the
   value computed. `npts` agrees when it is equal. The floats agree to
@@ -117,4 +126,6 @@ footer after a version 6 header are refused. Computed values given as
 keys: each of the five refused when it disagrees with the samples,
 and `nvhdr` 5, `iftype` 2 and `leven` 0 refused, no file left behind;
 the five as computed accepted, the file the same to the byte as
-without them; a header as read, of either version, written back.
+without them; each of the five given as `None`, with five samples and
+with none, the file the same to the byte as without it; a header as
+read, of either version, written back.

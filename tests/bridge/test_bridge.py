@@ -19,7 +19,8 @@ SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
   read back, in both byte orders; bad files are refused, and so is a
-  key that disagrees with what the writer computes from the samples.
+  key that disagrees with what the writer computes from the samples;
+  one given as None is computed.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -201,6 +202,19 @@ def test_sac(tmp):
               depmen=2.0, nvhdr=6, iftype=1, leven=1)
     check((tmp / 'k1.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
           '[control] computed values given as keys change the file')
+    ## a computed value given as None is computed, as if left out (issue
+    ## #192): npts=None is the length of the data, with samples or none
+    for n in (5, 0):
+        z = np.arange(n, dtype=np.float32)
+        sac.write(tmp / f'none{n}.sac', z, delta=0.5, b=1.0)
+        for key in ('npts', 'e', 'depmin', 'depmax', 'depmen'):
+            p = tmp / f'none{n}_{key}.sac'
+            try:
+                sac.write(p, z, delta=0.5, b=1.0, **{key: None})
+                got = p.read_bytes() == (tmp / f'none{n}.sac').read_bytes()
+            except Exception as exc:
+                got = f'{type(exc).__name__}: {exc}'
+            check(got is True, f'{key}=None with {n} samples is not the file written without it: {got}')
     ## a header as read goes back into the writer: its e, depmin, depmax
     ## and depmen are the file's four-byte floats and agree to single
     ## precision, in both versions
