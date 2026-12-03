@@ -104,8 +104,10 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
+- `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `0119bc0d` (2026-12-03) pairasym, srclocate, backproject, refrhead: module docstrings in even lines, refrhead's opening block aligned
 - `a0ccd0cb` (2026-12-03) corrpairs: pairasym, backproject and refrhead check their parameters before a piped input is read
+- `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
 - `83474eab` (2026-12-03) backproject: run() refuses a list of no velocities as ToolError, in the command line's words
 - `550ce8b2` (2026-12-03) docs: ADR 0046 calls pickdisp the first with side outputs no longer, and the API page says the mapping in its one sentence on tools as functions
 - `0634d14f` (2026-12-03) raytomo: run() refuses vref=None as ToolError, in the words it gives vref=fast
@@ -115,6 +117,7 @@ Newest entries appear at the top of each section.
 - `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
 - `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
 - `1759fe4f` (2026-12-03) adr 0046: datavec's textout as a string is a departure from rule 1 that waits on the maintainer's ruling
+- `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
 - `a0fb7fe6` (2026-12-03) python API: rsf.stdin_folder and rsf.spool_stdin are listed, their docstrings in the form the site renders
 - `8db83ea4` (2026-12-03) refrhead: run() is the tool as a function; main parses, runs and writes
 - `eb1d9c69` (2026-12-03) backproject: run() is the tool as a function; main parses, runs and writes
@@ -125,7 +128,46 @@ Newest entries appear at the top of each section.
 - `9981a23f` (2026-12-03) raytomo: run() is the tool as a function, returning the map and its five side outputs by name; main parses, runs and writes
 - `8a838eb1` (2026-12-03) pickdisp: run() is the tool as a function, returning the curves and its four side outputs by name; main parses, runs and writes
 - `fd5f152d` (2026-12-03) ddreloc: run() is the tool as a function; main parses, runs and writes
+- `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
+- `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
+- `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
+- `90d4bf85` (2026-12-03) Merge fix-192 into fixes-round-3: the bridges: interface_top.dat keeps relief finer than a centimeter, station positions as given, MTUQ refine output and sac.write refused in a sentence where they ended in a traceback (#192); the bridge spec keeps the later Updated line; HISTORY kept newest first
 - `217dead4` (2026-12-03) hypoloc: run() is the tool as a function, the residuals a side output by name; main parses, runs and writes
+- `784cb512` (2026-12-03) Merge fix-191 into fixes-round-3: specfem3d refuses a time step, a length or a count that cannot work, in one sentence naming it, before any file is written (#191); HISTORY kept newest first
+- `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
+- `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
+- `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
+- `7f76d457` (2026-12-03) ci: a suite that leaves a folder under the temp root fails its job, and two suites keep file times finer than a second
+- `fcafc2c2` (2026-12-03) sac: the spec and the docstring say that with no samples depmin, depmax and depmen are not checked
+- `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
+- `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
+- `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
+- `5560c460` (2026-12-03) cli: a SLURM limit of 2^63 bytes or more reads as none, as an unset one does, so it never raises the budget
+- `75aed3f6` (2026-12-03) codegen: the --root self-test passes where git has no identity of its own
+- `8f8f0c2f` (2026-12-03) docs, tests: the guides and the two test oracles state the mirror as amended, a top-level myhome taking one underscore more
+- `920d46ab` (2026-12-03) datapath: a passwd home of / holds only / itself, as in the C writer, so the two writers mirror every directory alike
+- `c257f392` (2026-12-03) fft1: inv=y refuses a half spectrum of more than 2^30 bins in a sentence, where its lengths overflowed an int
+- `a99e442e` (2026-12-03) cli: a SLURM memory limit of 2^63 bytes or more is no limit, as a mem= of that size is
+- `c74f04f7` (2026-12-02) specfem3d: the note on stations written to six decimals gives 7.9 cm for a position, and the prose added for #192 is spelled the US way
+- `10be3f2b` (2026-12-02) mtuq: an npz damaged in the zip, and an index or a template that is not a json object, are refused in one sentence naming the file
+- `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
+- `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
+- `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
+- `3e131284` (2026-12-02) codegen: under --root, a shallow sibling checkout keeps the months its generated headers state, and says so
+- `f0ab2ad4` (2026-12-02) tests: the exit handler asks for a traceback before the failure count, so a suite that fails on import names its folder
+- `1407d701` (2026-12-02) ci: on a self-hosted runner each job's TMPDIR is the runner's temporary folder
+- `f2f3994b` (2026-12-02) test_reference, crosscheck, test_functions: the folders they make under the temp root are removed at exit, or named when a check failed
+- `72628210` (2026-12-02) tests: a suite that passes leaves nothing under the temp root, and one that fails names the folders it leaves
+- `5d972255` (2026-12-02) libgb: the comment above plan_mirror keeps its paragraph as it was and states the amendment in one of its own
+- `e9988db2` (2026-12-02) libgb, datapath: a directory outside the home named myhome has a place of its own in the GB_DATAPATH mirror, which now inverts exactly
+- `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
+- `aa5aa00d` (2026-12-02) convolve, fft1, cli: a filter 2^31 samples away gives zeros, opt=y past the last good length is refused, and mem= past 2^63 bytes is no limit
+- `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
+- `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
+- `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
+- `91e6ee5f` (2026-12-02) specfem3d: a time step, a length or a count that cannot work is refused in a sentence naming it
+- `6735d195` (2026-12-02) sac: a computed value given as None is computed, so npts=None is the length of the data
+- `e3af8d2b` (2026-12-02) codegen: under --root, a sibling's generated files are dated from the sibling's own history
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small

@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-02 10:00 MST
+Updated 2026-12-03 00:15 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -90,7 +90,8 @@ New here? The rules that keep data findable, in one place:
   inside `GB_DATAPATH` prints a loud caution.
 - **Every binary lands at a path that spells out where its header
   is**: `$GB_DATAPATH/myhome/<path under home>/name@`, or
-  `$GB_DATAPATH/<absolute path>/name@` elsewhere. No random names.
+  `$GB_DATAPATH/<absolute path>/name@` elsewhere (a top-level `myhome`,
+  `myhome_` and so on there takes one underscore more). No random names.
   `gbin name.rsf` shows it; `gb orphans` lists the ones whose header
   is gone.
 - **A file that must travel or survive a scratch purge: `pack=y`.**
@@ -128,7 +129,9 @@ location (`myhome/<path under home>/name@`, or the absolute directory
 elsewhere; home is the passwd entry and a symlinked spelling lands
 where the header really is), so a binary names its header, two
 headers with one name in two places never share, and the mapping
-runs backwards exactly, which is what `gb orphans` relies on. The
+runs backwards exactly, which is what `gb orphans` relies on. Outside
+the home, a top-level `myhome`, `myhome_` and so on takes one
+underscore more, so it never meets the home's place. The
 header records the absolute binary path in `in=`. A header written
 inside `GB_DATAPATH` itself earns a loud caution on stderr: binaries
 live there, work does not. A binary is created by its own name and
