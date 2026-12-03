@@ -32,7 +32,8 @@ SPECFEM3D or MTUQ installed.
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
   the deck as given; numbers the bridge computes (the nodes of a grid
   at a decimal origin and spacing, a far corner, a depth, a moment)
-  keep the decimals they always had.
+  keep the decimals they always had; relief finer than a centimetre in
+  the topography is kept to single precision.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -560,6 +561,34 @@ def test_numbers(tmp):
     ## the origin and the end of an axis carry the decimals of its nodes
     check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.00', '-3000.0', '-3000.0', '-3951.00'],
           f'origin and end of a grid at 12.25 m: {rows[0]}')
+    ## the topography (issue #192): an elevation two decimals do not hold
+    ## as a four-byte float takes the fewest decimals that do, so relief
+    ## finer than a centimetre is kept, on a block 1 m wide and on the
+    ## suite's; one they hold keeps the text two decimals give
+    def topo(name, tz, mesh=MESH, o=-4000.0, step=2000.0):
+        dd = tmp / name
+        dd.mkdir()
+        sf.write_interfaces(dd, mesh, (tz, [(o, step, 5), (o, step, 5)]))
+        return (dd / 'interface_top.dat').read_text()
+
+    f4  = np.float32
+    lab = dict(mesh=dc.replace(MESH, x0=-0.5, y0=-0.5, lx=1.0, ly=1.0, z_bottom=-0.5, interfaces=[-0.125]),
+               o=-0.5, step=0.25)
+    for name, tz, kw in (('top_lab', np.add.outer(np.arange(5) * 0.00625, np.arange(5) * 0.00625), lab),
+                         ('top_mm', 100.0 + np.add.outer(np.arange(5) * 0.003, np.arange(5) * 0.004), {})):
+        z = tz.ravel()
+        check(any(f4(float('%.2f' % v)) != f4(v) for v in z), f'[control] two decimals hold {name}')
+        txt = topo(name, tz, **kw).splitlines()
+        check(np.array_equal(f4([float(t) for t in txt]), f4(z)),
+              f'{name}: interface_top.dat is not the topography as four-byte floats: {txt}')
+        check(all(t == '%.2f' % v for t, v in zip(txt, z) if f4(float('%.2f' % v)) == f4(v)),
+              f'{name}: an elevation two decimals hold is not written with two: {txt}')
+    ## the control: whole metres, and the four-byte floats of two decimals
+    ## an RSF file holds, are written as two decimals give them
+    t32 = np.round(np.random.default_rng(192).uniform(0.0, 400.0, (5, 5)), 2).astype(f4).astype(np.float64)
+    for name, tz in (('top_m', small_top()[0]), ('top_f4', t32)):
+        check(topo(name, tz) == ''.join('%.2f\n' % v for v in tz.ravel()),
+              f'[control] {name}: not the text two decimals give')
 
 
 ## ---------------------------------------------------------------- runs

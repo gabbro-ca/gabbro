@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:03 MST
+Updated 2026-12-02 23:05 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -138,13 +138,28 @@ The decimals each file has always carried:
   `%.1f %.1f %.2f` and its header origin in $z$ `-4000.00`.
 - `interfaces.dat`: the corner and the spacing of each grid one, and
   the elevation of a flat interface in its file one, all given.
+- `interface_top.dat`: each elevation of the topography two.
 
-Three kinds of value stay at fixed decimals whatever they are, being
+Two kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
 vs and rho on a node line and their extremes in the header (`%.1f`),
-the topography elevations (`%.2f`), and the frame positions of the
+and the frame positions of the
 stations and the sources, which come from the projection (`%.3f`,
-half a millimetre).
+half a millimetre). The topography's elevations are data held to the
+precision of the four-byte floats an RSF file holds: each keeps two
+decimals when they hold it as a four-byte float, and otherwise takes
+the fewest that do, elevation by elevation, so relief finer than a
+centimetre is kept and an elevation of whole centimetres is written
+as it always was.
+
+Changed 2026-12-02 23:05 MST (issue #192): the elevations were
+written with `%.2f`, so relief finer than a centimetre was lost: a
+block 1 m wide whose topography rose 50 mm in steps of 6.25 mm was
+meshed on 6 levels of whole centimetres, up to 5 mm off. A topography
+whose elevations are not whole centimetres, such as a DEM read as
+four-byte floats, now writes more decimals per elevation (three to
+five for most elevations between 0 and 4000 m, more near zero); one
+of whole centimetres is written to the byte as before.
 
 The files of one example of the SPECFEM3D repository
 (`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
@@ -392,7 +407,10 @@ duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
 interface, a block bottom, an absorbing-layer thickness) read back
 from the deck as given, every node line of the tomography file among
-them; numbers the bridge computes (the nodes of grids at decimal
+them; relief finer than a centimetre in the topography, on a block
+1 m wide and on the suite's, read back as four-byte floats, and
+elevations of whole centimetres written as two decimals give them;
+numbers the bridge computes (the nodes of grids at decimal
 origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; the installation

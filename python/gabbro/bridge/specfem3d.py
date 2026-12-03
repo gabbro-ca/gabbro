@@ -705,7 +705,10 @@ def write_interfaces(d, mesh, top):
     on a 2 by 2 grid over the block, the topography on its own grid,
     x fastest, then the element rows per layer. The corner and spacing
     of each grid and the elevation of a flat interface read back as
-    given (_num); the topography is written to the centimetre.
+    given (_num). An elevation of the topography is written to the
+    centimetre when two decimals hold it as a four-byte float, the
+    precision of an RSF file, and otherwise with the fewest decimals
+    that do, so relief finer than a centimetre is kept.
     '''
     tz, (tx, ty) = top
     rows = ['# written by gabbro.bridge.specfem3d: interfaces bottom first',
@@ -714,7 +717,13 @@ def write_interfaces(d, mesh, top):
         fn = 'interface_%d.dat' % (k + 1)
         Path(d, fn).write_text('%s\n' % _num(z) * 4)
         rows += [' .true. 2 2 ' + ' '.join(_num(v) for v in (mesh.x0, mesh.y0, mesh.lx, mesh.ly)), ' ' + fn]
-    np.savetxt(Path(d, 'interface_top.dat'), tz.ravel(), fmt='%.2f')
+    elev = []
+    for v in tz.ravel():
+        nd = 2
+        while math.isfinite(v) and np.float32(float('%.*f' % (nd, v))) != np.float32(v):
+            nd += 1
+        elev.append('%.*f\n' % (nd, v))
+    Path(d, 'interface_top.dat').write_text(''.join(elev))
     rows += [' .true. %d %d ' % (tx[2], ty[2]) + ' '.join(_num(v) for v in (tx[0], ty[0], tx[1], ty[1])),
              ' interface_top.dat', '# element rows per layer, bottom first']
     rows += [' %d' % n for n in mesh.layers]
