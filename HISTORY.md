@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `92d28fa1` (2026-12-03) test_reference: the rows of pwd's double cases are aligned by column
 - `e4d459e5` (2026-12-03) pwsmooth: a double input or dip= field is smoothed in double and written as double
 - `2d9ebb08` (2026-12-03) pwd: a double input or dip= field is destroyed in double and written as double
 - `3e7f52ce` (2026-12-03) dip: a double input is estimated with its slopes in double and written as double
