@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `34728a60` (2026-12-03) filter: double in gives double out
 - `b777db40` (2026-12-03) bandpass: double in gives double out
 - `15aed361` (2026-12-03) sort: a double input is sorted at its own precision and written as double
 - `12a04b3d` (2026-12-03) noise: double in gives double out, one seed one sequence
