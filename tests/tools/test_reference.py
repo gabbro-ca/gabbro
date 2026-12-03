@@ -10530,6 +10530,64 @@ def test_jointvs(build, work):
             write_input(work / 'jv10_bad.rsf', np.array([[0, 0, -50, 2]], '=f8'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(1, 1, 0, None, None)])
             pr = run(build, *lad9, *args, tp4, out=work / 'jv10_b.rsf')
             check(f'jointvs J10 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+    ## J11: Vp held fixed (vpfix=). The derivative along the fixed-Vp
+    ## direction is the Vs column less the Vp/Vs column; through the tool,
+    ## Vs times Vp/Vs is the given Vp in every cell and layer, the floor
+    ## kfloor= bounds Vp/Vs from below, and the fit reaches that of the
+    ## free model whose Vp is given
+    th11 = np.array([0.15, 0.3, 0.5, 1.0])
+    v11, k11 = np.array([0.6, 0.9, 1.3, 1.8]), np.array([1.9, 1.8, 1.75, 1.7])
+    d11 = jv.make_data(np.array([0.4, 0.8, 1.6, 3.2]), np.zeros(4), np.full(4, 0.02), np.zeros(4, int), None, None, np.full(4, np.nan))
+    p11 = dict(jv.PAR, ne=48)
+    fwd = lambda lv, lk: jv.forward_batch(th11, np.exp(lv)[None], np.exp(lk)[None], d11, p11)[0]
+    h, lv0, lk0 = 1e-5, np.log(v11), np.log(k11)
+    f0 = fwd(lv0, lk0)
+    e  = np.eye(4)
+    Jv = np.array([(fwd(lv0 + h * e[j], lk0) - f0) / h for j in range(4)]).T
+    Jk = np.array([(fwd(lv0, lk0 + h * e[j]) - f0) / h for j in range(4)]).T
+    Jd = np.array([(fwd(lv0 + h * e[j], lk0 - h * e[j]) - f0) / h for j in range(4)]).T
+    tied = jv.tie_rows(np.c_[Jv, Jk], 4)
+    check('jointvs J11 the tied column equals the derivative along the fixed-Vp direction within 1e-3 of its scale',
+          np.abs(tied - Jd).max() < 1e-3 * np.abs(Jd).max(), f'{np.abs(tied - Jd).max()} of {np.abs(Jd).max()}')
+    if o9['init'].exists() and k9['init'].exists():
+        h0  = rsf.RsfFile(o9['init'])
+        vp  = (read_output(o9['init']).astype('f8') * read_output(k9['init']).astype('f8')).astype('=f4')
+        vpf = work / 'jv11_vp.rsf'
+        write_input(vpf, vp, h0.axes)
+        o11, ko = work / 'jv11.rsf', work / 'jv11_k.rsf'
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                 f'kappaout={ko}', tp4, out=o11)
+        check('jointvs J11 runs with vpfix=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            a, k = read_output(o11).astype('f8'), read_output(ko).astype('f8')
+            check('jointvs J11 Vs times Vp/Vs is the given Vp in every cell and layer, to the float32 rounding',
+                  np.allclose(a * k, vp, rtol=1e-6), f'{np.abs(a * k / vp - 1).max()}')
+            h11 = hdr9(o11)
+            check('jointvs J11 the fit with the converged model\'s Vp held is within 5 per cent of that model\'s',
+                  float(h11['jointvs_rms']) <= 1.05 * float(hdr9(o9['init'])['jointvs_rms']),
+                  f'{h11["jointvs_rms"]} against {hdr9(o9["init"])["jointvs_rms"]}')
+            check('jointvs J11 vpfix= and kfloor= are named in the header',
+                  h11['jointvs_vpfix'] == str(vpf) and 'jointvs_kfloor' in h11, f'{dict(h11)}')
+            kf = float(np.round(1.05 * k.max(), 3))
+            o11b, kob = work / 'jv11b.rsf', work / 'jv11b_k.rsf'
+            pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                     f'kfloor={kf}', f'kappaout={kob}', tp4, out=o11b)
+            check('jointvs J11 runs with a floor above every Vp/Vs of the free fit', pr.returncode == 0, pr.stderr)
+            if pr.returncode == 0:
+                kb = read_output(kob).astype('f8')
+                check('jointvs J11 every Vp/Vs at or above kfloor=, the tie kept',
+                      kb.min() >= kf * (1 - 1e-6) and np.allclose(read_output(o11b).astype('f8') * kb, vp, rtol=1e-6),
+                      f'{kb.min()} against {kf}')
+        for args, word, what in (([f'vpfix={vpf}'], 'betalat=', 'vpfix= without fixed weights'),
+                                 ([f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}', 'nprobe=4'], 'nprobe=0', 'vpfix= with probes'),
+                                 ([f'betalat={bl}', f'betaver={bv}', f'vpfix={o9["init"]}', 'kfloor=9'], 'kfloor', 'kfloor= at or above kmax=')):
+            pr = run(build, *[x for x in lad9 if x != 'nprobe=0'], *args, *(['nprobe=0'] if 'nprobe=4' not in args else []),
+                     tp4, out=work / 'jv11_b.rsf')
+            check(f'jointvs J11 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+        bad = work / 'jv11_bad.rsf'
+        write_input(bad, vp.reshape(-1)[:3].reshape(1, 1, 3), [rsf.Axis(3, 1, 0, 'layer', None), rsf.Axis(1, 1, 0, None, None), rsf.Axis(1, 1, 0, None, None)])
+        pr = run(build, *lad9, 'niter=1', f'betalat={bl}', f'betaver={bv}', f'vpfix={bad}', tp4, out=work / 'jv11_b.rsf')
+        check('jointvs J11 refuses a Vp cube of another layer count', pr.returncode != 0 and 'layers' in pr.stderr, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)

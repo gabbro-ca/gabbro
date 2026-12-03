@@ -301,6 +301,7 @@ Newest entries appear at the top of each section.
 - `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
 - `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
+- `2d6444b` (2026-11-30) jointvs: Vp held fixed (vpfix=, kfloor=): ln Vs alone, the Jacobian along the fixed-Vp direction, per-cell bounds from the Vp/Vs floor (spec sect. 4, J11)
 - `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
 - `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
 - `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused

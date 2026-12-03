@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-29 22:54 MST
+Updated 2026-11-30 22:53 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -236,6 +236,27 @@ moved. This is the contrast test of the program's run5 registration
 Kilauea flow writes the funcs table from its regions and applies the
 decision rule.
 
+**Vp held fixed** (added 2026-11-30, for the Part II test of the Part I Vp:
+Aaron 2026-11-30, R8). `vpfix=` (a Vp cube, layer, x, y; m/s, read at
+each cell as `init=`'s cubes) holds Vp fixed in every cell and layer:
+the unknowns are $y = \ln V_S$ alone and $\ln\kappa = \ln V_P - y$, so
+the forward, the residuals, the masks and the array rows are those of
+the full model $[y, \ln V_P - y]$. What changes in the Gauss-Newton:
+the Jacobian is the derivative along that direction, the $V_S$ column
+less the $V_P/V_S$ column of the same layer (by the chain rule from
+the program's two finite-difference columns; the program's fixed-Vp
+stream took one forward difference along the direction, equal to
+first order, J11); the lateral and vertical smoothing act on the $V_S$
+field alone, with no $V_P/V_S$ pull; the bounds are per cell and layer,
+$\ln V_P - \ln\kappa_{\max} \le y \le \ln V_P - \ln$`kfloor=`
+within $\ln$`vmin=` to $\ln$`vmax=` (`kfloor=` defaults to `kmin=`;
+`kmin=` $\le$ `kfloor=` $<$ `kmax=`); the start column is clipped into
+them. It runs at fixed weights (`betalat=`, `betaver=`), with `init=`
+or from the start column, and without probes or functionals (no
+$V_P/V_S$ unknown: the sd and sensitivity of the $V_P/V_S$ half are
+NaN). `kappaout=` is then $V_P/V_S$ = the given Vp over the result. The
+header names `jointvs_vpfix` and `jointvs_kfloor`.
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -302,6 +323,15 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   with positive sigmas, the elevations counted and a functional above
   every surface void; the refusals (`niter=0` without `init=`, a side
   other than $\pm 1$).
+  **J11** Vp held fixed: on a four-layer column the tied column equals
+  the forward difference along the fixed-Vp direction within $10^{-3}$
+  of its scale; through the tool with the Vp of J9's converged model,
+  Vs times $V_P/V_S$ is that Vp in every cell and layer to the float32
+  rounding and the rms is within 5 per cent of that model's; with
+  `kfloor=` above every $V_P/V_S$ of the free fit, every $V_P/V_S$ is at
+  or above it and the tie holds; the refusals (`vpfix=` without fixed
+  weights or with probes, `kfloor=` at or above `kmax=`, a cube of
+  another layer count).
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head

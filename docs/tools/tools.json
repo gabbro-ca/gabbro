@@ -2076,6 +2076,14 @@
     {
      "name": "funcout",
      "type": "string"
+    },
+    {
+     "name": "vpfix",
+     "type": "string"
+    },
+    {
+     "name": "kfloor",
+     "type": "float"
     }
    ],
    "page": "jointvs.md"
