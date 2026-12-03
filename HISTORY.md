@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5560c460` (2026-12-03) cli: a SLURM limit of 2^63 bytes or more reads as none, as an unset one does, so it never raises the budget
 - `8f8f0c2f` (2026-12-03) docs, tests: the guides and the two test oracles state the mirror as amended, a top-level myhome taking one underscore more
 - `920d46ab` (2026-12-03) datapath: a passwd home of / holds only / itself, as in the C writer, so the two writers mirror every directory alike
 - `c257f392` (2026-12-03) fft1: inv=y refuses a half spectrum of more than 2^30 bins in a sentence, where its lengths overflowed an int
