@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 14:18 MST
+Updated 2026-12-02 23:03 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -363,13 +363,22 @@ sample each time.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json with no `delta_95` pair, an npz without one of the three arrays,
-arrays of different lengths, no samples at all, or no sample kept
+json that does not read as json or holds no `delta_95` pair, an npz
+that does not read as one or lacks one of the three arrays, an array
+that does not read as numbers (named with the file), arrays of
+different lengths, no samples at all, or no sample kept
 with a weight above zero (every log weight $-\infty$, or every sample
-dropped). Changed 2026-12-01 10:43 MST
+dropped). An array of text that reads as numbers is read as those
+numbers. Changed 2026-12-01 10:43 MST
 (issue #148): a json with no `delta_95`, arrays of different lengths
 and an npz with no samples ended in a `KeyError` or a numpy
-`ValueError` that named neither the file nor the contract.
+`ValueError` that named neither the file nor the contract. Changed
+2026-12-02 23:03 MST (issue #192): a json that was not json ended in
+a `JSONDecodeError` (a `UnicodeDecodeError` when it was binary), an
+array of text that did not read as numbers in a numpy `ValueError`
+(an array of python objects the same, a structured one in a
+`TypeError`), and an npz that was not one in a numpy `ValueError`
+whose message suggests loading the file with pickles allowed.
 
 ## 8. Tests and the parity case
 

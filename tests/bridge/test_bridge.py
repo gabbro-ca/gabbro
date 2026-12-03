@@ -826,6 +826,35 @@ def test_mtuq(tmp, gf):
     refine('three', d95, g3, d3, l3, log=said.append)()
     refine('zerow', d95, g3, d3, [0.0, -inf, -2.0], log=said.append)()
     check(not said, f'[control] said of samples all kept: {said}')
+
+    ## refine output that does not read as json, as an npz or as numbers
+    ## is refused in one sentence naming the file and the array, not by
+    ## a traceback of json's or numpy's (issue #192)
+    def refused(fn, what, *needles):
+        try:
+            fn()
+        except E as exc:
+            check('\n' not in str(exc) and all(n in str(exc) for n in needles),
+                  f'{what}: message {str(exc)!r} is not one sentence with {needles}')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        else:
+            check(False, f'{what}: no refusal')
+
+    for name, raw in (('cut', json.dumps(d95)[:-3].encode()), ('bin', bytes(range(256)))):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_{name}.json').write_bytes(raw)
+        refused(fn, f'a refine json that is not json ({name})', f'refine_{name}.json does not read as json')
+    refused(refine('txt', d95, ['a', 'b', 'c'], d3, l3), 'a text array', 'refine_lune_txt.npz: gamma does not read')
+    refused(refine('obj', d95, g3, d3, np.array([0.0, 'x', -2.0], dtype=object)), 'an object array',
+            'refine_lune_obj.npz: logw does not read')
+    fn = refine('nonpz', d95, g3, d3, l3)
+    (od / 'refine_lune_nonpz.npz').write_text(json.dumps(d95))
+    refused(fn, 'an npz that is json text', 'refine_lune_nonpz.npz does not read as an npz')
+    ## the control: a text array that reads as numbers is imported as before
+    kt = refine('numtxt', d95, ['0.0', '5.0', '-5.0'], d3, l3)()
+    check(kt['nsamples'] == 3 and np.array_equal(lune('numtxt'), lune('three')),
+          f'[control] gamma as the text of three numbers {kt}')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)

@@ -58,6 +58,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -280,6 +281,16 @@ class Driver:
 
 ## ---------------------------------------------------------------- posterior
 
+def _samples(z, key, path):
+    '''one array of the refine npz as float64 samples; one that does not
+    read as numbers is refused, naming the file and the array.'''
+    try:
+        return np.asarray(z[key], dtype=np.float64).ravel()
+    except (TypeError, ValueError) as exc:
+        raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
+                        f'stage writes gamma, delta and logw as numbers') from None
+
+
 def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
     '''
     The refine stage's posterior on the lune as an RSF histogram:
@@ -295,10 +306,11 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     it is not zero. A logw of -inf is a weight of zero and is kept.
 
     Refine output that breaks the driver contract is refused, naming
-    the file: a json or an npz that is missing, a json with no
-    delta_95 pair, an npz without gamma, delta or logw, with arrays
-    of different lengths, with no samples, or with no sample of a
-    weight above zero.
+    the file: a json or an npz that is missing, a json that does not
+    read as json or holds no delta_95 pair, an npz that does not read
+    as one, without gamma, delta or logw, with one of them that does
+    not read as numbers (named), with arrays of different lengths,
+    with no samples, or with no sample of a weight above zero.
 
     Args:
         out_dir  (str): the run's out_dir
@@ -318,16 +330,27 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     for p in (js, nz):
         if not p.is_file():
             raise MtuqError(f'{p} is missing; the refine stage writes it')
-    res = json.loads(js.read_text())
+    try:
+        res = json.loads(js.read_text())
+    except ValueError as exc:
+        raise MtuqError(f'{js} does not read as json ({exc}); the refine stage '
+                        f'writes it as json') from None
     d95 = res.get('delta_95') if isinstance(res, dict) else None
     if not isinstance(d95, (list, tuple)) or len(d95) != 2:
         raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
                         f'of delta as a pair; the refine stage writes it')
-    with np.load(nz, allow_pickle=False) as z:
+    ## numpy's own message for a file that is no npz says to load it
+    ## with pickles allowed, so it is not passed on
+    try:
+        z = np.load(nz, allow_pickle=False)
+    except (EOFError, ValueError, zipfile.BadZipFile):
+        raise MtuqError(f'{nz} does not read as an npz; the refine stage writes '
+                        f'gamma, delta and logw in one') from None
+    with z:
         miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
         if miss:
             raise MtuqError(f'{nz} lacks {", ".join(miss)}')
-        g, dl, lw = (np.asarray(z[k], dtype=np.float64).ravel() for k in ('gamma', 'delta', 'logw'))
+        g, dl, lw = (_samples(z, k, nz) for k in ('gamma', 'delta', 'logw'))
     if not len(g) == len(dl) == len(lw):
         raise MtuqError(f'{nz}: gamma, delta and logw hold {len(g)}, {len(dl)} '
                         f'and {len(lw)} samples; a sample is one of each')
