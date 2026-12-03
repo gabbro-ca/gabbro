@@ -49,6 +49,7 @@ lives outside this tree.
     tests/io/crosscheck.py --rsf-io ~/CWP_CTEAM/m8r_specfem2d/m8r
 '''
 import argparse
+import atexit
 import importlib.util
 import json
 import math
@@ -63,9 +64,20 @@ import tracemalloc
 import warnings
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'crosscheck: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -1044,6 +1056,7 @@ def main():
     args = ap.parse_args()
     if args.workdir is None:
         args.workdir = tempfile.mkdtemp(prefix='rsf-crosscheck-')
+        atexit.register(tidy, args.workdir)
 
     if not (Path(args.build) / 'gbin').exists():
         print(f'no tools in {args.build}; run make first', file=sys.stderr)

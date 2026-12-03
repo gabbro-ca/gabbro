@@ -33,6 +33,7 @@ needs numpy; skips out loud without.
     python3 -B tests/tools/test_functions.py [--build build-make]
 '''
 import argparse
+import atexit
 import contextlib
 import io
 import logging
@@ -41,6 +42,22 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from shutil import rmtree
+
+
+def tidy(path):
+    '''at exit, remove the folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if fails or hasattr(sys, 'last_value'):
+        print(f'test_functions: left in {path}')
+    else:
+        rmtree(path, ignore_errors=True)
+
+
+## everything this run makes under the temp root, the datapath below
+## and the folder main works in, goes in one folder of the run's own
+tempfile.tempdir = tempfile.mkdtemp(prefix='gb-functions-run-')
+atexit.register(tidy, tempfile.tempdir)
 
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
