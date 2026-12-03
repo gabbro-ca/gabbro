@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
 - `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
 - `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
 - `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
