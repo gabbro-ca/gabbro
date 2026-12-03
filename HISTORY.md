@@ -107,17 +107,20 @@ Newest entries appear at the top of each section.
 - `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
 - `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
 - `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
+- `75aed3f6` (2026-12-03) codegen: the --root self-test passes where git has no identity of its own
 - `c74f04f7` (2026-12-02) specfem3d: the note on stations written to six decimals gives 7.9 cm for a position, and the prose added for #192 is spelled the US way
 - `10be3f2b` (2026-12-02) mtuq: an npz damaged in the zip, and an index or a template that is not a json object, are refused in one sentence naming the file
 - `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
 - `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
 - `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
+- `3e131284` (2026-12-02) codegen: under --root, a shallow sibling checkout keeps the months its generated headers state, and says so
 - `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
 - `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
 - `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
 - `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
 - `91e6ee5f` (2026-12-02) specfem3d: a time step, a length or a count that cannot work is refused in a sentence naming it
 - `6735d195` (2026-12-02) sac: a computed value given as None is computed, so npts=None is the length of the data
+- `e3af8d2b` (2026-12-02) codegen: under --root, a sibling's generated files are dated from the sibling's own history
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
