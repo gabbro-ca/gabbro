@@ -1522,7 +1522,7 @@
    "name": "gain",
    "binary": "gbgain",
    "summary": "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
-   "description": "Each sample is multiplied by t^tpow and exp(epow * t), with t the\naxis-1 coordinate o1 + i d1, and the result is then raised to\ngpow with its sign kept: out = sgn(v) |v|^gpow. tpow=2 is the\nusual spherical-divergence correction, gpow=0.5 compresses the\nloud and raises the quiet. Where t is zero or negative, a nonzero\ntpow gains the sample to zero rather than to inf or nan. A call\nwith tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\nis an exponent that is nan or inf. The input streams through\n65536 samples at a time, beside one trace's factors, so it may\nbe larger than memory. Float data only; run dd first for\nanything else.\n",
+   "description": "Each sample is multiplied by t^tpow and exp(epow * t), with t the\naxis-1 coordinate o1 + i d1, and the result is then raised to\ngpow with its sign kept: out = sgn(v) |v|^gpow. tpow=2 is the\nusual spherical-divergence correction, gpow=0.5 compresses the\nloud and raises the quiet. Where t is zero or negative, a nonzero\ntpow gains the sample to zero rather than to inf or nan. A call\nwith tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\nis an exponent that is nan or inf. The input streams through\n65536 samples at a time, beside one trace's factors, so it may\nbe larger than memory. Float or double data; run dd first for\nanything else. The arithmetic is double either way, and the\noutput keeps the input's type: double in, double out.\n",
    "params": [
     {
      "name": "tpow",

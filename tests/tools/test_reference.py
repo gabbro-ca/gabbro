@@ -1601,6 +1601,33 @@ def test_gain(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'gain {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the gain is double already, and now so
+    ## are the samples it reads and writes
+    a64  = fine64(rng, (4, 30))
+    src8 = work / 'gain_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(30, 0.004, -0.02, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, kw in [
+        (['tpow=1.5', 'epow=3'],  dict(tpow=1.5, epow=3.0)),
+        (['tpow=2', 'gpow=0.5'],  dict(tpow=2.0, gpow=0.5)),
+    ]:
+        out = work / 'gain_out64.rsf'
+        p = run(build, 'gain', *args, src8, out=out)
+        check(f'gain {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = gain_ref(a64, t, **kw)
+        got = read_output(out)
+        check(f'gain {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'gain {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- clip ----------------------------------------------------------
 ## both grammars against numpy.clip, exact: clipping moves values

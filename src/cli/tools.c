@@ -2371,14 +2371,15 @@ static const char desc_gain[] =
     "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
     "is an exponent that is nan or inf. The input streams through\n"
     "65536 samples at a time, beside one trace's factors, so it may\n"
-    "be larger than memory. Float data only; run dd first for\n"
-    "anything else.\n";
+    "be larger than memory. Float or double data; run dd first for\n"
+    "anything else. The arithmetic is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
 };
 static const gb_input inputs_gain[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_gain[] = {
