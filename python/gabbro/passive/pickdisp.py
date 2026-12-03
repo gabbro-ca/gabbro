@@ -95,6 +95,19 @@ def geti(opt, name, default):
         fail(f'{name}= takes an integer, not {opt[name]!r}')
 
 
+def as_flag(name, val):
+    '''a bool parameter of run(): a bool, or a string as the command
+    line spells it, y, 1 or true for on and n, 0 or false for off.'''
+    if isinstance(val, str):
+        low = val.lower()
+        if low in ('y', '1', 'true'):
+            return True
+        if low in ('n', '0', 'false'):
+            return False
+        fail(f'{name}= takes y or n, not {val!r}')
+    return bool(val)
+
+
 def stamp(opt, inputs):
     '''the history line the C tools write, with their skip list.'''
     return cliargs.stamp(PROG, opt, inputs)
@@ -575,7 +588,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
         minpicks (int):          a pair with fewer picks is dropped
         block    (str):          the block picked, by name from xcorr_blocks= or by index; ZZ or 0 when None
         qfloor   (float):        drop a tier 1 pair whose mean quality is under this; off when None
-        repick   (bool):         re-pick a column off the reference's branch on it, and move a fallback curve to the branch nearest it
+        repick   (bool or str):  re-pick a column off the reference's branch on it, and move a fallback curve to the branch nearest it; a string as the command line spells it, y, 1 or true for on, n, 0 or false for off
 
     Returns:
         (dict): name to MemoryStore, float32 each, in this order: out, the curves (frequency on axis 1 [Hz], pairs on axis 2, zero where unpicked); qout, the quality of every pick on the curves' axes; tierout, the tier of each pair's curve; pairout, the pair geometry (n1 = 6); zcout, the zero crossings and branches (n1 = 4)
@@ -647,7 +660,8 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     ## rulings 33 and 34 of the 2026-09-26 triage: a pick off the
     ## reference's branch re-picked on it, not dropped; the user's to
     ## ask for, since it trusts the reference to half a cycle
-    repick = bool(repick)
+    repick         = as_flag('repick', repick)
+    call['repick'] = repick
     if qfloor is not None and not (-1.0 <= qfloor <= 1.0):
         fail('need -1 <= qfloor <= 1, the range of the tier 1 quality')
 

@@ -629,6 +629,28 @@ def main():
               got is not None and got[0] == 'pickdisp' and got[2] == '' and p.returncode == 1
               and p.stderr == f'pickdisp: {got[1]}\n' and not Path('pdbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    ## repick as a bool or as the command line spells it, on a reference
+    ## 300 m/s off the data, so the re-pick moves the curves
+    pref2 = make(build, 'pdref2.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
+                 'mag=1,1300,8,1300')
+    off   = dict(band, ref=pref2, tier='1')
+    oargs = [bargs[0], f'ref={pref2}'] + bargs[2:] + ['tier=1']
+    for flag in ('n', 'y'):
+        p = shell(build, 'pickdisp', *oargs, f'repick={flag}', pdc, f'pdr{flag}.rsf')
+        check(f'pickdisp repick={flag} off the data: the command line runs', p.returncode == 0,
+              p.stderr)
+    check('[control] pickdisp: the re-pick moves these curves',
+          np.asarray(rsf.open('pdrn.rsf').array).tobytes()
+          != np.asarray(rsf.open('pdry.rsf').array).tobytes())
+    for val, flag in ((False, 'n'), ('n', 'n'), ('false', 'n'), ('0', 'n'),
+                      (True, 'y'), ('y', 'y'), ('TRUE', 'y'), ('1', 'y')):
+        res, _, _ = hear('pickdisp', pickdisp.run, pdc, **dict(off, repick=val))
+        same_as_file(f'pickdisp repick={val!r}', res['out'], f'pdr{flag}.rsf', rsf, np)
+        check(f'pickdisp repick={val!r}: the history line says repick:{flag}',
+              f'repick:{flag}' in res['out'].history[0].split(), res['out'].history[0])
+    got = refused(pickdisp.run, pdc, **dict(off, repick='yes'))
+    check('pickdisp refuses a repick= it cannot read as ToolError, printing nothing',
+          got == ('pickdisp', "repick= takes y or n, not 'yes'", ''), str(got))
 
     ## ---- raytomo: pickdisp's curves in, a map and five side outputs out
     from gabbro.passive import raytomo
