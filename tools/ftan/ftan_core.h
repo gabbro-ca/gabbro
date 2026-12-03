@@ -375,14 +375,6 @@ static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, i
     return ftan_src_spectrum_x(s, w, x, NULL, nt, it0, t0mute, sig, rcv, m, xp, xn, xs);
 }
 
-/* ftan_src_spectrum_x of a double trace x */
-static inline int ftan_src_spectrum_d(ftan_src *s, ftan_work *w, const double *x, int nt,
-                                      int it0, int t0mute, double sig, int rcv, int m,
-                                      double *xp, double *xn, double *xs)
-{
-    return ftan_src_spectrum_x(s, w, NULL, x, nt, it0, t0mute, sig, rcv, m, xp, xn, xs);
-}
-
 /* receiver rcv's band signals, window energies, weights and side for one
  * band; r its distance to the source; side 0 auto, 1 fold, 2 pos, 3 neg.
  * In full mode the band of the whole trace goes to bp, its energy to ep
