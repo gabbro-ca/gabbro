@@ -696,9 +696,11 @@ static void check_shape_wins(void)
 
 /* ---- where a named output's binary goes ------------------------------ */
 
-/* the mirror the writer must produce for a header at `path`: the
- * root, the user, home/<user> or the absolute directory, the name. an
- * independent statement of the rule, so a change to either side shows. */
+/* the mirror the writer must produce for a header at `path`. the
+ * root, the directory and the home are found here, by realpath and
+ * the passwd entry, so a writer that gathers them wrongly shows; the
+ * rule is gb_mirror_path's, which check_mirror_rule holds to its
+ * table, so the rule is stated once in C (ADR 0013). */
 static char *expect_mirror(const char *root, const char *path)
 {
     struct passwd *pw    = getpwuid(getuid());
@@ -706,7 +708,6 @@ static char *expect_mirror(const char *root, const char *path)
     char           dirbuf[1024];
     const char    *slash = strrchr(path, '/');
     char          *rdir, *rhome, *out;
-    size_t         hlen;
 
     if (pw == NULL || rroot == NULL) return NULL;
     if (slash == NULL) snprintf(dirbuf, sizeof dirbuf, ".");
@@ -714,13 +715,8 @@ static char *expect_mirror(const char *root, const char *path)
     rdir  = realpath(dirbuf, NULL);
     rhome = realpath(pw->pw_dir, NULL);
     if (rdir == NULL || rhome == NULL) return NULL;
-    out  = malloc(4096);
-    hlen = strlen(rhome);
-    if (strncmp(rdir, rhome, hlen) == 0 && (rdir[hlen] == '\0' || rdir[hlen] == '/'))
-        snprintf(out, 4096, "%s/myhome%s/%s@", rroot, rdir + hlen,
-                 slash ? slash + 1 : path);
-    else
-        snprintf(out, 4096, "%s%s/%s@", rroot, rdir, slash ? slash + 1 : path);
+    out = gb_mirror_path(rroot, strlen(rroot), rhome, rdir,
+                         slash ? slash + 1 : path);
     free(rroot); free(rdir); free(rhome);
     return out;
 }
