@@ -55,8 +55,30 @@ pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
 /// core, as `gb` reads it: an RSF file's samples memory-mapped (read-only)
 /// where they lie, the others' read into memory.
 #[pyfunction]
-pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
+#[pyo3(signature = (path, *, writable=false))]
+pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cube> {
+    // a store is zarr-python's, read lazily (or read whole, without it)
+    if path.join("zarr.json").is_file() {
+        match crate::cube::zarr(py) {
+            Ok(z) => {
+                let kw = PyDict::new(py);
+                kw.set_item("mode", if writable { "r+" } else { "r" })?;
+                let arr = z.call_method("open_array", (path.to_string_lossy(),), Some(&kw))?;
+                let meta = crate::cube::header_of(py, &arr, &path)?;
+                let meta = match meta {
+                    Some(m) => m,
+                    None => Meta::of_shape(&crate::cube::counts_of(&arr)?).map_err(err)?,
+                };
+                return Cube::make(&arr, meta);
+            }
+            Err(e) if writable => return Err(e),
+            Err(_) => {}
+        }
+    }
     let mut opened = Reader::open(Some(&path)).map_err(err)?;
+    if writable {
+        return Err(PyValueError::new_err(format!("{}: only a zarr store opens writable", path.display())));
+    }
     let meta = opened.meta();
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;

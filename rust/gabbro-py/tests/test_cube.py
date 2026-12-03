@@ -313,3 +313,45 @@ def test_python_history_is_the_cli_stamp(work):
     gb("window", "--n", "1=256", "--j", "2=2", "--max", "1=1.5", "in.rsf", "ref.rsf")
     assert gr.open("ref.rsf").history[-1] == w.history[-1]
     assert gr.smooth("in.rsf", rect=(5, 3)).history[-1] == f"# smooth {gr.__version__} rect:1:5,2:3 < in.rsf"
+
+
+def test_shortcuts_in_memory():
+    c = Cube.zeros([Axis(8, d=0.004, label="t"), 4])
+    assert isinstance(c.data, np.ndarray) and c.shape == (4, 8) and c.dtype == np.float32 and not c.data.any()
+    assert c.axes[0].label == "t" and c.axes[1] == Axis(4)
+    assert Cube.full([3, 2], 1.5, "f8").data.tolist() == [[1.5, 1.5, 1.5]] * 2
+    assert Cube.empty([2], "i2").dtype == np.int16
+
+
+class Wrapped:
+    """An array-like that isn't numpy: shape, dtype and indexing only."""
+
+    def __init__(self, a):
+        self._a = a
+        self.shape, self.dtype = a.shape, a.dtype
+
+    def __getitem__(self, k):
+        return self._a[k]
+
+    def __array__(self, dtype=None, copy=None):
+        return np.asarray(self._a, dtype)
+
+
+def test_any_array_like_is_kept_as_is():
+    w = Wrapped(np.arange(6, dtype="f4").reshape(2, 3))
+    c = Cube(w)
+    assert c.data is w and c.shape == (2, 3) and c.ndim == 2 and [a.n for a in c.axes] == [3, 2]
+    np.testing.assert_array_equal(np.asarray(c), w._a)
+    # a list is still an array's contents, not storage
+    assert isinstance(Cube([[1.0, 2.0]]).data, np.ndarray)
+
+
+def test_without_zarr_python(work, monkeypatch):
+    gr.open("in.rsf").write("c.zarr")
+    monkeypatch.setitem(__import__("sys").modules, "zarr", None)
+    c = gr.open("c.zarr")
+    assert isinstance(c.data, np.ndarray)
+    np.testing.assert_array_equal(c.data, np.asarray(gr.open("in.rsf")))
+    for call in (lambda: Cube.zeros([4], path="z.zarr"), lambda: gr.open("c.zarr", writable=True)):
+        with pytest.raises(ImportError, match=r"gabbro-rs\[zarr\]"):
+            call()

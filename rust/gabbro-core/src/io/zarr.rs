@@ -180,6 +180,33 @@ fn data_type_of(fmt: Format) -> Result<(DataType, Format)> {
     })
 }
 
+/// The chunk shape of a store of `shape` (storage order) with `esize`-byte
+/// samples: whole rows of the slowest axis, as many as make about
+/// `CHUNK_BYTES` (at least one), and every other axis whole.
+pub fn chunk_shape(shape: &[u64], esize: usize) -> Vec<u64> {
+    let row_bytes = shape[1..].iter().product::<u64>() as usize * esize;
+    let rows = (CHUNK_BYTES / row_bytes.max(1)).clamp(1, shape[0].max(1) as usize) as u64;
+    std::iter::once(rows).chain(shape[1..].iter().map(|&n| n.max(1))).collect()
+}
+
+/// The `gabbro` attribute for a header, as JSON text (for writers outside
+/// this crate, zarr-python's among them).
+pub fn attribute_json(m: &Meta) -> String {
+    attribute(m).to_string()
+}
+
+/// The header of a store of `shape` (storage order) whose attributes are
+/// the JSON object `attrs`, refused as `ZarrIn::open` refuses it (an
+/// attribute that does not parse, a gb run that didn't finish). `path`
+/// names the store in messages.
+pub fn meta_of_json(path: &Path, shape: &[u64], attrs: &str) -> Result<Meta> {
+    let attrs: Map<String, Value> =
+        serde_json::from_str(attrs).map_err(|e| Error::new(format!("{}: the attributes are not a JSON object: {e}", path.display())))?;
+    let m = meta_of(path, shape, &attrs)?;
+    check_finished(path, &m)?;
+    Ok(m)
+}
+
 /// The `gabbro` attribute for a header.
 pub(crate) fn attribute(m: &Meta) -> Value {
     let axes: Vec<Value> = m
@@ -429,8 +456,8 @@ impl Sink for ZarrOut {
         let (dt, want) = data_type_of(fmt)?;
         let shape: Vec<u64> = m.counts().iter().rev().map(|&n| n as u64).collect();
         let row_bytes = shape[1..].iter().product::<u64>() as usize * want.esize();
-        let rows = (CHUNK_BYTES / row_bytes.max(1)).clamp(1, shape[0].max(1) as usize) as u64;
-        let chunk: Vec<u64> = std::iter::once(rows).chain(shape[1..].iter().map(|&n| n.max(1))).collect();
+        let chunk = chunk_shape(&shape, want.esize());
+        let rows = chunk[0];
         // a store is replaced whole: stale chunks of another shape must not survive
         if self.path.exists() {
             fs::remove_dir_all(&self.path).map_err(|e| zerr(&self.path, e))?;

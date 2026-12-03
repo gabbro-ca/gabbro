@@ -82,7 +82,7 @@ jobs:
         run: |
           python -m venv ../.venv
           if [ -d ../.venv/Scripts ]; then py=../.venv/Scripts/python; else py=../.venv/bin/python; fi
-          "$py" -m pip install --quiet maturin numpy pytest
+          "$py" -m pip install --quiet maturin numpy pytest "zarr>=3"
           "$py" -m maturin build --release --locked -m gabbro-py/Cargo.toml -o wheels
           "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
           "$py" -m pytest -q -rs gabbro-py/tests
