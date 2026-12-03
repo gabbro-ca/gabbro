@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -98,6 +98,8 @@ int gb_tool_transp     (int argc, char **argv);
 int gb_tool_ttfield    (int argc, char **argv);
 int gb_tool_velan      (int argc, char **argv);
 int gb_tool_velbody    (int argc, char **argv);
+int gb_tool_volgrid    (int argc, char **argv);
+int gb_tool_vsgate     (int argc, char **argv);
 int gb_tool_wavelet    (int argc, char **argv);
 int gb_tool_wiggle     (int argc, char **argv);
 int gb_tool_window     (int argc, char **argv);

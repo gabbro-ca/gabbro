@@ -10514,6 +10514,317 @@ def test_jointvs(build, work):
     pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'fegrow=2', 'fewin=0', tp,
              out=work / 'jv_b.rsf')
     check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
+    ## J9: the pick continued (polish=, D6) and a model continued (init=).
+    ## A ladder of one iteration a rung leaves its pick short of its
+    ## minimum; polish= carries it on at the pick's weights, init= from the
+    ## pick's checkpoint does the same, and a converged model given back by
+    ## its cubes stays where it is
+    ck9  = work / 'jv9_ckpt'
+    lad9 = ['jointvs', f'start={sp}', f'cells={cp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betas=1,10',
+            'alphak=100', 'fewin=2', 'ne=48', 'nprobe=0', 'quiet=y', 'mindisp=2']
+    o9   = {k: work / f'jv9_{k}.rsf' for k in ('pick', 'pol', 'init', 'again')}
+    k9   = {k: work / f'jv9_{k}_k.rsf' for k in ('init', 'again')}
+
+    def hdr9(o):
+        return rsf.RsfFile(o).header
+    pr = run(build, *lad9, 'niter=1', f'ckpt={ck9}', tp4, out=o9['pick'])
+    check('jointvs J9 the short ladder runs', pr.returncode == 0, pr.stderr)
+    pr = run(build, *lad9, 'niter=1', 'polish=30', tp4, out=o9['pol'])
+    check('jointvs J9 runs with polish=', pr.returncode == 0, pr.stderr)
+    if o9['pick'].exists() and o9['pol'].exists():
+        hp, hq = hdr9(o9['pick']), hdr9(o9['pol'])
+        bl, bv = hp['jointvs_beta_lat'], hp['jointvs_beta_ver']
+        check('jointvs J9 the polish keeps the pick\'s weights and names its iterations',
+              (hq['jointvs_beta_lat'], hq['jointvs_beta_ver']) == (bl, bv) and int(hq['jointvs_polish_iter']) >= 1
+              and hq['jointvs_pick_rms'] == hp['jointvs_rms'], f'{dict(hq)}')
+        check('jointvs J9 the polish lowers the objective and the rms of the pick',
+              float(hq['jointvs_cost']) < float(hp['jointvs_cost']) and float(hq['jointvs_rms']) <= float(hp['jointvs_rms']),
+              f'{hq["jointvs_cost"]} against {hp["jointvs_cost"]}')
+        check('jointvs J9 the rms of each data type in the header',
+              all('jointvs_rms_' + k in hq for k in ('rayleigh_phase', 'hvsr_peak', 'p_refraction')), f'{sorted(hq)}')
+        rung = ck9 / f'rung_{bl}_{bv}.rsf'
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'init={rung}',
+                 f'kappaout={k9["init"]}', tp4, out=o9['init'])
+        check('jointvs J9 runs with init= a rung of ckpt=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            a_pol, a_ini = read_output(o9['pol']), read_output(o9['init'])
+            check('jointvs J9 init= from the pick\'s rung reaches the polished pick within 0.1 per cent',
+                  np.allclose(a_ini, a_pol, rtol=1e-3), f'{np.abs(a_ini / a_pol - 1).max()}')
+            check('jointvs J9 init= is named in the header', hdr9(o9['init'])['jointvs_init'] == str(rung))
+            pr = run(build, *lad9, 'niter=5', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'init={o9["init"]}',
+                     f'initk={k9["init"]}', f'kappaout={k9["again"]}', tp4, out=o9['again'])
+            check('jointvs J9 runs with init= and initk= the cubes of a run', pr.returncode == 0, pr.stderr)
+            if pr.returncode == 0:
+                a_ag = read_output(o9['again'])
+                ## the cubes are float32: the start is the model rounded, whose objective may lie above by that rounding
+                check('jointvs J9 a converged model given back stays within 0.01 per cent, its objective within the float32 rounding',
+                      np.allclose(a_ag, a_ini, rtol=1e-4) and np.allclose(read_output(k9['again']), read_output(k9['init']), rtol=1e-4)
+                      and float(hdr9(o9['again'])['jointvs_cost']) <= float(hdr9(o9['init'])['jointvs_cost']) * (1 + 1e-6),
+                      f'{np.abs(a_ag / a_ini - 1).max()}')
+        ## refusals
+        for args, word, what in (([f'init={rung}'], 'betalat=', 'init= without fixed weights'),
+                                 (['betalat=1', 'betaver=10', f'init={o9["pick"]}'], 'initk=', 'a Vs cube without initk='),
+                                 (['betalat=1', 'betaver=10', 'polish=5'], 'polish=', 'polish= with fixed weights'),
+                                 (['polish=-1'], 'polish=', 'a negative polish=')):
+            pr = run(build, *lad9, *args, tp4, out=work / 'jv9_b.rsf')
+            check(f'jointvs J9 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+        pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betalat=0', 'betaver=0.001',
+                 f'init={rung}', 'quiet=y', tp, out=work / 'jv9_b.rsf')
+        check('jointvs J9 refuses a rung of another cell count', pr.returncode != 0 and 'cells' in pr.stderr, pr.stderr)
+    ## J10: linear functionals of ln Vs and their exact posterior (funcs=).
+    ## sqrt(w^T A^-1 w) by the conjugate gradients against the dense inverse;
+    ## through the tool, niter=0 evaluates a model without moving it, and a
+    ## functional's value is the contrast read off the cubes
+    rng = np.random.default_rng(20261129)
+    c10 = [dict(id=i, ix=i % 3, iy=i // 3, th=np.ones(5), has_p=bool(i % 2)) for i in range(6)]
+    p10 = dict(jv.PAR, th_top=[1.0] * 4, n_deep=0, r_nb=1.5, cg_tol=1e-12)
+    o10 = jv.operators(c10, p10)
+    J10 = [rng.standard_normal((4, 10)) for _ in range(6)]
+    U10 = rng.standard_normal((2, 60))
+    A10 = jv.Normal(np.array([J.T @ J for J in J10]), o10, 3.0, 2.0, U10)
+    D10 = np.array([A10.mv(e) for e in np.eye(60)]).T
+    W10 = [rng.standard_normal(60) for _ in range(3)] + [None]
+    st  = jv.func_stats(A10, W10, p10, nproc=2)
+    ex  = [np.sqrt(w @ np.linalg.solve(D10, w)) for w in W10[:3]]
+    check('jointvs J10 the functional sigma equals sqrt(w^T A^-1 w) of the dense operator, a void one stays void',
+          np.allclose([s[0] for s in st[:3]], ex, rtol=1e-8) and st[3] is None, f'{[s[0] for s in st[:3]]} against {ex}')
+    if o9['init'].exists():
+        fp = work / 'jv10_funcs.rsf'
+        ## 0: cell 0 against cell 1 at -50 m (layer 0); 1: cells 0, 2 against 1, 3 averaged over -50 and -300 m
+        ## (layers 0 and 1); 2: above every surface, void
+        rows = [[0, 0, -50, 1], [0, 1, -50, -1],
+                [1, 0, -50, 1], [1, 2, -50, 1], [1, 1, -50, -1], [1, 3, -50, -1],
+                [1, 0, -300, 1], [1, 2, -300, 1], [1, 1, -300, -1], [1, 3, -300, -1],
+                [2, 0, 100, 1], [2, 1, 100, -1]]
+        write_input(fp, np.array(rows, '=f8'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(len(rows), 1, 0, 'row', None)])
+        ## a model whose cells differ: the converged one, each cell and layer scaled by up to 10 per cent
+        fo, ev, vi = work / 'jv10_fout.rsf', work / 'jv10_eval.rsf', work / 'jv10_init.rsf'
+        h0  = rsf.RsfFile(o9['init'])
+        v10 = read_output(o9['init'])
+        v10 = (v10 * (1 + 0.1 * rng.uniform(-1, 1, v10.shape))).astype('=f4')
+        write_input(vi, v10, h0.axes)
+        pr = run(build, *lad9, 'niter=0', f'betalat={bl}', f'betaver={bv}', f'init={vi}', f'initk={k9["init"]}',
+                 f'funcs={fp}', f'funcout={fo}', tp4, out=ev)
+        check('jointvs J10 runs with niter=0, init= and funcs=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            v0 = v10.astype('f8').reshape(4, 4)
+            ft = read_output(fo).reshape(-1, 6)
+            check('jointvs J10 niter=0 leaves the model as given', np.array_equal(read_output(ev), v10)
+                  and hdr9(ev)['jointvs_n_iter'] == '0')
+            lv = np.log(v0)
+            want0 = lv[0, 0] - lv[1, 0]
+            want1 = np.mean([(lv[0, l] + lv[2, l]) / 2 - (lv[1, l] + lv[3, l]) / 2 for l in (0, 1)])
+            check('jointvs J10 the values are the contrasts of the cubes',
+                  np.allclose(ft[:2, 0], [want0, want1], atol=1e-6), f'{ft[:2, 0]} against {[want0, want1]}')
+            check('jointvs J10 positive sigmas, value over sigma, the elevations counted, the void one nan',
+                  np.all(ft[:2, 1] > 0) and np.allclose(ft[:2, 2], ft[:2, 0] / ft[:2, 1]) and list(ft[:, 5]) == [1, 2, 1]
+                  and np.all(np.isnan(ft[2, :5])), f'{ft}')
+        for args, word, what in ((['niter=0', f'betalat={bl}', f'betaver={bv}'], 'niter=0', 'niter=0 without init='),
+                                 (['niter=1', f'betalat={bl}', f'betaver={bv}', f'funcs={work / "jv10_bad.rsf"}'], 'funcs= row', 'a side other than +1 or -1')):
+            write_input(work / 'jv10_bad.rsf', np.array([[0, 0, -50, 2]], '=f8'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(1, 1, 0, None, None)])
+            pr = run(build, *lad9, *args, tp4, out=work / 'jv10_b.rsf')
+            check(f'jointvs J10 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+    ## J11: Vp held fixed (vpfix=). The derivative along the fixed-Vp
+    ## direction is the Vs column less the Vp/Vs column; through the tool,
+    ## Vs times Vp/Vs is the given Vp in every cell and layer, the floor
+    ## kfloor= bounds Vp/Vs from below, and the fit reaches that of the
+    ## free model whose Vp is given
+    th11 = np.array([0.15, 0.3, 0.5, 1.0])
+    v11, k11 = np.array([0.6, 0.9, 1.3, 1.8]), np.array([1.9, 1.8, 1.75, 1.7])
+    d11 = jv.make_data(np.array([0.4, 0.8, 1.6, 3.2]), np.zeros(4), np.full(4, 0.02), np.zeros(4, int), None, None, np.full(4, np.nan))
+    p11 = dict(jv.PAR, ne=48)
+    fwd = lambda lv, lk: jv.forward_batch(th11, np.exp(lv)[None], np.exp(lk)[None], d11, p11)[0]
+    h, lv0, lk0 = 1e-5, np.log(v11), np.log(k11)
+    f0 = fwd(lv0, lk0)
+    e  = np.eye(4)
+    Jv = np.array([(fwd(lv0 + h * e[j], lk0) - f0) / h for j in range(4)]).T
+    Jk = np.array([(fwd(lv0, lk0 + h * e[j]) - f0) / h for j in range(4)]).T
+    Jd = np.array([(fwd(lv0 + h * e[j], lk0 - h * e[j]) - f0) / h for j in range(4)]).T
+    tied = jv.tie_rows(np.c_[Jv, Jk], 4)
+    check('jointvs J11 the tied column equals the derivative along the fixed-Vp direction within 1e-3 of its scale',
+          np.abs(tied - Jd).max() < 1e-3 * np.abs(Jd).max(), f'{np.abs(tied - Jd).max()} of {np.abs(Jd).max()}')
+    if o9['init'].exists() and k9['init'].exists():
+        h0  = rsf.RsfFile(o9['init'])
+        vp  = (read_output(o9['init']).astype('f8') * read_output(k9['init']).astype('f8')).astype('=f4')
+        vpf = work / 'jv11_vp.rsf'
+        write_input(vpf, vp, h0.axes)
+        o11, ko = work / 'jv11.rsf', work / 'jv11_k.rsf'
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                 f'kappaout={ko}', tp4, out=o11)
+        check('jointvs J11 runs with vpfix=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            a, k = read_output(o11).astype('f8'), read_output(ko).astype('f8')
+            check('jointvs J11 Vs times Vp/Vs is the given Vp in every cell and layer, to the float32 rounding',
+                  np.allclose(a * k, vp, rtol=1e-6), f'{np.abs(a * k / vp - 1).max()}')
+            h11 = hdr9(o11)
+            check('jointvs J11 the fit with the converged model\'s Vp held is within 5 per cent of that model\'s',
+                  float(h11['jointvs_rms']) <= 1.05 * float(hdr9(o9['init'])['jointvs_rms']),
+                  f'{h11["jointvs_rms"]} against {hdr9(o9["init"])["jointvs_rms"]}')
+            check('jointvs J11 vpfix= and kfloor= are named in the header',
+                  h11['jointvs_vpfix'] == str(vpf) and 'jointvs_kfloor' in h11, f'{dict(h11)}')
+            kf = float(np.round(1.05 * k.max(), 3))
+            o11b, kob = work / 'jv11b.rsf', work / 'jv11b_k.rsf'
+            pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                     f'kfloor={kf}', f'kappaout={kob}', tp4, out=o11b)
+            check('jointvs J11 runs with a floor above every Vp/Vs of the free fit', pr.returncode == 0, pr.stderr)
+            if pr.returncode == 0:
+                kb = read_output(kob).astype('f8')
+                check('jointvs J11 every Vp/Vs at or above kfloor=, the tie kept',
+                      kb.min() >= kf * (1 - 1e-6) and np.allclose(read_output(o11b).astype('f8') * kb, vp, rtol=1e-6),
+                      f'{kb.min()} against {kf}')
+        for args, word, what in (([f'vpfix={vpf}'], 'betalat=', 'vpfix= without fixed weights'),
+                                 ([f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}', 'nprobe=4'], 'nprobe=0', 'vpfix= with probes'),
+                                 ([f'betalat={bl}', f'betaver={bv}', f'vpfix={o9["init"]}', 'kfloor=9'], 'kfloor', 'kfloor= at or above kmax=')):
+            pr = run(build, *[x for x in lad9 if x != 'nprobe=0'], *args, *(['nprobe=0'] if 'nprobe=4' not in args else []),
+                     tp4, out=work / 'jv11_b.rsf')
+            check(f'jointvs J11 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+        bad = work / 'jv11_bad.rsf'
+        write_input(bad, vp.reshape(-1)[:3].reshape(1, 1, 3), [rsf.Axis(3, 1, 0, 'layer', None), rsf.Axis(1, 1, 0, None, None), rsf.Axis(1, 1, 0, None, None)])
+        pr = run(build, *lad9, 'niter=1', f'betalat={bl}', f'betaver={bv}', f'vpfix={bad}', tp4, out=work / 'jv11_b.rsf')
+        check('jointvs J11 refuses a Vp cube of another layer count', pr.returncode != 0 and 'layers' in pr.stderr, pr.stderr)
+
+
+## ---- vsgate: two volumes compared at elevations (docs/specs/joint-vs-v1.md sect. 4)
+
+def test_vsgate(build, work):
+    ## G1: the statistics against an explicit loop over the cells: 12 cells of
+    ## 4 layers of 300 m under surfaces from 900 to 1100 m, a second volume
+    ## the first with 10 per cent noise, one cell empty in it; at 1000 m some
+    ## surfaces lie below the elevation and their top layer is read
+    rng = np.random.default_rng(20261129)
+    nl, nx, ny = 4, 4, 3
+    zs  = rng.uniform(900.0, 1100.0, (ny, nx))
+    top = np.stack([zs - 300.0 * k for k in range(nl)], axis=-1)            # (y, x, layer)
+    va  = rng.uniform(800.0, 3000.0, (ny, nx, nl))
+    vb  = va * np.exp(0.1 * rng.standard_normal((ny, nx, nl)))
+    vb[1, 2] = 0.0
+    sn  = rng.uniform(0.0, 1.0, (ny, nx, nl))
+    ax  = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'), rsf.Axis(ny, 100, 0, 'y', 'm')]
+    for name, arr in (('a', va), ('b', vb), ('top', top), ('sens', sn)):
+        write_input(work / f'vg_{name}.rsf', arr.astype('=f4'), ax)
+    at  = [1000.0, 500.0, 0.0, -2000.0]
+    out = work / 'vg_t.rsf'
+    pr  = run(build, 'vsgate', f'ref={work / "vg_b.rsf"}', f'top={work / "vg_top.rsf"}', f'sens={work / "vg_sens.rsf"}',
+              'floor=0.3', 'at=' + ','.join('%g' % z for z in at), 'tol=0.1', work / 'vg_a.rsf', out=out)
+    check('vsgate G1 runs', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(-1, 7)
+        a32, b32, t32, s32 = (x.astype('=f4').astype('f8') for x in (va, vb, top, sn))
+        ref = []
+        for z in at:
+            ra, rb, rs = [], [], []
+            for iy in range(ny):
+                for ix in range(nx):
+                    if not (np.all(a32[iy, ix] > 0) and np.all(b32[iy, ix] > 0)):
+                        continue
+                    j = 0
+                    for k in range(nl):
+                        if t32[iy, ix, k] >= z:
+                            j = k
+                    ra.append(a32[iy, ix, j])
+                    rb.append(b32[iy, ix, j])
+                    rs.append(s32[iy, ix, j])
+            ra, rb, rs = np.array(ra), np.array(rb), np.array(rs)
+            la, lb = np.log(ra / np.median(ra)), np.log(rb / np.median(rb))
+            hi = rs >= 0.3
+            ref.append([z, len(ra), np.corrcoef(la, lb)[0, 1], np.median(ra / rb), np.mean(np.abs(ra / rb - 1) <= 0.1),
+                        hi.sum(), np.corrcoef(la[hi], lb[hi])[0, 1] if hi.sum() > 10 else np.nan])
+        ref = np.array(ref)
+        check('vsgate G1 every statistic as the explicit loop computes it',
+              np.allclose(got, ref, rtol=1e-12, atol=1e-12, equal_nan=True), f'{got} against {ref}')
+        check('vsgate G1 the empty cell left out', np.all(got[:, 1] == 11), f'{got[:, 1]}')
+    ## G2: a volume against itself: correlation 1, ratio 1, every cell within the band
+    pr = run(build, 'vsgate', f'ref={work / "vg_a.rsf"}', f'top={work / "vg_top.rsf"}', 'at=0', work / 'vg_a.rsf',
+             out=work / 'vg_s.rsf')
+    if pr.returncode == 0:
+        s = read_output(work / 'vg_s.rsf').ravel()
+        check('vsgate G2 a volume against itself', np.isclose(s[2], 1.0) and s[3] == 1.0 and s[4] == 1.0 and np.isnan(s[5]),
+              f'{s}')
+    else:
+        check('vsgate G2 runs', False, pr.stderr)
+    ## G3: refusals
+    write_input(work / 'vg_small.rsf', np.ones((2, 2, nl), '=f4'), [ax[0], rsf.Axis(2, 100, 0, None, None), rsf.Axis(2, 100, 0, None, None)])
+    for args, word, what in (([f'top={work / "vg_top.rsf"}'], 'ref=', 'no ref='),
+                             ([f'ref={work / "vg_small.rsf"}', f'top={work / "vg_top.rsf"}'], "input's axes", 'a ref= of other axes'),
+                             ([f'ref={work / "vg_b.rsf"}', f'top={work / "vg_top.rsf"}', f'sens={work / "vg_sens.rsf"}'], 'floor=',
+                              'sens= without floor= or the header key')):
+        pr = run(build, 'vsgate', *args, work / 'vg_a.rsf', out=work / 'vg_x.rsf')
+        check(f'vsgate G3 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+
+
+## ---- volgrid: a field of the cells gridded and hung from the ground (docs/specs/joint-vs-v1.md sect. 4)
+
+def test_volgrid(build, work):
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import volgrid as vg                     # noqa: E402
+    rng = np.random.default_rng(20261129)
+    ## V1: the thin-plate spline: without smoothing it passes through the data, and it holds a plane exactly
+    px, py = rng.uniform(0, 1000, 40), rng.uniform(0, 1000, 40)
+    qx, qy = rng.uniform(0, 1000, 25), rng.uniform(0, 1000, 25)
+    v = rng.standard_normal(40)
+    check('volgrid V1 the spline without smoothing passes through the data', np.allclose(vg.tps(px, py, v, px, py, 0.0), v, atol=1e-8))
+    pl = 3.0 + 0.002 * px - 0.001 * py
+    check('volgrid V1 a plane is held exactly, with or without smoothing',
+          all(np.allclose(vg.tps(px, py, pl, qx, qy, s), 3.0 + 0.002 * qx - 0.001 * qy, atol=1e-9) for s in (0.0, 1.0)))
+    ## V2: the gaussian: a constant kept, an impulse the normalised kernel, the edges held or reflected
+    a = np.zeros((31, 31))
+    a[15, 15] = 1.0
+    g = vg.gauss2(a, 3.0, 'nearest')
+    x = np.arange(-12, 13)
+    k = np.exp(-0.5 * (x / 3.0) ** 2)
+    k /= k.sum()
+    check('volgrid V2 the gaussian of an impulse is the normalised kernel, truncated at 4 sigma',
+          np.allclose(g[3:28, 3:28], np.outer(k, k), atol=1e-15) and np.isclose(g.sum(), 1.0))
+    check('volgrid V2 a constant kept under either edge rule',
+          np.allclose(vg.gauss2(np.full((9, 7), 2.5), 2.0, 'nearest'), 2.5) and np.allclose(vg.gauss2(np.full((9, 7), 2.5), 2.0, 'reflect'), 2.5))
+    ## V3: SciPy as a black box, where it imports (never imported by the tool)
+    try:
+        from scipy.interpolate import RBFInterpolator
+        from scipy.ndimage import gaussian_filter, map_coordinates
+    except ImportError:
+        skip('volgrid V3 against SciPy', 'scipy not importable')
+    else:
+        ref = RBFInterpolator(np.c_[px, py], v, kernel='thin_plate_spline', smoothing=1.0)(np.c_[qx, qy])
+        check('volgrid V3 the spline equals RBFInterpolator(thin_plate_spline, smoothing 1)', np.allclose(vg.tps(px, py, v, qx, qy, 1.0), ref, rtol=1e-9, atol=1e-9))
+        b = rng.standard_normal((40, 33))
+        check('volgrid V3 the gaussians equal gaussian_filter, modes nearest and reflect',
+              np.allclose(vg.gauss2(b, 2.7, 'nearest'), gaussian_filter(b, 2.7, mode='nearest'), atol=1e-13)
+              and np.allclose(vg.gauss2(b, 2.7, 'reflect'), gaussian_filter(b, 2.7), atol=1e-13))
+        fy, fx = rng.uniform(-3, 43, 50), rng.uniform(-3, 36, 50)
+        check('volgrid V3 the bilinear read equals map_coordinates(order 1, nearest)',
+              np.allclose(vg.bilinear(b, fy, fx), map_coordinates(b, [fy, fx], order=1, mode='nearest'), atol=1e-13))
+    ## V4: through the tool: nine cells of a plane in ln Vs, two layers of 100 m over a half space, a flat
+    ## ground at 50 m; with no smoothing the grid holds the plane, a node beyond maskr= is empty, and each
+    ## sample of elevation takes the layer that holds it
+    nl, nx, ny = 3, 3, 3
+    cx, cy = np.meshgrid(100.0 * np.arange(nx), 100.0 * np.arange(ny))
+    lv  = np.stack([6.5 + 0.001 * cx + 0.0005 * cy + 0.3 * l for l in range(nl)], axis=-1)
+    top = np.stack([np.full((ny, nx), 50.0 - 100.0 * l) for l in range(nl)], axis=-1)
+    ax  = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'), rsf.Axis(ny, 100, 0, 'y', 'm')]
+    write_input(work / 'vgr_v.rsf', np.exp(lv).astype('=f4'), ax)
+    write_input(work / 'vgr_top.rsf', top.astype('=f4'), ax)
+    write_input(work / 'vgr_dem.rsf', np.full((20, 20), 50.0, '=f4'), [rsf.Axis(20, 25, -100, 'x', 'm'), rsf.Axis(20, 25, -100, 'y', 'm')])
+    out = work / 'vgr_out.rsf'
+    pr  = run(build, 'volgrid', f'top={work / "vgr_top.rsf"}', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5',
+              'ztop=75', 'zbot=-150', 'dz=25', 'rbf=0', 'sig=0', 'maskr=150', 'demsig=0', f'fillout={work / "vgr_fill.rsf"}', work / 'vgr_v.rsf', out=out)
+    check('volgrid V4 runs', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(10, 5, 6)                          # (z, y, x)
+        gx, gy = np.meshgrid(50.0 * np.arange(6), 50.0 * np.arange(5))
+        z   = 75.0 - 25.0 * np.arange(10)
+        ok  = True
+        for k, zz in enumerate(z):
+            lay = None if zz > 50 else min(int((50.0 - zz) // 100.0), 1)  # the two finite layers; the second reaches the bottom
+            for iy in range(5):
+                for ix in range(6):
+                    inside = np.hypot(gx[iy, ix] - np.clip(gx[iy, ix], 0, 200), gy[iy, ix] - np.clip(gy[iy, ix], 0, 200)) <= 150
+                    want = 0.0 if (lay is None or not inside) else np.exp(6.5 + 0.001 * gx[iy, ix] + 0.0005 * gy[iy, ix] + 0.3 * lay)
+                    ok &= bool(np.isclose(got[k, iy, ix], want, rtol=1e-6))
+        check('volgrid V4 the plane on the grid, empty above the ground, the layer holding each elevation', ok, f'{got[:, 2, :]}')
+        fill = read_output(work / 'vgr_fill.rsf').reshape(5, 6)
+        check('volgrid V4 the fill: 1 on a cell, 2 between', fill[0, 0] == 1 and fill[0, 1] == 2 and fill[2, 4] == 1)
+    pr = run(build, 'volgrid', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5', work / 'vgr_v.rsf', out=work / 'vgr_x.rsf')
+    check('volgrid V5 refuses without top=', pr.returncode != 0 and 'top=' in pr.stderr, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
@@ -10905,6 +11216,8 @@ def main():
         test_recovery(build, work)
         test_rayleigh(build, work)
         test_jointvs(build, work)
+        test_vsgate(build, work)
+        test_volgrid(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)

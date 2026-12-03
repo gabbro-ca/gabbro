@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -59,7 +59,7 @@ _gb_params() {
     in) echo "json=" ;;
     inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
-    jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= fegrow= felo= fehi= ne= refrpm= misssig= maskfail= halffloor= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt=" ;;
+    jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= fegrow= felo= fehi= ne= refrpm= misssig= maskfail= halffloor= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt= polish= init= initk= funcs= funcout= vpfix= kfloor=" ;;
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
@@ -102,6 +102,8 @@ _gb_params() {
     ttfield) echo "stations= air= r0= fine= boxh= boxup= boxdown= r0f= frac= order= step= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
     velbody) echo "op= x0= y0= rad= r1= r2= fac= amin= amax= coord= col=" ;;
+    volgrid) echo "top= dem= x0= y0= dx= nx= ny= ztop= zbot= dz= rbf= sig= maskr= demsig= rawrbf= hang= log= fillout= surfout=" ;;
+    vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
@@ -268,6 +270,8 @@ complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbttfield
 complete -o nospace -o filenames -F _gb_complete gbvelan
 complete -o nospace -o filenames -F _gb_complete gbvelbody
+complete -o nospace -o filenames -F _gb_complete gbvolgrid
+complete -o nospace -o filenames -F _gb_complete gbvsgate
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle
 complete -o nospace -o filenames -F _gb_complete gbwindow

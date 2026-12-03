@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-12-03 00:12 MST
+Updated 2026-12-03 10:56 MST
 
 ## Context
 
@@ -51,7 +51,9 @@ engine), with one knob and one variable:
   for a header under the user's home and `<root>/<real absolute
   dir>/<name>@` elsewhere, where a first component `myhome` (alone or
   followed by underscores) takes one underscore more (amended
-  2026-12-02, below). Home is the passwd entry; the header's
+  2026-12-02, below). Home is the passwd entry's home, `realpath`'d,
+  and there is none with no entry, an empty home or one `realpath`
+  cannot resolve (amended 2026-12-03 10:56 MST, below); the header's
   directory is `realpath`'d; the root is created and resolved; `in=`
   records the absolute result. Names are the header's own plus `@`,
   never random. gabbro adds no user segment: the root is the user's
@@ -60,7 +62,10 @@ engine), with one knob and one variable:
   binary's path under the root the header's path follows exactly
   (`myhome` undoes through the passwd entry, a first component
   `myhome_`, `myhome__` and so on loses one underscore, and everything
-  else is the absolute path; amended 2026-12-03, below). Mount names
+  else is the absolute path; amended 2026-12-03, below). With no home
+  a binary under `myhome` reads back to no header, and `gb orphans`
+  reports it `unreadable` and never removes it (amended 2026-12-03
+  10:56 MST, below). Mount names
   such as `/beegfs` are kept, not
   stripped: dropping them would make the inverse ambiguous, and the
   inverse is what `gb orphans` runs. The site-specific ugliness of
@@ -216,3 +221,39 @@ folds case, as macOS formats APFS by default, holds `/data/A` and
 `/MYHOME/x` (any spelling but the lowercase tag) and `$HOME/x`. The tag
 is matched in lowercase only, so no directory moves for case; the
 parallel filesystems of a cluster's scratch tell case apart.
+
+## Amendment, 2026-12-03 10:56 MST: no home, where the C writer finds none
+
+The C writer takes the home from the passwd entry and resolves it with
+`realpath` (`src/libgb/file.c`, `plan_mirror`), so with no entry (a
+container run with `--user 12345`, say), an entry whose home is empty,
+or a home `realpath` cannot resolve, there is no home, and every
+directory mirrors to `<root>/<real absolute dir>/<name>@`. The python
+writer did not ask the same (issue #219). With no entry
+`datapath.home` raised `KeyError`, so a split `rsf.create`, the
+python-backed tools that write through it (`gb convert`, say) and
+`gb orphans` ended in a traceback; it took an empty home for the
+working directory, so a header there went to `<root>/myhome/<name>@`
+where C puts it at `<root>/<real absolute dir>/<name>@`; and it kept a
+home that does not exist as given. `home` now asks what C asks and
+finds no home in all three cases; the rule already took no home (both
+tables of the mirror carry rows with none). A user whose home
+resolves sees nothing move, and a home that does not exist holds no
+directory, so nothing moves for it either. Only binaries the python
+writer made for an entry whose home is empty, of headers in or under
+its working directory, move, to where C put them all along; with no
+entry python wrote no split output at all.
+
+With no home a binary under `<root>/myhome` reads back to no header,
+since `myhome` undoes through the home, and its header may exist under
+the home of the entry that wrote it. `datapath.invert` refuses it with
+a `ValueError` (`NoHome`), which `gb repro` passes over as it passes
+over the inverse's other refusals, and `gb orphans` reports it
+`unreadable`, with no header, among the other files. It is never
+stale, so `--remove` never lists it and `--remove --yes` never deletes
+it, whatever headers the working tree holds. Before, an empty home or
+one that does not exist read it as an orphan of a header under the
+working directory or under the missing home, and `--remove --yes`
+deleted it unless a header under the working tree named it (the
+amendment of 2026-09-26). `tests/flow/test_recovery.py` asks `home`
+itself, and `gb orphans`, with the passwd entry replaced.
