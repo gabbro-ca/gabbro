@@ -573,10 +573,11 @@ def main():
 
 def location(build, work):
     '''the location stream of issue #197: hypoloc and ddreloc on the
-    fields of their manuals' example, against their command lines.'''
+    fields of their manuals' example, datavec on a planted grid of four
+    cells, each against its command line.'''
     import numpy as np
     from gabbro.io import rsf, store
-    from gabbro.passive import ddreloc, hypoloc
+    from gabbro.passive import datavec, ddreloc, hypoloc
 
     vel   = make(build, 'eq_vel.rsf', 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100',
                  'result=1000')
@@ -694,6 +695,86 @@ def location(build, work):
         check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
               got is not None and got[0] == 'ddreloc' and got[2] == '' and p.returncode == 1
               and p.stderr == f'ddreloc: {got[1]}\n' and not Path('ddbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+
+    ## ---- datavec: no input, every map named; three side outputs -------
+    def dv(name, arr, axes):
+        with rsf.create(name, axes, data_format='native_double', pack=True) as w:
+            w.array[:] = arr
+        return name
+
+    ax   = [rsf.Axis(4, 100.0, 50.0, 'x', 'm'), rsf.Axis(1, 100.0, 50.0, 'y', 'm'),
+            rsf.Axis(2, 0.5, 0.5, 'f', 'Hz')]
+    eik  = np.zeros((2, 1, 4))
+    eik[0, 0, :3] = 1000.0
+    eik[1, 0, :3] = 900.0
+    scat = np.full((2, 1, 4), 0.2)
+    scat[:, 0, 2] = 0.9
+    hits = np.full((2, 1, 4), 100.0)
+    hits[1, 0, 1] = 5.0
+    hits[:, 0, 3] = 0.0
+    tomo = np.zeros((2, 1, 4))
+    tomo[0, 0, :] = (1080.0, 1200.0, 0.0, 1100.0)
+    maps = dict(eik=dv('dv_eik.rsf', eik, ax), eikscat=dv('dv_scat.rsf', scat, ax),
+                eikhits=dv('dv_hits.rsf', hits, ax),
+                eikgroup=dv('dv_grp.rsf', np.where(eik > 0, 800.0, 0.0), ax), tomo=dv('dv_tomo.rsf', tomo, ax),
+                recs=dv('dv_recs.rsf', [[10.0, 50.0, 1000.0], [30.0, 50.0, 1010.0], [150.0, 50.0, 1100.0],
+                                        [250.0, 50.0, 1200.0]], [rsf.Axis(3), rsf.Axis(4)]),
+                hv=dv('dv_hv.rsf', [[2.0, 1.0], [8.0, 0.0], [np.nan, 0.0], [3.0, 0.0]], [rsf.Axis(2), rsf.Axis(4)]))
+    rows = dict(array=dv('dv_arr.rsf', [[0.3, 2500.0, 0.2, 0, 0, -1, 0.0], [1.5, 4400.0, 0.05, 4, 0, -1, 2000.0]],
+                         [rsf.Axis(7), rsf.Axis(2)]),
+                mode1=dv('dv_m1.rsf', [[1.2, 1500.0, 0.15, 0, 1, 0, 0, 0], [1.3, 1400.0, 0.15, 0, 1, 1, 0, 1]],
+                         [rsf.Axis(8), rsf.Axis(2)]),
+                lines=dv('dv_lines.rsf', [[0, 0, 0], [0, 2, 0], [1, 1, 0]], [rsf.Axis(3), rsf.Axis(3)]))
+    margv = [f'{k}={v}' for k, v in maps.items()]
+    calls = [
+        ('the agreement, the group and the H/V', dict(maps, tomoerr={0.5: 0.08}, group=[1.0]),
+         margv + ['tomoerr=0.5:0.08', 'group=1']),
+        ('one phase row, a band withheld', dict(maps, tomoerr={0.5: 0.08}, group=[1.0], onephase=True,
+                                                tomodrop=[0.5, 0.7]),
+         margv + ['tomoerr=0.5:0.08', 'group=1', 'onephase=y', 'tomodrop=0.5,0.7']),
+        ('the array and the grouped rows', dict(maps, **rows, tomoerr=[(0.5, 0.08)], psig=0.1, m1sig=0.15,
+                                                phase=[0.5], floorc=0.06, nmin=20, bandtol=0.01),
+         margv + [f'{k}={v}' for k, v in rows.items()]
+         + ['tomoerr=0.5:0.08', 'psig=0.1', 'm1sig=0.15', 'phase=0.5', 'floorc=0.06', 'nmin=20', 'bandtol=0.01']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out, cel, agr, txt = f'dv{i}.rsf', f'dvc{i}.rsf', f'dva{i}.rsf', f'dvt{i}.txt'
+        p   = shell(build, 'datavec', *argv, f'cellsout={cel}', f'agreeout={agr}', f'textout={txt}', out)
+        check(f'datavec {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('datavec', datavec.run, **kw)
+        check(f'datavec {what}: run() returns the table, then the cells, the agreement and the text, by name',
+              list(res) == ['out', 'cellsout', 'agreeout', 'textout']
+              and datavec.OUTPUTS == ('cellsout', 'agreeout', 'textout'), str(list(res)))
+        for name, path in (('out', out), ('cellsout', cel), ('agreeout', agr)):
+            same_as_file(f'datavec {what}, {name}', res[name], path, rsf, np)
+            rewritten(f'datavec {what}, {name}', res[name], path, work, store)
+        line = rsf.open(out).history[0]
+        check(f'datavec {what}: the text form under the command line\'s history line is its textout=, '
+              'byte for byte, and run()\'s own carries its own',
+              datavec.restamp(res['textout'], line) == Path(txt).read_text()
+              and res['textout'].splitlines()[1] == '## ' + res['out'].history[0].lstrip('# '),
+              f'{res["textout"][:300]!r}')
+        check(f'datavec {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'datavec: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('datavec', datavec.run, **{k: held_copy(v, rsf, store, np) for k, v in maps.items()},
+                     tomoerr={0.5: 0.08}, group=[1.0])
+    for name, path in (('out', 'dv0.rsf'), ('cellsout', 'dvc0.rsf'), ('agreeout', 'dva0.rsf')):
+        same_as_file(f'datavec from stores held in memory, {name}', res[name], path, rsf, np)
+    check('datavec: the result says where it came from',
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# datavec ')
+          and 'eik:(memory)' in res['out'].history[0] and 'group:1 tomoerr:0.5:0.08 ' in res['out'].history[0]
+          and res['agreeout'].history == res['cellsout'].history == res['out'].history, str(res['out'].history))
+    for what, kw, argv in [
+            ('no eikonal maps', dict(recs=maps['recs']), [f'recs={maps["recs"]}']),
+            ('an error floor of zero', dict(maps, floorc=0), margv + ['floorc=0'])]:
+        got = refused(datavec.run, **kw)
+        p   = shell(build, 'datavec', *argv, 'dvbad.rsf')
+        check(f'datavec refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'datavec' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'datavec: {got[1]}\n' and not Path('dvbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
 
