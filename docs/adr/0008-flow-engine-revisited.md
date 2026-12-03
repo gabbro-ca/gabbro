@@ -6,7 +6,7 @@
 **Supersedes:** ADR 0004 (flow engine architecture)
 **Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
 
-Updated 2026-12-03 11:20 MST
+Updated 2026-12-03 11:45 MST
 
 ## Context
 
@@ -265,8 +265,10 @@ bytes up to date, an output rebuilt for another reason recorded their
 digest in its sidecar, and `gb repro`'s watch named no such write
 into the flow directory (issue #221, whose script is
 `whole_seconds.sh`). The suites showed it as soon as their temp root
-was an HFS+ image: scenario 01 and adversarial a01, a03, a11, a12,
-a15, a16, a18, a29, a34, a35, and a37 were CRITICAL. It is key policy
+was an HFS+ image: scenario 01 and up to eleven adversarial scenarios
+(a01, a03, a11, a12, a15, a16, a18, a29, a34, a35, and a37 in one run,
+all but a11 and a37 in another) were CRITICAL, which of them in a run
+depending on whether a case's steps shared a second. It is key policy
 again, in what the stat tier takes as evidence, and no DAG or
 scheduling defect.
 

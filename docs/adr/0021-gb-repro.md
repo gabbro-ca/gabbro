@@ -12,7 +12,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-12-03 11:20 MST
+Updated 2026-12-03 11:45 MST
 
 ## Context
 
@@ -240,7 +240,10 @@ holds a file whose time a later write could still share by its
 content too (`_census` and `_content` in `python/gabbro/flow/repro.py`),
 and a copy of a side output whose time could be shared is given one
 no later write can share (`_unshared`). Neither waits for the clock,
-and nothing changes where times have a fraction of a second. The one
+and nothing changes where times have a fraction of a second; on a
+filesystem that keeps whole seconds the census reads each file whose
+time is within two seconds of the clock twice, before the rerun and
+after it, and writes nothing there. The one
 write no comparison can tell, a file's own bytes again in the second
 of its time, is stated under "What gb repro cannot prove". The `whole`
 case of `tests/flow/test_repro.py` simulates whole-second times on any
