@@ -103,6 +103,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
+- `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
 - `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
 - `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits

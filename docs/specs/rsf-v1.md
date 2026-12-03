@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-02 10:14 MST
+Updated 2026-12-02 21:39 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -262,6 +262,22 @@ directory.
 
 This is strictly more permissive than the reference implementation: it
 reads files that the reference rejects, and reads no file differently.
+
+The python reader resolves a relative `in=` against the header's own
+directory, or against the directory its caller gives (`base=` of
+`rsf.open`). A python-backed tool reads stdin by writing it to a
+temporary file (`rsf.spool_stdin`) and gives the reader the directory
+of the file behind stdin, recovered the same two ways
+(`rsf.stdin_folder`), so a file redirected in reads as it reads when
+named. A relative `coord<i>` or `coord_<name>` path resolves against
+the same directory. The python reader takes no step 3: a binary that
+is not in that directory is not found, as for a named file, and a
+relative `in=` on a pipe, which has no directory, is refused in one
+line. A packed stream and an absolute `in=` read as before. Added
+2026-12-02 21:39 MST (issue #129): the python-backed tools looked for
+the binary of a redirected header in the temporary directory they had
+written it to, so `pairasym ... < c.rsf` failed where
+`pairasym ... c.rsf` read the file.
 
 ## Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
 
