@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 04:00 MST
+Updated 2026-12-03 04:01 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -9,7 +9,7 @@ files needs only NumPy; the plotting functions need matplotlib.
 
 ::: gabbro.io.rsf
     options:
-      members: [open, create, RsfFile, RsfWriter, Axis, RsfError]
+      members: [open, create, RsfFile, RsfWriter, Axis, RsfError, stdin_folder, spool_stdin]
 
 ## SEG-Y and SU files
 

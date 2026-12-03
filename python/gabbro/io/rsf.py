@@ -518,12 +518,19 @@ def open(path, base=None):
 
 
 def stdin_folder(fd=0):
-    '''the folder of the regular file behind descriptor fd, stdin by
-    default, found as the C reader finds it (fd_path in
-    src/libgb/file.c): fcntl's F_GETPATH on macOS, /proc/self/fd/<fd>
-    on Linux. None for a pipe, a terminal, or anything else with no
-    path to recover. fcntl is imported here: where there is none
-    (windows) the answer is None and the module still imports.'''
+    '''
+    The folder of the regular file behind a descriptor, found as the
+    C reader finds it (fd_path in src/libgb/file.c): fcntl's
+    F_GETPATH on macOS, /proc/self/fd/<fd> on Linux. fcntl is
+    imported here: where there is none (windows) the answer is None
+    and the module still imports.
+
+    Args:
+        fd (int): the descriptor, stdin by default
+
+    Returns:
+        (Path): the folder of the file redirected in; None for a pipe, a terminal, or anything else with no path to recover
+    '''
     try:
         if not S_ISREG(os.fstat(fd).st_mode):
             return None
@@ -545,13 +552,23 @@ def stdin_folder(fd=0):
 
 
 def spool_stdin(folder):
-    '''stdin written to folder/stdin.rsf and opened there, since the
-    reader maps a file: how the python-backed tools read stdin. a
+    '''
+    Stdin written to folder/stdin.rsf and opened there, since the
+    reader maps a file: how the python-backed tools read stdin. A
     relative in= is resolved against the folder of the file redirected
     in (stdin_folder), so "tool < sub/c.rsf" reads what "tool
-    sub/c.rsf" reads, as the C tools do (issue #129). a packed stream
-    and an absolute in= read as before; a relative in= on a pipe, which
-    has no folder, is refused in one line.'''
+    sub/c.rsf" reads, as the C tools do (issue #129). A packed stream
+    and an absolute in= read as before.
+
+    Args:
+        folder (str or Path): where stdin.rsf is written, a folder the caller removes
+
+    Returns:
+        (RsfFile): the spooled file, opened for reading
+
+    Raises:
+        RsfError: a relative in= on a pipe, which has no folder, refused in one line
+    '''
     spool = Path(folder) / 'stdin.rsf'
     spool.write_bytes(sys.stdin.buffer.read())
     base = stdin_folder()
