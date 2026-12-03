@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7da9b54c` (2026-12-03) adr: the HFS+ misses of #221 are stated as seen, and the census's reads on such a filesystem
 - `8a5d28b0` (2026-12-03) ci: the repro suite and the tutorials run in the temp root whatever times it keeps
 - `cb7ceb53` (2026-12-03) repro: the watch names a write in the second of a whole-second time
 - `fd5d6e5e` (2026-12-03) cache: a fingerprint whose whole-second time a later write could share is not trusted
