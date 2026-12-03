@@ -44,6 +44,7 @@ import math
 import numbers
 import os
 import re
+import sys
 import warnings
 import weakref
 from dataclasses import dataclass
@@ -179,10 +180,13 @@ class RsfFile:
     extra_coords read the interchange keys of docs/specs/rsf-v1.md.
     indexing the file indexes the array; a with block closes the map.
     an open reader keeps reading the bytes it opened when this process
-    writes over its file with rsf.create.'''
+    writes over its file with rsf.create. base is the folder a relative
+    in= or coordinate key is resolved against: the header's own folder
+    unless given, as for a header spooled from stdin (spool_stdin).'''
 
-    def __init__(self, path):
-        self.path = Path(path)
+    def __init__(self, path, base=None):
+        self.path  = Path(path)
+        self._base = self.path.parent if base is None else Path(base)
         text, inline = _read_header(self.path)
 
         self.header = parse_header(text)
@@ -273,8 +277,10 @@ class RsfFile:
             raise RsfError(f'{self.path}: in=stdin but no binary separator')
         p = Path(in_val)
         ## a relative in= is resolved against the header's own
-        ## directory, so that moving the pair together keeps it working.
-        return p if p.is_absolute() else self.path.parent / p
+        ## directory, so that moving the pair together keeps it working;
+        ## a header spooled from stdin gives the folder of the file
+        ## redirected in (issue #129).
+        return p if p.is_absolute() else self._base / p
 
     @property
     def binary_path(self):
@@ -370,7 +376,7 @@ class RsfFile:
         '''the values a coordinate key names, float64, or None with a
         warning when the file is not one axis of n samples.'''
         p = Path(self.header[key])
-        p = p if p.is_absolute() else self.path.parent / p
+        p = p if p.is_absolute() else self._base / p
         try:
             c = RsfFile(p)
         except (OSError, RsfError) as exc:
@@ -504,9 +510,59 @@ class RsfFile:
                 f'{self.data_format}>')
 
 
-def open(path):
-    '''open an RSF file. the header is read now, the binary lazily.'''
-    return RsfFile(path)
+def open(path, base=None):
+    '''open an RSF file. the header is read now, the binary lazily.
+    base is the folder a relative in= is resolved against, the
+    header's own folder unless given.'''
+    return RsfFile(path, base=base)
+
+
+def stdin_folder(fd=0):
+    '''the folder of the regular file behind descriptor fd, stdin by
+    default, found as the C reader finds it (fd_path in
+    src/libgb/file.c): fcntl's F_GETPATH on macOS, /proc/self/fd/<fd>
+    on Linux. None for a pipe, a terminal, or anything else with no
+    path to recover. fcntl is imported here: where there is none
+    (windows) the answer is None and the module still imports.'''
+    try:
+        if not S_ISREG(os.fstat(fd).st_mode):
+            return None
+    except (OSError, ValueError):
+        return None
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    try:
+        if hasattr(fcntl, 'F_GETPATH'):
+            raw  = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))   # MAXPATHLEN
+            path = os.fsdecode(raw.split(b'\0', 1)[0])
+        else:
+            path = os.readlink(f'/proc/self/fd/{fd}')
+    except OSError:
+        return None
+    return Path(path).parent if os.path.isabs(path) else None
+
+
+def spool_stdin(folder):
+    '''stdin written to folder/stdin.rsf and opened there, since the
+    reader maps a file: how the python-backed tools read stdin. a
+    relative in= is resolved against the folder of the file redirected
+    in (stdin_folder), so "tool < sub/c.rsf" reads what "tool
+    sub/c.rsf" reads, as the C tools do (issue #129). a packed stream
+    and an absolute in= read as before; a relative in= on a pipe, which
+    has no folder, is refused in one line.'''
+    spool = Path(folder) / 'stdin.rsf'
+    spool.write_bytes(sys.stdin.buffer.read())
+    base = stdin_folder()
+    f    = RsfFile(spool, base=base)
+    if base is None and f._binary_path is not None and \
+            not Path(f.header['in']).is_absolute():
+        raise RsfError(f'stdin: in="{f.header["in"]}" is relative to the '
+                       f"header's folder, and stdin is a pipe or a stream "
+                       f'with no folder; name the file, or redirect it '
+                       f'with <')
+    return f
 
 
 ## ---- writing ---------------------------------------------------------

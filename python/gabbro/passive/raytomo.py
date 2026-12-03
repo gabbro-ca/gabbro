@@ -32,7 +32,6 @@ L-curve by the triangle corner. numpy only.
 import os
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
@@ -84,9 +83,7 @@ def _open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 ## ---- the numerics, pure functions the reference test repeats ------------

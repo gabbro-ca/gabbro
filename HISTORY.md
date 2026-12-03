@@ -103,6 +103,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
+- `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small
 - `2e34e4ad` (2026-12-02) store, membrane, noisecorr: a result over half the memory budget is held in a temporary file, not in memory
 - `1f31bb66` (2026-12-02) membrane, noisecorr, recovery: the run() docstrings the site renders give each argument its own line and type, and each return its type

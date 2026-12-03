@@ -342,6 +342,113 @@ def no_samples_read_empty(build, work):
               'holds 4 bytes' in str(exc), str(exc))
 
 
+def stdin_relative_in(work):
+    '''a header read from stdin resolves a relative in= against the
+    folder of the file redirected in, as the C reader does (the second
+    audit, issue #129): the python-backed tools spooled stdin to a
+    temporary folder and looked for the binary there. stdin_folder
+    finds that folder, the reader takes it as base=, and spool_stdin
+    joins the two. a packed stream and an absolute in= read as before;
+    a pipe has no folder, and a relative in= on one is refused in one
+    line. the spool runs in a python of its own, from a folder that
+    does not hold the binary, so a binary found in the working folder
+    cannot pass it.'''
+    here = (work / 'stdin_in').resolve()
+    sub, away = here / 'sub', here / 'away'
+    sub.mkdir(parents=True)
+    away.mkdir()
+    vals = (np.arange(12, dtype='=f4') * 0.5).reshape(3, 4)
+    xs   = np.array([0.0, 10.0, 25.0, 45.0], dtype='=f4')
+    with rsf.create(sub / 'x.rsf', axes=[4], pack=True) as w:
+        w.array[:] = xs
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+        with rsf.create(sub / 'b.rsf', axes=[rsf.Axis(4, 1.0, 0.0, 'x', 'm'), 3],
+                        keys={'coord1': 'x.rsf'}, binary='beside') as w:
+            w.array[:] = vals
+    with rsf.create(sub / 'p.rsf', axes=[4, 3], pack=True) as w:
+        w.array[:] = vals
+    with rsf.create(sub / 's.rsf', axes=[4, 3]) as w:
+        w.array[:] = vals
+
+    def attempt(fn):
+        try:
+            return fn()
+        except Exception as exc:
+            return f'{type(exc).__name__}: {exc}'
+
+    ## the helper: the real folder of a file, nothing for a pipe or a
+    ## device
+    with open(sub / 'b.rsf', 'rb') as fh:
+        got = attempt(lambda: rsf.stdin_folder(fh.fileno()))
+    want = Path(os.path.realpath(sub))
+    check('stdin_folder of a file is its folder', got == want, f'{got} != {want}')
+    r, w_ = os.pipe()
+    got   = attempt(lambda: rsf.stdin_folder(r))
+    os.close(r)
+    os.close(w_)
+    check('stdin_folder of a pipe is None (a pipe only)', got is None, str(got))
+    fd  = os.open(os.devnull, os.O_RDONLY)
+    got = attempt(lambda: rsf.stdin_folder(fd))
+    os.close(fd)
+    check('stdin_folder of a device is None', got is None, str(got))
+
+    ## the reader: a header apart from its binary, as a spool is
+    hdr = away / 'h.rsf'
+    hdr.write_bytes((sub / 'b.rsf').read_bytes())
+    got = attempt(lambda: np.asarray(rsf.open(hdr, base=sub).array).tolist())
+    check('a header read with base= finds its relative in= there',
+          got == vals.tolist(), str(got))
+    got = attempt(lambda: rsf.open(hdr, base=sub).coords[0].tolist())
+    check('and its relative coord1= there', got == xs.tolist(), str(got))
+    got = attempt(lambda: rsf.open(hdr).array)
+    check('[control] without base= the header looks in its own folder, '
+          'which does not hold the binary',
+          isinstance(got, str) and 'No such file' in got, str(got)[:200])
+    got = attempt(lambda: str(rsf.open(sub / 'b.rsf').binary_path))
+    check('[control] a named header finds its binary beside it, as before',
+          got == str(sub / 'b.rsf@'), str(got))
+
+    ## the spool, in a python of its own with stdin redirected or piped
+    code = ('import tempfile\n'
+            'import numpy as np\n'
+            'from gabbro.io import rsf\n'
+            'with tempfile.TemporaryDirectory() as t:\n'
+            '    try:\n'
+            '        print(np.asarray(rsf.spool_stdin(t).array).tolist())\n'
+            '    except rsf.RsfError as e:\n'
+            '        print(f"RsfError: {e}")\n')
+    env = dict(os.environ, PYTHONPATH=str(HERE.parent.parent / 'python'))
+
+    def spooled(name, pipe):
+        src = sub / name
+        cmd = [sys.executable, '-B', '-c', code]
+        if pipe:
+            p = subprocess.run(cmd, input=src.read_bytes(), capture_output=True,
+                               cwd=away, env=env)
+        else:
+            with open(src, 'rb') as fh:
+                p = subprocess.run(cmd, stdin=fh, capture_output=True, cwd=away,
+                                   env=env)
+        said = p.stdout.decode(errors='replace').strip()
+        return said or p.stderr.decode(errors='replace').strip()[-300:]
+
+    want = str(vals.tolist())
+    got  = spooled('b.rsf', False)
+    check('spool_stdin reads a file redirected in whose in= is relative, '
+          'from another folder', got == want, got)
+    for name, how in (('p.rsf', 'a packed file'), ('s.rsf', 'a file whose in= is absolute')):
+        got = spooled(name, False)
+        check(f'[control] spool_stdin reads {how} redirected in', got == want, got)
+        got = spooled(name, True)
+        check(f'[control] spool_stdin reads {how} on a pipe (a pipe only)',
+              got == want, got)
+    got = spooled('b.rsf', True)
+    check('a relative in= on a pipe is refused in one line that names it '
+          '(a pipe only)', got.startswith('RsfError: stdin: in="b.rsf@" is '
+                                          'relative') and '\n' not in got, got)
+
+
 def c_writes_python_reads(build, work):
     '''gbdd converts a file we hand it; python must see the same values.'''
     src = work / 'seed.rsf'
@@ -1062,6 +1169,7 @@ def main():
     packed_open_reads_the_header(work)
     array_protocol(work)
     no_samples_read_empty(args.build, work)
+    stdin_relative_in(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== quotes, backslashes and one line ==')

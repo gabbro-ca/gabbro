@@ -21,7 +21,6 @@ only.
 import os
 import sys
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -36,9 +35,7 @@ def open_input(name, scratch, fail):
         return f
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    f = rsf.open(spool)
+    f = rsf.spool_stdin(scratch)
     real_data(f, 'stdin', fail)
     return f
 

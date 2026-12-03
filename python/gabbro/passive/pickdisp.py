@@ -37,7 +37,6 @@ J0 - J2 kernel of Love and radial Rayleigh waves in both tiers (ADR
 '''
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
@@ -91,9 +90,7 @@ def _open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 ## ---- the numerics, each a pure function the reference test repeats ---

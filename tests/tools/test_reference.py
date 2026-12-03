@@ -6526,6 +6526,57 @@ def test_srcloc_vels_key(build, work):
               key == want and back == [float(s) for s in given.split(',')], f'{key} {p.stderr[-300:]}')
 
 
+def test_srcloc_stdin_relative(build, work):
+    ## a volume redirected on stdin whose header names its binary by a
+    ## relative in= (issue #129): the tools spooled stdin to a temporary
+    ## folder and looked for the binary there. redirected from another
+    ## folder, it gives what the named file gives, to the bit; a packed
+    ## volume redirected reads as before, and the same header on a pipe,
+    ## which has no folder, is refused in one line
+    xy, rp, vp, tp = sl_point_case(work, 'stdin', 29)
+    sub, away = work / 'sl_stdin_sub', work / 'sl_stdin_away'
+    sub.mkdir()
+    away.mkdir()
+    bes, pkd = sub / 'c.rsf', sub / 'cp.rsf'
+    for dst, how in ((bes, 'binary=beside'), (pkd, 'pack=y')):
+        p = run(build, 'cp', how, vp, dst)
+        check(f'cp {how} writes the volume read from stdin below', p.returncode == 0, p.stderr[-300:])
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
+
+    def fed(tool, args, src, out, pipe=False):
+        '''the tool run from another folder with src redirected in, or piped.'''
+        cmd = [str((Path(build) / 'gb').resolve()), tool, f'recs={rp}', *args, f'out={out}']
+        if pipe:
+            return subprocess.run(cmd, input=src.read_text(), capture_output=True, text=True,
+                                  cwd=away, env=env)
+        with open(src, 'rb') as fh:
+            return subprocess.run(cmd, stdin=fh, capture_output=True, text=True, cwd=away, env=env)
+
+    def same(a, b):
+        fa, fb = rsf.RsfFile(a), rsf.RsfFile(b)
+        return fa.axes == fb.axes and np.array_equal(np.array(fa.array), np.array(fb.array), equal_nan=True)
+
+    for tool, args in (('pairasym', pa), ('backproject', bp)):
+        ref = work / f'sl_stdin_{tool}_named.rsf'
+        red = work / f'sl_stdin_{tool}_redirected.rsf'
+        pkt = work / f'sl_stdin_{tool}_packed.rsf'
+        pip = work / f'sl_stdin_{tool}_piped.rsf'
+        p   = run(build, tool, f'recs={rp}', *args, bes, out=ref)
+        check(f'{tool} a volume whose in= is relative runs when named', p.returncode == 0, p.stderr[-300:])
+        p   = fed(tool, args, bes, red)
+        check(f'{tool} the same volume redirected in from another folder gives the named output, '
+              f'to the bit', p.returncode == 0 and same(ref, red), p.stderr[-400:])
+        p   = fed(tool, args, pkd, pkt)
+        check(f'{tool} [control] a packed volume redirected in gives the named output, as before',
+              p.returncode == 0 and same(ref, pkt), p.stderr[-400:])
+        p   = fed(tool, args, bes, pip, pipe=True)
+        check(f'{tool} the header whose in= is relative, on a pipe, is refused in one line naming '
+              f'in= (a pipe only)', sl_refused(p, tool, 'stdin: in="c.rsf@" is relative')
+              and not pip.exists(), p.stderr[-400:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -10154,6 +10205,7 @@ def main():
         test_srcloc_seed(build, work)
         test_srcloc_table_checks(build, work)
         test_srcloc_vels_key(build, work)
+        test_srcloc_stdin_relative(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
