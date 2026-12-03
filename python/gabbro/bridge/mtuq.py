@@ -59,6 +59,7 @@ import subprocess
 import sys
 import time
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -84,6 +85,15 @@ def _keys(f):
     return {k: str(v).strip('"') for k, v in f.header.items()}
 
 
+def _json(path, why):
+    '''the json of a file; one that does not read as json is refused,
+    naming the file, and why says what it should hold.'''
+    try:
+        return json.loads(Path(path).read_text())
+    except ValueError as exc:
+        raise MtuqError(f'{path} does not read as json ({exc}); {why}') from None
+
+
 ## ---------------------------------------------------------------- greens
 
 def export_greens(gf_paths, out_dir, little=True):
@@ -91,7 +101,9 @@ def export_greens(gf_paths, out_dir, little=True):
     Write Green's function cubes in the SAC layout of an MTUQ client
     of SPECFEM3D seismograms, and update the index positions.json.
     The source depth is written in evdp in km, the unit of the SAC
-    manual and the one MTUQ's SAC reader takes.
+    manual and the one MTUQ's SAC reader takes. An index that does
+    not read as a json object is refused, naming it, before anything
+    is written.
 
     Args:
         gf_paths (list): RSF cubes of gabbro.bridge.specfem3d.import_position
@@ -105,7 +117,10 @@ def export_greens(gf_paths, out_dir, little=True):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     idx_path = out / 'positions.json'
-    idx = json.loads(idx_path.read_text()) if idx_path.exists() else {}
+    why = 'export_greens writes it as the index of positions, a json object'
+    idx = _json(idx_path, why) if idx_path.exists() else {}
+    if not isinstance(idx, dict):
+        raise MtuqError(f'{idx_path} does not hold a json object; {why}')
     for p in gf_paths:
         f = rsf.open(p)
         with f:
@@ -219,6 +234,8 @@ class Driver:
         '''
         A run par: the template's keys with the overrides set; a path
         the driver resolves against its own folder is made absolute.
+        A template that does not read as a json object is refused,
+        naming it.
 
         Args:
             template  (str): the template par (json)
@@ -229,7 +246,11 @@ class Driver:
         Returns:
             dict: the run par written.
         '''
-        par = json.loads(Path(os.path.expanduser(str(template))).read_text())
+        tp  = Path(os.path.expanduser(str(template)))
+        why = 'write_par reads a template as a json object of par keys'
+        par = _json(tp, why)
+        if not isinstance(par, dict):
+            raise MtuqError(f'{tp} does not hold a json object; {why}')
         for k in ('run_name', 'out_dir', 'scratch_dir'):
             if k not in par and k not in overrides:
                 raise MtuqError(f'{template} has no {k} and none is given')
@@ -282,13 +303,17 @@ class Driver:
 ## ---------------------------------------------------------------- posterior
 
 def _samples(z, key, path):
-    '''one array of the refine npz as float64 samples; one that does not
-    read as numbers is refused, naming the file and the array.'''
+    '''one array of the refine npz as float64 samples; one whose bytes
+    are damaged in the zip, or that does not read as numbers, is
+    refused, naming the file and the array.'''
     try:
         return np.asarray(z[key], dtype=np.float64).ravel()
     except (TypeError, ValueError) as exc:
         raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
                         f'stage writes gamma, delta and logw as numbers') from None
+    except (EOFError, OSError, zipfile.BadZipFile, zlib.error) as exc:
+        raise MtuqError(f'{path}: {key} does not read from the npz, which is '
+                        f'damaged ({exc})') from None
 
 
 def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
@@ -308,9 +333,10 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     Refine output that breaks the driver contract is refused, naming
     the file: a json or an npz that is missing, a json that does not
     read as json or holds no delta_95 pair, an npz that does not read
-    as one, without gamma, delta or logw, with one of them that does
-    not read as numbers (named), with arrays of different lengths,
-    with no samples, or with no sample of a weight above zero.
+    as one (empty or cut short among them), without gamma, delta or
+    logw, with one of them damaged in the zip or that does not read
+    as numbers (named), with arrays of different lengths, with no
+    samples, or with no sample of a weight above zero.
 
     Args:
         out_dir  (str): the run's out_dir
@@ -330,18 +356,15 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     for p in (js, nz):
         if not p.is_file():
             raise MtuqError(f'{p} is missing; the refine stage writes it')
-    try:
-        res = json.loads(js.read_text())
-    except ValueError as exc:
-        raise MtuqError(f'{js} does not read as json ({exc}); the refine stage '
-                        f'writes it as json') from None
+    res = _json(js, 'the refine stage writes it as json')
     d95 = res.get('delta_95') if isinstance(res, dict) else None
     if not isinstance(d95, (list, tuple)) or len(d95) != 2:
         raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
                         f'of delta as a pair; the refine stage writes it')
-    ## numpy's own message for a file that is no npz says to load it
-    ## with pickles allowed, so it is not passed on; a .npy opens as
-    ## one array, which is no npz either
+    ## for a file that is no npz, numpy's message advises loading it with
+    ## pickles allowed, so that message is not passed on (its refusal of
+    ## an object array is, in _samples); a .npy opens as one array, which
+    ## is no npz either
     try:
         z = np.load(nz, allow_pickle=False)
     except (EOFError, ValueError, zipfile.BadZipFile):

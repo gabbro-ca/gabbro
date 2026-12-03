@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:14 MST
+Updated 2026-12-02 23:55 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -341,7 +341,8 @@ is in `evdp` in km (stated 2026-12-01): the SAC manual gives `evdp`
 in kilometers, "previously meters", and MTUQ's SAC reader
 (`mtuq/io/readers/SAC.py`, read 2026-12-01) multiplies it by 1000 to
 get meters, so a depth written in m would be read a thousand times
-too deep.
+too deep. An index that does not read as a json object is refused in
+one sentence that names it (`MtuqError`), before any file is written.
 
 **The driver contract.** A stage is
 
@@ -356,7 +357,8 @@ gpu2 run). `Driver.resolve` refuses an interpreter that cannot import
 `mtuq.Origin`. The
 stages are `scan` and `post` (the scan script) and `refine` (the
 refine script). The run par is the template's keys with the bridge's
-overrides (`write_par`), and a `_gabbro` key saying which were set.
+overrides (`write_par`), and a `_gabbro` key saying which were set;
+a template that does not read as a json object is refused, naming it.
 The refine stage must write, in the par's `out_dir`,
 `refine_<run_name>.json` (at least `delta_95`, and `best_depth_km`,
 `ess`, `best_full`, `dbic_at_zbest`, `fit_ok` when it has them) and
@@ -389,8 +391,9 @@ sample each time.
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
 json that does not read as json or holds no `delta_95` pair, an npz
-that does not read as one or lacks one of the three arrays, an array
-that does not read as numbers (named with the file), arrays of
+that does not read as one (empty or cut short among them) or lacks
+one of the three arrays, an array that does not read from it, the
+npz being damaged, or not as numbers (named with the file), arrays of
 different lengths, no samples at all, or no sample kept
 with a weight above zero (every log weight $-\infty$, or every sample
 dropped). An array of text that reads as numbers is read as those
@@ -405,7 +408,14 @@ array of text that did not read as numbers in a numpy `ValueError`
 `TypeError`), and an npz that was not one in a numpy `ValueError`
 whose message suggests loading the file with pickles allowed, or in
 a `TypeError` when a `.npy` was written in its place (2026-12-02
-23:14 MST).
+23:14 MST); an empty npz ended in an `EOFError` and one cut short in
+a zipfile `BadZipFile`. Changed 2026-12-02 23:55 MST (issue #192):
+an npz whose array was damaged in the zip ended in a `BadZipFile`
+(a bad CRC) or a `zlib.error` (a deflate stream that does not
+decompress), and the index of `export_greens` and the template of
+`write_par`, read as json the same way, ended in a `JSONDecodeError`
+that named no file, or in a `TypeError` or an `AttributeError` when
+they held json that was not an object.
 
 ## 8. Tests and the parity case
 
@@ -432,7 +442,9 @@ forms) sample for sample, and its header's station positions as the
 station map gives them, of four decimals and of eight; the SAC layout
 read back; a stand-in
 driver through its three stages and its posterior imported; refine
-output that breaks the contract of sect. 7 refused, case by case;
+output that breaks the contract of sect. 7 refused, case by case, a
+damaged npz among it, and an index or a template that does not read
+as a json object;
 samples with a NaN, an infinite weight or a position off the lune
 dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip

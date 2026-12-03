@@ -43,8 +43,9 @@ SPECFEM3D or MTUQ installed.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
-  breaks the driver contract refused; samples that cannot be placed
-  or weighted dropped and counted.
+  breaks the driver contract refused, a damaged npz among it, and an
+  index or a template that does not read as a json object; samples
+  that cannot be placed or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -60,6 +61,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -926,6 +928,64 @@ def test_mtuq(tmp, gf):
     kt = refine('numtxt', d95, ['0.0', '5.0', '-5.0'], d3, l3)()
     check(kt['nsamples'] == 3 and np.array_equal(lune('numtxt'), lune('three')),
           f'[control] gamma as the text of three numbers {kt}')
+    ## an npz left empty or cut short, as by a stage killed while writing
+    ## it, does not read as one; a structured array does not read as
+    ## numbers (issue #192)
+    full = (od / 'refine_lune_three.npz').read_bytes()
+    for name, raw in (('nobytes', b''), ('halfnpz', full[:len(full) // 2])):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(raw)
+        refused(fn, f'an npz of {len(raw)} bytes', f'refine_lune_{name}.npz does not read as an npz')
+    refused(refine('struct', d95, np.zeros(3, dtype=[('a', 'f8'), ('b', 'f8')]), d3, l3),
+            'a structured array', 'refine_lune_struct.npz: gamma does not read as numbers')
+
+    ## an array whose bytes are damaged in the zip does not read from the
+    ## npz: stored, one byte of its samples flipped, so its CRC fails;
+    ## deflated, its stream's first block given the reserved type 3
+    def damage(name, comp):
+        p = od / f'refine_lune_{name}.npz'
+        if comp:
+            np.savez_compressed(p, gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+        raw = bytearray(p.read_bytes())
+        with zipfile.ZipFile(p) as zf:
+            h = zf.getinfo('gamma.npy').header_offset
+        k = h + 30 + int.from_bytes(raw[h + 26:h + 28], 'little') + int.from_bytes(raw[h + 28:h + 30], 'little')
+        if comp:
+            raw[k] |= 0b110
+        else:
+            raw[k + 10 + int.from_bytes(raw[k + 8:k + 10], 'little')] ^= 0xFF
+        p.write_bytes(bytes(raw))
+
+    for name, comp in (('crc', False), ('zbad', True)):
+        fn = refine(name, d95, g3, d3, l3)
+        damage(name, comp)
+        refused(fn, f'an npz whose gamma is damaged ({name})',
+                f'refine_lune_{name}.npz: gamma does not read from the npz')
+    ## the control: the same samples deflated and undamaged are imported
+    fn = refine('zok', d95, g3, d3, l3)
+    np.savez_compressed(od / 'refine_lune_zok.npz', gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+    kz = fn()
+    check(kz['nsamples'] == 3 and np.array_equal(lune('zok'), lune('three')),
+          f'[control] the three samples in a deflated npz {kz}')
+    ## the index of export_greens and the template of write_par are read
+    ## as json too: one that does not read as a json object is refused
+    ## naming it, and nothing is written (issue #192)
+    for name, raw in (('cut', '{"p1": '), ('list', '[]')):
+        bd = tmp / f'sac_{name}'
+        bd.mkdir()
+        (bd / 'positions.json').write_text(raw)
+        refused(lambda bd=bd: mtuq.export_greens([gf], bd), f'an index that is not a json object ({name})',
+                f'{bd / "positions.json"} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check((bd / 'positions.json').read_text() == raw and not (bd / 'p1').exists(),
+              f'a refused index ({name}) was changed, or Green\'s functions were written beside it')
+        tb = tmp / f'template_{name}.json'
+        tb.write_text(raw)
+        refused(lambda tb=tb: drv.write_par(tb, tmp / f'run_{name}.json', run_name='x', out_dir='o', scratch_dir='s'),
+                f'a template that is not a json object ({name})',
+                f'{tb} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check(not (tmp / f'run_{name}.json').exists(), f'a refused template ({name}) wrote a run par')
+    ## the control: an index export_greens wrote is read back and kept
+    check(mtuq.export_greens([gf], out) == idx, '[control] a second export does not keep the index')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)
