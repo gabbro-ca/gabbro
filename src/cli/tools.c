@@ -3063,14 +3063,16 @@ static const gb_param params_mask[] = {
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
-    "given. Float data only; run dd first for anything else. The\n"
-    "input streams block by block; nothing is held whole.\n";
+    "given. Float or double data; run dd first for anything else.\n"
+    "Each value is compared in double with the bounds, so a double\n"
+    "input is masked at its own precision. The input streams block\n"
+    "by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
 };
 static const gb_input inputs_mask[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_mask[] = {

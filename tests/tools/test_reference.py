@@ -1692,6 +1692,45 @@ def test_threshold(build, work):
         check('threshold mode=soft matches numpy', ok)
 
 
+## ---- mask ----------------------------------------------------------
+## the int mask against numpy's comparison, exact. a double input is
+## compared at its own precision: values a float32 could not tell
+## apart from a bound fall on the side they are on.
+
+def test_mask(build, work):
+    rng  = np.random.default_rng(20261203)
+    axes = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(3, 0.1, 0.0, None, None)]
+    arr  = rng.standard_normal((3, 40)).astype('=f4')
+    src  = work / 'mask_in.rsf'
+    write_input(src, arr, axes)
+    out  = work / 'mask_out.rsf'
+    p = run(build, 'mask', 'min=-0.5', 'max=0.25', src, out=out)
+    check('mask [control] float runs and writes native_int',
+          p.returncode == 0 and out_format(out) == 'native_int', p.stderr)
+    if p.returncode == 0:
+        a   = arr.astype('=f8')
+        ref = ((a >= -0.5) & (a <= 0.25)).astype('=i4')
+        check('mask [control] float equals numpy',
+              np.array_equal(read_output(out), ref))
+
+    a64 = fine64(rng, (3, 40))
+    a64[0, :6] = [0.25 - 1e-12, 0.25, 0.25 + 1e-12,
+                  -0.5 - 1e-12, -0.5, -0.5 + 1e-12]
+    src8 = work / 'mask_in64.rsf'
+    write_double(src8, a64, axes)
+    p = run(build, 'mask', 'min=-0.5', 'max=0.25', src8, out=out)
+    check('mask on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = ((a64 >= -0.5) & (a64 <= 0.25)).astype('=i4')
+        got = read_output(out)
+        check('mask on double writes native_int, its own output type',
+              out_format(out) == 'native_int', out_format(out))
+        check('mask on double equals numpy float64, the bounds to 1e-12',
+              np.array_equal(got, ref) and
+              list(got[0, :6]) == [1, 1, 0, 0, 1, 1], f'{got[0, :6]}')
+
+
 ## ---- mutter --------------------------------------------------------
 ## the mute weights against their numpy construction on a random
 ## 3-D gather, both sides, sharp and tapered, slope and velocity.
@@ -10241,6 +10280,7 @@ def main():
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
+        test_mask(build, work)
         test_mutter(build, work)
         test_resamp(build, work)
         test_stretch(build, work)

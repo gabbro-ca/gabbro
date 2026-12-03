@@ -2064,7 +2064,7 @@
    "name": "mask",
    "binary": "gbmask",
    "summary": "One where a value is inside the bounds, zero outside.",
-   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float data only; run dd first for anything else. The\ninput streams block by block; nothing is held whole.\n",
+   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float or double data; run dd first for anything else.\nEach value is compared in double with the bounds, so a double\ninput is masked at its own precision. The input streams block\nby block; nothing is held whole.\n",
    "params": [
     {
      "name": "min",
