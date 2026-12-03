@@ -10,7 +10,7 @@ gbinmo v=... flat.rsf out.rsf
 gbinmo vel=vrms.rsf < flat.rsf > gather.rsf
 ```
 
-The inverse of nmo under the same velocity: an event sitting flat
+The inverse of nmo under the same velocity: an event lying flat
 at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).
 For each output time the corrected time is found by inverting
 that map on the trace's own grid and the input is interpolated
@@ -45,7 +45,7 @@ float.
 
 Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
 
-**The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace**
+**The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 arrives at t=5 on the x=4 trace**
 
 ```sh
 gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | gbinmo v=1 | gbwindow f2=1 | gbdisfil
