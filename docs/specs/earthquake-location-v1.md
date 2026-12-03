@@ -1,6 +1,47 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 14:45 MST
+Updated 2026-12-03 15:07 MST
+
+**Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
+to the grid of the fields.** It had no rule at the faces of the
+travel-time grid; #84 left it so on purpose. Past a face the
+interpolant reads the face (sect. 3 item 2). From `h=` past it both
+points of a central difference along that axis read one value, and an
+event there has no derivative on that axis: the four rows that tie the
+mean change to zero (sect. 5 item 3) then move it at no cost, by
+whatever the rest of the cluster asks. In the flow of
+`examples/earthquake_location` as it was at 83ce1a8, whose cube ended
+1200 m deep, event 26 went from 1177.7 m to 2051.3 m deep, 851 m below
+the last node, and was written relocated, the summary line counting 30
+of 30. Two rules now hold (sect. 5 item 4, D17). A step that would
+cross a face is shortened along itself to the face, and an event on a
+face keeps the part of its step along it, as in `hypoloc` (sect. 4
+item 3); and the ground limit is that of #122, never under the last
+node, so that `below=` moves no event off the grid in `ddreloc`
+either. An event that `hypo=` itself gives off the grid, its x or y
+past a face or its depth below the last node, takes no part: its rows
+carry no weight, it is written as given, and columns 5 and 6 are 0.
+`hypoloc` refuses a start there (sect. 4 item 8); here the event is
+flagged and left out, by the maintainer's steer for these fixes ("a
+flag is fine, don't narrow or over-reject"), so that one event does
+not stop a catalogue. When such events leave no pair without one, the
+run is refused in one line that counts them. On that flow, from the
+absolute locations of 83ce1a8, two of which lie below the cube: 28 of
+30 are relocated, the two are written as given, and event 26 is held
+on the last node, 1200 m deep. With one event of `hypo=` 90 m below
+the last node, the five events of L5 were all written relocated, 541
+to 576 m from where they are; now that event is left out and the other
+four are found to 0.00 m. On valid input nothing changes: every file
+that the two tools write in the reference suite, in the examples of
+their manuals and in `examples/earthquake_location` is the same to the
+byte, and so is every run tried in which the build of main moved no
+event off the grid (D17). What is not mended is flagged in D17: an
+event held on a face is written relocated with nothing that says it
+was held, and its neighbours are placed by it. Two matters that
+earlier notes left with #112 are not part of this change and stay as
+they were: an event of `hypo=` over a column with no ground still
+meets the last guard of #113, and times are still interpolated across
+such columns (#116, D12). L24 (sect. 6) is the test.
 
 **Changed 2026-12-03 14:45 MST, issue #122: the ground limit is never
 under the last node of the fields.** `below=` keeps an event that many
@@ -427,7 +468,17 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 - a `ttp=` or `tts=` that holds a nan or an inf where an event reads
   it, and a `vpvs=` that is not finite, as `hypoloc` (#118);
 - an `h=` or a `below=` that is not finite, and an `h=` of more than
-  half the extent of the fields on an axis, as `hypoloc` (#119, D14).
+  half the extent of the fields on an axis, as `hypoloc` (#119, D14);
+- a `hypo=` whose events off the grid of `ttp=` leave no pair of
+  events without one, with their count (#112).
+
+An event of `hypo=` off the grid of `ttp=`, its x or y before the
+first or past the last node or its depth below the last node, is not
+refused. It is left out of the relocation and written as `hypo=` gives
+it, with column 5, relocated, at 0 and column 6, its rows of weight,
+at 0 (#112, sect. 5 item 4). The summary line on stderr counts the
+events relocated; it does not say which of the others were off the
+grid and which had too few rows.
 
 ## 3. The travel times, pinned (`ttfield`)
 
@@ -622,7 +673,7 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    leaves the system for that iteration.
 3. **The system.** The rows' derivatives in s/km, by central
    differences of `h=` on the interpolant everywhere, without the
-   exceptions of sect. 4 item 1 (D10, D12); four rows of weight
+   exceptions of sect. 4 item 1 (D10, D12, D17); four rows of weight
    `wcon=` times the median row weight tying the sum of the changes of
    the events in the system to zero, a damping of `damp=` times the
    median row weight; solved through its normal equations, dense up to
@@ -632,14 +683,30 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    the run as in sect. 4 item 1; until #118 a row that read one lost
    its weight without a word. `h=` and `below=` are held as in sect. 4
    items 1 and 3 (#119).
-4. **The steps** are capped and kept below the ground as in sect. 4
-   item 3, the origin shift scaled with the position. An event out of
-   the system at the end keeps its absolute position and shift. That
-   item's rule for the faces of the grid is `hypoloc`'s alone:
-   `ddreloc` does not hold an event to the grid (#84, D12). Nor does
-   it keep an event off a column with no ground (#85, D12). An event
-   that ends at a depth that is not finite is not written: the run is
-   refused (sect. 2, #113).
+4. **The steps** are capped, held to the grid of the fields and kept
+   below the ground as in sect. 4 item 3, the origin shift scaled with
+   the position. A step longer than `maxstep=` is shortened to it; a
+   step that would cross a face of the grid is shortened along itself
+   to the face, and an event already on a face keeps the part of its
+   step along the face (#112); a step that would cross the ground
+   limit is shortened along itself, and after the step an event above
+   the limit is put on it. The limit is that item's, never under the
+   last node of the fields (#122). Each rule is applied to an event's
+   step after the system is solved, so a step that is cut is no longer
+   the one the tie of item 3 balanced (D17). An event out of the
+   system at the end keeps its absolute position and shift. An event
+   that `hypo=` gives off the grid of the fields is out of the system
+   from the start: its rows carry no weight in any iteration, it is
+   not relocated, and it is written as given (#112, D17). Off the grid
+   is as in sect. 4 item 8: an x or y before the first or past the
+   last node of `ttp=`, or a depth below its last node, a coordinate
+   within the rounding of the float table of a face being on it. An
+   event above the grid's first depth node is above the ground and is
+   put on the ground limit. Where no pair is left without an event off
+   the grid, the run is refused (sect. 2). `ddreloc` does not keep an
+   event off a column with no ground (#85, D12). An event that ends at
+   a depth that is not finite is not written: the run is refused
+   (sect. 2, #113).
 
 ## 6. Verification, the plan this spec is
 
@@ -807,6 +874,27 @@ this spec, and `tests/tools/parity_location.py` for the source:
   `below=5000` all three were marked converged, after a warning of
   numpy. With `below=1500`, a limit on the grid, every event is
   written 1500 m deep, before the change and after it.
+- **L24, `ddreloc` and the faces of the grid** (#112, #122,
+  2026-12-03): on L5's inputs, whose fields end at x and y of 2000 m
+  and 1900 m deep. With event 3 of `hypo=` 90 m below the last depth
+  node, 90 m past the last x node or 60 m before the first y node, and
+  the start errors of the other four of zero mean: that event is
+  written as given with columns 5 and 6 at 0, the summary line counts
+  4 of 5 relocated, and the other four are within 1 m of their planted
+  hypocentres. They are found to 0.00 m; before the change all five
+  were written relocated, the four 489 to 576 m off. With every event
+  of `hypo=` on the grid, all five are relocated. With every event of
+  `hypo=` below the last node, the run is refused in one line that
+  counts them, and writes nothing; before the change it ran and wrote
+  all five 1990 m deep, relocated. Four events within 150 m of the x
+  face and a fifth whose picks put it 100 m past the face, read from
+  the fields of a cube four nodes wider, from starts on the grid: the
+  fifth is written on the face, x = 2000 m, relocated, and no event is
+  off the grid; the same at the bottom, with a cube four nodes deeper.
+  Before the change the fifth was written 378 m past the x face and
+  369 m below the bottom, relocated. With `below=5000` and with
+  `below=1901`, every event is written on the last node, 1900 m deep;
+  before the change 5000 m deep, and 1901 m deep with one at 6510 m.
 
 ## 7. Out of scope, on purpose
 
@@ -1065,7 +1153,10 @@ Kilauea reports. Each can follow as an option of these tools.
   main, it moves event 26 from 1178 m to 2051 m deep, 851 m below the
   last node, and writes it as relocated; with the cube at 1600 m no
   event of the example leaves the grid. It is left as it is here, for
-  an issue of its own.
+  an issue of its own. **Changed 2026-12-03 15:07 MST** (#112):
+  `ddreloc` has the rule of the step now, and a rule of its own for an
+  event of `hypo=` off the grid (sect. 5 item 4); its differences stay
+  central. D17 has what was decided and measured.
 
   **Columns with no ground** (#85, 2026-11-30 12:45 MST). A step that
   would end over such a column is halved and not refused: a refusal
@@ -1122,6 +1213,9 @@ Kilauea reports. Each can follow as an option of these tools.
   still taken through them, so an event beside one is located as badly
   as before, and only said to be. The mending, a column with no ground
   treated as a face of the grid is since #84, is deferred with #112.
+  **Noted 2026-12-03 15:07 MST** (#112): the change of #112 is about
+  the faces of the grid alone. This mending is not part of it and is
+  still to be done, in both tools.
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
@@ -1237,7 +1331,10 @@ Kilauea reports. Each can follow as an option of these tools.
   #84 holds an event to the grid before the ground limit is applied,
   not after. **Changed 2026-12-03 14:45 MST** (#122): mended in
   `hypoloc`, whose limit is now held to the last node of the fields
-  (sect. 4 item 3, D16); `ddreloc` is changed with #112.
+  (sect. 4 item 3, D16); `ddreloc` is changed with #112. **Changed
+  2026-12-03 15:07 MST** (#112): and in `ddreloc`, which reads the
+  same limit and cuts a step at a face (sect. 5 item 4, D17): the five
+  events are written on the last node, 2900 m deep, relocated.
 
   **Unchanged on valid input, to the bit** (2026-11-30 23:42 MST).
   After each of the three changes, with the build of the branch before
@@ -1311,6 +1408,134 @@ Kilauea reports. Each can follow as an option of these tools.
   **Flagged**: whether a `below=` deeper than the fields under every
   column should be refused after all. Such a run locates nothing, and
   says so only by its count of converged events.
+- **D17, `ddreloc` and the grid of the fields** (#112, 2026-12-03
+  15:07 MST). What carried an event off the grid was the tie of the
+  mean. From `h=` past a face an event has no derivative along that
+  axis: the interpolant reads the face (sect. 3 item 2), so both
+  points of a difference read one value. Its change there costs the
+  rows nothing, and the four rows of sect. 5 item 3 give it whatever
+  makes the sum of the changes zero. An event that `hypo=` gave off
+  the grid, or that one step took past a face, was carried on from
+  there: 851 m below the last node in the issue's flow, and to 6928 m
+  deep, with `below=2800`, on a cube that ends 2900 m deep. Errors
+  here are of positions about the cluster's centroid unless said
+  otherwise, the measure of the example's check: the double difference
+  keeps the centroid of its starts.
+
+  **The step.** The rule of `hypoloc` is taken as it is (sect. 4 item
+  3): a step shortened along itself to the face, an event on a face
+  keeping the part of its step along it, the origin shift scaled with
+  the position, as `ddreloc` did at the ground limit already. The
+  other form at hand, to cut only the part of a step that crosses the
+  face, was measured 2026-12-03 and is no better. On a cube of 31
+  nodes of 100 m with sixteen stations, twenty events within 150 m of
+  the x face from starts about 40 m off on each axis: with exact picks
+  the rule taken leaves the events 1.02 m off in the median and 2.13 m
+  at most, the other form 1.29 and 2.54 m; with noise of 5 ms on P and
+  10 ms on S, 14.8 and 32.4 m against 14.8 and 32.2 m, where the same
+  picks in a cube six nodes larger give 14.8 and 32.3 m. The build of
+  main wrote one of the twenty 145 m past the face with exact picks,
+  and 106 m past it with the noise. On five events with one on the x
+  face itself the other form does better, (c) below.
+
+  **The differences stay central** (sect. 5 item 3). On a face the
+  outer point of a central difference reads the face, so the
+  derivative across the face is half of what it is inside, and short
+  of whole within `h=` of it. The one-sided difference that `hypoloc`
+  takes there (#84) was tried in `ddreloc` on the same trials and
+  gains nothing: 0.38 and 0.70 m against 0.38 and 0.69 m for twenty
+  events within 150 m of the bottom, 1.04 and 3.69 m against 1.02 and
+  2.13 m by the x face, and within 0.2 m of the central difference
+  with the noise. An event held to the grid has a derivative of the
+  right sign on every axis, and that is what the fault lacked.
+
+  **An event that `hypo=` gives off the grid.** Three ways were at
+  hand: to refuse it, as `hypoloc` refuses a start there (sect. 4 item
+  8); to put it on the nearest face and relocate it from there; or to
+  leave it out and say so. The third is taken, by the maintainer's
+  steer for these fixes ("a flag is fine, don't narrow or
+  over-reject"). A catalogue is not stopped for one event, and the
+  flag is in the output already: column 5 at 0 and the position as
+  given, which is what an event with too few rows gets. Its rows have
+  no weight from the first iteration, so it is not counted among the
+  rows of another event, takes no part in the median and the deviation
+  of the reweighting, and reads no time that the others depend on. The
+  second way is not taken for what a held event does to its neighbours,
+  (b) below. Measured: with one event of `hypo=` 90 m below the last
+  node, 90 m past the x face or 60 m before the first y node, the five
+  events of L5 were all written relocated, the other four 489 to 576 m
+  from where they are in space; now they are found to 0.00 m (L24). On
+  the cube of 31 nodes, twenty events within 150 m of the bottom with
+  the noise, three of them given 10, 35 and 60 m below the last node:
+  the build of main relocates all twenty, writes twelve of them off
+  the grid, as deep as 3128 m, and leaves the median error at 84.3 m;
+  with the change the three are left out and the seventeen are 16.3 m
+  off in the median and 29.9 m at most, where all twenty from starts
+  on the grid are 16.6 and 42.3 m off. By the x face, with three given
+  10, 35 and 60 m past it: fourteen written off the grid and 61.8 m
+  before the change, 14.2 and 25.0 m after it. In the issue's flow,
+  events 9 and 11 of `hypo=` are 50 and 61 m below the cube. They were
+  relocated, to 1032 and 1028 m deep, and are now written as given;
+  event 26 is held on the last node; the median error of the relocated
+  events goes from 56.1 m to 60.0 m and the largest from 841 m to
+  96.6 m, and their centroid moves 11.6 m from that of the absolute
+  locations where it moved 34.4 m. The summary line counts the events
+  relocated, "28 of 30 events relocated", and no more. The routine
+  returns which events were off the grid, for the tool to count.
+
+  **Flagged**, what the change leaves. (a) An event held on a face is
+  written there as relocated, and nothing in the output says it was
+  held; `hypoloc` says so by not marking the event converged. (b) Its
+  neighbours are placed by it. The differences fix the shape of a
+  cluster, so when one event cannot go where its picks put it, the
+  others are written about as far back. Five events by the x face of
+  L3's cube, one of them 100 m past the face by its picks (L24): it is
+  written on the face, and the other four 88 to 94 m from where they
+  are in space, 2 to 16 m about the centroid; at the bottom, 100 to
+  102 m, and 1 to 3 m about the centroid. The build of main wrote the
+  four as far off in space, 88 to 95 m and 101 to 103 m, and 71 to
+  77 m about the centroid, with the fifth 378 m past the x face and
+  369 m below the bottom; in a cube four nodes larger the five are
+  0.3 to 5.3 m off about the centroid. (c) A step that is cut is no
+  longer the step that the tie balanced, so the centroid of a cluster
+  moves by its share of what was cut, and the double difference does
+  not bring it back. With exact picks and one event of five on the x
+  face itself, started 12 m inside it, the five end 3.2 to 3.7 m from
+  where they are in space, and are there still with `niter=60`; the
+  form that cuts only the crossing part leaves them 1.0 to 1.1 m off,
+  and the build of main found them to 0.05 m, with that event written
+  0.05 m past the face. (d) Columns with no ground are as they were in
+  `ddreloc`: it does not keep an event off one, an event of `hypo=`
+  over one ends in the refusal of #113 after a warning of numpy, and
+  times are interpolated across them (D12). The notes of #113 and #116
+  left a check of `hypo=` there and that mending with #112; neither is
+  part of this change.
+
+  **Unchanged on valid input, to the byte** (2026-12-03). Compared as
+  in D16, with the tree of main at 2c2a6cf2 and with the two changes:
+  every file written by the 63 runs of the two tools in the location
+  group of the reference suite as it was, by the examples of the two
+  manuals, by the six command lines of the functions test and by
+  `examples/earthquake_location` run by its flow. No file differs. On
+  the cube of 31 nodes of 100 m, `hypoloc`'s runs of D16 again, and
+  eleven runs of `ddreloc` in which the build of main moved no event
+  off the grid: sixty events in three clusters more than 500 m from
+  every face (exact picks, the noise, and twenty iterations with
+  `mindt=4`); twenty within 150 m of the bottom (exact picks and the
+  noise); twenty on the bottom and within 20 m of it (ten iterations
+  and thirty); three runs in the larger cube; and the sixty with three
+  of `hypo=` given 30 to 60 m off the grid and more than `maxsep=`
+  from every other event, which no pair held, before the change or
+  after it. Every one writes the same bytes. The nine runs that differ
+  are those in which the build of main wrote an event off the grid as
+  relocated or as converged: the two by the x face, the three with a
+  `below=` near or past the last node, the events past the bottom by
+  their picks, those with events of `hypo=` just off the grid, and the
+  one with every event of `hypo=` there. So what moves is
+  a run in which a step would have crossed a face, the ground limit
+  was under the last node, or `hypo=` held an event off the grid, and
+  no other. No test holds it: a tool's output is not promised to the
+  bit across compilers and platforms (`docs/versioning.md` sect. 4).
 
 ## 9. Provenance
 

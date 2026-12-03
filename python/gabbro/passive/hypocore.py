@@ -369,7 +369,7 @@ def edge_cut(lo, hi, pos, dm):
     Args:
         lo, hi (array): (3,) the box [m]
         pos    (array): (n_ev, 3) positions [m], inside the box
-        dm     (array): (n_ev, 4) steps, the first three [m]; changed in place
+        dm     (array): (n_ev, 3 or 4) steps, the first three [m]; changed in place
 
     Returns:
         array: (n_ev,) the share of each step to take, 0 to 1
@@ -684,10 +684,15 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
     the mean change of the active events at zero, the reweighting
-    schedule, and the step cap and ground rule of the absolute locations.
+    schedule, and the step cap, the rule of the faces and the ground
+    rule of the absolute locations: a step is cut at a face of the
+    grid of the fields, and no event in the system leaves the grid.
+    An event given off the grid is out of the system from the start,
+    its rows without weight: it is not active and is not moved.
 
     Returns:
-        dict: pos, tau, active, n_dt, rms_dt, history, resid, w
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
+              (n_ev,) whether each event was given off the grid
     '''
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     n_ev = len(pos0)
@@ -698,8 +703,21 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-    hi0 = pos[:, 2] > zt0
+    ## an event given off the grid of the fields, its x or y past a face or its depth below the last node by more than
+    ## the rounding of a float table, is out of the system: its rows carry no weight and it is left where it was given
+    blo, bhi = model.fp.box()
+    eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
+    off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
+                | (pos[:, 2] < blo[2] - eps[2]))
+    ong      = ~off
+    w0[off[ei] | off[ej]] = 0.0
+    if off.any() and not (w0 > 0).any():
+        fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
+             'nothing to relocate')
+    ## the others are held to the grid, and a start above the ground limit is put on it
+    pos[ong] = np.clip(pos[ong], blo, bhi)
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+    hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
     hist = []
     rw   = np.ones(len(ka))
@@ -754,8 +772,12 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        ## the step is shortened along its direction where it would leave the grid of the fields
+        fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
+        dx   *= fe[:, None]
+        dtau *= fe
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1]) - par_loc['below_m']
+        zl = ground_limit(model, pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1], par_loc['below_m'])
         hi = (pos[:, 2] + dx[:, 2] > zl) & (dx[:, 2] > 0)
         fr = np.where(hi, np.clip((zl - pos[:, 2]) / np.where(dx[:, 2] > 0, dx[:, 2], 1.0), 0.0, 1.0), 1.0)
         on = hi & (fr < 1e-6)
@@ -765,8 +787,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         dtau *= fr
         pos += dx
         tau += dtau
-        zt  = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-        hi2 = pos[:, 2] > zt
+        pos[ong] = np.clip(pos[ong], blo, bhi)
+        zt  = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+        hi2 = ong & (pos[:, 2] > zt)
         pos[hi2, 2] = zt[hi2]
         hi |= hi2
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
@@ -779,4 +802,4 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w)
+                history=hist, resid=r, w=w, off=off)
