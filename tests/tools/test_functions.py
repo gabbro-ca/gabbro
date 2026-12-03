@@ -804,6 +804,8 @@ def location(build, work):
                                            zstarts=[300], catalog=False),
          bargv + ['vpvs=1.75', 'maxiter=12', 'steptol=2', 'rwfrom=2', 'biweight=5', 'madfloor=0.05',
                   'below=30', 'maxstep=300', 'h=40', 'tol=0.01', 'zstarts=300', 'catalog=n'], False),
+        ('a bootstrap replicate', dict(base, zstarts=[200, 700], boot=7),
+         bargv + ['zstarts=200,700', 'boot=7'], False),
     ]
     for i, (what, kw, argv, side) in enumerate(calls):
         out = f'hl{i}.rsf'
@@ -835,7 +837,8 @@ def location(build, work):
     same_as_file('hypoloc from opened files', res['out'], 'hl0.rsf', rsf, np)
     for what, kw, argv in [
             ('no start positions', dict(ttp=ttp, ground=vel), [f'ttp={ttp}', f'ground={vel}']),
-            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600'])]:
+            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600']),
+            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1'])]:
         got = refused(hypoloc.run, picks, **kw)
         p   = shell(build, 'hypoloc', *argv, picks, 'hlbad.rsf')
         check(f'hypoloc refuses {what} as ToolError in the command line\'s words, printing nothing',
@@ -854,6 +857,8 @@ def location(build, work):
          bargv + ['maxsep=1500', 'maxngh=3', 'niter=6', 'cut=0.4', 'iterc6=2', 'iterc4=4', 'c6=5', 'c4=3',
                   'wcon=50', 'damp=0.02', 'densemax=4', 'madfloor=0.05', 'below=30', 'maxstep=300', 'h=40',
                   'vpvs=1.7']),
+        ('a bootstrap replicate on the pairs of the full data', dict(base, boot=7, pairhypo=absl),
+         bargv + ['boot=7', f'pairhypo={absl}']),
     ]
     for i, (what, kw, argv) in enumerate(calls):
         out = f'dd{i}.rsf'
@@ -864,6 +869,7 @@ def location(build, work):
         rewritten(f'ddreloc {what}', res, out, work, store)
         check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
               list(res.header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+              + (['ddreloc_boot'] if 'boot' in kw else [])
               and res.header == {k: v for k, v in rsf.open(out).header.items() if k in res.header},
               str(res.header))
         check(f'ddreloc {what}: run() prints nothing and reports the command line\'s stderr line',
@@ -882,9 +888,14 @@ def location(build, work):
           len(res.history) == 1 and res.history[0].startswith('# ddreloc ')
           and 'hypo:(memory)' in res.history[0] and 'minlnk:5' in res.history[0]
           and res.history[0].endswith('< (memory)'), str(res.history))
+    res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, boot=7, pairhypo=held_copy(absl, rsf, store, np)))
+    same_as_file('ddreloc with pairhypo= held in memory', res, 'dd2.rsf', rsf, np)
+    check('ddreloc: the result names a pairhypo= held in memory and the seed',
+          'pairhypo:(memory)' in res.history[0] and 'boot:7' in res.history[0], str(res.history))
     for what, kw, argv in [
             ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
-            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1'])]:
+            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1']),
+            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1'])]:
         got = refused(ddreloc.run, picks, **kw)
         p   = shell(build, 'ddreloc', *argv, picks, 'ddbad.rsf')
         check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
