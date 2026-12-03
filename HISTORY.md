@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `920d46ab` (2026-12-03) datapath: a passwd home of / holds only / itself, as in the C writer, so the two writers mirror every directory alike
 - `c257f392` (2026-12-03) fft1: inv=y refuses a half spectrum of more than 2^30 bins in a sentence, where its lengths overflowed an int
 - `a99e442e` (2026-12-03) cli: a SLURM memory limit of 2^63 bytes or more is no limit, as a mem= of that size is
 - `5d972255` (2026-12-02) libgb: the comment above plan_mirror keeps its paragraph as it was and states the amendment in one of its own
