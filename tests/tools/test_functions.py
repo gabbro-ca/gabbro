@@ -565,6 +565,71 @@ def main():
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
+    ## ---- pickdisp: a correlation volume in, curves and four side outputs out
+    from gabbro.passive import pickdisp
+    lag  = -4.0 + 0.01 * np.arange(801)
+    sta  = np.array([[0.0, 0.0], [1000.0, 0.0], [1300.0, 1500.0]])
+    vol  = np.zeros((3, 3, 801))
+    for m in range(3):
+        for k in range(3):
+            tt = np.hypot(*(sta[k] - sta[m])) / 1000.0
+            for t0 in ((tt, -tt) if tt > 0 else ()):
+                vol[m, k] += np.exp(-((lag - t0) / 0.15) ** 2) * np.cos(8 * np.pi * (lag - t0))
+    pax = [rsf.Axis(801, 0.01, -4.0, 'Lag', 's'), rsf.Axis(3), rsf.Axis(3)]
+    with rsf.create('pdc.rsf', pax, dtype='float32', pack=True) as w:
+        w.array[:] = vol
+    pdc   = 'pdc.rsf'
+    precs = make(build, 'pdrecs.rsf', 'spike', 'n1=2', 'n2=3', 'nsp=3', 'k1=1,1,2', 'k2=2,3,3',
+                 'mag=1000,1300,1500')
+    pref  = make(build, 'pdref.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
+                 'mag=1,1000,8,1000')
+    band  = dict(recs=precs, ref=pref, fmin=1, fmax=6, vmin=500, vmax=2000, df=0.5)
+    bargs = [f'recs={precs}', f'ref={pref}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=0.5']
+    names = ['out'] + list(pickdisp.OUTPUTS)
+    calls = [
+        ('by the page\'s defaults', band, bargs),
+        ('the fallback forced, re-picked', dict(band, tier='2', repick=True, xstep=0.1, nstep=4,
+                                                 maxiter=2),
+         bargs + ['tier=2', 'repick=y', 'xstep=0.1', 'nstep=4', 'maxiter=2']),
+        ('a horizontal kernel on a block by index', dict(band, kernel='dj1', block=0, nv=101,
+                                                         vfmin=600, vfmax=1800, pad=1024),
+         bargs + ['kernel=dj1', 'block=0', 'nv=101', 'vfmin=600', 'vfmax=1800', 'pad=1024']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = {n: f'pd{i}_{n}.rsf' for n in names}
+        p    = shell(build, 'pickdisp', *argv, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                     pdc, outs['out'])
+        check(f'pickdisp {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('pickdisp', pickdisp.run, pdc, **kw)
+        check(f'pickdisp {what}: run() returns every output by name, out first',
+              isinstance(res, dict) and list(res) == names, str(list(res)))
+        for n in names:
+            same_as_file(f'pickdisp {what}, {n}', res[n], outs[n], rsf, np)
+            rewritten(f'pickdisp {what}, {n}', res[n], outs[n], work, store)
+        check(f'pickdisp {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'pickdisp: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('pickdisp', pickdisp.run, held_copy(pdc, rsf, store, np),
+                     **dict(band, recs=held_copy(precs, rsf, store, np)))
+    for n in names:
+        same_as_file(f'pickdisp from stores held in memory, {n}', res[n], f'pd0_{n}.rsf', rsf, np)
+    check('pickdisp: the curves carry the kernel, and every output says where it came from',
+          res['out'].header == {'pickdisp_kernel': 'j0'}
+          and all(len(res[n].history) == 1 and res[n].history[0].startswith('# pickdisp ')
+                  and 'recs:(memory)' in res[n].history[0]
+                  and res[n].history[0].endswith('< (memory)') for n in names),
+          f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('no reference curve', dict(band, ref=None), bargs[:1] + bargs[2:]),
+            ('a transform shorter than the lag axis', dict(band, pad=100), bargs + ['pad=100']),
+            ('a quality floor outside [-1, 1]', dict(band, qfloor=2), bargs + ['qfloor=2'])]:
+        got = refused(pickdisp.run, pdc, **kw)
+        p   = shell(build, 'pickdisp', *argv, pdc, 'pdbad.rsf')
+        check(f'pickdisp refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'pickdisp' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'pickdisp: {got[1]}\n' and not Path('pdbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
 
