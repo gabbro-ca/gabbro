@@ -66,9 +66,7 @@ impl Plan {
 /// places whole, and an axis past the last is a unit one.
 pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     let mut out = m.clone();
-    while out.axes.len() < a.max(b) {
-        out.axes.push(Axis::default());
-    }
+    out.axes.resize(out.axes.len().max(a.max(b)), Axis::default());
     out.axes.swap(a - 1, b - 1);
     out
 }
@@ -251,13 +249,17 @@ fn tile_n<const N: usize>(src: &[[u8; N]], p: &Plan, s: Span, dst: &mut [[u8; N]
             let im = s.im + jm;
             for b0 in (0..s.nib).step_by(TILE) {
                 let b1 = (b0 + TILE).min(s.nib);
-                for ja in a0..a1 {
-                    let ia = s.ia + ja;
-                    let row = &mut dst[(ja * s.nim + jm) * s.nib..][b0..b1];
-                    let mut at = base + ia + na * im + sb * (s.ib + b0);
-                    for d in row.iter_mut() {
-                        *d = src[at];
-                        at += sb;
+                // one slice of the input per tile, from its first unit; row
+                // ja of the tile starts ja - a0 units on and runs down a
+                // column, one unit every sb. rows and columns are reached
+                // with skip and step_by, which cannot panic, so the copy
+                // checks no index per row or per unit
+                let tile = &src[base + s.ia + a0 + na * im + sb * (s.ib + b0)..];
+                let rows = dst.chunks_exact_mut(s.nib).skip(a0 * s.nim + jm).step_by(s.nim).take(a1 - a0);
+                for (k, row) in rows.enumerate() {
+                    let col = tile.iter().skip(k).step_by(sb);
+                    for (d, x) in row.iter_mut().skip(b0).take(b1 - b0).zip(col) {
+                        *d = *x;
                     }
                 }
             }
@@ -271,13 +273,14 @@ fn tile_n<const N: usize>(src: &[[u8; N]], p: &Plan, s: Span, dst: &mut [[u8; N]
 fn fill_bytes(src: &[u8], u: usize, p: &Plan, s: Span, dst: &mut [u8]) {
     let body = |s: Span, d: &mut [u8]| {
         let (na, mid, nb) = (p.na, p.mid, p.nb);
-        for ja in 0..s.nia {
-            for jm in 0..s.nim {
-                for jb in 0..s.nib {
-                    let i = s.ia + ja + na * (s.im + jm + mid * (s.ib + jb + nb * s.io));
-                    let o = ((ja * s.nim + jm) * s.nib + jb) * u;
-                    d[o..o + u].copy_from_slice(&src[i * u..(i + 1) * u]);
-                }
+        // each output line (all ib of one ia, im) is a column of the input,
+        // one unit every na*mid: both walked as chunk iterators
+        for (l, line) in d.chunks_exact_mut(s.nib * u).enumerate() {
+            let (ja, jm) = (l / s.nim, l % s.nim);
+            let start = (s.ia + ja + na * (s.im + jm + mid * (s.ib + nb * s.io))) * u;
+            let col = src[start..].chunks_exact(u).step_by(na * mid);
+            for (o, i) in line.chunks_exact_mut(u).zip(col) {
+                o.copy_from_slice(i);
             }
         }
     };
@@ -297,18 +300,15 @@ mod tests {
         let mut on = n.clone();
         on.swap(a - 1, b - 1);
         let mut idx = vec![0usize; nd];
-        for i in 0..total {
+        for (i, unit) in src.chunks_exact(esize).enumerate() {
             let mut r = i;
-            for (k, &nk) in n.iter().enumerate() {
-                idx[k] = r % nk;
+            for (k, &nk) in idx.iter_mut().zip(&n) {
+                *k = r % nk;
                 r /= nk;
             }
             idx.swap(a - 1, b - 1);
-            let mut o = 0;
-            for k in (0..nd).rev() {
-                o = o * on[k] + idx[k];
-            }
-            out[o * esize..(o + 1) * esize].copy_from_slice(&src[i * esize..(i + 1) * esize]);
+            let o = on.iter().zip(&idx).rev().fold(0, |o, (&nk, &k)| o * nk + k);
+            out[o * esize..][..esize].copy_from_slice(unit);
         }
         out
     }

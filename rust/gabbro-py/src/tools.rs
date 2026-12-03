@@ -351,9 +351,7 @@ pub(crate) fn transp<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, plane: usize) 
     let src = cube.as_ref().map(|(d, _)| d.clone()).unwrap_or_else(|| a.clone());
     let (bytes, dtype, shape) = raw_bytes(py, &src)?;
     let mut rshape = rsf_shape(&shape);
-    while rshape.len() < pb {
-        rshape.push(1);
-    }
+    rshape.resize(rshape.len().max(pb), 1);
     let esize = dtype.itemsize();
     let src = bytes.as_slice()?;
     let out = py.detach(|| tr::transp(src, esize, &rshape, pa, pb));

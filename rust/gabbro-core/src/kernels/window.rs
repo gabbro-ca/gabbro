@@ -130,6 +130,27 @@ pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_o
     Ok((wins, Meta { axes, ..m.clone() }))
 }
 
+/// The samples a window keeps from one trace of `unit`-wide elements,
+/// appended to `out`: a contiguous run when the stride is 1, else every
+/// j-th element walked as a chunk iterator, so a regular window checks
+/// no index per sample. `rows` (named rows, any order) is a gather and
+/// checks each one.
+pub fn pick<T: Copy>(trace: &[T], unit: usize, w: &Win, rows: Option<&[usize]>, out: &mut Vec<T>) {
+    match rows {
+        Some(r) => {
+            for &p in r {
+                out.extend_from_slice(&trace[p * unit..(p + 1) * unit]);
+            }
+        }
+        None if w.j == 1 => out.extend_from_slice(&trace[w.f * unit..(w.f + w.n) * unit]),
+        None => {
+            for c in trace[w.f * unit..].chunks_exact(unit).step_by(w.j).take(w.n) {
+                out.extend_from_slice(c);
+            }
+        }
+    }
+}
+
 /// The output axes of a window, before any squeeze.
 pub fn window_axes(axes: &[Axis], wins: &[Win]) -> Vec<Axis> {
     axes.iter()
@@ -157,10 +178,6 @@ pub fn squeeze(axes: Vec<Axis>) -> Vec<Axis> {
 pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows: Option<&[usize]>) -> Vec<u8> {
     let n1 = nin[0];
     let out_n1 = rows.map(|r| r.len()).unwrap_or(wins[0].n);
-    let picks: Vec<usize> = match rows {
-        Some(r) => r.to_vec(),
-        None => (0..wins[0].n).map(|i| wins[0].f + i * wins[0].j).collect(),
-    };
     let nout: usize = out_n1 * wins[1..].iter().map(|w| w.n).product::<usize>();
     let mut out = Vec::with_capacity(nout * esize);
     // every kept row of axes 2.., in output order
@@ -171,20 +188,12 @@ pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows:
     loop {
         let mut row = 0usize;
         let mut stride = 1usize;
-        for ax in 1..nin.len() {
-            row += (wins[ax].f + idx[ax] * wins[ax].j) * stride;
-            stride *= nin[ax];
+        for ((w, &i), &n) in wins.iter().zip(&idx).zip(nin).skip(1) {
+            row += (w.f + i * w.j) * stride;
+            stride *= n;
         }
-        let base = row * n1 * esize;
-        if esize == 4 && rows.is_none() && wins[0].j == 1 {
-            let s = base + wins[0].f * 4;
-            out.extend_from_slice(&src[s..s + out_n1 * 4]);
-        } else {
-            for &p in &picks {
-                let s = base + p * esize;
-                out.extend_from_slice(&src[s..s + esize]);
-            }
-        }
+        let trace = &src[row * n1 * esize..(row + 1) * n1 * esize];
+        pick(trace, esize, &wins[0], rows, &mut out);
         // odometer over axes 2..
         let mut ax = 1;
         loop {

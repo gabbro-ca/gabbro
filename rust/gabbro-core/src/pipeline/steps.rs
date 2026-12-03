@@ -14,7 +14,7 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp, transp_meta};
-use crate::kernels::window::{window_meta, AxisSel, Win};
+use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Result, MAX_DIM};
 
@@ -160,13 +160,13 @@ struct WindowStep {
     names: Option<Vec<String>>,
     nin: Vec<usize>,
     wins: Vec<Win>,
-    picks: Vec<usize>,
+    rows: Option<Vec<usize>>,
 }
 
 /// `gb window`: a regular subset of every axis (`sels`, axis 1 first),
 /// or with `names` the named rows of axis 1 (keyN= keys) in that order.
 pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> Step {
-    Step::Trace(Box::new(WindowStep { sels, squeeze, names, nin: Vec::new(), wins: Vec::new(), picks: Vec::new() }))
+    Step::Trace(Box::new(WindowStep { sels, squeeze, names, nin: Vec::new(), wins: Vec::new(), rows: None }))
 }
 
 impl TraceStep for WindowStep {
@@ -195,10 +195,7 @@ impl TraceStep for WindowStep {
                 out.set_str(&format!("key{}", i + 1), name)?;
             }
         }
-        self.picks = match rows {
-            Some(r) => r,
-            None => (0..wins[0].n).map(|i| wins[0].f + i * wins[0].j).collect(),
-        };
+        self.rows = rows;
         self.nin = m.counts();
         self.wins = wins;
         Ok((out, fmt))
@@ -215,27 +212,35 @@ impl TraceStep for WindowStep {
                 i >= w.f && (i - w.f).is_multiple_of(w.j) && (i - w.f) / w.j < w.n
             })
         };
-        fn gather<T: Copy>(src: &[T], unit: usize, n1: usize, first: usize, picks: &[usize], keep: impl Fn(usize) -> bool) -> Vec<T> {
-            let row = n1 * unit;
-            let mut out = Vec::new();
-            for (t, trace) in src.chunks_exact(row.max(1)).enumerate() {
-                if keep(first + t) {
-                    for &p in picks {
-                        out.extend_from_slice(&trace[p * unit..(p + 1) * unit]);
-                    }
-                }
-            }
-            out
-        }
+        let (w1, rows) = (&self.wins[0], self.rows.as_deref());
         let n1 = self.nin.first().copied().unwrap_or(1);
-        let p = &self.picks;
         Ok(match b {
-            Block::F32(v) => Block::F32(gather(&v, 1, n1, first, p, keep)),
-            Block::F64(v) => Block::F64(gather(&v, 1, n1, first, p, keep)),
-            Block::C32(v) => Block::C32(gather(&v, 1, n1, first, p, keep)),
-            Block::Raw { esize, bytes } => Block::Raw { esize, bytes: gather(&bytes, esize, n1, first, p, keep) },
+            Block::F32(v) => Block::F32(gather_as(&v, 1, n1, first, w1, rows, &keep)),
+            Block::F64(v) => Block::F64(gather_as(&v, 1, n1, first, w1, rows, &keep)),
+            Block::C32(v) => Block::C32(gather_as(&v, 1, n1, first, w1, rows, &keep)),
+            Block::Raw { esize, bytes } => Block::Raw { esize, bytes: gather_as(&bytes, esize, n1, first, w1, rows, &keep) },
         })
     }
+}
+
+/// The kept traces of a block (each `n1` elements of `unit`), each
+/// reduced to the samples the window keeps.
+fn gather_as<T: Copy>(
+    src: &[T],
+    unit: usize,
+    n1: usize,
+    first: usize,
+    w1: &Win,
+    rows: Option<&[usize]>,
+    keep: &impl Fn(usize) -> bool,
+) -> Vec<T> {
+    let mut out = Vec::new();
+    for (t, trace) in src.chunks_exact((n1 * unit).max(1)).enumerate() {
+        if keep(first + t) {
+            pick(trace, unit, w1, rows, &mut out);
+        }
+    }
+    out
 }
 
 // ---- smooth -------------------------------------------------------------------
@@ -329,9 +334,7 @@ pub fn transp_step(a: usize, b: usize) -> Result<Step> {
 impl WholeStep for TranspStep {
     fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
         let mut padded = m.clone();
-        while padded.axes.len() < self.b {
-            padded.axes.push(Default::default());
-        }
+        padded.axes.resize(padded.axes.len().max(self.b), Default::default());
         self.counts = padded.counts();
         if self.counts.iter().product::<usize>() == 0 || fmt.esize() == 0 {
             bail!("the input holds nothing to move");

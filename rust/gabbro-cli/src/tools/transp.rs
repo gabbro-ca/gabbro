@@ -72,9 +72,8 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     // an axis named past the input's last is read from the header as C
     // reads it (a stray d3= without n3= still counts), then swapped
     let mut meta = inp.header.meta();
-    while meta.axes.len() < pb {
-        meta.axes.push(inp.header.axis(meta.axes.len() + 1));
-    }
+    let have = meta.axes.len();
+    meta.axes.extend((have + 1..=pb).map(|i| inp.header.axis(i)));
     let shape = meta.counts();
     let esize = inp.header.esize();
     if inp.header.size().unwrap_or(0) <= 0 || esize == 0 {

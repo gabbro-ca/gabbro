@@ -38,24 +38,24 @@ fn reflect(i: i64, n: i64) -> usize {
 }
 
 /// One pass along axis 1 (stride 1): every line of `n` is independent.
-fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, w: &[f64]) {
-    let r = w.len() as i64;
+/// `wk` is the whole kernel, `w[|l|]` for l = -(r-1)..=r-1. The interior
+/// of a line, where every lag is in range, walks `s.windows(2r-1)`
+/// against `wk`, so no index is checked per sample or per lag; only the
+/// r-1 mirrored samples at each end index the line.
+fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
+    let span = wk.len();
+    let half = span / 2; // r - 1
     let ni = n as i64;
     dst.par_chunks_mut(n).zip(src.par_chunks(n)).with_min_len((1 << 14) / n.max(1) + 1).for_each(|(d, s)| {
-        for (i, out) in d.iter_mut().enumerate() {
-            let i = i as i64;
-            let mut acc = 0.0f64;
-            if i - (r - 1) >= 0 && i + (r - 1) < ni {
-                // the interior: every lag is in range, no mirror needed
-                for l in -(r - 1)..=r - 1 {
-                    acc = fmac(acc, w[l.unsigned_abs() as usize], s[(i + l) as usize].as_());
-                }
-            } else {
-                for l in -(r - 1)..=r - 1 {
-                    acc = fmac(acc, w[l.unsigned_abs() as usize], s[reflect(i + l, ni)].as_());
-                }
-            }
-            *out = T::from_f64(acc).unwrap();
+        // the lags summed in ascending order, as the C tool sums them
+        let sum = |acc: f64, (&w, x): (&f64, f64)| fmac(acc, w, x);
+        let (a, b) = if n >= span { (half, n - half) } else { (n, n) };
+        for (out, win) in d[a..b].iter_mut().zip(s.windows(span)) {
+            *out = T::from_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum)).unwrap();
+        }
+        for i in (0..a).chain(b..n) {
+            let lags = (i as i64 - half as i64..).map(|j| s[reflect(j, ni)].as_());
+            d[i] = T::from_f64(wk.iter().zip(lags).fold(0.0, sum)).unwrap();
         }
     });
 }
@@ -64,26 +64,24 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, w: &[f64]) {
 /// apart (stride > 1). Output row t (`stride` contiguous samples) is
 /// sample t % n of block t / n; its samples are independent, so each
 /// keeps its own accumulator and sums the lags in the C tool's order.
-fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, w: &[f64]) {
-    let r = w.len() as i64;
+fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: &[f64]) {
+    let half = (wk.len() / 2) as i64; // r - 1
     let ni = n as i64;
-    let rows_per_task = (1 << 14) / (stride * (2 * w.len() - 1)).max(1) + 1;
+    let rows_per_task = (1 << 14) / (stride * wk.len()).max(1) + 1;
     dst.par_chunks_mut(stride).enumerate().with_min_len(rows_per_task).for_each(|(t, d)| {
         let block = (t / n) * stride * n;
         let i = (t % n) as i64;
         let mut acc = [0.0f64; TILE];
-        for j0 in (0..stride).step_by(TILE) {
-            let len = TILE.min(stride - j0);
-            let acc = &mut acc[..len];
+        for (j0, out) in (0..stride).step_by(TILE).zip(d.chunks_mut(TILE)) {
+            let acc = &mut acc[..out.len()];
             acc.fill(0.0);
-            for l in -(r - 1)..=r - 1 {
-                let wl = w[l.unsigned_abs() as usize];
+            for (l, &wl) in (-half..).zip(wk) {
                 let row = block + reflect(i + l, ni) * stride + j0;
-                for (a, &x) in acc.iter_mut().zip(&src[row..row + len]) {
+                for (a, &x) in acc.iter_mut().zip(&src[row..row + out.len()]) {
                     *a = fmac(*a, wl, x.as_());
                 }
             }
-            for (o, &a) in d[j0..j0 + len].iter_mut().zip(acc.iter()) {
+            for (o, &a) in out.iter_mut().zip(acc.iter()) {
                 *o = T::from_f64(a).unwrap();
             }
         }
@@ -138,9 +136,9 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
     }
 
     let maxrect = rect.iter().copied().max().unwrap_or(1);
-    let mut w: Vec<f64> = Vec::new();
+    let mut wk: Vec<f64> = Vec::new();
     let mut work: Vec<T> = Vec::new();
-    if w.try_reserve_exact(maxrect).is_err() || work.try_reserve_exact(data.len()).is_err() {
+    if wk.try_reserve_exact(2 * maxrect - 1).is_err() || work.try_reserve_exact(data.len()).is_err() {
         return Err(Error::new("out of memory".to_string()));
     }
     work.resize(data.len(), T::zero());
@@ -154,15 +152,17 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
             if r == 1 {
                 continue;
             }
-            w.clear();
-            w.extend((0..r).map(|l| (r - l) as f64 / (r as f64 * r as f64)));
+            // the whole kernel, w[|l|] for l = -(r-1)..=r-1, with w[l] = (r-l)/r^2
+            let w = |l: usize| (r - l) as f64 / (r as f64 * r as f64);
+            wk.clear();
+            wk.extend((1..r).rev().map(w).chain((0..r).map(w)));
             let n = shape[k];
             let stride: usize = shape[..k].iter().product();
             let (src, dst): (&[T], &mut [T]) = if in_data { (&*data, &mut work[..]) } else { (&work[..], &mut *data) };
             if stride == 1 {
-                pass_fast(src, dst, n, &w);
+                pass_fast(src, dst, n, &wk);
             } else {
-                pass_strided(src, dst, stride, n, &w);
+                pass_strided(src, dst, stride, n, &wk);
             }
             in_data = !in_data;
         }
@@ -213,8 +213,8 @@ mod tests {
         let mut b = a.clone();
         smooth(&mut b, &[n1, n2], &[1, 4], 3).unwrap();
         smooth(&mut t, &[n2, n1], &[4], 3).unwrap();
-        for k in 0..n1 * n2 {
-            assert_eq!(b[(k % n2) * n1 + k / n2].to_bits(), t[k].to_bits());
+        for (k, x) in t.iter().enumerate() {
+            assert_eq!(b[(k % n2) * n1 + k / n2].to_bits(), x.to_bits());
         }
     }
 

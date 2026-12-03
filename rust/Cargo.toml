@@ -21,7 +21,6 @@ gabbro-core = { path = "gabbro-core" }
 gabbro-cli  = { path = "gabbro-cli" }
 bytemuck    = "1.25"
 clap        = { version = "4.6", features = ["string"] }
-libc        = "0.2"
 memmap2     = "0.9"
 ndarray     = "0.17"
 num-complex = { version = "0.4", features = ["bytemuck"] }
@@ -33,6 +32,7 @@ num-traits  = "0.2"
 filepath    = "0.2"
 same-file   = "1"
 serde       = { version = "1", features = ["derive"] }
+sysinfo     = { version = "0.40", default-features = false, features = ["system"] }
 toml        = "1"
 winapi-util = "0.1"
 

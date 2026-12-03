@@ -19,14 +19,13 @@ fn positional(v: f64, prec: usize) -> String {
     }
     if ex < 0 {
         out.push_str("0.");
-        for _ in 1..-ex {
-            out.push('0');
-        }
+        out.extend(std::iter::repeat_n('0', (-ex - 1) as usize));
         out.extend(dig.iter().map(|&b| b as char));
     } else {
-        for i in 0..=ex {
-            out.push(if i < nd { dig[i as usize] as char } else { '0' });
-        }
+        // the integer digits, then zeros past the last significant one
+        let int = ex as usize + 1;
+        out.extend(dig.iter().take(int).map(|&b| b as char));
+        out.extend(std::iter::repeat_n('0', int.saturating_sub(dig.len())));
         if nd > ex + 1 {
             out.push('.');
             out.extend(dig[(ex + 1) as usize..].iter().map(|&b| b as char));

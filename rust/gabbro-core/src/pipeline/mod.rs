@@ -391,8 +391,7 @@ impl Pipeline {
                 let ntr = stages[i].traces();
                 let per = (BLOCK_BYTES / (n1 * stages[i].fmt.esize())).clamp(1, ntr.max(1));
                 let mut seen = vec![0usize; end - i];
-                let mut done = 0;
-                while done < ntr {
+                for done in (0..ntr).step_by(per) {
                     let k = per.min(ntr - done);
                     let mut b = feed.next(stages[i].fmt, k * n1)?;
                     for (j, s) in (i..end).enumerate() {
@@ -405,7 +404,6 @@ impl Pipeline {
                         Some(c) => c.append(b)?,
                         None => sink.write(&b.encode(out_fmt))?,
                     }
-                    done += k;
                 }
             }
             if end == self.steps.len() {
