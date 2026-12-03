@@ -387,13 +387,33 @@ def edge_cut(lo, hi, pos, dm):
     return fr
 
 
+def ground_limit(model, x, y, below):
+    '''
+    The ground limit of the columns at positions: the ground top less
+    below, or the last node of the fields where that would be under it.
+    The fields hold no time past their last node, so the limit never
+    moves an event off the grid.
+
+    Args:
+        model (Model): travel times, with the ground top
+        x, y  (array): positions [m]
+        below (float): the least depth below the ground top [m]
+
+    Returns:
+        array: elevations [m]; -inf over a column with no ground
+    '''
+    zl = model.z_top(x, y) - below
+    return np.where(np.isfinite(zl), np.maximum(zl, model.fp.box()[0][2]), zl)
+
+
 def locate_abs(model, picks, x0, par, n_ev):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
     from iteration rw_from, a step cap, step halving where the misfit
     grows, and the ground rule. No event leaves the grid of the fields
-    or the columns that hold ground.
+    or the columns that hold ground: the ground limit is never under
+    the last node of the fields, however deep below_m puts it.
 
     Args:
         model (Model): travel times
@@ -414,7 +434,7 @@ def locate_abs(model, picks, x0, par, n_ev):
     active  = np.ones(n_ev, bool)
     conv    = np.zeros(n_ev, bool)
     ## a start above the ground limit is put on it
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
     hi0 = pos[:, 2] > zt0
     pos[hi0, 2] = zt0[hi0]
     blo, bhi = model.fp.box()
@@ -464,7 +484,7 @@ def locate_abs(model, picks, x0, par, n_ev):
             off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
         dm[off] = 0.0
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
+        zl = ground_limit(model, pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1], par['below_m'])
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
         fr = np.where(up, np.clip((zl - pos[:, 2]) / np.where(dm[:, 2] > 0, dm[:, 2], 1.0), 0.0, 1.0), 1.0)
         ## an event already on the limit keeps its horizontal and time step, the vertical part removed
@@ -486,7 +506,7 @@ def locate_abs(model, picks, x0, par, n_ev):
         pos += dm[:, :3]
         tau += dm[:, 3]
         np.clip(pos, blo, bhi, out=pos)
-        zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+        zt = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
         hi = pos[:, 2] > zt
         pos[hi, 2] = zt[hi]
         n_it[active] = it
@@ -504,7 +524,7 @@ def locate_abs(model, picks, x0, par, n_ev):
     n_used = np.bincount(iev, (wf > 0).astype(float), n_ev).astype(int)
     rms = np.sqrt(num / np.maximum(den, 1e-30))
     ## held at the ground: the solution is on the ground limit of its column
-    clamped = pos[:, 2] >= model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    clamped = pos[:, 2] >= ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
     ## an event that starts or ends beside a column with no ground is not marked converged: nothing else of it changes
     void |= model.beside(pos[:, 0], pos[:, 1])
     conv &= ~void

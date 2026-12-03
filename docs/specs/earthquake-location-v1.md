@@ -1,6 +1,31 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 03:48 MST
+Updated 2026-12-03 14:45 MST
+
+**Changed 2026-12-03 14:45 MST, issue #122: the ground limit is never
+under the last node of the fields.** `below=` keeps an event that many
+metres under the ground surface (sect. 4 item 3). A finite `below=`
+larger than the depth of the fields put that limit under their last
+node, and `hypoloc` wrote every event on it: with `below=5000` on
+fields that end 2900 m deep, the five events of the issue's case, 740
+to 900 m deep, were written 5000 m deep, 2100 m under the last node,
+three of them marked converged. The rule of #84 held an event to the
+grid before the limit was applied, not after. Now the limit of a
+column is the ground surface less `below=`, or the last node of the
+fields where that would be deeper (sect. 4 items 3 and 7), so the
+limit moves no event off the grid. The same five events are written on
+the last node, 2900 m deep, none marked converged, each with column
+10 = 1, and the summary line says converged 0. The value is not
+refused. The maintainer's steer for these fixes was not to narrow what
+is taken ("a flag is fine, don't narrow or over-reject"), and the
+limit is a column's own: under ground with relief one `below=` can be
+too deep for the columns of a valley and right for the rest (D16,
+which flags the other choice). On valid input nothing changes: a limit
+on the grid is the number it was, and every file that the two tools
+write in the reference suite, in the examples of their manuals and in
+`examples/earthquake_location` is the same to the byte (D16).
+`ddreloc` reads the limit in a routine of its own, which is changed
+with #112. L23 (sect. 6) is the test.
 
 **Changed 2026-12-01 00:06 MST, issue #116: an event that starts or
 ends beside a column with no ground is not marked converged.** Every
@@ -373,7 +398,8 @@ deepest near-best depth), n2 = events.
 
 Column 10, held at the ground, is 1 when the solution written is on
 the ground limit of its column, the depth of the surface plus
-`below=`, and 0 otherwise: an event that the limit held on the way and
+`below=`, or the last depth node of `ttp=` where that would be deeper
+(#122), and 0 otherwise: an event that the limit held on the way and
 that left it carries 0 (#91).
 
 Column 9, converged, is 0 for an event that starts or ends beside a
@@ -530,7 +556,11 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    along itself, and an event already on that limit keeps its
    horizontal and time step; a step that raises the event's weighted
    misfit is halved, at most five times. After the step, an event
-   above the limit is put on it. `below=` is finite (#119).
+   above the limit is put on it. `below=` is finite (#119). The limit
+   is never under the last node of the fields: in a column where the
+   ground surface less `below=` would be deeper than that node, the
+   limit is the node itself, so that no rule of this item moves an
+   event off the grid (#122, D16).
 4. **The reweighting.** From iteration `rwfrom=`, the weights are
    $w_k\thinspace B(w_k r_k - m_e;\ c\thinspace\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
    biweight, $m_e$ and $\mathrm{MAD}_e$ the median and the normalised
@@ -565,7 +595,8 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 7. **Held at the ground.** Column 10 is set when the run ends, from
    the solution written: 1 where the event's depth is the ground limit
    of its column, the depth of the column's shallowest ground node
-   (the nearest column) plus `below=`, and 0 otherwise. An event that
+   (the nearest column) plus `below=`, or the last node of the fields
+   where that would be deeper (#122), and 0 otherwise. An event that
    the limit held on the way and that left it carries 0 (#91).
 8. **Where a start may lie.** A start is on the grid of the fields or
    above it. An x or y before the first or past the last node of
@@ -767,6 +798,15 @@ this spec, and `tests/tools/parity_location.py` for the source:
   after it, and counted. An event and a start clear of the band: found
   within 0.5 m, converged. The summary line says one converged and two
   beside a column with no ground.
+- **L23, a `below=` deeper than the fields** (#122, 2026-12-03): on
+  L3's inputs, whose ground is at depth 0 and whose last node is
+  1900 m deep. With `below=5000` and with `below=1901` every event is
+  written 1900 m deep, on the last node, held at the ground (column
+  10 = 1) and not marked converged, and numpy warns of nothing. Before
+  the change they were written 5000 m and 1901 m deep, and with
+  `below=5000` all three were marked converged, after a warning of
+  numpy. With `below=1500`, a limit on the grid, every event is
+  written 1500 m deep, before the change and after it.
 
 ## 7. Out of scope, on purpose
 
@@ -1195,7 +1235,9 @@ Kilauea reports. Each can follow as an option of these tools.
   grid, 4100 to 4260 m from where it is, `ddreloc` marking all five
   relocated and `hypoloc` three converged; in `hypoloc` the rule of
   #84 holds an event to the grid before the ground limit is applied,
-  not after.
+  not after. **Changed 2026-12-03 14:45 MST** (#122): mended in
+  `hypoloc`, whose limit is now held to the last node of the fields
+  (sect. 4 item 3, D16); `ddreloc` is changed with #112.
 
   **Unchanged on valid input, to the bit** (2026-11-30 23:42 MST).
   After each of the three changes, with the build of the branch before
@@ -1211,6 +1253,64 @@ Kilauea reports. Each can follow as an option of these tools.
   that leaves no ground, an event of `hypo=` over a column with no
   ground, `vpvs=inf`, and fields with a nan, which it used to pass
   over.
+- **D16, the ground limit and the last node of the fields** (#122,
+  2026-12-03 14:45 MST). The fault was the order of two rules and a
+  limit that took no account of the grid: an event was held to the
+  grid of the fields (#84) and then put on the ground limit, wherever
+  that was.
+  Two mendings were at hand: to refuse a `below=` deeper than the
+  fields in one line, as one that is not finite is refused (#119), or
+  to hold the limit to the grid. The second is taken. The limit of a
+  column is the ground surface less `below=`, or the last node of the
+  fields where that would be deeper, and every use of the limit reads
+  that one value: the start, the step shortened at the limit, the
+  event put on it after a step, and column 10. The order of the rules
+  then no longer matters, and a limit on the grid is the number it
+  was. The reasons: the maintainer's steer for these fixes ("a flag is
+  fine, don't narrow or over-reject"); such a `below=` ran before, and
+  nothing that ran is refused now; and the limit is a column's own, so
+  under ground with relief one value can be too deep for some columns
+  and right for the rest. What a reader sees with a `below=` deeper
+  than the fields under every column: every event on the last node,
+  column 10 = 1, none marked converged, since an event that the limit
+  holds keeps a full step that stays long, and a summary line that
+  says converged 0.
+
+  Measured 2026-12-03 on the issue's case, a cube of 31 nodes of 100 m
+  whose last node is 2900 m deep, twelve stations and five events 740
+  to 900 m deep with exact picks. With `below=5000` and with
+  `below=3000` the build of main at 2c2a6cf2 writes every event 5000 m
+  and 3000 m deep, three of the five marked converged; with the change
+  both write every event 2900 m deep, none marked converged. With
+  relief, on the cube of `examples/earthquake_location`, whose last
+  node is 1600 m deep and whose ground is 50 to 300 m above depth 0
+  over its thirty events, `below=1700` puts the limit under the last
+  node in three of the thirty columns. The build of main writes those
+  three events 1650 m deep, one of them marked converged, after a
+  warning of numpy; with the change they are 1600 m deep, none marked
+  converged, and the other 27 rows hold the same values.
+
+  **Unchanged on valid input, to the byte** (2026-12-03). Compared by
+  sha256, header and binary, with the tree of main at 2c2a6cf2 and
+  with the change: every file written by the 63 runs of the two tools
+  in the location group of the reference suite as it was (19 write an
+  output, 44 are refusals, in the same words), by the examples of the
+  two manuals, by the six command lines of the functions test and by
+  `examples/earthquake_location` run by its flow; and, on a cube of 31
+  nodes of 100 m with sixteen stations, by `hypoloc` on 200 events
+  500 m or more from every face (exact picks, noise of 10 ms on P and
+  20 ms on S, and 60 of them from four starts), on 300 events within
+  150 m of the x face or of the bottom (exact picks, the noise, and
+  the noise with `below=200`), and on twenty events with `below=2800`
+  and with `below=2900`, the last node itself. No file differs. The
+  one refusal that follows a warning of numpy (L16) prints the line
+  number of the warning in its file, which moved; its words are the
+  same. No test holds it: a tool's output is not promised to the bit
+  across compilers and platforms (`docs/versioning.md` sect. 4).
+
+  **Flagged**: whether a `below=` deeper than the fields under every
+  column should be refused after all. Such a run locates nothing, and
+  says so only by its count of converged events.
 
 ## 9. Provenance
 

@@ -7648,6 +7648,23 @@ def test_hypoloc(build, work):
             out=work / 'eq_x.rsf')
     check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
 
+    ## L23: a below= deeper than the fields (#122). the ground is at depth
+    ## 0 and the last node 1900 m deep: the ground limit of below=5000 was
+    ## 3100 m under that node, and every event was written there. the
+    ## limit is now the last node; one on the grid is the limit as before
+    for tag, arg, deep in (('', 'below=5000', 1900.0), ('', 'below=1901', 1900.0), ('[control] ', 'below=1500', 1500.0)):
+        out = work / 'eq_deep.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', arg, picks, out=out)
+        check(f'hypoloc L23 {tag}runs with {arg}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            check(f'hypoloc L23 {tag}with {arg} every event is written {deep:g} m deep, on the grid of the fields',
+                  bool((h[:, 2] == deep).all()), f'{h[:, 2]}')
+            check(f'hypoloc L23 {tag}with {arg} every event is held at the ground, none is marked converged, and numpy '
+                  f'warned of nothing',
+                  bool((h[:, 9] == 1).all() and (h[:, 8] == 0).all()) and '; converged 0,' in p.stderr
+                  and 'RuntimeWarning' not in p.stderr, f'{h[:, 8:10]} {p.stderr}')
+
     ## L19: picks at fewer than three stations (#117). P and S at two
     ## stations are four picks and leave a circle; the picks of event 0 of
     ## L3 again, then those of two of its stations, then of one, twice
