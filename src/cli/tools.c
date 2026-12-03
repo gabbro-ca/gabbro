@@ -108,15 +108,17 @@ static const char desc_agc[] =
     "wider than its axis is refused. The input streams. With rect1\n"
     "alone it is held a block of traces at a time; a window on a\n"
     "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
-    "with two running sums in double, twenty bytes a sample, so\n"
-    "memory grows with rectk and not with the length of axis k.\n"
-    "Float data only; run dd first for anything else.\n";
+    "held in double with two running sums in double, twenty-four\n"
+    "bytes a sample, so memory grows with rectk and not with the\n"
+    "length of axis k. Float or double data; run dd first for\n"
+    "anything else. The arithmetic is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
 };
 static const gb_input inputs_agc[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_agc[] = {
@@ -312,13 +314,15 @@ static const char desc_bandpass[] =
     "an edge transient from that truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else.\n"
+    "The transform is double either way, and the output keeps the\n"
+    "input's type: double in, double out.\n";
 static const char *const usage_bandpass[] = {
     "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_bandpass[] = {
@@ -453,15 +457,17 @@ static const char desc_clip[] =
     "asymmetric range or a one-sided one; either alone leaves the\n"
     "other side untouched. One grammar per call: clip= with lower= or\n"
     "upper= is refused, as is a lower above the upper, and a call with\n"
-    "neither says nothing and is refused. Float data only; run dd\n"
-    "first for anything else. The input streams through 65536\n"
-    "samples at a time, so it may be larger than memory.\n";
+    "neither says nothing and is refused. Float or double data; run\n"
+    "dd first for anything else. The output keeps the input's type,\n"
+    "and a double input is clipped at the bounds as given. The input\n"
+    "streams through 65536 samples at a time, so it may be larger\n"
+    "than memory.\n";
 static const char *const usage_clip[] = {
     "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
 };
 static const gb_input inputs_clip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_clip[] = {
@@ -778,7 +784,8 @@ static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
     "element is zeroed only where every axis selects it.\n"
-    "Float data only; run dd first for anything else. A bound that\n"
+    "Float or double data, and the output keeps the input's type;\n"
+    "run dd first for anything else. A bound that\n"
     "is not a number, or on an axis whose d is 0, is refused. The\n"
     "input streams one row of axis 1 at a time.\n";
 static const char *const usage_cut[] = {
@@ -786,7 +793,7 @@ static const char *const usage_cut[] = {
     "" GB_CLI_PREFIX "cut min1=0.2 max1=0.4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_cut[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_cut[] = {
@@ -1310,13 +1317,15 @@ static const char desc_detrend[] =
     "a relabel when they are contiguous. Traces stream through, so the\n"
     "input may be larger than memory, and are detrended in parallel, as\n"
     "many at once as mem= allows, the same bytes at any thread count.\n"
-    "Float data only; run dd first for anything else.\n";
+    "Float or double data; run dd first for anything else. The trend\n"
+    "is double either way, and the output and trendout= keep the\n"
+    "input's type: double in, double out.\n";
 static const char *const usage_detrend[] = {
     "" GB_CLI_PREFIX "detrend knot=120 [smooth=60] [type=spline] [npass=1] [conv=1e-4] [taper=0] [subtract=y] [trendout=trend.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "detrend type=gauss smooth=60 < in.rsf > out.rsf",
 };
 static const gb_input inputs_detrend[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_detrend[] = {
@@ -1869,13 +1878,15 @@ static const char desc_envelope[] =
     "in phase with no lag and no filter length to choose. The\n"
     "construction is the trace's own discrete transform, circular in\n"
     "time; taper first when edge wrap matters. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The transform is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_envelope[] = {
     "" GB_CLI_PREFIX "envelope in.rsf out.rsf",
     "" GB_CLI_PREFIX "envelope hilbert=y < in.rsf > quad.rsf",
 };
 static const gb_input inputs_envelope[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_envelope[] = {
@@ -2143,14 +2154,15 @@ static const char desc_filter[] =
     "of the output's rms. A trace that starts or ends away from zero still has an\n"
     "edge transient from its truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. The whole\n"
-    "input is held in memory. Float data only; run dd first for\n"
-    "anything else.\n";
+    "input is held in memory. Float or double data; run dd first for\n"
+    "anything else. The transform is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_filter[] = {
     "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
 };
 static const gb_input inputs_filter[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_filter[] = {
@@ -2373,14 +2385,15 @@ static const char desc_gain[] =
     "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
     "is an exponent that is nan or inf. The input streams through\n"
     "65536 samples at a time, beside one trace's factors, so it may\n"
-    "be larger than memory. Float data only; run dd first for\n"
-    "anything else.\n";
+    "be larger than memory. Float or double data; run dd first for\n"
+    "anything else. The arithmetic is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
 };
 static const gb_input inputs_gain[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_gain[] = {
@@ -3064,14 +3077,16 @@ static const gb_param params_mask[] = {
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
-    "given. Float data only; run dd first for anything else. The\n"
-    "input streams block by block; nothing is held whole.\n";
+    "given. Float or double data; run dd first for anything else.\n"
+    "Each value is compared in double with the bounds, so a double\n"
+    "input is masked at its own precision. The input streams block\n"
+    "by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
 };
 static const gb_input inputs_mask[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_mask[] = {
@@ -3179,18 +3194,23 @@ static const char desc_math[] =
     "\n"
     "Operators + - * / ^ and the functions sin cos tan asin\n"
     "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
-    "ceil. Arithmetic runs in double and writes float. Float\n"
-    "inputs only; run dd first. The input and every bound file\n"
-    "stream one row of axis 1 at a time; nothing is held whole.\n";
+    "ceil. Arithmetic runs in double. Float or double data; run\n"
+    "dd first for anything else. The output is float when every\n"
+    "operand is float and double (native_double) when the input\n"
+    "or any bound file is double, so a float64 chain stays float64\n"
+    "and a float one writes what it always wrote. With n1= and no\n"
+    "bound file the output is float. The input and every bound\n"
+    "file stream one row of axis 1 at a time; nothing is held\n"
+    "whole.\n";
 static const char *const usage_math[] = {
     "" GB_CLI_PREFIX "math result=\"input*2+1\" in.rsf out.rsf",
     "" GB_CLI_PREFIX "math n1=100 result=\"sin(2*pi*x1)\" > out.rsf",
     "" GB_CLI_PREFIX "math y=other.rsf result=\"input-y\" < in.rsf",
 };
 static const gb_input inputs_math[] = {
-    { "in.rsf", "one or none", "float",
+    { "in.rsf", "one or none", "float or double",
       "the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate" },
-    { "name=file.rsf", "any number", "float, the shape of the input",
+    { "name=file.rsf", "any number", "float or double, the shape of the input",
       "a file bound to a name the expression uses; any name that is not input, x1..x9, or pi" },
 };
 static const gb_example examples_math[] = {
@@ -3326,14 +3346,15 @@ static const char desc_mutter[] =
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
     "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
-    "is held in memory. Float data only; run dd first for anything\n"
-    "else.\n";
+    "is held in memory. Float or double data; run dd first for\n"
+    "anything else. The weights are double either way, and the output\n"
+    "keeps the input's type: double in, double out.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
 };
 static const gb_input inputs_mutter[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_mutter[] = {
@@ -3424,15 +3445,18 @@ static const char desc_noise[] =
     "(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit\n"
     "form of the splittable generator of Steele, Lea and Flood\n"
     "(2014), and the normal variates come from Marsaglia's polar\n"
-    "method (Marsaglia and Bray, 1964). Float data only; run dd\n"
-    "first for anything else. The input streams block by block;\n"
-    "nothing is held whole.\n";
+    "method (Marsaglia and Bray, 1964). Float or double data; run\n"
+    "dd first for anything else. The noise is drawn in double either\n"
+    "way, and the output keeps the input's type: a double input takes\n"
+    "the draws whole, a float one takes them narrowed to float, so one\n"
+    "seed gives the same noise to both. The input streams block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_noise[] = {
     "" GB_CLI_PREFIX "noise seed=1 var=0.01 in.rsf out.rsf",
     "" GB_CLI_PREFIX "noise type=uniform range=0.5 rep=y < in.rsf",
 };
 static const gb_input inputs_noise[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_noise[] = {
@@ -5025,14 +5049,15 @@ static const char desc_resamp[] =
     "input stderr says so and names the remedy: run bandpass fhi= at or\n"
     "below the new Nyquist, 1/(2 d1), before resampling. The whole\n"
     "input is held in memory, and the\n"
-    "output beside it. Float data only; run dd first for anything\n"
-    "else.\n";
+    "output beside it. Float or double data; run dd first for\n"
+    "anything else. The interpolation is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_resamp[] = {
     "" GB_CLI_PREFIX "resamp d1=... [o1=...] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "resamp d1=0.002 < in.rsf > out.rsf",
 };
 static const gb_input inputs_resamp[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_resamp[] = {
@@ -5299,14 +5324,15 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float data only; run dd first for anything else. The\n"
-    "whole input is held in memory.\n";
+    "wants. Float or double data, and the output keeps the input's\n"
+    "type; run dd first for anything else. The whole input is held\n"
+    "in memory.\n";
 static const char *const usage_sort[] = {
     "" GB_CLI_PREFIX "sort [order=desc] in.rsf out.rsf",
     "" GB_CLI_PREFIX "sort order=asc absolute=n < in.rsf > out.rsf",
 };
 static const gb_input inputs_sort[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_sort[] = {
@@ -5631,14 +5657,15 @@ static const char desc_stretch[] =
     "the forward did. An inverse whose parameters contradict the\n"
     "recorded ones is refused. Interpolation is linear both ways, so a\n"
     "round trip is close, not bit-exact. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The interpolation is double either way,\n"
+    "and the output keeps the input's type: double in, double out.\n";
 static const char *const usage_stretch[] = {
     "" GB_CLI_PREFIX "stretch [rule=pow] [power=2] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stretch inv=y < stretched.rsf > trace.rsf",
 };
 static const gb_input inputs_stretch[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_stretch[] = {
@@ -5736,13 +5763,15 @@ static const char desc_threshold[] =
     "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
     "refused, and so is a nan or inf value. The whole input is held\n"
-    "in memory. Float data only; run dd first for anything else.\n";
+    "in memory. Float or double data; run dd first for anything\n"
+    "else. The output keeps the input's type, and a double input is\n"
+    "held to the threshold as given.\n";
 static const char *const usage_threshold[] = {
     "" GB_CLI_PREFIX "threshold value=... [mode=hard] in.rsf out.rsf",
     "" GB_CLI_PREFIX "threshold value=0.1 mode=soft < in.rsf > out.rsf",
 };
 static const gb_input inputs_threshold[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_threshold[] = {

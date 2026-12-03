@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -19,6 +19,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -60,10 +61,13 @@ int gb_tool_resamp(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
+    double   *dres = NULL;      /* and its output */
+    size_t    es;
     gb_axis   ax1, oax;
     double    dnew, onew, tend, eps;
     int64_t   total, ntr, tr;
-    int       nin, nnew, i;
+    int       nin, nnew, i, dbl;
     ssize_t   got;
     int       rc = 0;
 
@@ -111,13 +115,13 @@ int gb_tool_resamp(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("resamp", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "resamp: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "resamp: " GB_REAL_REFUSE "\n");
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
+    es  = dbl ? sizeof(double) : sizeof(float);
 
     ax1 = gb_axis_get(in, 1);
     nin = ax1.n;
@@ -202,27 +206,33 @@ int gb_tool_resamp(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / es) {
         fprintf(stderr, "resamp: the input holds nothing to resample\n");
         rc = 1;
         goto done;
     }
     ntr  = total / nin;
-    if ((uint64_t)nnew > SIZE_MAX / sizeof(float) / (uint64_t)ntr) {
+    if ((uint64_t)nnew > SIZE_MAX / es / (uint64_t)ntr) {
         fprintf(stderr, "resamp: an output of n1=%d samples over %lld "
                 "traces is too large to allocate\n", nnew, (long long)ntr);
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
-    res  = malloc((size_t)ntr * (size_t)nnew * sizeof *res);
-    if (data == NULL || res == NULL) {
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)ntr * (size_t)nnew * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)ntr * (size_t)nnew * sizeof *res);
+    }
+    if (dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) {
         fprintf(stderr, "resamp: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("resamp", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "resamp: the input ended early\n");
@@ -231,8 +241,8 @@ int gb_tool_resamp(int argc, char **argv)
     }
 
     for (tr = 0; tr < ntr; tr++) {
-        const float *src = data + tr * nin;
-        float       *dst = res  + tr * nnew;
+        const int64_t at = tr * nin;
+        const int64_t to = tr * nnew;
 
         for (i = 0; i < nnew; i++) {
             double p = (onew + (double)i * dnew - ax1.o) / ax1.d;
@@ -244,8 +254,12 @@ int gb_tool_resamp(int argc, char **argv)
             k = (int)p;
             if (k > nin - 2) k = nin - 2;
             f = p - (double)k;
-            dst[i] = (float)((1.0 - f) * (double)src[k]
-                           + f         * (double)src[k + 1]);
+            if (dbl)
+                dres[to + i] = (1.0 - f) * ddat[at + k]
+                             + f         * ddat[at + k + 1];
+            else
+                res[to + i] = (float)((1.0 - f) * (double)data[at + k]
+                                    + f         * (double)data[at + k + 1]);
         }
     }
 
@@ -267,7 +281,8 @@ int gb_tool_resamp(int argc, char **argv)
         rc = gbcli_fail("resamp", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)ntr * (size_t)nnew, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)ntr * (size_t)nnew, &e)
+             : gb_write_floats(out, res, (size_t)ntr * (size_t)nnew, &e)) < 0) {
         rc = gbcli_fail("resamp", &e);
         goto done;
     }
@@ -275,6 +290,8 @@ int gb_tool_resamp(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("resamp", &e);

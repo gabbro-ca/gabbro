@@ -20,14 +20,15 @@ the time axis, from zero on the line to one tlen past it. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
 is an input without an axis 2 to carry offsets, and so is a t0=,
 x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
-is held in memory. Float data only; run dd first for anything
-else.
+is held in memory. Float or double data; run dd first for
+anything else. The weights are double either way, and the output
+keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 
 ## Parameters
 
