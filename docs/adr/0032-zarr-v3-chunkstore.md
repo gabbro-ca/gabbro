@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-03 03:45 MST
+Updated 2026-12-03 04:42 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -96,20 +96,35 @@ a time and their float output can be proved unchanged byte for byte.
 the read and the write.** The change is the read, the write and the
 buffers that carry samples between them. In C: `stack`, `histogram`,
 `quantile`, `correlate`, `psd`, `deco`, `dix`, `nmo`, `inmo`,
-`velan`, `slant`, `dip`, `pwd`, `pwsmooth`, `beamsteer`,
-`dispersion`, `winselect`, `ftan`, `eikonal`, `ttfield`. In python,
-whose numpy work is float64 and which narrow when they write:
-`backproject`, `pairasym`, `raytomo`, `refrhead`, `srclocate`.
+`velan`, `dip`, `pwd`, `pwsmooth`, `winselect`, `ftan`, `eikonal`,
+`ttfield`. In python, whose numpy work is float64 and which narrow
+when they write: `backproject`, `pairasym`, `raytomo`, `refrhead`,
+`srclocate`. These were placed from where their arithmetic happens
+(float buffers against double accumulators), not from a reading of
+every line: a conversion reads its tool first, and a tool found to do
+float32 arithmetic on a buffer it has already narrowed moves to
+tranche 3.
 
-**Tranche 3: the rest.** `smooth` waits for #172, which waits for the
-trial of #188. `rayleigh`, `hypoloc` and `ddreloc` wait until the
-Kilauea drafts that change their modules (`rayleigh.py`,
-`hypocore.py`) are merged. No tool is ruled to stay float32 yet; a
-tool whose conversion finds a reason to (a float32 file format it
-writes, a table it must match) says so on its page, and that page
-closes its part of #195.
+**Tranche 3: the rest.** `slant`, `beamsteer` and `dispersion` do
+float32 arithmetic on a buffer they have already narrowed: `slant`
+sums each line into its float output, `beamsteer` with stack=y sums
+its panels in float, and `dispersion` with fnorm=y divides its float
+panel by the float maximum of each frequency. Holding those buffers
+as double would change their float output, so each needs a double
+branch beside its unchanged float path, as `clip` and `sort` have.
+`smooth` waits for #172, which waits for the trial of #188.
+`rayleigh`, `hypoloc` and `ddreloc` wait until the Kilauea drafts
+that change their modules (`rayleigh.py`, `hypocore.py`) are merged.
+No tool is ruled to stay float32 yet; a tool whose conversion finds a
+reason to (a float32 file format it writes, a table it must match)
+says so on its page, and that page closes its part of #195.
 
 The first pull request begins tranche 1 with `math`, the example the
 issue gives. A converted tool's page says it takes float or double;
 the others keep their "float data only" line until their own pull
 request.
+
+Corrected 2026-12-03 04:42 MST, on review of the first pull
+request: `slant`, `beamsteer` and `dispersion` move from tranche 2 to
+tranche 3, since they narrow inside their arithmetic and not only at
+the read and the write.
