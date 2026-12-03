@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:05 MST
+Updated 2026-12-02 23:07 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -308,7 +308,17 @@ sect. 7 writes each source on its own record).
 The header carries the position (`position`, `src_lat`, `src_lon`,
 `src_depth_km`), the axis names (`components`, `sources`), the
 stations (`stations`, `station_lat`, `station_lon`, `station_az`,
-comma lists), the units, and this spec's path. A run with no
+comma lists), the units, and this spec's path. `station_lat` and
+`station_lon` are the station map's positions as given: six decimals
+(0.1 m) when they hold one, and otherwise the fewest decimals that
+do, as the source's position is written in full; `station_az` has
+nine. Changed 2026-12-02 23:07 MST (issue #192): they were written
+with `%.6f`, so a station surveyed to $10^{-8}$ deg (a millimetre)
+was recorded up to 5.6 cm off, and the header's azimuths, computed from
+the full positions, were not those of its own positions. A position
+of six decimals or fewer is written as before; the SAC export of
+sect. 7 takes the full position into its four-byte `stla` and `stlo`.
+A run with no
 `done` marker is refused unless `require_done=False`; so is a station
 with other than one seismogram per channel, or a seismogram on
 another time axis.
@@ -416,7 +426,9 @@ their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
-forms) sample for sample; the SAC layout read back; a stand-in
+forms) sample for sample, and its header's station positions as the
+station map gives them, of four decimals and of eight; the SAC layout
+read back; a stand-in
 driver through its three stages and its posterior imported; refine
 output that breaks the contract of sect. 7 refused, case by case;
 samples with a NaN, an infinite weight or a position off the lune

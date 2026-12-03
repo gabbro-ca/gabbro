@@ -38,7 +38,8 @@ SPECFEM3D or MTUQ installed.
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
   from closed forms) imports to the Green's functions the closed
-  forms and the rotation give, sample for sample.
+  forms and the rotation give, sample for sample, its header holding
+  the station map's positions as given.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
@@ -701,6 +702,21 @@ def test_import_tiny(tmp):
             k0   = 1 if s.startswith('F') else 0
             worst = max(worst, float(np.abs(gf[i, j, :, k0:k0 + 8] - want).max() / np.abs(want).max()))
     check(worst < 1e-6, f'tiny run: worst relative error {worst:.2e}')
+    ## the header records the station map's positions as given (issue
+    ## #192): six decimals where they hold them, as before, and the
+    ## fewest that do otherwise, for stations surveyed to 1e-8 deg
+    check(hdr['station_lat'] == '19.430000,19.405000' and hdr['station_lon'] == '-155.270000,-155.300000',
+          f'[control] positions of four decimals: {hdr["station_lat"]} {hdr["station_lon"]}')
+    check(float('%.6f' % 19.43000123) != 19.43000123, '[control] six decimals hold 19.43000123')
+    fine = tmp / 'station_map_fine.csv'
+    fine.write_text('code,id,lat,lon,x_km,y_km\nS0001,XX.A01.,19.43000123,-155.27000456,0,0\n'
+                    'S0002,XX.B02.00,19.40500789,-155.30000321,0,0\n')
+    sf.import_position(runs, pos, fine, tmp / 'gf_fine.rsf', network='GB', m0_unit=1e13, f_unit=1e10)
+    f = rsf.open(tmp / 'gf_fine.rsf')
+    with f:
+        hf = {k: str(v).strip('"') for k, v in f.header.items()}
+    check(hf['station_lat'] == '19.43000123,19.40500789' and hf['station_lon'] == '-155.27000456,-155.30000321',
+          f'station positions surveyed to 1e-8 deg: {hf["station_lat"]} {hf["station_lon"]}')
     refuses(lambda: sf.import_position(runs, dict(pos, name='p2'), runs / 'station_map.csv',
                                        tmp / 'x.rsf', network='GB', m0_unit=1e13, f_unit=1e10),
             'missing runs', 'missing or not done', sf.Specfem3dError)
