@@ -422,6 +422,24 @@ def build(f):
                params={'side': 'side.txt'}, action=note))
 '''
 
+## an action that waits out two and a half seconds when the flow
+## directory holds slow.txt, so a rerun can outlast the two seconds in
+## which a whole-second time is one a later write could share.
+SLOWFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    if Path('slow.txt').exists():
+        time.sleep(2.5)
+    Path(output).write_text('done\\n')
+
+def build(f):
+    f.add(Task(name='slow', tool='py', inputs=[], output='slow_out.txt',
+               action=mk))
+'''
+
 
 def seed_rsf(path, values=range(1, 7)):
     '''a 3x2 float file of the given values, no writer involved.'''
@@ -1055,7 +1073,7 @@ def main():
         p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
                                 capture_output=True, text=True)
         moved  = changed(before, snapshot(wd))
-        r = kept(p.stdout)
+        r      = kept(p.stdout)
         if r is not None:
             shutil.rmtree(r)
         log = (wd / 'runs.txt').read_text().split() if (
@@ -1078,6 +1096,53 @@ def main():
     check('whole: the side output written with its own bytes in its '
           'second is named', len(note) == 1 and 'side.txt' in note[0],
           p.stdout)
+
+    ## ---- a rerun longer than the two seconds (issue #221) --------------
+    ## a file whose time a later write could share when the rerun starts
+    ## is held by its content before the rerun and after it, however
+    ## long the rerun lasts: slow.txt is given the whole second gb repro
+    ## starts in, and the rerun waits out 2.5 s, so that time has
+    ## settled by the census after it. a census that held slow.txt by
+    ## its lstat alone after the rerun would compare its digest with
+    ## nothing and name it.
+    slow = flowdir('slow', SLOWFLOW, seed=False)
+    gb_run(slow, 'run')
+    time.sleep(1.0 - time.time() % 1.0 + 0.01)
+    sec = time.time_ns() // 10**9 * 10**9
+    (slow / 'slow.txt').write_text('wait\n')
+    os.utime(slow / 'slow.txt', ns=(sec, sec))
+    p   = repro(slow)
+    end = time.time_ns()
+    check('[control] slow: the rerun ended two seconds past the time '
+          'slow.txt was given', end >= sec + 2 * 10**9,
+          f'{(end - sec) / 1e9:.2f} s')
+    check('slow: a file left alone through a rerun longer than two '
+          'seconds is not named',
+          'changed while the rerun ran' not in p.stderr, p.stderr)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+
+    ## ---- the census holds a link by its target (issue #221) ------------
+    ## a link retargeted to a name of the same length keeps its size, and
+    ## its inode where the filesystem gives the number back, so while its
+    ## time could be shared the census holds it by its target too. where
+    ## a new link gets a new inode (APFS, HFS+) no case run through gb
+    ## can tell the target was read, so the census is asked directly.
+    from gabbro.flow import repro as rp
+    cen = work / 'census'
+    cen.mkdir()
+    sec = time.time_ns() // 10**9 * 10**9
+    for name, when in (('fresh', sec), ('old', sec - 10 * 10**9)):
+        os.symlink('aaaa', cen / name)
+        os.utime(cen / name, ns=(when, when), follow_symlinks=False)
+    held = rp._census(str(cen), set())
+    check('census: a link whose time a later write could share is held '
+          'by its target', held.get(str(cen / 'fresh'), ())[3:] == ('aaaa',),
+          repr(held))
+    check('[control] census: a link whose time is settled is held by its '
+          'lstat alone', held.get(str(cen / 'old'), ())[3:] == (None,),
+          repr(held))
 
     print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

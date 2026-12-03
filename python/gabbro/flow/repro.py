@@ -410,8 +410,8 @@ def _census(here, fence, own=frozenset(), read=None):
                 continue
             if (st.st_dev, st.st_ino) in own:
                 continue
-            held = (p in read if read is not None
-                    else not settled(st.st_mtime_ns, now))
+            held    = (p in read if read is not None
+                       else not settled(st.st_mtime_ns, now))
             seen[p] = (st.st_size, st.st_mtime_ns, st.st_ino,
                        _content(p, st) if held else None)
     return seen
