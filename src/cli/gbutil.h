@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -50,7 +50,12 @@ uint8_t gb_sat_uchar(double v);
  * process runs under (the cgroup's memory limit, which is the SLURM
  * task's; SLURM_MEM_PER_NODE; the node's physical memory), never
  * below 64 MB. an explicit mem= is taken as given, however small; one
- * that is not positive is refused in prog's name and returns -1. */
+ * that is not positive (nan included) is refused in prog's name and
+ * returns -1; one of 2^63 bytes or more (8589934592 GB and past, and
+ * inf) is no limit and returns INT64_MAX (issue #174). a SLURM limit
+ * of 2^63 bytes or more (SLURM_MEM_PER_NODE of 8796093022208 MB and
+ * past, or SLURM_MEM_PER_CPU times SLURM_CPUS_ON_NODE) reads as none,
+ * as an unset one does, and the others govern. */
 int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
 
 /* remember the launcher's argv[0]; main() calls this once before any
@@ -59,7 +64,9 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
 void gbcli_set_argv0(const char *argv0);
 
 /* the python seam the flow verbs and the python-backed tools share:
- * exec `python3 -B -m <project>.<tail> argv...` with PYTHONPATH
+ * exec python3 on the module <project>.<tail> with argv, as `-B -m`
+ * would run it but with the working directory left off sys.path
+ * (PY_BOOT in gbutil.c says why), with PYTHONPATH
  * pointed at the package (a checkout or an installed prefix, probed
  * from the binary's real location), GB_BIN at the binary's own
  * directory, and GB_PREFIX and GB_TOOL_VERSION set. $GB_PYTHON picks

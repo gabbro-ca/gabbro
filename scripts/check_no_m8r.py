@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -74,6 +74,7 @@ allow_identifiers = {
     'sfe':                  'SEG-Y rev 1 trace header: sweep frequency at end',
     'sflow':                'test_map.py: the flow of the stat tier',
     'sfld':                 'dip: the smoothed field',
+    'sfspecfem3d':          'the RSF command of sem3d_bridge, named by its author (issue #194)',
 }
 
 ## files where these strings are legitimate (discussing what we do NOT do,

@@ -33,7 +33,7 @@ from gabbro.flow import Task, resolve
 
 ## every number the example depends on; check.py reads them here
 CFG = {
-    'n'      : [41, 41, 33],          # nodes along x, y and depth
+    'n'      : [41, 41, 41],          # nodes along x, y and depth
     'd'      : 50.0,                  # [m] node spacing
     'ztop'   : -400.0,                # [m] depth of the first node (above sea level)
     'v0'     : 2200.0,                # [m/s] P velocity at the ground surface

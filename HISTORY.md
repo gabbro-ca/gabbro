@@ -103,7 +103,175 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
+- `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
+- `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
+- `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
+- `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
+- `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
+- `90d4bf85` (2026-12-03) Merge fix-192 into fixes-round-3: the bridges: interface_top.dat keeps relief finer than a centimeter, station positions as given, MTUQ refine output and sac.write refused in a sentence where they ended in a traceback (#192); the bridge spec keeps the later Updated line; HISTORY kept newest first
+- `784cb512` (2026-12-03) Merge fix-191 into fixes-round-3: specfem3d refuses a time step, a length or a count that cannot work, in one sentence naming it, before any file is written (#191); HISTORY kept newest first
+- `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
+- `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
+- `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
+- `7f76d457` (2026-12-03) ci: a suite that leaves a folder under the temp root fails its job, and two suites keep file times finer than a second
+- `fcafc2c2` (2026-12-03) sac: the spec and the docstring say that with no samples depmin, depmax and depmen are not checked
+- `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
+- `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
+- `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
+- `5560c460` (2026-12-03) cli: a SLURM limit of 2^63 bytes or more reads as none, as an unset one does, so it never raises the budget
+- `75aed3f6` (2026-12-03) codegen: the --root self-test passes where git has no identity of its own
+- `8f8f0c2f` (2026-12-03) docs, tests: the guides and the two test oracles state the mirror as amended, a top-level myhome taking one underscore more
+- `920d46ab` (2026-12-03) datapath: a passwd home of / holds only / itself, as in the C writer, so the two writers mirror every directory alike
+- `c257f392` (2026-12-03) fft1: inv=y refuses a half spectrum of more than 2^30 bins in a sentence, where its lengths overflowed an int
+- `a99e442e` (2026-12-03) cli: a SLURM memory limit of 2^63 bytes or more is no limit, as a mem= of that size is
+- `c74f04f7` (2026-12-02) specfem3d: the note on stations written to six decimals gives 7.9 cm for a position, and the prose added for #192 is spelled the US way
+- `10be3f2b` (2026-12-02) mtuq: an npz damaged in the zip, and an index or a template that is not a json object, are refused in one sentence naming the file
+- `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
+- `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
+- `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
+- `3e131284` (2026-12-02) codegen: under --root, a shallow sibling checkout keeps the months its generated headers state, and says so
+- `f0ab2ad4` (2026-12-02) tests: the exit handler asks for a traceback before the failure count, so a suite that fails on import names its folder
+- `1407d701` (2026-12-02) ci: on a self-hosted runner each job's TMPDIR is the runner's temporary folder
+- `f2f3994b` (2026-12-02) test_reference, crosscheck, test_functions: the folders they make under the temp root are removed at exit, or named when a check failed
+- `72628210` (2026-12-02) tests: a suite that passes leaves nothing under the temp root, and one that fails names the folders it leaves
+- `5d972255` (2026-12-02) libgb: the comment above plan_mirror keeps its paragraph as it was and states the amendment in one of its own
+- `e9988db2` (2026-12-02) libgb, datapath: a directory outside the home named myhome has a place of its own in the GB_DATAPATH mirror, which now inverts exactly
+- `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
+- `aa5aa00d` (2026-12-02) convolve, fft1, cli: a filter 2^31 samples away gives zeros, opt=y past the last good length is refused, and mem= past 2^63 bytes is no limit
+- `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
+- `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
+- `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
+- `91e6ee5f` (2026-12-02) specfem3d: a time step, a length or a count that cannot work is refused in a sentence naming it
+- `6735d195` (2026-12-02) sac: a computed value given as None is computed, so npts=None is the length of the data
+- `e3af8d2b` (2026-12-02) codegen: under --root, a sibling's generated files are dated from the sibling's own history
+- `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
+- `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
+- `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small
+- `2e34e4ad` (2026-12-02) store, membrane, noisecorr: a result over half the memory budget is held in a temporary file, not in memory
+- `1f31bb66` (2026-12-02) membrane, noisecorr, recovery: the run() docstrings the site renders give each argument its own line and type, and each return its type
+- `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
+- `96695192` (2026-12-02) ADR 0046, python API: membrane, noisecorr and recovery are converted, eleven modules left
+- `82cc4528` (2026-12-02) recovery: a function first, run() returning the recovery table as a store held in memory, main(argv) its command line
+- `8d566842` (2026-12-02) noisecorr: a function first, run() returning the correlation volume as a store held in memory, main(argv) its command line
+- `dd74064e` (2026-12-02) membrane: a function first, run() returning the Green's functions as a store held in memory, main(argv) its command line
+- `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
+- `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits
+- `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows
+- `ad7892ce` (2026-12-02) smoke: the cube of ones that cat joins to the fixture is on the fixture's grid
+- `1d34cd83` (2026-12-02) srclocate, backproject: a negative seed= is refused in one line where a subset is drawn with it
+- `12e803c6` (2026-12-02) srclocate, backproject: a velocity, grid step or margin that is not finite is refused in one line naming it
+- `2ea44c81` (2026-12-02) cat: a sampling d that differs on an axis not joined is refused, and an origin o that differs is joined and said
+- `3d0a2113` (2026-12-02) pairasym, srclocate, backproject: a complex volume, recs= or table is refused in one line naming the file
+- `6111493e` (2026-12-02) pairasym, srclocate, backproject: a station that is not at a finite place is dropped and counted, or refused naming it
+- `94f0bd3e` (2026-12-02) eikonal, raytomo: a default grid of 1 or 2 cells on an axis is refused, asking for its d and o
+- `d4349630` (2026-12-02) pairasym, srclocate, backproject, pickdisp: a recs= of two axes must have n1 = 2
+- `73662127` (2026-12-02) window: a window of axis 1 renames the row names key1..keym to the rows kept
+- `29cb74eb` (2026-12-02) check_pin, ADR 0014: a sibling's ci says when its core pin is behind the core's latest release; the rule of issue #189 recorded
+- `4a30ef57` (2026-12-02) correlate: the default maxlag is the longer length less one, every lag at which the two inputs overlap
+- `efc9a46d` (2026-12-02) main_ruleset: the rules on main of the five repositories, one command on the day they go public; the owners bypass them
+- `49910641` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode run through SPECFEM3D on Wendian
+- `4d2e996c` (2026-12-02) specfem3d: an explosion given fdir is refused, and the port's choices are ruled
+- `597ce9e6` (2026-12-02) adversarial: a36's flow file puts the numpy import on a line of its own, so no format string reads as a tool name to the no-m8r gate
+- `f48aafba` (2026-12-02) check_hardcoded_name: the sem3d_bridge manifest may quote its author, who names the project
+- `8ad8b720` (2026-12-02) rsf: the file a writer unlinks to spare a reader is checked again at its resolved name, so a path changed since the first check unlinks nothing
+- `bf3a0fa8` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode's parity run here
+- `63662f2a` (2026-12-02) tools: a wrapper takes a value exactly where the tool's own parser takes it
+- `0d5c104a` (2026-12-02) records: the audit and ADR 0075 record the survey mode of sem3d_bridge
+- `9415823e` (2026-12-02) PROVENANCE: the survey mode records what of sem3d_bridge was read, run and ported
+- `738d308b` (2026-12-02) proc: only a tool of the core is compared with the package's version, so a sibling's tool of its own version is described in silence
+- `6af4795c` (2026-12-02) third_party: sem3d_bridge carries its licence and notice, and NOTICE names it
+- `c5751329` (2026-12-02) rsf: a file of no samples reads as an empty array of its shape and type
+- `005eff9a` (2026-12-02) bridge tests: the survey suite holds the survey mode to the package and to closed forms
+- `8e52a127` (2026-12-02) rsf: an integer of any integral type is written digit for digit
+- `7ee15576` (2026-12-02) bridge tests: five stored surveys hold what the package wrote for them
+- `0c761b75` (2026-12-02) rsf: a file rewritten while this process reads it holds what the reader read, not zeros
+- `ccbd5ebe` (2026-12-02) specfem3d: the survey mode writes, checks and imports marine and land surveys
+- `8bacc38c` (2026-12-02) flow: a tool the engine cannot find is named with the step that gets it, and tools of another version are said once
+- `0025e47f` (2026-12-02) proc: fcntl is imported in the copy loop that widens the pipe, so the engine imports where there is no fcntl
+- `182775b3` (2026-12-02) proc: a relative path holding = or starting with - reaches the tool with ./ in front, so the tool reads a file
+- `d6f656c3` (2026-12-02) check_seam, ADR 0046: convert and plot.cli exempt from run(), and the logger and the history line of run() ruled as written (issue #197)
+- `bed593db` (2026-12-02) proc: a tool stderr that is not utf-8 is read with its bad bytes replaced, so the exit codes decide
+- `809e98ca` (2026-12-02) header: an axis and in= make a header to the engine, as to the readers, so the task key follows its binary
+- `bf86fe57` (2026-12-02) bridge tests: stand-in templates for the survey suite hold the keys it sets
+- `c947ce73` (2026-12-02) graph: the action memo folds its values as the key does, so a second task of one function keeps its own identity
+- `41a82186` (2026-12-02) specfem3d spec: the survey mode is specified in sect. 11
+- `b81e4a93` (2026-12-02) check_seam: the package's name read from meta/project.toml, so the gate does not spell the project's name (gate 9b)
+- `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
+- `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
+- `7b3a341b` (2026-12-01) flow: a python-backed tool is started as its module, never through its shim; the task key is what it was
+- `b3bf5e70` (2026-12-01) velbody, elevslice, noisesrc: each a function first, run(), with main(argv) its command line; a store held in memory, a writer for any store, and ToolError
+- `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
+- `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
+- `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
+- `2a2a603c` (2026-12-01) window: an empty axis stays empty for every j
+- `612e0d68` (2026-12-01) records: three pending rulings are ruled (rsf esize, the tomography weight, the sha beside a pin)
+- `f548594d` (2026-12-01) segy: the ns and dt rows of a carried header table follow the data written
+- `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
+- `367a9b09` (2026-12-01) pairasym, srclocate, backproject: a file that cannot be read or written is refused in one line
+- `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
+- `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
+- `187c2cce` (2026-12-01) records: ADR 0067 and the places that speak of the counsel review agree with the plan
+- `a67415a3` (2026-12-01) specfem2d: a layer that pinches out is refused naming the layer and where
+- `b66b7307` (2026-12-01) libgb: a header is not appended (>>) to a file that already holds data, and rsf.create's map keeps its filename; ADR 0010's addendum accepted
+- `eba71ab4` (2026-12-01) libgb: a redirected stdout the run did not empty is cut back on a failure, never removed
+- `d518b139` (2026-12-01) libgb, rsf.create: a binary is never written through a symbolic link, at its own path or in the mirror's directories
+- `5deb5da7` (2026-12-01) put, libgb: a name that is not a header key is refused before anything is written
+- `4130c835` (2026-12-01) launcher: python no longer imports from the working directory, and a flow's helpers import from its own directory, last
+- `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
+- `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
+- `73c2eacc` (2026-12-01) specs: the example read for the number forms is named, and the depmen tolerance is the one coded
+- `b2775bec` (2026-12-01) specfem2d: a Settings value that cannot work is refused in a sentence naming it
+- `10356eb9` (2026-12-01) sac: the writer holds npts, e and the sample statistics to its samples
+- `a59990e2` (2026-12-01) mtuq bridge: the posterior histogram sums to one over the samples it can place
+- `8c342078` (2026-12-01) mtuq bridge: refine output that breaks the driver contract is refused naming the file
+- `3f311a20` (2026-12-01) specfem3d: the block is meshed to the bottom given, not to the nearest 0.1 km
+- `6a8f9330` (2026-12-01) specfem3d: a grid is written at its own spacing, not rounded to 0.1 m
+- `d48551cc` (2026-12-01) specfem2d: a value that is not finite is refused where it is read
+- `d08558a4` (2026-12-01) specfem3d: the time step is written as given, not to six decimals
+- `9dde8407` (2026-12-01) specfem2d: a layer is resolved on its tallest elements and stepped on its shortest
+- `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
+- `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
+- `8c8fd91` (2026-12-01) specfem2d: a model with no water is refused in one sentence
+- `8fda42c` (2026-12-01) source-location spec: an envelope with no energy inside its window is zero at every lag
+- `2874cd4` (2026-12-01) backproject: a pair of stations at one point is dropped and counted, as pairasym drops it
+- `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted
+- `5e21c82` (2026-12-01) pairasym: the causal and acausal windows are mirrors sample for sample
+- `37511e7` (2026-12-01) pairasym, backproject: every quotient is the same at every scale of the volume
+- `e6765a8` (2026-12-01) hypoloc: an event that starts or ends beside a column with no ground is not marked converged
+- `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
+- `ba7a4c3` (2026-11-30) docs: units and words beside math are set so GitHub shows the math
+- `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
+- `7168cd8` (2026-11-30) docs: the math GitHub left as plain text is joined, kept clear of emphasis, and set on one line
+- `8dc80c4` (2026-11-30) docs: a number sign and a percent sign in math are written so GitHub shows them
+- `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
+- `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
+- `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
+- `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
+- `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
+- `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
+- `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
+- `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused
+- `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
+- `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
+- `2c9de94` (2026-11-30) examples: the cube of earthquake_location reaches 1600 m, so that its events lie in it
+- `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
+- `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
+- `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
+- `387bf38` (2026-11-30) cwp audit: the ruling note gives the Pels manuscript's title
+- `bbff1c5` (2026-11-30) cwp audit: the polydip rows cite Pels and others (2027), by the ruling of 2026-11-30
+- `fc4da76` (2026-11-30) reviews: the two scripts never run on linux join the closed set
+- `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
+- `a3d251d` (2026-11-29) release: the first public release is 0.1.0
+- `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
 - `28dd92f` (2026-11-29) vsgate: two shear-velocity volumes compared at elevations, the gates of a joint inversion
+- `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
+- `3736f6a` (2026-11-29) ttfield: the start looks past the neighbour along a finer axis
+- `c6b5840` (2026-11-29) hypoloc: L9 keeps the planted events and drops the recorded row
+- `14c4713` (2026-11-29) hypoloc: the one-sided vertical derivative is hypoloc's alone, ddreloc keeps the central difference
+- `d99e6c5` (2026-11-29) ttfield: ground above the near-field box starts no false level
+- `8c54bde` (2026-11-29) hypoloc: next to the ground surface the vertical derivative is taken from points in the ground
+- `5ed7740` (2026-11-29) ttfield, hypoloc, ddreloc: refusals that name the cause, and every node without a time counted
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
 - `0248693` (2026-11-29) nightly: a night that is not green files an issue
 - `2798cfd` (2026-11-28) datavec: the data vector of the joint inversion, eikonal and tomography phase agreed cell by cell

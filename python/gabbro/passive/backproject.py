@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -91,9 +92,9 @@ def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
     nfar    = far.sum(1)
     noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
     pk      = (env * inw).max(1)
-    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
+    snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
     rms     = np.sqrt((env ** 2 * inw).sum(1) / np.maximum(inw.sum(1), 1))
-    return snr, (env / np.maximum(rms, 1e-30)[:, None]).astype('=f4')
+    return snr, cp.ratio(env, rms[:, None]).astype('=f4')
 
 
 def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
@@ -123,6 +124,13 @@ def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
             ok = (k >= 0) & (k < n1)
             val[i, j] = env[rows[ok], k[ok]].sum(dtype='=f8') / npair
     return val
+
+
+def vel_text(v):
+    '''a velocity as backproject_vels= holds it: six significant digits
+    where they read back as v, and every digit v needs otherwise (D20).'''
+    s = f'{v:g}'
+    return s if float(s) == v else repr(float(v))
 
 
 def main(argv):
@@ -165,6 +173,13 @@ def main(argv):
             fail(f'vels= takes a comma list of velocities, not {opt["vels"]!r}')
         if not (0 < flo < fhi) or vlo <= 0 or not (0 < taper < 1):
             fail('need 0 < flo < fhi, vlo > 0 and 0 < taper < 1')
+        ## the grid and the stack need finite numbers; dmax= may be inf (D17)
+        for name, val in (('dx', dx), ('dy', dy), ('margin', margin)):
+            if not np.isfinite(val):
+                fail(f'{name}={opt[name]} is not a finite number')
+        bad = [s.strip() for s, v in zip(opt['vels'].split(','), vels) if not np.isfinite(v)]
+        if bad:
+            fail(f'vels={opt["vels"]} holds {bad[0]}, which is not a finite velocity')
         if np.any(vels <= 0):
             fail('every velocity of vels= must be positive')
         if dx <= 0 or dy <= 0 or margin < 0 or nsub < 1 or nnoise < 1:
@@ -177,12 +192,21 @@ def main(argv):
             data, o1, dt = cp.read_block(vol, opt, fail)
             nrec, n1     = data.shape[1], data.shape[2]
             xy           = cp.read_recs(opt['recs'], nrec, fail)
+            cp.finite_recs(xy, opt['recs'], fail)
             im, ir, d    = cp.pair_list(xy, dmin, dmax)
+            same         = d <= 0
+            if same.any():
+                print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',
+                      file=sys.stderr)
+                im, ir, d = im[~same], ir[~same], d[~same]
             if fhi >= 0.5 / dt:
                 fail(f'fhi={fhi:g} is not below the Nyquist frequency {0.5 / dt:g} Hz')
+            if len(im) == 0:
+                fail('no pair to stack: check dmin= and dmax=')
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
 
             ## pass 1: the normalised envelopes of the pairs the gate keeps
             envs, kms, krs = [], [], []
@@ -206,6 +230,9 @@ def main(argv):
             kr  = np.concatenate(krs)
             npass = len(km)
             if npass > nsub:
+                if seed < 0:
+                    fail(f'seed={seed} is negative, where the draw of {nsub} pairs of {npass} '
+                         f'takes a seed of zero or more')
                 sel = np.random.default_rng(seed).choice(npass, nsub, replace=False)
                 env, km, kr = env[sel], km[sel], kr[sel]
             xm, ym = xy[km, 0], xy[km, 1]
@@ -238,7 +265,7 @@ def main(argv):
                     rsf.Axis(len(vels), 1.0, 0.0, 'Velocity index', None),
                     rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
                              'Sign', None)]
-            keys = {'backproject_vels': ','.join(f'{v:g}' for v in vels)}
+            keys = {'backproject_vels': ','.join(vel_text(v) for v in vels)}
             with rsf.create(out, axes, dtype='float32', keys=keys, history=line,
                             pack=pack) as g:
                 g.array[:] = maps.astype('=f4')
@@ -256,7 +283,7 @@ def main(argv):
                   f'map is {peaks[b, 0]:g} m/s, sign {int(peaks[b, 1]):+d}, peak at '
                   f'({peaks[b, 2]:g}, {peaks[b, 3]:g}) m', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

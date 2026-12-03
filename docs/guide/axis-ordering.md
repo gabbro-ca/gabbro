@@ -1,6 +1,6 @@
 # Axis ordering
 
-Updated 2026-10-12 01:04 MDT
+Updated 2026-11-30 12:17 MST
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
@@ -17,7 +17,7 @@ samples is stored with the $n_1$ samples of its first trace first,
 then the $n_1$ of the second, and so on. Counting indices from zero,
 the sample $(i_1, i_2, i_3)$ is element
 
-$$k = i_1 + n_1\,(i_2 + n_2\, i_3)$$
+$$k = i_1 + n_1\thinspace(i_2 + n_2\thinspace i_3)$$
 
 of the binary. Stepping $i_1$ by one steps one element; stepping
 $i_2$ steps $n_1$; stepping $i_3$ steps $n_1 n_2$. Axis 1 is the
@@ -37,7 +37,7 @@ mkdir -p ~/gb-guide/axis-ordering && cd ~/gb-guide/axis-ordering
 We make a small cube whose every value names its own position: with
 unit sampling and zero origins, `x1`, `x2`, `x3` are the zero-based
 indices, so the sample at $(i_1, i_2, i_3)$ holds
-$i_1 + 10\,i_2 + 100\,i_3$.
+$i_1 + 10\thinspace i_2 + 100\thinspace i_3$.
 
 <!-- run -->
 ```sh

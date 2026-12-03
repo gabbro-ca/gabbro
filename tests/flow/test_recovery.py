@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,6 +29,7 @@ the same renderers gb plan uses.
     tests/flow/test_recovery.py --build build-make
 '''
 import argparse
+import atexit
 import json
 import os
 import re
@@ -39,9 +40,23 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'recovery: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## the mirror root for this run; every named output's binary lands here
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
+
+## the package itself, for the mirror's rule; the tools are run by path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'python'))
 
 fails  = []
 checks = 0
@@ -77,6 +92,84 @@ SUBFLOW = FLOWFILE.replace("output='ints.rsf'", "output='sub/ints.rsf'") \
                   .replace("output='copy.rsf'", "output='sub/copy.rsf'")
 
 
+## the mirror's rule with a home the test sets (ADR 0013 and its
+## amendments of 2026-12-02 and 2026-12-03, issue #174): home,
+## directory, the binary of a.rsf under the root /dp.
+## src/libgb/tests/test_file.c holds the C writer to this same table, so
+## C and python give one answer. a home of / holds only / itself, since
+## a directory under the home has a slash after it; a home of '' stands
+## for none.
+MIRROR_ROWS = [
+    ('/home/u',   '/home/u',          '/dp/myhome/a.rsf@'),
+    ('/home/u',   '/home/u/x',        '/dp/myhome/x/a.rsf@'),
+    ('/home/u',   '/home/u/myhome/x', '/dp/myhome/myhome/x/a.rsf@'),
+    ('/home/u',   '/myhome',          '/dp/myhome_/a.rsf@'),
+    ('/home/u',   '/myhome/x',        '/dp/myhome_/x/a.rsf@'),
+    ('/home/u',   '/myhome_/x',       '/dp/myhome__/x/a.rsf@'),
+    ('/home/u',   '/myhome__',        '/dp/myhome___/a.rsf@'),
+    ('/home/u',   '/myhomework/x',    '/dp/myhomework/x/a.rsf@'),
+    ('/home/u',   '/myhome_x/y',      '/dp/myhome_x/y/a.rsf@'),
+    ('/home/u',   '/data/myhome/x',   '/dp/data/myhome/x/a.rsf@'),
+    ('/home/u',   '/home/u2/x',       '/dp/home/u2/x/a.rsf@'),
+    ('/home/u',   '/',                '/dp/a.rsf@'),
+    ('/myhome/u', '/myhome/u/x',      '/dp/myhome/x/a.rsf@'),
+    ('/myhome/u', '/myhome/v',        '/dp/myhome_/v/a.rsf@'),
+    ('/myhome/u', '/myhome',          '/dp/myhome_/a.rsf@'),
+    ('/',         '/',                '/dp/myhome/a.rsf@'),
+    ('/',         '/x',               '/dp/x/a.rsf@'),
+    ('/',         '/myhome',          '/dp/myhome_/a.rsf@'),
+    ('/',         '/myhome/x',        '/dp/myhome_/x/a.rsf@'),
+    ('',          '/home/u/x',        '/dp/home/u/x/a.rsf@'),
+    ('',          '/myhome/x',        '/dp/myhome_/x/a.rsf@'),
+]
+
+
+def mirror_rule(work):
+    '''the python writer's mirror against the table, with a home the
+    test sets: every row where the table says, no two directories
+    under one home in one place, and invert giving each header back;
+    then mirror and invert themselves on $HOME/x/a.rsf and a real
+    top-level /myhome/x/a.rsf, which shared <root>/myhome/x before
+    the amendment. no /myhome is made: a path is resolved, not
+    created, and only the root is written.'''
+    from gabbro import datapath
+    keep = datapath.home
+    root = (work / 'mirror_rule' / 'dp')
+    root.mkdir(parents=True)
+    root = root.resolve()
+    try:
+        got = []
+        for hm, d, want in MIRROR_ROWS:
+            rel = datapath.place(Path(d), Path(hm) if hm else None)
+            got.append(str(Path('/dp') / rel / 'a.rsf@'))
+            check(f'mirror of {d} under the home {hm or "(none)"}',
+                  got[-1] == want, f'{got[-1]}, want {want}')
+            datapath.home = (lambda hm=hm: Path(hm)) if hm else (lambda: Path('/no/home'))
+            back = datapath.invert(root / rel / 'a.rsf@', root)
+            check(f'invert gives {d}/a.rsf back under the home {hm or "(none)"}',
+                  back == Path(d) / 'a.rsf', f'{back}')
+        same = [(MIRROR_ROWS[i][1], MIRROR_ROWS[j][1], got[i])
+                for i in range(len(got)) for j in range(i + 1, len(got))
+                if MIRROR_ROWS[i][0] == MIRROR_ROWS[j][0] and got[i] == got[j]]
+        check('no two directories under one home share a place', not same,
+              repr(same))
+
+        hm = (work / 'mirror_rule' / 'home')
+        (hm / 'x').mkdir(parents=True)
+        hm = hm.resolve()
+        datapath.home = lambda: hm
+        inside,  _ = datapath.mirror(hm / 'x' / 'a.rsf', root)
+        outside, _ = datapath.mirror(Path('/myhome/x/a.rsf'), root)
+        check('$HOME/x/a.rsf and /myhome/x/a.rsf have two binaries',
+              inside != outside, f'{inside}, {outside}')
+        check('and invert gives each its own header',
+              datapath.invert(inside, root) == hm / 'x' / 'a.rsf'
+              and datapath.invert(outside, root) == Path('/myhome/x/a.rsf'),
+              f'{datapath.invert(inside, root)}, {datapath.invert(outside, root)}')
+    finally:
+        datapath.home = keep
+
+
 def seed_rsf(path):
     '''a 3x2 float file of the values 1..6, no writer involved.'''
     Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
@@ -93,6 +186,12 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowrecover-')
+        atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'recovery: keeps the datapath {GB_DATAPATH_DIR}')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -105,6 +204,8 @@ def main():
         shutil.rmtree(work)
     work.mkdir(parents=True)
     root = Path(GB_DATAPATH_DIR).resolve()
+
+    mirror_rule(work)
 
     env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
     env['GB_TEST_BUILD'] = str(build)
@@ -134,15 +235,18 @@ def main():
     ## ---- gb orphans -----------------------------------------------------
 
     ## a named output puts its binary at the mirror of the header's
-    ## own directory; the walk finds it and says it is in place.
+    ## own directory, under the home or not (ADR 0013; ci's temp root
+    ## is under the home on a self-hosted runner, #207); the walk finds
+    ## it and says it is in place.
+    from gabbro import datapath
     spikes = work / 'spikes.rsf'
     tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
     mirrored = binaries()
+    want     = root / datapath.place(work.resolve(), datapath.home()) / 'spikes.rsf@'
     check('the binary landed under the root', len(mirrored) == 1,
           repr(mirrored))
     check('the mirror is the header\'s own path',
-          mirrored and mirrored[0] == root / str(work.resolve())[1:] / 'spikes.rsf@',
-          repr(mirrored))
+          mirrored and mirrored[0] == want, f'{mirrored}, want {want}')
     p = run('orphans')
     check('orphans: one in place, none stale',
           '1 binaries in place, 0 stale' in p.stdout, p.stdout)
@@ -428,10 +532,7 @@ def main():
           'missing' not in p.stdout and 'subflow/sub/ints.rsf' in p.stdout
           and 'subflow/seed.rsf' in p.stdout, p.stdout)
 
-    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 
