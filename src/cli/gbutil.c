@@ -187,16 +187,10 @@ static int64_t cgroup_limit(void)
     return lim;
 }
 
-/* a positive byte count as an int64_t, for mem= and for SLURM's limit
- * alike: 2^63 and past, inf included, is no limit, the largest count,
- * where a plain cast is undefined (issue #174). */
-static int64_t byte_count(double bytes)
-{
-    return bytes < 9223372036854775808.0 ? (int64_t)bytes : INT64_MAX;
-}
-
 /* megabytes, read with strtod: atof is undefined for a value past a
- * double, strtod gives inf. */
+ * double, strtod gives inf. 2^43 MB (2^63 bytes) and past, inf
+ * included, reads as no limit, as 0 and an unset variable do, so it
+ * never raises the budget; the cast is undefined there (issue #174). */
 static int64_t slurm_limit(void)
 {
     const char *node = getenv("SLURM_MEM_PER_NODE");
@@ -210,7 +204,8 @@ static int64_t slurm_limit(void)
                ncpu != NULL && ncpu[0] != '\0') {
         mb = strtod(cpu, NULL) * strtod(ncpu, NULL);
     }
-    return mb > 0.0 ? byte_count(mb * 1048576.0) : -1;
+    return (mb > 0.0 && mb < 8796093022208.0)
+               ? (int64_t)(mb * 1048576.0) : -1;
 }
 
 static int64_t physical_limit(void)
@@ -229,6 +224,7 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
 
     if (gbcli_has(a, "mem")) {
         double gb = gbcli_float(a, "mem", 0.0);
+        double bytes;
 
         if (!(gb > 0.0)) {
             char num[GB_NUM_MAX];
@@ -238,8 +234,10 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
                               ? gbcli_str(a, "mem", "") : num);
             return -1;
         }
-        /* 2^33 GB and past (2^63 bytes, inf) is no limit */
-        return byte_count(gb * 1073741824.0);
+        /* 2^63 bytes and past (2^33 GB, inf) is no limit, the largest
+         * count: the cast is undefined there (issue #174). */
+        bytes = gb * 1073741824.0;
+        return bytes < 9223372036854775808.0 ? (int64_t)bytes : INT64_MAX;
     }
     lim = physical_limit();
     l   = cgroup_limit();

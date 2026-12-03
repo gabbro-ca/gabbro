@@ -754,12 +754,13 @@ int main(void)
     /* with no mem=, SLURM's limit is one of those the budget takes the
      * tightest of, in megabytes: SLURM_MEM_PER_NODE, or SLURM_MEM_PER_CPU
      * times SLURM_CPUS_ON_NODE. one of 2^63 bytes or more (2^43 MB,
-     * inf, a product past a double) is no limit from SLURM, and the
-     * machine's own governs: its conversion to bytes was undefined, as
-     * mem='s was (issue #174). arm64 saturated and x86-64 gave a
-     * negative count, which the budget passed over, so only a sanitizer
-     * build shows the difference, by halting. 100 MB, under any
-     * machine's limit, governs [control]. the three are put back. */
+     * inf, a product past a double) reads as none, as an unset one
+     * does, and the machine's own governs: its conversion to bytes was
+     * undefined, as mem='s was (issue #174). arm64 saturated and
+     * x86-64 gave a negative count, which the budget passed over, so
+     * only a sanitizer build shows the difference, by halting. 100 MB,
+     * under any machine's limit, governs [control]. the three are put
+     * back. */
     {
         char    msg[256];
         char   *keep[3];

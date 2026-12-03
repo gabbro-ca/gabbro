@@ -8,7 +8,7 @@ budget helper", "The tools"), `gabbro-passive/docs/specs/xcorr-v1.md`
 sect. 7 (the memory addendum of 2026-09-17) and anchor A9,
 ADR 0039
 
-Updated 2026-12-03 00:07 MST
+Updated 2026-12-03 00:24 MST
 
 Backfilled on 2026-09-26 from `docs/design/wa-dnr-memory-parallelism.md`
 and the memory addendum of `xcorr-v1.md` sect. 7.
@@ -73,16 +73,22 @@ of 2026-12-01, issue #174). Such a budget is now no limit, `INT64_MAX`,
 clamped and not refused, the value arm64 already gave. A `mem=` that is
 not positive, `nan` included, is still refused in a sentence.
 
-## Amendment, 2026-12-03 00:07 MST: a SLURM limit past what a 64-bit count holds is no limit either
+## Amendment, 2026-12-03 00:24 MST: a SLURM limit past what a 64-bit count holds reads as none
 
 The amendment above left the helper's other conversion as it was.
 Without `mem=`, `SLURM_MEM_PER_NODE`, or `SLURM_MEM_PER_CPU` times
 `SLURM_CPUS_ON_NODE`, is megabytes turned into bytes by the same plain
 cast, so a value from 8796093022208 MB ($2^{63}$ bytes) up, `inf`, or a
 product past a double was undefined there too (the review of the fix,
-issue #174). Both conversions now go through one clamp: such a SLURM
-value is no limit from SLURM, and the cgroup's limit and physical
-memory govern. That is the budget both architectures already reached,
-arm64 by saturating and x86-64 by a negative count the helper passed
-over. The values are read with `strtod`, which gives `inf` for a number
-past a double, where `atof` is undefined.
+issue #174). Such a SLURM value now reads as no SLURM limit, as `0` and
+an unset variable do, and the cgroup's limit and physical memory govern,
+or the 8 GB fallback when neither is known. It is not clamped to the
+largest count, as `mem=` is: a clamped SLURM value would count as a
+limit, and where nothing else is known it would raise the budget past
+the fallback, which an unset variable never does. The cgroup reader
+already reads its own huge values as none. Wherever the physical memory
+is known, which is everywhere in practice, this is the budget both
+architectures already reached, arm64 by saturating and x86-64 by a
+negative count the helper passed over. The values are read with
+`strtod`, which gives `inf` for a number past a double, where `atof` is
+undefined.
