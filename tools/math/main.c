@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -17,6 +17,7 @@
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbexpr.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -37,13 +38,14 @@ int gb_tool_math(int argc, char **argv)
     gb_file    *in  = NULL;
     gb_file    *out = NULL;
     gb_file    *vf[GB_EXPR_MAXVARS] = { NULL };
-    float      *tin = NULL;
-    float      *tvf[GB_EXPR_MAXVARS] = { NULL };
-    float      *trow = NULL;
+    double     *tin = NULL;
+    double     *tvf[GB_EXPR_MAXVARS] = { NULL };
+    double     *trow = NULL;
     gb_expr     m;
     vmap        vm[GB_EXPR_MAXVARS];
     int         nfiles = 0;
     int         used_input = 0;
+    int         dbl = 0;
     const char *expr;
     gb_axis     oax[GB_MAX_DIM + 1];
     int         n[GB_MAX_DIM + 1];
@@ -180,13 +182,12 @@ int gb_tool_math(int argc, char **argv)
     } else {
         in = gb_open_read(gbcli_input(&a, 0), &e);
         if (in == NULL) { rc = gbcli_fail("math", &e); goto done; }
-        if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-            gb_format_get(in) != GB_XDR_FLOAT &&
-            gb_format_get(in) != GB_ASCII_FLOAT) {
-            fprintf(stderr, "math: float data only; run dd first\n");
+        if (gb_real_kind(in) == GB_REAL_NONE) {
+            fprintf(stderr, "math: " GB_REAL_REFUSE "\n");
             rc = 1;
             goto done;
         }
+        if (gb_real_kind(in) == GB_REAL_DOUBLE) dbl = 1;
         nd = gb_ndim(in);
         for (ax = 1; ax <= nd; ax++) {
             oax[ax] = gb_axis_get(in, ax);
@@ -219,14 +220,13 @@ int gb_tool_math(int argc, char **argv)
         }
         vf[f] = gb_open_read(gbcli_str(&a, m.vars[i], NULL), &e);
         if (vf[f] == NULL) { rc = gbcli_fail("math", &e); goto done; }
-        if (gb_format_get(vf[f]) != GB_NATIVE_FLOAT &&
-            gb_format_get(vf[f]) != GB_XDR_FLOAT &&
-            gb_format_get(vf[f]) != GB_ASCII_FLOAT) {
-            fprintf(stderr, "math: %s is not float data; run dd first\n",
-                    m.vars[i]);
+        if (gb_real_kind(vf[f]) == GB_REAL_NONE) {
+            fprintf(stderr, "math: %s is not float or double data; run "
+                    "dd first\n", m.vars[i]);
             rc = 1;
             goto done;
         }
+        if (gb_real_kind(vf[f]) == GB_REAL_DOUBLE) dbl = 1;
         for (ax = 1; ax <= nd; ax++) {
             int na = ax <= gb_ndim(vf[f]) ? gb_axis_get(vf[f], ax).n : 1;
 
@@ -254,6 +254,12 @@ int gb_tool_math(int argc, char **argv)
         goto done;
     }
     if (in != NULL && gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("math", &e);
+        goto done;
+    }
+    /* the expression is evaluated in double whatever the operands
+     * hold; the output keeps it whole when any operand is double. */
+    if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
         rc = gbcli_fail("math", &e);
         goto done;
     }
@@ -296,7 +302,7 @@ int gb_tool_math(int argc, char **argv)
         }
 
         if (in != NULL) {
-            ssize_t got = gb_read_floats(in, tin, (size_t)n[1], &e);
+            ssize_t got = gb_read_reals(in, tin, (size_t)n[1], &e);
 
             if (got < 0) { rc = gbcli_fail("math", &e); goto done; }
             if (got < (ssize_t)n[1]) {
@@ -309,8 +315,8 @@ int gb_tool_math(int argc, char **argv)
             ssize_t got;
 
             if (vm[i].kind != V_FILE) continue;
-            got = gb_read_floats(vf[vm[i].file], tvf[vm[i].file],
-                                 (size_t)n[1], &e);
+            got = gb_read_reals(vf[vm[i].file], tvf[vm[i].file],
+                                (size_t)n[1], &e);
             if (got < 0) { rc = gbcli_fail("math", &e); goto done; }
             if (got < (ssize_t)n[1]) {
                 fprintf(stderr, "math: %s ended early\n", m.vars[i]);
@@ -325,15 +331,15 @@ int gb_tool_math(int argc, char **argv)
             coord[1] = oax[1].o + (double)s * oax[1].d;
             for (i = 0; i < m.nvars; i++) {
                 if (vm[i].kind == V_INPUT)
-                    vals[i] = in != NULL ? (double)tin[s] : 0.0;
+                    vals[i] = in != NULL ? tin[s] : 0.0;
                 else if (vm[i].kind == V_COORD)
                     vals[i] = vm[i].axis <= nd ? coord[vm[i].axis] : 0.0;
                 else
-                    vals[i] = (double)tvf[vm[i].file][s];
+                    vals[i] = tvf[vm[i].file][s];
             }
-            trow[s] = (float)gb_expr_eval(&m, vals);
+            trow[s] = gb_expr_eval(&m, vals);
         }
-        if (gb_write_floats(out, trow, (size_t)n[1], &e) < 0) {
+        if (gb_write_reals(out, trow, (size_t)n[1], &e) < 0) {
             rc = gbcli_fail("math", &e);
             goto done;
         }

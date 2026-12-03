@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -31,17 +32,27 @@ phase velocity); errors by the bootstrap over the offset bins; the
 refractor depth under an overburden column by the intercept-time
 formula iterated to a fixed point; the gates of the shifted window
 and of two independent half gathers. numpy only.
+
+run() is the tool: typed arguments in, the measurement, the moveout
+stack and the slant stack out as stores held in memory (ADR 0046, the
+amendment of 2026-12-01). main(argv) is its command line, which the C
+shim (tools/refrhead) execs after validating the call against the
+registry: it parses, calls run() and writes; a piped gather is read
+through rsf.spool_stdin. run() reports the measurement on the logger
+at INFO, and the command line prints it once the outputs are written.
 '''
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
+from . import corrpairs as cp
 
-PROG = 'refrhead'
+PROG    = 'refrhead'
+OUTPUTS = ('stackout', 'beamout')
 
 ## the fields of the output, in order
 FIELDS = ('c', 'sig_c', 'hw_c', 't0_c', 'sig_t0_c', 's_c', 'u', 'sig_u', 't0', 'sig_t0', 's_max',
@@ -72,8 +83,7 @@ PAR = {
 }
 
 
-def fail(msg):
-    raise rsf.RsfError(msg)
+fail = cp.refusal(PROG)
 
 
 ## ---------------------------------------------------------------- the gather
@@ -392,9 +402,7 @@ def open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name a gather or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 def parse_args(argv):
@@ -433,6 +441,130 @@ def gather_of(f):
     return a, lag, off
 
 
+def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='pos', fold=None,
+        minfold=3.0, fktaper=0.15, cmin=500.0, cmax=8000.0, nc=751, nboot=200, nbootc=50,
+        seed=0, shift=0.1, column=None, vfac=1.0, split=None, splitfold=None):
+    '''
+    A refraction's velocity, intercept and depth from an in-line
+    virtual-source gather.
+
+    Args:
+        gath      (str or Store): the gather: lag on axis 1 [s], offset on axis 2 [m]
+        vwin      (tuple):        the f-k window on apparent velocity, slow then fast [m/s]
+        band      (tuple):        the zero-phase band, low then high [Hz]
+        roff      (tuple):        the offsets fitted, near then far [m]
+        tmin      (float):        the earliest lag searched [s]
+        tallow    (float):        the envelope is searched to r / vwin[0] plus this [s]
+        side      (str):          the lag side measured: pos or neg
+        fold      (str or Store): the pairs of each offset bin; minfold everywhere when None
+        minfold   (float):        the pairs a bin needs
+        fktaper   (float):        the fractional slowness width of the window's edges
+        cmin      (float):        the slowest velocity of the slant stack [m/s]
+        cmax      (float):        the fastest velocity of the slant stack [m/s]
+        nc        (int):          the velocities of the slant stack
+        nboot     (int):          the bootstrap draws of the moveout stack
+        nbootc    (int):          the bootstrap draws of the slant stack
+        seed      (int):          the seed of the bootstrap's generator
+        shift     (float):        the fractional shift of the window and the band for the shift gate
+        column    (str or Store): the overburden: n1 = 2 (thickness [m], velocity [m/s]), n2 = layers; no depth when None
+        vfac      (float):        the factor on the column's velocities
+        split     (str or Store): two gathers of independent halves on axis 3; no split gate when None
+        splitfold (str or Store): their folds, n2 = 2; minfold everywhere when None
+
+    Returns:
+        (dict): name to MemoryStore, float32: out the 19 fields of refrhead_fields=, zero for a value that does not exist; stackout the moveout stack (intercept on axis 1 [s], moveout velocity on axis 2 [m/s]) and beamout the slant stack (phase velocity on axis 1 [m/s], frequency on axis 2 [Hz]), both left out when the gather holds too few bins to fit
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    log   = cliargs.notes(PROG)
+    gnam  = cliargs.name_of(gath)
+    name  = {k: None if v is None else cliargs.name_of(v)
+             for k, v in (('fold', fold), ('column', column), ('split', split),
+                          ('splitfold', splitfold))}
+    pairs = {}
+    for key, val in (('vwin', vwin), ('band', band), ('roff', roff)):
+        if val is None:
+            fail(f'{key}= must be given, two numbers separated by a comma')
+        a = [float(v) for v in np.atleast_1d(val)]
+        if len(a) != 2 or not (0 <= a[0] < a[1]):
+            fail(f'{key}= takes two increasing numbers, not {cliargs.spell(a)!r}')
+        pairs[key] = tuple(a)
+    vwin, band, roff = pairs['vwin'], pairs['band'], pairs['roff']
+    call = dict(vwin=list(vwin), band=list(band), roff=list(roff), tmin=tmin, tallow=tallow,
+                side=side, fold=name['fold'], minfold=minfold, fktaper=fktaper, cmin=cmin,
+                cmax=cmax, nc=nc, nboot=nboot, nbootc=nbootc, seed=seed, shift=shift,
+                column=name['column'], vfac=vfac, split=name['split'],
+                splitfold=name['splitfold'])
+    if vwin[0] <= 0 or band[0] <= 0:
+        fail('vwin= and band= must be positive')
+    if side not in ('pos', 'neg'):
+        fail(f'side={side} is not pos or neg')
+    par = dict(PAR)
+    par.update(nboot=int(nboot), seed=int(seed), fk_taper=float(fktaper),
+               min_fold=float(minfold), cmin=float(cmin), cmax=float(cmax), nc=int(nc),
+               shift=float(shift), t_allow=float(tallow), nboot_c=int(nbootc))
+    tmin = float(tmin)
+    vfac = float(vfac)
+    if par['nboot'] < 2 or par['nboot_c'] < 2 or not (0 < par['cmin'] < par['cmax']) or par['nc'] < 3:
+        fail('need nboot and nbootc at least 2, 0 < cmin < cmax and nc at least 3')
+    gath, lag, off = gather_of(store.as_store(gath))
+    if gath.shape[0] != 1:
+        fail('one gather: lag on axis 1, offset on axis 2, nothing above')
+    gath = gath[0]
+    if not (lag[0] < 0 < lag[-1]) and side == 'neg':
+        fail('side=neg needs negative lags')
+    if fold is None:
+        fold = np.full(len(off), par['min_fold'])
+    else:
+        fold = np.asarray(store.as_store(fold).array, dtype='=f8').ravel()
+        if len(fold) != len(off):
+            fail(f'fold= holds {len(fold)} bins for {len(off)} offsets')
+    if column is not None:
+        cf = store.as_store(column)
+        if cf.axes[0].n != 2:
+            fail('column= holds n1 = 2 (thickness m, velocity m/s), n2 = layers')
+        ca = np.asarray(cf.array, dtype='=f8').reshape(-1, 2)
+        if np.any(ca[:, 0] <= 0) or np.any(ca[:, 1] <= 0):
+            fail('column= needs positive thicknesses and velocities')
+        column = (ca[:, 0], ca[:, 1] * vfac)
+    if split is not None:
+        sg, sl, so = gather_of(store.as_store(split))
+        if sg.shape != (2,) + gath.shape:
+            fail('split= holds two gathers of the gather\'s shape on axis 3')
+        sf = np.full((2, len(off)), par['min_fold'])
+        if splitfold is not None:
+            sf = np.asarray(store.as_store(splitfold).array, dtype='=f8').reshape(2, -1)
+        split = [(sg[0], sf[0]), (sg[1], sf[1])]
+    vals, m, why = measure(gath, lag, off, fold, side, par, band, vwin, roff, tmin, column, split)
+
+    line = cliargs.stamp_call(PROG, call, [gnam])
+    row  = np.array([vals[k] for k in FIELDS], float)
+    res  = {'out': store.MemoryStore(np.where(np.isfinite(row), row, 0.0).astype('=f4'),
+                                     [rsf.Axis(len(FIELDS), 1.0, 0.0, 'field', None)],
+                                     header={'refrhead_fields': ','.join(FIELDS)},
+                                     history=[line])}
+    if 'S' in m:
+        res['stackout'] = store.MemoryStore(
+            m['S'].astype('=f4'),
+            [rsf.Axis(len(m['t0grid']), par['dt0'], m['t0grid'][0], 'intercept', 's'),
+             rsf.Axis(len(m['vgrid']), m['vgrid'][1] - m['vgrid'][0], m['vgrid'][0],
+                      'moveout velocity', 'm/s')], history=[line])
+    if 'B' in m:
+        cax   = np.linspace(par['cmin'], par['cmax'], par['nc'])
+        fstep = m['f'][1] - m['f'][0] if len(m['f']) > 1 else 1.0
+        res['beamout'] = store.MemoryStore(
+            m['B'].astype('=f4'),
+            [rsf.Axis(len(cax), cax[1] - cax[0], cax[0], 'phase velocity', 'm/s'),
+             rsf.Axis(len(m['f']), fstep, m['f'][0], 'Frequency', 'Hz')], history=[line])
+    log.info(f'{vals["bins"]} bins: c {vals["c"]:.0f} +- {vals["sig_c"]:.0f} m/s (half width {vals["hw_c"]:.0f}), '
+             f't0 at U = c {vals["t0_c"]:.2f} +- {vals["sig_t0_c"]:.2f} s; free maximum U {vals["u"]:.0f} m/s, '
+             f't0 {vals["t0"]:.2f} s; depth {vals["depth"]:.0f} +- {vals["sig_depth"]:.0f} m'
+             + (f' ({why})' if why else '') + f'; gates t0 {vals["gate_t0"]}, shift {vals["gate_shift"]}, '
+             f'split {vals["gate_split"]}', extra=cp.CLOSING)
+    return res
+
+
 def main(argv):
     try:
         opt, pos = parse_args(argv)
@@ -446,80 +578,28 @@ def main(argv):
             fail(f'one gather; got {len(files)}')
         if out in (None, '-', ''):
             fail('the measurement is written to a named file: out=refr.rsf or a second positional')
-        vwin = getpair(opt, 'vwin')
-        band = getpair(opt, 'band')
-        roff = getpair(opt, 'roff')
-        if vwin[0] <= 0 or band[0] <= 0:
-            fail('vwin= and band= must be positive')
-        side = opt.get('side', 'pos')
-        if side not in ('pos', 'neg'):
-            fail(f'side={side} is not pos or neg')
-        par = dict(PAR)
-        for key, kind in (('nboot', int), ('seed', int), ('fk_taper', float), ('min_fold', float), ('cmin', float),
-                          ('cmax', float), ('nc', int), ('shift', float), ('t_allow', float)):
-            par[key] = getnum(opt, key.replace('_', ''), PAR[key], kind)
-        par['nboot_c'] = getnum(opt, 'nbootc', PAR['nboot_c'], int)
-        tmin = getnum(opt, 'tmin', 0.5)
-        vfac = getnum(opt, 'vfac', 1.0)
-        if par['nboot'] < 2 or par['nboot_c'] < 2 or not (0 < par['cmin'] < par['cmax']) or par['nc'] < 3:
-            fail('need nboot and nbootc at least 2, 0 < cmin < cmax and nc at least 3')
-        with tempfile.TemporaryDirectory(prefix='gb-refrhead-') as scratch:
-            g = open_input(files[0] if files else None, scratch)
-            gath, lag, off = gather_of(g)
-            if gath.shape[0] != 1:
-                fail('one gather: lag on axis 1, offset on axis 2, nothing above')
-            gath = gath[0]
-            if not (lag[0] < 0 < lag[-1]) and side == 'neg':
-                fail('side=neg needs negative lags')
-            fold = np.full(len(off), par['min_fold'])
-            if opt.get('fold'):
-                fold = np.asarray(rsf.open(opt['fold']).array, dtype='=f8').ravel()
-                if len(fold) != len(off):
-                    fail(f'fold= holds {len(fold)} bins for {len(off)} offsets')
-            column = None
-            if opt.get('column'):
-                cf = rsf.open(opt['column'])
-                if cf.axes[0].n != 2:
-                    fail('column= holds n1 = 2 (thickness m, velocity m/s), n2 = layers')
-                ca = np.asarray(cf.array, dtype='=f8').reshape(-1, 2)
-                if np.any(ca[:, 0] <= 0) or np.any(ca[:, 1] <= 0):
-                    fail('column= needs positive thicknesses and velocities')
-                column = (ca[:, 0], ca[:, 1] * vfac)
-            split = None
-            if opt.get('split'):
-                sg, sl, so = gather_of(rsf.open(opt['split']))
-                if sg.shape != (2,) + gath.shape:
-                    fail('split= holds two gathers of the gather\'s shape on axis 3')
-                sf = np.full((2, len(off)), par['min_fold'])
-                if opt.get('splitfold'):
-                    sf = np.asarray(rsf.open(opt['splitfold']).array, dtype='=f8').reshape(2, -1)
-                split = [(sg[0], sf[0]), (sg[1], sf[1])]
-            vals, m, why = measure(gath, lag, off, fold, side, par, band, vwin, roff, tmin, column, split)
-        line = cliargs.stamp(PROG, opt, files)
-        row  = np.array([vals[k] for k in FIELDS], float)
-        with rsf.create(out, [rsf.Axis(len(FIELDS), 1.0, 0.0, 'field', None)], dtype='float32', history=line,
-                        keys={'refrhead_fields': ','.join(FIELDS)}, pack=pack) as w:
-            w.array[:] = np.where(np.isfinite(row), row, 0.0).astype('=f4')
-        if opt.get('stackout') and 'S' in m:
-            with rsf.create(opt['stackout'], [rsf.Axis(len(m['t0grid']), par['dt0'], m['t0grid'][0], 'intercept', 's'),
-                                              rsf.Axis(len(m['vgrid']), m['vgrid'][1] - m['vgrid'][0], m['vgrid'][0],
-                                                       'moveout velocity', 'm/s')],
-                            dtype='float32', history=line, pack=pack) as w:
-                w.array[:] = m['S'].astype('=f4')
-        if opt.get('beamout') and 'B' in m:
-            cax = np.linspace(par['cmin'], par['cmax'], par['nc'])
-            fstep = m['f'][1] - m['f'][0] if len(m['f']) > 1 else 1.0
-            with rsf.create(opt['beamout'], [rsf.Axis(len(cax), cax[1] - cax[0], cax[0], 'phase velocity', 'm/s'),
-                                             rsf.Axis(len(m['f']), fstep, m['f'][0], 'Frequency', 'Hz')],
-                            dtype='float32', history=line, pack=pack) as w:
-                w.array[:] = m['B'].T.astype('=f4')
-        print(f'{PROG}: {vals["bins"]} bins: c {vals["c"]:.0f} +- {vals["sig_c"]:.0f} m/s (half width {vals["hw_c"]:.0f}), '
-              f't0 at U = c {vals["t0_c"]:.2f} +- {vals["sig_t0_c"]:.2f} s; free maximum U {vals["u"]:.0f} m/s, '
-              f't0 {vals["t0"]:.2f} s; depth {vals["depth"]:.0f} +- {vals["sig_depth"]:.0f} m'
-              + (f' ({why})' if why else '') + f'; gates t0 {vals["gate_t0"]}, shift {vals["gate_shift"]}, '
-              f'split {vals["gate_split"]}', file=sys.stderr)
+        kw = {name: getpair(opt, name) for name in ('vwin', 'band', 'roff')}
+        kw.update({name: opt[name] for name in ('fold', 'column', 'split', 'splitfold')
+                   if opt.get(name)})
+        if 'side' in opt:
+            kw['side'] = opt['side']
+        for name, kind in (('nboot', int), ('seed', int), ('fktaper', float), ('minfold', float),
+                           ('cmin', float), ('cmax', float), ('nc', int), ('shift', float),
+                           ('tallow', float), ('nbootc', int), ('tmin', float), ('vfac', float)):
+            if name in opt:
+                kw[name] = getnum(opt, name, None, kind)
+        with tempfile.TemporaryDirectory(prefix='gb-refrhead-') as scratch, \
+                cp.notes_on_stderr(PROG, False):
+            name = files[0] if files else None
+            src  = name if name not in (None, '-') else cp.Piped(lambda: open_input(None, scratch))
+            res  = run(src, **kw)
+            line = cliargs.stamp(PROG, opt, files)
+            store.write(out, res['out'], history=line, pack=pack)
+            for name in OUTPUTS:
+                if opt.get(name) and name in res:
+                    store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

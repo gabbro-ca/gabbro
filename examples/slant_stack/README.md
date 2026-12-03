@@ -1,6 +1,6 @@
 # The slant stack of known linear events
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-11-30 12:17 MST
 
 We slant stack a gather of three linear events into the tau-p domain
 and find each event focused at its own intercept and slope, and we
@@ -25,7 +25,7 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 ## The flow
 
 `math` makes the gather in one expression: three 25 Hz Ricker events
-on the lines $t = \tau + p\,x$, with $(\tau, p)$ of (0.2 s, 0.2 s/km),
+on the lines $t = \tau + p\thinspace x$, with $(\tau, p)$ of (0.2 s, 0.2 s/km),
 (0.5 s, 0.5 s/km), and (0.8 s, -0.2 s/km), on 48 traces 25 m apart.
 `slant` sums along every line of a 61-slope scan from -0.6 to 0.6
 s/km. For the dot-product test, `noise rep=y` replaces the gather and

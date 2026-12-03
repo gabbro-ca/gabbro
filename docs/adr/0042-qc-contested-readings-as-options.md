@@ -7,7 +7,7 @@
 anchors Q2 to Q4, sect. 8, sect. 10 D2, D3 and D4, and the note
 "The maintainer's rulings of 2026-09-16 on sect. 10"; ADR 0041
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-30 12:17 MST
 
 Backfilled on 2026-09-26 from `docs/specs/qc-chain-v1.md` sect. 10,
 D2 to D4, ruled together: "D2, D3 and D4 became options, each with
@@ -53,7 +53,7 @@ its own anchor, and the v1 reading stays the default:
 - The literal reading of each sentence is what a user gets without
   asking; the alternative is one parameter away and tested.
 - Hard and soft clipping differ only near $R$: a burst ten times $R$
-  comes out at $R$ under hard and $0.995\,R$ under soft, and soft
+  comes out at $R$ under hard and $0.995\thinspace R$ under soft, and soft
   touches every sample.
 - Three parameters and three anchors were added rather than one
   reading chosen; the ruling records no preference between the

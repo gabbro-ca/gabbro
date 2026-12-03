@@ -17,7 +17,9 @@ masters on axis 3, blocks on axis 4, every station a master (n3 =
 n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
-and dmax=, the correlation is band passed and its envelope formed as
+and dmax= (a pair of stations at one point, whose lag is zero for
+every source, is dropped and counted on stderr, as pairasym drops
+it), the correlation is band passed and its envelope formed as
 pairasym forms them (flo=, fhi=, taper=), and the pair is kept when
 the envelope's peak at lags within d/vlo= of zero stands at least
 smin= times above the rms of the band-passed trace beyond d/vlo= +
@@ -40,19 +42,20 @@ peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
 kept envelopes are held whole, pairs times lags in float32, and the
 stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Float data only.
+terminal; the outputs are named files. Real data (float, double or
+int); complex is refused.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float, double or int | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `block=` | string | `-` | the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |
@@ -68,7 +71,7 @@ terminal; the outputs are named files. Float data only.
 | `nnoise=` | int | 10 | the fewest noise samples for a ratio; fewer give a ratio of zero |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a pair kept |
 | `nsub=` | int | 400000 | the most pairs stacked; more are subsampled without replacement |
-| `seed=` | int | 2 | the seed of the subsample's generator |
+| `seed=` | int | 2 | the seed of the subsample's generator, zero or more; used only when a subset is drawn |
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `peakout=` | string | `-` | where to write each map's peak: float, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps |
 

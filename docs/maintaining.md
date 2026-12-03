@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-29 21:13 MST
+Updated 2026-12-02 14:19 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -208,10 +208,18 @@ The settings no file can carry:
    - not "Allow merge commits": GitHub's merge commit carries no
      sign-off, which the check on main refuses;
    - "Automatically delete head branches".
-2. **Settings, Rules:** a ruleset on `main` that requires a pull
-   request (no required approvals) and the checks **lint**,
-   **policy gates**, **DCO sign-off**, **c core** and **flow engine**,
-   and blocks force pushes.
+2. **Settings, Rules:** a ruleset on `main` of every public
+   repository that requires a pull request (no required approvals)
+   and the checks **lint**, **policy gates**, **DCO sign-off**,
+   **c core** and **flow engine** (each sibling: its policy gates,
+   its build where it has one, and DCO), and blocks force pushes and
+   the deletion of `main`. The organization's owners bypass it, so a
+   maintainer's local merge, signed off and with the commits
+   `HISTORY.md` names, still goes onto `main` (ruled 2026-12-02).
+   `scripts/main_ruleset.py` prints the five rulesets, `--apply`
+   makes them in one command once the repositories are public (GitHub
+   refuses a ruleset on a private repository of a free organization),
+   and `--check` reads them back.
 3. **Settings, Actions, General:** "Require approval for all outside
    collaborators".
 4. **Settings, Code security:** "Private vulnerability reporting"

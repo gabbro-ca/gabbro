@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -27,6 +28,38 @@ static int cmp_double(const void *pa, const void *pb)
     double a = *(const double *)pa, b = *(const double *)pb;
 
     return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/* 1 for a row name key<k> (digits, no leading zero), else 0. */
+static int row_key(const char *key)
+{
+    int k;
+
+    return strncmp(key, "key", 3) == 0 && key[3] >= '1' && key[3] <= '9' &&
+           gb_parse_int(key + 3, &k);
+}
+
+/* gb_copy_meta, less the row names key1..keyN when drop is set and the
+ * header has them: they name the rows of axis 1, which a stack along
+ * it collapses (issue #155). the other keys keep their order. */
+static int copy_meta(const gb_file *in, gb_file *out, int drop, gb_error *e)
+{
+    int k, named = 0;
+
+    for (k = 0; drop && k < gb_key_count(in) && !named; k++)
+        named = row_key(gb_key_at(in, k));
+    if (!named) return gb_copy_meta(in, out, e);
+    if (gb_format_set(out, gb_format_get(in), e) != 0 ||
+        gb_copy_meta_skip(in, out, "key", e) != 0) return -1;
+    for (k = 0; k < gb_key_count(in); k++) {
+        const char *key = gb_key_at(in, k);
+        const char *val;
+
+        if (strncmp(key, "key", 3) != 0 || row_key(key)) continue;
+        if (gb_get_string(in, key, &val) && gb_put_string(out, key, val, e) != 0)
+            return -1;
+    }
+    return 0;
 }
 
 /* the median of the na values at stride inner from v, over every
@@ -150,7 +183,7 @@ int gb_tool_stack(int argc, char **argv)
         rc = gbcli_fail("stack", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    if (copy_meta(in, out, axis == 1, &e) != 0) {
         rc = gbcli_fail("stack", &e);
         goto done;
     }
@@ -210,9 +243,9 @@ int gb_tool_stack(int argc, char **argv)
                 if (k == 0) {
                     acc[i] = op == ST_RMS ? v * v : v;
                 } else if (op == ST_MIN) {
-                    if (v < acc[i]) acc[i] = v;
+                    if (v < acc[i] || isnan(v)) acc[i] = v;
                 } else if (op == ST_MAX) {
-                    if (v > acc[i]) acc[i] = v;
+                    if (v > acc[i] || isnan(v)) acc[i] = v;
                 } else if (op == ST_PROD) {
                     acc[i] *= v;
                 } else {

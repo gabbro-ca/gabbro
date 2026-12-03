@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-09-26 10:59 MDT
+Updated 2026-12-03 00:12 MST
 
 ## Context
 
@@ -49,15 +49,19 @@ engine), with one knob and one variable:
   recovery the reader already used for stdin.
 - **The mirror** under `GB_DATAPATH` is `<root>/myhome/<rest>/<name>@`
   for a header under the user's home and `<root>/<real absolute
-  dir>/<name>@` elsewhere. Home is the passwd entry; the header's
+  dir>/<name>@` elsewhere, where a first component `myhome` (alone or
+  followed by underscores) takes one underscore more (amended
+  2026-12-02, below). Home is the passwd entry; the header's
   directory is `realpath`'d; the root is created and resolved; `in=`
   records the absolute result. Names are the header's own plus `@`,
   never random. gabbro adds no user segment: the root is the user's
   own (`/scratch/$USER/gabbro` is the documented preference).
 - **The mirror is invertible, and that is the point.** From a
   binary's path under the root the header's path follows exactly
-  (`myhome` undoes through the passwd entry, everything else is the
-  absolute path). Mount names such as `/beegfs` are kept, not
+  (`myhome` undoes through the passwd entry, a first component
+  `myhome_`, `myhome__` and so on loses one underscore, and everything
+  else is the absolute path; amended 2026-12-03, below). Mount names
+  such as `/beegfs` are kept, not
   stripped: dropping them would make the inverse ambiguous, and the
   inverse is what `gb orphans` runs. The site-specific ugliness of
   a real path is the price of an exact answer to "where is my
@@ -104,12 +108,13 @@ engine), with one knob and one variable:
   until scratch is purged; move it to another machine and `pack=y`
   or a re-run is the answer. The self-contained file is one option
   away by design.
-- `myhome` is a reserved first segment under the root. A header under
-  the user's home produces it, and so would a header under a real
-  top-level directory of that name (`/myhome/x.rsf`), whose mirror
-  the inverse would read back as `$HOME/x.rsf`: that one path is the
-  ambiguity, documented rather than prevented (the first review of
-  2026-09-25, sect. 5); no site with a `/myhome` is known.
+- `myhome` is a reserved first segment under the root, and only a
+  header under the user's home produces it. A header under a real
+  top-level directory of that name (`/myhome/x.rsf`) produced it too,
+  and the inverse read its mirror back as `$HOME/x.rsf`: that one path
+  was the ambiguity, documented rather than prevented (the first
+  review of 2026-09-25, sect. 5), until the amendment of 2026-12-02
+  below gave it `myhome_/x.rsf@`; no site with a `/myhome` is known.
 - Every test harness that writes a named output sets a scratch
   `GB_DATAPATH`; the synthetic corpus asks for `binary='beside'`
   because the golden texts pin `in="<name>@"`.
@@ -147,3 +152,67 @@ would go, and nothing is deleted: `--remove` alone is a dry run, and
 is refused. The plain report classifies as before, the mirror's
 view, and its closing line names the dry run; the header index is
 consulted before anything is removed.
+
+## Amendment, 2026-12-02 23:13 MST: a real top-level `/myhome` has a place of its own
+
+The mirror wrote a directory under the home as `<root>/myhome/<rest>`
+and any other as `<root><its absolute path>`, so `$HOME/x` and a real
+top-level `/myhome/x` met at `<root>/myhome/x`, and the inverse that
+`gb orphans` runs read the second's binaries as the first's (the
+outside review of 2026-12-01, issue #174). The consequence above
+documented that and did not prevent it. Now a directory outside the
+home whose first component is `myhome`, alone or followed by
+underscores, takes one underscore more there: `/myhome/x` mirrors to
+`<root>/myhome_/x`, `/myhome_/x` to `<root>/myhome__/x`, and so on, and
+the inverse takes the underscore off. The chain is the least a rule
+without collisions can move: whatever place `/myhome` takes is today
+the mirror of another directory outside the home, which then needs a
+place of its own, and each underscore gives the next one. Every other
+directory, the home and everything under it included, mirrors exactly
+where it did, so a binary written before this moves only when its
+header is in such a directory, and none is known.
+`src/libgb/file.c` (`gb_mirror_path`) and `python/gabbro/datapath.py`
+(`place`, `invert`) state the rule, and `src/libgb/tests/test_file.c`
+and `tests/flow/test_recovery.py` hold the two to one table of paths,
+with a home the test sets.
+
+## Amendment, 2026-12-03 00:12 MST: the inverse as amended, a home of `/`, and what the rule does not promise
+
+Three things the amendment of 2026-12-02 left out, found in the review
+of that fix (issue #174).
+
+**The inverse.** The Decision's bullet on the inverse still said that
+everything outside the home inverts to its absolute path, which that
+amendment had made untrue: a first component `myhome_`, `myhome__` and
+so on loses one underscore on the way back. The bullet now says so.
+
+**A home of `/`.** The C writer takes a directory to be under the home
+when it is the home or has a slash after it, so a passwd home of `/`
+holds only `/` itself, and `/x` mirrors to `<root>/x`. The python
+writer took every directory to be under `/` and wrote
+`<root>/myhome/x`, so the two writers put one header's binary in two
+places; that predates the amendment of 2026-12-02. `place` now asks
+what C asks, and both tables hold the two writers to rows with a home
+of `/`. Only binaries the python writer makes for a user whose home is
+`/` move, and the inverse reads the old place and the new one back to
+the same header, since `<root>/myhome/x` under a home of `/` is `/x`
+either way.
+
+**What the rule does not promise.** A binary written before 2026-12-02
+under `<root>/myhome_`, `<root>/myhome__` and so on belongs to a header
+in a real top-level directory of that name, and the inverse now reads
+it as the header one underscore shorter. `gb orphans` then reports it
+`orphan`, or `detached` when that shorter header exists and names
+another binary, and `--remove` keeps it only when its real header is
+under the working tree it reads first (the amendment of 2026-09-26). A
+header in such a directory, written again, goes to its new place and
+leaves the old binary to `gb orphans`; and where both `/myhome` and
+`/myhome_` hold split headers, a new binary of the first is written
+where an old binary of the second is. No such directory is known.
+Separately, "no two directories share a place" holds on a root that
+tells names apart as the headers' own filesystem does. A root that
+folds case, as macOS formats APFS by default, holds `/data/A` and
+`/data/a` in one place, as it always did, and likewise a top-level
+`/MYHOME/x` (any spelling but the lowercase tag) and `$HOME/x`. The tag
+is matched in lowercase only, so no directory moves for case; the
+parallel filesystems of a cluster's scratch tell case apart.

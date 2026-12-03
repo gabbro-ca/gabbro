@@ -12,7 +12,7 @@ permitted source), ADR 0035 (file-by-file porting after audit),
 ADR 0036 (authorship offers), ADR 0070 (phase 11 opens);
 `docs/design/cwp-cteam-audit.md`; `docs/design/maintainer-attestation.md`
 
-Updated 2026-10-30 23:45 MDT
+Updated 2026-12-01 14:14 MST
 
 ## Context
 
@@ -75,6 +75,9 @@ any case.
 The author of this ADR is not a lawyer. `PLAN.md` asks for counsel's
 review of sect. 1, sect. 3 and `PROVENANCE.md` before the first public
 release; this ADR and the amended `CLEANROOM.md` join that packet.
+(Noted 2026-12-01 14:14 MST, issue #183: since the amendment of `PLAN.md`
+of 2026-11-05 that review is not a gate on a release and may be sought
+beside development; the packet is for when it is sought.)
 
 ## Decision
 

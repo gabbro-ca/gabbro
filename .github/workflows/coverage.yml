@@ -38,6 +38,11 @@ jobs:
       contents: read
       id-token: write
     steps:
+      ## TMPDIR is the runner's temporary folder, as in ci.yml (#207)
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false

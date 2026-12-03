@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -13,8 +14,11 @@
 '''
 the elevslice tool: docs/specs/noise-synthetics-v1.md sect. 7.
 
-The C shim (tools/elevslice) validates the call against the registry
-and execs this module. Each cell of a field on x, y and layers is a
+run() is the tool: typed arguments in, the slices out as a store
+held in memory (ADR 0046, the amendment of 2026-12-01). main(argv) is
+its command line, which the C shim (tools/elevslice) execs after
+validating the call against the registry: it parses, calls run() and
+writes. Each cell of a field on x, y and layers is a
 column whose layers hang from the cell's surface (zs=), with the
 thicknesses of th=, the last layer a half space. At each elevation z
 of at= the cell takes the value of the layer holding the depth
@@ -25,8 +29,9 @@ import sys
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import simgrid as sg
 
 PROG = 'elevslice'
@@ -57,6 +62,56 @@ def value_at(v, th, zs, z):
     return np.where((d >= 0) & lay.any(0), out, np.nan)
 
 
+def run(v, *, th=None, zs=None, at=None):
+    '''
+    A column model hung from its surface, read at elevations.
+
+    Args:
+        v  (str or Store): the column model: x on axis 1, y on axis 2, layers on axis 3
+        th (str or Store): the thickness of each layer of each column [m], on the model's axes
+        zs (str or Store): the surface elevation of each column [m], one slice on the model's x and y
+        at (list):         the elevations to read [m]
+
+    Returns:
+        (MemoryStore): one slice per elevation, float32, zero where a column holds no value there
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    fail = sg.refusal(PROG)
+    log  = cliargs.notes(PROG)
+    call = dict(th=None if th is None else cliargs.name_of(th),
+                zs=None if zs is None else cliargs.name_of(zs),
+                at=None if at is None else [float(z) for z in np.atleast_1d(at)])
+    sg.given(fail, 'th', th)
+    sg.given(fail, 'zs', zs)
+    at = [float(z) for z in np.atleast_1d(sg.given(fail, 'at', at))]
+    if not at:
+        fail('at= lists no elevation')
+    val, ax   = sg.read_field(v, fail, 'the column model')
+    tval, tax = sg.read_field(th, fail, 'th=')
+    zval, zax = sg.read_field(zs, fail, 'zs=')
+    if tval.shape != val.shape or not sg.same_plane(ax, tax):
+        fail('th= must have the column model\'s axes')
+    if zval.shape[0] != 1 or not sg.same_plane(ax, zax):
+        fail('zs= must be one slice on the column model\'s x and y')
+    if np.any(tval[:-1][sg.modelled(val[:-1])] < 0):
+        fail('th= holds a negative thickness')
+    res = np.stack([value_at(val, tval, zval[0], z) for z in at])
+    res = np.where(sg.modelled(res), res, 0.0)
+    even = len(at) > 1 and np.allclose(np.diff(at), at[1] - at[0])
+    if len(at) == 1 or even:
+        a3 = rsf.Axis(len(at), at[1] - at[0] if len(at) > 1 else 1.0, at[0],
+                      'Elevation', 'm')
+    else:
+        a3 = rsf.Axis(len(at), 1.0, 0.0, 'Elevation index', None)
+        log.info('at= is not evenly spaced; axis 3 numbers the elevations '
+                 'in the order given')
+    log.info(f'{len(at)} elevations from {min(at):g} to {max(at):g} m')
+    line = cliargs.stamp_call(PROG, call, [v])
+    return store.MemoryStore(res.astype('=f4'), [ax[0], ax[1], a3], history=[line])
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
@@ -72,39 +127,14 @@ def main(argv):
         if out in (None, '-', ''):
             t.fail('the slices are written to a named file: out=s.rsf or a second '
                    'positional')
-        for name in ('th', 'zs'):
-            if name not in opt:
-                t.fail(f'{name}= must be given')
-        at = t.floats('at')
-        if not at:
-            t.fail('at= lists no elevation')
-        v, ax   = sg.read_field(files[0], t.fail, 'the column model')
-        th, tax = sg.read_field(opt['th'], t.fail, 'th=')
-        zs, zax = sg.read_field(opt['zs'], t.fail, 'zs=')
-        if th.shape != v.shape or not sg.same_plane(ax, tax):
-            t.fail('th= must have the column model\'s axes')
-        if zs.shape[0] != 1 or not sg.same_plane(ax, zax):
-            t.fail('zs= must be one slice on the column model\'s x and y')
-        if np.any(th[:-1][sg.modelled(v[:-1])] < 0):
-            t.fail('th= holds a negative thickness')
-        res = np.stack([value_at(v, th, zs[0], z) for z in at])
-        res = np.where(sg.modelled(res), res, 0.0)
-        even = len(at) > 1 and np.allclose(np.diff(at), at[1] - at[0])
-        if len(at) == 1 or even:
-            a3 = rsf.Axis(len(at), at[1] - at[0] if len(at) > 1 else 1.0, at[0],
-                          'Elevation', 'm')
-        else:
-            a3 = rsf.Axis(len(at), 1.0, 0.0, 'Elevation index', None)
-            print(f'{PROG}: at= is not evenly spaced; axis 3 numbers the elevations '
-                  f'in the order given', file=sys.stderr)
-        line = cliargs.stamp(PROG, opt, files)
-        with rsf.create(out, [ax[0], ax[1], a3], dtype='float32', history=line,
-                        pack=pack) as g:
-            g.array[:] = res.astype('=f4')
-        print(f'{PROG}: {len(at)} elevations from {min(at):g} to {max(at):g} m',
-              file=sys.stderr)
+        kw = {name: opt[name] for name in ('th', 'zs') if name in opt}
+        if 'at' in opt:
+            kw['at'] = t.floats('at')
+        with cliargs.notes_on_stderr(PROG):
+            res = run(files[0], **kw)
+        store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

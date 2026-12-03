@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -40,20 +40,46 @@ writes the file and digests the bytes as they pass, and the digest
 rides back to the engine so a 60 GB output is never read a second
 time. Everything else (a split layout, a stage that names the output
 itself, a plain task whose tool writes its own file) is read back.
+
+A python-backed tool (graph.PYTHON_SEAM) is not run through its
+binary: the binary is a shim whose one job is to start python, and
+the engine is python already (ADR 0046, the amendment of 2026-12-01).
+seam_start() gives the command and the environment the shim would
+have given, and the executor starts the tool's module itself, in a
+process of its own as before. The task key is untouched: the tool's
+identity is still its binary and its package's source.
 '''
-import fcntl
 import io
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from . import keys
 from .cache import digester, rsf_binary
-from .graph import ToolInfo
+from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
+                    seam_package)
+
+## what the launcher hands python in place of `-m <module>`: PY_BOOT
+## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
+## two to each other). the module is run as -m runs it, with the
+## working directory taken off the front of sys.path first, so a
+## gabbro/ or a numpy.py lying in a data directory is never imported.
+PY_BOOT = ("import sys\n"
+           "if sys.path and sys.path[0] == '':\n"
+           "    del sys.path[0]\n"
+           "import runpy\n"
+           "runpy.run_module(sys.argv.pop(1), run_name='__main__', "
+           "alter_sys=True)\n")
+
+## the options every tool takes, which a tool's declared parameters
+## do not list (gabbro.cliargs.UNIVERSAL and the launcher's own three).
+_UNIVERSAL = frozenset(('pack', 'verbose', 'input', 'output', 'out',
+                        'binary', 'help', 'version', 'describe'))
 
 COPY_BUF    = 1 << 20   # [bytes] the copy loop's read buffer
 DRIVER_CPUS = 2         # cores the local budget leaves the driver
@@ -65,16 +91,45 @@ class ProcError(RuntimeError):
     pass
 
 
+## the tool versions already said to differ from the package's, so
+## each is said once in a process (issue #169)
+_VERSIONS_SAID = set()
+
+
+def _say_version(binary, name, version):
+    '''say once on stderr when a tool of the core is not the package's
+    version: the C tools and the python package are built and
+    installed apart, so they can drift. a tool the package has no
+    wrapper for is a sibling's, versioned with its own repository
+    (ADR 0014), and is not compared. a flag, never a refusal, and
+    nothing of it enters a task key (the tool's version is in its
+    tool_id already).'''
+    from .. import __version__
+    from .. import tools as wrappers
+    if not version or version == __version__ or version in _VERSIONS_SAID:
+        return
+    wrapper = getattr(wrappers, name or '', None)
+    if getattr(wrapper, '__module__', None) != wrappers.__name__:
+        return
+    _VERSIONS_SAID.add(version)
+    print(f'warning: the tools are version {version} ({binary}) and the '
+          f'python package is {__version__}; install both from one '
+          f'release', file=sys.stderr)
+
+
 def describe(binary):
-    '''a ToolInfo built from what the tool says about itself.'''
+    '''a ToolInfo built from what the tool says about itself. a tool
+    of the core whose version is not the package's is said once on
+    stderr.'''
     p = subprocess.run([str(binary), '--describe'], capture_output=True)
     if p.returncode != 0:
         raise ProcError(f'{binary} --describe failed: '
-                        f'{p.stderr.decode().strip()}')
+                        f'{p.stderr.decode(errors="replace").strip()}')
     try:
         d = json.loads(p.stdout)
     except ValueError as exc:
         raise ProcError(f'{binary} --describe is not json: {exc}') from None
+    _say_version(binary, d.get('name'), d.get('version'))
     ## bool defaults normalize to the y/n the wrappers put on a
     ## command line, so stating one is the same stage as omitting it
     ## whatever the tool.toml spelling ("true") was. the type is
@@ -140,7 +195,13 @@ def stream_digest(fd, path, bufsize=COPY_BUF):
     the reads come off a pipe, so each returns what the pipe holds:
     64 KB on macos, up to the buffer here on linux once the pipe is
     widened to it. the buffer is allocated once; a fresh allocation
-    per read cost a third of the throughput when measured.'''
+    per read cost a third of the throughput when measured. fcntl is
+    imported here and only here: where there is none (windows) the
+    pipe keeps its size and the engine still imports (issue #168).'''
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
     if hasattr(fcntl, 'F_SETPIPE_SZ'):
         try:
             fcntl.fcntl(fd, fcntl.F_SETPIPE_SZ, bufsize)
@@ -276,8 +337,72 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
-                    f'{name} in $GB_BIN and on PATH')
+                    f'{name} in $GB_BIN and on PATH. the python package '
+                    f'runs the C tools and does not carry them: build and '
+                    f'install them with make install (docs/install.md), '
+                    f'then put the bin directory of the install on PATH '
+                    f'or name it in GB_BIN')
+
+
+def seam_start(tool, info, env):
+    '''
+    How a python-backed tool is started without its shim.
+
+    Args:
+        tool (str):      the name the flow knows the tool by
+        info (ToolInfo): what its binary said of itself
+        env  (dict):     the environment the task runs in
+
+    Returns:
+        None for a tool whose binary does the work; else (head, add):
+        the words that take the binary's place on the command line,
+        and what the shim would have added to the environment before
+        it started python: where its tools live and what they are
+        called (GB_BIN, GB_PREFIX), its version for the history line
+        (GB_TOOL_VERSION), and the package it serves first on
+        PYTHONPATH, which is the package the task key hashes.
+    '''
+    name = info.name if info.name in PYTHON_SEAM else tool
+    if name not in PYTHON_SEAM or name in SEAM_BINARY:
+        return None
+    py   = env.get('GB_PYTHON') or sys.executable
+    head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
+    if name in SEAM_NAMED:
+        head.append(name)
+    add = {}
+    if info.binary:
+        real = os.path.realpath(info.binary)
+        base = os.path.basename(str(info.binary))
+        add['GB_BIN'] = os.path.dirname(real)
+        if base.endswith(name) and len(base) > len(name):
+            add['GB_PREFIX'] = base[:-len(name)]
+    version = (info.tool_id or '').partition('@')[2]
+    if version:
+        add['GB_TOOL_VERSION'] = version
+    pkg = str(seam_package(info.binary, env))
+    old = env.get('PYTHONPATH')
+    add['PYTHONPATH'] = f'{pkg}:{old}' if old else pkg
+    return head, add
+
+
+def cli_path(path):
+    '''a path as the engine hands it to a tool on a command line. a
+    relative path that holds = or starts with - takes ./ in front, so
+    the tool reads a file and not key=value or an option (outside
+    review 2026-12-01, issue #166); any other path goes as it is, and
+    the history line a tool writes of it is what it was.'''
+    s = str(path)
+    if not os.path.isabs(s) and ('=' in s or s.startswith('-')):
+        return f'./{s}'
+    return s
+
+
+def shown(argv):
+    '''a command line as an error names it: the launcher's lines of
+    python, which no reader wants in a message, by a word.'''
+    return ' '.join('<boot>' if a == PY_BOOT else str(a) for a in argv)
 
 
 def resolve(tool):
@@ -366,24 +491,58 @@ class ProcExecutor:
         without also handing it to the tool a second time, where it
         would land in the output slot. the first input is exempt so a
         tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream.'''
+        keeps its stream. each is spelled by cli_path.'''
         named = {os.path.normpath(str(v)) for v in params.values()
                  if isinstance(v, str) and v}
         ins = [str(p) for p in inputs]
-        return ins[:1] + [p for p in ins[1:]
-                          if os.path.normpath(p) not in named]
+        return [cli_path(p) for p in ins[:1] + [
+            p for p in ins[1:] if os.path.normpath(p) not in named]]
+
+    def _head(self, task, tool, info, params):
+        '''what starts a tool, and what its environment gains: the
+        binary and nothing, or for a python-backed tool its module
+        and what the shim would have set (seam_start). the shim also
+        refused a name the registry does not hold before it started
+        python; with no shim in the way the engine refuses it here,
+        for a tool that declares its parameters.'''
+        seam = seam_start(tool, info, self.env)
+        if seam is None:
+            return [info.binary], {}
+        if info.param_names:
+            for k in params:
+                if k not in info.param_names and k not in _UNIVERSAL:
+                    ## as when the shim exited 1: nothing is left at
+                    ## the output to be taken for this task's result.
+                    self._discard(task.output)
+                    raise ProcError(f'task {task.name}: {tool} has no '
+                                    f'option named {k!r}')
+        return seam
 
     def argv(self, task):
+        return self._start(task)[0]
+
+    @staticmethod
+    def _unregistered(task, tool):
+        '''a task naming a tool with no binary registered: what a new
+        user can act on (issue #169).'''
+        return ProcError(f'task {task.name}: no binary registered for tool '
+                         f'{tool!r}; f.tool(describe(find_tool({tool!r}))) '
+                         f'registers it once the C tools, which the python '
+                         f'package does not carry, are built and installed '
+                         f'with make install (docs/install.md) and on PATH')
+
+    def _start(self, task):
+        '''(argv, env additions) of a plain task.'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
-            raise ProcError(f'task {task.name}: no binary registered '
-                            f'for tool {task.tool!r}')
+            raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
-        return ([info.binary] +
+        head, add = self._head(task, task.tool, info, rendered)
+        return (head +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
                 self.positionals(task.inputs, rendered) +
-                [str(task.output)] + self._pack_arg(task, info))
+                [cli_path(task.output)] + self._pack_arg(task, info)), add
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task; for a pipeline whose output was hashed as
@@ -392,14 +551,14 @@ class ProcExecutor:
         output back.'''
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus, cpus=cpus)
-        argv = self.argv(task)
+        argv, add = self._start(task)
         p = subprocess.run(argv, capture_output=True,
-                           env=self._env_for(task, gpus, cpus))
+                           env={**self._env_for(task, gpus, cpus), **add})
         if p.returncode != 0:
             self._discard(task.output)
-            raise ProcError(f'task {task.name}: {" ".join(argv)} '
+            raise ProcError(f'task {task.name}: {shown(argv)} '
                             f'exited {p.returncode}: '
-                            f'{p.stderr.decode().strip()}')
+                            f'{p.stderr.decode(errors="replace").strip()}')
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
@@ -443,12 +602,14 @@ class ProcExecutor:
         the output, because a partial file with a healthy header would
         be recorded as this key's result.'''
         argvs = []
+        adds  = []
         for i, (tool, params) in enumerate(task.pipeline):
             info = self.flow.tools.get(tool)
             if info is None or info.binary is None:
-                raise ProcError(f'task {task.name}: no binary registered '
-                                f'for tool {tool!r}')
-            argv = ([info.binary] +
+                raise self._unregistered(task, tool)
+            head, add = self._head(task, tool, info, params)
+            adds.append(add)
+            argv = (head +
                     [f'{k}={v}' for k, v in sorted(params.items())])
             if i == 0:
                 named = {}
@@ -478,7 +639,8 @@ class ProcExecutor:
                 p = subprocess.Popen(
                     argv, stdin=prev,
                     stdout=subprocess.PIPE if (stream or not last) else out,
-                    stderr=ef, env=self._env_for(task, gpus, cpus))
+                    stderr=ef,
+                    env={**self._env_for(task, gpus, cpus), **adds[i]})
                 if prev is not subprocess.DEVNULL:
                     prev.close()
                 prev = p.stdout
@@ -512,9 +674,12 @@ class ProcExecutor:
             procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
         errs = []
+        ## a tool's stderr is whatever bytes it wrote: undecodable ones
+        ## are replaced, so the exit codes decide and a failure is
+        ## named and discarded as any other (issue #165).
         for ef in errfs:
             ef.seek(0)
-            errs.append(ef.read().decode().strip())
+            errs.append(ef.read().decode(errors='replace').strip())
             ef.close()
 
         if any(rcs):

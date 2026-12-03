@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -10,11 +10,14 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "gbcli.h"
 #include "gbtest.h"
+#include "gbutil.h"
 #include "tools.h"
 
 static gb_error e;
@@ -145,6 +148,77 @@ static int select_with(const char *kv, gb_device_probe probe,
     fclose(tmp);
     gbcli_free(&a);
     return rc;
+}
+
+/* a stand-in with the one parameter of a memory budget, declared as
+ * transp, detrend, ttfield and winselect declare it. */
+static const gb_param mem_params[] = {
+    { "mem", "float", NULL, "gigabytes", NULL },
+};
+
+static const gb_tool mem_tool = {
+    "t", "a tool with a memory budget that exists only in this test",
+    "a description\n", test_usage, 1,
+    mem_params, (int)(sizeof mem_params / sizeof mem_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
+/* gbcli_mem_budget for one mem= value, or none when kv is null, with
+ * stderr captured as select_with captures it, so a refusal's sentence
+ * is testable. */
+static int64_t budget_with(const char *kv, char *msg, size_t cap)
+{
+    gb_args  a;
+    gb_error err;
+    char    *argv[2];
+    int      argc = (kv != NULL) ? 2 : 1;
+    int      saved;
+    int64_t  got;
+    size_t   n;
+    FILE    *tmp = tmpfile();
+
+    argv[0] = (char *)"t";
+    argv[1] = (char *)kv;
+    msg[0]  = '\0';
+    if (tmp == NULL) return -99;
+    if (gbcli_parse(&a, &mem_tool, argc, argv, &err) != 0) {
+        fclose(tmp);
+        return -98;
+    }
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    got = gbcli_mem_budget(&a, "t");
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    gbcli_free(&a);
+    return got;
+}
+
+/* the variables the budget reads for a SLURM limit, in the order
+ * slurm_env takes them. */
+static const char *const slurm_names[3] = {
+    "SLURM_MEM_PER_NODE", "SLURM_MEM_PER_CPU", "SLURM_CPUS_ON_NODE"
+};
+
+/* set each of the three to its value, or unset it when that is null. */
+static void slurm_env(const char *node, const char *cpu, const char *ncpu)
+{
+    const char *val[3];
+    int         i;
+
+    val[0] = node;
+    val[1] = cpu;
+    val[2] = ncpu;
+    for (i = 0; i < 3; i++) {
+        if (val[i] != NULL) setenv(slurm_names[i], val[i], 1);
+        else                unsetenv(slurm_names[i]);
+    }
 }
 
 int main(void)
@@ -647,6 +721,81 @@ int main(void)
                               msg, sizeof msg), 0);
         CHECK_INT(dev, GB_DEVICE_CPU);
         CHECK_STR(msg, "t: device=cpu (not a cuda build)\n");
+    }
+
+    /* mem= is gigabytes, the budget bytes. a budget past what int64_t
+     * holds (2^33 GB is 2^63 bytes, and inf) is no limit, the largest
+     * count: the conversion was undefined, arm64 saturated and x86-64
+     * gave INT64_MIN, which its tool took for a refusal and left
+     * without a word (issue #174). 2^33 - 1 GB still converts, exactly.
+     * nan, zero and a negative are refused in a sentence, as before. */
+    {
+        char msg[256];
+
+        CHECK_INT(budget_with("mem=1", msg, sizeof msg), (int64_t)1 << 30);
+        CHECK_INT(budget_with("mem=0.5", msg, sizeof msg), (int64_t)1 << 29);
+        CHECK_INT(budget_with("mem=8589934591", msg, sizeof msg),
+                  (int64_t)8589934591 << 30);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=8589934592", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=1e30", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=inf", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=nan", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=nan must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=0", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=0 must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=-1", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=-1 must be positive, in gigabytes\n");
+    }
+
+    /* with no mem=, SLURM's limit is one of those the budget takes the
+     * tightest of, in megabytes: SLURM_MEM_PER_NODE, or SLURM_MEM_PER_CPU
+     * times SLURM_CPUS_ON_NODE. one of 2^63 bytes or more (2^43 MB,
+     * inf, a product past a double) reads as none, as an unset one
+     * does, and the machine's own governs: its conversion to bytes was
+     * undefined, as mem='s was (issue #174). arm64 saturated and
+     * x86-64 gave a negative count, which the budget passed over, so
+     * only a sanitizer build shows the difference, by halting. 100 MB,
+     * under any machine's limit, governs [control]. the three are put
+     * back. */
+    {
+        char    msg[256];
+        char   *keep[3];
+        int64_t mach;
+        int     i;
+
+        for (i = 0; i < 3; i++) {
+            const char *v = getenv(slurm_names[i]);
+
+            keep[i] = (v != NULL) ? strdup(v) : NULL;
+        }
+        slurm_env(NULL, NULL, NULL);
+        mach = budget_with(NULL, msg, sizeof msg);
+        CHECK(mach >= (int64_t)64 << 20);
+        slurm_env("1e30", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("inf", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("8796093022208", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env(NULL, "1e300", "1e10");
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("100", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg),
+                  (int64_t)(104857600.0 * 0.7));
+        slurm_env(NULL, "50", "2");
+        CHECK_INT(budget_with(NULL, msg, sizeof msg),
+                  (int64_t)(104857600.0 * 0.7));
+        CHECK_STR(msg, "");
+        slurm_env(keep[0], keep[1], keep[2]);
+        for (i = 0; i < 3; i++) free(keep[i]);
     }
 
     /* a cpu-only tool carries no device declaration; the whole
