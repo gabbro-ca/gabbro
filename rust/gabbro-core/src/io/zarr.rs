@@ -389,7 +389,12 @@ impl ZarrOut {
         if path.exists() && !path.join("zarr.json").is_file() {
             bail!("{} exists and is not a zarr array; refusing to replace it", path.display());
         }
-        if inputs.iter().any(|i| same_file::is_same_file(i, path).unwrap_or(false)) {
+        // the store itself, or one holding an input (a group around the array read)
+        let holds = |i: &PathBuf| match (fs::canonicalize(i), fs::canonicalize(path)) {
+            (Ok(i), Ok(o)) => i.starts_with(o),
+            _ => false,
+        };
+        if inputs.iter().any(|i| same_file::is_same_file(i, path).unwrap_or(false) || holds(i)) {
             bail!("'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv", path.display());
         }
         Ok(ZarrOut { path: path.to_path_buf(), state: None, done: false })
@@ -466,9 +471,11 @@ impl Sink for ZarrOut {
         let store = Arc::new(LocalStore::new(&self.path)?);
         // marked unfinished until `finish`, so a reader can tell a run
         // that died from a store with chunks never written
+        // (a header with no history gets a line of its own for the mark)
         let mut marked = m.clone();
-        if let Some(last) = marked.history.last_mut() {
-            last.push_str(UNFINISHED);
+        match marked.history.last_mut() {
+            Some(last) => last.push_str(UNFINISHED),
+            None => marked.history.push(format!("# a write{UNFINISHED}")),
         }
         let mut attrs = Map::new();
         attrs.insert(ATTR.into(), attribute(&marked));
@@ -552,6 +559,40 @@ mod tests {
         std::mem::forget(out);
         let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
         assert!(e.message().contains("didn't finish") && e.message().contains("(unfinished)"), "{}", e.message());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn a_killed_run_with_no_history_is_refused_too() {
+        let p = store_path("killed_bare");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]).unwrap(), Format::NativeFloat).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
+        std::mem::forget(out);
+        let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
+        assert!(e.message().contains("didn't finish"), "{}", e.message());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn a_finished_bare_store_has_no_history() {
+        let p = store_path("finished_bare");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]).unwrap(), Format::NativeFloat).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        assert!(ZarrIn::open(&p).unwrap().meta.history.is_empty());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn an_output_holding_an_input_is_refused() {
+        let p = store_path("holder");
+        fs::create_dir_all(p.join("a")).unwrap();
+        fs::write(p.join("zarr.json"), "{}").unwrap();
+        fs::write(p.join("a").join("zarr.json"), "{}").unwrap();
+        let e = ZarrOut::create(&p, &[p.join("a")]).err().expect("refused");
+        assert!(e.message().contains("also an input"), "{}", e.message());
         let _ = fs::remove_dir_all(&p);
     }
 

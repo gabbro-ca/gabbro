@@ -139,7 +139,11 @@ pub(crate) fn is_storage(ob: &Bound<'_, PyAny>) -> PyResult<bool> {
     if ob.is_instance_of::<PyList>() || ob.is_instance_of::<PyTuple>() {
         return Ok(false);
     }
-    Ok(ob.hasattr("shape")? && ob.hasattr("dtype")? && ob.hasattr("__getitem__")?)
+    if !(ob.hasattr("shape")? && ob.hasattr("dtype")? && ob.hasattr("__getitem__")?) {
+        return Ok(false);
+    }
+    // a dtype numpy reads (a torch tensor's isn't), else it is converted
+    Ok(ob.py().import("numpy")?.call_method1("dtype", (ob.getattr("dtype")?,)).is_ok())
 }
 
 /// `ob` as storage: itself when it is one, else `np.asanyarray(ob)`.
@@ -148,14 +152,15 @@ fn storage<'py>(ob: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
 }
 
 /// zarr-python, or the ImportError saying how to get it.
+/// zarr-python 2 counts as missing: its API and store layout are older.
 pub(crate) fn zarr(py: Python<'_>) -> PyResult<Bound<'_, PyModule>> {
-    py.import("zarr").map_err(|e| {
-        if e.is_instance_of::<PyImportError>(py) {
-            PyImportError::new_err("a cube on disk needs zarr-python: pip install gabbro-rs[zarr]")
-        } else {
-            e
-        }
-    })
+    let missing = || PyImportError::new_err("a cube on disk needs zarr-python 3: pip install gabbro-rs[zarr]");
+    let z = py.import("zarr").map_err(|e| if e.is_instance_of::<PyImportError>(py) { missing() } else { e })?;
+    let version: String = z.getattr("__version__").and_then(|v| v.extract()).unwrap_or_default();
+    match version.split('.').next().and_then(|m| m.parse::<u32>().ok()) {
+        Some(major) if major >= 3 => Ok(z),
+        _ => Err(missing()),
+    }
 }
 
 /// The header a store's "gabbro" attribute gives (a `zarr.Array`, or

@@ -16,7 +16,6 @@ use pyo3::prelude::*;
 use pyo3::types::PySlice;
 
 use crate::arrays::{raw_bytes, require};
-use crate::err;
 use crate::io::format_of;
 
 /// Bytes a slab aims for: whole rows of the slowest axis, as a store's
@@ -123,19 +122,28 @@ pub(crate) struct Samples {
 }
 
 pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[usize]) -> PyResult<Samples> {
-    if let Some(dir) = local_store(storage) {
-        let z = py.detach(|| ZarrIn::open(&dir)).map_err(err)?;
-        // the cube's counts are the store's (the cube's own axes may differ
-        // in anything else)
-        if z.meta.counts() == counts {
-            let fmt = z.fmt;
-            return Ok(Samples { source: Box::new(z), fmt, store: Some(dir) });
+    let store = local_store(storage);
+    if let Some(dir) = &store {
+        match py.detach(|| ZarrIn::open(dir)) {
+            // the cube's counts are the store's (the cube's own axes may
+            // differ in anything else)
+            Ok(z) if z.meta.counts() == counts => {
+                let fmt = z.fmt;
+                return Ok(Samples { source: Box::new(z), fmt, store });
+            }
+            Ok(_) => {}
+            // a codec the core wasn't built with is read through zarr-python
+            // instead, but a gb run that died is still refused
+            Err(_) => {
+                crate::cube::header_of(py, storage, dir)?;
+            }
         }
     }
+    // read in slabs, the store (if any) still guarded from being written over
     let np = py.import("numpy")?;
     let dt = np.call_method1("dtype", (storage.getattr("dtype")?,))?.call_method1("newbyteorder", ("=",))?;
     let fmt = format_of(dt.cast::<PyArrayDescr>()?)?;
-    Ok(Samples { source: Box::new(Slabs::new(storage, &dt, fmt.esize())?), fmt, store: None })
+    Ok(Samples { source: Box::new(Slabs::new(storage, &dt, fmt.esize())?), fmt, store })
 }
 
 /// Write every sample of `s` into `sink` with the header `meta`, a slab at

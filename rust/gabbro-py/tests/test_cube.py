@@ -355,3 +355,15 @@ def test_without_zarr_python(work, monkeypatch):
     for call in (lambda: Cube.zeros([4], path="z.zarr"), lambda: gr.open("c.zarr", writable=True)):
         with pytest.raises(ImportError, match=r"gabbro-rs\[zarr\]"):
             call()
+
+
+def test_zarr_2_counts_as_missing(work, monkeypatch):
+    import types
+
+    gr.open("in.rsf").write("c.zarr")
+    old = types.ModuleType("zarr")
+    old.__version__ = "2.18.7"
+    monkeypatch.setitem(__import__("sys").modules, "zarr", old)
+    np.testing.assert_array_equal(gr.open("c.zarr").data, np.asarray(gr.open("in.rsf")))
+    with pytest.raises(ImportError, match=r"gabbro-rs\[zarr\]"):
+        Cube.zeros([4], path="z.zarr")
