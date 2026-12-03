@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e9988db2` (2026-12-02) libgb, datapath: a directory outside the home named myhome has a place of its own in the GB_DATAPATH mirror, which now inverts exactly
 - `aa5aa00d` (2026-12-02) convolve, fft1, cli: a filter 2^31 samples away gives zeros, opt=y past the last good length is refused, and mem= past 2^63 bytes is no limit
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
 - `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
