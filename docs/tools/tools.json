@@ -4168,7 +4168,7 @@
    "name": "threshold",
    "binary": "gbthreshold",
    "summary": "Zero the small values, hard or soft.",
-   "description": "mode=hard zeroes every value with |x| below value= and keeps the\nrest as they are; a sample exactly at the threshold survives.\nmode=soft also shrinks what survives toward zero by the\nthreshold, out = sgn(x) (|x| - value), which is the estimator of\nDonoho's de-noising. value= must be given, finite, and not\nnegative; value=0 changes nothing under either mode and is\nrefused, and so is a nan or inf value. The whole input is held\nin memory. Float data only; run dd first for anything else.\n",
+   "description": "mode=hard zeroes every value with |x| below value= and keeps the\nrest as they are; a sample exactly at the threshold survives.\nmode=soft also shrinks what survives toward zero by the\nthreshold, out = sgn(x) (|x| - value), which is the estimator of\nDonoho's de-noising. value= must be given, finite, and not\nnegative; value=0 changes nothing under either mode and is\nrefused, and so is a nan or inf value. The whole input is held\nin memory. Float or double data; run dd first for anything\nelse. The output keeps the input's type, and a double input is\nheld to the threshold as given.\n",
    "params": [
     {
      "name": "value",

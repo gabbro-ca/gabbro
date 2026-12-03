@@ -1718,6 +1718,35 @@ def test_threshold(build, work):
             got, ref, rtol=1e-6, atol=1e-7)
         check('threshold mode=soft matches numpy', ok)
 
+    ## float64 in, float64 out, held to the threshold as given: 0.1
+    ## is not a float32, and values 1e-12 either side of it fall on
+    ## their own side
+    a64 = fine64(rng, (4, 50))
+    a64[0, :4] = [0.1, 0.1 - 1e-12, -0.1 - 1e-12, 0.1 + 1e-12]
+    src8 = work / 'thr_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for mode, ref in [
+        ('hard', np.where(np.abs(a64) < 0.1, 0.0, a64)),
+        ('soft', np.sign(a64) * np.maximum(np.abs(a64) - 0.1, 0.0)),
+    ]:
+        p = run(build, 'threshold', 'value=0.1', f'mode={mode}', src8,
+                out=out)
+        check(f'threshold mode={mode} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'threshold mode={mode} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'threshold mode={mode} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL) and
+              (got[0, 1] == 0.0) and (got[0, 2] != 0.0),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- mask ----------------------------------------------------------
 ## the int mask against numpy's comparison, exact. a double input is
