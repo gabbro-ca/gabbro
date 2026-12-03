@@ -103,6 +103,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
+- `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
+- `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
+- `90d4bf85` (2026-12-03) Merge fix-192 into fixes-round-3: the bridges: interface_top.dat keeps relief finer than a centimeter, station positions as given, MTUQ refine output and sac.write refused in a sentence where they ended in a traceback (#192); the bridge spec keeps the later Updated line; HISTORY kept newest first
+- `784cb512` (2026-12-03) Merge fix-191 into fixes-round-3: specfem3d refuses a time step, a length or a count that cannot work, in one sentence naming it, before any file is written (#191); HISTORY kept newest first
 - `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
 - `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
 - `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
