@@ -235,15 +235,18 @@ def main():
     ## ---- gb orphans -----------------------------------------------------
 
     ## a named output puts its binary at the mirror of the header's
-    ## own directory; the walk finds it and says it is in place.
+    ## own directory, under the home or not (ADR 0013; ci's temp root
+    ## is under the home on a self-hosted runner, #207); the walk finds
+    ## it and says it is in place.
+    from gabbro import datapath
     spikes = work / 'spikes.rsf'
     tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
     mirrored = binaries()
+    want     = root / datapath.place(work.resolve(), datapath.home()) / 'spikes.rsf@'
     check('the binary landed under the root', len(mirrored) == 1,
           repr(mirrored))
     check('the mirror is the header\'s own path',
-          mirrored and mirrored[0] == root / str(work.resolve())[1:] / 'spikes.rsf@',
-          repr(mirrored))
+          mirrored and mirrored[0] == want, f'{mirrored}, want {want}')
     p = run('orphans')
     check('orphans: one in place, none stale',
           '1 binaries in place, 0 stale' in p.stdout, p.stdout)
