@@ -53,9 +53,12 @@ SPECFEM3D or MTUQ installed.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
   breaks the driver contract refused, a damaged npz among it, of
-  arrays short and longer than zipfile's first read, and an index or
-  a template that does not read as a json object; samples that cannot
-  be placed or weighted dropped and counted.
+  arrays short and longer than zipfile's first read, a delta_95 that
+  does not read as numbers, and an index or a template that does not
+  read as a json object; samples that cannot be placed or weighted
+  dropped and counted, a complex one among them; a value of the
+  summary that is not a number, or a best_full or a dbic_at_zbest
+  that is not a json object, left out of the header and said.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -1375,6 +1378,100 @@ def test_mtuq(tmp, gf):
     check(kb['nsamples'] == kd['nsamples'] == kf['nsamples'] == 2000
           and np.array_equal(lune('big'), lune('bigz')) and np.array_equal(lune('big'), lune('four')),
           f'[control] 2000 samples stored, deflated and beside a damaged fourth array {kb} {kd} {kf}')
+
+    ## the summary of the refine json is read as the contract has it
+    ## (issue #217): a delta_95 whose values do not read as numbers holds
+    ## no interval of delta and is refused naming the file and delta_95,
+    ## with no histogram written; the other values are written when the
+    ## json has them, so null is absent, and a best_full or a
+    ## dbic_at_zbest that is not a json object, or a value that is not a
+    ## number, is left out of the header and said once
+    import warnings
+    res  = {'best_depth_km': 1.0, 'delta_95': [28.1, 45.5], 'ess': 1000.0, 'fit_ok': False,
+            'best_full': {'gamma': -11.8, 'delta': 35.5, 'mw': 3.43},
+            'dbic_at_zbest': {'full': 0.0, 'crack_1.5': 9.4}}
+    best = ('gamma_best', 'delta_best', 'mw_best')
+    dbic = ('dbic_full', 'dbic_crack_1p5')
+    for name, v95 in (('d95txt', ['a', 'b']), ('d95obj', [{'lo': 28.1}, 45.5]), ('d95lst', [[28.1], 45.5]),
+                      ('d95null', [None, 45.5]), ('d95bool', [True, 45.5])):
+        refused(refine(name, dict(res, delta_95=v95), g3, d3, l3), f'a delta_95 of {v95}',
+                f'refine_{name}.json: delta_95 holds a value that does not read as a number')
+        check(not (tmp / f'lune_{name}.rsf').exists(), f'a delta_95 of {v95} refused, a histogram written')
+    ## the control: the stand-in driver's json is written as written, and
+    ## nothing is said
+    said = []
+    kr   = refine('res', res, g3, d3, l3, log=said.append)()
+    sums = ('best_depth_km', 'delta_lo', 'delta_hi', 'ess') + best + dbic
+    check(not said and {x: kr.get(x) for x in sums} == dict(
+              best_depth_km=1.0, delta_lo=28.1, delta_hi=45.5, ess=1000.0, gamma_best=-11.8,
+              delta_best=35.5, mw_best=3.43, dbic_full=0.0, dbic_crack_1p5=9.4),
+          f'[control] the stand-in driver\'s json {kr}, said {said}')
+
+    def summary(name, js, drop, *notes):
+        '''the refine files of name with the three samples, imported: drop
+        not written, every other key of the summary as the stand-in's, the
+        histogram the stand-in's, and the notes said once, or nothing said
+        when there are none.'''
+        said = []
+        k    = refine(name, js, g3, d3, l3, log=said.append)()
+        same = {x: kr[x] for x in kr if x not in drop + ('run_name', 'source')}
+        check(not any(x in k for x in drop) and {x: k.get(x) for x in same} == same,
+              f'{name}: written {k}')
+        check(np.array_equal(lune(name), lune('res')), f'{name}: not the histogram of the stand-in json')
+        check((not said) if not notes else (len(said) == 1 and f'refine_{name}.json' in said[0]
+                                            and all(n in said[0] for n in notes)), f'{name}: said {said}')
+
+    summary('bfnull', dict(res, best_full=None), best)
+    summary('dbnull', dict(res, dbic_at_zbest=None), dbic)
+    summary('bfnone', {x: v for x, v in res.items() if x != 'best_full'}, best)
+    summary('bflist', dict(res, best_full=[-11.8, 35.5, 3.43]), best, 'best_full is not a json object')
+    summary('dblist', dict(res, dbic_at_zbest=[0.0, 9.4]), dbic, 'dbic_at_zbest is not a json object')
+    summary('esstxt', dict(res, ess='many'), ('ess',), 'ess is not a number')
+    summary('essobj', dict(res, ess={'n': 1000}), ('ess',), 'ess is not a number')
+    summary('zbool', dict(res, best_depth_km=True), ('best_depth_km',), 'best_depth_km is not a number')
+    summary('bfg', dict(res, best_full={'gamma': [-11.8], 'delta': 35.5, 'mw': 3.43}), ('gamma_best',),
+            'gamma of best_full is not a number')
+    summary('dbv', dict(res, dbic_at_zbest={'full': 0.0, 'crack_1.5': {'v': 9.4}}), ('dbic_crack_1p5',),
+            'crack_1.5 of dbic_at_zbest is not a number')
+    summary('two', dict(res, best_full='x', ess=[1000.0]), best + ('ess',),
+            'best_full is not a json object', 'ess is not a number')
+
+    ## text that reads as a number is that number: the header holds the
+    ## lines the stand-in's numbers give, not quoted text
+    def head(name):
+        raw = (tmp / f'lune_{name}.rsf').read_bytes().split(rsf.SEPARATOR)[0].decode()
+        return [x for x in raw.splitlines() if not x.startswith(('run_name=', 'source='))]
+
+    kn = refine('numsum', dict(res, delta_95=['28.1', '45.5'], ess='1000', best_depth_km=' 1.0 ',
+                               best_full={'gamma': '-11.8', 'delta': 35.5, 'mw': '3.43'},
+                               dbic_at_zbest={'full': '0', 'crack_1.5': '9.4'}), g3, d3, l3)()
+    check({x: kn.get(x) for x in sums} == {x: kr.get(x) for x in sums} and head('numsum') == head('res'),
+          f'the summary as text that reads as numbers {kn}: {head("numsum")}')
+
+    ## a complex sample whose imaginary part is not zero, or NaN, has no
+    ## place on the lune: dropped and counted with no warning of numpy's,
+    ## in gamma, delta or logw, the histogram that of the two kept
+    for name, g, dl, lw in (('cg', [0.0, 5.0 + 2.0j, -5.0], d3, l3),
+                            ('cgn', [0.0, complex(5.0, nan), -5.0], d3, l3),
+                            ('cd', g3, [10.0, 20.0 - 1.0j, 30.0], l3),
+                            ('cw', g3, d3, [0.0, -1.0 + 1e-9j, -2.0])):
+        said = []
+        with warnings.catch_warnings(record=True) as ws:
+            warnings.simplefilter('always')
+            k = refine(name, d95, g, dl, lw, log=said.append)()
+        check(k.get('nsamples') == 2 and k.get('ndropped') == 1 and np.array_equal(lune(name), lune('pair')),
+              f'{name}: a complex sample kept {k}')
+        check(not ws, f'{name}: numpy warned {[str(q.message) for q in ws]}')
+        check(len(said) == 1 and '1 of 3 samples dropped' in said[0] and 'complex' in said[0],
+              f'{name}: said {said}')
+    ## the control: the three samples as complex arrays whose imaginary
+    ## parts are zero are read as their real parts, with no warning
+    with warnings.catch_warnings(record=True) as ws:
+        warnings.simplefilter('always')
+        k = refine('c0', d95, np.array(g3) + 0j, np.array(d3) + 0j, np.array(l3) + 0j)()
+    check(k.get('nsamples') == 3 and k.get('ndropped') == 0 and np.array_equal(lune('c0'), lune('three')),
+          f'[control] complex arrays whose imaginary parts are zero {k}')
+    check(not ws, f'complex arrays whose imaginary parts are zero: numpy warned {[str(q.message) for q in ws]}')
     ## the index of export_greens and the template of write_par are read
     ## as json too: one that does not read as a json object is refused
     ## naming it, and nothing is written (issue #192)

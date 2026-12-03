@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 00:56 MST
+Updated 2026-12-03 10:54 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -491,13 +491,26 @@ $n_2$ = $\delta$ from $-90$ to $90$ deg, cell centres on the axes, the
 normalized weights summed per cell (the cells sum to one); the
 header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
-each family.
+each family. Each value is written as a number: a json number as
+given, and text that reads as a number as that number. `delta_95` is
+required (below); the others are written when the json has them:
+`null` is absent, and a value that is not a number, or a `best_full`
+or a `dbic_at_zbest` that is not a json object, is left out of the
+header and said once through `log`, naming the file and the key,
+since the histogram does not need them. Changed 2026-12-03 10:54 MST (issue
+#217): the summary was written as the json gave it, so text and
+booleans went into the header as given (`delta_95` among them), an
+object or a list ended in a `TypeError` of the RSF writer, and a
+`best_full` or a `dbic_at_zbest` that was not a json object in an
+`AttributeError`, a `best_full` of `null` among them.
 
 A sample that cannot be placed or weighted is dropped and counted,
-not refused: one whose $\gamma$, $\delta$ or log weight is NaN, whose
-log weight is $+\infty$, or that lies off the lune ($\gamma$ outside
-$-30$ to $30$ deg, $\delta$ outside $-90$ to $90$ deg; the edge is on
-it). The weights are normalized over the samples kept, so the cells
+not refused: one whose $\gamma$, $\delta$ or log weight is NaN, or
+complex with an imaginary part that is not zero, whose log weight is
+$+\infty$, or that lies off the lune ($\gamma$ outside $-30$ to $30$
+deg, $\delta$ outside $-90$ to $90$ deg; the edge is on it). An array
+whose imaginary parts are all zero is read as its real parts. The
+weights are normalized over the samples kept, so the cells
 sum to one whatever was dropped. A log weight of $-\infty$ is a
 weight of zero and is kept. The header key `nsamples` is the number
 of samples kept and `ndropped` the number dropped, 0 when none, and
@@ -506,11 +519,13 @@ is not zero. Changed 2026-12-01 10:45 MST (issue #145): the weights were normali
 before the samples off the lune fell out of the histogram, so its
 cells summed to less than one, and one NaN log weight, or log
 weights all $-\infty$, made every cell NaN; `nsamples` counted every
-sample each time.
+sample each time. Changed 2026-12-03 10:54 MST (issue #217): a complex value was
+read as its real part, under numpy's `ComplexWarning`, so a sample
+whose imaginary part was not zero was placed on the lune.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json that does not read as json or holds no `delta_95` pair, an npz
+json that does not read as json or holds no `delta_95` pair of numbers, an npz
 that does not read as one (empty or cut short among them) or lacks
 one of the three arrays, an array that does not read from it, the
 npz being damaged (each array is read to its end, where zipfile
