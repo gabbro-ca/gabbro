@@ -113,8 +113,8 @@ int gb_tool_velan(int argc, char **argv)
     double   *nrg  = NULL;
     double   *pfx  = NULL;
     double   *pfy  = NULL;
-    double   *sfx  = NULL;      /* a double gather's block tails */
-    double   *sfy  = NULL;
+    double   *tlx  = NULL;      /* a double gather's block tails */
+    double   *tly  = NULL;
     gb_axis   ax1, ax2, vax;
     char      unit_buf[128];
     double    v0, dv;
@@ -220,8 +220,8 @@ int gb_tool_velan(int argc, char **argv)
     if (dbl) {
         ddat = malloc((size_t)total * sizeof *ddat);
         dres = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *dres);
-        sfx  = malloc((size_t)n1 * sizeof *sfx);
-        sfy  = malloc((size_t)n1 * sizeof *sfy);
+        tlx  = malloc((size_t)n1 * sizeof *tlx);
+        tly  = malloc((size_t)n1 * sizeof *tly);
     } else {
         data = malloc((size_t)total * sizeof *data);
         res  = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
@@ -230,7 +230,7 @@ int gb_tool_velan(int argc, char **argv)
     nrg   = malloc((size_t)n1 * sizeof *nrg);
     pfx   = malloc(((size_t)n1 + 1) * sizeof *pfx);
     pfy   = malloc(((size_t)n1 + 1) * sizeof *pfy);
-    if ((dbl ? ddat == NULL || dres == NULL || sfx == NULL || sfy == NULL
+    if ((dbl ? ddat == NULL || dres == NULL || tlx == NULL || tly == NULL
              : data == NULL || res == NULL) ||
         stk == NULL || nrg == NULL || pfx == NULL || pfy == NULL) {
         rc = fail_msg("out of memory");
@@ -287,7 +287,7 @@ int gb_tool_velan(int argc, char **argv)
              * inside blocks of the window's length, so a quiet window
              * after a loud one keeps double accuracy. */
             if (dbl) {
-                block_sums(stk, nrg, n1, w, pfx, pfy, sfx, sfy);
+                block_sums(stk, nrg, n1, w, pfx, pfy, tlx, tly);
             } else {
                 pfx[0] = pfy[0] = 0.0;
                 for (i = 0; i < n1; i++) {
@@ -303,8 +303,8 @@ int gb_tool_velan(int argc, char **argv)
                 if (lo < 0)      lo = 0;
                 if (hi > n1 - 1) hi = n1 - 1;
                 if (dbl) {
-                    ssq   = win_sum(pfx, sfx, lo, hi, w);
-                    nrg_w = (double)n2 * win_sum(pfy, sfy, lo, hi, w);
+                    ssq   = win_sum(pfx, tlx, lo, hi, w);
+                    nrg_w = (double)n2 * win_sum(pfy, tly, lo, hi, w);
                 } else {
                     ssq   = pfx[hi + 1] - pfx[lo];
                     nrg_w = (double)n2 * (pfy[hi + 1] - pfy[lo]);
@@ -357,8 +357,8 @@ done:
     free(nrg);
     free(pfx);
     free(pfy);
-    free(sfx);
-    free(sfy);
+    free(tlx);
+    free(tly);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("velan", &e);
