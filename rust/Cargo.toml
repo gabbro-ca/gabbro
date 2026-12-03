@@ -20,7 +20,7 @@ rust-version = "1.98"
 gabbro-core = { path = "gabbro-core" }
 gabbro-cli  = { path = "gabbro-cli" }
 bytemuck    = { version = "1.25", features = ["extern_crate_alloc"] }
-clap        = { version = "4.6", features = ["string"] }
+clap        = { version = "4.6", features = ["derive", "string"] }
 memmap2     = "0.9"
 ndarray     = "0.17"
 num-complex = { version = "0.4", features = ["bytemuck"] }

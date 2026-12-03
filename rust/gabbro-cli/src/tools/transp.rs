@@ -5,9 +5,9 @@
 // Provenance: port of tools/transp/main.c and gbcli_mem_budget in
 // src/cli/gbutil.c.
 
-use clap::{ArgMatches, Command};
-use gabbro_core::io::{Reader, Sink, Source, Writer};
+use clap::ArgMatches;
 use gabbro_core::fmt::fmt_double;
+use gabbro_core::io::{Reader, Sink, Source, Writer};
 use gabbro_core::kernels::transp::{parse_plane, transp_chunked, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
@@ -17,29 +17,33 @@ use crate::cli;
 /// The most output held at once, whatever the budget allows.
 const CHUNK_MAX: usize = 64 << 20;
 
-pub fn command() -> Command {
-    let cmd = Command::new("transp")
-        .about("Swap two axes of a hypercube")
-        .long_about(
-            "The axes trade places whole: n, d, o, label, and unit move together. Naming an axis past the \
-             input's last treats it as length one, so --plane 13 on a 2-D file makes a 3-D one. An RSF file \
-             input is memory-mapped and the output written in order, in pieces within --mem. Anything else \
-             (a pipe, a zarr store, an arrow stream) is read in order, one slab of the axes up to the higher \
-             swapped one at a time, and refused when that slab does not fit --mem.",
-        )
-        .arg(cli::int("plane", "the two axes to swap, as two digits, e.g. 13 [default: 12]"))
-        .arg(cli::float(
-            "mem",
-            "gigabytes the tool may hold at once [default: 70 percent of the tightest of the cgroup, SLURM, \
-             and node limits]",
-        ));
-    cli::common(cmd, "the input")
+/// Swap two axes of a hypercube
+#[derive(clap::Parser)]
+#[command(
+    name = "transp",
+    allow_negative_numbers = true,
+    long_about = "The axes trade places whole: n, d, o, label, and unit move together. Naming an axis past the \
+                  input's last treats it as length one, so --plane 13 on a 2-D file makes a 3-D one. An RSF file \
+                  input is memory-mapped and the output written in order, in pieces within --mem. Anything else \
+                  (a pipe, a zarr store, an arrow stream) is read in order, one slab of the axes up to the higher \
+                  swapped one at a time, and refused when that slab does not fit --mem."
+)]
+pub struct Args {
+    /// the two axes to swap, as two digits, e.g. 13 [default: 12]
+    #[arg(long)]
+    pub plane: Option<i64>,
+    /// gigabytes the tool may hold at once [default: 70 percent of the tightest of the cgroup, SLURM,
+    /// and node limits]
+    #[arg(long)]
+    pub mem: Option<f64>,
+    #[command(flatten)]
+    pub common: cli::Common,
 }
 
 /// Bytes the tool may hold: --mem in gigabytes, else 70 percent of the
 /// tightest known limit, never under 64 MiB.
-fn mem_budget(m: &ArgMatches) -> Result<u64> {
-    if let Some(&gb) = m.get_one::<f64>("mem") {
+fn mem_budget(mem: Option<f64>) -> Result<u64> {
+    if let Some(gb) = mem {
         if gb.is_nan() || gb <= 0.0 {
             bail!("mem={} must be positive, in gigabytes", fmt_double(gb));
         }
@@ -51,15 +55,17 @@ fn mem_budget(m: &ArgMatches) -> Result<u64> {
 /// The step for a chain: the whole cube in memory (gb transp itself
 /// streams a file through within --mem instead).
 pub fn step(m: &ArgMatches) -> Result<Step> {
-    let (a, b) = parse_plane(m.get_one::<i64>("plane").copied().unwrap_or(12))?;
-    steps::transp_step(a, b)
+    let a: Args = cli::parse(m)?;
+    let (pa, pb) = parse_plane(a.plane.unwrap_or(12))?;
+    steps::transp_step(pa, pb)
 }
 
 pub fn run(m: &ArgMatches) -> Result<()> {
-    let (pa, pb) = parse_plane(m.get_one::<i64>("plane").copied().unwrap_or(12))?;
-    let budget = mem_budget(m)?;
+    let a: Args = cli::parse(m)?;
+    let (pa, pb) = parse_plane(a.plane.unwrap_or(12))?;
+    let budget = mem_budget(a.mem)?;
 
-    let (inputs, output) = cli::files(m, 1)?;
+    let (inputs, output) = a.common.files(1)?;
     let mut inp = Reader::open(inputs[0].as_deref())?;
     let (meta, fmt) = (inp.meta(), inp.format());
     // an axis named past the input's last is read as the header gave it
@@ -84,7 +90,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let room = if mapped { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out = Writer::create(output.as_deref(), cli::layout(m), &inp.files())?;
+    let mut out = Writer::create(output.as_deref(), a.common.layout(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb transp: {note}");
     }

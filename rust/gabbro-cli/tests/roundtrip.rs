@@ -100,7 +100,7 @@ fn files_under(d: &Path) -> Vec<PathBuf> {
 fn named_output_splits_under_datapath() {
     let dir = workdir("named");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
-    ok(gb(&dir, &["window", "--n1", "2", "in.rsf", "out.rsf"]).output().unwrap());
+    ok(gb(&dir, &["window", "--n", "1=2", "in.rsf", "out.rsf"]).output().unwrap());
 
     let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
     assert_under_datapath(&bin, &dir);
@@ -204,7 +204,7 @@ fn smooth_and_bandpass_round_trip_through_files() {
     let dir = workdir("float");
     let c = vec![2.5f32; N1 * N2];
     fs::write(dir.join("c.rsf"), packed(&c)).unwrap();
-    ok(gb(&dir, &["smooth", "--rect1", "3", "--rect2", "2", "c.rsf", "s.rsf"]).output().unwrap());
+    ok(gb(&dir, &["smooth", "--rect", "1=3", "--rect", "2=2", "c.rsf", "s.rsf"]).output().unwrap());
     for (x, y) in read_rsf(&dir.join("s.rsf")).2.iter().zip(&c) {
         assert!((x - y).abs() < 1e-6, "{x} != {y}");
     }
@@ -220,7 +220,7 @@ fn whole_cube_budget_is_refused_before_any_output() {
     let dir = workdir("budget");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     fs::write(dir.join("out.rsf"), b"keep me").unwrap();
-    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem", "1e-9", "--", "window", "--n1", "3", ":", "transp"])
+    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem", "1e-9", "--", "window", "--n", "1=3", ":", "transp"])
         .output()
         .unwrap();
     assert!(!o.status.success());
@@ -228,12 +228,12 @@ fn whole_cube_budget_is_refused_before_any_output() {
     assert!(err.contains("transp: needs the whole cube") && err.contains("--mem"), "{err}");
     assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
     // a single tool's message speaks of the tool, not a chain
-    let o = gb(&dir, &["smooth", "--rect2", "2", "--mem", "1e-9", "in.rsf", "s.rsf"]).output().unwrap();
+    let o = gb(&dir, &["smooth", "--rect", "2=2", "--mem", "1e-9", "in.rsf", "s.rsf"]).output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success() && !err.contains("chain") && err.contains("--mem"), "{err}");
     assert!(!dir.join("s.rsf").exists());
     // and enough --mem lets both run
-    ok(gb(&dir, &["smooth", "--rect2", "2", "--mem", "1", "in.rsf", "s.rsf"]).output().unwrap());
+    ok(gb(&dir, &["smooth", "--rect", "2=2", "--mem", "1", "in.rsf", "s.rsf"]).output().unwrap());
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn chain_refuses_its_own_options_on_a_step() {
     let dir = workdir("chainopts");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     // --mem on smooth, which has one as a tool; the others on window
-    for step in [&["window", "--n1", "3", "--pack"][..], &["window", "--binary", "beside"], &["window", "-v"], &["smooth", "--rect1", "2", "--mem", "2"]] {
+    for step in [&["window", "--n", "1=3", "--pack"][..], &["window", "--binary", "beside"], &["window", "-v"], &["smooth", "--rect", "1=2", "--mem", "2"]] {
         let opt = step[step.len() - 1];
         let mut words = vec!["chain", "in.rsf", "out.rsf", "--"];
         words.extend(step);
@@ -305,11 +305,11 @@ fn chain_history_is_the_pipes() {
     let dir = workdir("history");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     let gbp = |args: &str| format!("{GB} {args}");
-    let pipe = format!("{} | {} | {} > piped.rsf", gbp("window --n1 3 in.rsf"), gbp("smooth --rect1 2"), gbp("transp --pack"));
+    let pipe = format!("{} | {} | {} > piped.rsf", gbp("window --n 1=3 in.rsf"), gbp("smooth --rect 1=2"), gbp("transp --pack"));
     let shell = if cfg!(windows) { ("cmd", "/C") } else { ("sh", "-c") };
     let o = Command::new(shell.0).arg(shell.1).arg(&pipe).current_dir(&dir).env("GB_DATAPATH", dir.join("dp")).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    ok(gb(&dir, &["chain", "--pack", "in.rsf", "chained.rsf", "--", "window", "--n1", "3", ":", "smooth", "--rect1", "2", ":", "transp"])
+    ok(gb(&dir, &["chain", "--pack", "in.rsf", "chained.rsf", "--", "window", "--n", "1=3", ":", "smooth", "--rect", "1=2", ":", "transp"])
         .output()
         .unwrap());
     let history = |p: &str| -> Vec<String> {

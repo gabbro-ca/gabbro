@@ -26,6 +26,8 @@ FLAGS = {
 }
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
+## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
+AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$')}
 
 
 def translate(tool, args):
@@ -54,6 +56,9 @@ def translate(tool, args):
                     out.append('--no-squeeze')
             elif on:
                 out.append(flag)
+        elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):
+            name, ax = AXIS_KEYS[tool].match(key).groups()
+            out.append(f'--{name}={ax}={val}')
         else:
             out.append(f'--{key}={val}')
     return out

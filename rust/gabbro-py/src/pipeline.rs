@@ -52,7 +52,7 @@ fn layout(pack: bool, beside: bool) -> PyResult<Layout> {
 ///
 /// Run several tools as one pipeline, as `gb chain` does: each step is a
 /// tool and its options in the tool's own command-line form, e.g.
-/// `chain("shots.rsf", "bandpass --flo 5 --fhi 60", "window --n1 256",
+/// `chain("shots.rsf", "bandpass --flo 5 --fhi 60", "window --n 1=256",
 /// "fft1")`. Steps that work on whole traces are fused, a block of
 /// traces at a time, so no intermediate exists whole. `src` is a path (read
 /// by the core, never through numpy), a cube or a plain array. With `out`

@@ -9,71 +9,106 @@
 use std::path::{Path, PathBuf};
 
 use clap::parser::ValueSource;
-use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
+use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::fmt::fmt_double;
-use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::io::{Reader, Writer};
-use gabbro_core::{bail, Layout, Output, Result, VERSION};
+use gabbro_core::pipeline::{self, Pipeline, Step};
+use gabbro_core::{bail, Error, Layout, Result, MAX_DIM, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "pack", "binary", "verbose"];
 
-/// The options every tool takes, added to `cmd`.
-pub fn common(cmd: Command, inputs: &str) -> Command {
-    cmd.arg(
-        Arg::new("files")
-            .value_name("FILE")
-            .num_args(0..)
-            .value_parser(value_parser!(PathBuf))
-            .help(format!("{inputs}, then the output; '-' or absent means stdin and stdout")),
-    )
-    .arg(
-        Arg::new("out")
-            .short('o')
-            .long("out")
-            .value_name("FILE")
-            .value_parser(value_parser!(PathBuf))
-            .help("write to this file instead of the last positional or stdout"),
-    )
-    .arg(
-        Arg::new("pack")
-            .long("pack")
-            .action(ArgAction::SetTrue)
-            .help("one self-contained file: header, then the binary inline"),
-    )
-    .arg(
-        Arg::new("binary")
-            .long("binary")
-            .value_parser(["beside"])
-            .help("beside: put the binary next to the header as <name>@"),
-    )
-    .arg(Arg::new("verbose").short('v').long("verbose").action(ArgAction::SetTrue).help("say more"))
-    .allow_negative_numbers(true)
+/// The options every tool takes (flattened into each tool's arguments).
+#[derive(clap::Args, Debug, Clone, Default)]
+pub struct Common {
+    /// the input, then the output; '-' or absent means stdin and stdout
+    #[arg(value_name = "FILE")]
+    pub files: Vec<PathBuf>,
+    /// write to this file instead of the last positional or stdout
+    #[arg(short, long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// one self-contained file: header, then the binary inline
+    #[arg(long)]
+    pub pack: bool,
+    /// beside: put the binary next to the header as <name>@
+    #[arg(long, value_parser = ["beside"])]
+    pub binary: Option<String>,
+    /// say more
+    #[arg(short, long)]
+    pub verbose: bool,
 }
 
-/// An int option `--name`.
-pub fn int(name: &'static str, help: impl Into<String>) -> Arg {
-    Arg::new(name).long(name).value_parser(value_parser!(i64)).help(help.into())
-}
-
-/// A float option `--name`.
-pub fn float(name: &'static str, help: impl Into<String>) -> Arg {
-    Arg::new(name).long(name).value_parser(value_parser!(f64)).help(help.into())
-}
-
-/// A flag `--name`.
-pub fn flag(name: &'static str, help: impl Into<String>) -> Arg {
-    Arg::new(name).long(name).action(ArgAction::SetTrue).help(help.into())
-}
-
-pub fn layout(m: &ArgMatches) -> Layout {
-    if m.get_one::<String>("binary").is_some() {
-        Layout::Beside
-    } else if m.get_flag("pack") {
-        Layout::Packed
-    } else {
-        Layout::Auto
+impl Common {
+    pub fn layout(&self) -> Layout {
+        if self.binary.is_some() {
+            Layout::Beside
+        } else if self.pack {
+            Layout::Packed
+        } else {
+            Layout::Auto
+        }
     }
+
+    /// `n` inputs and the output: the positionals in order, `--out`
+    /// taking the output's place. None stands for stdin or stdout.
+    pub fn files(&self, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
+        let pos = &self.files;
+        let max = if self.out.is_some() { n } else { n + 1 };
+        if pos.len() > max {
+            bail!("expected at most {max} files, got {}", pos.len());
+        }
+        let mut inputs: Vec<Option<PathBuf>> = (0..n).map(|i| pos.get(i).and_then(|p| dash(p))).collect();
+        if n > 1 && pos.len() < n {
+            bail!("expected {n} inputs, got {}", pos.len());
+        }
+        if n == 1 && pos.is_empty() {
+            inputs = vec![None];
+        }
+        let output = match &self.out {
+            Some(o) => dash(o),
+            None => pos.get(n).and_then(|p| dash(p)),
+        };
+        if let Some(o) = &output
+            && inputs.iter().flatten().any(|i| same_file(i, o))
+        {
+            bail!(
+                "output '{}' is also an input; a tool cannot read and overwrite one file. write to another \
+                 name, then mv",
+                o.display()
+            );
+        }
+        Ok((inputs, output))
+    }
+}
+
+/// A tool's typed arguments from its matches (which the history stamp
+/// also reads, for the order the options were given in).
+pub fn parse<T: FromArgMatches>(m: &ArgMatches) -> Result<T> {
+    T::from_arg_matches(m).map_err(|e| Error::new(e.to_string()))
+}
+
+/// A per-axis value, `AXIS=VALUE` with AXIS counted from 1 (window's
+/// `--n 1=256`, smooth's `--rect 2=5`): clap's value parser for it.
+pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, T), String> {
+    let (ax, v) = s.split_once('=').ok_or_else(|| format!("'{s}' is not AXIS=VALUE (e.g. 1=256)"))?;
+    let ax: usize = ax.trim().parse().map_err(|_| format!("'{ax}' is not an axis number"))?;
+    if !(1..=MAX_DIM).contains(&ax) {
+        return Err(format!("axis {ax} is not one of 1 to {MAX_DIM}"));
+    }
+    let v = v.trim().parse().map_err(|_| format!("'{v}' is not a value for axis {ax}"))?;
+    Ok((ax, v))
+}
+
+/// Per-axis values as one entry per axis (None where not given),
+/// refusing an axis given twice for the same option.
+pub fn by_axis<T: Copy>(name: &str, given: &[(usize, T)]) -> Result<Vec<Option<T>>> {
+    let mut out = vec![None; MAX_DIM];
+    for &(ax, v) in given {
+        if out[ax - 1].replace(v).is_some() {
+            bail!("--{name} names axis {ax} twice");
+        }
+    }
+    Ok(out)
 }
 
 fn dash(p: &Path) -> Option<PathBuf> {
@@ -86,37 +121,6 @@ fn same_file(a: &Path, b: &Path) -> bool {
             (Ok(x), Ok(y)) => x == y,
             _ => false,
         }
-}
-
-/// `n` inputs and the output: the positionals in order, `--out` taking
-/// the output's place. None stands for stdin or stdout.
-pub fn files(m: &ArgMatches, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
-    let pos: Vec<PathBuf> = m.get_many::<PathBuf>("files").map(|v| v.cloned().collect()).unwrap_or_default();
-    let out_flag = m.get_one::<PathBuf>("out").cloned();
-    let max = if out_flag.is_some() { n } else { n + 1 };
-    if pos.len() > max {
-        bail!("expected at most {max} files, got {}", pos.len());
-    }
-    let mut inputs: Vec<Option<PathBuf>> = (0..n).map(|i| pos.get(i).and_then(|p| dash(p))).collect();
-    if n > 1 && pos.len() < n {
-        bail!("expected {n} inputs, got {}", pos.len());
-    }
-    if n == 1 && pos.is_empty() {
-        inputs = vec![None];
-    }
-    let output = match out_flag {
-        Some(o) => dash(&o),
-        None => pos.get(n).and_then(|p| dash(p)),
-    };
-    if let Some(o) = &output
-        && inputs.iter().flatten().any(|i| same_file(i, o)) {
-            bail!(
-                "output '{}' is also an input; a tool cannot read and overwrite one file. write to another \
-                 name, then mv",
-                o.display()
-            );
-        }
-    Ok((inputs, output))
 }
 
 /// The history line: "# <tool> <version> <key>:<value> ... < <inputs>",
@@ -157,30 +161,26 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
     s
 }
 
-/// Create the output, print any placement note, and stamp it.
-pub fn create_output(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>], output: Option<&Path>) -> Result<Output> {
-    let mut out = Output::create(output, layout(m))?;
-    if let Some(note) = &out.note {
-        eprintln!("gb {tool}: {note}");
+/// Bytes a tool may hold from --mem in gigabytes, if given.
+pub fn mem_bytes(mem: Option<f64>) -> Result<Option<u64>> {
+    match mem {
+        Some(gb) if gb.is_nan() || gb <= 0.0 => bail!("--mem {} must be positive, in gigabytes", fmt_double(gb)),
+        Some(gb) => Ok(Some((gb * 1073741824.0) as u64)),
+        None => Ok(None),
     }
-    out.set_stamp(&stamp(tool, m, inputs))?;
-    Ok(out)
 }
 
 /// Run `pipeline` from this call's input to its output: every step is
-/// started (and every refusal made) before the output exists.
-pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Result<()> {
-    let (inputs, output) = files(m, 1)?;
-    // --mem, for the tools that hold a whole cube (smooth, chain)
-    if let Some(&gb) = m.try_get_one::<f64>("mem").ok().flatten() {
-        if gb.is_nan() || gb <= 0.0 {
-            bail!("--mem {} must be positive, in gigabytes", fmt_double(gb));
-        }
-        pipeline.budget((gb * 1073741824.0) as u64);
+/// started (and every refusal made) before the output exists. `mem` is
+/// --mem, for the tools that hold a whole cube (smooth, chain).
+pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline: Pipeline) -> Result<()> {
+    let (inputs, output) = common.files(1)?;
+    if let Some(bytes) = mem_bytes(mem)? {
+        pipeline.budget(bytes);
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
     pipeline.header(&inp.meta(), inp.format())?;
-    let mut out = Writer::create(output.as_deref(), layout(m), &inp.files())?;
+    let mut out = Writer::create(output.as_deref(), common.layout(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb {tool}: {note}");
     }
@@ -189,9 +189,9 @@ pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Resul
 }
 
 /// Run one tool as a pipeline of one step, stamped as the tool.
-pub fn run_step(tool: &str, m: &ArgMatches, step: Step) -> Result<()> {
-    let (inputs, _) = files(m, 1)?;
+pub fn run_step(tool: &str, m: &ArgMatches, common: &Common, mem: Option<f64>, step: Step) -> Result<()> {
+    let (inputs, _) = common.files(1)?;
     let mut p = Pipeline::new();
     p.push(tool, step, stamp(tool, m, &inputs));
-    run_pipeline(tool, m, p)
+    run_pipeline(tool, common, mem, p)
 }

@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
-use clap::{ArgMatches, Command};
+use clap::{ArgMatches, Command, CommandFactory};
 use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
@@ -29,10 +29,10 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "chain", command: chain::command, run: chain::run, step: None },
-    Tool { name: "bandpass", command: bandpass::command, run: bandpass::run, step: Some(bandpass::step) },
-    Tool { name: "fft1", command: fft1::command, run: fft1::run, step: Some(fft1::step) },
-    Tool { name: "smooth", command: smooth::command, run: smooth::run, step: Some(smooth::step) },
-    Tool { name: "transp", command: transp::command, run: transp::run, step: Some(transp::step) },
-    Tool { name: "window", command: window::command, run: window::run, step: Some(window::step) },
+    Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    Tool { name: "bandpass", command: bandpass::Args::command, run: bandpass::run, step: Some(bandpass::step) },
+    Tool { name: "fft1", command: fft1::Args::command, run: fft1::run, step: Some(fft1::step) },
+    Tool { name: "smooth", command: smooth::Args::command, run: smooth::run, step: Some(smooth::step) },
+    Tool { name: "transp", command: transp::Args::command, run: transp::run, step: Some(transp::step) },
+    Tool { name: "window", command: window::Args::command, run: window::run, step: Some(window::step) },
 ];

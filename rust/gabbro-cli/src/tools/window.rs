@@ -4,59 +4,64 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/window/main.c.
 
-use clap::{Arg, ArgMatches, Command};
+use clap::ArgMatches;
 use gabbro_core::kernels::window::AxisSel;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result, MAX_DIM};
+use gabbro_core::{bail, Result};
 
 use crate::cli;
 
-pub fn command() -> Command {
-    let mut cmd = Command::new("window")
-        .about("Keep a window of each axis: first sample, stride, and count, or a coordinate range")
-        .long_about(
-            "Each output axis starts at o+f*d and is sampled at j*d. An explicit f or n wins over min or \
-             max. A window that selects nothing, or reaches outside the input, is refused before the \
-             output exists. --rows keeps axis-1 rows of a header table by the names key1=, key2=, ... give \
-             them, renamed key1..keym in the output.",
-        );
-    for ax in 1..=MAX_DIM {
-        let id = |s: &str| -> &'static str { Box::leak(format!("{s}{ax}").into_boxed_str()) };
-        cmd = cmd
-            .arg(cli::int(id("n"), format!("samples to keep on axis {ax}")).hide(ax > 3))
-            .arg(cli::int(id("f"), format!("first sample on axis {ax}, 0-based; negative counts from the end")).hide(ax > 3))
-            .arg(cli::int(id("j"), format!("stride on axis {ax}")).hide(ax > 3))
-            .arg(cli::float(id("min"), format!("smallest coordinate to keep on axis {ax}")).hide(ax > 3))
-            .arg(cli::float(id("max"), format!("largest coordinate to keep on axis {ax}")).hide(ax > 3));
-    }
-    let cmd = cmd
-        .arg(
-            Arg::new("rows")
-                .long("rows")
-                .value_delimiter(',')
-                .help("axis-1 rows to keep by name, in the order given (needs key1=..keyN=)"),
-        )
-        .arg(cli::flag("no-squeeze", "keep length-1 axes where they are"));
-    cli::common(cmd, "the input")
-}
-
-fn sel(m: &ArgMatches, ax: usize) -> AxisSel {
-    let i = |k: &str| m.get_one::<i64>(&format!("{k}{ax}")).copied();
-    let f = |k: &str| m.get_one::<f64>(&format!("{k}{ax}")).copied();
-    AxisSel { f: i("f"), j: i("j"), n: i("n"), min: f("min"), max: f("max") }
+/// Keep a window of each axis: first sample, stride, and count, or a coordinate range
+#[derive(clap::Parser)]
+#[command(
+    name = "window",
+    allow_negative_numbers = true,
+    long_about = "Each option takes AXIS=VALUE, axes counted from 1, and repeats for more axes: --n 1=256 \
+                  --j 2=3 keeps 256 samples of axis 1 and every third trace. Each output axis starts at o+f*d \
+                  and is sampled at j*d. An explicit f or n wins over min or max. A window that selects nothing, \
+                  or reaches outside the input, is refused before the output exists. --rows keeps axis-1 rows of \
+                  a header table by the names key1=, key2=, ... give them, renamed key1..keym in the output."
+)]
+pub struct Args {
+    /// samples to keep on an axis
+    #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<i64>)]
+    pub n: Vec<(usize, i64)>,
+    /// first sample on an axis, 0-based; negative counts from the end
+    #[arg(long, value_name = "AXIS=F", value_parser = cli::axis_value::<i64>)]
+    pub f: Vec<(usize, i64)>,
+    /// stride on an axis
+    #[arg(long, value_name = "AXIS=J", value_parser = cli::axis_value::<i64>)]
+    pub j: Vec<(usize, i64)>,
+    /// smallest coordinate to keep on an axis
+    #[arg(long, value_name = "AXIS=X", value_parser = cli::axis_value::<f64>)]
+    pub min: Vec<(usize, f64)>,
+    /// largest coordinate to keep on an axis
+    #[arg(long, value_name = "AXIS=X", value_parser = cli::axis_value::<f64>)]
+    pub max: Vec<(usize, f64)>,
+    /// axis-1 rows to keep by name, in the order given (needs key1=..keyN=)
+    #[arg(long, value_delimiter = ',')]
+    pub rows: Option<Vec<String>>,
+    /// keep length-1 axes where they are
+    #[arg(id = "no-squeeze", long = "no-squeeze")]
+    pub no_squeeze: bool,
+    #[command(flatten)]
+    pub common: cli::Common,
 }
 
 pub fn step(m: &ArgMatches) -> Result<Step> {
-    let names: Option<Vec<String>> = m.get_many::<String>("rows").map(|v| v.cloned().collect());
-    if names.as_ref().is_some_and(Vec::is_empty) {
+    let a: Args = cli::parse(m)?;
+    if a.rows.as_ref().is_some_and(Vec::is_empty) {
         bail!("--rows names nothing");
     }
-    let sels: Vec<AxisSel> = (1..=MAX_DIM).map(|ax| sel(m, ax)).collect();
-    Ok(steps::window(sels, names, !m.get_flag("no-squeeze")))
+    let (n, f, j) = (cli::by_axis("n", &a.n)?, cli::by_axis("f", &a.f)?, cli::by_axis("j", &a.j)?);
+    let (min, max) = (cli::by_axis("min", &a.min)?, cli::by_axis("max", &a.max)?);
+    let sels = (0..n.len()).map(|k| AxisSel { f: f[k], j: j[k], n: n[k], min: min[k], max: max[k] }).collect();
+    Ok(steps::window(sels, a.rows, !a.no_squeeze))
 }
 
 /// Trace by trace, in a block at a time: a file input is memory-mapped
 /// and a pipe streamed, so neither is held whole.
 pub fn run(m: &ArgMatches) -> Result<()> {
-    cli::run_step("window", m, step(m)?)
+    let a: Args = cli::parse(m)?;
+    cli::run_step("window", m, &a.common, None, step(m)?)
 }

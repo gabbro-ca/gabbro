@@ -8,38 +8,35 @@
 use std::path::PathBuf;
 
 use clap::parser::ValueSource;
-use clap::{Arg, ArgMatches, Command};
+use clap::ArgMatches;
 use gabbro_core::pipeline::{Pipeline, Step};
 use gabbro_core::{bail, Error, Result};
 
 use crate::cli;
 use crate::tools::find;
 
-pub fn command() -> Command {
-    let cmd = Command::new("chain")
-        .about("Run several tools as one pipeline, in one process")
-        .long_about(
-            "gb chain in.rsf out.rsf -- bandpass --flo 5 --fhi 60 : window --n1 256 : fft1 does what the three \
-             tools piped together do, in one pass: each block of traces is read once and goes through every \
-             step that works on whole traces (bandpass, fft1, window, smooth along axis 1) before it is \
-             written, so no intermediate file or pipe exists. A step that needs the whole cube (transp, smooth \
-             along a slower axis) holds what reaches it in memory. Each step takes the tool's own options and \
-             adds its history line; the files are the chain's, not the steps'.",
-        );
-    // the steps come after the files, as the last positional (after --)
-    let cmd = cmd.arg(cli::float(
-        "mem",
-        "gigabytes a step that needs the whole cube may hold [default: 70 percent of the tightest of the \
-         cgroup, SLURM, and node limits]",
-    ));
-    cli::common(cmd, "the input").arg(
-        Arg::new("steps")
-            .num_args(1..)
-            .last(true)
-            .required(true)
-            .allow_hyphen_values(true)
-            .value_name("TOOL OPTIONS : TOOL OPTIONS ..."),
-    )
+/// Run several tools as one pipeline, in one process
+#[derive(clap::Parser)]
+#[command(
+    name = "chain",
+    allow_negative_numbers = true,
+    long_about = "gb chain in.rsf out.rsf -- bandpass --flo 5 --fhi 60 : window --n 1=256 : fft1 does what the three \
+                  tools piped together do, in one pass: each block of traces is read once and goes through every \
+                  step that works on whole traces (bandpass, fft1, window, smooth along axis 1) before it is \
+                  written, so no intermediate file or pipe exists. A step that needs the whole cube (transp, smooth \
+                  along a slower axis) holds what reaches it in memory. Each step takes the tool's own options and \
+                  adds its history line; the files are the chain's, not the steps'."
+)]
+pub struct Args {
+    /// gigabytes a step that needs the whole cube may hold [default: 70 percent of the tightest of the
+    /// cgroup, SLURM, and node limits]
+    #[arg(long)]
+    pub mem: Option<f64>,
+    #[command(flatten)]
+    pub common: cli::Common,
+    /// the steps, after the files and a --
+    #[arg(last = true, required = true, allow_hyphen_values = true, value_name = "TOOL OPTIONS : TOOL OPTIONS ...")]
+    pub steps: Vec<String>,
 }
 
 /// Options a step would take as a tool that belong to the chain as a
@@ -80,7 +77,7 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
 }
 
 pub fn run(m: &ArgMatches) -> Result<()> {
-    let words: Vec<String> = m.get_many::<String>("steps").map(|v| v.cloned().collect()).unwrap_or_default();
-    let (inputs, _) = cli::files(m, 1)?;
-    cli::run_pipeline("chain", m, parse(&words, &inputs)?)
+    let a: Args = cli::parse(m)?;
+    let (inputs, _) = a.common.files(1)?;
+    cli::run_pipeline("chain", &a.common, a.mem, parse(&a.steps, &inputs)?)
 }
