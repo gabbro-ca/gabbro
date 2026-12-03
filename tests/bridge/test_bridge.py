@@ -31,14 +31,17 @@ SPECFEM3D or MTUQ installed.
   NaN, a time step, a length or a count of zero or below where it
   cannot be, a number given as text where the deck computes with it,
   a check limit given as NaN, a record, a sample interval or a moment
-  that overflows), an elevation or an axis of the topography or the
-  model that is not finite, and a station or a source position that
-  is not finite, refused in one sentence naming it, every one at
-  once, no file written, each check that does not read it still made;
-  a value only the runs read warns, and write_source refuses the runs
-  that read it and writes the others; write_source refuses a source
-  position the deck refuses; values at the edge of what works, and
-  text the bridge has always taken, build.
+  that overflows, two counts whose product or sum the deck writes as
+  an integer and that overflows), an elevation or an axis of the
+  topography or the model that is not finite, and a station or a
+  source position that is not finite, refused in one sentence naming
+  it, every one at once, no file written, each check that does not
+  read it still made; a value only the runs read warns, and
+  write_source refuses the runs that read it and writes the others;
+  write_source refuses a source position the deck refuses, and names
+  a value of deck.json its placement reads that cannot work; values
+  at the edge of what works, and text the bridge has always taken,
+  build.
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
@@ -46,7 +49,8 @@ SPECFEM3D or MTUQ installed.
   at a decimal origin and spacing, a far corner, a depth, a moment)
   keep the decimals they always had; relief finer than a centimeter in
   the topography is kept to single precision; a count or a zone given
-  as a whole float is written as its integer.
+  as a whole float, and a zone given as bytes, is written as its
+  integer.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -473,7 +477,8 @@ def test_values(tmp):
     read it (issue #191). The elevations and the axes of the
     topography and the model, the check limits, and values that
     overflow together are refused the same way, and write_source
-    refuses a source position the deck refuses (issue #220).
+    refuses a source position the deck refuses, naming a value of
+    deck.json its placement reads that cannot work (issue #220).
     '''
     import dataclasses as dc
     tpl  = HERE / 'data' / 'templates'
@@ -708,7 +713,17 @@ def test_values(tmp):
              ('m0_unit = 1e302 N m', {'settings': dc.replace(SET, m0_unit=1e302)},
               ['Settings.m0_unit = 1e+302: the unit moment [N m] in dyne cm (times 1e7)']),
              ('m0_unit = -1e302 N m', {'settings': dc.replace(SET, m0_unit=-1e302)},
-              ['Settings.m0_unit = -1e+302: ']))
+              ['Settings.m0_unit = -1e+302: ']),
+             ## two counts the deck multiplies or adds into an integer key
+             ('nproc_x = nproc_y = 1e200, their product NPROC',
+              {'mesh': dc.replace(MESH, nex_x=1e200, nex_y=1e200, nproc_x=1e200, nproc_y=1e200, doublings=[]),
+               'settings': dc.replace(SET, cfl_warn=inf, cfl_refuse=inf)},
+              ['Mesh.nproc_x = 1e+200 and Mesh.nproc_y = 1e+200: their product, the MPI slices of the deck '
+               '(NPROC), overflows a double']),
+             ('layers = [1e308, 1e308], their sum the rows of the block',
+              {'mesh': dc.replace(MESH, layers=[1e308, 1e308]),
+               'settings': dc.replace(SET, cfl_warn=inf, cfl_refuse=inf)},
+              ['Mesh.layers = [1e+308, 1e+308]: their sum, the element rows of the block, overflows a double']))
     for i, (what, kw, needles) in enumerate(grids):
         refused(lambda kw=kw, i=i: deck(f'v_grid{i}', **kw), what, needles, tmp / f'v_grid{i}',
                 count=len(needles))
@@ -746,6 +761,21 @@ def test_values(tmp):
     built(lambda: deck('v_m0_edge', settings=dc.replace(SET, m0_unit=1e301)), '[control] m0_unit = 1e301 N m')
     check('Mrr:          1.000000e+308' in files_of(tmp / 'v_m0_edge').get('DATA/CMTSOLUTION', b'').decode(),
           '[control] m0_unit = 1e301 N m: the stand-in CMTSOLUTION has not Mrr 1e308 dyne cm')
+    ## a limit that is an integer too large for a double compares as one,
+    ## and a product and a sum of counts that a double holds are written
+    built(lambda: deck('v_lim_int', settings=dc.replace(SET, cfl_refuse=10 ** 400)),
+          '[control] cfl_refuse = 10**400')
+    check(files_of(tmp / 'v_lim_int') == files_of(tmp / 'v_base'),
+          '[control] cfl_refuse = 10**400 built another deck')
+    for name, mesh, path, say in (('v_nproc_edge', dc.replace(MESH, nex_x=1e200, nproc_x=1e200, doublings=[]),
+                                   'DATA/Par_file', f'= {int(1e200)}'),
+                                  ('v_rows_edge', dc.replace(MESH, layers=[1e307, 1e307]),
+                                   'DATA/meshfem3D_files/Mesh_Par_file', f'1  16  1  16  1  {int(2e307)}  -1')):
+        built(lambda name=name, mesh=mesh: deck(name, mesh=mesh,
+                                                settings=dc.replace(SET, cfl_warn=inf, cfl_refuse=inf)),
+              f'[control] {name}')
+        check(say in files_of(tmp / name).get(path, b'').decode(),
+              f'[control] {name}: {path} lacks {say[:30]}...')
     deck('v_stacey', settings=dc.replace(SET, absorbing='stacey'))
     deck('v_stacey_nan', settings=dc.replace(SET, absorbing='stacey', pml_m=nan, pml_f0=nan))
     check(files_of(tmp / 'v_stacey_nan') == files_of(tmp / 'v_stacey'),
@@ -897,6 +927,46 @@ def test_values(tmp):
                 f'write_source far north, Frame.{key} = nan',
                 [f'Frame.{key} = nan: '] + [f'source position r{k} {m}' for m in more],
                 d / 'runs' / f'r{k}_Mrr', count=1 + len(more))
+    ## a value of deck.json the placement reads and that cannot work is
+    ## named, as write_deck names it, and each bound that does not read
+    ## it is made: a position far north and 9 km deep is refused by its
+    ## depth when ly is refused, by its y when z_bottom is, by both when
+    ## x0 or the kind of absorbing layer is, and by the value alone when
+    ## pml_m is, which every bound reads
+    deep9 = 'at depth 9.0 km is above the surface or within the bottom absorbing layer'
+    for part, key, v, needle, more in (('mesh', 'ly', nan, 'Mesh.ly = nan: ', [deep9]),
+                                       ('mesh', 'z_bottom', nan, 'Mesh.z_bottom = nan: ', [side]),
+                                       ('mesh', 'x0', nan, 'Mesh.x0 = nan: ', [side, deep9]),
+                                       ('settings', 'pml_m', nan, 'Settings.pml_m = nan: ', []),
+                                       ('settings', 'pml_m', -1.0, 'Settings.pml_m = -1.0: ', []),
+                                       ('settings', 'absorbing', 'cpml', "absorbing='cpml': pml or stacey",
+                                        [side, deep9])):
+        k += 1
+        edit(**{part: {key: v}})
+        refused(lambda k=k: sf.write_source(d, dict(position(), name=f'r{k}', lat=19.60, lon=-155.27,
+                                                    depth_km=9.0), 'Mrr'),
+                f'write_source far north 9 km deep, {part}.{key} = {v!r}',
+                [needle] + [f'source position r{k} {m}' for m in more], d / 'runs' / f'r{k}_Mrr',
+                count=1 + len(more))
+    ## the lowest topography deck.json records (a deck of before issue
+    ## #220 records a NaN elevation there): named, and the depth left out
+    man = json.loads(json.dumps(good))
+    man['checks']['layers'][-1]['z_top_m'][0] = nan
+    (d / 'deck.json').write_text(json.dumps(man))
+    k += 1
+    refused(lambda: sf.write_source(d, dict(position(), name=f'r{k}', lat=19.60, lon=-155.27, depth_km=9.0),
+                                    'Mrr'),
+            'write_source far north 9 km deep, the lowest topography recorded as nan',
+            ['deck.json records the lowest topography (z_top_m of the top layer in its checks) as nan: ',
+             f'source position r{k} {side}'], d / 'runs' / f'r{k}_Mrr', count=2)
+    ## the control: under Stacey pml_m is not read, so a NaN one leaves a
+    ## position inside the block written
+    edit(settings={'absorbing': 'stacey', 'pml_m': nan})
+    run = built(lambda: sf.write_source(d, dict(position(), name='stacey'), 'Mrr'),
+                '[control] write_source under Stacey, pml_m = nan')
+    check(run is not None and (run / 'DATA' / 'CMTSOLUTION').exists(),
+          '[control] write_source under Stacey, pml_m = nan: no run')
+    edit()
     ## a deck.json whose checks record no topography (one written by hand)
     ## leaves the depth out, and the rest is checked
     man = json.loads(json.dumps(good))
@@ -1099,6 +1169,12 @@ def test_numbers(tmp):
           f'[control] the integer keys of the integers\' deck: {mp.read_text()}')
     a, b = files_of(df), files_of(di)
     check(a == b, f'whole floats wrote another deck than the integers: '
+                  f'{sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p))}')
+    ## a zone given as bytes, which the checks read as its integer, is
+    ## written as that integer, not as b'5'
+    a = files_of(deck('num_bytes', mesh=dc.replace(MESH, nproc_x=2, nproc_y=2),
+                      frame=dc.replace(FRAME, zone=b'5')))
+    check(a == b, f"a zone of b'5' wrote another deck than the zone 5: "
                   f'{sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p))}')
 
 

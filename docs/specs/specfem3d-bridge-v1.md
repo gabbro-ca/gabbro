@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 11:02 MST
+Updated 2026-12-03 11:53 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -143,8 +143,9 @@ The decimals each file has always carried:
   `NPROC_ETA`, `NZ_DOUBLING_1`, `NZ_DOUBLING_2` and
   `UTM_PROJECTION_ZONE` of `Mesh_Par_file`, and `NPROC` and
   `UTM_PROJECTION_ZONE` of the two `Par_file`s. A count or a zone
-  given as a whole float is written as its integer (`nex_x = 16.0`
-  is `NEX_XI = 16`), and a zone given as text as given.
+  given as a whole float, and a zone given as bytes, is written as
+  its integer (`nex_x = 16.0` is `NEX_XI = 16`, a zone of `b'5'` is
+  `5`), and a zone given as text as given.
 
 Two kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
@@ -167,16 +168,17 @@ four-byte floats, now writes more decimals per elevation (three to
 five for most elevations between 0 and 4000 m, more near zero); one
 of whole centimeters is written to the byte as before.
 
-Changed 2026-12-03 11:02 MST (issue #220): a count or a zone given as
+Changed 2026-12-03 11:53 MST (issue #220): a count or a zone given as
 a whole float passed the checks of sect. 4 and was written as python
 prints the float, `NEX_XI = 16.0`, `NPROC_XI = 2.0`, `NPROC = 4.0`,
 `NZ_DOUBLING_1 = 4.0` and `UTM_PROJECTION_ZONE = 5.0`, keys that have
-always carried an integer. The issue found that a list-directed read
-of gfortran 16.2.0 into an integer refuses `16.0` and reads `16`; no
-SPECFEM3D program was run on either. Such a deck is now the deck of
-the integers, every file to the byte but `deck.json`, which records
-the inputs as given; a deck of integers, or of a zone given as text,
-is written as before.
+always carried an integer, and a zone given as bytes, which the
+checks read as its integer, as `UTM_PROJECTION_ZONE = b'5'`. The
+issue found that a list-directed read of gfortran 16.2.0 into an
+integer refuses `16.0` and reads `16`; no SPECFEM3D program was run
+on either. Such a deck is now the deck of the integers, every file to
+the byte but `deck.json`, which records the inputs as given; a deck
+of integers, or of a zone given as text, is written as before.
 
 The files of one example of the SPECFEM3D repository
 (`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
@@ -259,11 +261,16 @@ written.
   $(x_0, y_0)$, `z_bottom` and each inner interface finite; $l_x$ and
   $l_y$ finite and above zero; `nex_x`, `nex_y`, `nproc_x`, `nproc_y`
   and the rows of each layer and of each doubling whole numbers of at
-  least 1; the UTM zone a whole number from 1 to 60, and the frame
-  origin finite; and the four limits, `ppw_warn`, `ppw_refuse`,
-  `cfl_warn` and `cfl_refuse`, each a number and not NaN, since a NaN
-  limit switches its check off without a word. An infinite limit can
-  work and is taken (`cfl_refuse = inf` refuses no Courant number).
+  least 1, and the two counts the deck makes of them and writes as
+  integers, `NPROC` of the `Par_file`s (`nproc_x` times `nproc_y`)
+  and the rows of the region row of `Mesh_Par_file` (the sum of the
+  rows per layer), no larger than a double holds; the UTM zone a
+  whole number from 1 to 60, and the frame origin finite; and the
+  four limits, `ppw_warn`, `ppw_refuse`, `cfl_warn` and `cfl_refuse`,
+  each a number and not NaN, since a NaN limit switches its check off
+  without a word. An infinite limit can work and is taken
+  (`cfl_refuse = inf` refuses no Courant number), and so can an
+  integer too large for a double, which compares as one.
   The elevations of the topography, and the origin and the spacing of
   each axis of the model (each of vp, vs and rho) and of the
   topography, are tested the same way: one that is not finite is
@@ -351,10 +358,14 @@ before these checks, or edited by hand, can hold any of them, and
 `check_deck` only warns of the run values. The position is placed as
 `check_deck` places it, in the same sentences, with the block, the
 frame and the settings of `deck.json` and the lowest topography its
-checks record (`z_top_m` of the top layer, the same number); a bound
-that reads a refused value is left out, as in `check_deck`, and so is
-the depth when `deck.json` records no checks. Every reason is given
-at once.
+checks record (`z_top_m` of the top layer, the same number). A value
+of `deck.json` the placement reads and that cannot work is refused
+naming it, as `check_deck` refuses it: the corner $(x_0, y_0)$, $l_x$
+or $l_y$, `z_bottom`, `pml_m` under a C-PML, an `absorbing` that is
+neither `pml` nor `stacey`, and a lowest topography recorded that is
+not finite. A bound that reads such a value is left out and every
+other bound is made, as in `check_deck`, and the depth is left out
+when `deck.json` records no checks. Every reason is given at once.
 
 **Changed 2026-12-03 00:42 MST (issue #191).** These values were
 tested by comparisons, which are false for a NaN, or not at all. On
@@ -421,7 +432,7 @@ the deck files of every case of `tests/bridge/test_bridge.py`, and the
 files of every survey of `tests/bridge/test_specfem3d_survey.py`, are
 the same to the byte.
 
-**Changed 2026-12-03 11:02 MST (issue #220).** Four kinds of value
+**Changed 2026-12-03 11:53 MST (issue #220).** Four kinds of value
 were still compared and not tested, or not checked at all (a fifth,
 a whole float in an integer key, is in sect. 3). On the code before:
 
@@ -443,20 +454,28 @@ a whole float in an integer key, is in sect. 3). On the code before:
   holds ($t_{\rm rec} = 10^{300}$ s at $\Delta t = 10^{-10}$ s) ended
   in python's `OverflowError`, and a unit moment of $10^{302}$ N m
   wrote `Mrr: inf` into the stand-in `CMTSOLUTION` and into each
-  moment run.
+  moment run. `nproc_x` and `nproc_y` whose product overflows were
+  written `NPROC = inf` into both `Par_file`s, and rows per layer
+  whose sum overflows (`layers = [1e308, 1e308]`) ended in python's
+  `OverflowError` after the tomography file and the interface files
+  were written.
 - `write_source` wrote the run of a position outside the block or
   above the surface (ruled by the maintainer 2026-12-03 07:29 MST on
   issue #220: it refuses a position the **Placement** rule refuses,
-  as `write_deck` does).
+  as `write_deck` does), and the run of any position from a
+  `deck.json` whose corner, width, bottom, C-PML thickness, kind of
+  absorbing layer or recorded lowest topography cannot work.
 
 Each is now refused in a sentence naming it before any file or
 folder is made, and the checks that read it are left out; a count or
-a zone given as a whole float is written as its integer (sect. 3). No
-value that built a correct deck is refused: an infinite limit builds
-as before, and a limit given as text, or `None`, which ended in
-python's `TypeError`, is refused as not a number. The deck files of
-every case of `tests/bridge/test_bridge.py` before this change are
-the same to the byte.
+a zone given as a whole float, and a zone given as bytes, is written
+as its integer (sect. 3). No value that built a correct deck is
+refused: an infinite limit builds as before, and so does an integer
+limit too large for a double; a limit given as text, or `None`, which
+ended in python's `TypeError`, is refused as not a number. The deck
+files of every case of `tests/bridge/test_bridge.py` before this
+change, and the files of every survey of
+`tests/bridge/test_specfem3d_survey.py`, are the same to the byte.
 
 ## 5. The run
 
@@ -663,10 +682,26 @@ and in
 reads (the zone, the frame origin and the half duration for both
 kinds, `m0_unit` for a moment, `f_unit` and `force_stf` for a force),
 refused with no run written while the other kind is written, and
-five at once in one error. Beside them, the controls that values at
-the edge of what works build (a half duration of zero, a unit moment
-and force below zero, a C-PML of zero, a source at depth zero), that
-the limits, and `pml_m` and `pml_f0` under Stacey, change no file,
+five at once in one error. Of issue #220: an elevation, or the origin
+or spacing of an axis of the topography or the model, that is not
+finite (three RSF files among them), each limit given as NaN and two
+given as text and as `None`, and a record, a sample interval, a unit
+moment, an `NPROC` and a sum of rows that overflow a double, each
+refused by the sentence of its value with no file written and the
+checks that do not read it made; `write_source` refusing a position outside the
+block, in its absorbing layer at a side or at the bottom, or above
+the surface, for both kinds of run, with the controls that
+`write_deck` refuses the same positions and that sources at depths 0
+and 2.999 km are written, and naming each value of a `deck.json` that
+its placement reads and that cannot work (a corner, a width,
+`z_bottom`, `pml_m`, `absorbing`, the lowest topography recorded),
+the bounds that do not read it made. Beside them, the controls that
+values at the edge of what works build (a half duration of zero, a
+unit moment and force below zero, a C-PML of zero, a source at depth
+zero, a unit moment of $10^{301}$ N m, and an `NPROC` and a sum of
+rows that a double holds), that the limits (infinite ones and an
+integer one too large for a double among them), and `pml_m` and
+`pml_f0` under Stacey, change no file,
 and that the text the bridge has always taken (a zone of `'5'`, a
 `pml_f0` of `'0.5'`, the coordinates of a station and a position)
 builds the base deck; numbers
@@ -681,7 +716,9 @@ elevations of whole centimeters written as two decimals give them;
 numbers the bridge computes (the nodes of grids at decimal
 origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
-byte as the one-decimal formats give; the installation
+byte as the one-decimal formats give; a count or a zone given as a
+whole float, and a zone given as bytes, giving the deck of the
+integers; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample, and its header's station positions as the
@@ -1044,8 +1081,12 @@ than three elements does not absorb; `nproc` not two whole numbers of
 at least 1; `node_offsets` not finite or not $0 < a_1 < a_2$; `rows`
 of the wrong length or not whole numbers of at least 1; `fdir` not
 three finite numbers, not all zero; `source`, `floor` or `zref` not
-one of their words); `fdir` given with `source='explosion'`, which
-has no direction; a marine key on a land model or the reverse
+one of their words; `ppw_warn`, `ppw_refuse`, `aspect_warn`,
+`aspect_refuse`, `msub_warn` or `msub_refuse` NaN or not a number,
+since a NaN limit switches its check off without a word, while an
+infinite limit can work and is taken); `fdir` given with
+`source='explosion'`, which has no direction; a marine key on a land
+model or the reverse
 (`nodes`, `bathy`, `floor` on land; `source`, `fdir`, `zref`, `topo`
 on a marine model), no receivers, more than one source, an element
 that does not divide the model, a marine C-PML with `gpu=True` (the
@@ -1080,6 +1121,19 @@ ratio past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
 `msub_warn` (40) and `msub_refuse` (200).
 `SurveySettings(resolution=False)` reports these refusals as warnings
 and writes the same files byte for byte.
+
+Changed 2026-12-03 11:53 MST (issue #220): the six limits were only
+compared. A NaN limit switched its check off without a word, so the
+marine survey of the suite's inputs at `hsem` = 20 m and `fpeak` =
+60 Hz, refused by default for 2.00 GLL points per minimum wavelength,
+was written at `ppw_refuse` = NaN with a warning only, and its
+`deck.json` held NaN, which is not json; a limit given as text or
+`None` ended in python's `TypeError`. As the maintainer ruled on
+2026-12-03 04:33 MST for the 2-D twin (issue #213), and as sect. 4
+has it, a NaN limit is refused, since it can never work. An infinite
+limit, or an integer one too large for a double, builds as before,
+and the files of every survey of `tests/bridge/test_specfem3d_survey.py`
+are the same to the byte.
 
 **Notes**, in the log and in `deck.json`'s warnings, not refusals: a
 wavelet not decayed at its last sample (over 2 per cent of its peak:

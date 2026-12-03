@@ -179,8 +179,8 @@ class Frame:
     The model frame: x east and y north in metres from an origin in a
     UTM zone, z elevation in metres (up). check_deck refuses a zone
     that is not a whole number from 1 to 60 and an origin that is not
-    finite, naming it (_values). A zone given as a float (5.0) is
-    written into the deck as its integer (_int).
+    finite, naming it (_values). A zone given as a float (5.0) or as
+    bytes (b'5') is written into the deck as its integer (_int).
 
     Args:
         zone  (int)  : the UTM zone
@@ -206,9 +206,10 @@ class Mesh:
     cannot work, in one sentence naming it (_values): a corner, the
     bottom or an inner interface not finite, a width not finite or
     not above zero, and a count (nex_x, nex_y, the rows of a layer or
-    a doubling, nproc_x, nproc_y) not a whole number of at least 1. A
-    count given as a float (16.0) is written into the deck as its
-    integer (_int).
+    a doubling, nproc_x, nproc_y) not a whole number of at least 1;
+    nproc_x and nproc_y whose product (NPROC), or rows per layer whose
+    sum, overflows a double. A count given as a float (16.0) is
+    written into the deck as its integer (_int).
 
     Args:
         x0, y0     (float): [m] south-west corner in the frame
@@ -362,11 +363,12 @@ def _num(v, nd=1, kind='f', tol=0.0):
 def _int(v):
     '''
     A whole number as an integer key of a parameter file carries it,
-    with no decimals (NEX_XI = 16): one given as a float (16.0) as its
-    integer, an integer as given, and text (a zone of '5') as given,
-    as it always was. _values has passed it as a whole number.
+    with no decimals (NEX_XI = 16): one given as a float (16.0) or as
+    bytes (a zone of b'5') as its integer, an integer as given, and
+    text (a zone of '5') as given, as it always was. _values has
+    passed it as a whole number.
     '''
-    return v if isinstance(v, (str, bytes)) else int(v)
+    return v if isinstance(v, str) else int(v)
 
 
 ## ---------------------------------------------------------------- models
@@ -472,6 +474,27 @@ def _whole(v, lo=1, hi=math.inf):
     return not isinstance(v, bool) and math.isfinite(f) and f == int(f) and lo <= f <= hi
 
 
+def _limit(v):
+    '''
+    v can be a check limit: a number that is not NaN. A limit is only
+    compared, so an infinite one can work, and so can an integer too
+    large for a double; a NaN one switches its check off without a
+    word, and text or None ends in an error of python's own. The
+    survey mode tests its limits with it too.
+    '''
+    return isinstance(v, int) or not math.isnan(_number(v))
+
+
+def _intable(v):
+    '''v, a count the deck computes and writes as an integer, is one:
+    not a product or a sum that overflowed a double.'''
+    try:
+        int(v)
+    except (OverflowError, ValueError):
+        return False
+    return True
+
+
 def _dyne(settings):
     '''
     The sentence refusing a unit moment that is finite in N m and is
@@ -493,15 +516,17 @@ def _values(mesh, frame, settings):
     finite, or not above zero where it divides or is divided; a count
     not a whole number of at least 1; a coordinate, an elevation or
     the unit moment of the stand-in CMTSOLUTION not finite; a limit
-    that is NaN or not a number. Two values that pass alone can still
-    overflow together, and the one that does is refused: t_rec or
-    dt_sample over dt, more steps than a double holds, and the unit
-    moment in dyne cm (_dyne). What can work passes: a negative
-    coordinate, a half duration of zero (a step), a C-PML of zero, a
-    unit moment below zero, and an infinite limit. pml_m and pml_f0
-    are not read under Stacey, and f_unit and force_stf are read by
-    the force runs alone (_run_values), so none of them is tested
-    here.
+    that is NaN or not a number (_limit). Values that pass alone can
+    still overflow together, and those that do are refused: t_rec or
+    dt_sample over dt, more steps than a double holds; the unit moment
+    in dyne cm (_dyne); and the counts the deck writes as integers
+    from two that pass, NPROC (nproc_x times nproc_y) and the rows of
+    the block (the sum of the rows per layer). What can work passes: a
+    negative coordinate, a half duration of zero (a step), a C-PML of
+    zero, a unit moment below zero, and an infinite limit. pml_m and
+    pml_f0 are not read under Stacey, and f_unit and force_stf are
+    read by the force runs alone (_run_values), so none of them is
+    tested here.
 
     Args:
         mesh     (Mesh)    : the block
@@ -536,10 +561,6 @@ def _values(mesh, frame, settings):
 
     def counts(v):
         return isinstance(v, (list, tuple)) and all(_whole(e) for e in v)
-
-    def limit(v):
-        ## a limit is only compared, so an infinite one can work
-        return not math.isnan(_number(v))
     corner = 'the south-west corner of the block [m] must be finite'
     width  = 'the width of the block [m] must be finite and above zero'
     across = 'the elements across the block must be a whole number, at least 1'
@@ -567,10 +588,10 @@ def _values(mesh, frame, settings):
          'pml_m':      (least0,  'the C-PML thickness [m] must be finite and not negative'),
          'pml_f0':     (f0,      'the C-PML reference frequency [Hz] must be finite and not negative'),
          'fmax':       (above,   'the highest frequency [Hz] must be finite and above zero'),
-         'ppw_warn':   (limit,   'the GLL points per wavelength that warn must be a number, not NaN'),
-         'ppw_refuse': (limit,   'the GLL points per wavelength that refuse must be a number, not NaN'),
-         'cfl_warn':   (limit,   'the Courant number that warns must be a number, not NaN'),
-         'cfl_refuse': (limit,   'the Courant number that refuses must be a number, not NaN')}
+         'ppw_warn':   (_limit,  'the GLL points per wavelength that warn must be a number, not NaN'),
+         'ppw_refuse': (_limit,  'the GLL points per wavelength that refuse must be a number, not NaN'),
+         'cfl_warn':   (_limit,  'the Courant number that warns must be a number, not NaN'),
+         'cfl_refuse': (_limit,  'the Courant number that refuses must be a number, not NaN')}
     unread = () if settings.absorbing == 'pml' else ('pml_m', 'pml_f0')
     out    = {}
     for obj, cls, rules in ((mesh, 'Mesh', m), (frame, 'Frame', f), (settings, 'Settings', s)):
@@ -583,6 +604,20 @@ def _values(mesh, frame, settings):
         v = getattr(settings, name)
         if not {name, 'dt'} & out.keys() and not math.isfinite(_number(v) / _number(settings.dt)):
             out[name] = (f'Settings.{name} = {v!r}: {what} [s] in steps of dt = {settings.dt!r} s '
+                         f'overflows a double')
+    ## the counts the deck makes of two that passed and writes as
+    ## integers: NPROC of the Par_files, nproc_x times nproc_y, and the
+    ## rows of the region row of Mesh_Par_file, the sum of the rows per
+    ## layer. the deck's own arithmetic, which int() refuses where it
+    ## overflowed a double
+    with np.errstate(over='ignore'):
+        nproc = None if {'nproc_x', 'nproc_y'} & out.keys() else mesh.nproc_x * mesh.nproc_y
+        rows  = None if 'layers' in out else sum(mesh.layers)
+    if nproc is not None and not _intable(nproc):
+        out['nproc'] = (f'Mesh.nproc_x = {mesh.nproc_x!r} and Mesh.nproc_y = {mesh.nproc_y!r}: their '
+                        f'product, the MPI slices of the deck (NPROC), overflows a double')
+    if rows is not None and not _intable(rows):
+        out['layers'] = (f'Mesh.layers = {mesh.layers!r}: their sum, the element rows of the block, '
                          f'overflows a double')
     ## the unit moment in dyne cm; one refused above is not finite, and
     ## _dyne passes it
@@ -1284,10 +1319,15 @@ def write_source(root, position, source, runs='runs'):
     within the bottom absorbing layer, is refused as check_deck
     refuses it (_bounds, _placed): with the block, the frame and the
     settings of deck.json and the lowest topography its checks record
-    (the top layer's z_top_m). A bound that reads a refused value, or
-    a deck.json whose checks record no topography, is left out, as in
-    check_deck. Every reason is given at once, before anything is
-    written; a value the run does not read is not tested.
+    (the top layer's z_top_m). A value the placement reads and that
+    cannot work is refused naming it, as check_deck refuses it: the
+    corner, a width, z_bottom, pml_m under a C-PML, the kind of
+    absorbing layer, and a lowest topography recorded that is not
+    finite. A bound that reads such a value is left out and the others
+    are checked, as in check_deck, and a deck.json whose checks record
+    no topography leaves the depth out. Every reason is given at once,
+    before anything is written; a value the run does not read is not
+    tested.
 
     Args:
         root     (str) : the deck folder of write_deck
@@ -1303,12 +1343,22 @@ def write_source(root, position, source, runs='runs'):
     settings, mesh, frame, man = _settings_of(root)
     force = source in FORCES
     off   = _values(mesh, frame, settings)
-    bad   = [off[k] for k in ('zone', 'e0', 'n0', 'hdur') if k in off]
+    ## the values the run's source file takes, then those the placement
+    ## reads: the block, its bottom, the C-PML and its thickness
+    bad   = [off[k] for k in ('zone', 'e0', 'n0', 'hdur', 'x0', 'y0', 'lx', 'ly', 'z_bottom', 'pml_m')
+             if k in off]
+    if settings.absorbing not in ('pml', 'stacey'):
+        bad.append(f'absorbing={settings.absorbing!r}: pml or stacey')
     bad  += list(_run_values(settings, force).values()) + _position_refusals(position)
+    ## the lowest topography the deck's checks record; a deck.json that
+    ## records none leaves the depth out
     try:
         tmin = man['checks']['layers'][-1]['z_top_m'][0]
     except (KeyError, IndexError, TypeError):
         tmin = None
+    if tmin is not None and not _finite(tmin):
+        bad.append(f'deck.json records the lowest topography (z_top_m of the top layer in its checks) '
+                   f'as {tmin!r}: an elevation [m] must be finite')
     bad  += _placed(position, *_bounds(mesh, frame, settings, off, tmin))
     if bad:
         raise Specfem3dError(f'the run of {source} at {position["name"]} is refused:\n  '
