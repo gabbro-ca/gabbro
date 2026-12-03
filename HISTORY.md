@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dd8fe986` (2026-12-03) ftan-eikonal spec: sect. 2 says ftan reads recs= and ref= as float or double, eikonal as float
 - `30615fe5` (2026-12-03) ftan_core.h: the double wrapper nothing calls is dropped
 - `a3e3bbf6` (2026-12-03) ftan: a float recs= and ref= are held as float, as before, and a double one as double
 - `31e7e774` (2026-12-03) ftan: pairout= is double when the volume or recs= is, the coordinates as recs= holds them
