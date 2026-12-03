@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
 - `659036b5` (2026-12-03) adr 0032: the first pull request converts all of tranche 1
 - `fc9e3581` (2026-12-03) adr 0032: tranche 1 is the tools that only move, scale or filter samples
 - `120594ff` (2026-12-03) adr 0032: 41 of the issue's 44 pages refused double, not 44
