@@ -86,7 +86,7 @@ NOT_YET = {
     'passive.backproject', 'passive.datavec', 'passive.ddreloc',
     'passive.hypoloc', 'passive.jointvs',
     'passive.pairasym',
-    'passive.rayleigh', 'passive.raytomo',
+    'passive.rayleigh',
     'passive.refrhead', 'passive.srclocate',
 }
 
