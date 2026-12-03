@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -65,19 +65,40 @@ def style_of(path):
 
 ## the tree whose git history dates the headers: this one, or a
 ## sibling checked with --root (ADR 0014), whose files date from its
-## own history and whose paths are relative to it.
+## own history and whose paths are relative to it. a caller that
+## finds that history cut (shallow) can have each header keep the
+## months it states instead (keep_months).
 tree_root = repo_root
+_kept     = False
 
 
 def set_root(root):
-    global tree_root
+    global tree_root, _kept
     tree_root = Path(root).resolve()
+    _kept     = False
 
 
 def _git(*args):
     p = subprocess.run(['git', *args], cwd=tree_root, capture_output=True,
                        text=True)
     return p.stdout if p.returncode == 0 else ''
+
+
+def shallow():
+    '''whether tree_root is a shallow git checkout (git clone --depth,
+    or actions/checkout at its default depth of 1): its history is
+    cut, so git log there cannot give a file's first commit.'''
+    return ((tree_root / '.git').exists()
+            and _git('rev-parse', '--is-shallow-repository').strip() == 'true')
+
+
+def keep_months():
+    '''from here on, a header keeps the months it states, as in a tree
+    with no history, except that a file being changed now is updated
+    this month: for a tree_root whose history is cut (shallow).
+    set_root undoes it.'''
+    global _kept
+    _kept = True
 
 
 ## files a caller is about to rewrite: codegen marks a generated file
@@ -91,6 +112,14 @@ _changing = set()
 
 def mark_changed(path):
     _changing.add(Path(path).resolve())
+
+
+def _dirty(path, rel):
+    '''whether path is being changed now: marked by a caller
+    (mark_changed), differing from HEAD in the working tree, or not in
+    git at all.'''
+    return (Path(path).resolve() in _changing
+            or _git('status', '--porcelain', '--', rel).strip() != '')
 
 
 def stated_months(path):
@@ -125,11 +154,18 @@ def months(path, now=None):
     is being changed now, so its updated month is this month; a new
     file's written month is too. a tree that is no checkout at all, a
     source tarball, has no history, and a header there keeps the
-    months it states.'''
+    months it states. so does a header in a shallow checkout whose
+    caller has asked for it (keep_months), its history cut, except
+    that a file being changed there is updated this month.'''
     now = now or datetime.date.today().strftime('%B %Y')
     if not (tree_root / '.git').exists():
         return stated_months(path) or (now, now)
     rel = str(Path(path).resolve().relative_to(tree_root))
+    if _kept:
+        stated = stated_months(path)
+        if stated is None:
+            return now, now
+        return stated[0], (now if _dirty(path, rel) else stated[1])
     ## every file opens with the same twenty-line header, so at git's
     ## default 50% a small new file reads as a copy of some older one
     ## and inherits its month; at 90% only a rename with light edits
@@ -140,9 +176,7 @@ def months(path, now=None):
     if not log:
         return now, now
     written = log[-1]
-    dirty   = (Path(path).resolve() in _changing
-               or _git('status', '--porcelain', '--', rel).strip() != '')
-    updated = now if dirty else log[0]
+    updated = now if _dirty(path, rel) else log[0]
     return written, updated
 
 

@@ -34,14 +34,19 @@ silent fork.
     scripts/codegen.py --check      verify committed files are current
     scripts/codegen.py --root DIR   regenerate a sibling tree (ADR
                                     0014), its headers dated from its
-                                    own git history; with --check,
-                                    verify it
+                                    own git history, the whole of it (a
+                                    shallow checkout, or a tree that is
+                                    not the top of a checkout of its
+                                    own, keeps the months its headers
+                                    state); with --check, verify it
     scripts/codegen.py --self-test  --check in a copy that is no git
                                     checkout, as a source tarball is;
                                     the refusals a tool.toml earns by
                                     name; one pass idempotent in a
                                     clone; a sibling under --root dated
-                                    from its own history
+                                    from its own history, and its
+                                    shallow clone and copy with no .git
+                                    keeping the months they state
 
 Tools are emitted in alphabetical order, and every list this script
 writes agrees by construction; scripts/check_build_lists.py keeps
@@ -1094,7 +1099,8 @@ def self_test():
     then, in a fresh clone of this checkout, one pass of codegen after
     a tool.toml edit leaves --check green (the 2026-10-10 review, D1).
     last, a sibling under --root dates its generated files from its
-    own history (self_test_root).
+    own history, and keeps the months they state where it has none or
+    only part of it (self_test_root).
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -1209,7 +1215,13 @@ def self_test_root():
     first and the last commit touching each, and --check passes on
     them; a commit of another month to the core's own generated files
     leaves it current; and one pass of codegen after a tool.toml edit
-    leaves --check green, with no edit by hand. the core is a fresh
+    leaves --check green, with no edit by hand. then the sibling as
+    committed, cloned at depth 1 as ci checks it out: its history is
+    cut, so the headers keep the months they state, the run says so,
+    --check passes, and one pass after a tool.toml edit keeps the
+    written month and updates only the file it changes. last, the same
+    as files with no .git, which keep the months they state too; in
+    both, a stale file still fails [control]. the core is a fresh
     clone of this checkout with the generator under test, so its
     history can take a commit; each run is the sibling's make gen or
     make check, from its root with --root .
@@ -1219,6 +1231,8 @@ def self_test_root():
     '''
     core = Path(tempfile.mkdtemp(prefix='gb-codegen-core-'))
     sib  = Path(tempfile.mkdtemp(prefix='gb-codegen-sibling-'))
+    cut  = Path(tempfile.mkdtemp(prefix='gb-codegen-shallow-'))
+    bare = Path(tempfile.mkdtemp(prefix='gb-codegen-nogit-'))
     rels = ('src/cli/tools.c', 'src/cli/tools_decl.h', 'src/cli/tools.mk',
             'src/cli/tools.cmake')
     ## git as this test sets it up, whatever the caller's environment
@@ -1228,16 +1242,16 @@ def self_test_root():
 
     def git(where, *args, date=None):
         when = {'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date} if date else {}
-        p = subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
-                            '-c', 'commit.gpgsign=false', *args], cwd=where,
-                           capture_output=True, text=True, env=env | when)
+        p    = subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
+                               '-c', 'commit.gpgsign=false', *args], cwd=where,
+                              capture_output=True, text=True, env=env | when)
         if p.returncode != 0:
             raise RuntimeError(f'git {" ".join(args)}: {p.stderr.strip()}')
         return p.stdout
 
-    def gen(*args):
+    def gen(*args, where=sib):
         p = subprocess.run([sys.executable, '-B', str(core / 'scripts/codegen.py'),
-                            '--root', '.', *args], cwd=sib, capture_output=True,
+                            '--root', '.', *args], cwd=where, capture_output=True,
                            text=True, env=env)
         return p.returncode, p.stdout + p.stderr
 
@@ -1301,12 +1315,65 @@ def self_test_root():
                       rc1 == 0 and 'wrote src/cli/tools.c' in out1
                       and rc2 == 0 and stated == ('February 2001', now),
                       out1 + out2 + repr(stated)))
+
+        ## the sibling as committed, at depth 1, as ci checks it out
+        ## (actions/checkout's default), and as files with no .git
+        git(sib, 'clone', '-q', '--depth', '1', f'file://{sib}', str(cut))
+        shutil.copytree(cut, bare, ignore=shutil.ignore_patterns('.git'),
+                        dirs_exist_ok=True)
+        rc, out = gen('--check', where=cut)
+        cases.append(('--root: a shallow clone keeps the months its headers '
+                      'state, says so, and --check passes',
+                      rc == 0 and 'shallow' in out, out))
+        mk = cut / 'src/cli/tools.mk'
+        mk.write_text(mk.read_text() + '\n')
+        rc, out = gen('--check', where=cut)
+        mk.write_text(mk.read_text()[:-1])
+        cases.append(('--root: a stale generated file in the shallow clone '
+                      'still fails --check', rc == 1
+                      and 'STALE src/cli/tools.mk' in out, out))
+
+        ## one make gen there after a tool.toml edit: the written month
+        ## is kept, and only the file it changes is updated this month.
+        ## the updated months are first set back to June 2001 by hand,
+        ## so that the move to this month shows
+        for rel in rels:
+            p = cut / rel
+            p.write_text(p.read_text().replace(f'Updated {now}.',
+                                               'Updated June 2001.', 1))
+        git(cut, 'commit', '-q', '-a', '-m', 'updated months set back')
+        toml = cut / 'tools/sibdemo/tool.toml'
+        toml.write_text(toml.read_text().replace(
+            'summary = "Copy a hypercube."',
+            'summary = "Copy a hypercube, scaled."', 1))
+        rc1, out1 = gen(where=cut)
+        rc2, out2 = gen('--check', where=cut)
+        stated    = {rel: H.stated_months(cut / rel) for rel in rels}
+        cases.append(('--root: one pass after a tool.toml edit in the '
+                      'shallow clone keeps the written month, the changed '
+                      'file updated this month',
+                      rc1 == 0 and rc2 == 0
+                      and stated['src/cli/tools.c'] == ('February 2001', now)
+                      and stated['src/cli/tools.mk'] == ('February 2001',
+                                                         'June 2001'),
+                      out1 + out2 + repr(stated)))
+
+        rc, out = gen('--check', where=bare)
+        cases.append(('--root: a copy of the sibling with no .git keeps '
+                      'the months its headers state, and --check passes',
+                      rc == 0, out))
+        mk = bare / 'src/cli/tools.mk'
+        mk.write_text(mk.read_text() + '\n')
+        rc, out = gen('--check', where=bare)
+        cases.append(('--root: a stale generated file in the copy with no '
+                      '.git still fails --check', rc == 1
+                      and 'STALE src/cli/tools.mk' in out, out))
     except RuntimeError as exc:
         cases = [('--root: the sibling and its core are set up', False,
                   str(exc))]
     finally:
-        shutil.rmtree(core, ignore_errors=True)
-        shutil.rmtree(sib, ignore_errors=True)
+        for where in (core, sib, cut, bare):
+            shutil.rmtree(where, ignore_errors=True)
     return cases
 
 
@@ -1320,10 +1387,16 @@ def main():
     ap.add_argument('--root', default=None, metavar='DIR',
                     help='generate for a sibling tree (ADR 0014): its '
                          'tools/ in, its src/cli and docs/tools out, the '
-                         'headers dated from its own git history; the '
-                         'universal params and the cli prefix stay '
-                         "the core's, and python wrappers and "
-                         'completions are not generated there')
+                         'headers dated from its own git history, the '
+                         'whole of it: in a shallow checkout '
+                         '(actions/checkout at its default depth of 1) '
+                         'they keep the months they state, not checked, '
+                         'and the run says so; a tree that is not the '
+                         'top of a git checkout of its own keeps them as '
+                         'a source tarball does. the universal '
+                         "params and the cli prefix stay the core's, and "
+                         'python wrappers and completions are not '
+                         'generated there')
     ap.add_argument('--author', default=None, metavar='NAME',
                     help='the author a new generated file names; unset, '
                          'git config user.name. a file already written '
@@ -1337,8 +1410,17 @@ def main():
     out_root  = Path(args.root).resolve() if args.root else repo_root
     if args.root:
         ## a sibling's generated files date from its own history, as
-        ## its other files do under stamp_headers.py --root (issue #202)
+        ## its other files do under stamp_headers.py --root (issue #202).
+        ## a shallow checkout has only part of it, so there each header
+        ## keeps the months it states, and the run says so
         H.set_root(out_root)
+        if H.shallow():
+            H.keep_months()
+            print(f'codegen: {out_root} is a shallow git checkout, so the '
+                  'months its generated headers state are kept, not '
+                  'checked against its history; fetch the whole history '
+                  '(git fetch --unshallow, or fetch-depth: 0 for '
+                  'actions/checkout) to check them', file=sys.stderr)
     check_verbs(repo_root)
     tools     = load_tools(out_root)
     universal = load_universal()
