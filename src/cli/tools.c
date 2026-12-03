@@ -4520,15 +4520,18 @@ static const char desc_pwsmooth[] =
     "walked position, and the step back subtracts it, the same pairing\n"
     "pwd destroys. Axes beyond the second index panels. The whole\n"
     "input is held in memory, with the output and any dip= field\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float or double data; run dd first for anything else.\n"
+    "The output is double (native_double) when the input or dip= is\n"
+    "double, a float one promoted, and float when both are float, as\n"
+    "it always was.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_pwsmooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwsmooth[] = {

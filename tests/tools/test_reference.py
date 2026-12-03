@@ -3682,6 +3682,64 @@ def test_pwsmooth(build, work):
               np.allclose(got, ramp, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(got - ramp))}')
 
+    ## float64 in, float64 out (issue #195): a double input, a double
+    ## dip= field, or both, and the two mixed cases, which promote to
+    ## double, against the same walk in numpy float64
+    d64   = fine64(rng, (n2, n1))
+    dip64 = (0.6 * np.cos(np.linspace(0, 3, n2 * n1)).reshape(n2, n1)
+             + 1e-9)
+    src8  = work / 'pws_in64.rsf'
+    dsrc8 = work / 'pws_dip64.rsf'
+    write_double(src8, d64, axes)
+    write_double(dsrc8, dip64, axes)
+    out = work / 'pws_out64.rsf'
+    for name, args, ref in [
+        ('double input, p=',          ['p=0.4', 'rect=3', src8],
+         pwsmooth_ref(d64, np.float64(0.4), 3)),
+        ('double input, double dip=', [f'dip={dsrc8}', 'rect=4', src8],
+         pwsmooth_ref(d64, dip64, 4)),
+        ('float input, double dip=',  [f'dip={dsrc8}', 'rect=4', src],
+         pwsmooth_ref(d.astype('=f8'), dip64, 4)),
+        ('double input, float dip=',  [f'dip={dsrc}', 'rect=4', src8],
+         pwsmooth_ref(d64, dipf.astype('=f8'), 4)),
+    ]:
+        p = run(build, 'pwsmooth', *args, out=out)
+        check(f'pwsmooth {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'pwsmooth {name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'pwsmooth {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    p = run(build, 'pwsmooth', f'dip={dsrc}', 'rect=4', src, out=out)
+    check('pwsmooth [control] a float input and float dip= still write '
+          'native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
+    ## a float input is held as float (#195): the input and the output
+    ## are whole in memory, so the double run's peak exceeds the float
+    ## run's by at least half of 2 x 4 bytes a sample
+    peaks = []
+    big   = rng.standard_normal((8, 200_000))
+    for name, fmt in (('pws_mem32', 'native_float'),
+                      ('pws_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, None, None)],
+                        data_format=fmt) as w:
+            w.array[:] = big
+        rc, rss = peak_rss(build, 'pwsmooth', ['p=0.3', 'rect=2'], msrc,
+                           work / f'{name}_out.rsf')
+        check(f'pwsmooth {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('pwsmooth holds a float input as float: its peak memory is '
+          'below the double run\'s by the float buffers',
+          peaks[1] - peaks[0] >= 0.5 * 2 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
