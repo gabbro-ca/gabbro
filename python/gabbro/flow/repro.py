@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,7 +29,12 @@ same bytes. The flow is loaded again there with a work directory of
 its own, every output is checked to land inside the scratch tree,
 and gb run's own local path runs it; raw inputs, the flow file and
 the modules it imports are read through the links. The engine never
-writes under the flow directory during a repro.
+writes under the flow directory during a repro. Every file there is
+listed by size, time and inode before the rerun and after it, and by
+its content as well while a later write could share its time (a
+filesystem that keeps whole seconds gives every write in one second
+that second's time, issue #221); a copy the rerun may write is given
+a time no later write can share.
 
 Per target the recorded sidecar and the fresh one are compared:
 reproduced when the output digests agree, differs otherwise, naming
@@ -55,7 +60,8 @@ from pathlib import Path
 from .. import datapath
 from . import keys
 from ..header import MAX_DIM, decode, parse_header
-from .cache import HDR_MAX, SEPARATOR, Cache, digester, rsf_binary
+from .cache import (CHUNK, HDR_MAX, SEPARATOR, SETTLE_NS, Cache, digester,
+                    rsf_binary, settled)
 from .graph import normpath
 from .proc import output_files
 
@@ -283,12 +289,30 @@ def _skipped(flow, tasks, here, extra):
     return skip, side, real
 
 
+def _unshared(path):
+    '''give a file or directory the scratch tree made in place of a
+    side output a time no later write can share, two whole seconds
+    behind the clock, when the time it has could be shared
+    (cache.settled). a copy keeps its original's time, and a
+    filesystem that keeps whole seconds gives a write in that second
+    the same time, so a side output the rerun wrote, its own bytes
+    again included, would read as untouched (issue #221). a time that
+    already tells a later write is kept.'''
+    now = time.time_ns()
+    st  = os.stat(path)
+    if not settled(st.st_mtime_ns, now):
+        back = now // 10**9 * 10**9 - SETTLE_NS
+        os.utime(path, ns=(st.st_atime_ns, back))
+
+
 def _shadow(src, dst, rel, skip, side, real, stop):
     '''mirror src into dst by links, lndir style: an entry in skip is
     left out, a file in side is copied (a directory in side is made
     real), one in real is made a real directory and mirrored in turn,
-    anything else is one link to the original. stop holds the real
-    paths never mirrored whatever they are called here.'''
+    anything else is one link to the original. what side makes is
+    given a time the rerun's writes cannot share (_unshared). stop
+    holds the real paths never mirrored whatever they are called
+    here.'''
     with os.scandir(src) as it:
         entries = sorted(it, key=lambda e: e.name)
     for e in entries:
@@ -299,9 +323,12 @@ def _shadow(src, dst, rel, skip, side, real, stop):
         if (r in real or r in side) and e.is_dir():
             os.mkdir(dest)
             _shadow(e.path, dest, r, skip, side, real, stop)
+            if r in side:
+                _unshared(dest)
         elif r in side:
             if e.is_file():
                 shutil.copy2(e.path, dest)
+                _unshared(dest)
         else:
             os.symlink(e.path, dest)
 
@@ -335,10 +362,36 @@ def _own_streams():
     return own
 
 
-def _census(here, fence, own=frozenset()):
+def _content(path, st):
+    '''what the census holds of a file beyond its lstat: a digest of a
+    regular file's bytes, read in chunks, or a link's target; None for
+    anything else and for what cannot be read.'''
+    try:
+        if stat.S_ISLNK(st.st_mode):
+            return os.readlink(path)
+        if stat.S_ISREG(st.st_mode):
+            h = digester()
+            with open(path, 'rb') as f:
+                for chunk in iter(lambda: f.read(CHUNK), b''):
+                    h.update(chunk)
+            return h.hexdigest()
+    except OSError:
+        pass
+    return None
+
+
+def _census(here, fence, own=frozenset(), read=None):
     '''every file and link under the flow directory by lstat (size,
     mtime, inode), leaving out the directories in fence and the files
-    in own: what the rerun must leave exactly as it found it.'''
+    in own: what the rerun must leave exactly as it found it. one whose
+    time a later write could still share (cache.settled) is held by
+    its content too (_content); given read, the paths in it are held
+    so instead, the ones the census before the rerun held. a
+    filesystem that keeps whole seconds gives a write in a file's
+    second that second's time, so such a write is told by what it
+    wrote (issue #221). a write that leaves the bytes as they were
+    leaves the file as it was, and no census can tell it.'''
+    now  = time.time_ns()
     seen = {}
     for d, dirs, files in os.walk(here):
         keep = []
@@ -357,7 +410,10 @@ def _census(here, fence, own=frozenset()):
                 continue
             if (st.st_dev, st.st_ino) in own:
                 continue
-            seen[p] = (st.st_size, st.st_mtime_ns, st.st_ino)
+            held = (p in read if read is not None
+                    else not settled(st.st_mtime_ns, now))
+            seen[p] = (st.st_size, st.st_mtime_ns, st.st_ino,
+                       _content(p, st) if held else None)
     return seen
 
 
@@ -948,7 +1004,8 @@ def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
             rflow.cache.close()
         os.chdir(cwd)
         sys.path[:] = path
-    after = _census(str(here), fence, own)
+    after = _census(str(here), fence, own,
+                    read={p for p, v in before.items() if v[3] is not None})
     moved = sorted(os.path.relpath(p, here) for p in set(before) | set(after)
                    if before.get(p) != after.get(p))
     now   = _states(root, side)

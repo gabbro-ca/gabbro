@@ -36,6 +36,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -394,6 +395,31 @@ def leaky(inputs, output, params):
 def build(f):
     f.add(Task(name='leaky', tool='py', inputs=[], output='leaky.txt',
                action=leaky))
+'''
+
+## a filesystem that keeps whole seconds, simulated on any: the action
+## gives each file it writes the whole second it wrote it in, as HFS+
+## does. the log no output or parameter names is rewritten at its own
+## size with that second in it; the side output a parameter names gets
+## its own bytes again.
+WHOLEFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def note(inputs, output, params):
+    sec = time.time_ns() // 10**9
+    log = Path('runs.txt')
+    n   = int(log.read_text().split()[1]) if log.exists() else 0
+    for path, text in (('runs.txt', f'run {n + 1} {sec}\\n'),
+                       (params['side'], 'side\\n'), (output, 'done\\n')):
+        Path(path).write_text(text)
+        os.utime(path, ns=(sec * 10**9, sec * 10**9))
+
+def build(f):
+    f.add(Task(name='note', tool='py', inputs=[], output='note.txt',
+               params={'side': 'side.txt'}, action=note))
 '''
 
 
@@ -1007,6 +1033,51 @@ def main():
     r = kept(p.stdout)
     if r is not None:
         shutil.rmtree(r)
+
+    ## ---- a filesystem that keeps whole seconds (issue #221) ------------
+    ## the record's files are given the second gb repro then starts in,
+    ## and the rerun writes in it too, as a filesystem keeping whole
+    ## seconds would see a gb repro run in the second of gb run: the log
+    ## keeps size, time and inode and is told by its content, the side
+    ## output's copy keeps all of those and its bytes, and is told by
+    ## the time gb repro gave it. tried again in a fresh directory when
+    ## the rerun did not write in that second, which the case needs.
+    for k in range(3):
+        wd  = flowdir(f'whole{k}', WHOLEFLOW, seed=False)
+        ran = subprocess.run([str(gb), 'run'], cwd=wd, env=env,
+                             capture_output=True, text=True)
+        time.sleep(1.0 - time.time() % 1.0 + 0.01)
+        sec = time.time_ns() // 10**9
+        for n in ('runs.txt', 'side.txt'):
+            if (wd / n).exists():
+                os.utime(wd / n, ns=(sec * 10**9, sec * 10**9))
+        before = snapshot(wd)
+        p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
+                                capture_output=True, text=True)
+        moved  = changed(before, snapshot(wd))
+        r = kept(p.stdout)
+        if r is not None:
+            shutil.rmtree(r)
+        log = (wd / 'runs.txt').read_text().split() if (
+            wd / 'runs.txt').exists() else []
+        if log[2:] == [str(sec)]:
+            break
+    check('whole: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] whole: the rerun rewrote the log in the second its '
+          'record was given', log[2:] == [str(sec)], f'{log} for {sec}')
+    when = (wd / 'runs.txt').stat().st_mtime_ns if log else None
+    check('[control] whole: the log keeps a whole-second time',
+          when is not None and when % 10**9 == 0, str(when))
+    check('whole: gb repro exits 1', p.returncode == 1,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    check('whole: the log rewritten at its size in its second is named',
+          'changed while the rerun ran: runs.txt' in p.stderr, p.stderr)
+    check('whole: that file and nothing else moved', moved == ['runs.txt'],
+          repr(moved))
+    note = [ln for ln in p.stdout.splitlines() if ln.startswith('side outputs:')]
+    check('whole: the side output written with its own bytes in its '
+          'second is named', len(note) == 1 and 'side.txt' in note[0],
+          p.stdout)
 
     print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
