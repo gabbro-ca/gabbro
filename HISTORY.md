@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
 - `61adc372` (2026-12-03) adr: the records of #221 claim no more than the stat tier keeps
 - `1a70501c` (2026-12-03) test_repro: the census holds a file through a long rerun and a link by its target
 - `65c80add` (2026-12-03) adversarial: a40 holds an output hashed as it was written to a rewrite in its second
