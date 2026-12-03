@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
 - `c74f04f7` (2026-12-02) specfem3d: the note on stations written to six decimals gives 7.9 cm for a position, and the prose added for #192 is spelled the US way
 - `10be3f2b` (2026-12-02) mtuq: an npz damaged in the zip, and an index or a template that is not a json object, are refused in one sentence naming the file
 - `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
