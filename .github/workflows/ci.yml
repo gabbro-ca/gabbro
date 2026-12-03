@@ -83,6 +83,17 @@ on:
         default: false
 
 jobs:
+  ## on a self-hosted runner every job's first step points TMPDIR at
+  ## the runner's own temporary folder, RUNNER_TEMP, which the runner
+  ## empties at the start and end of every job: what a step leaves in
+  ## the temp root goes with the job, where in /tmp it stayed and filled
+  ## wendian's login node (#207). runner is not a context a job's env
+  ## may read, so the step writes it to GITHUB_ENV. the rocky9 leg's
+  ## steps carry it to the compute node (srun --export=ALL), which sees
+  ## RUNNER_TEMP already, since each step's script is written there.
+  ## github's runners are thrown away after each job and keep their
+  ## default, so the step is skipped there.
+
   ## the lint hooks of .pre-commit-config.yaml on every file: python
   ## lint, spelling in the reader's pages, the workflows' mistakes and
   ## security holes, stray whitespace. red here means: run
@@ -92,6 +103,10 @@ jobs:
     name: lint
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -111,6 +126,10 @@ jobs:
     name: policy gates
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
@@ -371,6 +390,12 @@ jobs:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## on the runner, before the checkout the slurm wrapper is read from
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        shell: bash -e {0}
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## a container leg starts from the bare system: its own compiler,
       ## glibc and cmake, and its python 3.12 as python3, as the
       ## self-hosted legs have; git first, so the checkout is a clone.
@@ -651,6 +676,10 @@ jobs:
     name: python 3.11 (the floor)
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## full history: codegen --check reads each generated file's
       ## months out of git log.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
@@ -718,6 +747,10 @@ jobs:
     name: flow engine
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -847,6 +880,10 @@ jobs:
     name: real slurm end to end
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -920,6 +957,10 @@ jobs:
     name: asan + ubsan
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -949,6 +990,10 @@ jobs:
     name: DCO sign-off, and no AI assistant credited
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
