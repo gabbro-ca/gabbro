@@ -1224,6 +1224,18 @@ def source_location(build, work, rsf, store, np):
               and res['out'].history[0].startswith('# backproject ')
               and 'vels:800,1000,1200' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    ## a double volume (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    p = shell(build, 'backproject', *bpar, 'peakout=bp64_p.rsf', 'cv64.rsf', 'bp64.rsf')
+    check('backproject on a double volume: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('backproject', backproject.run, store.MemoryStore(vol.copy(), vax), **stack)
+    if r64 is not None and p.returncode == 0:
+        held_out('backproject on a float64 store held in memory', r64, ('out', 'peakout'),
+                 ['bp64.rsf', 'bp64_p.rsf'], work, rsf, store, np)
+        check('backproject: a float64 volume gives float64 maps and peaks, which the command line writes '
+              'as native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double' for f in ('bp64.rsf', 'bp64_p.rsf')),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('a velocity below zero', dict(stack, vels=[1000, -5]), bpar[:4] + ['vels=1000,-5'] + bpar[5:]),
             ('a velocity that is not finite', dict(stack, vels=[1000, float('inf')]),

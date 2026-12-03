@@ -6681,6 +6681,57 @@ def test_backproject(build, work):
           p.returncode != 0 and '28 pair(s) of stations at one point dropped' in p.stderr
           and 'backproject: no pair to stack' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
 
+    ## S24, double through (issue #195): the volume of S6, whose values
+    ## float32 cannot hold, as native_double and its stations as a double
+    ## recs=, gives double maps and peaks, the maps equal to the numpy
+    ## evaluation of sect. 3 item 7 in float64; the envelopes are held in
+    ## double for a double volume and in float32 for a float one, as
+    ## before. recs= is a table and vels= a parameter: neither decides
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    rax = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)]
+    vpd, rpd = work / 'sl_s24_vol.rsf', work / 'sl_s24_recs.rsf'
+    write_double(vpd, vol, vax)
+    write_double(rpd, xy, rax)
+    o24, k24 = work / 'sl_s24_maps.rsf', work / 'sl_s24_peaks.rsf'
+    bpa = ['flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500']
+    p = run(build, 'backproject', f'recs={rpd}', *bpa, f'peakout={k24}', vpd, out=o24)
+    check('backproject S24 the volume holds values float32 cannot', bool(np.all(vol[0, 1] != vol[0, 1].astype('=f4'))))
+    check('backproject S24 a double volume writes the maps and peakout= as native_double',
+          p.returncode == 0 and out_format(o24) == 'native_double' and out_format(k24) == 'native_double',
+          p.stderr + ' '.join(out_format(f) for f in (o24, k24) if f.exists()))
+    envs, pm, pr = [], [], []
+    for m in range(n):
+        for r in range(m + 1, n):
+            d = float(np.hypot(*(xy[r] - xy[m])))
+            u, e = sl_band_env(vol[m, r], dt, 1.0, 4.0, 0.1)
+            inw = np.abs(lag) <= d / 300.0
+            far = np.abs(lag) > d / 300.0 + 2.0
+            snr = e[inw].max() / np.sqrt(np.mean(u[far] ** 2)) if far.sum() >= 10 else 0.0
+            if snr >= 3.0:
+                envs.append(e / np.sqrt(np.mean(e[inw] ** 2)))
+                pm.append(m)
+                pr.append(r)
+    envs, pm, pr = np.array(envs), np.array(pm), np.array(pr)
+    ref = np.zeros((len(vels), len(gy), len(gx)))
+    for iy, y0 in enumerate(gy):
+        for ix, x0 in enumerate(gx):
+            dd = np.hypot(x0 - xy[pm, 0], y0 - xy[pm, 1]) - np.hypot(x0 - xy[pr, 0], y0 - xy[pr, 1])
+            for j, v in enumerate(vels):
+                k  = np.rint((dd / v - o1) / dt).astype(int)
+                ok = (k >= 0) & (k < n1)
+                ref[j, iy, ix] = envs[np.nonzero(ok)[0], k[ok]].sum() / len(pm)
+    if p.returncode == 0:
+        g24 = read_output(o24).reshape(len(vels), len(gy), len(gx))
+        check('backproject S24 the double maps equal the numpy evaluation of sect. 3 item 7 in float64 to 1e-12',
+              np.allclose(g24, ref, rtol=1e-12, atol=1e-300), f'{np.abs(g24 - ref).max()}')
+    ## the float stations of S6 in a double recs=: the S6 maps, float
+    write_double(rpd, xy.astype('=f4'), rax)
+    p = run(build, 'backproject', f'recs={rpd}', *bpa, vp, out=o24)
+    check('backproject S24 [control] a float volume with a double recs= writes native_float, the S6 maps to the bit',
+          p.returncode == 0 and out_format(o24) == 'native_float'
+          and np.array_equal(read_output(o24).reshape(got.shape), got), p.stderr)
+
 
 def test_srcloc_scale(build, work):
     ## S8, no result carries the unit of the volume. every sample is a
@@ -7016,7 +7067,7 @@ def sl_write_as(path, arr, axes, fmt):
 
 ## the source-location tools that write double for a double volume or
 ## table (issue #195)
-SL_DOUBLE = {'pairasym', 'srclocate'}
+SL_DOUBLE = {'pairasym', 'srclocate', 'backproject'}
 
 
 def test_srcloc_real_data(build, work):
@@ -7086,11 +7137,21 @@ def test_srcloc_real_data(build, work):
             ## a tool that writes double for double input (issue #195)
             ## gives the float output's values in double: narrowed, they
             ## are the float output to the bit
-            if fmt == 'native_double' and tool in SL_DOUBLE:
+            if fmt == 'native_double' and tool in SL_DOUBLE and tool != 'backproject':
                 check(f'{tool} S17 [control] a {tag} {what} give native_double whose narrowing is the '
                       'float output, to the bit',
                       p.returncode == 0 and out_format(outs[tool]) == 'native_double'
                       and np.array_equal(read_output(outs[tool]).astype('=f4'), read_output(out['ref'])),
+                      p.stderr[-400:])
+                continue
+            ## backproject holds a float volume's envelopes in float32
+            ## and a double one's in double, so its double maps are the
+            ## float ones to float32's rounding, not to the bit
+            if fmt == 'native_double' and tool in SL_DOUBLE:
+                got, ref = read_output(outs[tool]), read_output(out['ref'])
+                check(f'{tool} S17 [control] a {tag} {what} give native_double, the float output to '
+                      'float32 rounding', p.returncode == 0 and out_format(outs[tool]) == 'native_double'
+                      and np.allclose(got, ref, rtol=1e-6, atol=1e-6 * np.abs(ref).max()),
                       p.stderr[-400:])
                 continue
             check(f'{tool} S17 [control] a {tag} {what} give the float output, to the bit',

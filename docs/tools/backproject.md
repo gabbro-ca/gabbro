@@ -40,10 +40,13 @@ key backproject_vels=), the signs on axis 4 (+1 first), the mean
 normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,
 peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
-kept envelopes are held whole, pairs times lags in float32, and the
-stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Real data (float, double or
-int); complex is refused.
+kept envelopes are held whole, pairs times lags in float32 (float64
+for a double volume), and the stack visits every node once per map,
+with a progress line on a terminal; the outputs are named files.
+Real data (float, double or int); complex is refused. A double
+volume gives the maps and peakout= as double (native_double),
+computed in double throughout; any other gives float, as before.
+recs= is a table and vels= a parameter: neither decides the type.
 
 ## Inputs
 

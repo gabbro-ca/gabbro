@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 14:26 MST
+Updated 2026-12-03 14:39 MST
 
 **Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
 output.** `pairasym` read a double volume and wrote its table as
@@ -12,6 +12,9 @@ not decide the type (sect. 2). S22 is the test, and S17's double
 case now expects double. `srclocate` does the same for a double
 table, its cost map, `vout=` and `bestout=` (2026-12-03 14:26 MST); S23 is its
 test.
+`backproject` does the same for a double volume, its maps and
+`peakout=`, and holds the kept envelopes in double for it, in
+float32 for a float volume as before (2026-12-03 14:39 MST); S24 is its test.
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -268,7 +271,9 @@ line that names the row (D19).
 **`backproject`**: `flo=`, `fhi=`, `vlo=`, `vels=` (a comma list in
 m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
 `nnoise=` as `pairasym`; `smin=` (3), `nsub=` (400000), `seed=` (2),
-`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float,
+`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float, double
+when the volume is double (issue #195; neither `recs=` nor `vels=`
+decides, nor for `peakout=`),
 $n_1$ = $x$, $n_2$ = $y$, $n_3$ = velocity (an index axis, the
 values in the header key `backproject_vels=`, each with six
 significant digits where they read back as the velocity given, and
@@ -501,7 +506,9 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   `recs=` and the double table of `srclocate`. Since issue #195 a
   double volume gives `pairasym` a double table, and a double table
   gives `srclocate` a double cost map, whose narrowing to float is
-  the float one's to the bit.
+  the float one's to the bit; `backproject`'s double maps, whose
+  envelopes are not narrowed, are its float ones to float32
+  rounding.
 - **S18, parameters that are not finite** (#131): the stations,
   wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
   `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
@@ -543,6 +550,13 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   $10^{-12}$, and so does the best residual. The float table of S5
   with its stations in a double `recs=` writes the S5 map, float, to
   the bit [control].
+- **S24, double through for `backproject`** (#195): the volume of S6
+  as `native_double`, its values ones float32 cannot hold, and its
+  stations as a double `recs=`. The maps and `peakout=` are
+  `native_double`, and the maps equal the numpy evaluation of sect. 3
+  item 7 in float64 to a relative $10^{-12}$. The float volume of S6
+  with its stations in a double `recs=` writes the S6 maps, float,
+  to the bit [control].
 
 ## 5. Out of scope, on purpose
 

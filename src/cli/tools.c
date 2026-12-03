@@ -245,10 +245,13 @@ static const char desc_backproject[] =
     "normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\n"
     "peak, peak over the map's median) per map, and stderr says each and\n"
     "which is sharpest. Runs in the python package (numpy only); the\n"
-    "kept envelopes are held whole, pairs times lags in float32, and the\n"
-    "stack visits every node once per map, with a progress line on a\n"
-    "terminal; the outputs are named files. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "kept envelopes are held whole, pairs times lags in float32 (float64\n"
+    "for a double volume), and the stack visits every node once per map,\n"
+    "with a progress line on a terminal; the outputs are named files.\n"
+    "Real data (float, double or int); complex is refused. A double\n"
+    "volume gives the maps and peakout= as double (native_double),\n"
+    "computed in double throughout; any other gives float, as before.\n"
+    "recs= is a table and vels= a parameter: neither decides the type.\n";
 static const char *const usage_backproject[] = {
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",

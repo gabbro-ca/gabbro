@@ -77,10 +77,9 @@ def geti(opt, name, default):
 
 ## ---- the numerics, pure functions the reference test repeats ----------
 
-def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
+def gate(x, r, lag, win, nfft, vlo, guard, nnoise, odt='=f4'):
     '''
-    The ratio of sect. 3 item 4 and the normalised envelopes of item 7,
-    for the pairs of one master.
+    The ratio of sect. 3 item 4 and the normalised envelopes of item 7, for the pairs of one master.
 
     Args:
         x      (array): correlations [npair, n1], float64
@@ -91,9 +90,10 @@ def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
         vlo    (float): slow edge of the window [m/s]
         guard  (float): gap beyond the window before the noise [s]
         nnoise (int):   fewest noise samples for a ratio
+        odt    (str):   the envelopes' type: float32, float64 for a double volume
 
     Returns:
-        tuple: snr [npair], normalised envelopes [npair, n1] float32
+        tuple: snr [npair], normalised envelopes [npair, n1] of type odt
     '''
     xb, env = cp.band_envelope(x, nfft, win)
     thi     = (r / vlo)[:, None]
@@ -104,7 +104,7 @@ def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
     pk      = (env * inw).max(1)
     snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
     rms     = np.sqrt((env ** 2 * inw).sum(1) / np.maximum(inw.sum(1), 1))
-    return snr, cp.ratio(env, rms[:, None]).astype('=f4')
+    return snr, cp.ratio(env, rms[:, None]).astype(odt)
 
 
 def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
@@ -172,7 +172,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
         sign   (str):          the lag signs stacked: 1, -1 or both
 
     Returns:
-        (dict): name to MemoryStore, float32: out the maps (x on axis 1, y on axis 2 [m], velocity index on axis 3, sign on axis 4, backproject_vels= the velocities), peakout the peak of each map (velocity, sign, x, y, value, value over the median)
+        (dict): name to MemoryStore, float32, float64 each when the volume is double: out the maps (x on axis 1, y on axis 2 [m], velocity index on axis 3, sign on axis 4, backproject_vels= the velocities), peakout the peak of each map (velocity, sign, x, y, value, value over the median)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -237,6 +237,9 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
     nfft = cp.nfft_of(n1)
     win  = cp.band_window(nfft, dt, flo, fhi, taper)
     cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
+    ## the envelopes are held as float32 for a float volume, as before,
+    ## and as float64 for a double one, which is stacked in double
+    odt  = cp.out_type(src)
 
     ## pass 1: the normalised envelopes of the pairs the gate keeps
     envs, kms, krs = [], [], []
@@ -246,7 +249,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
     for k, m in enumerate(masters):
         sel  = np.nonzero(im == m)[0]
         x    = np.array(data[m, ir[sel], :], dtype='=f8')
-        snr, env = gate(x, d[sel], lag, win, nfft, vlo, guard, nnoise)
+        snr, env = gate(x, d[sel], lag, win, nfft, vlo, guard, nnoise, odt)
         keep = snr >= smin
         if keep.any():
             envs.append(env[keep])
@@ -296,9 +299,9 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
             rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
                      'Sign', None)]
     keys = {'backproject_vels': ','.join(vel_text(v) for v in vels)}
-    res  = {'out':     store.MemoryStore(maps.astype('=f4'), axes, header=keys,
+    res  = {'out':     store.MemoryStore(maps.astype(odt), axes, header=keys,
                                          history=[line]),
-            'peakout': store.MemoryStore(peaks.astype('=f4'),
+            'peakout': store.MemoryStore(peaks.astype(odt),
                                          [rsf.Axis(6, 1.0, 0.0, None, None),
                                           rsf.Axis(len(peaks), 1.0, 0.0, 'Map', None)],
                                          history=[line])}
