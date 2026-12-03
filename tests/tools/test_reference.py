@@ -39,7 +39,7 @@ from pathlib import Path
 def tidy(path):
     '''at exit, remove a folder this run made; leave it and say where
     when a check failed or the run ended in a traceback (#207).'''
-    if fails or hasattr(sys, 'last_value'):
+    if hasattr(sys, 'last_value') or fails:
         print(f'test_reference: left in {path}', file=sys.stderr)
     else:
         shutil.rmtree(path, ignore_errors=True)
