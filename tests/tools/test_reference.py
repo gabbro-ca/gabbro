@@ -2485,6 +2485,43 @@ def test_histogram(build, work):
         check('histogram says how many nan it dropped',
               '2 nan values dropped' in p.stderr, p.stderr)
 
+    ## float64 in (issue #195): values a billionth apart about 1, which
+    ## float32 rounds to one constant, binned at their own precision.
+    ## the counts stay int, and the axis carries the double edges
+    a64 = 1.0 + rng.uniform(0.0, 1e-9, (6, 200))
+    a64[2, 9] = np.nan
+    src8 = work / 'hst_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(200, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(6, 0.1, 0.0, None, None)])
+    fin = a64[np.isfinite(a64)]
+    for args, nbin, lo, hi in [
+        (['n1=25'], 25, float(fin.min()), float(fin.max())),
+        (['n1=10', 'min=1.0000000002', 'max=1.0000000008'], 10,
+         1.0000000002, 1.0000000008),
+    ]:
+        out = work / 'hst_out64.rsf'
+        p = run(build, 'histogram', *args, src8, out=out)
+        check(f'histogram {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref, _ = np.histogram(fin, bins=nbin, range=(lo, hi))
+        got = read_output(out)
+        check(f'histogram {" ".join(args)} on double equals '
+              f'numpy.histogram in float64',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'{got} vs {ref}')
+        check(f'histogram {" ".join(args)} on double still writes int '
+              f'counts', out_format(out) == 'native_int', out_format(out))
+        f = rsf.RsfFile(out)
+        w = (hi - lo) / nbin
+        check(f'histogram {" ".join(args)} on double marks the bin '
+              f'centres to {DTOL:g}',
+              np.isclose(f.axes[0].d, w, rtol=1e-12, atol=0) and
+              np.isclose(f.axes[0].o, lo + w / 2, rtol=DTOL, atol=0),
+              repr(f.axes[0]))
+
 
 ## ---- quantile ------------------------------------------------------
 ## the sorted reads against numpy.percentile's default linear

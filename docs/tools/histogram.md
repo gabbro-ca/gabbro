@@ -23,14 +23,20 @@ said on stderr; an input of nothing but nan is refused. A range
 with min at or above max is refused, and so is a nan or inf min=
 or max=, a range too wide for its width to be finite, and a
 constant input with no explicit range, whose bins would all be
-one point. The whole input is held in memory. Float data only;
-run dd first for anything else.
+one point. The whole input is held in memory, in its own type.
+Float or double data; run dd first for anything else. A double
+input is binned at its own precision, with the extremes and the
+bin edges taken in double; the counts are int whatever the
+input's type, since a count is not a value of the data; the
+bin centres and width on the output's axis are in the input's
+unit and are written in the header to fifteen significant
+figures for either type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. every axis is flattened into the count |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. every axis is flattened into the count |
 
 ## Parameters
 

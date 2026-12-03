@@ -2536,14 +2536,20 @@ static const char desc_histogram[] =
     "with min at or above max is refused, and so is a nan or inf min=\n"
     "or max=, a range too wide for its width to be finite, and a\n"
     "constant input with no explicit range, whose bins would all be\n"
-    "one point. The whole input is held in memory. Float data only;\n"
-    "run dd first for anything else.\n";
+    "one point. The whole input is held in memory, in its own type.\n"
+    "Float or double data; run dd first for anything else. A double\n"
+    "input is binned at its own precision, with the extremes and the\n"
+    "bin edges taken in double; the counts are int whatever the\n"
+    "input's type, since a count is not a value of the data; the\n"
+    "bin centres and width on the output's axis are in the input's\n"
+    "unit and are written in the header to fifteen significant\n"
+    "figures for either type.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
 };
 static const gb_input inputs_histogram[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened into the count" },
 };
 static const gb_example examples_histogram[] = {
