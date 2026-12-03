@@ -50,6 +50,7 @@ from scenarios import Result                                  # noqa: E402
 from spec import ENV_ALLOWLIST                                # noqa: E402
 from gabbro.flow import Flow, FlowError, ProcExecutor, Task, ToolInfo  # noqa: E402
 from gabbro.flow.cli import load_flow                         # noqa: E402
+from gabbro.flow.graph import run_action                      # noqa: E402
 
 
 ## ---- the engine under test ----------------------------------------------
@@ -66,8 +67,8 @@ class Engine:
     def plan_set(self, flow, verify='stat'):
         return flow.stale(verify=verify)
 
-    def run(self, flow):
-        return flow.run()
+    def run(self, flow, executor=None):
+        return flow.run(executor=executor)
 
     def why(self, flow, name):
         return flow.why(name)
@@ -338,12 +339,13 @@ def a38_rewritten_in_the_second_of_its_time(eng, root):
     the suite with its temp root on HFS+ missed s01, a01, a03 and
     more this way). simulated on any filesystem by giving the binary,
     and then its rewrite, the whole second the clock is in. a02 and
-    a07, the stat tier's stated blind spot, put a time back after a
-    fingerprint taken well after that time, which no ordinary write
-    does; here the time is the one the filesystem gives the rewrite,
-    and a fingerprint taken while a later write could still share its
-    time is no evidence: both tasks rebuild, and b.rsf is made from
-    the bytes on disk.'''
+    a07, the stat tier's stated blind spot, rewrite a file and then
+    put back the time it had, which the filesystem would not give the
+    rewrite where times are finer than a second; here nothing is put
+    back, the rewrite has the time a filesystem that keeps whole
+    seconds gives any write in that second, and a fingerprint taken
+    while a later write could still share its time is no evidence:
+    both tasks rebuild, and b.rsf is made from the bytes on disk.'''
     name = 'a38 binary rewritten at its size in its whole second'
     flow = _steady(eng, root)
     ctl  = _rewrite_in_its_second(eng, root, flow)
@@ -389,6 +391,95 @@ def a39_rebuilt_output_records_the_bytes_on_disk(eng, root):
     return Result(name, not left, '' if not left else
                   f'--verify hash still rebuilds {sorted(left)}: the record '
                   f'is keyed by bytes no longer on disk', critical=bool(left))
+
+
+def act_packed(tool):
+    '''act(), writing one self-contained file instead of a pair, as a
+    packed pipeline output is.'''
+    def action(inputs, output, params):
+        h = hashlib.blake2b(digest_size=16)
+        for p in inputs:
+            h.update(Path(p).read_bytes())
+            h.update(read_binary(p))
+        h.update(repr(sorted(params.items())).encode())
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+        Path(output).write_bytes(tool.encode() + h.digest())
+    return action
+
+
+class HashedAsWritten:
+    '''an executor that plays a packed pipeline's copy loop (ADR 0019)
+    on a filesystem that keeps whole seconds: the action writes its
+    one self-contained output, the output is given the whole second
+    the clock is in, as such a filesystem gives the write, and its
+    digest goes back to the engine as one taken from the bytes as
+    they were written, which the engine records through
+    Cache.remember with no read.'''
+
+    def run(self, task, gpus=None, cpus=None):
+        run_action(task)
+        out = Path(task.output)
+        sec = _whole_second()
+        os.utime(out, ns=(sec, sec))
+        return {'output_hash': hashlib.blake2b(out.read_bytes(),
+                                               digest_size=16).hexdigest()}
+
+
+def a40_output_rewritten_in_the_second_it_was_written(eng, root):
+    '''the output side of a38 (issue #221). an output whose digest the
+    executor took as it was written is recorded through Cache.remember
+    with the fingerprint the file has then. on a filesystem that keeps
+    whole seconds that fingerprint's time is the second of the write,
+    and a rewrite of the output in place at its own size in that
+    second keeps size, inode and time with nothing put back, so a
+    fingerprint kept with that time would call the rewritten output
+    the cached result. simulated on any filesystem by HashedAsWritten
+    and by giving the rewrite the same second: t1 must rebuild, and
+    the run leave the bytes t1 makes.'''
+    name = 'a40 output rewritten at its size in the second it was written'
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    for d in ('raw', 'bin', 'work'):
+        (root / d).mkdir(parents=True)
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(64)))
+    (root / 'bin' / 'gbfilt').write_bytes(b'fake filt binary v1' + b'\0' * 45)
+    out  = root / 'work' / 'b.bin'
+    flow = eng.new_flow(root / '.flow')
+    flow.tool(ToolInfo(name='filt', tool_id='filt@1',
+                       binary=str(root / 'bin' / 'gbfilt')))
+    flow.add(Task(name='t1', tool='filt',
+                  inputs=[str(root / 'raw' / 'seed.rsf')], output=str(out),
+                  params={'a': 1}, action=act_packed('filt')))
+    took = []
+    keep = flow.cache.remember
+
+    def remember(path, digest):
+        took.append(path)
+        return keep(path, digest)
+
+    flow.cache.remember = remember
+    eng.run(flow, executor=HashedAsWritten())
+    if str(out) not in took:
+        return Result(name, False, '[control] the engine read b.bin back '
+                                   'instead of recording the digest it was '
+                                   'given (Cache.remember)')
+    got = set(eng.plan_set(flow))
+    if got:
+        return Result(name, False, f'[control] the run alone rebuilt '
+                                   f'{sorted(got)}')
+    sec = out.stat().st_mtime_ns
+    with open(out, 'r+b') as f:         # in place, at its own size
+        f.write(b'tlif')
+    os.utime(out, ns=(sec, sec))
+    r = _cmp(name, eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow, executor=HashedAsWritten())
+    want = b'filt' + _digest_of(root, 'raw/seed.rsf', {'a': 1})
+    ok   = out.read_bytes() == want
+    return Result(name, ok, '' if ok else 'b.bin is not the bytes t1 makes',
+                  critical=not ok)
 
 
 def a08_cache_db_corrupted(eng, root):
@@ -1566,4 +1657,5 @@ ALL = [
     a37_header_without_esize_or_data_format_still_folds,
     a38_rewritten_in_the_second_of_its_time,
     a39_rebuilt_output_records_the_bytes_on_disk,
+    a40_output_rewritten_in_the_second_it_was_written,
 ]
