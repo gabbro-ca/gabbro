@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-03 04:43 MST
+Updated 2026-12-03 04:44 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -123,8 +123,8 @@ No tool is ruled to stay float32 yet; a tool whose conversion finds a
 reason to (a float32 file format it writes, a table it must match)
 says so on its page, and that page closes its part of #195.
 
-The first pull request begins tranche 1 with `math`, the example the
-issue gives. A converted tool's page says it takes float or double;
+The first pull request converts tranche 1, `math` (the example the
+issue gives) among it. A converted tool's page says it takes float or double;
 the others keep their "float data only" line until their own pull
 request.
 
@@ -137,3 +137,5 @@ Corrected on review of the first pull request:
   not 44; three read it already (issue #130).
 - 2026-12-03 04:43 MST: tranche 1 is named for what its tools do, not
   as streaming tools; seven of them hold the whole input.
+- 2026-12-03 04:44 MST: the first pull request converts all of tranche 1, not only
+  `math`.
