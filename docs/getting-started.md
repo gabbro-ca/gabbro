@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 15:04 MST
+Updated 2026-12-03 15:29 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -40,10 +40,10 @@ There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.
 (CMake works too, `cmake -B build && cmake --build build`, and ci
 builds both ways; make is the shorter path.)
-On a Mac, `brew install libomp` before the build lets the tools that
-work in parallel use every core; without it they run on one thread,
-and the build says which in one line (`openmp: on` or `openmp: off`).
-`install.md` has the step.
+On a Mac the tools that work in parallel run on one thread unless the
+build is asked for OpenMP: `brew install libomp`, then
+`make OPENMP=y`. The build says which it is in one line (`openmp: on`
+or `openmp: off`), and `install.md` has the step.
 
 To use it from anywhere, install it and put one directory on PATH:
 

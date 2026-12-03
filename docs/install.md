@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 15:04 MST
+Updated 2026-12-03 15:29 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -41,17 +41,21 @@ with (`-O2 -g`).
 
 The tools that work in parallel (`bandpass`, `fft1`, `psd` and
 others) use OpenMP when the compiler has it, and one thread when it
-does not. Apple's clang does not, so on a Mac install Homebrew's
-libomp before the build:
+does not. Apple's clang does not, so a Mac builds on one thread unless
+it is asked for more, with Homebrew's libomp:
 
 ```sh
-brew install libomp               # a Mac only; after an earlier build, make clean first
+brew install libomp               # a Mac only
+make clean && make OPENMP=y       # and OPENMP=y on every later make of this tree
+cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"   # the same, with CMake
 ```
 
-Both builds look for it where `brew --prefix libomp` says, and each
-says in one line which it is: `openmp: on` or `openmp: off`. The bytes
-written are the same at any thread count, and `OMP_NUM_THREADS` sets
-the count. `make OPENMP=n` builds without it.
+Each build says in one line which it is, `openmp: on` or `openmp: off`,
+and on a Mac that has libomp how to ask for it. The bytes written are
+the same at any thread count, and `OMP_NUM_THREADS` sets the count.
+`make OPENMP=n` builds without it anywhere. It is not the default on a
+Mac: with 14 threads on a busy machine, the reference suite's check of
+`bandpass`'s peak memory failed in 2 runs of 20.
 
 ## The Python package
 
