@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-03 14:26 MST
+Updated 2026-12-03 15:20 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -93,12 +93,17 @@ every pair and band. `pairout=`: $n_1 = 6$ (master, receiver,
 master $x$, $y$, receiver $x$, $y$), `raytomo`'s `pairs=`.
 `ftan` reads the volume, `recs=` and `ref=` as float or double
 (`native_double`) and computes in double either way: a float volume
-gives float outputs, the same bytes as before, and a double one
-gives the group velocity, `phaseout=`, `snrout=`, `asymout=`,
-`energyout=` and `margout=` as double, the first gather's ratio
-held whole (sect. 4 item 5); `nstkout=`, a count, and `pairout=`,
-the pairs, are float whatever the volume is (added 2026-12-03 14:26 MST,
-issue #195, where `ftan` took float only).
+gives float outputs (`pairout=` aside, below), the same bytes as
+before, and a double one gives the group velocity, `phaseout=`,
+`snrout=`, `asymout=`, `energyout=` and `margout=` as double, the
+first gather's ratio held whole (sect. 4 item 5); `nstkout=`, a
+count, is float whatever the volume is (added 2026-12-03 14:26 MST,
+issue #195, where `ftan` took float only). `pairout=` copies the
+coordinates of `recs=`: it is double when the volume or `recs=` is,
+the indices exact and the coordinates as `recs=` holds them, and
+float, the same bytes as before, when both are float (amended
+2026-12-03 15:20 MST, issue #195: it was float whatever the input,
+which narrowed a double `recs=` before `raytomo` read it).
 
 ## 3. The measurement of one trace, pinned
 

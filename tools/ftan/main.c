@@ -224,7 +224,7 @@ int gb_tool_ftan(int argc, char **argv)
     gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *sides, *noises, *opath[NSIDE];
     float       *slab = NULL, *grp = NULL, *res[NGRID], *tab = NULL;
-    double      *dslab = NULL, *dgrp = NULL, *dres[NGRID];   /* a double input's */
+    double      *dslab = NULL, *dgrp = NULL, *dres[NGRID], *dtab = NULL;   /* a double input's */
     double      *xy = NULL, *crv = NULL;
     double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL;
     double      *t1g = NULL, *t1p = NULL;
@@ -238,7 +238,7 @@ int gb_tool_ftan(int argc, char **argv)
     double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, dmin, dmax;
     double       mutev, muter0, mutesmax, stackr, stackwl, t0;
     int          nf, side, after, t0mute, pad, nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nfft;
-    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl;
+    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl, pdbl = 0;
     size_t       ng, slabn, i;
     long long    nmeas = 0, nboth = 0, nfar = 0, nstk = 0, nbad = 0;
     int          rc = 0;
@@ -393,6 +393,9 @@ int gb_tool_ftan(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    /* pairout= copies recs='s coordinates: double when they are, or
+     * when the volume is */
+    pdbl = dbl || gb_real_kind(rf) == GB_REAL_DOUBLE;
     xy = malloc(2 * (size_t)nrec * sizeof *xy);
     sx = malloc((size_t)nrec * sizeof *sx);
     sy = malloc((size_t)nrec * sizeof *sy);
@@ -530,7 +533,8 @@ int gb_tool_ftan(int argc, char **argv)
         if (q == O_PAIR) {
             a1.n = 6; a1.o = 0.0; a1.d = 1.0; a1.label = NULL; a1.unit = NULL;
         }
-        side_f[q] = open_out(&a, opath[q], a1, ap, dbl && q != O_NSTK && q != O_PAIR, &e);
+        side_f[q] = open_out(&a, opath[q], a1, ap, q == O_PAIR ? pdbl : (dbl && q != O_NSTK),
+                             &e);
         if (side_f[q] == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     }
     if (a.verbose)
@@ -706,17 +710,21 @@ int gb_tool_ftan(int argc, char **argv)
     if (side_f[O_PAIR] != NULL) {
         int p;
 
-        tab = malloc(6 * (size_t)npair * sizeof *tab);
-        if (tab == NULL) { rc = fail_msg("out of memory"); goto done; }
+        if (pdbl) dtab = malloc(6 * (size_t)npair * sizeof *dtab);
+        else      tab  = malloc(6 * (size_t)npair * sizeof *tab);
+        if (tab == NULL && dtab == NULL) { rc = fail_msg("out of memory"); goto done; }
         for (p = 0; p < npair; p++) {
-            tab[6 * p]     = (float)pm[p];
-            tab[6 * p + 1] = (float)pr[p];
-            tab[6 * p + 2] = (float)sx[pm[p]];
-            tab[6 * p + 3] = (float)sy[pm[p]];
-            tab[6 * p + 4] = (float)sx[pr[p]];
-            tab[6 * p + 5] = (float)sy[pr[p]];
+            size_t o = 6 * (size_t)p;
+
+            grid_put(tab, dtab, o,     (double)pm[p]);
+            grid_put(tab, dtab, o + 1, (double)pr[p]);
+            grid_put(tab, dtab, o + 2, sx[pm[p]]);
+            grid_put(tab, dtab, o + 3, sy[pm[p]]);
+            grid_put(tab, dtab, o + 4, sx[pr[p]]);
+            grid_put(tab, dtab, o + 5, sy[pr[p]]);
         }
-        if (gb_write_floats(side_f[O_PAIR], tab, 6 * (size_t)npair, &e) < 0) {
+        if ((pdbl ? gb_write_reals(side_f[O_PAIR], dtab, 6 * (size_t)npair, &e)
+                  : gb_write_floats(side_f[O_PAIR], tab, 6 * (size_t)npair, &e)) < 0) {
             rc = gbcli_fail(PROG, &e);
             goto done;
         }
@@ -759,6 +767,7 @@ done:
     free(dgrp);
     free(dslab);
     free(tab);
+    free(dtab);
     free(xy);
     free(crv);
     free(slab);

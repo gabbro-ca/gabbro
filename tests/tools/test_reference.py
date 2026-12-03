@@ -8220,7 +8220,8 @@ def test_ftan(build, work):
     ## ref= double and with them float. the group velocity and the grids of
     ## measurements are written as native_double and equal numpy's float64
     ## evaluation of sect. 4, the first gather's ratio held whole, at the
-    ## double tolerance; nstkout= and pairout=, counts and indices, stay float
+    ## double tolerance; nstkout=, a count, stays float, and pairout= is
+    ## native_double, the indices and recs='s coordinates exact
     vp64 = work / 'ft_f6_64.rsf'
     write_double(vp64, vol6, [rsf.Axis(n1, dt, o1, 'Lag', 's'),
                               rsf.Axis(6, 1.0, 0.0, 'Receiver', None),
@@ -8234,6 +8235,12 @@ def test_ftan(build, work):
                               rsf.Axis(3, 1.0, 0.0, None, None)])
     kinds = {k: 'native_double' for k in FT_KEYS}
     kinds['nstk'] = 'native_float'
+    ij6   = np.array([(m, r) for m in range(6) for r in range(m + 1, 6)])
+
+    def ft_pairs(xyx):
+        '''pairout='s table: master, receiver, their x and y from recs=.'''
+        return np.column_stack([ij6, xyx[ij6[:, 0]], xyx[ij6[:, 1]]])
+
     for tag, rpx, cpx, xyx, cvx, args, kw in (
             ('double recs= and ref=, the stack', rp64, cp64, xy6, cv64,
              ['stackr=1500', 'nwl=0.5'], dict(stackr=1500.0, nwl=0.5)),
@@ -8247,10 +8254,14 @@ def test_ftan(build, work):
         if p6.returncode != 0:
             continue
         fmts = {k: out_format(work / f'ft_f6d_{k}.rsf') for k in FT_KEYS + ('pairs',)}
-        check(f'ftan F3 on double, {tag}: the velocities and measurements are '
-              'native_double, nstkout= and pairout= native_float',
-              all(fmts[k] == kinds[k] for k in FT_KEYS) and fmts['pairs'] == 'native_float',
+        check(f'ftan F3 on double, {tag}: the velocities, measurements and pairout= are '
+              'native_double, nstkout= native_float',
+              all(fmts[k] == kinds[k] for k in FT_KEYS) and fmts['pairs'] == 'native_double',
               f'{fmts}')
+        check(f'ftan F3 on double, {tag}: pairout= holds the indices and recs=\'s '
+              'coordinates exactly',
+              g6['pairs'].dtype == np.float64 and np.array_equal(g6['pairs'], ft_pairs(xyx)),
+              f'{np.abs(g6["pairs"] - ft_pairs(xyx)).max()}')
         _, ref, nboth = ft_reference(vol6, xyx, o1, dt, fks, 300.0, 3000.0, cvx, f32=False,
                                      **kw)
         meas = ref['nstk'] > 0
@@ -8282,6 +8293,24 @@ def test_ftan(build, work):
           and np.array_equal(gq['pairs'], gr['pairs'])
           and out_format(work / 'ft_f6q_group.rsf') == 'native_float',
           f'{pq.stderr} {pr.stderr}')
+    ## pairout= copies recs='s coordinates: a double recs= at UTM size,
+    ## which float32 would move by about 0.1 m, makes it native_double and
+    ## held whole beside a float volume's float velocities; float recs=
+    ## with a float volume keeps it float (the control)
+    xyu = xy6 + np.array([513555.1943337446, 4122159.823799085])
+    ru  = work / 'ft_f6_recsutm.rsf'
+    write_double(ru, xyu, [rsf.Axis(2, 1.0, 0.0, None, None),
+                           rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    pu, gu = ft_run(build, work, 'f6u', vp6, ru, *band, f'ref={cp6}', 'stackr=1500')
+    check('ftan pairout= of a float volume and a double recs= is native_double and holds the '
+          'coordinates whole, the group velocity native_float',
+          gu is not None and out_format(work / 'ft_f6u_pairs.rsf') == 'native_double'
+          and np.array_equal(gu['pairs'], ft_pairs(xyu))
+          and out_format(work / 'ft_f6u_group.rsf') == 'native_float',
+          pu.stderr if gu is None else f'{np.abs(gu["pairs"] - ft_pairs(xyu)).max()}')
+    check('ftan pairout= of a float volume and float recs= is native_float [control]',
+          gr is not None and out_format(work / 'ft_f6r_pairs.rsf') == 'native_float'
+          and np.array_equal(gr['pairs'], ft_pairs(xy6.astype('=f4').astype('=f8'))))
 
     ## F4, METHODS item 6: c = 1000 m/s, U = 700 m/s, 273 receivers on a
     ## 100 m grid 1 to 3 km from the source (21 by 13 here; the methods do

@@ -64,14 +64,14 @@ asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the
 pair's trace in m's gather, for every pair and band. xcorr puts
 energy that reaches the master later at positive lag, so a source
 nearer the receiver makes the asymmetry positive. pairout= writes
-n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's
-pairs=. The volume is read once, a master at a time, with one
-master's spectra in memory, about 32 n2 (pad + n1) bytes, and the
-outputs, 44 bytes a pair and band (68 double); the receivers run in
-parallel (OpenMP) with the same bytes at any thread count. stderr
-says the fraction measured, how much in both gathers, and the mean
-stack. Float or double: the velocities and measurements take the
-volume's type; nstkout= and pairout= stay float.
+raytomo's pairs= (n1 = 6), double when the volume or recs= is. The
+volume is read once, a master at a time, with one master's spectra
+in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes
+a pair and band (68 double); the receivers run in parallel (OpenMP)
+with the same bytes at any thread count. stderr says the fraction
+measured, how much in both gathers, and the mean stack. Float or
+double: the velocities and measurements take the volume's type;
+nstkout= stays float.
 
 ## Inputs
 
@@ -113,7 +113,7 @@ volume's type; nstkout= and pairout= stay float.
 | `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
 | `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
 | `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
-| `pairout=` | string | `-` | where to write the pair geometry: float whatever the input, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
+| `pairout=` | string | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
 
 ## Examples
 

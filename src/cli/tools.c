@@ -2280,9 +2280,9 @@ static const gb_param params_ftan[] = {
       "summed over the two gathers: float whatever the input, "
       "frequency by pair, zero where not measured", NULL },
     { "pairout",   "string", NULL,
-      "where to write the pair geometry: float whatever the input, "
-      "n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = "
-      "pairs", NULL },
+      "where to write the pair geometry: n1 = 6 (master, receiver, "
+      "master x, y, receiver x, y), n2 = pairs; double when the "
+      "volume or recs= is, float when both are", NULL },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2339,14 +2339,14 @@ static const char desc_ftan[] =
     "pair's trace in m's gather, for every pair and band. xcorr puts\n"
     "energy that reaches the master later at positive lag, so a source\n"
     "nearer the receiver makes the asymmetry positive. pairout= writes\n"
-    "n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's\n"
-    "pairs=. The volume is read once, a master at a time, with one\n"
-    "master's spectra in memory, about 32 n2 (pad + n1) bytes, and the\n"
-    "outputs, 44 bytes a pair and band (68 double); the receivers run in\n"
-    "parallel (OpenMP) with the same bytes at any thread count. stderr\n"
-    "says the fraction measured, how much in both gathers, and the mean\n"
-    "stack. Float or double: the velocities and measurements take the\n"
-    "volume's type; nstkout= and pairout= stay float.\n";
+    "raytomo's pairs= (n1 = 6), double when the volume or recs= is. The\n"
+    "volume is read once, a master at a time, with one master's spectra\n"
+    "in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes\n"
+    "a pair and band (68 double); the receivers run in parallel (OpenMP)\n"
+    "with the same bytes at any thread count. stderr says the fraction\n"
+    "measured, how much in both gathers, and the mean stack. Float or\n"
+    "double: the velocities and measurements take the volume's type;\n"
+    "nstkout= stays float.\n";
 static const char *const usage_ftan[] = {
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf",
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf",
