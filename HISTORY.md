@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
