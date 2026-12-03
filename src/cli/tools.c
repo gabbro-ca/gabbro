@@ -6349,7 +6349,8 @@ static const gb_param params_winselect[] = {
       "n1 = survivors", NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
-      "ratio, in input order: float, n1 = windows", NULL },
+      "ratio, in input order: the input's type, float or double, n1 "
+      "= windows", NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
       "are spilled to a scratch file under GB_DATAPATH and the "
@@ -6385,13 +6386,21 @@ static const char desc_winselect[] =
     "A file input is read twice and never held whole, a few windows\n"
     "at a time in the ranking pass and one in the copying pass; a\n"
     "piped input is held whole within mem= and spilled to a scratch\n"
-    "file past it. Float data only; run dd first for anything else.\n";
+    "file past it. Float or double data; run dd first for anything\n"
+    "else. Each sample is held, spilled and copied in the input's own\n"
+    "type, so mem= counts four bytes a sample for float and eight for\n"
+    "double, and the kept windows are written in the input's type.\n"
+    "rmsout= is a statistic of the samples, an rms in the data's unit\n"
+    "or a ratio of two, so it follows the input's type too: float for\n"
+    "a float input, double (native_double) for a double one. keepout=\n"
+    "holds window indices and is int for either, and drop= is an int\n"
+    "file of indices for either.\n";
 static const char *const usage_winselect[] = {
     "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {

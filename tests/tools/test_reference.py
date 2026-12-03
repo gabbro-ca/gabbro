@@ -4040,6 +4040,81 @@ def test_winselect(build, work):
     check('winselect refuses a drop= index outside the axis',
           p.returncode != 0)
 
+    ## float64 in, float64 out (issue #195): seven windows whose rms
+    ## differ by parts in 1e10, which float32 cannot tell apart, ranked
+    ## at their own precision. the kept windows only move, so they are
+    ## held bit for bit; rmsout= is a statistic of the samples and is
+    ## double too; keepout= holds indices and stays int. a file is read
+    ## twice, a pipe held whole, and a pipe past mem= spilled: the same
+    ## windows from each
+    want64 = 1.0 + 1e-10 * np.array([4.0, 1.0, 3.0, 6.0, 3.5, 2.0, 5.0])
+    a64 = np.empty((len(want64), n2, n1))
+    for k, r in enumerate(want64):
+        g = rng.standard_normal((n2, n1))
+        a64[k] = g * r / np.sqrt(np.mean(g ** 2))
+    ax64 = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+            rsf.Axis(len(want64), 0.2, 10.0, 'Window', 's')]
+    src8 = work / 'ws_in64.rsf'
+    write_double(src8, a64, ax64)
+    pk8 = work / 'ws_in64_packed.rsf'
+    with rsf.create(pk8, axes=ax64, data_format='native_double',
+                    pack=True) as w:
+        w.array[:] = a64
+    rms8  = np.sqrt(np.mean(a64 ** 2, axis=(1, 2)))
+    lvl8  = np.percentile(rms8, 50.0)
+    idx8  = np.nonzero(rms8 <= lvl8)[0]
+    check('winselect double fixture: the rms order is not float32\'s',
+          len(idx8) == 4 and
+          len(np.unique(rms8.astype('=f4'))) < len(rms8),
+          f'{rms8} level {lvl8}')
+    out8, kout8, rout8 = (work / 'ws_out64.rsf', work / 'ws_idx64.rsf',
+                          work / 'ws_rms64.rsf')
+    p = run(build, 'winselect', 'keep=50', f'keepout={kout8}',
+            f'rmsout={rout8}', src8, out=out8)
+    check('winselect on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out8)
+        check('winselect on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check('winselect on double keeps the windows numpy names, '
+              'bit for bit', got.dtype == np.float64 and
+              np.array_equal(got, a64[idx8]), f'{idx8}')
+        check('winselect on double: keepout= is int and names them',
+              out_format(kout8) == 'native_int' and
+              np.array_equal(read_output(kout8), idx8),
+              f'{out_format(kout8)} {read_output(kout8)} vs {idx8}')
+        check(f'winselect on double: rmsout= is native_double and '
+              f'matches numpy float64 to {DTOL:g}',
+              out_format(rout8) == 'native_double' and
+              np.allclose(read_output(rout8), rms8, rtol=DTOL, atol=0),
+              f'{out_format(rout8)} {read_output(rout8) - rms8}')
+    for name, extra in (('a pipe', []), ('a pipe past mem=', ['mem=1e-7'])):
+        pout = work / 'ws_pipe64.rsf'
+        cmd  = (f'cat {pk8} | {build / "gb"} winselect keep=50 '
+                f'{" ".join(extra)} > {pout}')
+        p = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+        check(f'winselect on double from {name} keeps the same windows, '
+              f'bit for bit', p.returncode == 0 and
+              out_format(pout) == 'native_double' and
+              np.array_equal(read_output(pout), a64[idx8]), p.stderr)
+    ratio8 = np.array([rms8[w] / rms8[max(0, w - 1):w + 2].mean()
+                       for w in range(len(rms8))])
+    p = run(build, 'winselect', 'stat=stalta', 'lta=3', 'keep=100',
+            f'rmsout={rout8}', src8, out=out8)
+    check(f'winselect stat=stalta on double: rmsout= is the ratio in '
+          f'float64 to {DTOL:g}',
+          p.returncode == 0 and out_format(rout8) == 'native_double' and
+          np.allclose(read_output(rout8), ratio8, rtol=DTOL, atol=0),
+          p.stderr)
+    out = work / 'ws_out32.rsf'
+    p = run(build, 'winselect', 'keep=50', f'rmsout={rout}', src, out=out)
+    check('winselect [control] a float input still writes native_float, '
+          'and so does rmsout=',
+          p.returncode == 0 and out_format(out) == 'native_float' and
+          out_format(rout) == 'native_float', p.stderr)
+
 
 def detrend_extend(v, h):
     '''v with h samples added at each end along the least-squares line
