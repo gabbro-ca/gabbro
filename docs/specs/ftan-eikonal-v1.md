@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-03 15:20 MST
+Updated 2026-12-03 15:30 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -69,10 +69,13 @@ This section states what the tool reads and writes.
 axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
 `block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
-`pickdisp`'s reading, unchanged. `recs=`: float, $n_1 = 2$ ($x$,
-$y$ in metres), $n_2$ = stations. `ref=`, which must be given
-(sect. 9 D7): `pickdisp`'s curve, float, $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
-$n_2 \ge 2$ points in increasing frequency, positive velocities.
+`pickdisp`'s reading, unchanged. `recs=`: float (`ftan`: or
+double, below), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
+`ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
+(`ftan`: or double, below), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
+$n_2 \ge 2$ points in increasing frequency, positive velocities
+(the two clauses added 2026-12-03 15:30 MST, issue #195; `eikonal`
+reads both as float).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
