@@ -29,6 +29,11 @@ cube on disk (``pip install gabbro-rs[zarr]``):
 
 Tools read a store-backed cube a chunk at a time, never whole, and
 ``np.asarray(cube)`` reads all of it.
+
+``out=`` naming the store a cube reads from is refused for a
+``zarr.Array``, but not for one wrapped in something else (dask, xarray),
+which hides where its samples live: that store is replaced before it is
+read. Write to another name.
 """
 
 # SPDX-License-Identifier: Apache-2.0

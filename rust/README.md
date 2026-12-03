@@ -142,6 +142,8 @@ The store is laid out the way `gb` writes one (whole traces per chunk, about 8 M
 
 Tools never load a store-backed cube whole. A `zarr.Array` in a local directory is read by the core itself (zarrs, with the cube's own header, so a `replace`d one is honored), and any other array-like (a remote or in-memory store, h5py, dask) is read a slab of whole traces at a time through its indexing. `Cube.write` streams the same way. A `gb` run writing a store marks its history line ` (unfinished)` until its last row is in, and the reader refuses a store still marked, so a killed run can't be mistaken for one with chunks never written.
 
+Writing over the store a cube reads from (`out=` or `Cube.write` naming it, or a group holding it) is refused, but only when the bindings can see the store: a `zarr.Array` itself. A store wrapped in something else (`dask.array.from_zarr`, an xarray variable's `.data`) reads as any other array-like, so nothing knows where its samples live. Naming that store as the output replaces it before it's read, and the tool gives back fill values without an error. Write to another name, then move it.
+
 ## Cross-platform
 
 The only platform-specific questions the core asks are about the standard streams: is stdin or stdout a regular file, which path is behind it, and is it the same file as a given path. These use the `filepath` and `same-file` crates (`/proc/self/fd` on Linux, `F_GETPATH` on macOS, `GetFinalPathNameByHandleW` on Windows). The node's physical memory, for the default memory budget, uses `sysconf` on unix and falls back to an 8 GiB default elsewhere.
