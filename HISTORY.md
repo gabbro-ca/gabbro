@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d9467489` (2026-12-03) specfem3d: a NaN grid or limit and an overflow are refused, a whole float is written as an integer, and write_source places its source
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
 - `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
