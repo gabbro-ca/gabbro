@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d5b22d0c` (2026-12-03) stretch: double in gives double out, both ways
 - `012d6f6f` (2026-12-03) resamp: double in gives double out
 - `34728a60` (2026-12-03) filter: double in gives double out
 - `b777db40` (2026-12-03) bandpass: double in gives double out
