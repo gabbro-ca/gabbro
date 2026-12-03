@@ -569,6 +569,183 @@ def main():
     source_location(build, work, rsf, store, np)
     refraction(build, work, rsf, store, np)
 
+    ## ---- pickdisp: a correlation volume in, curves and four side outputs out
+    from gabbro.passive import pickdisp
+    lag  = -4.0 + 0.01 * np.arange(801)
+    sta  = np.array([[0.0, 0.0], [1000.0, 0.0], [1300.0, 1500.0]])
+    vol  = np.zeros((3, 3, 801))
+    for m in range(3):
+        for k in range(3):
+            tt = np.hypot(*(sta[k] - sta[m])) / 1000.0
+            for t0 in ((tt, -tt) if tt > 0 else ()):
+                vol[m, k] += np.exp(-((lag - t0) / 0.15) ** 2) * np.cos(8 * np.pi * (lag - t0))
+    pax = [rsf.Axis(801, 0.01, -4.0, 'Lag', 's'), rsf.Axis(3), rsf.Axis(3)]
+    with rsf.create('pdc.rsf', pax, dtype='float32', pack=True) as w:
+        w.array[:] = vol
+    pdc   = 'pdc.rsf'
+    precs = make(build, 'pdrecs.rsf', 'spike', 'n1=2', 'n2=3', 'nsp=3', 'k1=1,1,2', 'k2=2,3,3',
+                 'mag=1000,1300,1500')
+    pref  = make(build, 'pdref.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
+                 'mag=1,1000,8,1000')
+    band  = dict(recs=precs, ref=pref, fmin=1, fmax=6, vmin=500, vmax=2000, df=0.5)
+    bargs = [f'recs={precs}', f'ref={pref}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=0.5']
+    names = ['out'] + list(pickdisp.OUTPUTS)
+    calls = [
+        ('by the page\'s defaults', band, bargs),
+        ('the fallback forced, re-picked', dict(band, tier='2', repick=True, xstep=0.1, nstep=4,
+                                                 maxiter=2),
+         bargs + ['tier=2', 'repick=y', 'xstep=0.1', 'nstep=4', 'maxiter=2']),
+        ('a horizontal kernel on a block by index', dict(band, kernel='dj1', block=0, nv=101,
+                                                         vfmin=600, vfmax=1800, pad=1024),
+         bargs + ['kernel=dj1', 'block=0', 'nv=101', 'vfmin=600', 'vfmax=1800', 'pad=1024']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = {n: f'pd{i}_{n}.rsf' for n in names}
+        p    = shell(build, 'pickdisp', *argv, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                     pdc, outs['out'])
+        check(f'pickdisp {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('pickdisp', pickdisp.run, pdc, **kw)
+        check(f'pickdisp {what}: run() returns every output by name, out first',
+              isinstance(res, dict) and list(res) == names, str(list(res)))
+        for n in names:
+            same_as_file(f'pickdisp {what}, {n}', res[n], outs[n], rsf, np)
+            rewritten(f'pickdisp {what}, {n}', res[n], outs[n], work, store)
+        check(f'pickdisp {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'pickdisp: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('pickdisp', pickdisp.run, held_copy(pdc, rsf, store, np),
+                     **dict(band, recs=held_copy(precs, rsf, store, np)))
+    for n in names:
+        same_as_file(f'pickdisp from stores held in memory, {n}', res[n], f'pd0_{n}.rsf', rsf, np)
+    check('pickdisp: the curves carry the kernel, and every output says where it came from',
+          res['out'].header == {'pickdisp_kernel': 'j0'}
+          and all(len(res[n].history) == 1 and res[n].history[0].startswith('# pickdisp ')
+                  and 'recs:(memory)' in res[n].history[0]
+                  and res[n].history[0].endswith('< (memory)') for n in names),
+          f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('no reference curve', dict(band, ref=None), bargs[:1] + bargs[2:]),
+            ('a transform shorter than the lag axis', dict(band, pad=100), bargs + ['pad=100']),
+            ('a quality floor outside [-1, 1]', dict(band, qfloor=2), bargs + ['qfloor=2'])]:
+        got = refused(pickdisp.run, pdc, **kw)
+        p   = shell(build, 'pickdisp', *argv, pdc, 'pdbad.rsf')
+        check(f'pickdisp refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'pickdisp' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'pickdisp: {got[1]}\n' and not Path('pdbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    ## repick as a bool or as the command line spells it, on a reference
+    ## 300 m/s off the data, so the re-pick moves the curves
+    pref2 = make(build, 'pdref2.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
+                 'mag=1,1300,8,1300')
+    off   = dict(band, ref=pref2, tier='1')
+    oargs = [bargs[0], f'ref={pref2}'] + bargs[2:] + ['tier=1']
+    for flag in ('n', 'y'):
+        p = shell(build, 'pickdisp', *oargs, f'repick={flag}', pdc, f'pdr{flag}.rsf')
+        check(f'pickdisp repick={flag} off the data: the command line runs', p.returncode == 0,
+              p.stderr)
+    check('[control] pickdisp: the re-pick moves these curves',
+          np.asarray(rsf.open('pdrn.rsf').array).tobytes()
+          != np.asarray(rsf.open('pdry.rsf').array).tobytes())
+    for val, flag in ((False, 'n'), ('n', 'n'), ('false', 'n'), ('0', 'n'),
+                      (True, 'y'), ('y', 'y'), ('TRUE', 'y'), ('1', 'y')):
+        res, _, _ = hear('pickdisp', pickdisp.run, pdc, **dict(off, repick=val))
+        same_as_file(f'pickdisp repick={val!r}', res['out'], f'pdr{flag}.rsf', rsf, np)
+        check(f'pickdisp repick={val!r}: the history line says repick:{flag}',
+              f'repick:{flag}' in res['out'].history[0].split(), res['out'].history[0])
+    got = refused(pickdisp.run, pdc, **dict(off, repick='yes'))
+    check('pickdisp refuses a repick= it cannot read as ToolError, printing nothing',
+          got == ('pickdisp', "repick= takes y or n, not 'yes'", ''), str(got))
+
+    ## ---- raytomo: pickdisp's curves in, a map and five side outputs out
+    from gabbro.passive import raytomo
+    omp  = os.environ.get('OMP_NUM_THREADS')
+    os.environ['OMP_NUM_THREADS'] = '1'                    # no pool of workers in this process
+    cv, pp = 'pd0_out.rsf', 'pd0_pairout.rsf'
+    grid   = dict(pairs=pp, nx=5, ny=4, minrays=2)
+    gargs  = [f'pairs={pp}', 'nx=5', 'ny=4', 'minrays=2']
+    names  = ['out'] + list(raytomo.OUTPUTS)
+    calls  = [
+        ('by the page\'s defaults', grid, gargs),
+        ('a fixed weight, first differences and bounds',
+         dict(grid, epsmode='fixed', rdamp=100, reg='diff', vref='median', vmin=900, vmax=1100, ndamp=1),
+         gargs + ['epsmode=fixed', 'rdamp=100', 'reg=diff', 'vref=median', 'vmin=900', 'vmax=1100',
+                  'ndamp=1']),
+        ('a velocity for the reference and a cap on the iterations',
+         dict(grid, epsmode='coverage', rdamp=50, vref=1000, niter=3, tol=0),
+         gargs + ['epsmode=coverage', 'rdamp=50', 'vref=1000', 'niter=3', 'tol=0']),
+        ('a grid given whole', dict(pairs=pp, nx=2, ny=1, dx=1000, dy=2500, ox=-500, oy=-500,
+                                    epsmode='fixed', minrays=1),
+         [f'pairs={pp}', 'nx=2', 'ny=1', 'dx=1000', 'dy=2500', 'ox=-500', 'oy=-500', 'epsmode=fixed',
+          'minrays=1']),
+        ('every frequency short of rays', dict(pairs=pp, nx=5, ny=4), [f'pairs={pp}', 'nx=5', 'ny=4']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = {n: f'rt{i}_{n}.rsf' for n in names}
+        p    = shell(build, 'raytomo', *argv, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                     cv, outs['out'])
+        check(f'raytomo {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('raytomo', raytomo.run, cv, **kw)
+        check(f'raytomo {what}: run() returns every output by name, out first',
+              isinstance(res, dict) and list(res) == names, str(list(res)))
+        for n in names:
+            same_as_file(f'raytomo {what}, {n}', res[n], outs[n], rsf, np)
+            rewritten(f'raytomo {what}, {n}', res[n], outs[n], work, store)
+        check(f'raytomo {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'raytomo: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('raytomo', raytomo.run, held_copy(cv, rsf, store, np),
+                     **dict(grid, pairs=held_copy(pp, rsf, store, np)))
+    for n in names:
+        same_as_file(f'raytomo from stores held in memory, {n}', res[n], f'rt0_{n}.rsf', rsf, np)
+    check('raytomo: the map carries the iterations, and every output says where it came from',
+          list(res['out'].header) == ['raytomo_iters', 'raytomo_relres']
+          and all(len(res[n].history) == 1 and res[n].history[0].startswith('# raytomo ')
+                  and 'pairs:(memory)' in res[n].history[0]
+                  and res[n].history[0].endswith('< (memory)') for n in names),
+          f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('no grid', dict(pairs=pp), [f'pairs={pp}']),
+            ('too few cells for the default grid', dict(grid, nx=2), [f'pairs={pp}', 'nx=2', 'ny=4']),
+            ('a reference that is not a velocity', dict(grid, vref='fast'), gargs + ['vref=fast'])]:
+        got = refused(raytomo.run, cv, **kw)
+        p   = shell(build, 'raytomo', *argv, cv, 'rtbad.rsf')
+        check(f'raytomo refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'raytomo' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'raytomo: {got[1]}\n' and not Path('rtbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    try:
+        got = refused(raytomo.run, cv, **dict(grid, vref=None))
+    except TypeError as e:
+        got = ('TypeError', str(e), '')
+    check('raytomo refuses vref=None as ToolError in the words of vref=fast, printing nothing',
+          got == ('raytomo', 'vref=None is not mean, median, or a velocity', ''), str(got))
+    ## run() from a script that does not guard its top level, on two
+    ## workers: the pool forks them, so the script is not imported again
+    Path('rtpool.py').write_text(
+        'import sys\n'
+        f'sys.path.insert(0, {str(HERE.parent.parent / "python")!r})\n'
+        'from gabbro.io import store\n'
+        'from gabbro.passive import raytomo\n'
+        f'res = raytomo.run({cv!r}, pairs={pp!r}, nx=5, ny=4, minrays=2)\n'
+        'for n, s in res.items():\n'
+        '    store.write(f"rtpool_{n}.rsf", s, pack=True)\n'
+        'print(raytomo.task_cpus())\n')
+    p = subprocess.run([sys.executable, '-B', 'rtpool.py'], capture_output=True, text=True,
+                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+    check('raytomo.run() on a pool of two from an unguarded script runs, printing nothing else',
+          p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
+          f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
+    for n in names:
+        if Path(f'rtpool_{n}.rsf').exists():
+            same_as_file(f'raytomo on a pool of two, {n}', rsf.open(f'rtpool_{n}.rsf'),
+                         f'rt0_{n}.rsf', rsf, np)
+        else:
+            check(f'raytomo on a pool of two, {n}: written', False, p.stderr[-300:])
+    if omp is None:
+        del os.environ['OMP_NUM_THREADS']
+    else:
+        os.environ['OMP_NUM_THREADS'] = omp
+
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
 

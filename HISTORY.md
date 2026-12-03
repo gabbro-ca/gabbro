@@ -106,6 +106,10 @@ Newest entries appear at the top of each section.
 - `0119bc0d` (2026-12-03) pairasym, srclocate, backproject, refrhead: module docstrings in even lines, refrhead's opening block aligned
 - `a0ccd0cb` (2026-12-03) corrpairs: pairasym, backproject and refrhead check their parameters before a piped input is read
 - `83474eab` (2026-12-03) backproject: run() refuses a list of no velocities as ToolError, in the command line's words
+- `550ce8b2` (2026-12-03) docs: ADR 0046 calls pickdisp the first with side outputs no longer, and the API page says the mapping in its one sentence on tools as functions
+- `0634d14f` (2026-12-03) raytomo: run() refuses vref=None as ToolError, in the words it gives vref=fast
+- `1d7ce781` (2026-12-03) pickdisp: run() reads repick as the command line spells it, so repick=n does not re-pick
+- `024bdef2` (2026-12-03) raytomo: the pool forks its workers, so run() works from a script that does not guard its top level
 - `aed3b4e7` (2026-12-03) datavec: its module constants are column-aligned at the equals sign, OUTPUTS among them
 - `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
 - `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
@@ -117,6 +121,8 @@ Newest entries appear at the top of each section.
 - `039ecfa0` (2026-12-03) srclocate: run() is the tool as a function; main parses, runs and writes
 - `60791be4` (2026-12-03) pairasym: run() is the tool as a function; main parses, runs and writes
 - `7eabc43e` (2026-12-03) datavec: run() is the tool as a function, the cells, the agreement and the text side outputs by name; main parses, runs and writes
+- `9981a23f` (2026-12-03) raytomo: run() is the tool as a function, returning the map and its five side outputs by name; main parses, runs and writes
+- `8a838eb1` (2026-12-03) pickdisp: run() is the tool as a function, returning the curves and its four side outputs by name; main parses, runs and writes
 - `fd5f152d` (2026-12-03) ddreloc: run() is the tool as a function; main parses, runs and writes
 - `217dead4` (2026-12-03) hypoloc: run() is the tool as a function, the residuals a side output by name; main parses, runs and writes
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works

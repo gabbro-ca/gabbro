@@ -83,8 +83,7 @@ STARTED_WITH = frozenset((
 ## the modules still to convert. take a name off when its module
 ## gains run(); the gate fails until you do.
 NOT_YET = {
-    'passive.jointvs', 'passive.pickdisp',
-    'passive.rayleigh', 'passive.raytomo',
+    'passive.jointvs', 'passive.rayleigh',
 }
 
 ## the modules whose work is not one store, so they keep main(argv)
