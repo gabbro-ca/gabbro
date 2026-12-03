@@ -53,6 +53,10 @@ inside the block and outside the absorbing layer, the resolution in
 GLL points per minimum shear wavelength and the Courant number of
 each layer are within their limits. A check past its warning limit
 warns; past its refusal limit the deck is refused, naming the layer.
+A value of the mesh, the frame or the settings that cannot work (a
+NaN, or a time step, a length or a count of zero or below where it
+cannot be) is refused in a sentence naming it, with every other
+reason at once.
 
 The survey mode (the spec's sect. 11: one source, its wavelet and
 receivers over a marine or a land model, depth positive down) is in
@@ -171,7 +175,9 @@ class Install:
 class Frame:
     '''
     The model frame: x east and y north in metres from an origin in a
-    UTM zone, z elevation in metres (up).
+    UTM zone, z elevation in metres (up). check_deck refuses a zone
+    that is not a whole number from 1 to 60 and an origin that is not
+    finite, naming it (_values).
 
     Args:
         zone  (int)  : the UTM zone
@@ -193,7 +199,11 @@ class Frame:
 @dataclass
 class Mesh:
     '''
-    The block and its element layers.
+    The block and its element layers. check_deck refuses a value that
+    cannot work, in one sentence naming it (_values): a corner, the
+    bottom or an inner interface not finite, a width not finite or
+    not above zero, and a count (nex_x, nex_y, the rows of a layer or
+    a doubling, nproc_x, nproc_y) not a whole number of at least 1.
 
     Args:
         x0, y0     (float): [m] south-west corner in the frame
@@ -230,6 +240,12 @@ class Mesh:
 class Settings:
     '''
     What a run computes and records, and the limits of the checks.
+    check_deck refuses a value that cannot work, in one sentence
+    naming it (_values): dt, t_rec, dt_sample or fmax not finite or
+    not above zero; hdur, or pml_m and pml_f0 under a C-PML, not
+    finite or below zero; m0_unit or f_unit not finite or zero; and
+    force_stf not a whole number. The four limits are only compared,
+    and are not tested.
 
     Args:
         dt          (float): [s] solver time step
@@ -409,6 +425,118 @@ def write_tomography(path, vp, vs, rho):
 
 ## ---------------------------------------------------------------- checks
 
+def _number(v):
+    '''v as a float; NaN when it is not a number.'''
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return math.nan
+
+
+def _finite(*vals):
+    '''every one of vals is a finite number.'''
+    return all(math.isfinite(_number(v)) for v in vals)
+
+
+def _whole(v, lo=1, hi=math.inf):
+    '''v is a whole number from lo to hi; a bool is not one.'''
+    f = _number(v)
+    return not isinstance(v, bool) and math.isfinite(f) and f == int(f) and lo <= f <= hi
+
+
+def _values(mesh, frame, settings):
+    '''
+    The values of the mesh, the frame and the settings that cannot
+    work, each tested for what it must be, since a NaN fails every
+    comparison: a length, a time or a frequency not finite, or not
+    above zero where it divides or is divided; a count not a whole
+    number of at least 1; a coordinate or an elevation not finite.
+    What can work passes: a negative coordinate, a half duration of
+    zero (a step), a C-PML of zero, and a unit moment or force below
+    zero, which import_position divides back out. The four limits
+    are only compared, and pml_m and pml_f0 are not read under
+    Stacey, so none of them is tested.
+
+    Args:
+        mesh     (Mesh)    : the block
+        frame    (Frame)   : the frame
+        settings (Settings): run settings and check limits
+
+    Returns:
+        dict: the name of each value refused, to its sentence.
+    '''
+    def above(v):
+        return _finite(v) and _number(v) > 0
+
+    def least0(v):
+        return _finite(v) and _number(v) >= 0
+
+    def nonzero(v):
+        return _finite(v) and _number(v) != 0
+
+    def code(v):
+        return _whole(v, -math.inf)
+
+    def zone(v):
+        return _whole(v, 1, 60)
+
+    def levels(v):
+        return isinstance(v, (list, tuple)) and _finite(*v)
+
+    def counts(v):
+        return isinstance(v, (list, tuple)) and all(_whole(e) for e in v)
+    corner = 'the south-west corner of the block [m] must be finite'
+    width  = 'the width of the block [m] must be finite and above zero'
+    across = 'the elements across the block must be a whole number, at least 1'
+    slices = 'the MPI slices must be a whole number, at least 1'
+    m = {'x0':         (_finite, corner),
+         'y0':         (_finite, corner),
+         'lx':         (above,   width),
+         'ly':         (above,   width),
+         'nex_x':      (_whole,  across),
+         'nex_y':      (_whole,  across),
+         'z_bottom':   (_finite, 'the elevation of the block bottom [m] must be finite'),
+         'interfaces': (levels,  'the inner interfaces must be a list of finite elevations [m]'),
+         'layers':     (counts,  'the rows per layer must be a list of whole numbers, each at least 1'),
+         'doublings':  (counts,  'the doubling rows must be a list of whole numbers, each at least 1'),
+         'nproc_x':    (_whole,  slices),
+         'nproc_y':    (_whole,  slices)}
+    f = {'zone':       (zone,    'the UTM zone must be a whole number from 1 to 60'),
+         'e0':         (_finite, 'the easting of the frame origin [m] must be finite'),
+         'n0':         (_finite, 'the northing of the frame origin [m] must be finite')}
+    s = {'dt':         (above,   'the solver time step [s] must be finite and above zero'),
+         't_rec':      (above,   'the record length [s] must be finite and above zero'),
+         'dt_sample':  (above,   'the output sample interval [s] must be finite and above zero'),
+         'hdur':       (least0,  'the half duration [s] must be finite and not negative'),
+         'force_stf':  (code,    'the source time function code of the force runs must be a whole number'),
+         'm0_unit':    (nonzero, 'the unit moment [N m] must be finite and not zero'),
+         'f_unit':     (nonzero, 'the unit force [N] must be finite and not zero'),
+         'pml_m':      (least0,  'the C-PML thickness [m] must be finite and not negative'),
+         'pml_f0':     (least0,  'the C-PML reference frequency [Hz] must be finite and not negative'),
+         'fmax':       (above,   'the highest frequency [Hz] must be finite and above zero')}
+    unread = () if settings.absorbing == 'pml' else ('pml_m', 'pml_f0')
+    out    = {}
+    for obj, cls, rules in ((mesh, 'Mesh', m), (frame, 'Frame', f), (settings, 'Settings', s)):
+        for name, (ok, must) in rules.items():
+            v = getattr(obj, name)
+            if name not in unread and not ok(v):
+                out[name] = f'{cls}.{name} = {v!r}: {must}'
+    return out
+
+
+def _position_refusals(q):
+    '''the sentences refusing a source position whose latitude,
+    longitude or depth is not a finite number.'''
+    out = []
+    if not _finite(q['lat'], q['lon']):
+        out.append(f'source position {q["name"]} at lat = {q["lat"]!r}, lon = {q["lon"]!r}: '
+                   f'its latitude and longitude [deg] must be finite')
+    if not _finite(q['depth_km']):
+        out.append(f'source position {q["name"]} at depth_km = {q["depth_km"]!r}: its depth '
+                   f'[km] must be finite')
+    return out
+
+
 def layer_table(mesh, top, model, settings):
     '''
     The element sizes, model extremes, resolution and Courant number
@@ -463,7 +591,10 @@ def layer_table(mesh, top, model, settings):
 def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     '''
     Every check of a deck before it is written: warnings returned,
-    refusals raised together.
+    refusals raised together. A value of the mesh, the frame or the
+    settings that cannot work (_values), and a station or a source
+    position whose coordinates are not finite, are refused naming
+    them, and a check that would read such a value is not made.
 
     Args:
         mesh      (Mesh)    : the block
@@ -477,35 +608,46 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     Returns:
         dict: 'layers' (layer_table), 'warnings' (list of str).
     '''
-    bad, warn = [], []
-    x1, y1 = mesh.x0 + mesh.lx, mesh.y0 + mesh.ly
+    off  = _values(mesh, frame, settings)
+    bad  = list(off.values())
+    warn = []
+
+    def ok(*names):
+        return not any(n in off for n in names)
+
+    def seq(*vals):
+        return all(isinstance(v, (list, tuple)) for v in vals)
+    block  = ok('x0', 'y0', 'lx', 'ly')
+    level  = ok('z_bottom', 'interfaces')
+    x1, y1 = (mesh.x0 + mesh.lx, mesh.y0 + mesh.ly) if block else (None, None)
     ## the layers and the doublings
-    if len(mesh.layers) != len(mesh.interfaces) + 1:
+    if seq(mesh.layers, mesh.interfaces) and len(mesh.layers) != len(mesh.interfaces) + 1:
         bad.append(f'{len(mesh.layers)} layers for {len(mesh.interfaces)} '
                    f'inner interfaces; there is one layer more than inner '
                    f'interfaces')
-    if len(mesh.doublings) > 2:
+    if seq(mesh.doublings) and len(mesh.doublings) > 2:
         bad.append(f'{len(mesh.doublings)} doublings; the mesher takes two')
-    if any(not 1 <= d < sum(mesh.layers) for d in mesh.doublings):
+    if ok('layers', 'doublings') and any(not 1 <= d < sum(mesh.layers) for d in mesh.doublings):
         bad.append(f'doublings {mesh.doublings} must be element rows inside '
                    f'the {sum(mesh.layers)} rows of the block')
     ## each slice holds whole elements, halved evenly at each doubling
-    nfac = 2 ** len(mesh.doublings)
+    nfac = 2 ** len(mesh.doublings) if seq(mesh.doublings) else 0
     for ax, nex, npr in (('x', mesh.nex_x, mesh.nproc_x), ('y', mesh.nex_y, mesh.nproc_y)):
-        if nex % (nfac * npr):
+        if nfac and ok(f'nex_{ax}', f'nproc_{ax}') and nex % (nfac * npr):
             bad.append(f'nex_{ax}={nex} is not a multiple of {nfac * npr} '
                        f'({npr} slices, {len(mesh.doublings)} doublings)')
-    zs = [mesh.z_bottom] + list(mesh.interfaces)
+    zs = [mesh.z_bottom] + list(mesh.interfaces) if level else []
     if any(b <= a for a, b in zip(zs[:-1], zs[1:])):
         bad.append(f'the bottom and interfaces {zs} must rise strictly')
     ## the topography covers the block and stays above the interfaces
     tz, (tx, ty) = top
     gx, gy = _coords(tx), _coords(ty)
-    if gx[0] > mesh.x0 + 1e-6 or gx[-1] < x1 - 1e-6 or gy[0] > mesh.y0 + 1e-6 or gy[-1] < y1 - 1e-6:
+    if block and (gx[0] > mesh.x0 + 1e-6 or gx[-1] < x1 - 1e-6 or gy[0] > mesh.y0 + 1e-6
+                  or gy[-1] < y1 - 1e-6):
         bad.append(f'the topography spans x {gx[0]:.1f} to {gx[-1]:.1f}, y '
                    f'{gy[0]:.1f} to {gy[-1]:.1f} m; the block is x '
                    f'{mesh.x0:.1f} to {x1:.1f}, y {mesh.y0:.1f} to {y1:.1f} m')
-    if zs[-1] >= float(tz.min()):
+    if level and zs[-1] >= float(tz.min()):
         bad.append(f'the highest inner interface ({zs[-1]:.1f} m) reaches '
                    f'the lowest topography ({float(tz.min()):.1f} m)')
     ## the model: SI, physical, and covering the block
@@ -531,10 +673,11 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
             bad.append(f'vp/vs falls to {r.min():.3f}, at or below sqrt(4/3) '
                        f'(a negative bulk modulus)')
     mx, my, mz = (_coords(a) for a in model['vp'][1])
-    if mx[0] > mesh.x0 + 1e-6 or mx[-1] < x1 - 1e-6 or my[0] > mesh.y0 + 1e-6 or my[-1] < y1 - 1e-6:
+    if block and (mx[0] > mesh.x0 + 1e-6 or mx[-1] < x1 - 1e-6 or my[0] > mesh.y0 + 1e-6
+                  or my[-1] < y1 - 1e-6):
         bad.append(f'the model spans x {mx[0]:.1f} to {mx[-1]:.1f}, y '
                    f'{my[0]:.1f} to {my[-1]:.1f} m, short of the block')
-    if mz[0] > mesh.z_bottom + 1e-6:
+    if ok('z_bottom') and mz[0] > mesh.z_bottom + 1e-6:
         bad.append(f'the model starts at {mz[0]:.1f} m, above the block '
                    f'bottom {mesh.z_bottom:.1f} m')
     if mz[-1] < float(tz.max()):
@@ -543,30 +686,43 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
                     f'whatever the solver assigns outside its grid; extend '
                     f'the model to cover them')
     ## the run's time axes
-    if settings.nstep < 1 or settings.dt <= 0:
+    if ok('dt', 't_rec') and settings.nstep < 1:
         bad.append(f'dt={settings.dt} and t_rec={settings.t_rec} give no time step')
-    if abs(settings.nsample * settings.dt - settings.dt_sample) > 1e-9 * settings.dt_sample:
+    if ok('dt', 'dt_sample') and (abs(settings.nsample * settings.dt - settings.dt_sample)
+                                  > 1e-9 * settings.dt_sample):
         bad.append(f'dt_sample={settings.dt_sample} is not a multiple of '
                    f'dt={settings.dt}')
     if settings.absorbing not in ('pml', 'stacey'):
         bad.append(f'absorbing={settings.absorbing!r}: pml or stacey')
-    ## stations and sources inside the block, outside the absorbing layer
-    pad = settings.pml_m if settings.absorbing == 'pml' else 0.0
+    ## stations and sources inside the block, outside the absorbing layer;
+    ## a coordinate that is not finite is refused as such
+    place = block and ok('zone', 'e0', 'n0', 'pml_m')
+    pad   = settings.pml_m if settings.absorbing == 'pml' else 0.0
     def inside(x, y):
         return (mesh.x0 + pad < x < x1 - pad) and (mesh.y0 + pad < y < y1 - pad)
     if stations:
-        sx, sy = frame.xy(np.array([s['lat'] for s in stations]),
-                          np.array([s['lon'] for s in stations]))
-        out = [s['id'] for s, x, y in zip(stations, sx, sy) if not inside(x, y)]
-        if out:
-            bad.append(f'{len(out)} station(s) outside the block or inside '
-                       f'its absorbing layer: {", ".join(out[:5])}')
+        nf = [s for s in stations if not _finite(s['lat'], s['lon'])]
+        st = [s for s in stations if _finite(s['lat'], s['lon'])]
+        if nf:
+            bad.append(f'{len(nf)} station(s) with a latitude or longitude that is '
+                       f'not finite: ' + ', '.join(f'{s["id"]} at lat = {s["lat"]!r}, '
+                                                   f'lon = {s["lon"]!r}' for s in nf[:5]))
+        if place and st:
+            sx, sy = frame.xy(np.array([s['lat'] for s in st]),
+                              np.array([s['lon'] for s in st]))
+            out = [s['id'] for s, x, y in zip(st, sx, sy) if not inside(x, y)]
+            if out:
+                bad.append(f'{len(out)} station(s) outside the block or inside '
+                           f'its absorbing layer: {", ".join(out[:5])}')
     for q in positions:
-        x, y = frame.xy(q['lat'], q['lon'])
-        if not inside(float(x), float(y)):
-            bad.append(f'source position {q["name"]} lies outside the block '
-                       f'or inside its absorbing layer')
-        if not 0.0 <= q['depth_km'] * 1e3 < tz.min() - mesh.z_bottom - pad:
+        bad += _position_refusals(q)
+        if place and _finite(q['lat'], q['lon']):
+            x, y = frame.xy(q['lat'], q['lon'])
+            if not inside(float(x), float(y)):
+                bad.append(f'source position {q["name"]} lies outside the block '
+                           f'or inside its absorbing layer')
+        if ok('z_bottom', 'pml_m') and _finite(q['depth_km']) and \
+                not 0.0 <= q['depth_km'] * 1e3 < tz.min() - mesh.z_bottom - pad:
             bad.append(f'source position {q["name"]} at depth '
                        f'{q["depth_km"]} km is above the surface or within '
                        f'the bottom absorbing layer')
@@ -874,7 +1030,12 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
 def write_source(root, position, source, runs='runs'):
     '''
     The run folder of one unit source at one position: its Par_file,
-    STATIONS and source file, with the deck's databases linked in.
+    STATIONS and source file, with the deck's databases linked in. A
+    position whose latitude, longitude or depth is not finite is
+    refused, and so is a value of the deck's frame or settings that
+    the source file takes and that cannot work (_values: a deck.json
+    of before issue #191, or one edited by hand, can hold one), every
+    reason at once and before anything is written.
 
     Args:
         root     (str) : the deck folder of write_deck
@@ -888,11 +1049,17 @@ def write_source(root, position, source, runs='runs'):
     if source not in SOURCES:
         raise Specfem3dError(f'source {source!r} is not one of {", ".join(SOURCES)}')
     settings, mesh, frame, _ = _settings_of(root)
+    force = source in FORCES
+    off   = _values(mesh, frame, settings)
+    takes = ('zone', 'e0', 'n0', 'hdur') + (('force_stf', 'f_unit') if force else ('m0_unit',))
+    bad   = [off[k] for k in takes if k in off] + _position_refusals(position)
+    if bad:
+        raise Specfem3dError(f'the run of {source} at {position["name"]} is refused:\n  '
+                             + '\n  '.join(bad))
     root  = Path(root).resolve()
     run   = root / runs / f'{position["name"]}_{source}'
     (run / 'DATA').mkdir(parents=True, exist_ok=True)
     (run / 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
-    force = source in FORCES
     shutil.copyfile(root / 'DATA' / ('Par_file.force' if force else 'Par_file'), run / 'DATA' / 'Par_file')
     shutil.copyfile(root / 'DATA' / 'STATIONS', run / 'DATA' / 'STATIONS')
     x, y  = frame.xy(position['lat'], position['lon'])

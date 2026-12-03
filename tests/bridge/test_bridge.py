@@ -26,6 +26,12 @@ SPECFEM3D or MTUQ installed.
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
   resolution, Courant, the absorbing layer, a template's missing key).
+- a value of the settings, the mesh or the frame that cannot work (a
+  NaN, or a time step, a length or a count of zero or below where it
+  cannot be), and a station or a source position that is not finite,
+  refused in one sentence naming it, every one at once, no file
+  written, in write_source too; values at the edge of what works
+  build.
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
@@ -405,6 +411,154 @@ def test_refusals(tmp):
     m = deck(settings=dc.replace(SET, fmax=1.0))
     check(any('GLL points' in w for w in m['checks']['warnings']),
           f'no resolution warning: {m["checks"]["warnings"]}')
+
+
+def test_values(tmp):
+    '''
+    a value of the settings, the mesh or the frame that cannot work is
+    refused in one sentence naming it and its value, every one in one
+    Specfem3dError, before any file is written (issue #191).
+    '''
+    import dataclasses as dc
+    tpl  = HERE / 'data' / 'templates'
+    top  = small_top()
+    E    = sf.Specfem3dError
+    nan  = float('nan')
+    inf  = float('inf')
+    base = {'Settings': SET, 'Mesh': MESH, 'Frame': FRAME}
+
+    def deck(name, mesh=MESH, frame=FRAME, settings=SET, stations=None, positions=(), model=None):
+        m = model or small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], top, mesh, frame, settings,
+                             stations_near() if stations is None else stations,
+                             tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=positions)
+
+    def refused(fn, what, needles, out, one=True):
+        '''a Specfem3dError holding every needle, and one reason only
+        when one is True; no file at out. a traceback fails the check.'''
+        try:
+            fn()
+        except E as exc:
+            why = str(exc).splitlines()[1:]
+            check(all(n in str(exc) for n in needles) and (len(why) == 1 or not one),
+                  f'{what}: {str(exc)!r} lacks {needles}')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        else:
+            check(False, f'{what}: no refusal')
+        check(not Path(out).exists(), f'{what}: a refused deck wrote {out}')
+
+    def files_of(d):
+        '''every file of a deck but deck.json, which records the time.'''
+        return {str(f.relative_to(d)): f.read_bytes() for f in sorted(Path(d).rglob('*'))
+                if f.is_file() and f.name != 'deck.json'}
+    ## each alone, with the two stations and with none: the issue's
+    ## seven first (a NaN or zero dt, a zero nex_x or nproc_x, a NaN
+    ## z_bottom, pml_m or hdur), then the rest of the family
+    cases = (('Settings', 'dt',         (nan, 0.0, -0.005, inf)),
+             ('Mesh',     'nex_x',      (0, -16, nan, 16.5)),
+             ('Mesh',     'nproc_x',    (0, -1, nan, 1.5)),
+             ('Mesh',     'z_bottom',   (nan, inf, -inf)),
+             ('Settings', 'pml_m',      (nan, inf, -1000.0)),
+             ('Settings', 'hdur',       (nan, inf, -0.1)),
+             ('Settings', 't_rec',      (nan, inf, 0.0, -2.0)),
+             ('Settings', 'dt_sample',  (nan, inf, 0.0, -0.025)),
+             ('Settings', 'force_stf',  (nan, 2.5)),
+             ('Settings', 'm0_unit',    (nan, inf, 0.0)),
+             ('Settings', 'f_unit',     (nan, -inf, 0.0)),
+             ('Settings', 'pml_f0',     (nan, inf, -0.5)),
+             ('Settings', 'fmax',       (nan, inf, 0.0, -0.5)),
+             ('Mesh',     'x0',         (nan, -inf)),
+             ('Mesh',     'y0',         (nan,)),
+             ('Mesh',     'lx',         (nan, inf, 0.0, -8000.0)),
+             ('Mesh',     'ly',         (0.0, -8000.0)),
+             ('Mesh',     'nex_y',      (0, -16)),
+             ('Mesh',     'nproc_y',    (0,)),
+             ('Mesh',     'interfaces', ([nan], [inf])),
+             ('Mesh',     'layers',     ([4, 0], [4, -4], [nan, 4], [4, 4.5])),
+             ('Mesh',     'doublings',  ([0], [-1], [nan], [4.5])),
+             ('Frame',    'zone',       (nan, 0, 61, 5.5)),
+             ('Frame',    'e0',         (nan, inf)),
+             ('Frame',    'n0',         (nan,)))
+    k = 0
+    for cls, key, vals in cases:
+        for v in vals:
+            for st in (None, []):
+                k  += 1
+                arg = {cls.lower(): dc.replace(base[cls], **{key: v})}
+                refused(lambda arg=arg, st=st, k=k: deck(f'v{k}', stations=st, **arg),
+                        f'{cls}.{key} = {v!r}' + ('' if st is None else ', no stations'),
+                        [f'{cls}.{key} = {v!r}: '], tmp / f'v{k}')
+    ## several at once, beside a refusal of the model: every reason in
+    ## one error, and no file
+    mv = small_model()
+    mv['vs'][0][3, 4, 4] = nan
+    refused(lambda: deck('v_many', mesh=dc.replace(MESH, nex_x=0, z_bottom=nan),
+                         settings=dc.replace(SET, dt=nan, hdur=nan), model=mv),
+            'four values and a NaN in vs together',
+            ['Mesh.nex_x = 0: ', 'Mesh.z_bottom = nan: ', 'Settings.dt = nan: ',
+             'Settings.hdur = nan: ', 'vs holds 1 values that are not finite'],
+            tmp / 'v_many', one=False)
+    ## a station or a source position that is not finite is refused as
+    ## such, not as one outside the block or above the surface
+    s = stations_near()
+    s[1]['lon'] = nan
+    refused(lambda: deck('v_sta', stations=s), 'a NaN station longitude',
+            ['1 station(s) with a latitude or longitude that is not finite: XX.B02.00 at '
+             'lat = 19.39, lon = nan'], tmp / 'v_sta')
+    for key, v, needle in (('lat', nan, 'at lat = nan, lon = -155.28: '),
+                           ('lon', inf, 'at lat = 19.4, lon = inf: '),
+                           ('depth_km', nan, 'at depth_km = nan: '),
+                           ('depth_km', -inf, 'at depth_km = -inf: ')):
+        q = dict(position(), **{key: v})
+        refused(lambda q=q: deck('v_pos', positions=[q]), f'a source position at {key} = {v}',
+                ['source position p1 ' + needle], tmp / 'v_pos')
+    ## the controls: values at the edge of what works build. the limits
+    ## are only compared, and pml_m and pml_f0 are not read under
+    ## Stacey, so their decks are the others' to the byte
+    deck('v_base')
+    deck('v_lim', settings=dc.replace(SET, ppw_refuse=0.0, cfl_refuse=inf))
+    check(files_of(tmp / 'v_lim') == files_of(tmp / 'v_base'),
+          '[control] limits that pass built another deck')
+    deck('v_stacey', settings=dc.replace(SET, absorbing='stacey'))
+    deck('v_stacey_nan', settings=dc.replace(SET, absorbing='stacey', pml_m=nan, pml_f0=nan))
+    check(files_of(tmp / 'v_stacey_nan') == files_of(tmp / 'v_stacey'),
+          '[control] pml_m and pml_f0 changed a Stacey deck')
+    for i, (what, kw, pos) in enumerate((('a half duration of 0 s (a step)', {'hdur': 0.0}, ()),
+                                         ('a unit moment and force below zero',
+                                          {'m0_unit': -1e13, 'f_unit': -1e10}, ()),
+                                         ('a C-PML of 0 m at 0 Hz', {'pml_m': 0.0, 'pml_f0': 0.0}, ()),
+                                         ('a source at depth 0 km', {},
+                                          [dict(position(), depth_km=0.0)]))):
+        try:
+            deck(f'v_ok{i}', settings=dc.replace(SET, **kw), positions=pos)
+            ok = True
+        except Exception as exc:
+            ok = False
+            print(f'{what}: {type(exc).__name__}: {exc}')
+        check(ok, f'[control] {what} refused')
+    ## write_source: a position that is not finite, and a value its files
+    ## take that a deck.json of before #191 could hold, each refused
+    ## naming it, no run written; f_unit, which a moment run does not
+    ## take, is not read there
+    d = tmp / 'v_src'
+    deck('v_src')
+    for key, v, needle in (('depth_km', nan, 'at depth_km = nan: '),
+                           ('lat', inf, 'at lat = inf, lon = -155.28: ')):
+        q = dict(position(), **{key: v})
+        refused(lambda q=q: sf.write_source(d, q, 'Mrr'), f'write_source at {key} = {v}',
+                ['source position p1 ' + needle], d / 'runs' / 'p1_Mrr')
+    man = json.loads((d / 'deck.json').read_text())
+    man['settings']['f_unit'] = nan
+    (d / 'deck.json').write_text(json.dumps(man))
+    refused(lambda: sf.write_source(d, position(), 'Fz'), 'write_source of Fz, f_unit = nan',
+            ['Settings.f_unit = nan: '], d / 'runs' / 'p1_Fz')
+    check((sf.write_source(d, position(), 'Mrr') / 'DATA' / 'CMTSOLUTION').exists(),
+          '[control] a moment run read f_unit')
+    man['frame']['zone'] = 61
+    (d / 'deck.json').write_text(json.dumps(man))
+    refused(lambda: sf.write_source(d, dict(position(), name='p2'), 'Mrr'),
+            'write_source in zone 61', ['Frame.zone = 61: '], d / 'runs' / 'p2_Mrr')
 
 
 def test_numbers(tmp):
@@ -868,6 +1022,7 @@ def main():
         test_geodesy()
         test_deck(tmp)
         test_refusals(tmp)
+        test_values(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)

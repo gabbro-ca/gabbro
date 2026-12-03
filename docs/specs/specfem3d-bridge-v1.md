@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 14:18 MST
+Updated 2026-12-02 23:00 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -212,6 +212,22 @@ paths, the tomography extremes, the checks, and this spec's path.
 Every refusal is collected and raised together, before any file is
 written.
 
+- **Values**: a value of `Mesh`, `Frame` or `Settings` that cannot
+  work is refused in one sentence naming it and its value
+  (`Settings.dt = nan: the solver time step [s] must be finite and
+  above zero`). Each is tested for what it must be, since a NaN fails
+  every comparison: `dt`, `t_rec`, `dt_sample` and `fmax` finite and
+  above zero; `hdur` finite and not negative (zero is a step);
+  `m0_unit` and `f_unit` finite and not zero (below zero they work,
+  divided back out on import); `force_stf` a whole number; under a
+  C-PML, `pml_m` and `pml_f0` finite and not negative; the corner
+  $(x_0, y_0)$, `z_bottom` and each inner interface finite; $l_x$ and
+  $l_y$ finite and above zero; `nex_x`, `nex_y`, `nproc_x`, `nproc_y`
+  and the rows of each layer and of each doubling whole numbers of at
+  least 1; the UTM zone a whole number from 1 to 60, and the frame
+  origin finite. The four limits are only compared and are not
+  tested, and under Stacey `pml_m` and `pml_f0` are not read. A check
+  that would read a refused value is not made.
 - **Geometry**: one more layer than inner interfaces; at most two
   doublings, inside the block's rows; $n_{ex}$ a multiple of the
   slices times $2^{\rm doublings}$; interfaces rising strictly and
@@ -221,7 +237,9 @@ written.
   not supported); $v_p / v_s > \sqrt{4/3}$ (a positive bulk modulus).
 - **Placement**: every station and source inside the block and
   outside the absorbing layer (C-PML, inside the block); every source
-  below the surface and above the bottom layer.
+  below the surface and above the bottom layer. A station whose
+  latitude or longitude is not finite, and a source position whose
+  latitude, longitude or depth is not finite, is refused as such.
 - **Time**: `dt_sample` a multiple of `dt`.
 - **Resolution and stability, per layer.** With $N = 5$ GLL points per
   element edge, the largest element dimension $h_{\max}$ (horizontal
@@ -241,6 +259,41 @@ written.
   passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
   its upper layer). `deck.json` prints every number, so a reader can
   judge them.
+
+`write_source` refuses, before it writes a run, a position whose
+latitude, longitude or depth is not finite, and a value of the deck's
+frame or settings that its source file takes and that cannot work
+(`zone`, `e0`, `n0` and `hdur`, with `m0_unit` for a moment, or
+`f_unit` and `force_stf` for a force), since a `deck.json` written
+before these checks, or edited by hand, can hold one. It does not
+check where the position is; `check_deck` does that for the
+positions given to `write_deck`.
+
+**Changed 2026-12-02 23:00 MST (issue #191).** These values were
+tested by comparisons, which are false for a NaN, or not at all. A
+NaN or zero `dt`, a NaN or infinite `t_rec` or `dt_sample`, and a
+zero `fmax`, `lx`, `ly`, `nex_x`, `nex_y`, `nproc_x` or `nproc_y`
+ended in an error of python's own (`ValueError`, `OverflowError` or
+`ZeroDivisionError`), and a zone that is not a UTM zone in the
+projection's `ValueError`, which with no station came after seven
+files of the deck were written. A NaN `z_bottom`, corner, width, inner
+interface, `pml_m`, `pml_f0`, `hdur` or `m0_unit` was written into
+the deck as `nan`; a `dt_sample` of 0 wrote
+`NTSTEP_BETWEEN_OUTPUT_SAMPLE = 0`; a negative width, `nproc_x` or
+`pml_m`, a layer or doubling of 4.5 rows, a zone of 5.5 and a zero
+`m0_unit` or `f_unit` built a deck, and a NaN `fmax` built one with
+no resolution check. A NaN `f_unit` built one whose force runs
+`write_source` then wrote with `nan` as their force, a NaN
+`force_stf` ended there in a `ValueError`, and a source position
+that is not finite was written into `CMTSOLUTION` and
+`FORCESOLUTION` as `nan`. Others were refused by a sentence about
+something else: a negative `dt` as giving no time step, a NaN
+`nex_x` as not a multiple of the slices, a NaN station or source
+position as outside the block, a NaN source depth as above the
+surface. Each now has the sentence of its own value. No value that
+built a correct deck is refused: the deck files of every case of
+`tests/bridge/test_bridge.py`, and the files of every survey of
+`tests/bridge/test_specfem3d_survey.py`, are the same to the byte.
 
 ## 5. The run
 
@@ -377,7 +430,15 @@ and an npz with no samples ended in a `KeyError` or a numpy
 SAC from struct-packed fixtures both ways and both byte orders;
 geodesy against Vincenty's worked example and the projection's
 symmetries; a deck from a small model and stand-in templates written
-for the suite, file by file; the refusals of sect. 4, each by its reason; numbers
+for the suite, file by file; the refusals of sect. 4, each by its reason;
+each value of sect. 4 that cannot work, and a station or a source
+position that is not finite, refused alone by the sentence of its
+value with no file written, several at once in one error, and in
+`write_source` as in `check_deck`, beside the controls that values
+at the edge of what works build (a half duration of zero, a unit
+moment and force below zero, a C-PML of zero, a source at depth
+zero) and that the limits, and `pml_m` and `pml_f0` under Stacey,
+change no file; numbers
 the decimals of their file cannot hold (a time step, the half
 duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
