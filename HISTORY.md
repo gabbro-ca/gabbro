@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `039ecfa0` (2026-12-03) srclocate: run() is the tool as a function; main parses, runs and writes
 - `60791be4` (2026-12-03) pairasym: run() is the tool as a function; main parses, runs and writes
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
