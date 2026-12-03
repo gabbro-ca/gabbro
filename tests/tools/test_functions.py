@@ -687,6 +687,28 @@ def main():
               got is not None and got[0] == 'raytomo' and got[2] == '' and p.returncode == 1
               and p.stderr == f'raytomo: {got[1]}\n' and not Path('rtbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    ## run() from a script that does not guard its top level, on two
+    ## workers: the pool forks them, so the script is not imported again
+    Path('rtpool.py').write_text(
+        'import sys\n'
+        f'sys.path.insert(0, {str(HERE.parent.parent / "python")!r})\n'
+        'from gabbro.io import store\n'
+        'from gabbro.passive import raytomo\n'
+        f'res = raytomo.run({cv!r}, pairs={pp!r}, nx=5, ny=4, minrays=2)\n'
+        'for n, s in res.items():\n'
+        '    store.write(f"rtpool_{n}.rsf", s, pack=True)\n'
+        'print(raytomo.task_cpus())\n')
+    p = subprocess.run([sys.executable, '-B', 'rtpool.py'], capture_output=True, text=True,
+                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+    check('raytomo.run() on a pool of two from an unguarded script runs, printing nothing else',
+          p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
+          f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
+    for n in names:
+        if Path(f'rtpool_{n}.rsf').exists():
+            same_as_file(f'raytomo on a pool of two, {n}', rsf.open(f'rtpool_{n}.rsf'),
+                         f'rt0_{n}.rsf', rsf, np)
+        else:
+            check(f'raytomo on a pool of two, {n}: written', False, p.stderr[-300:])
     if omp is None:
         del os.environ['OMP_NUM_THREADS']
     else:

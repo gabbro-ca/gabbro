@@ -441,14 +441,18 @@ def task_cpus():
 def solve_all(shared, nfreq):
     '''every frequency, in order, inline on one cpu or in a pool of
     worker processes on more; the frequencies are independent, so the
-    results do not depend on the count.'''
+    results do not depend on the count. the workers are forked, as
+    membrane's are: no new interpreter starts and the caller's script
+    is not imported again in each, so a caller need not guard its
+    top level.'''
     nproc = min(task_cpus(), nfreq)
     if nproc <= 1:
         return [solve_frequency(jf, shared) for jf in range(nfreq)]
     import concurrent.futures as cf
+    import multiprocessing as mp
     from gabbro.passive import raytomo as mod
-    with cf.ProcessPoolExecutor(max_workers=nproc, initializer=mod._init_worker,
-                                initargs=(shared,)) as pool:
+    with cf.ProcessPoolExecutor(max_workers=nproc, mp_context=mp.get_context('fork'),
+                                initializer=mod._init_worker, initargs=(shared,)) as pool:
         return list(pool.map(mod.solve_frequency, range(nfreq)))
 
 
@@ -461,6 +465,12 @@ def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None
     Straight-ray phase-velocity maps on a grid, one inversion per
     frequency, with the slowness, the rays per cell, the residuals,
     the weights and the L-curves beside them.
+
+    The frequencies are independent. On more than one cpu (the
+    environment's OMP_NUM_THREADS, else the cpus the process may use)
+    they are solved in a pool of that many worker processes, forked
+    from the caller, one at most per frequency; the result does not
+    depend on the count. OMP_NUM_THREADS=1 solves them in the caller.
 
     Args:
         cur     (str or Store): the phase-velocity curves from pickdisp: frequency on axis 1 [Hz], pairs on axis 2
