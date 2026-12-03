@@ -566,6 +566,8 @@ def main():
               f'{got} {p.returncode} {p.stderr!r}')
 
     location(build, work)
+    source_location(build, work, rsf, store, np)
+    refraction(build, work, rsf, store, np)
 
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
@@ -774,6 +776,287 @@ def location(build, work):
               got is not None and got[0] == 'datavec' and got[2] == '' and p.returncode == 1
               and p.stderr == f'datavec: {got[1]}\n' and not Path('dvbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+
+
+def by_tool(prog, fn, *args, **kw):
+    '''a call that runs: (result, printed, logger lines at INFO); a
+    refusal is reported as a failed check, not raised.'''
+    from gabbro import ToolError
+    try:
+        return hear(prog, fn, *args, **kw)
+    except ToolError as e:
+        check(f'{prog}: run() runs', False, str(e))
+        return None, '', []
+
+
+def on_terminal(build, tool, *args):
+    '''the tool from the command line with stdin a terminal; None where
+    this machine has no pseudo-terminal.'''
+    try:
+        m, s = os.openpty()
+    except (AttributeError, OSError):
+        return None
+    try:
+        return subprocess.run([str(Path(build) / f'gb{tool}')] + [str(a) for a in args], stdin=s,
+                              capture_output=True, text=True,
+                              env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
+    finally:
+        os.close(m)
+        os.close(s)
+
+
+def parameters_first(build, prog, fn, src, kw, argv, good):
+    '''stdin a terminal and no input named: a parameter run() refuses is
+    refused before the missing input, the order of the command line
+    before ADR 0046; good parameters are refused for the missing input
+    [control].'''
+    got = refused(fn, src, **kw)
+    p   = on_terminal(build, prog, *argv, 'out=tty.rsf')
+    q   = on_terminal(build, prog, *good, 'out=tty.rsf')
+    if p is None or q is None:
+        print(f'test_functions: {prog} with stdin a terminal skipped, no pseudo-terminal',
+              file=sys.stderr)
+        return
+    check(f'{prog}, stdin a terminal: {argv} is refused for its parameter, not the missing input',
+          got is not None and p.returncode == 1 and p.stderr == f'{prog}: {got[1]}\n'
+          and not Path('tty.rsf').exists(), f'{got} {p.returncode} {p.stderr!r}')
+    check(f'{prog}, stdin a terminal [control]: good parameters are refused for the missing input',
+          q.returncode == 1 and q.stderr.startswith(f'{prog}: no input: ')
+          and not Path('tty.rsf').exists(), q.stderr)
+
+
+def held_out(name, res, outs, paths, work, rsf, store, np):
+    '''each output of a mapping against the file the command line wrote.'''
+    check(f'{name}: run() returns its outputs by name, out first',
+          list(res) == list(outs), str(list(res)))
+    for key, path in zip(outs, paths):
+        if key in res:
+            same_as_file(f'{name}, {key}', res[key], path, rsf, np)
+            rewritten(f'{name}, {key}', res[key], path, work, store)
+
+
+def source_location(build, work, rsf, store, np):
+    '''pairasym, srclocate and backproject (docs/specs/source-location-v1.md):
+    a correlation volume of wavelets at the lags of a point source.'''
+    from gabbro.passive import backproject, pairasym, srclocate
+    xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                    [2000.0, 1500.0]])
+    n, n1, o1, dt = len(xy), 2001, -10.0, 0.01
+    rng = np.random.default_rng(11)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(*(xy[m] - (3000.0, 2500.0))) - np.hypot(*(xy[r] - (3000.0, 2500.0)))) / 1000.0
+            t   = o1 + dt * np.arange(n1) - tau
+            w   = np.exp(-0.5 * (t / 0.35) ** 2) * np.cos(4 * np.pi * t) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    with rsf.create('cv.rsf', [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+                               rsf.Axis(n, 1.0, 0.0, 'Master', None)], dtype='float32', pack=True) as w:
+        w.array[:] = vol.astype('=f4')
+    with rsf.create('sl_recs.rsf', [rsf.Axis(2), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)],
+                    dtype='float32', pack=True) as w:
+        w.array[:] = xy.astype('=f4')
+    cv, recs = 'cv.rsf', 'sl_recs.rsf'
+
+    ## ---- pairasym: a volume in, a table out ---------------------------
+    band  = dict(recs=recs, flo=1, fhi=4, vlo=500, vhi=5000)
+    bargs = [f'recs={recs}', 'flo=1', 'fhi=4', 'vlo=500', 'vhi=5000']
+    calls = [
+        ('by the page\'s defaults', band, bargs),
+        ('on a distance range with its own taper, guard and noise', dict(band, block='0', taper=0.2,
+                                                                       dmin=1000, dmax=4200, guard=1,
+                                                                       nnoise=20),
+         bargs + ['block=0', 'taper=0.2', 'dmin=1000', 'dmax=4200', 'guard=1', 'nnoise=20']),
+        ('with a window that drops pairs', dict(band, vlo=300), bargs[:3] + ['vlo=300', 'vhi=5000']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'pa{i}.rsf'
+        p   = shell(build, 'pairasym', *argv, cv, out)
+        check(f'pairasym {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('pairasym', pairasym.run, cv, **kw)
+        if res is None:
+            continue
+        same_as_file(f'pairasym {what}', res, out, rsf, np)
+        rewritten(f'pairasym {what}', res, out, work, store)
+        check(f'pairasym {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'pairasym: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    p = shell(build, 'pairasym', *bargs, 'verbose=y', cv, 'pav.rsf')
+    _, _, heard = hear('pairasym', pairasym.run, cv, **band, level=logging.DEBUG)
+    check('pairasym: run() reports its progress at DEBUG, the lines verbose=y prints',
+          len(heard) >= 3 and heard[0].startswith('0 of 4 masters')
+          and untimed([f'pairasym: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+          f'{heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('pairasym', pairasym.run, held_copy(cv, rsf, store, np),
+                        **dict(band, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('pairasym from stores held in memory', res, 'pa0.rsf', rsf, np)
+        check('pairasym: the result says where it came from',
+              len(res.history) == 1 and res.history[0].startswith('# pairasym ')
+              and 'recs:(memory) flo:1 fhi:4 vlo:500 vhi:5000' in res.history[0]
+              and res.history[0].endswith('< (memory)'), str(res.history))
+    for what, kw, argv in [
+            ('a band upside down', dict(band, flo=4, fhi=1), bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:]),
+            ('a complex volume', dict(band), None)]:
+        args = [cv] if argv else ['g.rsf']
+        got  = refused(pairasym.run, *args, **kw)
+        p    = shell(build, 'pairasym', *(argv or bargs), *args, 'pabad.rsf')
+        check(f'pairasym refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'pairasym' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'pairasym: {got[1]}\n' and not Path('pabad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- srclocate: a table in, a cost map, a velocity map and a node out
+    scan  = dict(recs=recs, dx=500, margin=1000, vmin=500, vmax=1500, nv=11)
+    sargs = [f'recs={recs}', 'dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    calls = [
+        ('by the page\'s defaults', scan, sargs),
+        ('both signs, a reference and a draw of the pairs', dict(scan, dy=400, sign='both', refx=3000,
+                                                                 refy=2500, amin=0.3, smin=2, nsub=6,
+                                                                 seed=3),
+         sargs + ['dy=400', 'sign=both', 'refx=3000', 'refy=2500', 'amin=0.3', 'smin=2', 'nsub=6',
+                  'seed=3']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'sl{i}.rsf', f'sl{i}_v.rsf', f'sl{i}_b.rsf']
+        p    = shell(build, 'srclocate', *argv, f'vout={outs[1]}', f'bestout={outs[2]}', 'pa0.rsf', outs[0])
+        check(f'srclocate {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('srclocate', srclocate.run, 'pa0.rsf', **kw)
+        if res is None:
+            continue
+        held_out(f'srclocate {what}', res, ('out', 'vout', 'bestout'), outs, work, rsf, store, np)
+        check(f'srclocate {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'srclocate: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('srclocate', srclocate.run, held_copy('pa0.rsf', rsf, store, np),
+                        **dict(scan, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('srclocate from stores held in memory', res['out'], 'sl0.rsf', rsf, np)
+        check('srclocate: each output says where it came from',
+              all(len(r.history) == 1 and r.history[0].startswith('# srclocate ')
+                  and 'recs:(memory) dx:500' in r.history[0] and r.history[0].endswith('< (memory)')
+                  for r in res.values()), str(res['out'].history))
+    for what, kw, argv in [
+            ('a grid step of zero', dict(scan, dx=0), sargs[:1] + ['dx=0'] + sargs[2:]),
+            ('a margin that is not a number', dict(scan, margin=float('nan')),
+             sargs[:2] + ['margin=nan'] + sargs[3:])]:
+        got = refused(srclocate.run, 'pa0.rsf', **kw)
+        p   = shell(build, 'srclocate', *argv, 'pa0.rsf', 'slbad.rsf')
+        check(f'srclocate refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'srclocate' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'srclocate: {got[1]}\n' and not Path('slbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- backproject: a volume in, maps and their peaks out ------------
+    stack = dict(recs=recs, flo=1, fhi=4, vlo=300, vels=[800, 1000, 1200], dx=500, margin=500)
+    bpar  = [f'recs={recs}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=500', 'margin=500']
+    calls = [
+        ('by the page\'s defaults', stack, bpar),
+        ('both signs and a draw of the pairs', dict(stack, dy=400, sign='both', smin=2, nsub=6, seed=4,
+                                                    taper=0.2, dmax=4500, guard=1, nnoise=5, block=0),
+         bpar + ['dy=400', 'sign=both', 'smin=2', 'nsub=6', 'seed=4', 'taper=0.2', 'dmax=4500', 'guard=1',
+                 'nnoise=5', 'block=0']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'bp{i}.rsf', f'bp{i}_p.rsf']
+        p    = shell(build, 'backproject', *argv, f'peakout={outs[1]}', cv, outs[0])
+        check(f'backproject {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('backproject', backproject.run, cv, **kw)
+        if res is None:
+            continue
+        held_out(f'backproject {what}', res, ('out', 'peakout'), outs, work, rsf, store, np)
+        check(f'backproject {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'backproject: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('backproject', backproject.run, held_copy(cv, rsf, store, np),
+                        **dict(stack, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('backproject from stores held in memory', res['out'], 'bp0.rsf', rsf, np)
+        check('backproject: the maps carry their velocities and say where they came from',
+              res['out'].header == {'backproject_vels': '800,1000,1200'}
+              and res['out'].history[0].startswith('# backproject ')
+              and 'vels:800,1000,1200' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('a velocity below zero', dict(stack, vels=[1000, -5]), bpar[:4] + ['vels=1000,-5'] + bpar[5:]),
+            ('a velocity that is not finite', dict(stack, vels=[1000, float('inf')]),
+             bpar[:4] + ['vels=1000,inf'] + bpar[5:]),
+            ('a list of no velocities', dict(stack, vels=[]), bpar[:4] + ['vels='] + bpar[5:])]:
+        got = refused(backproject.run, cv, **kw)
+        p   = shell(build, 'backproject', *argv, cv, 'bpbad.rsf')
+        check(f'backproject refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'backproject' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'backproject: {got[1]}\n' and not Path('bpbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- stdin a terminal: the parameters are checked before the input -
+    nolo = {k: v for k, v in band.items() if k != 'flo'}
+    parameters_first(build, 'pairasym', pairasym.run, cv, nolo, [a for a in bargs if a != 'flo=1'], bargs)
+    parameters_first(build, 'pairasym', pairasym.run, cv, dict(band, flo=4, fhi=1),
+                     bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:], bargs)
+    nolo = {k: v for k, v in stack.items() if k != 'flo'}
+    parameters_first(build, 'backproject', backproject.run, cv, nolo, [a for a in bpar if a != 'flo=1'], bpar)
+    parameters_first(build, 'backproject', backproject.run, cv, dict(stack, margin=-1),
+                     bpar[:-1] + ['margin=-1'], bpar)
+
+
+def refraction(build, work, rsf, store, np):
+    '''refrhead (docs/specs/joint-vs-v1.md sect. 5): a head wave at 4430 m/s
+    on an in-line gather.'''
+    from gabbro.passive import refrhead
+    off = 50.0 * np.arange(121)
+    lag = -5.0 + 0.02 * np.arange(501)
+    t   = lag[None, :] - off[:, None] / 4430.0 - 1.0
+    gth = np.exp(-(t * 1.86) ** 2) * np.cos(2 * np.pi * 1.55 * t)
+    with rsf.create('rh.rsf', [rsf.Axis(501, 0.02, -5.0, 'lag', 's'), rsf.Axis(121, 50.0, 0.0, 'offset', 'm')],
+                    dtype='float32', pack=True) as w:
+        w.array[:] = gth.astype('=f4')
+    with rsf.create('rh_col.rsf', [rsf.Axis(2), rsf.Axis(2)], dtype='float32', pack=True) as w:
+        w.array[:] = np.array([[300.0, 2000.0], [9000.0, 3000.0]], dtype='=f4')
+    fit   = dict(vwin=(3000, 8000), band=(1.2, 1.9), roff=(3000, 6000), tmin=1, nboot=20, nbootc=5, nc=301)
+    fargs = ['vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,6000', 'tmin=1', 'nboot=20', 'nbootc=5', 'nc=301']
+    calls = [
+        ('a head wave', fit, fargs),
+        ('under a column, its own window edges and seed', dict(fit, column='rh_col.rsf', vfac=1.1, seed=4,
+                                                               fktaper=0.2, shift=0.15, tallow=1.2),
+         fargs + ['column=rh_col.rsf', 'vfac=1.1', 'seed=4', 'fktaper=0.2', 'shift=0.15', 'tallow=1.2']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'rh{i}.rsf', f'rh{i}_s.rsf', f'rh{i}_b.rsf']
+        p    = shell(build, 'refrhead', *argv, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh.rsf', outs[0])
+        check(f'refrhead {what}: the command line runs, beamout= included', p.returncode == 0, p.stderr[-400:])
+        res, printed, heard = by_tool('refrhead', refrhead.run, 'rh.rsf', **kw)
+        if res is None:
+            continue
+        held_out(f'refrhead {what}', res, ('out', 'stackout', 'beamout'), outs, work, rsf, store, np)
+        check(f'refrhead {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'refrhead: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    b = rsf.open('rh0_b.rsf') if Path('rh0_b.rsf').exists() else None
+    check('refrhead: beamout= is the slant stack with phase velocity on axis 1 and frequency on axis 2, '
+          'as the page says',
+          b is not None and b.axes[0].n == 301 and b.axes[0].label == 'phase velocity'
+          and b.axes[1].label == 'Frequency', str(b and b.axes))
+    res, _, _ = by_tool('refrhead', refrhead.run, held_copy('rh.rsf', rsf, store, np), **fit)
+    if res is not None:
+        same_as_file('refrhead from a store held in memory', res['out'], 'rh0.rsf', rsf, np)
+        check('refrhead: the result carries its field names and says where it came from',
+              res['out'].header == {'refrhead_fields': ','.join(refrhead.FIELDS)}
+              and res['out'].history[0].startswith('# refrhead ')
+              and 'vwin:3000,8000 band:1.2,1.9' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), str(res['out'].history))
+    for what, kw, argv in [
+            ('a band upside down', dict(fit, band=(1.9, 1.2)), fargs[:1] + ['band=1.9,1.2'] + fargs[2:]),
+            ('a single bootstrap draw', dict(fit, nboot=1), fargs[:4] + ['nboot=1'] + fargs[5:])]:
+        got = refused(refrhead.run, 'rh.rsf', **kw)
+        p   = shell(build, 'refrhead', *argv, 'rh.rsf', 'rhbad.rsf')
+        check(f'refrhead refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'refrhead' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'refrhead: {got[1]}\n' and not Path('rhbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'refrhead', refrhead.run, 'rh.rsf', dict(fit, nboot=1),
+                     fargs[:4] + ['nboot=1'] + fargs[5:], fargs)
 
 
 if __name__ == '__main__':

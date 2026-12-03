@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 04:27 MST
+Updated 2026-12-03 04:53 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -9,7 +9,7 @@ files needs only NumPy; the plotting functions need matplotlib.
 
 ::: gabbro.io.rsf
     options:
-      members: [open, create, RsfFile, RsfWriter, Axis, RsfError]
+      members: [open, create, RsfFile, RsfWriter, Axis, RsfError, stdin_folder, spool_stdin]
 
 ## SEG-Y and SU files
 
@@ -40,7 +40,7 @@ A python-backed tool is a function first (ADR 0046, the amendment of
 its page's parameters as typed keyword arguments, returns the result
 as a `MemoryStore` (a tool with side outputs, a mapping of output
 name to store, `out` first), and refuses with `gabbro.ToolError`.
-Nine are converted so far; the others follow. `datavec` returns its
+Thirteen are converted so far; the others follow. `datavec` returns its
 `textout` as a string, not a store, a departure from ADR 0046 that
 waits on the maintainer's ruling.
 
@@ -81,6 +81,22 @@ waits on the maintainer's ruling.
       members: [run]
 
 ::: gabbro.passive.datavec
+    options:
+      members: [run]
+
+::: gabbro.passive.pairasym
+    options:
+      members: [run]
+
+::: gabbro.passive.srclocate
+    options:
+      members: [run]
+
+::: gabbro.passive.backproject
+    options:
+      members: [run]
+
+::: gabbro.passive.refrhead
     options:
       members: [run]
 

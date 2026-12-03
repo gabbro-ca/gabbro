@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-03 04:28 MST
+Updated 2026-12-03 04:53 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -160,3 +160,5 @@ modules are left to convert.
 **Ruled 2026-12-02 16:05 MST by the maintainer:** a result over half the memory budget (`gabbro.io.store.mem_budget`, the C tools' budget without `mem=`) is held in a temporary file, not in memory (`gabbro.io.store.result_array`), so the command line's memory use is what it was; `membrane` and `noisecorr` allocate their results through it.
 
 **Converted 2026-12-03 03:57 MST (issue #197, the location stream):** `hypoloc`, `ddreloc` and `datavec`. `hypoloc` and `datavec` have side outputs (`residout`; `cellsout`, `agreeout`, `textout`), named in their `OUTPUTS` and returned under those names after `out`. `datavec` returns `textout` as a string, not a store, because the source label of each row of the text is not in the table. This departs from rule 1 and waits on the maintainer's ruling; we haven't clarified yet whether a text output may stay a string. The arithmetic `hypoloc` and `ddreloc` share, `hypocore`, opens its inputs by path, so each `run()` hands it the path of an input given as a path or an opened rsf file and writes any other store to a temporary folder of the call's own first.
+
+**Converted 2026-12-03 04:00 MST:** `pairasym`, `srclocate`, `backproject` and `refrhead`, with `corrpairs`, the helper the first three share. A tool with side outputs (`srclocate`, `backproject`, `refrhead`) returns them by name with `out` first and lists them in `OUTPUTS`; what its command line printed after writing its result, its function reports as a closing note, which the command line still prints once the result is written.

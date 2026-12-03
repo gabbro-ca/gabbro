@@ -103,11 +103,19 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0119bc0d` (2026-12-03) pairasym, srclocate, backproject, refrhead: module docstrings in even lines, refrhead's opening block aligned
+- `a0ccd0cb` (2026-12-03) corrpairs: pairasym, backproject and refrhead check their parameters before a piped input is read
+- `83474eab` (2026-12-03) backproject: run() refuses a list of no velocities as ToolError, in the command line's words
 - `aed3b4e7` (2026-12-03) datavec: its module constants are column-aligned at the equals sign, OUTPUTS among them
 - `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
 - `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
 - `1759fe4f` (2026-12-03) adr 0046: datavec's textout as a string is a departure from rule 1 that waits on the maintainer's ruling
+- `a0fb7fe6` (2026-12-03) python API: rsf.stdin_folder and rsf.spool_stdin are listed, their docstrings in the form the site renders
+- `8db83ea4` (2026-12-03) refrhead: run() is the tool as a function; main parses, runs and writes
+- `eb1d9c69` (2026-12-03) backproject: run() is the tool as a function; main parses, runs and writes
 - `581d8f79` (2026-12-03) check_seam: STARTED_WITH names datavec and ddreloc again; only NOT_YET loses them
+- `039ecfa0` (2026-12-03) srclocate: run() is the tool as a function; main parses, runs and writes
+- `60791be4` (2026-12-03) pairasym: run() is the tool as a function; main parses, runs and writes
 - `7eabc43e` (2026-12-03) datavec: run() is the tool as a function, the cells, the agreement and the text side outputs by name; main parses, runs and writes
 - `fd5f152d` (2026-12-03) ddreloc: run() is the tool as a function; main parses, runs and writes
 - `217dead4` (2026-12-03) hypoloc: run() is the tool as a function, the residuals a side output by name; main parses, runs and writes
