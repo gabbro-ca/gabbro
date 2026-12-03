@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-02 14:43 MST
+Updated 2026-12-03 14:26 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -83,7 +83,7 @@ up to a power of two, `t0mute=2`, `mutev=0` (the fixed mute),
 `dmax=` no limit; and `noise=both` (sect. 9 D6). Sect. 9 D8 maps
 them to the program's names.
 
-**Outputs**: float, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
+**Outputs**: the volume's type, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
 `fmin`, $d_1 = (f_{max} - f_{min})/(n_f - 1)$, `Frequency`, `Hz`),
 one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 `pickdisp` writes them: the group velocity (the primary output),
@@ -91,6 +91,14 @@ one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 measurement was made, and `asymout=`, `energyout=`, written for
 every pair and band. `pairout=`: $n_1 = 6$ (master, receiver,
 master $x$, $y$, receiver $x$, $y$), `raytomo`'s `pairs=`.
+`ftan` reads the volume, `recs=` and `ref=` as float or double
+(`native_double`) and computes in double either way: a float volume
+gives float outputs, the same bytes as before, and a double one
+gives the group velocity, `phaseout=`, `snrout=`, `asymout=`,
+`energyout=` and `margout=` as double, the first gather's ratio
+held whole (sect. 4 item 5); `nstkout=`, a count, and `pairout=`,
+the pairs, are float whatever the volume is (added 2026-12-03 14:26 MST,
+issue #195, where `ftan` took float only).
 
 ## 3. The measurement of one trace, pinned
 
@@ -201,7 +209,8 @@ This section pins what `ftan` does with sect. 3, after
    on a file and by reads on a pipe. Memory is one master's spectra
    and band signals, about $32\thinspace n_2 (N + n_+)$ bytes, and the
    outputs, held to the end, 28 bytes a pair and band with 16 more
-   for the first gather's times. The receivers run in parallel
+   for the first gather's times (52 and 16 for a double volume,
+   added 2026-12-03 14:26 MST, issue #195). The receivers run in parallel
    (OpenMP): at master $m$ those above it hold their pair's first
    pick and those below it finish theirs, so every output sample is
    written by one thread from one pair's arithmetic, and the bytes

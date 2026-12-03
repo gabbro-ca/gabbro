@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -246,31 +247,39 @@ static inline double ftan_mute_w(int d, int t0mute, double sig)
     return 1.0;
 }
 
-/* the three working traces of a two-sided correlation x of nt samples
- * with zero lag at it0: xp the positive lags, xn the negative lags
- * reversed, xs their average, the even fold, each nt - it0 long */
-static inline void ftan_sides(const float *x, int nt, int it0, int t0mute, double sig,
-                              double *xp, double *xn, double *xs)
+/* sample t of a trace held as float (xf) or as double (xd, xf then
+ * NULL); a float widens exactly, so both take the same arithmetic */
+static inline double ftan_at(const float *xf, const double *xd, int t)
+{
+    return xd ? xd[t] : (double)xf[t];
+}
+
+/* the three working traces of a two-sided correlation (xf or xd, as
+ * ftan_at reads it) of nt samples with zero lag at it0: xp the
+ * positive lags, xn the negative lags reversed, xs their average, the
+ * even fold, each nt - it0 long */
+static inline void ftan_sides(const float *xf, const double *xd, int nt, int it0, int t0mute,
+                              double sig, double *xp, double *xn, double *xs)
 {
     int t, npos = nt - it0;
 
     for (t = 0; t < npos; t++) {
         double w = ftan_mute_w(t, t0mute, sig);
 
-        xp[t] = x[it0 + t] * w;
-        xn[t] = ((it0 - t >= 0) ? x[it0 - t] : 0.0) * w;
+        xp[t] = ftan_at(xf, xd, it0 + t) * w;
+        xn[t] = ((it0 - t >= 0) ? ftan_at(xf, xd, it0 - t) : 0.0) * w;
         xs[t] = 0.5 * (xp[t] + xn[t]);
     }
 }
 
 /* the whole two-sided trace of nt samples, muted about zero lag as
  * ftan_sides mutes each side, for the source-aware modes of eikonal */
-static inline void ftan_full(const float *x, int nt, int it0, int t0mute, double sig,
-                             double *xf)
+static inline void ftan_full(const float *xf, const double *xd, int nt, int it0, int t0mute,
+                             double sig, double *xo)
 {
     int t;
 
-    for (t = 0; t < nt; t++) xf[t] = x[t] * ftan_mute_w(abs(t - it0), t0mute, sig);
+    for (t = 0; t < nt; t++) xo[t] = ftan_at(xf, xd, t) * ftan_mute_w(abs(t - it0), t0mute, sig);
 }
 
 /* the receivers of one virtual source: spectra of both sides, band
@@ -319,15 +328,17 @@ static inline ftan_src *ftan_src_alloc(int nrec, int npos, int nfft)
 }
 
 /* the spectra of both sides of receiver rcv of source m from its trace
- * x of nt samples; xp, xn, xs scratch of npos. A trace of zeros (a dead
- * station, a pair the volume does not hold) or with a sample that is
- * not finite is no trace, as the source itself is: it is not measured
- * and enters no stack. Returns 0, 1 for a trace of zeros, 2 for one
- * that is not finite. In full mode the one spectrum of the muted
- * two-sided trace goes to sp, and xp must hold nt samples. */
-static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, int nt,
-                                    int it0, int t0mute, double sig, int rcv, int m,
-                                    double *xp, double *xn, double *xs)
+ * of nt samples, float xf or double xd (the other NULL); xp, xn, xs
+ * scratch of npos. A trace of zeros (a dead station, a pair the volume
+ * does not hold) or with a sample that is not finite is no trace, as
+ * the source itself is: it is not measured and enters no stack.
+ * Returns 0, 1 for a trace of zeros, 2 for one that is not finite. In
+ * full mode the one spectrum of the muted two-sided trace goes to sp,
+ * and xp must hold nt samples. */
+static inline int ftan_src_spectrum_x(ftan_src *s, ftan_work *w, const float *xf,
+                                      const double *xd, int nt, int it0, int t0mute,
+                                      double sig, int rcv, int m, double *xp, double *xn,
+                                      double *xs)
 {
     size_t off = (size_t)rcv * (size_t)s->nfft;
     int    t, any = 0;
@@ -335,23 +346,41 @@ static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, i
     s->use[rcv] = -1;
     if (rcv == m) return 0;
     for (t = 0; t < nt; t++) {
-        if (!isfinite(x[t])) return 2;
-        if (x[t] != 0.0f) any = 1;
+        double v = ftan_at(xf, xd, t);
+
+        if (!isfinite(v)) return 2;
+        if (v != 0.0) any = 1;
     }
     if (!any) return 1;
     s->use[rcv] = 0;
     if (s->full) {
-        ftan_full(x, nt, it0, t0mute, sig, xp);
+        ftan_full(xf, xd, nt, it0, t0mute, sig, xp);
         ftan_spectrum(w, xp, nt);
         memcpy(s->sp + off, w->spec, (size_t)s->nfft * sizeof *w->spec);
         return 0;
     }
-    ftan_sides(x, nt, it0, t0mute, sig, xp, xn, xs);
+    ftan_sides(xf, xd, nt, it0, t0mute, sig, xp, xn, xs);
     ftan_spectrum(w, xp, s->npos);
     memcpy(s->sp + off, w->spec, (size_t)s->nfft * sizeof *w->spec);
     ftan_spectrum(w, xn, s->npos);
     memcpy(s->sn + off, w->spec, (size_t)s->nfft * sizeof *w->spec);
     return 0;
+}
+
+/* ftan_src_spectrum_x of a float trace x */
+static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, int nt,
+                                    int it0, int t0mute, double sig, int rcv, int m,
+                                    double *xp, double *xn, double *xs)
+{
+    return ftan_src_spectrum_x(s, w, x, NULL, nt, it0, t0mute, sig, rcv, m, xp, xn, xs);
+}
+
+/* ftan_src_spectrum_x of a double trace x */
+static inline int ftan_src_spectrum_d(ftan_src *s, ftan_work *w, const double *x, int nt,
+                                      int it0, int t0mute, double sig, int rcv, int m,
+                                      double *xp, double *xn, double *xs)
+{
+    return ftan_src_spectrum_x(s, w, NULL, x, nt, it0, t0mute, sig, rcv, m, xp, xn, xs);
 }
 
 /* receiver rcv's band signals, window energies, weights and side for one

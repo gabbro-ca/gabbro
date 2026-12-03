@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -45,6 +46,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -92,7 +94,7 @@ static void progress(int mode, int done, int total, double t0)
 
 /* the reference curve, np pairs (f, v), at f: linear between its points
  * and its end values beyond them */
-static double ref_at(const float *crv, int np, double f)
+static double ref_at(const double *crv, int np, double f)
 {
     int k;
 
@@ -106,19 +108,20 @@ static double ref_at(const float *crv, int np, double f)
     return crv[2 * (np - 1) + 1];
 }
 
-/* n floats, a short read refused */
-static int read_all(gb_file *f, float *buf, size_t n, gb_error *e)
+/* n samples into a float buffer, or a double one when db is not NULL
+ * (float data widened exactly), a short read refused */
+static int read_all(gb_file *f, float *buf, double *db, size_t n, gb_error *e)
 {
-    ssize_t got = gb_read_floats(f, buf, n, e);
+    ssize_t got = db ? gb_read_reals(f, db, n, e) : gb_read_floats(f, buf, n, e);
 
     if (got < 0) return -1;
     if ((size_t)got < n) return gb_error_set(e, GB_E_IO, "the input ended early");
     return 0;
 }
 
-/* past nslab slabs of n floats: a seek where the input can, reads into
- * buf where it cannot (a pipe) */
-static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
+/* past nslab slabs of n samples: a seek where the input can, reads into
+ * buf or db where it cannot (a pipe) */
+static int skip_slabs(gb_file *f, int nslab, float *buf, double *db, size_t n, gb_error *e)
 {
     gb_error es;
     int      q;
@@ -127,8 +130,21 @@ static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
     gb_error_clear(&es);
     if (gb_seek(f, (int64_t)nslab * (int64_t)n, GB_SEEK_CUR, &es) == 0) return 0;
     for (q = 0; q < nslab; q++)
-        if (read_all(f, buf, n, e) != 0) return -1;
+        if (read_all(f, buf, db, n, e) != 0) return -1;
     return 0;
+}
+
+/* sample o of a grid held as float (f) or as double (d, f then NULL) */
+static double grid_at(const float *f, const double *d, size_t o)
+{
+    return d ? d[o] : (double)f[o];
+}
+
+/* v into sample o of a grid: as it is when double, narrowed when float */
+static void grid_put(float *f, double *d, size_t o, double v)
+{
+    if (d) d[o] = v;
+    else   f[o] = (float)v;
 }
 
 /* the block named or numbered by blk among nblk, pickdisp's rule: a name
@@ -176,15 +192,16 @@ static int block_index(const char *names, const char *blk, int nblk)
     return ib;
 }
 
-/* an output on two axes, opened and described; path null is the
- * primary output */
+/* an output on two axes, opened and described, native_double when dbl;
+ * path null is the primary output */
 static gb_file *open_out(const gb_args *a, const char *path, gb_axis a1, gb_axis a2,
-                         gb_error *e)
+                         int dbl, gb_error *e)
 {
     gb_file *f = (path == NULL) ? gbcli_open_output(a, 1, e) : gb_open_write(path, e);
 
     if (f == NULL) return NULL;
     if (gbcli_stamp(f, gb_tool_find(PROG), a, 1, e) != 0 ||
+        (dbl && gb_format_set(f, GB_NATIVE_DOUBLE, e) != 0) ||
         gb_axis_set(f, 1, a1, e) != 0 || gb_axis_set(f, 2, a2, e) != 0) {
         gb_discard(f);
         gb_close(f, NULL);
@@ -206,7 +223,9 @@ int gb_tool_ftan(int argc, char **argv)
     gb_error     e;
     gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *sides, *noises, *opath[NSIDE];
-    float       *xy = NULL, *crv = NULL, *slab = NULL, *grp = NULL, *res[NGRID], *tab = NULL;
+    float       *slab = NULL, *grp = NULL, *res[NGRID], *tab = NULL;
+    double      *dslab = NULL, *dgrp = NULL, *dres[NGRID];   /* a double input's */
+    double      *xy = NULL, *crv = NULL;
     double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL;
     double      *t1g = NULL, *t1p = NULL;
     int         *pidx = NULL, *pm = NULL, *pr = NULL, *nnb = NULL, **nb = NULL;
@@ -219,13 +238,13 @@ int gb_tool_ftan(int argc, char **argv)
     double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, dmin, dmax;
     double       mutev, muter0, mutesmax, stackr, stackwl, t0;
     int          nf, side, after, t0mute, pad, nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nfft;
-    int          npair = 0, nrp = 0, m, q, nthr = 1, mode;
+    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl;
     size_t       ng, slabn, i;
     long long    nmeas = 0, nboth = 0, nfar = 0, nstk = 0, nbad = 0;
     int          rc = 0;
 
     for (q = 0; q < NSIDE; q++) { opath[q] = NULL; side_f[q] = NULL; }
-    for (q = 0; q < NGRID; q++) res[q] = NULL;
+    for (q = 0; q < NGRID; q++) { res[q] = NULL; dres[q] = NULL; }
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
         gbcli_free(&a);
@@ -333,11 +352,8 @@ int gb_tool_ftan(int argc, char **argv)
     /* ---- the volume: lag, receiver, master, blocks ---- */
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
-        goto done;
-    }
+    if (gb_real_kind(in) == GB_REAL_NONE) { rc = fail_msg(GB_REAL_REFUSE); goto done; }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 3) { rc = fail_msg("the volume needs lag, receiver, and master axes"); goto done; }
     ax1  = gb_axis_get(in, 1);
@@ -381,7 +397,7 @@ int gb_tool_ftan(int argc, char **argv)
     sx = malloc((size_t)nrec * sizeof *sx);
     sy = malloc((size_t)nrec * sizeof *sy);
     if (xy == NULL || sx == NULL || sy == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(rf, xy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (read_all(rf, NULL, xy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     for (m = 0; m < nrec; m++) {
         sx[m] = xy[2 * m];
         sy[m] = xy[2 * m + 1];
@@ -401,9 +417,9 @@ int gb_tool_ftan(int argc, char **argv)
     }
     crv = malloc(2 * (size_t)nrp * sizeof *crv);
     if (crv == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(cf, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (read_all(cf, NULL, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     for (q = 0; q < nrp; q++) {
-        if (!(crv[2 * q + 1] > 0.0f) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
+        if (!(crv[2 * q + 1] > 0.0) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
             (q > 0 && !(crv[2 * q] > crv[2 * q - 2]))) {
             rc = fail_msg("ref= needs increasing frequencies and positive velocities");
             goto done;
@@ -455,10 +471,14 @@ int gb_tool_ftan(int argc, char **argv)
     }
     df    = nf > 1 ? (f_hi - f_lo) / (nf - 1) : 0.0;
     ng    = (size_t)nf * (size_t)npair;
-    grp   = calloc(ng, sizeof *grp);
+    /* the velocities and measurements in the input's type; the stack
+     * counts float either way */
+    if (dbl) dgrp = calloc(ng, sizeof *dgrp);
+    else     grp  = calloc(ng, sizeof *grp);
     for (q = 0; q < NGRID; q++) {
-        res[q] = calloc(ng, sizeof *res[q]);
-        if (res[q] == NULL) { rc = fail_msg("out of memory"); goto done; }
+        if (dbl && q != O_NSTK) dres[q] = calloc(ng, sizeof *dres[q]);
+        else                    res[q]  = calloc(ng, sizeof *res[q]);
+        if (res[q] == NULL && dres[q] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
     /* the first gather's group and phase times, held until the second */
     t1g = malloc(ng * sizeof *t1g);
@@ -466,12 +486,14 @@ int gb_tool_ftan(int argc, char **argv)
     if (t1g == NULL || t1p == NULL) { rc = fail_msg("out of memory"); goto done; }
     for (i = 0; i < ng; i++) t1g[i] = t1p[i] = -1.0;
     slabn = (size_t)nrec * (size_t)nt;
-    slab  = malloc(slabn * sizeof *slab);
+    if (dbl) dslab = malloc(slabn * sizeof *dslab);
+    else     slab  = malloc(slabn * sizeof *slab);
     rr    = malloc((size_t)nrec * sizeof *rr);
     msig  = malloc((size_t)nrec * sizeof *msig);
     tm    = malloc((size_t)nrec * sizeof *tm);
     src   = ftan_src_alloc(nrec, npos, nfft);
-    if (grp == NULL || slab == NULL || rr == NULL || msig == NULL || tm == NULL || src == NULL) {
+    if ((grp == NULL && dgrp == NULL) || (slab == NULL && dslab == NULL) || rr == NULL ||
+        msig == NULL || tm == NULL || src == NULL) {
         rc = fail_msg("out of memory: one master's spectra do not fit");
         goto done;
     }
@@ -499,7 +521,7 @@ int gb_tool_ftan(int argc, char **argv)
     /* ---- the outputs open before the work, so a bad name costs nothing ---- */
     af.n = nf;    af.o = f_lo; af.d = nf > 1 ? df : 1.0; af.label = "Frequency"; af.unit = "Hz";
     ap.n = npair; ap.o = 0.0;  ap.d = 1.0;               ap.label = "Pair";      ap.unit = NULL;
-    out = open_out(&a, NULL, af, ap, &e);
+    out = open_out(&a, NULL, af, ap, dbl, &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     for (q = 0; q < NSIDE; q++) {
         gb_axis a1 = af;
@@ -508,7 +530,7 @@ int gb_tool_ftan(int argc, char **argv)
         if (q == O_PAIR) {
             a1.n = 6; a1.o = 0.0; a1.d = 1.0; a1.label = NULL; a1.unit = NULL;
         }
-        side_f[q] = open_out(&a, opath[q], a1, ap, &e);
+        side_f[q] = open_out(&a, opath[q], a1, ap, dbl && q != O_NSTK && q != O_PAIR, &e);
         if (side_f[q] == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     }
     if (a.verbose)
@@ -517,14 +539,17 @@ int gb_tool_ftan(int argc, char **argv)
                 noises, nthr);
 
     /* ---- the masters, one slab at a time ---- */
-    if (skip_slabs(in, ib * nrec, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (skip_slabs(in, ib * nrec, slab, dslab, slabn, &e) != 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
     mode = a.verbose ? 1 : (isatty(2) ? 2 : 0);
     t0   = now_s();
     progress(mode, 0, nrec, t0);
     for (m = 0; m < nrec; m++) {
         int r, k;
 
-        if (read_all(in, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+        if (read_all(in, slab, dslab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
         if (!inpair[m]) { progress(mode, m + 1, nrec, t0); continue; }
         for (r = 0; r < nrec; r++) {
             double sg;
@@ -545,8 +570,9 @@ int gb_tool_ftan(int argc, char **argv)
             th = omp_get_thread_num();
 #endif
             s = sc[th];
-            if (ftan_src_spectrum(src, wk[th], slab + (size_t)r * (size_t)nt, nt, it0, t0mute,
-                                  msig[r], r, m, s, s + npos, s + 2 * npos) == 2)
+            if (ftan_src_spectrum_x(src, wk[th], dbl ? NULL : slab + (size_t)r * (size_t)nt,
+                                    dbl ? dslab + (size_t)r * (size_t)nt : NULL, nt, it0,
+                                    t0mute, msig[r], r, m, s, s + npos, s + 2 * npos) == 2)
                 nbad++;
         }
         for (k = 0; k < nf; k++) {
@@ -589,9 +615,9 @@ int gb_tool_ftan(int argc, char **argv)
 #endif
                 o = (size_t)p * (size_t)nf + (size_t)k;
                 if (first) {
-                    res[O_ASYM][o]   = (float)((src->ep[r] - src->en[r]) /
-                                               (src->ep[r] + src->en[r] + 1e-300));
-                    res[O_ENERGY][o] = (float)(src->ep[r] + src->en[r]);
+                    grid_put(res[O_ASYM], dres[O_ASYM], o,
+                             (src->ep[r] - src->en[r]) / (src->ep[r] + src->en[r] + 1e-300));
+                    grid_put(res[O_ENERGY], dres[O_ENERGY], o, src->ep[r] + src->en[r]);
                 }
                 if (rr[r] * fk / cr < nwl) continue;
                 if (rad > 0.0)
@@ -608,8 +634,8 @@ int gb_tool_ftan(int argc, char **argv)
                     if (h2) {
                         t1g[o]          = mm.tg;
                         t1p[o]          = mm.tp;
-                        res[O_SNR][o]   = (float)mm.snr;
                         res[O_NSTK][o]  = (float)cnt;
+                        grid_put(res[O_SNR], dres[O_SNR], o, mm.snr);
                     }
                     continue;
                 }
@@ -624,10 +650,13 @@ int gb_tool_ftan(int argc, char **argv)
                     tg  = 0.5 * (t1g[o] + mm.tg);
                     tp  = t1p[o] + 0.5 * d;
                     tp += floor((tref - tp) * fk + 0.5) / fk;
-                    snr = 0.5 * ((double)res[O_SNR][o] + mm.snr);
+                    /* a float input's first ratio is the one its
+                     * snrout= grid held, narrowed; a double's is whole */
+                    snr = 0.5 * (grid_at(res[O_SNR], dres[O_SNR], o) + mm.snr);
                     n   = (double)res[O_NSTK][o] + cnt;
                     if (tp <= 0.0) {
-                        res[O_SNR][o] = res[O_NSTK][o] = 0.0f;
+                        res[O_NSTK][o] = 0.0f;
+                        grid_put(res[O_SNR], dres[O_SNR], o, 0.0);
                         continue;
                     }
                     lb++;
@@ -635,7 +664,7 @@ int gb_tool_ftan(int argc, char **argv)
                 } else if (h1) {
                     tg  = t1g[o];
                     tp  = t1p[o];
-                    snr = res[O_SNR][o];
+                    snr = grid_at(res[O_SNR], dres[O_SNR], o);
                     n   = res[O_NSTK][o];
                 } else if (h2) {
                     tg  = mm.tg;
@@ -645,10 +674,10 @@ int gb_tool_ftan(int argc, char **argv)
                 } else {
                     continue;
                 }
-                grp[o]          = (float)(rr[r] / tg);
-                res[O_PHASE][o] = (float)(rr[r] / tp);
-                res[O_SNR][o]   = (float)snr;
-                res[O_MARG][o]  = (float)fabs((tp - tref) * fk);
+                grid_put(grp, dgrp, o, rr[r] / tg);
+                grid_put(res[O_PHASE], dres[O_PHASE], o, rr[r] / tp);
+                grid_put(res[O_SNR], dres[O_SNR], o, snr);
+                grid_put(res[O_MARG], dres[O_MARG], o, fabs((tp - tref) * fk));
                 res[O_NSTK][o]  = (float)n;
                 lm++;
                 ls += (long long)n;
@@ -662,10 +691,17 @@ int gb_tool_ftan(int argc, char **argv)
     }
 
     /* ---- the writes ---- */
-    if (gb_write_floats(out, grp, ng, &e) < 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if ((dbl ? gb_write_reals(out, dgrp, ng, &e) : gb_write_floats(out, grp, ng, &e)) < 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
     for (q = 0; q < NGRID; q++) {
         if (side_f[q] == NULL) continue;
-        if (gb_write_floats(side_f[q], res[q], ng, &e) < 0) { rc = gbcli_fail(PROG, &e); goto done; }
+        if ((dres[q] ? gb_write_reals(side_f[q], dres[q], ng, &e)
+                     : gb_write_floats(side_f[q], res[q], ng, &e)) < 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
     }
     if (side_f[O_PAIR] != NULL) {
         int p;
@@ -718,8 +754,10 @@ done:
     }
     free(nnb);
     ftan_src_free(src);
-    for (q = 0; q < NGRID; q++) free(res[q]);
+    for (q = 0; q < NGRID; q++) { free(res[q]); free(dres[q]); }
     free(grp);
+    free(dgrp);
+    free(dslab);
     free(tab);
     free(xy);
     free(crv);

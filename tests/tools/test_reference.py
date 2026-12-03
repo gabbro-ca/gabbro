@@ -7941,9 +7941,11 @@ def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref, noise='both'):
 
 def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', amin=0.3,
                  smin=3.0, nwl=1.0, phi0=0.125, t0mute=2, stackr=800.0, stackwl=1.0,
-                 noise='both'):
+                 noise='both', f32=True):
     '''every output of sect. 4 for vol [master, receiver, lag]: the pairs, a dict of
-    [pair, band], and the cells measured in both gathers.'''
+    [pair, band], and the cells measured in both gathers. f32 reads the volume as
+    float32 and holds the first gather's ratio as one, as a float input does; a
+    double input (issue #195) keeps both whole.'''
     n, n1 = len(xy), vol.shape[-1]
     it0   = int(round(-o1 / dt))
     npos  = n1 - it0
@@ -7960,7 +7962,7 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', ami
     crs   = [float(np.interp(fk, ref[:, 0], ref[:, 1])) for fk in fks]
     for m in range(n):
         rr  = dist[m]
-        x   = vol[m].astype('=f4').astype('=f8')
+        x   = vol[m].astype('=f4').astype('=f8') if f32 else vol[m].astype('=f8')
         live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
         xp  = x[:, it0:] * w
         xn  = np.zeros_like(xp)
@@ -8035,7 +8037,7 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', ami
                 tp += np.floor((tref - tp) * fk + 0.5) / fk
                 if tp <= 0:
                     continue
-                snr = 0.5 * (float(np.float32(a[2])) + b[2])
+                snr = 0.5 * ((float(np.float32(a[2])) if f32 else a[2]) + b[2])
                 cnt = a[3] + b[3]
                 nboth += 1
             elif a is not None or b is not None:
@@ -8213,6 +8215,73 @@ def test_ftan(build, work):
         outs.append(g6['bytes'] if g6 is not None else None)
     check('ftan F3 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## float64 (issue #195): F3's volume as native_double, with recs= and
+    ## ref= double and with them float. the group velocity and the grids of
+    ## measurements are written as native_double and equal numpy's float64
+    ## evaluation of sect. 4, the first gather's ratio held whole, at the
+    ## double tolerance; nstkout= and pairout=, counts and indices, stay float
+    vp64 = work / 'ft_f6_64.rsf'
+    write_double(vp64, vol6, [rsf.Axis(n1, dt, o1, 'Lag', 's'),
+                              rsf.Axis(6, 1.0, 0.0, 'Receiver', None),
+                              rsf.Axis(6, 1.0, 0.0, 'Master', None)])
+    rp64 = work / 'ft_f6_recs64.rsf'
+    write_double(rp64, xy6, [rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    cv64 = curve.astype('=f8') + np.array([0.0, 1e-9])
+    cp64 = work / 'ft_f6_ref64.rsf'
+    write_double(cp64, cv64, [rsf.Axis(2, 1.0, 0.0, None, None),
+                              rsf.Axis(3, 1.0, 0.0, None, None)])
+    kinds = {k: 'native_double' for k in FT_KEYS}
+    kinds['nstk'] = 'native_float'
+    for tag, rpx, cpx, xyx, cvx, args, kw in (
+            ('double recs= and ref=, the stack', rp64, cp64, xy6, cv64,
+             ['stackr=1500', 'nwl=0.5'], dict(stackr=1500.0, nwl=0.5)),
+            ('double recs= and ref=, no stack', rp64, cp64, xy6, cv64,
+             ['stackr=0', 'nwl=0.5'], dict(stackr=0.0, nwl=0.5)),
+            ('float recs= and ref=, the stack', rp6, cp6,
+             xy6.astype('=f4').astype('=f8'), curve, ['stackr=1500', 'nwl=0.5'],
+             dict(stackr=1500.0, nwl=0.5))):
+        p6, g6 = ft_run(build, work, 'f6d', vp64, rpx, *band, f'ref={cpx}', *args)
+        check(f'ftan F3 on double, {tag}, runs', p6.returncode == 0, p6.stderr)
+        if p6.returncode != 0:
+            continue
+        fmts = {k: out_format(work / f'ft_f6d_{k}.rsf') for k in FT_KEYS + ('pairs',)}
+        check(f'ftan F3 on double, {tag}: the velocities and measurements are '
+              'native_double, nstkout= and pairout= native_float',
+              all(fmts[k] == kinds[k] for k in FT_KEYS) and fmts['pairs'] == 'native_float',
+              f'{fmts}')
+        _, ref, nboth = ft_reference(vol6, xyx, o1, dt, fks, 300.0, 3000.0, cvx, f32=False,
+                                     **kw)
+        meas = ref['nstk'] > 0
+        check(f'ftan F3 on double, {tag}: the pairs and bands measured are numpy\'s',
+              np.array_equal(g6['nstk'] > 0, meas) and meas.sum() >= 30
+              and f' {nboth} in both gathers' in p6.stderr,
+              f'{(g6["nstk"] > 0).sum()} against {meas.sum()}')
+        ## the ratio divides by an rms of some hundred samples, summed in
+        ## numpy's pairwise order and the tool's running one: 1e-12
+        for k in FT_KEYS:
+            tol = 1e-12 if k == 'snr' else DTOL
+            check(f'ftan F3 on double, {tag}: {k} equals numpy\'s float64 evaluation to '
+                  f'{tol:g}',
+                  g6[k].shape == ref[k].shape and np.allclose(g6[k], ref[k], rtol=tol,
+                                                              atol=DTOL),
+                  f'{np.abs(g6[k] - ref[k]).max() if g6[k].shape == ref[k].shape else g6[k].shape}')
+    ## recs= and ref= read either type: double, holding float32's values,
+    ## they give a float volume the bytes they give it as float
+    rq = work / 'ft_f6_recs64q.rsf'
+    cq = work / 'ft_f6_ref64q.rsf'
+    write_double(rq, xy6.astype('=f4'), [rsf.Axis(2, 1.0, 0.0, None, None),
+                                         rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    write_double(cq, curve, [rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(3, 1.0, 0.0, None, None)])
+    pq, gq = ft_run(build, work, 'f6q', vp6, rq, *band, f'ref={cq}', 'stackr=1500')
+    pr, gr = ft_run(build, work, 'f6r', vp6, rp6, *band, f'ref={cp6}', 'stackr=1500')
+    check('ftan recs= and ref= as double give a float volume the float bytes they give as '
+          'float', gq is not None and gr is not None and gq['bytes'] == gr['bytes']
+          and np.array_equal(gq['pairs'], gr['pairs'])
+          and out_format(work / 'ft_f6q_group.rsf') == 'native_float',
+          f'{pq.stderr} {pr.stderr}')
 
     ## F4, METHODS item 6: c = 1000 m/s, U = 700 m/s, 273 receivers on a
     ## 100 m grid 1 to 3 km from the source (21 by 13 here; the methods do
