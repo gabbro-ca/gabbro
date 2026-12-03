@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-03 04:42 MST
+Updated 2026-12-03 04:43 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -57,13 +57,15 @@ and the recorded reasoning is thin.
 
 The consequence above said float64 is something "RSF cannot" hold.
 The format can: `native_double` is in `docs/specs/rsf-v1.md`, and
-`dd` converts to and from it. What could not was the tools: 44 tool
-pages and `math` refused double ("float data only; run dd first"),
-so float64 work was narrowed to float32 at the first tool of a chain
-(issue #195, raised in the outside review of 2026-12-01 as part of
-#187). The maintainer ruled on 2026-12-01 12:30 MST that this goes
-ahead now; the in-memory hypercube type of #187 waits for the trial
-of #188 and is not part of it.
+`dd` converts to and from it. What could not was the tools: 41 of the
+44 tool pages the issue lists, and `math`, refused double ("float
+data only; run dd first"); the other three, `backproject`, `pairasym`
+and `srclocate`, already read it (their pages say so since issue
+#130) and write float32. So float64 work was narrowed to float32 at
+the first tool of a chain (issue #195, raised in the outside review
+of 2026-12-01 as part of #187). The maintainer ruled on 2026-12-01
+12:30 MST that this goes ahead now; the in-memory hypercube type of
+#187 waits for the trial of #188 and is not part of it.
 
 The order is recorded here, beside the line it corrects, rather than
 in an ADR of its own: it is the same fact (what RSF holds) seen from
@@ -127,4 +129,6 @@ request.
 Corrected 2026-12-03 04:42 MST, on review of the first pull
 request: `slant`, `beamsteer` and `dispersion` move from tranche 2 to
 tranche 3, since they narrow inside their arithmetic and not only at
-the read and the write.
+the read and the write. Corrected 2026-12-03 04:43 MST: 41 of the
+issue's 44 pages refused double, not 44; three read it already
+(issue #130).
