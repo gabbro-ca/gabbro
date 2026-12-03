@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated October 2026.
+## Updated December 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -22,7 +22,7 @@ foreach(t IN LISTS GB_TOOL_NAMES)
     list(APPEND GB_TOOL_SRC ${CMAKE_SOURCE_DIR}/tools/${t}/main.c)
 endforeach()
 
-add_library(gb_cli STATIC gbcli.c gbexpr.c gbutil.c tools.c ${GB_TOOL_SRC})
+add_library(gb_cli STATIC gbcli.c gbexpr.c gbreal.c gbutil.c tools.c ${GB_TOOL_SRC})
 
 ## the cli reaches libgb's private headers for the parameter store and
 ## the number formatter, which are shared with the library rather than
