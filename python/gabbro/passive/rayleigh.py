@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,7 +18,6 @@ frequency of its largest magnitude (the H/V peak). numpy only.
 '''
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
@@ -65,9 +65,7 @@ def open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name a model file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 def read_model(m, garda, gardb):
