@@ -87,9 +87,11 @@ converted tool gets a double case in `tests/tools/test_reference.py`
 against numpy in float64 at a double tolerance, and a check that its
 output is `native_double`.
 
-**Tranche 1: streaming tools that only move, scale or filter
-samples.** First, because their arithmetic is a sample or a trace at
-a time and their float output can be proved unchanged byte for byte.
+**Tranche 1: tools that only move, scale or filter samples.** First,
+because their float output can be proved unchanged byte for byte.
+Most stream a sample or a trace at a time; `sort`, `threshold`,
+`mutter`, `envelope`, `filter`, `resamp` and `stretch` hold the whole
+input in memory, as they did before.
 `math`, `clip`, `gain`, `mask`, `threshold`, `cut`, `mutter`,
 `noise`, `sort`, `agc`, `envelope`, `bandpass`, `filter`, `detrend`,
 `resamp`, `stretch`.
@@ -126,9 +128,12 @@ issue gives. A converted tool's page says it takes float or double;
 the others keep their "float data only" line until their own pull
 request.
 
-Corrected 2026-12-03 04:42 MST, on review of the first pull
-request: `slant`, `beamsteer` and `dispersion` move from tranche 2 to
-tranche 3, since they narrow inside their arithmetic and not only at
-the read and the write. Corrected 2026-12-03 04:43 MST: 41 of the
-issue's 44 pages refused double, not 44; three read it already
-(issue #130).
+Corrected on review of the first pull request:
+
+- 2026-12-03 04:42 MST: `slant`, `beamsteer` and `dispersion` move
+  from tranche 2 to tranche 3, since they narrow inside their
+  arithmetic and not only at the read and the write.
+- 2026-12-03 04:43 MST: 41 of the issue's 44 pages refused double,
+  not 44; three read it already (issue #130).
+- 2026-12-03 04:43 MST: tranche 1 is named for what its tools do, not
+  as streaming tools; seven of them hold the whole input.
