@@ -647,7 +647,6 @@ def location(build, work):
               and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
-
     ## ---- ddreloc: the absolute locations in, the relocations out -------
     base  = dict(ttp=ttp, ground=vel, hypo=absl, minlnk=5, mindt=1)
     bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={absl}', 'minlnk=5', 'mindt=1']
@@ -696,7 +695,6 @@ def location(build, work):
               got is not None and got[0] == 'ddreloc' and got[2] == '' and p.returncode == 1
               and p.stderr == f'ddreloc: {got[1]}\n' and not Path('ddbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
-
 
     ## ---- datavec: no input, every map named; three side outputs -------
     def dv(name, arr, axes):
