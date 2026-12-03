@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8e175315` (2026-12-03) specfem3d: an NPROC or a row count that overflows is refused, write_source names the deck.json values it places by, and the survey refuses a NaN limit
 - `d9467489` (2026-12-03) specfem3d: a NaN grid or limit and an overflow are refused, a whole float is written as an integer, and write_source places its source
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
