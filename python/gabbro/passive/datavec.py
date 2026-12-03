@@ -43,8 +43,8 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 
-PROG  = 'datavec'
-TYPES = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
+PROG    = 'datavec'
+TYPES   = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
 OUTPUTS = ('cellsout', 'agreeout', 'textout')
 
 ## the defaults: the program's PAR, run3's rows (run5's rules off)
