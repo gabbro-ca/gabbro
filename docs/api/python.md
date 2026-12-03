@@ -1,5 +1,7 @@
 # The Python API
 
+Updated 2026-12-02 15:38 MST
+
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
 
@@ -36,7 +38,7 @@ files needs only NumPy; the plotting functions need matplotlib.
 A python-backed tool is a function first (ADR 0046, the amendment of
 2026-12-01): `run()` takes the tool's inputs as paths or stores and
 its page's parameters as typed keyword arguments, returns the result
-as a `MemoryStore`, and refuses with `gabbro.ToolError`. Three are
+as a `MemoryStore`, and refuses with `gabbro.ToolError`. Six are
 converted so far; the others follow.
 
 ::: gabbro
@@ -52,6 +54,18 @@ converted so far; the others follow.
       members: [run]
 
 ::: gabbro.passive.noisesrc
+    options:
+      members: [run]
+
+::: gabbro.passive.membrane
+    options:
+      members: [run]
+
+::: gabbro.passive.noisecorr
+    options:
+      members: [run]
+
+::: gabbro.passive.recovery
     options:
       members: [run]
 
