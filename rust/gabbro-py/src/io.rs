@@ -69,7 +69,7 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
             let mut buf = vec![0u8; n];
             match other {
                 Reader::Zarr(z) => py.detach(|| z.read(&mut buf)),
-                Reader::Arrow(a) => py.detach(|| a.read(&mut buf)),
+                Reader::Arrow(a) => py.detach(|| a.read(&mut buf).and_then(|()| a.end())),
                 Reader::Rsf(_) => unreachable!("matched above"),
             }
             .map_err(err)?;

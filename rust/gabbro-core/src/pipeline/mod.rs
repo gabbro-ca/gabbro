@@ -388,5 +388,6 @@ impl Pipeline {
 /// `gb` tool does, or any other sink).
 pub fn run_files(pipeline: &Pipeline, inp: &mut crate::io::Reader, out: &mut dyn Sink) -> Result<()> {
     let (meta, fmt) = (inp.meta(), inp.format());
-    pipeline.run(&meta, fmt, inp, out)
+    pipeline.run(&meta, fmt, inp, out)?;
+    inp.end()
 }

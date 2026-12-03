@@ -26,6 +26,12 @@ use crate::Result;
 pub trait Source {
     /// Fill `buf` with the next bytes, or fail if they run out.
     fn read(&mut self, buf: &mut [u8]) -> Result<()>;
+
+    /// After the last read: fail if the input has more than was read, or
+    /// did not end the way a finished writer ends it.
+    fn end(&mut self) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// Where samples go: an RSF file or pipe, a store, or memory.

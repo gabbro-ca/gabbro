@@ -120,5 +120,6 @@ pub fn run(m: &ArgMatches) -> Result<()> {
             }
         }
     }
+    inp.end()?;
     out.finish()
 }

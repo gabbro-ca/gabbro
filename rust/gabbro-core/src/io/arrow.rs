@@ -59,12 +59,24 @@ fn arrow_type(fmt: Format) -> Result<(DataType, usize, Format)> {
     })
 }
 
+/// The gabbro metadata of a stream: a store's attribute with each axis's
+/// `n` added (a stream has no shape to carry them).
+fn attribute_with_counts(m: &Meta) -> Value {
+    let mut attr = attribute(m);
+    if let Some(axes) = attr.get_mut("axes").and_then(Value::as_array_mut) {
+        for (e, a) in axes.iter_mut().zip(&m.axes) {
+            e["n"] = a.n.into();
+        }
+    }
+    attr
+}
+
 /// A stream open for reading.
 pub struct ArrowIn {
     pub name: String,
     pub meta: Meta,
     pub fmt: Format,
-    reader: StreamReader<Box<dyn Read + Send>>,
+    reader: StreamReader<Tail>,
     /// The current batch's values (arrow's own buffer, not a copy), the
     /// byte range of them that is samples, and how far reads got.
     buf: Buffer,
@@ -75,7 +87,7 @@ pub struct ArrowIn {
 impl ArrowIn {
     /// Read the schema from `r`, which `name` names in messages.
     pub fn new(r: Box<dyn Read + Send>, name: &str) -> Result<ArrowIn> {
-        let reader = StreamReader::try_new(r, None).map_err(|e| aerr(name, e))?;
+        let reader = StreamReader::try_new(Tail { inner: r, last: [0; 8] }, None).map_err(|e| aerr(name, e))?;
         let schema = reader.schema();
         let bad = |what: &str| Error::new(format!("{name}: {what}"));
         let text = schema.metadata().get(ATTR).ok_or_else(|| bad("an arrow stream without the gabbro metadata"))?;
@@ -152,6 +164,49 @@ impl Source for ArrowIn {
             out = &mut out[k..];
         }
         Ok(())
+    }
+
+    /// The header's traces are all read: the stream must hold no more, and
+    /// end with its end-of-stream marker. arrow takes a bare end of input
+    /// as the end too, but a writer that finished always sends the marker,
+    /// so without it the tool writing the stream died after its last batch.
+    fn end(&mut self) -> Result<()> {
+        let more = || Error::new(format!("{}: the stream has more traces than its header says", self.name));
+        if self.at != self.end {
+            return Err(more());
+        }
+        while let Some(b) = self.reader.next() {
+            if b.map_err(|e| aerr(&self.name, e))?.num_rows() > 0 {
+                return Err(more());
+            }
+        }
+        if self.reader.get_ref().last != EOS {
+            bail!("{}: the stream ended without its end marker; the tool writing it didn't finish", self.name);
+        }
+        Ok(())
+    }
+}
+
+/// An IPC stream's end-of-stream marker: the continuation token and a
+/// zero length.
+const EOS: [u8; 8] = [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0];
+
+/// The stream's bytes, passed through, keeping the last 8 read.
+struct Tail {
+    inner: Box<dyn Read + Send>,
+    last: [u8; 8],
+}
+
+impl Read for Tail {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n >= 8 {
+            self.last.copy_from_slice(&buf[n - 8..n]);
+        } else {
+            self.last.rotate_left(n);
+            self.last[8 - n..].copy_from_slice(&buf[..n]);
+        }
+        Ok(n)
     }
 }
 
@@ -254,12 +309,7 @@ impl Sink for ArrowOut {
         let n1 = m.axes[0].n;
         let size = i32::try_from(n1 * per).map_err(|_| Error::new(format!("n1={n1} is past an arrow list's length")))?;
         let total: u64 = m.axes[1..].iter().map(|a| a.n as u64).product();
-        let mut attr = attribute(m);
-        if let Some(axes) = attr.get_mut("axes").and_then(Value::as_array_mut) {
-            for (e, a) in axes.iter_mut().zip(&m.axes) {
-                e["n"] = a.n.into();
-            }
-        }
+        let attr = attribute_with_counts(m);
         let child: FieldRef = Arc::new(Field::new("sample", dt, false));
         let mut field = Field::new_fixed_size_list("trace", child.clone(), size, false);
         let element = match want {
@@ -343,5 +393,81 @@ impl Drop for ArrowOut {
         if let (false, Some(p)) = (self.done, &self.path) {
             let _ = fs::remove_file(p);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    /// A writer whose bytes the test can take back after the stream is done.
+    #[derive(Clone, Default)]
+    struct Shared(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Shared {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn meta(n2: usize) -> Meta {
+        Meta::of_shape(&[4, n2]).unwrap()
+    }
+
+    /// A whole stream of `n2` traces of 4 samples.
+    fn stream(n2: usize) -> Vec<u8> {
+        let buf = Shared::default();
+        let mut out = ArrowOut::new(Box::new(buf.clone()), None);
+        out.start(&meta(n2), Format::NativeFloat).unwrap();
+        let v: Vec<f32> = (0..4 * n2).map(|i| i as f32).collect();
+        out.write(bytemuck::cast_slice(&v)).unwrap();
+        out.finish().unwrap();
+        buf.0.lock().unwrap().clone()
+    }
+
+    fn read_all(bytes: Vec<u8>, n: usize) -> ArrowIn {
+        let mut inp = ArrowIn::new(Box::new(std::io::Cursor::new(bytes)), "s").unwrap();
+        let mut v = vec![0u8; 4 * n];
+        inp.read(&mut v).unwrap();
+        inp
+    }
+
+    #[test]
+    fn a_whole_stream_ends_cleanly() {
+        read_all(stream(3), 12).end().unwrap();
+    }
+
+    #[test]
+    fn a_stream_cut_before_its_end_marker_is_refused() {
+        let mut s = stream(3);
+        assert_eq!(s[s.len() - 8..], [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);
+        s.truncate(s.len() - 8);
+        let e = read_all(s, 12).end().unwrap_err();
+        assert!(e.message().contains("end marker"), "{}", e.message());
+    }
+
+    #[test]
+    fn a_stream_with_more_traces_than_its_header_is_refused() {
+        // a header saying 2 traces over a batch of 3
+        let attr = serde_json::to_string(&attribute_with_counts(&meta(2))).unwrap();
+        let child: FieldRef = Arc::new(Field::new("sample", DataType::Float32, false));
+        let field = Field::new_fixed_size_list("trace", child.clone(), 4, false);
+        let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])));
+        let values = Arc::new(PrimitiveArray::<Float32Type>::from(vec![1.0f32; 12]));
+        let list = FixedSizeListArray::new(child, 4, values, None);
+        let batch = RecordBatch::try_new(schema.clone(), vec![Arc::new(list)]).unwrap();
+        let mut bytes = Vec::new();
+        let mut w = StreamWriter::try_new(&mut bytes, &schema).unwrap();
+        w.write(&batch).unwrap();
+        w.finish().unwrap();
+        drop(w);
+        let e = read_all(bytes, 8).end().unwrap_err();
+        assert!(e.message().contains("more traces than its header"), "{}", e.message());
     }
 }

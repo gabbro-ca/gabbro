@@ -425,3 +425,18 @@ fn arrows_files_named_or_redirected_are_the_same_stream() {
     let o = gb(&dir, &["window", "in.rsf"]).env("GB_STREAM", "hdf5").output().unwrap();
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("GB_STREAM"));
 }
+
+#[test]
+fn a_pipe_cut_before_its_end_marker_fails_downstream() {
+    // every sample sent, then the tool died: a shell without pipefail
+    // drops its status, so the next tool has to notice
+    let dir = workdir("arrow_cut");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "a.arrows"]).output().unwrap());
+    let mut a = fs::read(dir.join("a.arrows")).unwrap();
+    a.truncate(a.len() - 8);
+    fs::write(dir.join("cut.arrows"), &a).unwrap();
+    let o = gb(&dir, &["window", "--pack"]).stdin(File::open(dir.join("cut.arrows")).unwrap()).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("end marker"), "{}", String::from_utf8_lossy(&o.stderr));
+}

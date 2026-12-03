@@ -146,6 +146,14 @@ impl Source for Reader {
             Reader::Arrow(a) => a.read(buf),
         }
     }
+
+    fn end(&mut self) -> Result<()> {
+        match self {
+            Reader::Rsf(i) => i.end(),
+            Reader::Zarr(z) => z.end(),
+            Reader::Arrow(a) => a.end(),
+        }
+    }
 }
 
 /// An output being written.
