@@ -2081,7 +2081,7 @@
    "name": "math",
    "binary": "gbmath",
    "summary": "Evaluate an expression over data and coordinates.",
-   "description": "Any name in the expression that is not input, x1..x9, or\npi is a file bound with name=file.rsf, sharing the input's\nshape. A coordinate x<k> past the frame's dimensionality is\nrefused.\n\nThe destination takes every form the other tools take:\n-o/--output, out=, a positional, or the redirect.\n\nOperators + - * / ^ and the functions sin cos tan asin\nacos atan sinh cosh tanh exp log log10 sqrt abs floor\nceil. Arithmetic runs in double and writes float. Float\ninputs only; run dd first. The input and every bound file\nstream one row of axis 1 at a time; nothing is held whole.\n",
+   "description": "Any name in the expression that is not input, x1..x9, or\npi is a file bound with name=file.rsf, sharing the input's\nshape. A coordinate x<k> past the frame's dimensionality is\nrefused.\n\nThe destination takes every form the other tools take:\n-o/--output, out=, a positional, or the redirect.\n\nOperators + - * / ^ and the functions sin cos tan asin\nacos atan sinh cosh tanh exp log log10 sqrt abs floor\nceil. Arithmetic runs in double. Float or double data; run\ndd first for anything else. The output is float when every\noperand is float and double (native_double) when the input\nor any bound file is double, so a float64 chain stays float64\nand a float one writes what it always wrote. With n1= and no\nbound file the output is float. The input and every bound\nfile stream one row of axis 1 at a time; nothing is held\nwhole.\n",
    "params": [
     {
      "name": "result",

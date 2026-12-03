@@ -83,6 +83,27 @@ def read_output(path):
     return np.array(rsf.RsfFile(path).array)
 
 
+## float64 through the tools (issue #195): a converted tool reads
+## native_double and writes it, so its double case is held to a double
+## tolerance against numpy in float64, never float32's 1e-6.
+DTOL = 1e-13
+
+
+def write_double(path, arr, axes):
+    with rsf.create(path, axes=axes, data_format='native_double') as w:
+        w.array[:] = arr
+
+
+def out_format(path):
+    return rsf.RsfFile(path).data_format
+
+
+def fine64(rng, shape):
+    '''float64 values float32 cannot hold: each one moves when
+    narrowed, so a tool that narrows anywhere fails the double check.'''
+    return rng.standard_normal(shape) * 0.5 + 1e-9
+
+
 ## ---- spike ---------------------------------------------------------
 ## a generator against a generator: numpy builds the same cube from
 ## the same parameter meaning, independently of the C code.
@@ -820,6 +841,39 @@ def test_math(build, work):
               got.shape == ref.shape and
               np.allclose(got, ref, rtol=1e-6, atol=1e-7),
               f'shape {got.shape} vs {ref.shape}')
+
+    ## float64 in, float64 out, evaluated in double throughout; a
+    ## float input with a double file bound is promoted to double
+    a64 = fine64(rng, (3, 8))
+    y64 = fine64(rng, (3, 8))
+    write_double(work / 'ma_in64.rsf', a64, axes)
+    write_double(work / 'ma_y64.rsf', y64, axes)
+    for name, src, extra, ref in [
+        ('double input',  'ma_in64.rsf', [],
+         np.sin(2 * np.pi * x1) + a64 ** 2),
+        ('double input and file', 'ma_in64.rsf',
+         ['y=' + str(work / 'ma_y64.rsf')], a64 - 2 * y64),
+        ('float input, double file', 'ma_in.rsf',
+         ['y=' + str(work / 'ma_y64.rsf')], a - 2 * y64),
+    ]:
+        expr = 'input-2*y' if extra else 'sin(2*pi*x1)+input^2'
+        out  = work / 'ma_out64.rsf'
+        p = run(build, 'math', f'result={expr}', *extra, work / src,
+                out=out)
+        check(f'math {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'math {name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'math {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    out = work / 'ma_out32.rsf'
+    p = run(build, 'math', 'result=input*2+1', work / 'ma_in.rsf', out=out)
+    check('math [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
 
 
 ## ---- stack ---------------------------------------------------------

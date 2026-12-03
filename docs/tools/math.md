@@ -21,16 +21,21 @@ The destination takes every form the other tools take:
 
 Operators + - * / ^ and the functions sin cos tan asin
 acos atan sinh cosh tanh exp log log10 sqrt abs floor
-ceil. Arithmetic runs in double and writes float. Float
-inputs only; run dd first. The input and every bound file
-stream one row of axis 1 at a time; nothing is held whole.
+ceil. Arithmetic runs in double. Float or double data; run
+dd first for anything else. The output is float when every
+operand is float and double (native_double) when the input
+or any bound file is double, so a float64 chain stays float64
+and a float one writes what it always wrote. With n1= and no
+bound file the output is float. The input and every bound
+file stream one row of axis 1 at a time; nothing is held
+whole.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one or none | float | the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate |
-| `name=file.rsf` | any number | float, the shape of the input | a file bound to a name the expression uses; any name that is not input, x1..x9, or pi |
+| `in.rsf` | one or none | float or double | the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate |
+| `name=file.rsf` | any number | float or double, the shape of the input | a file bound to a name the expression uses; any name that is not input, x1..x9, or pi |
 
 ## Parameters
 

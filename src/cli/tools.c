@@ -3177,18 +3177,23 @@ static const char desc_math[] =
     "\n"
     "Operators + - * / ^ and the functions sin cos tan asin\n"
     "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
-    "ceil. Arithmetic runs in double and writes float. Float\n"
-    "inputs only; run dd first. The input and every bound file\n"
-    "stream one row of axis 1 at a time; nothing is held whole.\n";
+    "ceil. Arithmetic runs in double. Float or double data; run\n"
+    "dd first for anything else. The output is float when every\n"
+    "operand is float and double (native_double) when the input\n"
+    "or any bound file is double, so a float64 chain stays float64\n"
+    "and a float one writes what it always wrote. With n1= and no\n"
+    "bound file the output is float. The input and every bound\n"
+    "file stream one row of axis 1 at a time; nothing is held\n"
+    "whole.\n";
 static const char *const usage_math[] = {
     "" GB_CLI_PREFIX "math result=\"input*2+1\" in.rsf out.rsf",
     "" GB_CLI_PREFIX "math n1=100 result=\"sin(2*pi*x1)\" > out.rsf",
     "" GB_CLI_PREFIX "math y=other.rsf result=\"input-y\" < in.rsf",
 };
 static const gb_input inputs_math[] = {
-    { "in.rsf", "one or none", "float",
+    { "in.rsf", "one or none", "float or double",
       "the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate" },
-    { "name=file.rsf", "any number", "float, the shape of the input",
+    { "name=file.rsf", "any number", "float or double, the shape of the input",
       "a file bound to a name the expression uses; any name that is not input, x1..x9, or pi" },
 };
 static const gb_example examples_math[] = {
