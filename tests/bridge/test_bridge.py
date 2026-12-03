@@ -515,7 +515,8 @@ def test_values(tmp):
     ## a refused value leaves out only the checks that read it: each of
     ## the others gives its reason in the same error, and nothing more.
     ## the per-layer checks among them: the resolution reads fmax, the
-    ## Courant number dt, and the bottom layer alone z_bottom
+    ## Courant number dt, and the bottom layer alone z_bottom; only a
+    ## fault of the geometry or the model stops them all
     north = {'id': 'XX.NOR.', 'lat': 19.60, 'lon': -155.27}
     east  = {'id': 'XX.EAS.', 'lat': 19.40, 'lon': -155.08}
     wide  = {'lx': 10000.0, 'nex_x': 20}
@@ -566,6 +567,18 @@ def test_values(tmp):
              ('z_bottom = nan, a Courant number too high in the layer above the bottom one',
               {'mesh': dc.replace(MESH, z_bottom=nan), 'settings': dc.replace(SET, **fast)},
               ['Mesh.z_bottom = nan: '] + cfl),
+             ## nor does a fault of the time axes or the placement, which
+             ## the table does not read
+             ('a station far north, a Courant number too high',
+              {'settings': dc.replace(SET, **fast), 'stations': stations_near() + [north]},
+              ['1 station(s) outside the block or inside its absorbing layer: XX.NOR.'] + cfl),
+             ('a station longitude of nan, a Courant number too high',
+              {'settings': dc.replace(SET, **fast),
+               'stations': [stations_near()[0], dict(stations_near()[1], lon=nan)]},
+              ['1 station(s) with a latitude or longitude that is not finite: XX.B02.00'] + cfl),
+             ('dt_sample not a multiple of dt, a Courant number too high',
+              {'settings': dc.replace(SET, dt=0.025, dt_sample=0.03)},
+              ['dt_sample=0.03 is not a multiple of dt=0.025'] + cfl),
              ## the controls: no per-layer reason from a refused value
              ## the layer reads, or beside a check of the geometry that
              ## refuses, as before

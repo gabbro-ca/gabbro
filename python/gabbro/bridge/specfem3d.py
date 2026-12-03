@@ -646,12 +646,12 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     refused, the order of the inner interfaces when z_bottom is, the
     Courant number of each layer when fmax is, the resolution when dt
     is, and both in every layer but the bottom one when z_bottom is.
-    As before, the checks per layer are made only when no other check
-    refuses the deck, a value of _values aside. A value that only the
-    runs read and that cannot work (_run_values: f_unit or force_stf
-    for the force runs, a zero m0_unit for the moment runs) is not
-    refused here: it warns, and write_source refuses the runs that
-    read it.
+    The checks per layer are made only when no check of the geometry
+    or the model refuses the deck, whose table would mislead. A value
+    that only the runs read and that cannot work (_run_values: f_unit
+    or force_stf for the force runs, a zero m0_unit for the moment
+    runs) is not refused here: it warns, and write_source refuses the
+    runs that read it.
 
     Args:
         mesh      (Mesh)    : the block
@@ -755,6 +755,9 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
                     f'the model top {mz[-1]:.1f} m: the points above take '
                     f'whatever the solver assigns outside its grid; extend '
                     f'the model to cover them')
+    ## the table per layer reads the block and the model, not the time
+    ## axes or the placement: a fault of either of the first stops it
+    sound = len(bad) == len(off)
     ## the run's time axes
     if ok('dt', 't_rec') and settings.nstep < 1:
         bad.append(f'dt={settings.dt} and t_rec={settings.t_rec} give no time step')
@@ -801,15 +804,13 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
             bad.append(f'source position {q["name"]} at depth '
                        f'{q["depth_km"]} km is above the surface or within '
                        f'the bottom absorbing layer')
-    ## resolution and stability per layer, as before only when no check
-    ## of the geometry, the model, the time axes or the placement refused.
-    ## a refused value leaves out what reads it: a width, a count, the
+    ## resolution and stability per layer, of a sound block and model. a
+    ## refused value leaves out what reads it: a width, a count, the
     ## inner interfaces, the layers or the doublings every layer;
     ## z_bottom the bottom layer; fmax the resolution; dt the Courant
     ## number. the table takes a refused z_bottom, fmax or dt as NaN
     layers = []
-    if len(bad) == len(off) and ok('lx', 'ly', 'nex_x', 'nex_y', 'interfaces', 'layers',
-                                   'doublings'):
+    if sound and ok('lx', 'ly', 'nex_x', 'nex_y', 'interfaces', 'layers', 'doublings'):
         layers = layer_table(replace(mesh, z_bottom=mesh.z_bottom if ok('z_bottom') else math.nan),
                              top, model,
                              replace(settings, dt=settings.dt if ok('dt') else math.nan,
