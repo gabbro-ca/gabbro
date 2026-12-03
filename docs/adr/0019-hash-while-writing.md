@@ -8,6 +8,8 @@ ADR 0011 and ADR 0012 (the worker and the step), ADR 0013 (where a
 binary goes), ADR 0020 (the local budget), `tests/flow/test_pipeline.py`,
 `tests/flow/test_slurm.py`, `docs/design/wa-dnr-reproduction.md`
 
+Updated 2026-12-03 13:03 MST
+
 ## Context
 
 After every task the engine read its whole output back to record
@@ -42,7 +44,9 @@ task's tool writes its own named output, and may seek in it
   `{'output_hash': digest}` and `Flow._record` records that instead
   of reading the file, seeding the stat fingerprint through
   `Cache.remember` so the next plan hits the stat tier exactly as
-  it would after a read.
+  it would after a read (on a filesystem that keeps whole seconds,
+  once the output's time is two seconds old: see the amendment
+  below).
 - **The digest is what a read would compute.** `file_digest` of a
   packed file is `content_hash` of the file alone (no binary to
   fold in), and `content_hash` is the same blake2b over the same
@@ -84,8 +88,10 @@ task's tool writes its own named output, and may seek in it
 
 ## Consequences
 
-- The driver never reads a packed pipeline output twice. On the
-  chain above that is the twenty minutes.
+- Where file times have a fraction of a second, the driver never
+  reads a packed pipeline output twice. On the chain above that was
+  the twenty minutes; BeeGFS keeps whole seconds, and there they come
+  back (amendment below).
 - The loop is bounded by python's blake2b. Measured against a
   page-cached 4 GB fixture through `cat` on an Apple M-series core:
   `cat > file` 4.2 GB/s, the loop copying alone 3.6 to 3.9 GB/s,
@@ -111,3 +117,25 @@ task's tool writes its own named output, and may seek in it
   fingerprint carried in the record, so the driver could trust a
   worker's digest at the stat tier and skip its own read of a 60 GB
   sbatch output, is a possible follow-up and is not done here.
+
+## Amended 2026-12-03 13:03 MST: whole-second file times (issue #221)
+
+Ruled on #221, 2026-12-03 07:29 MST: on a filesystem that keeps
+whole seconds, a rewrite in place at the same size in the second of
+a file's time is a false-negative rebuild under ADR 0008. The
+fingerprint `Cache.remember` takes in the second the copy loop wrote
+the output would be kept through such a rewrite, so `remember` now
+stores it without its time until the clock is two seconds past that
+time (`cache.settled`), as `content_hash` does after a read;
+adversarial a40 holds it. A time with a fraction of a second is
+stored at once, and nothing changes where times have one. On a
+filesystem that keeps whole seconds the read this ADR saves comes
+back, and more than once: a task that reads the output in the same
+run reads it (its time is less than two seconds old), and so does
+every later look until the first one two seconds after that time,
+which keeps the fingerprint. BeeGFS keeps whole seconds (the rocky9
+leg of ci printed it for its temp root on wendian on 2026-12-03), so
+on the chain above the twenty minutes come back on the critical path,
+and the first `gb plan` after a run reads each output once more. How
+to win them back without the false negative is something we haven't
+clarified yet.

@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -435,8 +436,10 @@ int gb_tool_ttfield(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    nthr = (int)((budget - shared) / per);
-    if (nthr > nthr_max) nthr = nthr_max;
+    /* the quotient is held to the threads there are before it is an
+     * int: cast first, a budget past 2^31 threads wrapped (issue #218) */
+    nthr = nthr_max;
+    if (nthr > (budget - shared) / per) nthr = (int)((budget - shared) / per);
     if (nthr < 1) nthr = 1;
 
     vel  = malloc((size_t)n * sizeof *vel);
