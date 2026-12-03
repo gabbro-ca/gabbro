@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `024bdef2` (2026-12-03) raytomo: the pool forks its workers, so run() works from a script that does not guard its top level
 - `9981a23f` (2026-12-03) raytomo: run() is the tool as a function, returning the map and its five side outputs by name; main parses, runs and writes
 - `8a838eb1` (2026-12-03) pickdisp: run() is the tool as a function, returning the curves and its four side outputs by name; main parses, runs and writes
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
