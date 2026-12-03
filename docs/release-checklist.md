@@ -1,19 +1,21 @@
-# Release checklist: 0.1.0, the first public release
+# Release checklist: 1.0.0, the first public release
 
-Updated 2026-11-29 23:25 MST
+Updated 2026-12-03 14:31 MST
 
 The one-time path from a private tree to the first public release,
-0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
+1.0.0, in order, and who does each step. `PLAN.md` phase 10 and
 `docs/phase-10-handoff.md` sect. 3 hold the reasons. Every release
 after it follows [maintaining.md](maintaining.md), "Each release";
 the repository settings are its "Once, at going public". A box is
 ticked by the pull request that does the step, with its date.
 
-*Ruled 2026-11-29, the maintainer: the first public release is 0.1.0,
-on 2026-12-01, where this page said 1.0.0 until 2026-11-29 23:18 MST.
-[versioning.md](versioning.md) sect. 8 says why, and how a release
-before 1.0.0 is numbered; issue #99 holds the five conditions of
-1.0.0. The steps below are unchanged but for the number.*
+*Ruled 2026-12-03, the maintainer: the first public release is 1.0.0,
+once the issues that can be fixed are fixed, and he names the day.
+This page said 1.0.0 until 2026-11-29 23:18 MST and 0.1.0, on
+2026-12-01, from then until 2026-12-03 14:31 MST.
+[versioning.md](versioning.md) sect. 8 says why; issue #99 records
+the five conditions that the ruling of 2026-11-29 had set and where
+each stood. The steps below are unchanged but for the number.*
 
 ## 1. In the tree, before going public
 
@@ -27,8 +29,9 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
 - [x] CI off the maintainer's machines once public (#21, #22),
   coverage (#23), and the cpu/gpu agreement gate run nightly on the
   card's machine (gabbro-passive #9), 2026-11-10.
-- [x] The version is 0.1.0 in `src/libgb/include/gb/version.h` and
-  its copies, 2026-11-29 (it was 1.0.0 there from 2026-11-10).
+- [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
+  its copies, 2026-12-03 (it was 1.0.0 there from 2026-11-10 and
+  0.1.0 from 2026-11-29).
 - [x] The conda-forge recipe, drafted in the repository (item 4),
   `packaging/conda-forge/`, 2026-11-10.
 - [x] The siblings' CI off the maintainer's machines once public, as
@@ -74,14 +77,14 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
    packages, community, cite and about, every address in its
    `_variables.yml`. Its draft release post goes live in step 5.
 4. **The release entry.** HISTORY.md's Releases section gets
-   `- v0.1.0 (YYYY-MM-DD): ...` with the day's date, and
+   `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, and
    `CITATION.cff` gets `date-released: YYYY-MM-DD`, the same date, in
    the same pull request, merged to main; the release workflow
    refuses a tag without the entry, and the entry is the GitHub
    release's notes. Zenodo reads `CITATION.cff` at the tag.
-5. **The tag.** `git tag -a v0.1.0 -m v0.1.0` on main, pushed; then
+5. **The tag.** `git tag -a v1.0.0 -m v1.0.0` on main, pushed; then
    [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
-   PyPI shows 0.1.0, the GitHub release carries the wheel, the sdist,
+   PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
    the bill of materials and the sums, and Zenodo has minted the DOI.
    The site's release post then takes the tag's date and the DOI and
    drops its `draft` line, and `cite.qmd` takes the DOI.
@@ -95,7 +98,8 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
    maintainer's account, from the recipe of sect. 1.
 
 Not gating the release: the dataset DOIs and their sweep (handoff
-item 7) and the authorship offers.
+item 7). The authorship offers are settled: none is owed and not
+sent (`docs/design/authorship-offers.md`, 2026-12-03).
 
 ## 3. The history sweep
 

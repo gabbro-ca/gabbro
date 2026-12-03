@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-01 14:14 MST
+Updated 2026-12-03 14:31 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1060,6 +1060,8 @@ gabbro 1.0 is a passive and continuous processing framework. It does not promise
 *Amended 2026-11-05 22:32 MST, the maintainer's ruling, with the other maintainer's agreement (ADR 0005): counsel's review is not a gate on making the repositories public or on any release. The review of sect. 1, sect. 3 and `PROVENANCE.md` that the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it; sect. 11 item 8 is answered so. The repositories open on the maintainer's word, after the `CLAUDE.md` deletion and a sweep of the git history.*
 
 *Amended 2026-11-29 23:18 MST, the maintainer's ruling of 2026-11-29: the first public release is 0.1.0, on 2026-12-01, and not 1.0.0. The deliverables of this phase are done and ship with it. 1.0.0, with the promise of `docs/versioning.md`, follows on the five conditions of that page's sect. 8 (issue #99). Where this plan says 1.0, it means that later release.*
+
+*Amended 2026-12-03 14:31 MST, the maintainer's ruling of 2026-12-03: the first public release is 1.0.0, and not 0.1.0, once the issues that can be fixed are fixed. The five conditions of the amendment above no longer gate it; `docs/versioning.md` sect. 8 says why, and issue #99 records where each stood on the day. Where this plan says 1.0, it means the first public release again.*
 
 ### Phase 11: Wave modeling and imaging
 
