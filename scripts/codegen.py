@@ -32,18 +32,26 @@ silent fork.
 
     scripts/codegen.py              regenerate in place
     scripts/codegen.py --check      verify committed files are current
+    scripts/codegen.py --root DIR   regenerate a sibling tree (ADR
+                                    0014), its headers dated from its
+                                    own git history; with --check,
+                                    verify it
     scripts/codegen.py --self-test  --check in a copy that is no git
                                     checkout, as a source tarball is;
                                     the refusals a tool.toml earns by
-                                    name; one pass idempotent in a clone
+                                    name; one pass idempotent in a
+                                    clone; a sibling under --root dated
+                                    from its own history
 
 Tools are emitted in alphabetical order, and every list this script
 writes agrees by construction; scripts/check_build_lists.py keeps
 holding the result to the hand-maintained source lists around it.
 '''
 import argparse
+import datetime
 import json
 import keyword
+import os
 import re
 import shutil
 import subprocess
@@ -489,8 +497,8 @@ def param_rows(params, indent, choices=None):
     return rows
 
 
-def gen_tools_c(tools, universal):
-    out = [H.header(repo_root / 'src/cli/tools.c',
+def gen_tools_c(tools, universal, root):
+    out = [H.header(root / 'src/cli/tools.c',
                     'the tool registry: every tool, its parameters, its '
                     'manual, generated from the tool.toml files.',
                     extra=GENERATED_NOTE).rstrip('\n')]
@@ -609,8 +617,8 @@ def gen_tools_c(tools, universal):
     return '\n'.join(out) + '\n'
 
 
-def gen_decl_h(tools):
-    out = [H.header(repo_root / 'src/cli/tools_decl.h',
+def gen_decl_h(tools, root):
+    out = [H.header(root / 'src/cli/tools_decl.h',
                     'one prototype per tool, generated from the tool.toml '
                     'files.', extra=GENERATED_NOTE).rstrip('\n')]
     out.append('#ifndef GB_TOOLS_DECL_H')
@@ -625,17 +633,17 @@ def gen_decl_h(tools):
     return '\n'.join(out) + '\n'
 
 
-def gen_mk(tools):
+def gen_mk(tools, root):
     names = ' '.join(t['name'] for t in tools)
-    return (H.header(repo_root / 'src/cli/tools.mk',
+    return (H.header(root / 'src/cli/tools.mk',
                      'the tool list for make, generated from the tool.toml '
                      'files.', extra=GENERATED_NOTE)
             + f'TOOL_NAMES = {names}\n')
 
 
-def gen_cmake(tools):
+def gen_cmake(tools, root):
     names = ' '.join(t['name'] for t in tools)
-    return (H.header(repo_root / 'src/cli/tools.cmake',
+    return (H.header(root / 'src/cli/tools.cmake',
                      'the tool list for cmake, generated from the tool.toml '
                      'files.', extra=GENERATED_NOTE)
             + f'set(GB_TOOL_NAMES {names})\n')
@@ -1083,8 +1091,10 @@ def self_test():
     then the refusals a tool.toml earns by name: a references key
     inside a [[param]] or [device], an unknown key, and a file that is
     not toml, each ending the run with the file named and no traceback.
-    last, in a fresh clone of this checkout, one pass of codegen after
+    then, in a fresh clone of this checkout, one pass of codegen after
     a tool.toml edit leaves --check green (the 2026-10-10 review, D1).
+    last, a sibling under --root dates its generated files from its
+    own history (self_test_root).
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -1154,12 +1164,150 @@ def self_test():
         cases.append(('one pass in a fresh clone leaves --check green',
                       rc1 == 0 and rc2 == 0, out4 + out5))
     shutil.rmtree(clone, ignore_errors=True)
+    cases += self_test_root()
 
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:
             print(why.strip(), file=sys.stderr)
     return 0 if all(ok for _, ok, _ in cases) else 1
+
+
+## the one tool of the sibling that self_test_root makes
+SIB_TOML = '''\
+name    = "sibdemo"
+summary = "Copy a hypercube."
+usage   = ["{gb}sibdemo < in.rsf > out.rsf"]
+description = """
+Copies its input to its output, scaled.
+"""
+
+[[input]]
+name   = "in"
+count  = "one"
+format = "rsf"
+doc    = "the hypercube to copy"
+
+[[param]]
+name    = "scale"
+type    = "float"
+default = "1"
+doc     = "the factor every sample is multiplied by"
+
+[[example]]
+title  = "a copy"
+cmd    = "{gb}sibdemo < in.rsf > out.rsf"
+expect = ""
+'''
+
+
+def self_test_root():
+    '''--root on a sibling of one tool (ADR 0014, issue #202). its first
+    commit is dated February 2001, a month the core's history cannot
+    have, and a second commit of today holds a make gen at a pin move.
+    its generated files then carry the months of its own history, the
+    first and the last commit touching each, and --check passes on
+    them; a commit of another month to the core's own generated files
+    leaves it current; and one pass of codegen after a tool.toml edit
+    leaves --check green, with no edit by hand. the core is a fresh
+    clone of this checkout with the generator under test, so its
+    history can take a commit; each run is the sibling's make gen or
+    make check, from its root with --root .
+
+    Returns:
+        list: one (name, ok, why) per case
+    '''
+    core = Path(tempfile.mkdtemp(prefix='gb-codegen-core-'))
+    sib  = Path(tempfile.mkdtemp(prefix='gb-codegen-sibling-'))
+    rels = ('src/cli/tools.c', 'src/cli/tools_decl.h', 'src/cli/tools.mk',
+            'src/cli/tools.cmake')
+    ## git as this test sets it up, whatever the caller's environment
+    ## says, and the month names in english
+    env  = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    env['LC_ALL'] = 'C'
+
+    def git(where, *args, date=None):
+        when = {'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date} if date else {}
+        p = subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
+                            '-c', 'commit.gpgsign=false', *args], cwd=where,
+                           capture_output=True, text=True, env=env | when)
+        if p.returncode != 0:
+            raise RuntimeError(f'git {" ".join(args)}: {p.stderr.strip()}')
+        return p.stdout
+
+    def gen(*args):
+        p = subprocess.run([sys.executable, '-B', str(core / 'scripts/codegen.py'),
+                            '--root', '.', *args], cwd=sib, capture_output=True,
+                           text=True, env=env)
+        return p.returncode, p.stdout + p.stderr
+
+    def months(rel):
+        '''the months rel's header states, and those of the first and
+        the last of the sibling's own commits touching it.'''
+        log = git(sib, 'log', '--format=%ad', '--date=format:%B %Y', '--',
+                  rel).splitlines()
+        return H.stated_months(sib / rel), ((log[-1], log[0]) if log else None)
+
+    try:
+        git(repo_root, 'clone', '--quiet', '--shared', str(repo_root), str(core))
+        for rel in ('scripts/codegen.py', 'scripts/gbheader.py'):
+            shutil.copy2(repo_root / rel, core / rel)
+        (sib / 'tools/sibdemo').mkdir(parents=True)
+        (sib / 'tools/sibdemo/tool.toml').write_text(SIB_TOML)
+        git(sib, 'init', '-q')
+        for where in (sib, core):
+            git(where, 'config', 'user.name', 'Pat Sibling')
+            git(where, 'config', 'user.email', 'pat@example.org')
+        gen()
+        git(sib, 'add', '-A')
+        git(sib, 'commit', '-q', '-m', 'first', date='2001-02-15T12:00:00+0000')
+        gen()
+        git(sib, 'add', '-A')
+        git(sib, 'commit', '-q', '--allow-empty', '-m', 'make gen at a pin move')
+
+        rc, out = gen('--check')
+        got     = {rel: months(rel) for rel in rels}
+        cases   = [('--root: the generated files carry the months of the '
+                    "sibling's own history, and --check passes on them",
+                    rc == 0 and all(l is not None and s == l
+                                    and l[0] == 'February 2001'
+                                    for s, l in got.values()),
+                    out + repr(got))]
+
+        ## the core moves on: its own generated files take a commit of
+        ## another month, which the sibling's months must not follow
+        for rel in rels:
+            with open(core / rel, 'a') as fp:
+                fp.write('/* later */\n' if rel.endswith(('.c', '.h'))
+                         else '## later\n')
+        git(core, 'add', *rels)
+        git(core, 'commit', '-q', '-m', 'later', date='2001-06-15T12:00:00+0000')
+        rc, out = gen('--check')
+        cases.append(("--root: a commit of another month to the core's own "
+                      'generated files leaves the sibling current',
+                      rc == 0, out))
+
+        ## a tool.toml edit in the sibling, one make gen, make check
+        toml = sib / 'tools/sibdemo/tool.toml'
+        toml.write_text(toml.read_text().replace(
+            'summary = "Copy a hypercube."',
+            'summary = "Copy a hypercube, scaled."', 1))
+        rc1, out1 = gen()
+        rc2, out2 = gen('--check')
+        now       = datetime.date.today().strftime('%B %Y')
+        stated    = H.stated_months(sib / 'src/cli/tools.c')
+        cases.append(('--root: one pass after a tool.toml edit leaves '
+                      "--check green, the months still the sibling's",
+                      rc1 == 0 and 'wrote src/cli/tools.c' in out1
+                      and rc2 == 0 and stated == ('February 2001', now),
+                      out1 + out2 + repr(stated)))
+    except RuntimeError as exc:
+        cases = [('--root: the sibling and its core are set up', False,
+                  str(exc))]
+    finally:
+        shutil.rmtree(core, ignore_errors=True)
+        shutil.rmtree(sib, ignore_errors=True)
+    return cases
 
 
 def main():
@@ -1171,8 +1319,9 @@ def main():
                          'no .git, as a source tarball has')
     ap.add_argument('--root', default=None, metavar='DIR',
                     help='generate for a sibling tree (ADR 0014): its '
-                         'tools/ in, its src/cli and docs/tools out; '
-                         'the universal params and the cli prefix stay '
+                         'tools/ in, its src/cli and docs/tools out, the '
+                         'headers dated from its own git history; the '
+                         'universal params and the cli prefix stay '
                          "the core's, and python wrappers and "
                          'completions are not generated there')
     ap.add_argument('--author', default=None, metavar='NAME',
@@ -1186,6 +1335,10 @@ def main():
         H.set_author(args.author)
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
+    if args.root:
+        ## a sibling's generated files date from its own history, as
+        ## its other files do under stamp_headers.py --root (issue #202)
+        H.set_root(out_root)
     check_verbs(repo_root)
     tools     = load_tools(out_root)
     universal = load_universal()
@@ -1204,10 +1357,10 @@ def main():
     ## is rendered a second time, dated this month, so the written
     ## header is the one --check computes once the file is dirty.
     targets = {
-        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal),
-        'src/cli/tools_decl.h': lambda: gen_decl_h(tools),
-        'src/cli/tools.mk':     lambda: gen_mk(tools),
-        'src/cli/tools.cmake':  lambda: gen_cmake(tools),
+        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal, out_root),
+        'src/cli/tools_decl.h': lambda: gen_decl_h(tools, out_root),
+        'src/cli/tools.mk':     lambda: gen_mk(tools, out_root),
+        'src/cli/tools.cmake':  lambda: gen_cmake(tools, out_root),
         'docs/tools/index.md':  lambda: gen_docs_index(tools, searchable=not args.root,
                                                         root=out_root if args.root else None),
     }
@@ -1240,7 +1393,6 @@ def main():
             ## the write makes the file dirty, so date it as dirty now;
             ## the same month is what the check after it will compute.
             H.mark_changed(path)
-            H.mark_changed(repo_root / rel)
             want = gen()
             if have == want:
                 continue

@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-11-30 12:12 MST
+Updated 2026-12-02 22:56 MST
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -311,6 +311,12 @@ and pyproject name it.
   written.
 - A `--root` generation dates the sibling's generated headers from the
   core's files (pre-existing).
+  *Done 2026-12-02 22:56 MST (issue #202): `codegen.py --root` dates a
+  sibling's generated files from the sibling's own history, the first
+  and the last of its commits touching each, as `stamp_headers.py
+  --root` dates its other files, so a file written by `make gen` passes
+  `make check` with no edit by hand; the self-test of `codegen.py` holds
+  a sibling of one tool to it.*
 - Under `.[plot]` alone, `make check` skips two examples and two suites
   out loud and runs to the end; that is the intended behaviour, and
   the pages say which extras the full gate wants.
