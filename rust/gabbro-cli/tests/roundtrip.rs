@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use gabbro_core::header::{parse, Dict};
+use gabbro_core::io::grammar::{parse, Dict};
 
 const GB: &str = env!("CARGO_BIN_EXE_gb");
 const SEP: &[u8] = b"\x0c\x0c\x04";

@@ -6,7 +6,7 @@
 
 use clap::{Arg, ArgMatches, Command};
 use gabbro_core::kernels::window::{window_bytes, window_meta, AxisSel};
-use gabbro_core::{bail, Input, Meta, Result, MAX_DIM};
+use gabbro_core::{bail, Input, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -48,7 +48,7 @@ fn sel(m: &ArgMatches, ax: usize) -> AxisSel {
 pub fn run(m: &ArgMatches) -> Result<()> {
     let (inputs, output) = cli::files(m, 1)?;
     let mut inp = Input::open(inputs[0].as_deref())?;
-    let meta = Meta::of(&inp.header);
+    let meta = inp.header.meta();
     let axes = &meta.axes;
 
     // --rows gathers named rows of axis 1 instead of a regular window
@@ -86,7 +86,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let mut out = cli::create_output("window", m, &inputs, output.as_deref())?;
     out.header.set_format(inp.header.format);
-    ometa.apply(&mut out.header)?;
+    out.header.set_meta(&ometa)?;
 
     let esize = inp.header.esize();
     let nin = inp.header.shape();

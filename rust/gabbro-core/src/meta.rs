@@ -7,10 +7,17 @@
 // Provenance: original work; the rules are the tools' (tools/*/main.c ports).
 
 use crate::fmt::fmt_double;
-use crate::format::{Axis, MAX_DIM};
-use crate::header::Kv;
-use crate::rsf::Header;
+use crate::axis::{Axis, MAX_DIM};
 use crate::{bail, Result};
+
+/// One binding. `quoted` records whether the value was (or will be)
+/// written as a quoted string.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kv {
+    pub key: String,
+    pub val: String,
+    pub quoted: bool,
+}
 
 /// The axes (RSF order, axis 1 first), the free header keys in order, and
 /// the history lines of a hypercube: its header without the format and
@@ -33,32 +40,6 @@ impl Meta {
         Meta { axes: counts.iter().map(|&n| Axis::new(n as i32, 1.0, 0.0)).collect(), ..Meta::default() }
     }
 
-    /// What `h` says, its free keys carried as a tool's output carries them.
-    pub fn of(h: &Header) -> Meta {
-        Meta {
-            axes: h.axes(),
-            keys: h.keys().map(|(k, v)| Kv { key: k.into(), val: v.into(), quoted: true }).collect(),
-            history: h.history.clone(),
-        }
-    }
-
-    /// Write the axes, keys and history into a fresh output header.
-    pub fn apply(&self, h: &mut Header) -> Result<()> {
-        for (i, ax) in self.axes.iter().enumerate() {
-            h.set_axis(i + 1, ax)?;
-        }
-        h.truncate_axes(self.axes.len());
-        for kv in &self.keys {
-            if kv.quoted {
-                h.put_string(&kv.key, &kv.val)?;
-            } else {
-                h.dict.set(&kv.key, &kv.val, false);
-            }
-        }
-        h.history.extend(self.history.iter().cloned());
-        Ok(())
-    }
-
     /// The sample counts, axis 1 first.
     pub fn counts(&self) -> Vec<usize> {
         self.axes.iter().map(|a| a.n.max(0) as usize).collect()
@@ -71,8 +52,8 @@ impl Meta {
 
     /// Bind a free key, in place when it is already there.
     pub fn set(&mut self, key: &str, val: &str, quoted: bool) -> Result<()> {
-        if !crate::header::value_ok(val) {
-            bail!("the value of '{key}' holds a newline or the binary separator");
+        if val.contains('\n') {
+            bail!("the value of '{key}' holds a newline");
         }
         match self.keys.iter_mut().find(|kv| kv.key == key) {
             Some(kv) => {

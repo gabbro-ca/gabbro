@@ -8,7 +8,6 @@ use bytemuck::Pod;
 use num_traits::{AsPrimitive, Float};
 use realfft::FftNum;
 
-use crate::Format;
 
 /// A real sample type a kernel is generic over.
 ///
@@ -21,35 +20,3 @@ use crate::Format;
 pub trait Real: Float + FftNum + Pod + Default + AsPrimitive<f64> {}
 
 impl<T: Float + FftNum + Pod + Default + AsPrimitive<f64>> Real for T {}
-
-/// A sample type RSF can store: a [`Real`] with its native format.
-pub trait Sample: Real {
-    /// The RSF format of this type in host byte order.
-    const FORMAT: Format;
-}
-
-impl Sample for f32 {
-    const FORMAT: Format = Format::NativeFloat;
-}
-
-impl Sample for f64 {
-    const FORMAT: Format = Format::NativeDouble;
-}
-
-/// The precision a real-valued RSF file holds, for dispatching a tool.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Precision {
-    Single,
-    Double,
-}
-
-impl Precision {
-    /// The precision of a real format, or None for anything else.
-    pub fn of(f: Format) -> Option<Precision> {
-        match f {
-            Format::NativeFloat | Format::XdrFloat => Some(Precision::Single),
-            Format::NativeDouble => Some(Precision::Double),
-            _ => None,
-        }
-    }
-}

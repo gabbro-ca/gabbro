@@ -19,7 +19,7 @@
 
 use rayon::prelude::*;
 
-use crate::format::Axis;
+use crate::axis::Axis;
 use crate::Meta;
 
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB

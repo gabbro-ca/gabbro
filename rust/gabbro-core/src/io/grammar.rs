@@ -8,21 +8,13 @@
 
 use std::collections::HashMap;
 
+use crate::meta::Kv;
 use crate::{bail, Result};
 
 /// The bytes that separate header text from a binary in the same stream.
 pub const SEP: &[u8] = b"\x0c\x0c\x04";
 /// The longest header a reader accepts.
 pub const HDR_MAX: usize = 1 << 20;
-
-/// One binding. `quoted` records whether the value was (or will be)
-/// written as a quoted string.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Kv {
-    pub key: String,
-    pub val: String,
-    pub quoted: bool,
-}
 
 /// The bindings of a header: iteration is in first-assignment order,
 /// while each value follows last-assignment-wins.

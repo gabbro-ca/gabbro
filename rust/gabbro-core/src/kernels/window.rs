@@ -6,7 +6,7 @@
 // src/cli/gbcli.c.
 
 use crate::fmt::snap;
-use crate::format::Axis;
+use crate::axis::Axis;
 use crate::{bail, Meta, Result};
 
 const COORD_EPS: f64 = 1e-9;

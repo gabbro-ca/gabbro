@@ -8,7 +8,7 @@
 use clap::{ArgMatches, Command};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::kernels::transp::{transp_chunked, transp_meta, Plan};
-use gabbro_core::{bail, Input, Meta, Result, MAX_DIM};
+use gabbro_core::{bail, Input, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -60,7 +60,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let mut inp = Input::open(inputs[0].as_deref())?;
     // an axis named past the input's last is read from the header as C
     // reads it (a stray d3= without n3= still counts), then swapped
-    let mut meta = Meta::of(&inp.header);
+    let mut meta = inp.header.meta();
     while meta.axes.len() < pb {
         meta.axes.push(inp.header.axis(meta.axes.len() + 1));
     }
@@ -83,7 +83,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let mut out = cli::create_output("transp", m, &inputs, output.as_deref())?;
     out.header.set_format(inp.header.format);
-    transp_meta(&meta, pa, pb).apply(&mut out.header)?;
+    out.header.set_meta(&transp_meta(&meta, pa, pb))?;
 
     let sub = [plan.run, plan.na, plan.mid, plan.nb];
     match inp.mapped() {

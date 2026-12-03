@@ -1,0 +1,102 @@
+// files: open an RSF file into a Cube, and the numpy dtype of each RSF
+// format (and back).
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: original work.
+
+use std::path::{Path, PathBuf};
+
+use gabbro_core::{Format, Input, Layout, Meta, Output};
+use numpy::{PyArrayDescr, PyArrayDescrMethods};
+use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+
+use crate::arrays::raw_bytes;
+use crate::cube::Cube;
+use crate::err;
+
+/// The numpy dtype an RSF format maps as.
+pub(crate) fn dtype_of(f: Format) -> PyResult<&'static str> {
+    Ok(match f {
+        Format::NativeFloat => "=f4",
+        Format::XdrFloat => ">f4",
+        Format::NativeDouble => "=f8",
+        Format::NativeComplex => "=c8",
+        Format::NativeInt => "=i4",
+        Format::NativeShort => "=i2",
+        Format::NativeUchar => "u1",
+        Format::AsciiFloat => return Err(PyValueError::new_err("ascii_float has no fixed width to map")),
+    })
+}
+
+/// The RSF format numpy's `dtype` is written as.
+pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
+    let native = dt.is_native_byteorder() != Some(false);
+    Ok(match (dt.kind(), dt.itemsize(), native) {
+        (b'f', 4, true) => Format::NativeFloat,
+        (b'f', 4, false) if dt.byteorder() == b'>' => Format::XdrFloat,
+        (b'f', 8, true) => Format::NativeDouble,
+        (b'c', 8, true) => Format::NativeComplex,
+        (b'i', 4, true) => Format::NativeInt,
+        (b'i', 2, true) => Format::NativeShort,
+        (b'u', 1, _) => Format::NativeUchar,
+        _ => return Err(PyTypeError::new_err(format!("RSF has no format for dtype {dt}"))),
+    })
+}
+
+/// open(path) -> Cube
+///
+/// An RSF file read by the core, as `gb` reads it, its samples
+/// memory-mapped (read-only) where they lie.
+#[pyfunction]
+pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
+    let inp = Input::open(Some(&path)).map_err(err)?;
+    let meta = inp.header.meta();
+    let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
+    let np = py.import("numpy")?;
+    let dt = dtype_of(inp.header.format)?;
+    let data = match &inp.binary {
+        Some((file, off)) if shape.iter().all(|&n| n > 0) => {
+            let kw = PyDict::new(py);
+            kw.set_item("dtype", dt)?;
+            kw.set_item("mode", "r")?;
+            kw.set_item("offset", off)?;
+            kw.set_item("shape", shape)?;
+            np.call_method("memmap", (file,), Some(&kw))?
+        }
+        _ => np.call_method1("empty", (shape, dt))?,
+    };
+    Cube::make(&data, meta)
+}
+
+/// Write `data` with the header `meta` as an RSF file through the `gb`
+/// tools' writer (`Cube.write`). RSF has no double complex, so complex128
+/// is narrowed to native_complex, each value rounded once, as `gb fft1`
+/// does.
+pub(crate) fn write_rsf(
+    py: Python<'_>,
+    data: &Bound<'_, PyAny>,
+    meta: &Meta,
+    path: &Path,
+    pack: bool,
+    beside: bool,
+) -> PyResult<()> {
+    let mut data = data.clone();
+    if data.getattr("dtype")?.eq("complex128")? {
+        data = data.call_method1("astype", ("complex64",))?;
+    }
+    let (bytes, dt, _) = raw_bytes(py, &data)?;
+    let layout = match (pack, beside) {
+        (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
+        (true, false) => Layout::Packed,
+        (false, true) => Layout::Beside,
+        (false, false) => Layout::Auto,
+    };
+    let mut out = Output::create(Some(path), layout).map_err(err)?;
+    out.header.set_format(format_of(&dt)?);
+    out.header.set_meta(meta).map_err(err)?;
+    out.write(bytes.as_slice()?).map_err(err)?;
+    out.finish().map_err(err)
+}

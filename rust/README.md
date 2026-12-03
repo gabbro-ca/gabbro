@@ -6,9 +6,12 @@ The motivation is in the outside review notes (`gabbro-review.md` and `gabbro-ru
 
 ## Layout
 
-- `gabbro-core`: RSF reading and writing, the header grammar, the `GB_DATAPATH` placement rules, and the kernels. A kernel is a plain function over a slice in RSF order (axis 1 fastest), generic over `f32` and `f64`. `Real` is only a name for the num-traits bounds a kernel needs (`Float`, `AsPrimitive<f64>`, plus `FftNum` and `bytemuck::Pod`), and `Sample` adds the one thing num-traits can't give, the RSF format tag, for the I/O. No I/O in the kernels.
+- `gabbro-core`, in three layers that only depend downward:
+  - the model: `Axis` and `Meta` (a hypercube's axes, free keys and history), with no knowledge of any file format;
+  - `kernels`: each tool's numerics as plain functions over slices in RSF order (axis 1 fastest), generic over `f32` and `f64` (`Real` is only a name for the num-traits bounds a kernel needs), plus the tool's rule from one `Meta` to the next;
+  - `io`: everything about files. `format` (the element formats, `Sample`, samples to and from bytes), `grammar` (the header text), `header` (the `Header` and its conversion to and from `Meta`), `read` and `write` (`Input` and `Output`), `stream` (what's behind stdin and stdout, and paths in their ordinary form) and `datapath` (where a binary goes under `GB_DATAPATH`).
 - `gabbro-cli`: the `gb` command, one `clap` subcommand per tool (`gb window --f1 300 --n1 400 in.rsf out.rsf`). RSF on stdin and stdout, so pipes work as before. It does not keep the old `key=value` grammar.
-- `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import _gabbro_rs`).
+- `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import gabbro_rs`), split like the core: `cube` (the `Cube` and `Axis` classes), `io` (`open` and the format mapping), `arrays` (borrowing numpy arrays) and `tools` (one function per tool).
 - `compat/gb`: a test adapter, not part of the product. It puts the old `key=value` command line in front of the Rust tools so the existing test suites run unchanged against a mixed build.
 
 ## Building and testing

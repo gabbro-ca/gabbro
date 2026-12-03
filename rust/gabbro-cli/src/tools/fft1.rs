@@ -6,8 +6,8 @@
 
 use clap::{Arg, ArgMatches, Command};
 use gabbro_core::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Complex, Fft1Plan, Norm};
-use gabbro_core::rsf::decode;
-use gabbro_core::{bail, Format, Input, Meta, Output, Precision, Result, Sample};
+use gabbro_core::io::decode;
+use gabbro_core::{bail, Format, Input, Output, Precision, Result, Sample};
 
 use crate::cli;
 
@@ -98,7 +98,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
         );
     }
 
-    let meta = Meta::of(&inp.header);
+    let meta = inp.header.meta();
     let (nfft, ometa) = if !inverse {
         let mut nfft = n1_arg.unwrap_or(nin);
         if nfft < nin {
@@ -134,7 +134,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let mut out = cli::create_output("fft1", m, &inputs, output.as_deref())?;
     out.header.set_format(if inverse { Format::NativeFloat } else { Format::NativeComplex });
-    ometa.apply(&mut out.header)?;
+    out.header.set_meta(&ometa)?;
 
     // a block of traces at a time, so memory is a few megabytes, not the file
     let block = plan.block_traces(nin, ntr);
