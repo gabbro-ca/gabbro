@@ -88,7 +88,7 @@ impl Input {
         let stdin;
         let (file, stream_path, seekable): (&File, Option<PathBuf>, bool) = match path {
             Some(p) => {
-                owned = File::open(p).map_err(|e| Error::new(format!("cannot open '{}': {e}", p.display())))?;
+                owned = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                 let regular = owned.metadata().map(|m| m.is_file()).unwrap_or(false);
                 (&owned, Some(p.to_path_buf()), regular)
             }
@@ -158,7 +158,7 @@ impl Input {
                     Err(_) if path.is_none() => {
                         bin_path = PathBuf::from(in_val);
                         File::open(&bin_path).map_err(|e| {
-                            Error::new(format!("cannot open binary '{}': {e}", bin_path.display()))
+                            Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))
                         })?
                     }
                     Err(e) => bail!("cannot open binary '{}': {e}", bin_path.display()),
@@ -208,7 +208,7 @@ impl Input {
                 *push_pos += take;
                 r.read_exact(&mut buf[take..]).map_err(|e| match e.kind() {
                     io::ErrorKind::UnexpectedEof => Error::new("the input ended early"),
-                    _ => Error::new(format!("cannot read binary: {e}")),
+                    _ => Error::io(format!("cannot read binary: {e}")),
                 })
             }
         }

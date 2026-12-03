@@ -30,6 +30,7 @@ use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
 use crate::fmt::fmt_double;
+use crate::kernels::fft1::good_size;
 use crate::{bail, Real, Result};
 
 /// The filter asked for. A corner that is None passes everything on its
@@ -78,59 +79,36 @@ impl Bandpass {
             }
         Ok(())
     }
-
-    // the C tool's convention: a corner not given is 0.0
-    fn lo(&self) -> f64 {
-        self.flo.unwrap_or(0.0)
-    }
-
-    fn hi(&self) -> f64 {
-        self.fhi.unwrap_or(0.0)
-    }
 }
 
-/// The amplitude response at frequency f, both cuts multiplied.
-fn response(f: f64, flo: f64, fhi: f64, nlo: u32, nhi: u32) -> f64 {
+/// The amplitude response at frequency f, the cuts given multiplied
+/// (validate makes a given corner positive).
+fn response(f: f64, p: &Bandpass) -> f64 {
     let mut h = 1.0;
-    if flo > 0.0 {
-        h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * nlo as f64)).sqrt() } else { 0.0 };
+    if let Some(flo) = p.flo {
+        h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo as f64)).sqrt() } else { 0.0 };
     }
-    if fhi > 0.0 {
-        h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * nhi as f64)).sqrt();
+    if let Some(fhi) = p.fhi {
+        h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi as f64)).sqrt();
     }
     h
-}
-
-/// The next length at or above n with no prime factor beyond 11.
-fn good_size(mut n: usize) -> usize {
-    loop {
-        let mut m = n;
-        for p in [2, 3, 5, 7, 11] {
-            while m.is_multiple_of(p) {
-                m /= p;
-            }
-        }
-        if m == 1 {
-            return n;
-        }
-        n += 1;
-    }
 }
 
 /// The samples past which the impulse response falls below a millionth:
 /// the slowest corner's envelope exp(-2 pi fc sin(pi/(2 n)) t), and at
 /// least the trace for an odd low-cut order, whose tail is a power of t.
 fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
-    let (flo, fhi) = (p.lo(), p.hi());
     let mut rate = f64::INFINITY;
-    if flo > 0.0 {
+    if let Some(flo) = p.flo {
         rate = flo * (PI / (2.0 * p.nlo as f64)).sin();
     }
-    if fhi > 0.0 && fhi * (PI / (2.0 * p.nhi as f64)).sin() < rate {
+    if let Some(fhi) = p.fhi
+        && fhi * (PI / (2.0 * p.nhi as f64)).sin() < rate
+    {
         rate = fhi * (PI / (2.0 * p.nhi as f64)).sin();
     }
     let mut len = ((1e6f64).ln() / (2.0 * PI * rate * d)).ceil();
-    if flo > 0.0 && !p.nlo.is_multiple_of(2) && len < n as f64 {
+    if p.flo.is_some() && !p.nlo.is_multiple_of(2) && len < n as f64 {
         len = n as f64;
     }
     len
@@ -168,7 +146,7 @@ impl BandpassPlan {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
         }
         let nyq = 1.0 / (2.0 * d1);
-        if params.lo() >= nyq || params.hi() >= nyq {
+        if [params.flo, params.fhi].into_iter().flatten().any(|f| f >= nyq) {
             bail!("a corner at or past the Nyquist 1/(2 d1) = {} cuts nothing", fmt_double(nyq));
         }
         let mut nfft = n1;
@@ -181,7 +159,7 @@ impl BandpassPlan {
             nfft = good_size(n1 + len as usize);
         }
         let h = (0..nfft / 2 + 1)
-            .map(|k| response(k as f64 / (nfft as f64 * d1), params.lo(), params.hi(), params.nlo, params.nhi))
+            .map(|k| response(k as f64 / (nfft as f64 * d1), params))
             .collect();
         let mut planner = RealFftPlanner::<f64>::new();
         let fwd = planner.plan_fft_forward(nfft);

@@ -182,34 +182,76 @@ fn collect<T: bytemuck::Pod>(bytes: &[u8]) -> Vec<T> {
     v
 }
 
+/// A step as the user asked for it: a tool and its options, not yet
+/// fitted to an input. Starting it on a header checks that input (every
+/// refusal happens here, before any output exists) and gives the output's
+/// header and format and the running step, built for that input.
+pub trait StepSpec: Send + Sync {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started>;
+}
+
+/// A step as the user asked for it.
+pub type Step = Box<dyn StepSpec>;
+
+/// A started step: the header it makes, and how it runs.
+pub struct Started {
+    pub meta: Meta,
+    pub fmt: Format,
+    pub run: Run,
+}
+
+/// How a started step takes its samples.
+pub enum Run {
+    /// A block of whole traces at a time, so these steps are fused.
+    Trace(Box<dyn TraceRun>),
+    /// The whole cube at once: a barrier in the stream.
+    Whole(Box<dyn WholeRun>),
+}
+
 /// A step that works on whole traces: each block it is given is a number
 /// of complete traces (axis 1), and it returns complete output traces.
-pub trait TraceStep: Send {
-    /// The output header and format for an input of `m` in `fmt`; every
-    /// refusal happens here, before any output exists, and the step gets
-    /// ready (plans) for that input.
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)>;
-    /// Whole traces in, whole traces out. `first` is the index, among all
-    /// the traces this step sees, of the block's first trace.
+pub trait TraceRun: Send {
+    /// `first` is the index, among all the traces this step sees, of the
+    /// block's first trace.
     fn block(&self, first: usize, b: Block) -> Result<Block>;
 }
 
 /// A step that needs the whole cube at once.
-pub trait WholeStep: Send {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)>;
+pub trait WholeRun: Send {
     fn run(&self, b: Block) -> Result<Block>;
 }
 
-pub enum Step {
-    Trace(Box<dyn TraceStep>),
-    Whole(Box<dyn WholeStep>),
+/// An operation in place on real samples of either precision: the steps
+/// that only do arithmetic (bandpass, smooth) are this, once for both.
+pub trait RealOp {
+    fn apply<T: crate::Real>(&self, v: &mut [T]) -> Result<()>;
 }
 
-impl Step {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
+/// An operation that keeps some samples of each trace, whatever their
+/// type (window): `unit` elements of `T` make one sample.
+pub trait GatherOp {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T>;
+}
+
+impl Block {
+    /// `op` on the samples in place, when they are real; `tool` names the
+    /// step for the error when they are not.
+    pub fn apply_real(mut self, tool: &str, op: &impl RealOp) -> Result<Block> {
+        match &mut self {
+            Block::F32(v) => op.apply(v)?,
+            Block::F64(v) => op.apply(v)?,
+            _ => bail!("{tool} was handed samples of the wrong type"),
+        }
+        Ok(self)
+    }
+
+    /// The samples `op` keeps, in a block of the same type.
+    pub fn gather(&self, op: &impl GatherOp) -> Block {
         match self {
-            Step::Trace(s) => s.start(m, fmt),
-            Step::Whole(s) => s.start(m, fmt),
+            Block::F32(v) => Block::F32(op.gather(v, 1)),
+            Block::F64(v) => Block::F64(op.gather(v, 1)),
+            Block::C32(v) => Block::C32(op.gather(v, 1)),
+            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: op.gather(bytes, *esize) },
         }
     }
 }
@@ -293,12 +335,18 @@ impl Sink for Collect {
 /// small enough to stay in cache-friendly pieces.
 const BLOCK_BYTES: usize = 8 << 20;
 
-/// Steps run in order over one source into one sink, each with its tool's
-/// name and the history line it adds.
+/// One step of a pipeline: what was asked, the tool it is (which names
+/// it in a chain's errors), and the history line it writes.
+struct Entry {
+    spec: Step,
+    name: String,
+    stamp: String,
+}
+
+/// Steps run in order over one source into one sink.
 #[derive(Default)]
 pub struct Pipeline {
-    steps: Vec<(Step, String)>,
-    names: Vec<String>,
+    entries: Vec<Entry>,
     named: bool,
     budget: Option<u64>,
 }
@@ -328,6 +376,18 @@ impl Stage {
     fn bytes(&self) -> usize {
         self.counts.iter().product::<usize>() * self.fmt.esize()
     }
+
+    fn samples(&self) -> usize {
+        self.counts.iter().product()
+    }
+}
+
+/// Every step started: each one's running form and what it is given, and
+/// the output's header and format (its stage too, for sizing blocks).
+struct Plan {
+    steps: Vec<(Run, Stage)>,
+    out: Stage,
+    meta: Meta,
 }
 
 /// Where the next blocks come from: the source, or a whole step's result
@@ -355,11 +415,9 @@ impl Pipeline {
         Self::default()
     }
 
-    /// Add a step, the tool it is (which names it in a chain's errors),
-    /// and the history line it writes.
-    pub fn push(&mut self, name: impl Into<String>, step: Step, stamp: impl Into<String>) -> &mut Self {
-        self.steps.push((step, stamp.into()));
-        self.names.push(name.into());
+    /// Add a step, the tool it is, and the history line it writes.
+    pub fn push(&mut self, name: impl Into<String>, spec: Step, stamp: impl Into<String>) -> &mut Self {
+        self.entries.push(Entry { spec, name: name.into(), stamp: stamp.into() });
         self
     }
 
@@ -378,40 +436,41 @@ impl Pipeline {
     }
 
     pub fn len(&self) -> usize {
-        self.steps.len()
+        self.entries.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.steps.is_empty()
+        self.entries.is_empty()
     }
 
     /// Start every step on the header its predecessor makes, so that all
-    /// refusals come before any output: the input of each step, and the
-    /// output's header and format.
-    fn start(&mut self, meta: &Meta, fmt: Format) -> Result<(Vec<Stage>, Meta, Format)> {
+    /// refusals come before any output, then check the memory the steps
+    /// that need the whole cube will hold.
+    fn start(&self, meta: &Meta, fmt: Format) -> Result<Plan> {
+        let blame = |e: Error, name: &str| if self.named { e.from_step(name) } else { e };
         let (mut m, mut f) = (meta.clone(), fmt);
-        let mut stages = Vec::with_capacity(self.steps.len() + 1);
-        let named = self.named;
-        let blame = |name: &str, e: Error| if named { Error::new(format!("{name}: {e}")) } else { e };
-        for ((step, stamp), name) in self.steps.iter_mut().zip(&self.names) {
-            let (om, of) = step.start(&m, f).map_err(|e| blame(name, e))?;
-            stages.push(Stage { counts: m.counts(), fmt: f });
-            m = om;
+        let mut steps = Vec::with_capacity(self.entries.len());
+        for e in &self.entries {
+            let started = e.spec.start(&m, f).map_err(|err| blame(err, &e.name))?;
+            steps.push((started.run, Stage { counts: m.counts(), fmt: f }));
+            m = started.meta;
             // a written header never carries stray keys past its last axis
             m.beyond.clear();
-            m.history.push(stamp.clone());
-            f = of;
+            m.history.push(e.stamp.clone());
+            f = started.fmt;
         }
-        stages.push(Stage { counts: m.counts(), fmt: f });
+        let plan = Plan { steps, out: Stage { counts: m.counts(), fmt: f }, meta: m };
+
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
         // between it and an earlier one, that one's result too
         let budget = self.budget.unwrap_or_else(mem::default_budget) as usize;
         let mut feeding = 0;
-        for (j, (step, name)) in self.steps.iter().map(|(s, _)| s).zip(&self.names).enumerate() {
-            match step {
-                Step::Whole(_) => {
-                    let need = 2 * stages[j].bytes() + feeding;
+        let mut after_whole = false;
+        for ((run, stage), e) in plan.steps.iter().zip(&self.entries) {
+            match run {
+                Run::Whole(_) => {
+                    let need = 2 * stage.bytes() + feeding;
                     if need > budget {
                         let mb = |b: usize| b.div_ceil(1 << 20);
                         let what = format!(
@@ -419,101 +478,96 @@ impl Pipeline {
                             mb(need),
                             mb(budget)
                         );
-                        return Err(if named {
-                            blame(name, Error::new(format!("{what}; raise it with --mem, or split the chain here")))
+                        return Err(if self.named {
+                            Error::new(format!("{what}; raise it with --mem, or split the chain here")).from_step(&e.name)
                         } else {
                             Error::new(format!("{what}; raise it with --mem (gigabytes)"))
                         });
                     }
-                    feeding = 0;
+                    (feeding, after_whole) = (0, true);
                 }
-                Step::Trace(_) if j > 0 && matches!(self.steps[j - 1].0, Step::Whole(_)) => {
-                    feeding = stages[j].bytes();
-                }
-                Step::Trace(_) => {}
+                Run::Trace(_) if after_whole => (feeding, after_whole) = (stage.bytes(), false),
+                Run::Trace(_) => {}
             }
         }
-        stages.pop(); // the output's, needed only for the check above
-        Ok((stages, m, f))
+        Ok(plan)
     }
 
     /// The output header and format this pipeline makes from `meta` in
     /// `fmt`, without running it.
-    pub fn header(&mut self, meta: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        self.start(meta, fmt).map(|(_, m, f)| (m, f))
+    pub fn header(&self, meta: &Meta, fmt: Format) -> Result<(Meta, Format)> {
+        let plan = self.start(meta, fmt)?;
+        Ok((plan.meta, plan.out.fmt))
     }
 
     /// Run the steps over the samples of `src` (described by `meta` and
-    /// `fmt`) into `sink`.
-    pub fn run(&mut self, meta: &Meta, fmt: Format, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
-        let (stages, out_meta, out_fmt) = self.start(meta, fmt)?;
-        sink.start(&out_meta, out_fmt)?;
+    /// `fmt`) into `sink`: each run of trace steps streams a block at a
+    /// time, into the sink or into the whole step that ends the run, whose
+    /// result then feeds what follows.
+    pub fn run(&self, meta: &Meta, fmt: Format, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
+        let Plan { steps, out, meta: out_meta } = self.start(meta, fmt)?;
+        sink.start(&out_meta, out.fmt)?;
         let mut feed = Feed::Source(src);
-        if self.steps.is_empty() {
+        let mut steps = steps.into_iter().peekable();
+        if steps.peek().is_none() {
             let n = meta.counts().iter().product();
             return sink.write(&feed.next(fmt, n)?.encode(fmt));
         }
-        let mut i = 0;
-        while i < self.steps.len() {
-            // the run of trace steps from i, up to a whole step or the end
-            let end = (i..self.steps.len()).find(|&j| matches!(self.steps[j].0, Step::Whole(_))).unwrap_or(self.steps.len());
-            let mut collected = (end < self.steps.len()).then(|| Block::empty(stages[end].fmt));
-            if end > i {
-                let n1 = stages[i].n1();
-                let ntr = stages[i].traces();
-                // traces per block: sized by the widest trace anywhere in
-                // the run (fft1 --n1 can make each one far wider than it came
-                // in), so a block stays near BLOCK_BYTES at every step
-                let out_trace = stages.get(end).map(Stage::trace_bytes).unwrap_or_else(|| out_trace_bytes(&out_meta, out_fmt));
-                let widest = stages[i..end].iter().map(Stage::trace_bytes).chain([out_trace]).max().unwrap_or(1);
+        loop {
+            // a segment: the trace steps up to the next whole step (or the end)
+            let mut traces = Vec::new();
+            while let Some((Run::Trace(t), stage)) = steps.next_if(|(run, _)| matches!(run, Run::Trace(_))) {
+                traces.push((t, stage));
+            }
+            // the next step, if any, is the whole step that ends the segment
+            let whole = steps.next().map(|(run, stage)| match run {
+                Run::Whole(w) => (w, stage),
+                Run::Trace(_) => unreachable!("next_if took every trace step"),
+            });
+            let after = whole.as_ref().map(|(_, s)| s).unwrap_or(&out);
+            let mut collected = whole.as_ref().map(|(_, s)| Block::empty(s.fmt));
+            if let Some((_, first)) = traces.first() {
+                // traces per block: sized by the widest trace anywhere in the
+                // segment (fft1 --n1 can make each far wider than it came in),
+                // so a block stays near BLOCK_BYTES at every step
+                let widest = traces.iter().map(|(_, s)| s.trace_bytes()).chain([after.trace_bytes()]).max().unwrap_or(1);
+                let (n1, ntr) = (first.n1(), first.traces());
                 let per = (BLOCK_BYTES / widest.max(1)).clamp(1, ntr.max(1));
-                let mut seen = vec![0usize; end - i];
+                let mut seen = vec![0usize; traces.len()];
                 for done in (0..ntr).step_by(per) {
                     let k = per.min(ntr - done);
-                    let mut b = feed.next(stages[i].fmt, k * n1)?;
-                    for (j, s) in (i..end).enumerate() {
-                        let Step::Trace(step) = &self.steps[s].0 else { unreachable!("a run of trace steps") };
+                    let mut b = feed.next(first.fmt, k * n1)?;
+                    for ((step, stage), seen) in traces.iter().zip(seen.iter_mut()) {
                         // an empty axis 1 still has its traces, of no samples
-                        let n = b.len().checked_div(stages[s].n1()).unwrap_or(k);
-                        b = step.block(seen[j], b)?;
-                        seen[j] += n;
+                        let n = b.len().checked_div(stage.n1()).unwrap_or(k);
+                        b = step.block(*seen, b)?;
+                        *seen += n;
                     }
                     match &mut collected {
                         Some(c) => c.append(b)?,
-                        None => sink.write(&b.encode(out_fmt))?,
+                        None => sink.write(&b.encode(out.fmt))?,
                     }
                 }
             }
-            if end == self.steps.len() {
-                return Ok(());
-            }
-            // the whole step (its memory checked in start): all of its
-            // input in memory, then its result feeds whatever follows
-            let st = &stages[end];
-            let whole = match collected {
-                Some(c) if end > i => c,
-                _ => feed.next(st.fmt, st.counts.iter().product())?,
+            let Some((step, stage)) = whole else { return Ok(()) };
+            // the whole step (its memory checked in start): all of its input,
+            // then its result feeds whatever follows
+            let input = match collected {
+                Some(c) if !traces.is_empty() => c,
+                _ => feed.next(stage.fmt, stage.samples())?,
             };
-            let Step::Whole(step) = &self.steps[end].0 else { unreachable!("found as a whole step") };
-            let result = step.run(whole)?;
-            if end + 1 == self.steps.len() {
-                return sink.write(&result.encode(out_fmt));
+            let result = step.run(input)?;
+            if steps.peek().is_none() {
+                return sink.write(&result.encode(out.fmt));
             }
             feed = Feed::Memory(result, 0);
-            i = end + 1;
         }
-        Ok(())
     }
-}
-
-/// Bytes of one output trace.
-fn out_trace_bytes(m: &Meta, fmt: Format) -> usize {
-    m.counts().first().copied().unwrap_or(1) * fmt.esize()
 }
 
 /// Run `pipeline` over an opened input into `out` (an output file, as a
 /// `gb` tool does, or any other sink).
-pub fn run_files(pipeline: &mut Pipeline, inp: &mut Input, out: &mut dyn Sink) -> Result<()> {
+pub fn run_files(pipeline: &Pipeline, inp: &mut Input, out: &mut dyn Sink) -> Result<()> {
     let (meta, fmt) = (inp.header.meta(), inp.header.format);
     pipeline.run(&meta, fmt, inp, out)
 }

@@ -9,7 +9,7 @@
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::kernels::bandpass::Bandpass;
 use gabbro_core::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Complex, Norm};
-use gabbro_core::kernels::transp::transp_meta;
+use gabbro_core::kernels::transp::{parse_plane, transp_meta};
 use gabbro_core::kernels::window::{window_bytes, window_meta, AxisSel};
 use gabbro_core::kernels::{bandpass as bp, fft1 as ft, smooth as sm, transp as tr};
 use gabbro_core::{Meta, Real, MAX_DIM};
@@ -342,11 +342,7 @@ pub(crate) fn ifft1<'py>(py: Python<'py>, spec: &Bound<'py, PyAny>, n1: Option<u
 #[pyfunction]
 #[pyo3(signature = (a, plane=12))]
 pub(crate) fn transp<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, plane: usize) -> PyResult<Bound<'py, PyAny>> {
-    let (pa, pb) = (plane / 10, plane % 10);
-    if !(1..=MAX_DIM).contains(&pa) || !(1..=MAX_DIM).contains(&pb) || pa == pb || plane > 99 {
-        return Err(PyValueError::new_err(format!("plane={plane} must name two different axes, 1 to {MAX_DIM}")));
-    }
-    let (pa, pb) = (pa.min(pb), pa.max(pb));
+    let (pa, pb) = parse_plane(plane as i64).map_err(err)?;
     let cube = to_cube(py, a)?;
     let src = cube.as_ref().map(|(d, _)| d.clone()).unwrap_or_else(|| a.clone());
     let (bytes, dtype, shape) = raw_bytes(py, &src)?;

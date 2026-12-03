@@ -69,7 +69,7 @@ pub(crate) fn chain<'py>(
     pack: bool,
     beside: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let mut p: Pipeline = gabbro_cli::tools::chain::parse(&words(py, &steps)?).map_err(err)?;
+    let p: Pipeline = gabbro_cli::tools::chain::parse(&words(py, &steps)?).map_err(err)?;
     let layout = layout(pack, beside)?;
 
     // a path: the core reads it, mapped or streamed, as gb would
@@ -82,13 +82,13 @@ pub(crate) fn chain<'py>(
                     // every refusal before the output exists, and never the input itself
                     p.header(&inp.header.meta(), inp.header.format)?;
                     let mut sink = Output::create_guarded(Some(o), layout, &input_files(&inp))?;
-                    run_files(&mut p, &mut inp, &mut sink)?;
+                    run_files(&p, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
                 }
                 None => {
                     let mut sink = Collect::default();
-                    run_files(&mut p, &mut inp, &mut sink)?;
+                    run_files(&p, &mut inp, &mut sink)?;
                     Ok(sink)
                 }
             }

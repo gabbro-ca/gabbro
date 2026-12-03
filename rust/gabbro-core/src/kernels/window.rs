@@ -147,9 +147,12 @@ pub fn pick<T: Copy>(trace: &[T], unit: usize, w: &Win, rows: Option<&[usize]>, 
         }
         None if w.j == 1 => out.extend_from_slice(&trace[w.f * unit..(w.f + w.n) * unit]),
         None => {
+            let before = out.len();
             for c in trace[w.f * unit..].chunks_exact(unit).step_by(w.j).take(w.n) {
                 out.extend_from_slice(c);
             }
+            // the walk stops at the trace's end: a window past it would be short
+            debug_assert_eq!(out.len() - before, w.n * unit, "window: picks past the trace");
         }
     }
 }

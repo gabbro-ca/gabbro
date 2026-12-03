@@ -183,7 +183,7 @@ pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Resul
     if let Some(note) = &out.note {
         eprintln!("gb {tool}: {note}");
     }
-    pipeline::run_files(&mut pipeline, &mut inp, &mut out)?;
+    pipeline::run_files(&pipeline, &mut inp, &mut out)?;
     out.finish()
 }
 

@@ -57,7 +57,7 @@ pub struct Output {
 
 fn mkdir_parents(p: &Path) -> Result<()> {
     if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(|e| Error::new(format!("cannot create directory '{}': {e}", dir.display())))?;
+        fs::create_dir_all(dir).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", dir.display())))?;
     }
     Ok(())
 }
@@ -137,7 +137,7 @@ impl Output {
                 }
                 out.refuse(p, inputs)?;
                 out.hdr_path = Some(p.to_path_buf());
-                let f = File::create(p).map_err(|e| Error::new(format!("cannot create '{}': {e}", p.display())))?;
+                let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
                 out.hdr = Some(BufWriter::with_capacity(1 << 20, Box::new(f)));
             }
         }
@@ -184,14 +184,14 @@ impl Output {
         if !Path::new(&root).is_absolute() {
             bail!("GB_DATAPATH must be an absolute path, not '{root}'");
         }
-        fs::create_dir_all(&root).map_err(|e| Error::new(format!("cannot create directory '{root}': {e}")))?;
-        let rroot = resolve(Path::new(&root)).map_err(|e| Error::new(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
+        fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{root}': {e}")))?;
+        let rroot = resolve(Path::new(&root)).map_err(|e| Error::io(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
         let dir = match path.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => std::env::current_dir()?,
         };
         let rdir = resolve(&dir).map_err(|e| {
-            Error::new(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display()))
+            Error::io(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display()))
         })?;
         if rdir.starts_with(&rroot) {
             self.note = Some(format!(
@@ -238,13 +238,13 @@ impl Output {
             text.extend_from_slice(SEP);
         }
         let hdr = self.hdr.as_mut().expect("header stream");
-        hdr.write_all(&text).map_err(|e| Error::new(format!("cannot write header: {e}")))?;
+        hdr.write_all(&text).map_err(|e| Error::io(format!("cannot write header: {e}")))?;
         self.flushed = true;
         if !self.inlined {
-            hdr.flush().map_err(|e| Error::new(format!("cannot write header: {e}")))?;
+            hdr.flush().map_err(|e| Error::io(format!("cannot write header: {e}")))?;
             let bp = self.bin_path.clone().expect("planned binary");
             self.bin_made = !bp.exists();
-            let f = File::create(&bp).map_err(|e| Error::new(format!("cannot create binary '{}': {e}", bp.display())))?;
+            let f = File::create(&bp).map_err(|e| Error::io(format!("cannot create binary '{}': {e}", bp.display())))?;
             self.bin = Some(BufWriter::with_capacity(1 << 20, Box::new(f)));
         }
         Ok(())
@@ -256,7 +256,7 @@ impl Output {
         let w = if self.inlined { self.hdr.as_mut() } else { self.bin.as_mut() };
         w.expect("binary stream")
             .write_all(bytes)
-            .map_err(|e| Error::new(format!("cannot write binary: {e}")))
+            .map_err(|e| Error::io(format!("cannot write binary: {e}")))
     }
 
     /// Write samples of type `T` in the output's format, which must hold
@@ -287,7 +287,7 @@ impl Output {
     pub fn finish(mut self) -> Result<()> {
         self.flush_header()?;
         for w in [self.bin.as_mut(), self.hdr.as_mut()].into_iter().flatten() {
-            w.flush().map_err(|e| Error::new(format!("cannot flush output: {e}")))?;
+            w.flush().map_err(|e| Error::io(format!("cannot flush output: {e}")))?;
         }
         self.finished = true;
         Ok(())

@@ -50,6 +50,8 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
         // the lags summed in ascending order, as the C tool sums them
         let sum = |acc: f64, (&w, x): (&f64, f64)| fmac(acc, w, x);
         let (a, b) = if n >= span { (half, n - half) } else { (n, n) };
+        // one window per interior sample; the zip stops at the shorter side
+        debug_assert_eq!(s.len().saturating_sub(span - 1).min(b - a), b - a, "smooth: interior windows short");
         for (out, win) in d[a..b].iter_mut().zip(s.windows(span)) {
             *out = T::from_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum)).unwrap();
         }
@@ -139,7 +141,7 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
     let mut wk: Vec<f64> = Vec::new();
     let mut work: Vec<T> = Vec::new();
     if wk.try_reserve_exact(2 * maxrect - 1).is_err() || work.try_reserve_exact(data.len()).is_err() {
-        return Err(Error::new("out of memory".to_string()));
+        return Err(Error::out_of_memory("out of memory for the working copy"));
     }
     work.resize(data.len(), T::zero());
 

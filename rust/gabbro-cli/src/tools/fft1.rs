@@ -6,7 +6,8 @@
 
 use clap::{Arg, ArgMatches, Command};
 use gabbro_core::kernels::fft1::Norm;
-use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::pipeline::steps::{self, Fft1};
+use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
@@ -55,7 +56,9 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
         eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
     }
     let norm = Norm::parse(m.get_one::<String>("norm").map(String::as_str).unwrap_or("backward"))?;
-    Ok(steps::fft1(inverse, norm, m.get_one::<i64>("n1").copied(), opt))
+    let n1 = m.get_one::<i64>("n1").copied();
+    let dir = if inverse { Fft1::Inverse { n1 } } else { Fft1::Forward { n1, opt } };
+    Ok(steps::fft1(dir, norm))
 }
 
 /// A block of traces at a time, so memory is a few megabytes, not the

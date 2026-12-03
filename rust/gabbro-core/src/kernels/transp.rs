@@ -19,7 +19,7 @@
 
 use rayon::prelude::*;
 
-use crate::Meta;
+use crate::{bail, Meta};
 
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
 /// on each side, comfortably inside L1.
@@ -59,6 +59,17 @@ impl Plan {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+}
+
+/// The two axes a `plane` names, as two digits (13 swaps axes 1 and 3),
+/// smaller first.
+pub fn parse_plane(plane: i64) -> crate::Result<(usize, usize)> {
+    let (a, b) = (plane / 10, plane % 10);
+    let axis = 1..=crate::MAX_DIM as i64;
+    if !(10..=99).contains(&plane) || !axis.contains(&a) || !axis.contains(&b) || a == b {
+        bail!("plane={plane} is not two distinct axes");
+    }
+    Ok((a.min(b) as usize, a.max(b) as usize))
 }
 
 /// The header after swapping axes `a` and `b` (1-based): they trade

@@ -258,3 +258,12 @@ def test_zero_dimensional_input_is_refused_not_a_panic():
                  lambda: gr.chain(np.float32(1), "smooth --rect1 3")):
         with pytest.raises(ValueError):
             call()
+
+
+def test_errors_raise_the_exception_for_their_kind(work):
+    with pytest.raises(OSError, match="cannot open"):
+        gr.open("no-such-file.rsf")             # a file that failed
+    with pytest.raises(ValueError, match="d1="):
+        gr.fft1(Cube(np.zeros((3, 4), "f4"), (Axis(4, 0.0), Axis(3))))  # an input the tool refuses
+    with pytest.raises(ValueError, match="plane=11"):
+        gr.transp(np.zeros((2, 3)), plane=11)

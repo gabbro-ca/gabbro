@@ -1,5 +1,6 @@
-// the tools as pipeline steps: each one's checks and header rule, and its
-// kernel over a block of traces (or the whole cube).
+// the tools as pipeline steps: each one's options, its checks and header
+// rule when started on an input, and its kernel over a block of traces (or
+// the whole cube) once started.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -8,7 +9,7 @@
 
 use num_complex::Complex;
 
-use super::{Block, Step, TraceStep, WholeStep};
+use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::format::{Format, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Fft1Plan, Norm};
@@ -16,27 +17,20 @@ use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_into, transp_meta};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
-use crate::{bail, Error, Result, MAX_DIM};
-
-fn wrong_type(tool: &str) -> Error {
-    Error::new(format!("{tool} was handed samples of the wrong type"))
-}
+use crate::{bail, Error, Real, Result, MAX_DIM};
 
 // ---- bandpass -----------------------------------------------------------------
 
-struct BandpassStep {
-    params: Bandpass,
-    plan: Option<BandpassPlan>,
-}
+struct BandpassSpec(Bandpass);
 
 /// `gb bandpass`: a zero-phase Butterworth filter along axis 1.
 pub fn bandpass(params: Bandpass) -> Result<Step> {
     params.validate()?;
-    Ok(Step::Trace(Box::new(BandpassStep { params, plan: None })))
+    Ok(Box::new(BandpassSpec(params)))
 }
 
-impl TraceStep for BandpassStep {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
+impl StepSpec for BandpassSpec {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         if Precision::of(fmt).is_none() {
             bail!(
                 "real data only (float or double); run dd first (a complex spectrum already has fft1's axis to \
@@ -45,49 +39,55 @@ impl TraceStep for BandpassStep {
         }
         let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
         // settles every refusal on the axis before the output exists
-        self.plan = Some(BandpassPlan::new(ax1.n.max(0) as usize, ax1.d, &self.params)?);
+        let plan = BandpassPlan::new(ax1.n.max(0) as usize, ax1.d, &self.0)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }
-        Ok((m.clone(), fmt))
+        Ok(Started { meta: m.clone(), fmt, run: Run::Trace(Box::new(BandpassRun(plan))) })
     }
+}
 
+struct BandpassRun(BandpassPlan);
+
+impl RealOp for BandpassRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for BandpassRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
-        let plan = self.plan.as_ref().expect("started");
-        Ok(match b {
-            Block::F32(mut v) => {
-                plan.apply(&mut v)?;
-                Block::F32(v)
-            }
-            Block::F64(mut v) => {
-                plan.apply(&mut v)?;
-                Block::F64(v)
-            }
-            _ => return Err(wrong_type("bandpass")),
-        })
+        b.apply_real("bandpass", self)
     }
 }
 
 // ---- fft1 ---------------------------------------------------------------------
 
-struct Fft1Step {
-    inverse: bool,
+/// Which way `fft1` goes, and the length of the transform.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fft1 {
+    /// Traces to half spectra, each trace zero-padded to `n1` (the
+    /// input's length by default), rounded up to a fast length with `opt`.
+    Forward { n1: Option<i64>, opt: bool },
+    /// Half spectra back to traces of `n1` samples (by default the length
+    /// the forward recorded).
+    Inverse { n1: Option<i64> },
+}
+
+struct Fft1Spec {
+    dir: Fft1,
     norm: Norm,
-    n1: Option<i64>,
-    opt: bool,
-    nin: usize,
-    plan: Option<Fft1Plan>,
 }
 
-/// `gb fft1`: the half spectrum of every trace, padded to `n1` (a fast
-/// length with `opt`), or with `inverse` the traces back from one.
-pub fn fft1(inverse: bool, norm: Norm, n1: Option<i64>, opt: bool) -> Step {
-    Step::Trace(Box::new(Fft1Step { inverse, norm, n1, opt, nin: 0, plan: None }))
+/// `gb fft1`: the half spectrum of every trace, or its inverse.
+pub fn fft1(dir: Fft1, norm: Norm) -> Step {
+    Box::new(Fft1Spec { dir, norm })
 }
 
-impl TraceStep for Fft1Step {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        if self.inverse {
+impl StepSpec for Fft1Spec {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
+        let inverse = matches!(self.dir, Fft1::Inverse { .. });
+        if inverse {
             if fmt != Format::NativeComplex {
                 bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
             }
@@ -102,75 +102,82 @@ impl TraceStep for Fft1Step {
         if ax1.d.is_nan() || ax1.d <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
         }
-        let (nfft, out) = if !self.inverse {
-            let mut nfft = self.n1.unwrap_or(nin);
-            if nfft < nin {
-                bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
+        let (nfft, meta) = match self.dir {
+            Fft1::Forward { n1, opt } => {
+                let mut nfft = n1.unwrap_or(nin);
+                if nfft < nin {
+                    bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
+                }
+                if nfft > i32::MAX as i64 {
+                    bail!("--n1 {nfft} is past the longest axis a header holds");
+                }
+                if opt {
+                    nfft = good_size(nfft as usize) as i64;
+                }
+                (nfft as usize, forward_meta(m, nfft as usize)?)
             }
-            if nfft > i32::MAX as i64 {
-                bail!("--n1 {nfft} is past the longest axis a header holds");
-            }
-            if self.opt {
-                nfft = good_size(nfft as usize) as i64;
-            }
-            (nfft as usize, forward_meta(m, nfft as usize)?)
-        } else {
             // the forward recorded the axis it replaced, so the round trip
             // gives back the typed values; a spectrum from elsewhere is derived
-            inverse_meta(m, self.n1)?
+            Fft1::Inverse { n1 } => inverse_meta(m, n1)?,
         };
         if m.counts().iter().skip(1).product::<usize>() < 1 {
             bail!("the input holds no traces");
         }
-        self.nin = nin as usize;
-        self.plan = Some(Fft1Plan::new(nfft));
-        Ok((out, if self.inverse { Format::NativeFloat } else { Format::NativeComplex }))
+        let run = Fft1Run { inverse, norm: self.norm, nin: nin as usize, plan: Fft1Plan::new(nfft) };
+        let fmt = if inverse { Format::NativeFloat } else { Format::NativeComplex };
+        Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
     }
+}
 
+struct Fft1Run {
+    inverse: bool,
+    norm: Norm,
+    nin: usize,
+    plan: Fft1Plan,
+}
+
+impl TraceRun for Fft1Run {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
-        let plan = self.plan.as_ref().expect("started");
-        let (nfft, nc) = (plan.nfft(), half_len(plan.nfft()));
+        let (nfft, nc) = (self.plan.nfft(), half_len(self.plan.nfft()));
+        // the sample type changes here, so each case is its own
         Ok(match (self.inverse, b) {
             (false, Block::F32(v)) => {
                 let mut spec = vec![Complex::new(0.0f32, 0.0); v.len() / self.nin * nc];
-                plan.forward_into(&v, self.nin, &mut spec, self.norm);
+                self.plan.forward_into(&v, self.nin, &mut spec, self.norm);
                 Block::C32(spec)
             }
             (false, Block::F64(v)) => {
                 // RSF has no double complex: each f64 bin is rounded once, as gb fft1 writes it
                 let mut spec = vec![Complex::new(0.0f64, 0.0); v.len() / self.nin * nc];
-                plan.forward_into(&v, self.nin, &mut spec, self.norm);
+                self.plan.forward_into(&v, self.nin, &mut spec, self.norm);
                 Block::C32(spec.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect())
             }
             (true, Block::C32(v)) => {
                 let mut out = vec![0.0f32; v.len() / nc * nfft];
-                plan.inverse_into(&v, &mut out, self.norm);
+                self.plan.inverse_into(&v, &mut out, self.norm);
                 Block::F32(out)
             }
-            _ => return Err(wrong_type("fft1")),
+            _ => bail!("fft1 was handed samples of the wrong type"),
         })
     }
 }
 
 // ---- window -------------------------------------------------------------------
 
-struct WindowStep {
+struct WindowSpec {
     sels: Vec<AxisSel>,
     squeeze: bool,
     names: Option<Vec<String>>,
-    nin: Vec<usize>,
-    wins: Vec<Win>,
-    rows: Option<Vec<usize>>,
 }
 
 /// `gb window`: a regular subset of every axis (`sels`, axis 1 first),
 /// or with `names` the named rows of axis 1 (keyN= keys) in that order.
 pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> Step {
-    Step::Trace(Box::new(WindowStep { sels, squeeze, names, nin: Vec::new(), wins: Vec::new(), rows: None }))
+    Box::new(WindowSpec { sels, squeeze, names })
 }
 
-impl TraceStep for WindowStep {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
+impl StepSpec for WindowSpec {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         let rows: Option<Vec<usize>> = match &self.names {
             None => None,
             Some(names) => {
@@ -178,78 +185,78 @@ impl TraceStep for WindowStep {
                     bail!("--rows replaces the window options on axis 1");
                 }
                 let n1 = m.axes.first().map(|a| a.n).unwrap_or(0);
-                let mut idx = Vec::new();
-                for name in names {
-                    let k = (1..=n1 as usize).find(|k| m.get(&format!("key{k}")) == Some(name.as_str())).ok_or_else(
-                        || Error::new(format!("--rows names \"{name}\" but no key1=..key{n1}= holds it")),
-                    )?;
-                    idx.push(k - 1);
-                }
-                Some(idx)
+                let row = |name: &String| {
+                    (1..=n1 as usize)
+                        .find(|k| m.get(&format!("key{k}")) == Some(name.as_str()))
+                        .map(|k| k - 1)
+                        .ok_or_else(|| Error::new(format!("--rows names \"{name}\" but no key1=..key{n1}= holds it")))
+                };
+                Some(names.iter().map(row).collect::<Result<_>>()?)
             }
         };
-        let (wins, mut out) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
+        let (wins, mut meta) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
         if let Some(names) = &self.names {
-            out.remove_prefix("key");
+            meta.remove_prefix("key");
             for (i, name) in names.iter().enumerate() {
-                out.set_str(&format!("key{}", i + 1), name)?;
+                meta.set_str(&format!("key{}", i + 1), name)?;
             }
         }
-        self.rows = rows;
-        self.nin = m.counts();
-        self.wins = wins;
-        Ok((out, fmt))
+        let run = WindowRun { nin: m.counts(), wins, rows };
+        Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
     }
+}
 
-    fn block(&self, first: usize, b: Block) -> Result<Block> {
-        // trace g (counting from 0 over axes 2..) is kept when each of its
-        // indices is one the window takes; its samples are the picks
-        let keep = |g: usize| {
-            let mut rest = g;
-            self.nin.iter().zip(&self.wins).skip(1).all(|(&n, w)| {
-                let i = rest % n.max(1);
-                rest /= n.max(1);
-                i >= w.f && (i - w.f).is_multiple_of(w.j) && (i - w.f) / w.j < w.n
-            })
-        };
-        let (w1, rows) = (&self.wins[0], self.rows.as_deref());
-        let n1 = self.nin.first().copied().unwrap_or(1);
-        Ok(match b {
-            Block::F32(v) => Block::F32(gather_as(&v, 1, n1, first, w1, rows, &keep)),
-            Block::F64(v) => Block::F64(gather_as(&v, 1, n1, first, w1, rows, &keep)),
-            Block::C32(v) => Block::C32(gather_as(&v, 1, n1, first, w1, rows, &keep)),
-            Block::Raw { esize, bytes } => Block::Raw { esize, bytes: gather_as(&bytes, esize, n1, first, w1, rows, &keep) },
+struct WindowRun {
+    nin: Vec<usize>,
+    wins: Vec<Win>,
+    rows: Option<Vec<usize>>,
+}
+
+impl WindowRun {
+    /// Trace g (counting from 0 over axes 2..) is kept when each of its
+    /// indices is one the window takes.
+    fn keeps(&self, g: usize) -> bool {
+        let mut rest = g;
+        self.nin.iter().zip(&self.wins).skip(1).all(|(&n, w)| {
+            let i = rest % n.max(1);
+            rest /= n.max(1);
+            i >= w.f && (i - w.f).is_multiple_of(w.j) && (i - w.f) / w.j < w.n
         })
     }
 }
 
-/// The kept traces of a block (each `n1` elements of `unit`), each
-/// reduced to the samples the window keeps.
-fn gather_as<T: Copy>(
-    src: &[T],
-    unit: usize,
-    n1: usize,
+/// A window over one block: which traces it keeps (by their index among
+/// all traces) and which samples of each.
+struct WindowBlock<'a> {
+    run: &'a WindowRun,
     first: usize,
-    w1: &Win,
-    rows: Option<&[usize]>,
-    keep: &impl Fn(usize) -> bool,
-) -> Vec<T> {
-    let mut out = Vec::new();
-    for (t, trace) in src.chunks_exact((n1 * unit).max(1)).enumerate() {
-        if keep(first + t) {
-            pick(trace, unit, w1, rows, &mut out);
+}
+
+impl GatherOp for WindowBlock<'_> {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        let n1 = self.run.nin.first().copied().unwrap_or(1);
+        let mut out = Vec::new();
+        for (t, trace) in v.chunks_exact((n1 * unit).max(1)).enumerate() {
+            if self.run.keeps(self.first + t) {
+                pick(trace, unit, &self.run.wins[0], self.run.rows.as_deref(), &mut out);
+            }
         }
+        out
     }
-    out
+}
+
+impl TraceRun for WindowRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(&WindowBlock { run: self, first }))
+    }
 }
 
 // ---- smooth -------------------------------------------------------------------
 
-struct SmoothStep {
+struct SmoothSpec {
     rect: Vec<Option<usize>>,
     repeat: usize,
-    counts: Vec<usize>,
-    full: Vec<usize>,
+    along_1: bool,
 }
 
 /// `gb smooth`: triangle smoothing of radius `rect[i]` along axis i+1
@@ -257,12 +264,11 @@ struct SmoothStep {
 /// along a slower axis it needs the whole cube.
 pub fn smooth_step(rect: Vec<Option<usize>>, repeat: usize) -> Step {
     let along_1 = rect.iter().skip(1).all(|r| r.unwrap_or(1) <= 1);
-    let s = SmoothStep { rect, repeat, counts: Vec::new(), full: Vec::new() };
-    if along_1 { Step::Trace(Box::new(s)) } else { Step::Whole(Box::new(s)) }
+    Box::new(SmoothSpec { rect, repeat, along_1 })
 }
 
-impl SmoothStep {
-    fn begin(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
+impl StepSpec for SmoothSpec {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         if Precision::of(fmt).is_none() {
             bail!("real data only; run dd first");
         }
@@ -273,78 +279,86 @@ impl SmoothStep {
         if let Some(ax) = (nd + 1..=MAX_DIM).find(|&ax| self.rect.get(ax - 1).is_some_and(Option::is_some)) {
             bail!("axis {ax} outside the input's {nd}");
         }
-        self.counts = m.counts();
-        self.full = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(1)).collect();
-        if self.counts.iter().product::<usize>() == 0 {
+        let counts = m.counts();
+        if counts.iter().product::<usize>() == 0 {
             bail!("the input holds nothing to smooth");
         }
-        Ok((m.clone(), fmt))
-    }
-
-    fn apply(&self, b: Block, shape: &[usize], rect: &[usize]) -> Result<Block> {
-        Ok(match b {
-            Block::F32(mut v) => {
-                smooth(&mut v, shape, rect, self.repeat)?;
-                Block::F32(v)
-            }
-            Block::F64(mut v) => {
-                smooth(&mut v, shape, rect, self.repeat)?;
-                Block::F64(v)
-            }
-            _ => return Err(wrong_type("smooth")),
-        })
+        let rect: Vec<usize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(1)).collect();
+        let run = SmoothRun { counts, rect, repeat: self.repeat };
+        let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
+        Ok(Started { meta: m.clone(), fmt, run })
     }
 }
 
-impl TraceStep for SmoothStep {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        self.begin(m, fmt)
-    }
+struct SmoothRun {
+    counts: Vec<usize>,
+    rect: Vec<usize>,
+    repeat: usize,
+}
 
+/// Smoothing of samples laid out as `shape` (axis 1 first).
+struct SmoothOp<'a> {
+    shape: &'a [usize],
+    rect: &'a [usize],
+    repeat: usize,
+}
+
+impl RealOp for SmoothOp<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        smooth(v, self.shape, self.rect, self.repeat)
+    }
+}
+
+impl TraceRun for SmoothRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        // along axis 1 only: this block's traces as a cube of two axes
         let n1 = self.counts[0].max(1);
         let shape = [n1, b.len() / n1];
-        self.apply(b, &shape, &[self.full[0], 1])
+        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], 1], repeat: self.repeat })
     }
 }
 
-impl WholeStep for SmoothStep {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        self.begin(m, fmt)
-    }
-
+impl WholeRun for SmoothRun {
     fn run(&self, b: Block) -> Result<Block> {
-        self.apply(b, &self.counts, &self.full)
+        b.apply_real("smooth", &SmoothOp { shape: &self.counts, rect: &self.rect, repeat: self.repeat })
     }
 }
 
 // ---- transp -------------------------------------------------------------------
 
-struct TranspStep {
+struct TranspSpec {
+    a: usize,
+    b: usize,
+}
+
+/// `gb transp`: swap axes `a` and `b` (1-based, in either order); the
+/// whole cube at once.
+pub fn transp_step(a: usize, b: usize) -> Result<Step> {
+    if a == b || !(1..=MAX_DIM).contains(&a) || !(1..=MAX_DIM).contains(&b) {
+        bail!("plane={a}{b} is not two distinct axes");
+    }
+    Ok(Box::new(TranspSpec { a: a.min(b), b: a.max(b) }))
+}
+
+impl StepSpec for TranspSpec {
+    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
+        let mut counts = m.counts();
+        counts.resize(counts.len().max(self.b), 1);
+        if counts.iter().product::<usize>() == 0 || fmt.esize() == 0 {
+            bail!("the input holds nothing to move");
+        }
+        let run = TranspRun { a: self.a, b: self.b, counts };
+        Ok(Started { meta: transp_meta(m, self.a, self.b), fmt, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct TranspRun {
     a: usize,
     b: usize,
     counts: Vec<usize>,
 }
 
-/// `gb transp`: swap axes `a` and `b` (1-based); the whole cube at once.
-pub fn transp_step(a: usize, b: usize) -> Result<Step> {
-    if a == b || !(1..=MAX_DIM).contains(&a) || !(1..=MAX_DIM).contains(&b) {
-        bail!("plane={a}{b} is not two distinct axes");
-    }
-    Ok(Step::Whole(Box::new(TranspStep { a: a.min(b), b: a.max(b), counts: Vec::new() })))
-}
-
-impl WholeStep for TranspStep {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        let mut padded = m.clone();
-        padded.axes.resize(padded.axes.len().max(self.b), Default::default());
-        self.counts = padded.counts();
-        if self.counts.iter().product::<usize>() == 0 || fmt.esize() == 0 {
-            bail!("the input holds nothing to move");
-        }
-        Ok((transp_meta(m, self.a, self.b), fmt))
-    }
-
+impl WholeRun for TranspRun {
     fn run(&self, b: Block) -> Result<Block> {
         // straight into a typed output, so the cube is held twice (in and
         // out), not three times

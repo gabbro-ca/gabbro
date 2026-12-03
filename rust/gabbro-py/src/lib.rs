@@ -27,7 +27,7 @@ mod io;
 mod tools;
 
 use gabbro_core::VERSION;
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyMemoryError, PyOSError, PyValueError};
 use pyo3::prelude::*;
 
 use crate::pipeline::chain;
@@ -35,8 +35,17 @@ use crate::cube::{Cube, PyAxis};
 use crate::io::open;
 use crate::tools::{bandpass, fft1, ifft1, smooth, transp, window};
 
+/// A core error as the python exception for its kind: a refused input or
+/// request is ValueError, a failed file or stream OSError, memory that
+/// could not be had MemoryError.
 pub(crate) fn err(e: gabbro_core::Error) -> PyErr {
-    PyValueError::new_err(e.0)
+    use gabbro_core::ErrorKind;
+    let msg = e.message().to_string();
+    match e.kind() {
+        ErrorKind::Invalid => PyValueError::new_err(msg),
+        ErrorKind::Io => PyOSError::new_err(msg),
+        ErrorKind::OutOfMemory => PyMemoryError::new_err(msg),
+    }
 }
 
 /// RSF counts (axis 1 first) of a numpy shape.
