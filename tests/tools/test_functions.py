@@ -565,8 +565,85 @@ def main():
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
+    location(build, work)
+
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
+
+
+def location(build, work):
+    '''the location stream of issue #197: hypoloc, its input and side
+    output on the fields of its manual's example, against its command
+    line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import hypoloc
+
+    vel   = make(build, 'eq_vel.rsf', 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100',
+                 'result=1000')
+    sta   = make(build, 'eq_sta.rsf', 'spike', 'n1=3', 'n2=5', 'nsp=7', 'k1=1,2,1,2,1,2,2', 'k2=2,3,4,4,5,5,1',
+                 'mag=1000,1000,1000,1000,500,500,0')
+    p     = shell(build, 'ttfield', f'stations={sta}', vel, 'eq_ttp.rsf')
+    check('ttfield makes the fields of hypoloc and ddreloc', p.returncode == 0, p.stderr)
+    ttp   = 'eq_ttp.rsf'
+    picks = make(build, 'eq_picks.rsf', 'spike', 'n1=5', 'n2=10', 'nsp=33',
+                 'k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5',
+                 'k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10',
+                 'mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,'
+                 '1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05')
+    start = make(build, 'eq_start.rsf', 'spike', 'n1=3', 'n2=2', 'nsp=6', 'k1=1,2,3,1,2,3',
+                 'k2=1,1,1,2,2,2', 'mag=420,580,450,560,430,330')
+
+    ## ---- hypoloc: a side output, so a mapping out --------------------
+    base  = dict(ttp=ttp, ground=vel, hypo=start)
+    bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={start}']
+    calls = [
+        ('from the catalogue\'s starts', base, bargv, False),
+        ('from three starts, each pick\'s residual written', dict(base, zstarts=[200, 700]),
+         bargv + ['zstarts=200,700', 'residout=hlr1.rsf'], True),
+        ('with every constant given', dict(base, vpvs=1.75, maxiter=12, steptol=2, rwfrom=2, biweight=5,
+                                           madfloor=0.05, below=30, maxstep=300, h=40, tol=0.01,
+                                           zstarts=[300], catalog=False),
+         bargv + ['vpvs=1.75', 'maxiter=12', 'steptol=2', 'rwfrom=2', 'biweight=5', 'madfloor=0.05',
+                  'below=30', 'maxstep=300', 'h=40', 'tol=0.01', 'zstarts=300', 'catalog=n'], False),
+    ]
+    for i, (what, kw, argv, side) in enumerate(calls):
+        out = f'hl{i}.rsf'
+        p   = shell(build, 'hypoloc', *argv, picks, out)
+        check(f'hypoloc {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('hypoloc', hypoloc.run, picks, **kw)
+        check(f'hypoloc {what}: run() returns the locations, then each pick\'s residual, by name',
+              list(res) == ['out', 'residout'] and hypoloc.OUTPUTS == ('residout',), str(list(res)))
+        same_as_file(f'hypoloc {what}', res['out'], out, rsf, np)
+        rewritten(f'hypoloc {what}', res['out'], out, work, store)
+        if side:
+            same_as_file(f'hypoloc {what}, residout', res['residout'], f'hlr{i}.rsf', rsf, np)
+            rewritten(f'hypoloc {what}, residout', res['residout'], f'hlr{i}.rsf', work, store)
+        check(f'hypoloc {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'hypoloc: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('hypoloc', hypoloc.run, held_copy(picks, rsf, store, np),
+                     ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
+                     hypo=held_copy(start, rsf, store, np), zstarts=[200, 700])
+    same_as_file('hypoloc from stores held in memory', res['out'], 'hl1.rsf', rsf, np)
+    same_as_file('hypoloc from stores held in memory, residout', res['residout'], 'hlr1.rsf', rsf, np)
+    check('hypoloc: the result says where it came from',
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# hypoloc ')
+          and 'ttp:(memory)' in res['out'].history[0] and 'zstarts:200,700' in res['out'].history[0]
+          and res['out'].history[0].endswith('< (memory)')
+          and res['residout'].history == res['out'].history, str(res['out'].history))
+    res, _, _ = hear('hypoloc', hypoloc.run, rsf.open(picks), ttp=rsf.open(ttp), ground=rsf.open(vel),
+                     hypo=rsf.open(start))
+    same_as_file('hypoloc from opened files', res['out'], 'hl0.rsf', rsf, np)
+    for what, kw, argv in [
+            ('no start positions', dict(ttp=ttp, ground=vel), [f'ttp={ttp}', f'ground={vel}']),
+            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600'])]:
+        got = refused(hypoloc.run, picks, **kw)
+        p   = shell(build, 'hypoloc', *argv, picks, 'hlbad.rsf')
+        check(f'hypoloc refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'hypoloc' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
 
 
 if __name__ == '__main__':
