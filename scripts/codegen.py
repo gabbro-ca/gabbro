@@ -1319,6 +1319,10 @@ def self_test_root():
         ## the sibling as committed, at depth 1, as ci checks it out
         ## (actions/checkout's default), and as files with no .git
         git(sib, 'clone', '-q', '--depth', '1', f'file://{sib}', str(cut))
+        ## a clone keeps none of sib's config, and the caller's git may
+        ## have no identity of its own to commit with
+        git(cut, 'config', 'user.name', 'Pat Sibling')
+        git(cut, 'config', 'user.email', 'pat@example.org')
         shutil.copytree(cut, bare, ignore=shutil.ignore_patterns('.git'),
                         dirs_exist_ok=True)
         rc, out = gen('--check', where=cut)
