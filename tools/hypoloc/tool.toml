@@ -190,7 +190,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit, and an event on it is held at the ground and not converged"
+doc     = "the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit, and an event on it is held at the ground and not converged; refused when deeper than the fields under every column"
 
 [[param]]
 name    = "maxstep"

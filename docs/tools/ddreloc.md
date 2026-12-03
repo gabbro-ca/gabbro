@@ -75,7 +75,7 @@ Float data only.
 | `mindt=` | int | 8 | an event with fewer weighted rows leaves the system and keeps its absolute position |
 | `densemax=` | int | 6000 | unknowns (four an event) up to which the normal equations are solved dense; conjugate gradients above |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit; refused when deeper than the fields under every column |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |

@@ -406,6 +406,24 @@ def ground_limit(model, x, y, below):
     return np.where(np.isfinite(zl), np.maximum(zl, model.fp.box()[0][2]), zl)
 
 
+def below_fits(model, below):
+    '''
+    Refuse a below that puts the ground limit under the last node of
+    the fields in every column: no event could be placed (D16). One
+    that is too deep under some columns only is taken, and the limit
+    there is the last node (ground_limit).
+
+    Args:
+        model (Model): travel times, with the ground top
+        below (float): the least depth below the ground top [m]
+    '''
+    zt    = model.top[4]
+    reach = float(zt[np.isfinite(zt)].max() - model.fp.box()[0][2])
+    if below > reach:
+        fail(f'below= is {below:g} m, deeper than the fields under every column: their last node is {reach:g} m '
+             'under the ground at most')
+
+
 def locate_abs(model, picks, x0, par, n_ev):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
@@ -413,7 +431,8 @@ def locate_abs(model, picks, x0, par, n_ev):
     from iteration rw_from, a step cap, step halving where the misfit
     grows, and the ground rule. No event leaves the grid of the fields
     or the columns that hold ground: the ground limit is never under
-    the last node of the fields, however deep below_m puts it.
+    the last node of the fields, and a below_m that would put it there
+    in every column is refused.
 
     Args:
         model (Model): travel times
@@ -425,6 +444,7 @@ def locate_abs(model, picks, x0, par, n_ev):
     Returns:
         dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
+    below_fits(model, par['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     m       = np.ones(len(iev))
     use     = m > 0
@@ -688,12 +708,15 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     rule of the absolute locations: a step is cut at a face of the
     grid of the fields, and no event in the system leaves the grid.
     An event given off the grid is out of the system from the start,
-    its rows without weight: it is not active and is not moved.
+    its rows without weight: it is not active and is not moved. A
+    below_m under the last node of the fields in every column is
+    refused, as in locate_abs.
 
     Returns:
         dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
               (n_ev,) whether each event was given off the grid
     '''
+    below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     n_ev = len(pos0)
     ka, kb = pairs['ka'], pairs['kb']

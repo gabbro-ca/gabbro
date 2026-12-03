@@ -1051,7 +1051,8 @@ static const gb_param params_ddreloc[] = {
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
-      "node is the limit", NULL },
+      "node is the limit; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -2610,7 +2611,8 @@ static const gb_param params_hypoloc[] = {
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
       "node is the limit, and an event on it is held at the ground "
-      "and not converged", NULL },
+      "and not converged; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",

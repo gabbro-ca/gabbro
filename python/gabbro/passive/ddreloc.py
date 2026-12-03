@@ -90,7 +90,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         mindt    (int):          an event with fewer weighted rows leaves the system and keeps its absolute position
         densemax (int):          unknowns (four an event) up to which the normal equations are solved dense
         madfloor (float):        the floor on the normalised median absolute deviation of the weighted residuals
-        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it
+        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it, and refused when deeper than the fields under every column
         maxstep  (float):        a longer step is shortened to this [m]
         h        (float):        the central-difference step of the travel-time gradient [m]
         air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
