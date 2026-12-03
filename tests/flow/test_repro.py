@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -26,6 +26,7 @@ exercised each time; the flows drive real tools from the build.
     tests/flow/test_repro.py --build build-make
 '''
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -37,9 +38,20 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'flow_repro: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where split-layout outputs put their binaries during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 fails  = []
 checks = 0
@@ -470,6 +482,12 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowrepro-')
+        atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'flow_repro: keeps the datapath {GB_DATAPATH_DIR}')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -990,10 +1008,7 @@ def main():
     if r is not None:
         shutil.rmtree(r)
 
-    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

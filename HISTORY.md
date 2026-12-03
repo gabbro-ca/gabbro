@@ -103,6 +103,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
+- `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
+- `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
+- `7f76d457` (2026-12-03) ci: a suite that leaves a folder under the temp root fails its job, and two suites keep file times finer than a second
 - `fcafc2c2` (2026-12-03) sac: the spec and the docstring say that with no samples depmin, depmax and depmen are not checked
 - `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
 - `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
@@ -114,6 +118,10 @@ Newest entries appear at the top of each section.
 - `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
 - `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
 - `3e131284` (2026-12-02) codegen: under --root, a shallow sibling checkout keeps the months its generated headers state, and says so
+- `f0ab2ad4` (2026-12-02) tests: the exit handler asks for a traceback before the failure count, so a suite that fails on import names its folder
+- `1407d701` (2026-12-02) ci: on a self-hosted runner each job's TMPDIR is the runner's temporary folder
+- `f2f3994b` (2026-12-02) test_reference, crosscheck, test_functions: the folders they make under the temp root are removed at exit, or named when a check failed
+- `72628210` (2026-12-02) tests: a suite that passes leaves nothing under the temp root, and one that fails names the folders it leaves
 - `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
 - `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
 - `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
