@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
 - `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
 - `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
 - `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
