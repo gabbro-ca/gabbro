@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1af8b4a2` (2026-12-03) gain: double in gives double out
 - `dc859482` (2026-12-03) math: double in gives double out, evaluated in double throughout
 - `d786942c` (2026-12-03) adr 0032: RSF holds float64; the order in which the tools take it
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
