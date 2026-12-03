@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -35,6 +36,21 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
+/* sample k of the input, held as float (data) or as double (ddat, the
+ * other NULL), read as a double. */
+static double get(const float *data, const double *ddat, int64_t k)
+{
+    return ddat != NULL ? ddat[k] : (double)data[k];
+}
+
+/* and written back: a float input takes the value narrowed by a cast,
+ * the narrowing the tool has always written. */
+static void put(float *data, double *ddat, int64_t k, double x)
+{
+    if (ddat != NULL) ddat[k] = x;
+    else              data[k] = (float)x;
+}
+
 int gb_tool_dix(int argc, char **argv)
 {
     gb_args   a;
@@ -42,8 +58,9 @@ int gb_tool_dix(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's values */
     gb_axis   ax1;
-    int       inverse, n1, i;
+    int       inverse, n1, i, dbl;
     int64_t   total, ntr, tr;
     ssize_t   got;
     int       rc = 0;
@@ -75,12 +92,11 @@ int gb_tool_dix(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("dix", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     n1  = ax1.n;
@@ -103,15 +119,21 @@ int gb_tool_dix(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof *ddat : sizeof *data)) {
         rc = fail_msg("the input holds nothing to invert");
         goto done;
     }
-    ntr  = total / n1;
-    data = malloc((size_t)total * sizeof *data);
-    if (data == NULL) { rc = fail_msg("out of memory"); goto done; }
+    ntr = total / n1;
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
+    if (data == NULL && ddat == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("dix", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -119,15 +141,15 @@ int gb_tool_dix(int argc, char **argv)
     }
 
     for (tr = 0; tr < ntr; tr++) {
-        float *v = data + tr * n1;
+        const int64_t at = tr * n1;
 
         for (i = 0; i < n1; i++) {
-            if (!(v[i] > 0.0f)) {
+            if (!(get(data, ddat, at + i) > 0.0)) {
                 char b1[GB_NUM_MAX];
 
                 fprintf(stderr, "dix: trace %lld holds %s at sample "
                         "%d, not a velocity\n", (long long)(tr + 1),
-                        num(b1, v[i]), i + 1);
+                        num(b1, get(data, ddat, at + i)), i + 1);
                 rc = 1;
                 goto done;
             }
@@ -140,8 +162,10 @@ int gb_tool_dix(int argc, char **argv)
             for (i = n1 - 1; i >= 1; i--) {
                 double t1 = ax1.o + (double)i * ax1.d;
                 double t0 = t1 - ax1.d;
-                double dw = t1 * (double)v[i] * (double)v[i]
-                          - t0 * (double)v[i - 1] * (double)v[i - 1];
+                double dw = t1 * get(data, ddat, at + i)
+                               * get(data, ddat, at + i)
+                          - t0 * get(data, ddat, at + i - 1)
+                               * get(data, ddat, at + i - 1);
 
                 if (!(dw > 0.0)) {
                     fprintf(stderr, "dix: trace %lld falls too fast "
@@ -151,18 +175,20 @@ int gb_tool_dix(int argc, char **argv)
                     rc = 1;
                     goto done;
                 }
-                v[i] = (float)sqrt(dw / ax1.d);
+                put(data, ddat, at + i, sqrt(dw / ax1.d));
             }
         } else {
             /* interval to rms: accumulate w and read it back. the
              * first sample is its own rms (w = t v^2 either way). */
-            double w = (ax1.o) * (double)v[0] * (double)v[0];
+            double w = (ax1.o) * get(data, ddat, at)
+                               * get(data, ddat, at);
 
             for (i = 1; i < n1; i++) {
                 double t = ax1.o + (double)i * ax1.d;
 
-                w += (double)v[i] * (double)v[i] * ax1.d;
-                v[i] = (float)sqrt(w / t);
+                w += get(data, ddat, at + i) * get(data, ddat, at + i)
+                   * ax1.d;
+                put(data, ddat, at + i, sqrt(w / t));
             }
         }
     }
@@ -177,13 +203,15 @@ int gb_tool_dix(int argc, char **argv)
         rc = gbcli_fail("dix", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("dix", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("dix", &e);

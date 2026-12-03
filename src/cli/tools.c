@@ -1560,13 +1560,15 @@ static const char desc_dix[] =
     "interval velocity negative is refused by name of the sample,\n"
     "never clamped into something that looks plausible. Each trace of\n"
     "a multi-trace input is treated on its own. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The arithmetic is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_dix[] = {
     "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
     "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
 };
 static const gb_input inputs_dix[] = {
-    { "vrms.rsf", "one", "float",
+    { "vrms.rsf", "one", "float or double",
       "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named" },
 };
 static const gb_example examples_dix[] = {

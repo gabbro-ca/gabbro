@@ -3210,6 +3210,49 @@ def test_dix(build, work):
               np.allclose(got, vint, rtol=1e-4, atol=1e-2),
               f'max diff {np.max(np.abs(got - vint))}')
 
+    ## float64 in, float64 out (issue #195): both directions against
+    ## numpy in float64 on values float32 cannot hold, and the exact
+    ## round trip held to a double tolerance, not float's 1e-4
+    rng  = np.random.default_rng(20261203)
+    v64  = 1500.0 + 900.0 * t + 200.0 * np.sin(3 * t) + fine64(rng, n1)
+    w64  = np.cumsum(np.concatenate([[o1 * v64[0] ** 2],
+                                     v64[1:] ** 2 * d1]))
+    r64  = np.sqrt(w64 / t)
+    r64[0] = v64[0]
+    i64  = np.concatenate([[r64[0]], np.sqrt(
+        (t[1:] * r64[1:] ** 2 - t[:-1] * r64[:-1] ** 2) / d1)])
+    vsrc = work / 'dix_vint64.rsf'
+    write_double(vsrc, v64, [rsf.Axis(n1, d1, o1, 'Time', 's')])
+    mid  = work / 'dix_vrms64.rsf'
+    back = work / 'dix_back64.rsf'
+    p = run(build, 'dix', 'inv=y', vsrc, out=mid)
+    check('dix inv=y on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(mid)
+        check('dix inv=y on double writes native_double',
+              out_format(mid) == 'native_double', out_format(mid))
+        check(f'dix inv=y on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, r64, rtol=DTOL, atol=0.0),
+              f'max diff {np.max(np.abs(got - r64))}')
+    q = run(build, 'dix', mid, out=back)
+    check('dix on double runs', q.returncode == 0, q.stderr)
+    if q.returncode == 0:
+        got = read_output(back)
+        r_in = read_output(mid)
+        ref  = np.concatenate([[r_in[0]], np.sqrt(
+            (t[1:] * r_in[1:] ** 2 - t[:-1] * r_in[:-1] ** 2) / d1)])
+        check('dix on double writes native_double',
+              out_format(back) == 'native_double', out_format(back))
+        check(f'dix on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=0.0),
+              f'max diff {np.max(np.abs(got - ref))}')
+        check('dix round-trips the double profile to 1e-12',
+              np.allclose(got, v64, rtol=1e-12, atol=0.0) and
+              np.allclose(i64, v64, rtol=1e-12, atol=0.0),
+              f'max diff {np.max(np.abs(got - v64))}')
+
 
 ## ---- slant ---------------------------------------------------------
 ## the stack against a numpy rendition, the closed form of a linear

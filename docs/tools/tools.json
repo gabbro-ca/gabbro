@@ -1017,7 +1017,7 @@
    "name": "dix",
    "binary": "gbdix",
    "summary": "Interval velocity from rms velocity, and back.",
-   "description": "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\ninterval velocity over each sample step is vint = sqrt(dw / dt),\nand the first sample keeps its rms value. inv=y is the exact\ndiscrete inverse, accumulating w from interval velocities, so\ndix inv=y then dix returns the profile it was given. Every input\nvelocity must be positive, the time axis must start at or after\nzero, and an rms profile that falls fast enough to make a squared\ninterval velocity negative is refused by name of the sample,\nnever clamped into something that looks plausible. Each trace of\na multi-trace input is treated on its own. The whole input is\nheld in memory. Float data only; run dd first for anything else.\n",
+   "description": "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\ninterval velocity over each sample step is vint = sqrt(dw / dt),\nand the first sample keeps its rms value. inv=y is the exact\ndiscrete inverse, accumulating w from interval velocities, so\ndix inv=y then dix returns the profile it was given. Every input\nvelocity must be positive, the time axis must start at or after\nzero, and an rms profile that falls fast enough to make a squared\ninterval velocity negative is refused by name of the sample,\nnever clamped into something that looks plausible. Each trace of\na multi-trace input is treated on its own. The whole input is\nheld in memory. Float or double data; run dd first for anything\nelse. The arithmetic is double either way, and the output keeps\nthe input's type: double in, double out.\n",
    "params": [
     {
      "name": "inv",
