@@ -1,6 +1,6 @@
 # ADR 0046: A registry tool may hand its work to the python package through the seam, numpy-only, with every gate a C tool carries
 
-**Status:** accepted, amended by ADR 0074 (2026-11-17)
+**Status:** accepted, amended by ADR 0074 (2026-11-17) and by the amendment of 2026-12-01 below
 **Date:** 2026-09-17
 **Deciders:** aaronjgirard
 **Related:** `docs/phase-7-plan-review.md` sect. 2 item 2 and sect. 4,
@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-12-02 09:56 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -45,3 +45,112 @@ gate a C tool carries."
   writes named outputs rather than streaming.
 - The rule names two reasons to use the seam; the phase 6 seam tools
   `convert` and `grey` predate it.
+
+## Amendment, 2026-12-01 14:22 MST: a python-backed tool is a function first
+
+Ruled by the maintainer 2026-12-01, after the outside review of that
+day (Joseph Capriotti: "Python calls a C which calls a python"). The
+wider question of a library of every tool is issue #186 and is not
+ruled here.
+
+**What was so.** A flow is python. To run a python-backed tool it
+started the tool's binary, and the binary, a shim whose `main` is one
+call of `gbcli_python_tool`, started python again. Under `gb run`
+that is four layers: the C launcher, the python engine, the C shim,
+python. The module's one way in was `main(argv)` with `key=value`
+strings, so python code reached its numerics only through a second
+process.
+
+**What it cost.** `velbody` on a 3 by 3 grid, macOS arm64, the
+smallest of 25 runs:
+
+| path | time |
+|---|---|
+| the tool from the shell: the shim, then python | 94 ms |
+| python started straight on the module, no shim | 97 ms |
+| a bare interpreter | 18 ms |
+| an interpreter and `import numpy` | 66 ms |
+| the same work through `main(argv)` in an interpreter already running | 7 ms |
+
+The shim costs nothing that can be measured. The second interpreter
+costs about 90 of the 97 ms. Taking the shim out of the middle saves
+no time; what saves it is python calling the work as a function.
+
+**The rule.**
+
+1. A python-backed tool is a function first. Its module has `run()`:
+   the tool's inputs first, each a path or a store
+   (`gabbro.io.store.Store`, which is what `gabbro.open` returns),
+   then the parameters of the tool's page as keyword-only arguments,
+   by the page's names, typed, with the page's defaults. It returns
+   the output as a store held in memory
+   (`gabbro.io.store.MemoryStore`); a tool with named side outputs
+   returns a mapping from output name to store with `out` first, and
+   since a parameter that names a side output is then not an
+   argument, the module lists those names in `OUTPUTS`. `run()`
+   prints nothing and never exits: a refusal is `gabbro.ToolError`,
+   carrying the sentence the command line prints after the tool's
+   name, and what the command line prints on stderr beside its
+   result is reported on the logger `gabbro.tool.<name>`.
+2. `main(argv)` and the C shim are the shell's way in and nothing
+   more. `main` parses, turns the strings into the typed arguments,
+   calls `run()`, writes the result with `gabbro.io.store.write`, and
+   prints a `ToolError` as the one line and the exit 1 the tool always
+   gave. The command line writes the bytes it wrote before.
+3. Python never starts python through a shim. Code under
+   `python/gabbro` calls the function, or starts the module itself.
+   The flow engine does the second (`proc.seam_start`): the module in
+   a process of its own, by the lines the launcher uses (`PY_BOOT`),
+   with the environment the shim would have set.
+4. A python-backed tool starts no program. What it needs of the
+   package it imports; it runs no `gb` tool, no shell and no other
+   interpreter. (The bridges of ADR 0075, which drive SPECFEM and
+   MTUQ, are not python-backed tools.)
+
+**What stays.**
+
+- The shim, for the shell: `--help`, `--describe`, the check of the
+  call against the registry, and one `gb<name>` for every tool
+  whatever it is written in.
+- A process for each task of the engine. `run()` is not called
+  inside the engine's process: the driver is threads, and a tool's
+  memory and its failures stay its own. With no shim in the way the
+  engine refuses a parameter name the tool does not declare, as the
+  shim did; how a number or a choice is spelled is checked by the
+  module itself when the call comes from a flow.
+- The task key. A python-backed tool's identity is its binary and
+  the source of the package it serves (review 2026-10-08), as before,
+  so this change of how a tool is started rebuilds nothing by itself.
+  An edit to the package rebuilds what its tools wrote, as it always
+  has.
+- `in`, whose binary does its own work and reaches python (`io.info`)
+  only for a chunk store.
+
+**How it is held.** `scripts/check_seam.py`, a policy gate of ci
+(`make checkseam`), fails when the engine's table and the launcher
+calls disagree; when a python-backed module has no `run()` and is not
+on the gate's list of modules not yet converted (sixteen on
+2026-12-01; the list only shrinks, and a name never on it cannot be
+added, so a new python-backed tool is a function from its first
+commit); when a `run()` does not take its page's parameters; when
+anything a python-backed tool imports starts a program; or when the
+engine's `PY_BOOT` is not the launcher's. `tests/tools/test_functions.py`
+holds each converted `run()` to its command line byte for byte, and
+`tests/flow/test_real_tool.py` runs a flow against a shim that exits
+99.
+
+**Converted with this amendment:** `velbody`, `elevslice`,
+`noisesrc`. The other sixteen modules follow in batches. Until a
+module is converted its tool works as before, and the engine already
+starts it without its shim.
+
+**Ruled 2026-12-02 09:56 MST by the maintainer (issue #197):** what a tool reports
+beside its result goes on the logger `gabbro.tool.<name>`, and
+`run()` stamps a history line on the store it returns, both as
+written above. `convert` and `plot.cli` (`graph`, `grey`, `wiggle`)
+are exempt from rule 1: their work is not one store (`convert`
+writes formats other than rsf, the plot tools draw through
+`gabbro.plot`, whose functions a python caller already has), so they
+keep `main(argv)` alone, and the gate lists them as `EXEMPT`. Rules
+2 to 4 hold for them as for every python-backed tool. Fourteen
+modules are left to convert.

@@ -251,6 +251,18 @@ jobs:
           python3 scripts/check_citations.py --self-test
           python3 scripts/check_citations.py
 
+      ## a python-backed tool is a function first, and python never
+      ## starts python through a shim (ADR 0046, the amendment of
+      ## 2026-12-01): the engine's table says what the launcher calls
+      ## say, every converted module's run() takes its page's
+      ## parameters, the list of modules not yet converted only
+      ## shrinks, and nothing a python-backed tool imports starts a
+      ## program. the self-test breaks a copy each way.
+      - name: a python-backed tool is a function first, and no shim is run from python
+        run: |
+          python3 scripts/check_seam.py --self-test
+          python3 scripts/check_seam.py
+
       ## every source file carries the uniform header of
       ## scripts/gbheader.py, its months true to git history. the
       ## self-test stamps a throwaway repository first: its author from
@@ -528,6 +540,12 @@ jobs:
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
 
+      ## each converted python-backed tool's run() against its own
+      ## command line, byte for byte (ADR 0046, the amendment of
+      ## 2026-12-01). skips out loud where numpy is not installed.
+      - name: python-backed tools as functions write what their command lines write
+        run: python3 -B tests/tools/test_functions.py --build build-make
+
       ## the device story's codegen gate: the [device] refusals fire
       ## and the shipped registry stays cpu-only in --describe
       ## (docs/design/gpu-device-story.md).
@@ -674,6 +692,7 @@ jobs:
         run: |
           python3 -B tests/tools/test_reference.py --build build-make
           python3 -B tests/tools/test_fixtures.py --build build-make
+          python3 -B tests/tools/test_functions.py --build build-make
           python3 scripts/codegen.py --check
           python3 -B scripts/test_examples.py --build build-make
 

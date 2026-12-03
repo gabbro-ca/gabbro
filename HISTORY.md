@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
 - `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
 - `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits
 - `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows
@@ -120,17 +121,35 @@ Newest entries appear at the top of each section.
 - `efc9a46d` (2026-12-02) main_ruleset: the rules on main of the five repositories, one command on the day they go public; the owners bypass them
 - `49910641` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode run through SPECFEM3D on Wendian
 - `4d2e996c` (2026-12-02) specfem3d: an explosion given fdir is refused, and the port's choices are ruled
+- `597ce9e6` (2026-12-02) adversarial: a36's flow file puts the numpy import on a line of its own, so no format string reads as a tool name to the no-m8r gate
 - `f48aafba` (2026-12-02) check_hardcoded_name: the sem3d_bridge manifest may quote its author, who names the project
+- `8ad8b720` (2026-12-02) rsf: the file a writer unlinks to spare a reader is checked again at its resolved name, so a path changed since the first check unlinks nothing
 - `bf3a0fa8` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode's parity run here
+- `63662f2a` (2026-12-02) tools: a wrapper takes a value exactly where the tool's own parser takes it
 - `0d5c104a` (2026-12-02) records: the audit and ADR 0075 record the survey mode of sem3d_bridge
 - `9415823e` (2026-12-02) PROVENANCE: the survey mode records what of sem3d_bridge was read, run and ported
+- `738d308b` (2026-12-02) proc: only a tool of the core is compared with the package's version, so a sibling's tool of its own version is described in silence
 - `6af4795c` (2026-12-02) third_party: sem3d_bridge carries its licence and notice, and NOTICE names it
+- `c5751329` (2026-12-02) rsf: a file of no samples reads as an empty array of its shape and type
 - `005eff9a` (2026-12-02) bridge tests: the survey suite holds the survey mode to the package and to closed forms
+- `8e52a127` (2026-12-02) rsf: an integer of any integral type is written digit for digit
 - `7ee15576` (2026-12-02) bridge tests: five stored surveys hold what the package wrote for them
+- `0c761b75` (2026-12-02) rsf: a file rewritten while this process reads it holds what the reader read, not zeros
 - `ccbd5ebe` (2026-12-02) specfem3d: the survey mode writes, checks and imports marine and land surveys
+- `8bacc38c` (2026-12-02) flow: a tool the engine cannot find is named with the step that gets it, and tools of another version are said once
+- `0025e47f` (2026-12-02) proc: fcntl is imported in the copy loop that widens the pipe, so the engine imports where there is no fcntl
+- `182775b3` (2026-12-02) proc: a relative path holding = or starting with - reaches the tool with ./ in front, so the tool reads a file
+- `d6f656c3` (2026-12-02) check_seam, ADR 0046: convert and plot.cli exempt from run(), and the logger and the history line of run() ruled as written (issue #197)
+- `bed593db` (2026-12-02) proc: a tool stderr that is not utf-8 is read with its bad bytes replaced, so the exit codes decide
+- `809e98ca` (2026-12-02) header: an axis and in= make a header to the engine, as to the readers, so the task key follows its binary
 - `bf86fe57` (2026-12-02) bridge tests: stand-in templates for the survey suite hold the keys it sets
+- `c947ce73` (2026-12-02) graph: the action memo folds its values as the key does, so a second task of one function keeps its own identity
 - `41a82186` (2026-12-02) specfem3d spec: the survey mode is specified in sect. 11
+- `b81e4a93` (2026-12-02) check_seam: the package's name read from meta/project.toml, so the gate does not spell the project's name (gate 9b)
 - `aab6ed23` (2026-12-02) launcher, smoke: the directory planted for the working-directory check is named from the build, so no source file spells the project's name (gate 9b)
+- `f82f2866` (2026-12-01) ADR 0046 amended: a python-backed tool is a function first and python never starts python through a shim; check_seam holds the tree to it
+- `7b3a341b` (2026-12-01) flow: a python-backed tool is started as its module, never through its shim; the task key is what it was
+- `b3bf5e70` (2026-12-01) velbody, elevslice, noisesrc: each a function first, run(), with main(argv) its command line; a store held in memory, a writer for any store, and ToolError
 - `faff8aaa` (2026-12-01) srclocate: the summary says how many pairs are one-sided and how many of them are fitted
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
 - `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line

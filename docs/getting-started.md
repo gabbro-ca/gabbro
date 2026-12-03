@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-01 13:46 MST
+Updated 2026-12-02 10:00 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -292,7 +292,11 @@ to write). `gabbro.tools` holds one typed wrapper per tool, checked
 against the same `tool.toml`; a typo is a `TypeError`. The wrappers
 feed the flow engine (`gabbro.flow`), which plans and runs tool
 graphs with content-addressed caching; `tests/flow/README.md` is its
-tour.
+tour. The engine runs the C tools and the python package does not
+carry them: build them (Build, above), install them with `make
+install`, and put them on `PATH`. `gb run` finds them itself; a
+`Flow` made in a script of our own finds them once it is given
+`f.resolver = gabbro.flow.resolve`.
 
 ## A first flow
 

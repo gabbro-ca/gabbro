@@ -189,6 +189,73 @@ def failed_block_discarded(work):
             os.environ['GB_DATAPATH'] = was
 
 
+def create_onto_its_reader(work):
+    '''a write onto a file a reader of this process still reads leaves
+    the reader the bytes it opened (the outside review of 2026-12-01,
+    issue #157): the writer emptied its target in place, so a reader
+    opened on it read zeros where its values had been, and rewriting
+    a file from its own reader wrote zeros. packed or split, the
+    target is still written under its own name; a file nothing here
+    reads is still emptied in place, the same file as before.'''
+    from gabbro.io import store
+    here = work / 'inplace'
+    here.mkdir(exist_ok=True)
+
+    def vals(path):
+        return np.asarray(rsf.open(path).array).tolist()
+
+    def write(path, v, **kw):
+        with rsf.create(path, [len(v)], **kw) as w:
+            w.array[:] = v
+
+    for how, kw in (('packed', {'pack': True}), ('split', {})):
+        p = here / f'ip_{how}.rsf'
+        write(p, np.arange(1, 5), **kw)
+        f = rsf.open(p)
+        with rsf.create(p, f.axes, **kw) as w:
+            w.array[:] = np.asarray(f.array) * 2
+        check(f'a {how} file rewritten from its open reader holds what '
+              f'the reader read', vals(p) == [2, 4, 6, 8], str(vals(p)))
+        check(f'and the {how} reader still reads what it opened',
+              np.asarray(f.array).tolist() == [1, 2, 3, 4])
+        f.close()
+
+        g = rsf.open(p)
+        store.write(p, g, **kw)
+        check(f'a {how} file written from its own store keeps its values',
+              vals(p) == [2, 4, 6, 8], str(vals(p)))
+        g.close()
+
+        a = rsf.open(p).array
+        write(p, np.full(4, 5.0), **kw)
+        check(f'a map that outlives its {how} reader keeps its values',
+              np.asarray(a).tolist() == [2, 4, 6, 8]
+              and vals(p) == [5, 5, 5, 5], str(np.asarray(a)))
+        del a
+
+        on   = rsf.open(p).binary_path
+        ino  = os.stat(on).st_ino
+        write(p, np.full(4, 6.0), **kw)
+        check(f'[control] a {how} file nothing here reads is written in '
+              f'place, the same file', os.stat(on).st_ino == ino
+              and vals(p) == [6, 6, 6, 6], str(vals(p)))
+
+    ## a split file's header is read once, at open: a packed write over
+    ## a header whose binary lies elsewhere takes nothing the reader
+    ## still reads, and is written in place.
+    s = here / 'ip_beside.rsf'
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+        write(s, np.arange(1, 4), binary='beside')
+    k   = rsf.open(s)
+    ino = os.stat(s).st_ino
+    write(s, np.zeros(3), pack=True)
+    check('[control] a header whose binary is elsewhere is rewritten in '
+          'place', os.stat(s).st_ino == ino
+          and np.asarray(k.array).tolist() == [1, 2, 3] and vals(s) == [0] * 3)
+    k.close()
+
+
 def packed_open_reads_the_header(work):
     '''opening a packed file reads its header and not its binary
     (review 2026-10-08: an 800 MB file took 789 MB to open), and the
@@ -233,6 +300,46 @@ def array_protocol(work):
     except ValueError:
         check('copy=False refuses a conversion', True)
     f.close()
+
+
+def no_samples_read_empty(build, work):
+    '''a file whose axes hold no samples reads as an empty array of its
+    shape and type (the outside review of 2026-12-01, issue #159), as
+    the C tools read it: split with an empty binary, packed, and as a
+    tool writes one. the map raised "cannot mmap an empty file". a
+    binary holding bytes for no samples is still refused.'''
+    here = work / 'nosamples'
+    here.mkdir(exist_ok=True)
+    z = here / 'z.rsf'
+    z.write_bytes(b'n1=0 n2=3 esize=4 data_format="native_float" '
+                  b'in="z.bin"\n')
+    (here / 'z.bin').write_bytes(b'')
+    zc = here / 'zc.rsf'
+    zc.write_bytes(b'n1=4 n2=0 esize=8 data_format="native_complex" '
+                   b'in="stdin"\n\n' + rsf.SEPARATOR)
+    out = here / 'zw.rsf'
+    rc, _o, err = run(build, 'window', str(z), str(out), 'pack=y')
+    check('C reads a file of no samples and writes one', rc == 0, err.strip())
+    for path, shape, dtype in ((z, (3, 0), '=f4'), (zc, (0, 4), '=c8'),
+                               (out, (3, 0), '=f4')):
+        try:
+            a = rsf.open(path).array
+            got = (a.shape, a.dtype.str, a.size)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(f'python reads {path.name} as an empty {shape} array',
+              got == (shape, np.dtype(dtype).str, 0), str(got))
+        rc, out_, err = run(build, 'in', '--json', str(path))
+        check(f'C reads {path.name} as no samples',
+              rc == 0 and json.loads(out_)['elements'] == 0, err.strip())
+    (here / 'z.bin').write_bytes(bytes(4))
+    try:
+        rsf.open(z).array
+        check('[control] a binary of 4 bytes for no samples is refused',
+              False, 'read')
+    except rsf.RsfError as exc:
+        check('[control] a binary of 4 bytes for no samples is refused',
+              'holds 4 bytes' in str(exc), str(exc))
 
 
 def c_writes_python_reads(build, work):
@@ -568,6 +675,37 @@ def no_exponent_written(build, work):
             check(f'{key} above 2^53 reads back exactly',
                   same_num(float(c_toks.get(key, 'nan')), big[key]),
                   c_toks.get(key))
+
+
+def integers_digit_for_digit(work):
+    '''an integer is written as its digits whatever its integral type
+    (the outside review of 2026-12-01, issue #158): a numpy integer
+    went through a double, so a nanosecond epoch or a byte offset past
+    2^53 lost its last digits. a key and an axis value read back as
+    written; a python int, a float and a bool are written as before.'''
+    ints = {'k_i64': np.int64(12345678901234567),
+            'k_u64': np.uint64(2 ** 64 - 1),
+            'k_min': np.int64(-2 ** 63),
+            'k_260': np.int64(2 ** 60),
+            'k_i32': np.int32(-7)}
+    path = work / 'py_ints.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, 1.0, np.int64(2 ** 55 + 1))],
+                    keys=ints, pack=True) as w:
+        w.array[:] = 0.0
+    hdr = rsf.open(path).header
+    for k, v in ints.items():
+        check(f'a {type(v).__name__} {int(v)} is written digit for digit',
+              rsf._fmt(v) == str(int(v)) and hdr.get(k) == str(int(v)),
+              f'{rsf._fmt(v)}, read back {hdr.get(k)}')
+    check('an axis origin of a numpy integer past 2^53 is its digits',
+          _axis_tokens(path).get('o1') == str(2 ** 55 + 1),
+          str(_axis_tokens(path).get('o1')))
+    for v, want in ((12345678901234567, '12345678901234567'), (2.5, '2.5'),
+                    (1e23, '100000000000000000000000'), (-0.0, '-0'),
+                    (True, '1'), (np.bool_(False), '0'),
+                    (np.float64(0.1), '0.1')):
+        check(f'[control] {v!r} is written {want} as before',
+              rsf._fmt(v) == want, rsf._fmt(v))
 
 
 ## ---- direction 3: both read the same file -------------------------------
@@ -920,8 +1058,10 @@ def main():
     c_writes_python_reads(args.build, work)
     zero_axis_refused(work)
     failed_block_discarded(work)
+    create_onto_its_reader(work)
     packed_open_reads_the_header(work)
     array_protocol(work)
+    no_samples_read_empty(args.build, work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== quotes, backslashes and one line ==')
@@ -931,6 +1071,7 @@ def main():
     never_through_a_link(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
+    integers_digit_for_digit(work)
     ## the synthetic corpus rides along so that the edge cases live in
     ## every ci run: the property suite found two drifts this file's
     ## own generated files could not show, and the corpus carries
