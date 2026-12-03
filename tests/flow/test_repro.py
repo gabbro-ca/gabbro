@@ -53,6 +53,9 @@ GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 atexit.register(tidy, GB_DATAPATH_DIR)
 
+## the package itself, for the mirror's rule; the tools are run by path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'python'))
+
 fails  = []
 checks = 0
 
@@ -444,14 +447,11 @@ def changed(a, b):
 
 
 def mirror_dir(d):
-    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out.'''
-    import pwd
-    home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
-    d    = Path(d).resolve()
-    try:
-        sub = Path('myhome') / d.relative_to(home)
-    except ValueError:
-        sub = Path(*d.parts[1:])
+    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out:
+    the writer's own rule (gabbro.datapath.place, which the recovery
+    suite holds to the C writer's table) with the passwd home.'''
+    from gabbro import datapath
+    sub = datapath.place(Path(d).resolve(), datapath.home())
     return Path(GB_DATAPATH_DIR).resolve() / sub
 
 
