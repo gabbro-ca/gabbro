@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
 - `c3926ac1` (2026-12-03) quantile: takes native_double and writes it, ranked in double
 - `18ac926b` (2026-12-03) histogram: takes native_double and bins it in double; the counts stay int
 - `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
