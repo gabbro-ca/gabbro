@@ -19,7 +19,9 @@ is found: quantile pct=99 abs=y, then clip. The output is one
 value per requested percentile on a bare index axis, in the
 input's type: float for a float input, and double
 (native_double) for a double one, which is held, sorted and
-interpolated in double. A value
+interpolated in double, in numpy's form (from the lower value
+below the midpoint, from the upper one above it), so a run of
+tied values gives the tied value exactly. A value
 that is nan or inf is not an order statistic: every such value
 is left out before the sort, how many were left out is said on
 stderr, and the percentiles are those of the finite values.

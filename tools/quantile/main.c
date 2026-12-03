@@ -47,6 +47,22 @@ static int cmp_double(const void *pa, const void *pb)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
+/* a double percentile between the order statistics a <= b, in
+ * numpy's form: exactly a tie's value where a == b, and never outside
+ * [a, b]. where b - a overflows, the weighted sum, which cannot. no
+ * multiply and add may fuse, so that it is numpy's to the bit; clang
+ * on arm64 fuses them by default */
+static double lerp_d(double a, double b, double f)
+{
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#endif
+    double d = b - a;
+
+    if (!isfinite(d)) return (1.0 - f) * a + f * b;
+    return f < 0.5 ? a + d * f : b - d * (1.0 - f);
+}
+
 int gb_tool_quantile(int argc, char **argv)
 {
     gb_args     a;
@@ -186,9 +202,8 @@ int gb_tool_quantile(int argc, char **argv)
         double  f  = h - (double)lo;
 
         if (dbl) {
-            dres[k] = lo + 1 < nfin
-                    ? (1.0 - f) * ddat[lo] + f * ddat[lo + 1]
-                    : ddat[lo];
+            dres[k] = lo + 1 < nfin ? lerp_d(ddat[lo], ddat[lo + 1], f)
+                                    : ddat[lo];
             continue;
         }
         res[k] = lo + 1 < nfin

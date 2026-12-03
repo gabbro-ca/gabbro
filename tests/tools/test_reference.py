@@ -2657,6 +2657,59 @@ def test_quantile(build, work):
         check(f'quantile {" ".join(args)} on double says how many it '
               f'left out', '2 nan or inf values left out' in p.stderr,
               p.stderr)
+
+    ## ties in double (review of #195): between two equal order
+    ## statistics the percentile is the tied value itself, never an
+    ## ulp past it, and it does not go down as pct goes up; numpy's
+    ## form of the interpolation gives numpy.percentile to the bit
+    pq = np.linspace(0.0, 100.0, 125)
+    for name, vals, pcts in [
+        ('a run of ties', np.array([0.1, 0.1, 0.1, 0.2, 0.3]), pq),
+        ('a constant', np.full(7, 0.1), np.array([7.347, 33.3, 61.9])),
+        ('ties among fine values',
+         np.repeat(fine64(rng, 6), [3, 1, 4, 2, 5, 1]), pq),
+    ]:
+        src9 = work / 'qnt_tie64.rsf'
+        write_double(src9, vals, [rsf.Axis(vals.size, 1.0, 0.0, None, None)])
+        out = work / 'qnt_tie_out64.rsf'
+        p = run(build, 'quantile',
+                'pct=' + ','.join(repr(float(x)) for x in pcts), src9,
+                out=out)
+        check(f'quantile on {name} in double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        ref = np.percentile(vals, pcts)
+        check(f'quantile on {name} in double equals numpy.percentile '
+              f'exactly', got.shape == ref.shape and np.array_equal(got, ref),
+              f'{[float(x) for x in got[got != ref][:3]]} vs '
+              f'{[float(x) for x in ref[got != ref][:3]]}')
+        check(f'quantile on {name} in double stays within the data and '
+              f'never goes down',
+              bool(np.all((got >= vals.min()) & (got <= vals.max()))) and
+              bool(np.all(np.diff(got) >= 0)), f'{got.tolist()}')
+
+    ## two order statistics further apart than the largest double:
+    ## numpy's b - a overflows (numpy.percentile gives nan and inf
+    ## here), so the tool weighs the two ends, (1 - f) a + f b, and
+    ## every percentile is finite
+    vals = np.array([-1e308, 1e308])
+    pcts = np.array([0.0, 10.0, 50.0, 90.0, 100.0])
+    srcv = work / 'qnt_span64.rsf'
+    write_double(srcv, vals, [rsf.Axis(2, 1.0, 0.0, None, None)])
+    out = work / 'qnt_span_out64.rsf'
+    p = run(build, 'quantile', 'pct=0,10,50,90,100', srcv, out=out)
+    check('quantile on a span past the largest double runs',
+          p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f   = pcts / 100.0
+        ref = (1.0 - f) * vals[0] + f * vals[1]
+        got = read_output(out)
+        check('quantile on a span past the largest double weighs the two '
+              'ends, every value finite',
+              bool(np.all(np.isfinite(got))) and
+              np.allclose(got, ref, rtol=DTOL, atol=0), f'{got.tolist()}')
     out = work / 'qnt_out32.rsf'
     p = run(build, 'quantile', 'pct=50', src, out=out)
     check('quantile [control] a float input still writes native_float',
