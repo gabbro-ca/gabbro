@@ -513,12 +513,20 @@ def test_values(tmp):
              'Settings.hdur = nan: ', 'vs holds 1 values that are not finite'],
             tmp / 'v_many', count=5)
     ## a refused value leaves out only the checks that read it: each of
-    ## the others gives its reason in the same error, and nothing more
+    ## the others gives its reason in the same error, and nothing more.
+    ## the per-layer checks among them: the resolution reads fmax, the
+    ## Courant number dt, and the bottom layer alone z_bottom
     north = {'id': 'XX.NOR.', 'lat': 19.60, 'lon': -155.27}
     east  = {'id': 'XX.EAS.', 'lat': 19.40, 'lon': -155.08}
     wide  = {'lx': 10000.0, 'nex_x': 20}
     cover = ['the topography spans x -4000.0 to 4000.0 m; the block is x -4000.0 to 6000.0 m',
              'the model spans x -4000.0 to 4000.0 m, short of the block']
+    ## dt = dt_sample = 0.025 s gives layer 2 a Courant number of 1.042,
+    ## fmax = 5 Hz both layers too few points per wavelength
+    fast  = {'dt': 0.025, 'dt_sample': 0.025}
+    cfl   = ['layer 2 (-1000 to 400 m): Courant number 1.042 above 0.6; lower dt']
+    ppw   = ['layer 1 (-4000 to -1000 m): 0.80 GLL points per shortest S wavelength at 5.0 Hz',
+             'layer 2 (-1000 to 400 m): 1.60 GLL points per shortest S wavelength at 5.0 Hz']
     gates = (('z_bottom = nan, the inner interfaces falling',
               {'mesh': dc.replace(MESH, z_bottom=nan, interfaces=[-1000.0, -2000.0],
                                   layers=[2, 2, 4])},
@@ -542,7 +550,34 @@ def test_values(tmp):
               {'frame': dc.replace(FRAME, n0=nan), 'stations': stations_near() + [east],
                'positions': [dict(position(), lon=-155.08)]},
               ['Frame.n0 = nan: ', '1 station(s) outside the block or inside its absorbing '
-               'layer: XX.EAS.', 'source position p1 lies outside the block']))
+               'layer: XX.EAS.', 'source position p1 lies outside the block']),
+             ('hdur = nan, a Courant number too high',
+              {'settings': dc.replace(SET, hdur=nan, **fast)}, ['Settings.hdur = nan: '] + cfl),
+             ('zone = 61 with no station, a Courant number too high',
+              {'frame': dc.replace(FRAME, zone=61), 'settings': dc.replace(SET, **fast),
+               'stations': []}, ['Frame.zone = 61: '] + cfl),
+             ('nproc_x = 0, a Courant number too high',
+              {'mesh': dc.replace(MESH, nproc_x=0), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.nproc_x = 0: '] + cfl),
+             ('fmax = nan, a Courant number too high',
+              {'settings': dc.replace(SET, fmax=nan, **fast)}, ['Settings.fmax = nan: '] + cfl),
+             ('dt = nan, too few points per wavelength',
+              {'settings': dc.replace(SET, dt=nan, fmax=5.0)}, ['Settings.dt = nan: '] + ppw),
+             ('z_bottom = nan, a Courant number too high in the layer above the bottom one',
+              {'mesh': dc.replace(MESH, z_bottom=nan), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.z_bottom = nan: '] + cfl),
+             ## the controls: no per-layer reason from a refused value
+             ## the layer reads, or beside a check of the geometry that
+             ## refuses, as before
+             ('[control] z_bottom = nan, too few points per wavelength in the bottom layer alone',
+              {'mesh': dc.replace(MESH, z_bottom=nan), 'settings': dc.replace(SET, fmax=1.5)},
+              ['Mesh.z_bottom = nan: ']),
+             ('[control] nex_x = 0, a Courant number too high',
+              {'mesh': dc.replace(MESH, nex_x=0), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.nex_x = 0: ']),
+             ('[control] hdur = nan, nex_x not a multiple, a Courant number too high',
+              {'mesh': dc.replace(MESH, nex_x=15), 'settings': dc.replace(SET, hdur=nan, **fast)},
+              ['Settings.hdur = nan: ', 'nex_x=15 is not a multiple of 2']))
     for i, (what, kw, needles) in enumerate(gates):
         refused(lambda kw=kw, i=i: deck(f'v_gate{i}', **kw), what, needles, tmp / f'v_gate{i}',
                 count=len(needles))

@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:54 MST
+Updated 2026-12-03 00:34 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -234,9 +234,15 @@ written.
   read. A check that would read a refused value is not made, and
   every other check is: the cover along $x$ when $y_0$ or $l_y$ is
   refused, the placement along $x$ when $y_0$, $l_y$ or the northing
-  $n_0$ is (and the same along $y$), and the order of the inner
+  $n_0$ is (and the same along $y$), the order of the inner
   interfaces and the highest one under the topography when
-  `z_bottom` is.
+  `z_bottom` is, and the checks per layer (below) when a value they
+  do not read is: the Courant number when `fmax` is refused, the
+  resolution when `dt` is, and both in every layer but the bottom one
+  when `z_bottom` is; every layer reads the widths, `nex_x`, `nex_y`,
+  the inner interfaces, the layers and the doublings. As before, the
+  checks per layer are made only when no other check refuses the
+  deck, a value of this bullet aside.
 - **Run values**: `f_unit` and `force_stf` are read by the force runs
   alone, and the moment runs divide by `m0_unit`. An `f_unit` that is
   not finite or is zero, a `force_stf` that is not a whole number, and
@@ -274,7 +280,9 @@ written.
   measurements of the solver; the Kilauea deck of the model D runs
   passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
   its upper layer). `deck.json` prints every number, so a reader can
-  judge them.
+  judge them. They are made only when no other check refuses the
+  deck, a refused value aside, and **Values** says which of them a
+  refused value leaves out.
 
 `write_source` refuses, before it writes a run, a position whose
 latitude, longitude or depth is not finite, and a value of the deck's
@@ -288,7 +296,7 @@ any of them, and `check_deck` only warns of the run values. Every
 reason is given at once. It does not check where the position is;
 `check_deck` does that for the positions given to `write_deck`.
 
-**Changed 2026-12-02 23:49 MST (issue #191).** These values were
+**Changed 2026-12-03 00:34 MST (issue #191).** These values were
 tested by comparisons, which are false for a NaN, or not at all. On
 the code before:
 
@@ -337,10 +345,13 @@ the code before:
   projection's `ValueError` for a zone that is not a UTM zone.
 
 Each now has the sentence of its own value, and the checks that do
-not read it are still made. A run value (`f_unit`, `force_stf`, a
-zero `m0_unit`) warns and refuses only the runs that read it: a deck
-for the moment runs alone still builds with no usable force, as it
-did. No value that built a correct deck is refused, and text the
+not read it are still made, the checks per layer among them: a NaN
+`hdur` beside a Courant number above its limit gives both reasons,
+where the Courant number was the one reason given before. A run
+value (`f_unit`, `force_stf`, a zero `m0_unit`) warns and refuses
+only the runs that read it: a deck for the moment runs alone still
+builds with no usable force, as it did. No value that built a
+correct deck is refused, and text the
 bridge has always taken (a zone of `'5'`, a `pml_f0` of `'0.5'`, the
 coordinates of a station or a position as text) builds the same deck:
 the deck files of every case of `tests/bridge/test_bridge.py`, and the
@@ -490,9 +501,15 @@ several at once in one error; a refused value beside a fault that
 does not read it (falling interfaces or one above the topography
 with a NaN `z_bottom`, a block too wide in $x$ with a NaN $y_0$ or
 $l_y$, a station far north with a NaN $x_0$, a station and a source
-far east with a NaN $n_0$), each reason given and no other; each run
-value warned of by a deck whose files are the base deck's, its runs
-refused by `write_source` and the other kind written; and in
+far east with a NaN $n_0$, a Courant number too high in layer 2 with
+a NaN `hdur`, `fmax` or `z_bottom`, a zone of 61 or an `nproc_x` of
+0, and too few points per wavelength with a NaN `dt`), each reason
+given and no other, with the controls that no layer gives a reason
+beside an `nex_x` of 0 or a fault of the geometry, nor the bottom
+layer beside a NaN `z_bottom`; each run value warned of by a deck
+whose files are the base deck's (but for the stand-in `CMTSOLUTION`
+of a zero `m0_unit`, which carries it), its runs refused by
+`write_source` and the other kind written; and in
 `write_source`, from a `deck.json` that holds it, each value a run
 reads (the zone, the frame origin and the half duration for both
 kinds, `m0_unit` for a moment, `f_unit` and `force_stf` for a force),

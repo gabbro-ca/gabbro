@@ -74,7 +74,7 @@ import shlex
 import shutil
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -643,11 +643,15 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     position whose coordinates are not finite, are refused naming
     them. A check that would read such a value is not made, and every
     other check is: the cover and the placement along x when y0 is
-    refused, the order of the inner interfaces when z_bottom is. A
-    value that only the runs read and that cannot work (_run_values:
-    f_unit or force_stf for the force runs, a zero m0_unit for the
-    moment runs) is not refused here: it warns, and write_source
-    refuses the runs that read it.
+    refused, the order of the inner interfaces when z_bottom is, the
+    Courant number of each layer when fmax is, the resolution when dt
+    is, and both in every layer but the bottom one when z_bottom is.
+    As before, the checks per layer are made only when no other check
+    refuses the deck, a value of _values aside. A value that only the
+    runs read and that cannot work (_run_values: f_unit or force_stf
+    for the force runs, a zero m0_unit for the moment runs) is not
+    refused here: it warns, and write_source refuses the runs that
+    read it.
 
     Args:
         mesh      (Mesh)    : the block
@@ -797,24 +801,35 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
             bad.append(f'source position {q["name"]} at depth '
                        f'{q["depth_km"]} km is above the surface or within '
                        f'the bottom absorbing layer')
-    ## resolution and stability per layer
+    ## resolution and stability per layer, as before only when no check
+    ## of the geometry, the model, the time axes or the placement refused.
+    ## a refused value leaves out what reads it: a width, a count, the
+    ## inner interfaces, the layers or the doublings every layer;
+    ## z_bottom the bottom layer; fmax the resolution; dt the Courant
+    ## number. the table takes a refused z_bottom, fmax or dt as NaN
     layers = []
-    if not bad:
-        layers = layer_table(mesh, top, model, settings)
+    if len(bad) == len(off) and ok('lx', 'ly', 'nex_x', 'nex_y', 'interfaces', 'layers',
+                                   'doublings'):
+        layers = layer_table(replace(mesh, z_bottom=mesh.z_bottom if ok('z_bottom') else math.nan),
+                             top, model,
+                             replace(settings, dt=settings.dt if ok('dt') else math.nan,
+                                     fmax=settings.fmax if ok('fmax') else math.nan))
         for r in layers:
+            if r['layer'] == 1 and not ok('z_bottom'):
+                continue
             tag = f'layer {r["layer"]} ({r["z_bottom_m"]:.0f} to {r["z_top_m"][1]:.0f} m)'
-            if r['ppw'] < settings.ppw_refuse:
+            if ok('fmax') and r['ppw'] < settings.ppw_refuse:
                 bad.append(f'{tag}: {r["ppw"]:.2f} GLL points per shortest S '
                            f'wavelength at {settings.fmax} Hz, below '
                            f'{settings.ppw_refuse}; refine the layer or lower fmax')
-            elif r['ppw'] < settings.ppw_warn:
+            elif ok('fmax') and r['ppw'] < settings.ppw_warn:
                 warn.append(f'{tag}: {r["ppw"]:.2f} GLL points per shortest '
                             f'S wavelength at {settings.fmax} Hz, below '
                             f'{settings.ppw_warn}')
-            if r['cfl'] > settings.cfl_refuse:
+            if ok('dt') and r['cfl'] > settings.cfl_refuse:
                 bad.append(f'{tag}: Courant number {r["cfl"]:.3f} above '
                            f'{settings.cfl_refuse}; lower dt')
-            elif r['cfl'] > settings.cfl_warn:
+            elif ok('dt') and r['cfl'] > settings.cfl_warn:
                 warn.append(f'{tag}: Courant number {r["cfl"]:.3f} above '
                             f'{settings.cfl_warn}')
     if bad:
