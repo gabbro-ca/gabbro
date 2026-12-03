@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-01 10:51 MST
+Updated 2026-12-03 00:57 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -29,6 +29,28 @@ samples.** `write` computed `npts`, `e`, `depmin`, `depmax` and
 `e=99` a header whose last time is not that of its last sample. A
 key that disagrees with the samples is now refused, and so is a
 header version or a file type the module does not write (sect. 3).
+
+**Changed 2026-12-02 23:01 MST (issue #192): a computed value given as
+`None` is computed.** `write(npts=None)` ended in a `TypeError`, and
+so did `e`, `depmin`, `depmax` or `depmen` given as `None`, from a
+conversion to a number. Such a key is now left out, so `npts=None` is
+the length of the data and the file is the one written without the
+key (sect. 3).
+
+**Changed 2026-12-02 23:52 MST (issue #192): a value that is no
+number is refused in the writer's sentence.** `npts`, `nvhdr`,
+`iftype` or `leven` given as a NaN, an infinity or text that `int`
+does not take, and `e` (or `depmin`, `depmax` or `depmen`, when there
+are samples) given as text that `float` does not take, ended in
+python's `ValueError` or `OverflowError` from the conversion, naming
+no key; each is refused in the sentence of sect. 3. With no samples
+`depmin`, `depmax` and `depmen` are not computed, so not checked, and
+text `float` does not take still ends in python's `ValueError`, as for
+any float key the writer does not compute (corrected 2026-12-03 00:57
+MST). Sect. 3 said "`npts` agrees when it is
+equal", but the writer takes `npts` as `int` takes it, so 5.9 agrees
+with five samples; sect. 3 now says what the writer does, and nothing
+written before is refused.
 
 ## 1. Scope
 
@@ -70,10 +92,16 @@ unset by the writer and ignored by the reader.
   `depmin`, `depmax` and `depmen`, and sets `nvhdr` 6, `iftype` 1,
   `leven` 1 and `iztype` 9.
 - **Computed values given as keys.** The five computed values are
-  what the file holds. One of them passed to `write` as a key is
+  what the file holds. One of them passed to `write` as `None` is
+  computed, as if it were not given: `npts=None` is the length of the
+  data. One passed as anything else is
   accepted when it agrees with the computation and refused when it
   does not, in one sentence naming the key, the value given and the
-  value computed. `npts` agrees when it is equal. The floats agree to
+  value computed. `npts` agrees when python's `int` of it is the
+  number of samples, so 5.0, 5.9 and the text `'5'` agree with five;
+  a value `int` does not take (a NaN, an infinity, text such as
+  `'5.0'`) agrees with no count, and one `float` does not take with
+  no float. The floats agree to
   single precision, so that a header as `read` returns it goes back
   into `write`: with $\epsilon = 2^{-23}$, `e` within
   $4\thinspace\epsilon\thinspace(\lvert b\rvert + (n_{\rm pts} - 1)\thinspace\Delta)$,
@@ -82,10 +110,12 @@ unset by the writer and ignored by the reader.
   magnitude; `depmen` within $\max(4, n_{\rm pts})\thinspace\epsilon$
   times it, the rounding a mean of $n_{\rm pts}$ four-byte floats can
   carry whatever the order of its sum. `nvhdr` may be given as 6 or 7,
-  `iftype` as 1 and `leven` as 1; any other value is refused the same
+  `iftype` as 1 and `leven` as 1, as `int` takes them; any other value,
+  a NaN among them, is refused the same
   way, since the module writes the evenly sampled time series and
   nothing else (sect. 1). With no samples `depmin`, `depmax` and
-  `depmen` are not computed and stay as given, or unset.
+  `depmen` are not computed, so not checked: they stay as given, like
+  a key the writer does not compute, or unset.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -117,4 +147,10 @@ footer after a version 6 header are refused. Computed values given as
 keys: each of the five refused when it disagrees with the samples,
 and `nvhdr` 5, `iftype` 2 and `leven` 0 refused, no file left behind;
 the five as computed accepted, the file the same to the byte as
-without them; a header as read, of either version, written back.
+without them; each of the five given as `None`, with five samples and
+with none, the file the same to the byte as without it; `npts` as a
+NaN, an infinity of either sign and text, `nvhdr` as a NaN, `iftype`
+as an infinity and `leven` as text refused in that sentence, no file
+left behind; `npts` as 5.0, 5.9 and a numpy integer 5 with five
+samples accepted, the file the same to the byte as without it; a
+header as read, of either version, written back.

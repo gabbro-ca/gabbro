@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 14:18 MST
+Updated 2026-12-03 00:56 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -138,13 +138,28 @@ The decimals each file has always carried:
   `%.1f %.1f %.2f` and its header origin in $z$ `-4000.00`.
 - `interfaces.dat`: the corner and the spacing of each grid one, and
   the elevation of a flat interface in its file one, all given.
+- `interface_top.dat`: each elevation of the topography two.
 
-Three kinds of value stay at fixed decimals whatever they are, being
+Two kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
 vs and rho on a node line and their extremes in the header (`%.1f`),
-the topography elevations (`%.2f`), and the frame positions of the
+and the frame positions of the
 stations and the sources, which come from the projection (`%.3f`,
-half a millimetre).
+half a millimeter). The topography's elevations are data held to the
+precision of the four-byte floats an RSF file holds: each keeps two
+decimals when they hold it as a four-byte float, and otherwise takes
+the fewest that do, elevation by elevation, so relief finer than a
+centimeter is kept and an elevation of whole centimeters is written
+as it always was.
+
+Changed 2026-12-02 23:05 MST (issue #192): the elevations were
+written with `%.2f`, so relief finer than a centimeter was lost: a
+block 1 m wide whose topography rose 50 mm in steps of 6.25 mm was
+meshed on 6 levels of whole centimeters, up to 5 mm off. A topography
+whose elevations are not whole centimeters, such as a DEM read as
+four-byte floats, now writes more decimals per elevation (three to
+five for most elevations between 0 and 4000 m, more near zero); one
+of whole centimeters is written to the byte as before.
 
 The files of one example of the SPECFEM3D repository
 (`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
@@ -212,6 +227,42 @@ paths, the tomography extremes, the checks, and this spec's path.
 Every refusal is collected and raised together, before any file is
 written.
 
+- **Values**: a value of `Mesh`, `Frame` or `Settings` that the deck
+  reads and that cannot work is refused in one sentence naming it and
+  its value (`Settings.dt = nan: the solver time step [s] must be
+  finite and above zero`). Each is tested for what it must be, since
+  a NaN fails every comparison: `dt`, `t_rec`, `dt_sample` and `fmax`
+  finite and above zero; `hdur` finite and not negative (zero is a
+  step); `m0_unit` finite (the stand-in `CMTSOLUTION` carries it;
+  below zero it works, divided back out on import); under a C-PML,
+  `pml_m` and `pml_f0` finite and not negative; the corner
+  $(x_0, y_0)$, `z_bottom` and each inner interface finite; $l_x$ and
+  $l_y$ finite and above zero; `nex_x`, `nex_y`, `nproc_x`, `nproc_y`
+  and the rows of each layer and of each doubling whole numbers of at
+  least 1; the UTM zone a whole number from 1 to 60, and the frame
+  origin finite. A number given as text is refused where the bridge
+  computes with it; where it writes the value as given or converts it
+  itself, text that reads as a number is taken, as it always was (the
+  zone, read with `int()`, `pml_f0`, and the latitude and longitude of
+  a station or a source position). The four limits are only compared
+  and are not tested, and under Stacey `pml_m` and `pml_f0` are not
+  read. A check that would read a refused value is not made, and
+  every other check is: the cover along $x$ when $y_0$ or $l_y$ is
+  refused, the placement along $x$ when $y_0$, $l_y$ or the northing
+  $n_0$ is (and the same along $y$), the order of the inner
+  interfaces and the highest one under the topography when
+  `z_bottom` is, and the checks per layer (below) when a value they
+  do not read is: the Courant number when `fmax` is refused, the
+  resolution when `dt` is, and both in every layer but the bottom one
+  when `z_bottom` is; every layer reads the widths, `nex_x`, `nex_y`,
+  the inner interfaces, the layers and the doublings.
+- **Run values**: `f_unit` and `force_stf` are read by the force runs
+  alone, and the moment runs divide by `m0_unit`. An `f_unit` that is
+  not finite or is zero, a `force_stf` that is not a whole number, and
+  a zero `m0_unit` do not refuse the deck: each warns, naming the
+  value and the runs `write_source` refuses (the force runs, or the
+  moment runs), and the deck and the other runs are written as before
+  (sect. 6 reads any subset of the nine).
 - **Geometry**: one more layer than inner interfaces; at most two
   doublings, inside the block's rows; $n_{ex}$ a multiple of the
   slices times $2^{\rm doublings}$; interfaces rising strictly and
@@ -221,7 +272,9 @@ written.
   not supported); $v_p / v_s > \sqrt{4/3}$ (a positive bulk modulus).
 - **Placement**: every station and source inside the block and
   outside the absorbing layer (C-PML, inside the block); every source
-  below the surface and above the bottom layer.
+  below the surface and above the bottom layer. A station whose
+  latitude or longitude is not finite, and a source position whose
+  latitude, longitude or depth is not finite, is refused as such.
 - **Time**: `dt_sample` a multiple of `dt`.
 - **Resolution and stability, per layer.** With $N = 5$ GLL points per
   element edge, the largest element dimension $h_{\max}$ (horizontal
@@ -240,7 +293,88 @@ written.
   measurements of the solver; the Kilauea deck of the model D runs
   passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
   its upper layer). `deck.json` prints every number, so a reader can
-  judge them.
+  judge them. They read the block and the model, so they are made
+  only when no check of either refuses the deck (**Geometry**,
+  **Physics**, and the units of sect. 3); a refusal of the **Time** or
+  the **Placement** does not stop them, and **Values** says which of
+  them a refused value leaves out.
+
+`write_source` refuses, before it writes a run, a position whose
+latitude, longitude or depth is not finite, and a value of the deck's
+frame or settings that this run's source file takes and that cannot
+work: `zone`, `e0`, `n0` and `hdur` for every run; `m0_unit` finite
+and not zero for a moment run; `f_unit` finite and not zero and
+`force_stf` a whole number for a force run. A value the run does not
+read is not tested, so a zero `m0_unit` does not stop a force run. A
+`deck.json` written before these checks, or edited by hand, can hold
+any of them, and `check_deck` only warns of the run values. Every
+reason is given at once. It does not check where the position is;
+`check_deck` does that for the positions given to `write_deck`.
+
+**Changed 2026-12-03 00:42 MST (issue #191).** These values were
+tested by comparisons, which are false for a NaN, or not at all. On
+the code before:
+
+- Ended in an error of python's own: a NaN or zero `dt`, a NaN or
+  infinite `t_rec` or `dt_sample`, a zero `fmax`, `nex_x`, `nex_y`,
+  `nproc_x` or `nproc_y`, and with no station a zero `lx` or `ly`
+  (`ValueError`, `OverflowError`, `ZeroDivisionError`); a zone that
+  is not a UTM zone (NaN, 0, 61), in the projection's `ValueError`,
+  which with no station came after seven files of the deck were
+  written; and a number given as text for `dt`, `t_rec`,
+  `dt_sample`, `hdur`, `m0_unit`, `pml_m`, `fmax`, a corner, a width,
+  `z_bottom`, an inner interface, a count, `e0`, `n0`, a source depth,
+  or a zone `int()` cannot read (`'5.0'`) (`TypeError`, `ValueError`).
+- Written into the deck as `nan` or `inf`: a NaN `z_bottom`
+  (`Mesh_Par_file`); with no station, a NaN corner or width
+  (`CMTSOLUTION`, `Mesh_Par_file`, `interfaces.dat`) and a NaN or
+  infinite `pml_m` (`Mesh_Par_file`); a NaN inner interface
+  (`interface_1.dat`); a NaN or infinite `hdur` or `m0_unit`
+  (`CMTSOLUTION`); a NaN or infinite `pml_f0` (`Par_file`).
+- Built, though the deck cannot work: a `dt_sample` of 0
+  (`NTSTEP_BETWEEN_OUTPUT_SAMPLE = 0`); a negative `nex_x` or `nex_y`
+  (`NEX_XI = -16`), `nproc_x` or `nproc_y`, `pml_m`, `hdur` or
+  `pml_f0`; with no station, a negative width, and a NaN or infinite
+  `e0` or `n0`, which places every source at `nan`; a `pml_f0` given
+  as text that is no number, written as given; a layer or a doubling
+  of 4.5 rows; a zone of 5.5; and a NaN `fmax`, with no resolution
+  check.
+- Refused by a sentence about something else: a negative `dt` as
+  giving no time step; a negative `dt_sample` as not a multiple of
+  `dt`; a NaN or fractional `nex_x` or `nproc_x` as not a multiple of
+  the slices; a NaN, zero or negative width, a NaN corner, `pml_m`,
+  `e0` or `n0` as every station outside the block; a NaN layer, or one
+  of 0 rows or fewer, as a doubling outside the block's rows; an
+  infinite corner, width, `z_bottom` or inner interface by the cover,
+  order or height check it fails; an infinite or negative `fmax` as
+  too few points per wavelength; a NaN station or source position as
+  outside the block, and a NaN source depth as above the surface.
+- The runs: `write_source` wrote a force run with a NaN, infinite or
+  zero `f_unit` as its force and a `force_stf` of 2.5 as code 2, and
+  ended in a `TypeError` or `ValueError` for a NaN, `None` or text
+  `force_stf` and a `None` or text `f_unit`; it wrote a moment run
+  with a zero `m0_unit`, by which the import divides; it wrote a
+  source position that is not finite, and a NaN frame origin or half
+  duration of `deck.json`, into `CMTSOLUTION` and `FORCESOLUTION` as
+  `nan`, and a negative half duration as given; and it ended in the
+  projection's `ValueError` for a zone that is not a UTM zone.
+
+Each now has the sentence of its own value, and the checks that do
+not read it are still made, the checks per layer among them: a NaN
+`hdur` beside a Courant number above its limit gives both reasons,
+where the Courant number was the one reason given before. The checks
+per layer are also made beside a refusal of the time or the
+placement, which stopped them before (a station outside the block
+hid a Courant number above its limit); a refusal of the geometry or
+the physics still stops them. A run value (`f_unit`, `force_stf`, a
+zero `m0_unit`) warns and refuses only the runs that read it: a deck
+for the moment runs alone still builds with no usable force, as it
+did. No value that built a correct deck is refused, and text the
+bridge has always taken (a zone of `'5'`, a `pml_f0` of `'0.5'`, the
+coordinates of a station or a position as text) builds the same deck:
+the deck files of every case of `tests/bridge/test_bridge.py`, and the
+files of every survey of `tests/bridge/test_specfem3d_survey.py`, are
+the same to the byte.
 
 ## 5. The run
 
@@ -293,7 +427,18 @@ sect. 7 writes each source on its own record).
 The header carries the position (`position`, `src_lat`, `src_lon`,
 `src_depth_km`), the axis names (`components`, `sources`), the
 stations (`stations`, `station_lat`, `station_lon`, `station_az`,
-comma lists), the units, and this spec's path. A run with no
+comma lists), the units, and this spec's path. `station_lat` and
+`station_lon` are the station map's positions as given: six decimals
+(0.1 m) when they hold one, and otherwise the fewest decimals that
+do, as the source's position is written in full; `station_az` has
+nine. Changed 2026-12-02 23:07 MST (issue #192): they were written
+with `%.6f`, so a station surveyed to $10^{-8}$ deg (a millimeter)
+was recorded up to 5.6 cm off in each coordinate and 7.9 cm in
+position, and the header's azimuths, computed from
+the full positions, were not those of its own positions. A position
+of six decimals or fewer is written as before; the SAC export of
+sect. 7 takes the full position into its four-byte `stla` and `stlo`.
+A run with no
 `done` marker is refused unless `require_done=False`; so is a station
 with other than one seismogram per channel, or a seismogram on
 another time axis.
@@ -316,7 +461,8 @@ is in `evdp` in km (stated 2026-12-01): the SAC manual gives `evdp`
 in kilometers, "previously meters", and MTUQ's SAC reader
 (`mtuq/io/readers/SAC.py`, read 2026-12-01) multiplies it by 1000 to
 get meters, so a depth written in m would be read a thousand times
-too deep.
+too deep. An index that does not read as a json object is refused in
+one sentence that names it (`MtuqError`), before any file is written.
 
 **The driver contract.** A stage is
 
@@ -331,7 +477,8 @@ gpu2 run). `Driver.resolve` refuses an interpreter that cannot import
 `mtuq.Origin`. The
 stages are `scan` and `post` (the scan script) and `refine` (the
 refine script). The run par is the template's keys with the bridge's
-overrides (`write_par`), and a `_gabbro` key saying which were set.
+overrides (`write_par`), and a `_gabbro` key saying which were set;
+a template that does not read as a json object is refused, naming it.
 The refine stage must write, in the par's `out_dir`,
 `refine_<run_name>.json` (at least `delta_95`, and `best_depth_km`,
 `ess`, `best_full`, `dbic_at_zbest`, `fit_ok` when it has them) and
@@ -363,13 +510,46 @@ sample each time.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json with no `delta_95` pair, an npz without one of the three arrays,
-arrays of different lengths, no samples at all, or no sample kept
+json that does not read as json or holds no `delta_95` pair, an npz
+that does not read as one (empty or cut short among them) or lacks
+one of the three arrays, an array that does not read from it, the
+npz being damaged (each array is read to its end, where zipfile
+checks its CRC, before numpy reads it), or not as numbers (named with
+the file), arrays of different lengths, no samples at all, or no
+sample kept
 with a weight above zero (every log weight $-\infty$, or every sample
-dropped). Changed 2026-12-01 10:43 MST
+dropped). An array of text that reads as numbers is read as those
+numbers. Changed 2026-12-01 10:43 MST
 (issue #148): a json with no `delta_95`, arrays of different lengths
 and an npz with no samples ended in a `KeyError` or a numpy
-`ValueError` that named neither the file nor the contract.
+`ValueError` that named neither the file nor the contract. Changed
+2026-12-02 23:03 MST (issue #192): a json that was not json ended in
+a `JSONDecodeError` (a `UnicodeDecodeError` when it was binary), an
+array of text that did not read as numbers in a numpy `ValueError`
+(an array of python objects the same, a structured one in a
+`TypeError`), and an npz that was not one in a numpy `ValueError`
+whose message suggests loading the file with pickles allowed, or in
+a `TypeError` when a `.npy` was written in its place (2026-12-02
+23:14 MST); an empty npz ended in an `EOFError` and one cut short in
+a zipfile `BadZipFile`. Changed 2026-12-02 23:55 MST (issue #192):
+an npz whose array was damaged in the zip ended in a `BadZipFile`
+(a bad CRC) or a `zlib.error` (a deflate stream that does not
+decompress), and the index of `export_greens` and the template of
+`write_par`, read as json the same way, ended in a `JSONDecodeError`
+that named no file, or in a `TypeError` or an `AttributeError` when
+they held json that was not an object. Changed 2026-12-03 00:56 MST
+(issue #192): numpy reads an array only as far as its header says,
+and zipfile checks an array's CRC only at its end, so the damaged
+header of an array longer than zipfile's reads of 4096 bytes (1000
+samples are 8128 bytes) ended in a
+`tokenize.TokenError` or a `SyntaxError`, or, naming a narrower type,
+was read in part and imported without a word; damage to what the
+central directory says of an array's compression, flags or version
+ended in a `NotImplementedError` or a `RuntimeError`. Each array is
+now read to its end before numpy reads it, and whatever else stops
+the npz or an array from reading is refused in the same sentences; a
+file the system will not open is python's own error, as the json's
+is.
 
 ## 8. Tests and the parity case
 
@@ -377,21 +557,61 @@ and an npz with no samples ended in a `KeyError` or a numpy
 SAC from struct-packed fixtures both ways and both byte orders;
 geodesy against Vincenty's worked example and the projection's
 symmetries; a deck from a small model and stand-in templates written
-for the suite, file by file; the refusals of sect. 4, each by its reason; numbers
+for the suite, file by file; the refusals of sect. 4, each by its reason;
+each value of sect. 4 that cannot work (a number given as text among
+them), and a station or a source position that is not finite,
+refused alone by the sentence of its value with no file written, and
+several at once in one error; a refused value beside a fault that
+does not read it (falling interfaces or one above the topography
+with a NaN `z_bottom`, a block too wide in $x$ with a NaN $y_0$ or
+$l_y$, a station far north with a NaN $x_0$, a station and a source
+far east with a NaN $n_0$, a Courant number too high in layer 2 with
+a NaN `hdur`, `fmax` or `z_bottom`, a zone of 61 or an `nproc_x` of
+0, and too few points per wavelength with a NaN `dt`), each reason
+given and no other, with the controls that no layer gives a reason
+beside an `nex_x` of 0 or a fault of the geometry, nor the bottom
+layer beside a NaN `z_bottom`; the same Courant number beside a
+station far north, a station whose longitude is NaN and a
+`dt_sample` that is not a multiple of `dt`, both reasons given; each
+run value warned of by a deck whose files are the base deck's (but
+for the stand-in `CMTSOLUTION` of a zero `m0_unit`, which carries
+it), its runs refused by `write_source` and the other kind written;
+and in
+`write_source`, from a `deck.json` that holds it, each value a run
+reads (the zone, the frame origin and the half duration for both
+kinds, `m0_unit` for a moment, `f_unit` and `force_stf` for a force),
+refused with no run written while the other kind is written, and
+five at once in one error. Beside them, the controls that values at
+the edge of what works build (a half duration of zero, a unit moment
+and force below zero, a C-PML of zero, a source at depth zero), that
+the limits, and `pml_m` and `pml_f0` under Stacey, change no file,
+and that the text the bridge has always taken (a zone of `'5'`, a
+`pml_f0` of `'0.5'`, the coordinates of a station and a position)
+builds the base deck; numbers
 the decimals of their file cannot hold (a time step, the half
 duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
 interface, a block bottom, an absorbing-layer thickness) read back
 from the deck as given, every node line of the tomography file among
-them; numbers the bridge computes (the nodes of grids at decimal
+them; relief finer than a centimeter in the topography, on a block
+1 m wide and on the suite's, read back as four-byte floats, and
+elevations of whole centimeters written as two decimals give them;
+numbers the bridge computes (the nodes of grids at decimal
 origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
-forms) sample for sample; the SAC layout read back; a stand-in
+forms) sample for sample, and its header's station positions as the
+station map gives them, of four decimals and of eight; the SAC layout
+read back; a stand-in
 driver through its three stages and its posterior imported; refine
-output that breaks the contract of sect. 7 refused, case by case;
+output that breaks the contract of sect. 7 refused, case by case, a
+damaged npz among it, of arrays of three samples and of 2000 (one bit
+flipped in a header or in the central directory, a header naming a
+narrower type, stored and deflated; the same arrays undamaged, and
+beside a damaged fourth array, imported), and an index or a template
+that does not read as a json object;
 samples with a NaN, an infinite weight or a position off the lune
 dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
@@ -753,7 +973,16 @@ extent or not in its medium (a marine source not strictly between
 the sea surface and the solver's sea floor, a hydrophone not in the
 water, a land point above the ground or below the model, an
 explosion on the ground), a sea-floor pair not inside one element row,
-and a spectral peak of 0 Hz.
+and a spectral peak of 0 Hz. Called alone, `check_survey` also
+refuses a `dt` (the wavelet's sample interval, which `write_survey`
+takes from $d_1$ and refuses there) that is not finite or not above
+zero, and does not compute the spectral peak from it.
+Changed 2026-12-02 23:49 MST (issue #191): such a `dt` ended in an
+error of python's own (NaN or text that is no number in a
+`ValueError`, infinite in an `OverflowError`, `None` in a
+`TypeError`, 0 with no `fpeak` in a `ZeroDivisionError`), was refused
+as a spectral peak at 0 Hz when `fpeak` was not given, or passed, at 0
+and below with `fpeak` given, to a plan whose time step is 0 or below.
 
 **Resolution and cost, per layer**, as the 2-D bridge's sect. 4: with
 $h$ the element edge, $h_z^{\rm lo}$ and $h_z^{\rm hi}$ a layer's
@@ -841,7 +1070,10 @@ clock=)` returns the same records as arrays.
 solver. It holds the package's own self-test checks of its RSF route,
 on gabbro's I/O; the refusals of sects. 11.3 and 11.5, each a
 one-thing-wrong copy of a good survey, with the controls that values
-at the edge of what works build; a value that is not finite in each
+at the edge of what works build; `check_survey` called alone with a
+`dt` that cannot work, refused by its one sentence with `fpeak` given
+and not, the wavelet's own interval, as a number and as text, the
+control; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
 together and no file written; the installation and a run through
 stand-in programs; the import from synthetic seismograms of a field

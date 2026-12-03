@@ -19,29 +19,43 @@ SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
   read back, in both byte orders; bad files are refused, and so is a
-  key that disagrees with what the writer computes from the samples.
+  key that disagrees with what the writer computes from the samples,
+  a NaN for npts among them; one given as None is computed.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
   resolution, Courant, the absorbing layer, a template's missing key).
+- a value of the settings, the mesh or the frame that cannot work (a
+  NaN, a time step, a length or a count of zero or below where it
+  cannot be, a number given as text where the deck computes with it),
+  and a station or a source position that is not finite, refused in
+  one sentence naming it, every one at once, no file written, each
+  check that does not read it still made; a value only the runs read
+  warns, and write_source refuses the runs that read it and writes
+  the others; values at the edge of what works, and text the bridge
+  has always taken, build.
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
   the deck as given; numbers the bridge computes (the nodes of a grid
   at a decimal origin and spacing, a far corner, a depth, a moment)
-  keep the decimals they always had.
+  keep the decimals they always had; relief finer than a centimeter in
+  the topography is kept to single precision.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
   from closed forms) imports to the Green's functions the closed
-  forms and the rotation give, sample for sample.
+  forms and the rotation give, sample for sample, its header holding
+  the station map's positions as given.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
-  breaks the driver contract refused; samples that cannot be placed
-  or weighted dropped and counted.
+  breaks the driver contract refused, a damaged npz among it, of
+  arrays short and longer than zipfile's first read, and an index or
+  a template that does not read as a json object; samples that cannot
+  be placed or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -50,6 +64,7 @@ functions another program made of it; tests/bridge/parity.py).
 
     python3 -B tests/bridge/test_bridge.py
 '''
+import io
 import json
 import math
 import os
@@ -57,6 +72,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -201,6 +218,41 @@ def test_sac(tmp):
               depmen=2.0, nvhdr=6, iftype=1, leven=1)
     check((tmp / 'k1.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
           '[control] computed values given as keys change the file')
+    ## a computed value given as None is computed, as if left out (issue
+    ## #192): npts=None is the length of the data, with samples or none
+    for n in (5, 0):
+        z = np.arange(n, dtype=np.float32)
+        sac.write(tmp / f'none{n}.sac', z, delta=0.5, b=1.0)
+        for key in ('npts', 'e', 'depmin', 'depmax', 'depmen'):
+            p = tmp / f'none{n}_{key}.sac'
+            try:
+                sac.write(p, z, delta=0.5, b=1.0, **{key: None})
+                got = p.read_bytes() == (tmp / f'none{n}.sac').read_bytes()
+            except Exception as exc:
+                got = f'{type(exc).__name__}: {exc}'
+            check(got is True, f'{key}=None with {n} samples is not the file written without it: {got}')
+    ## a value that is no number for npts, or for a key held to the one
+    ## form written, is refused in the module's sentence naming the key,
+    ## not by python's error of the conversion (issue #192)
+    nan, inf = float('nan'), float('inf')
+    for key, val in (('npts', nan), ('npts', inf), ('npts', -inf), ('npts', 'five'), ('nvhdr', nan),
+                     ('iftype', inf), ('leven', 'one')):
+        try:
+            sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val})
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(f'{key}={val!r} is given and '), f'{key}={val!r} with five samples: {got}')
+    check(not (tmp / 'k.sac').exists(), 'a refused write left a file')
+    ## the control: npts is taken as int() takes it, as it always was, so
+    ## 5.0 and 5.9 agree with five samples and give the file written
+    ## without npts
+    for val in (5.0, 5.9, np.int64(5)):
+        sac.write(tmp / 'k3.sac', y, delta=0.5, b=1.0, npts=val)
+        check((tmp / 'k3.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
+              f'[control] npts={val!r} with five samples is not the file written without it')
     ## a header as read goes back into the writer: its e, depmin, depmax
     ## and depmen are the file's four-byte floats and agree to single
     ## precision, in both versions
@@ -407,6 +459,324 @@ def test_refusals(tmp):
           f'no resolution warning: {m["checks"]["warnings"]}')
 
 
+def test_values(tmp):
+    '''
+    a value of the settings, the mesh or the frame that the deck reads
+    and that cannot work is refused in one sentence naming it and its
+    value, every one in one Specfem3dError, before any file is
+    written, and a check that does not read it is still made; a value
+    only the runs read warns, and write_source refuses the runs that
+    read it (issue #191).
+    '''
+    import dataclasses as dc
+    tpl  = HERE / 'data' / 'templates'
+    top  = small_top()
+    E    = sf.Specfem3dError
+    nan  = float('nan')
+    inf  = float('inf')
+    base = {'Settings': SET, 'Mesh': MESH, 'Frame': FRAME}
+
+    def deck(name, mesh=MESH, frame=FRAME, settings=SET, stations=None, positions=(), model=None):
+        m = model or small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], top, mesh, frame, settings,
+                             stations_near() if stations is None else stations,
+                             tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=positions)
+
+    def refused(fn, what, needles, out, count=1):
+        '''a Specfem3dError holding every needle and count reasons; no
+        file at out. a traceback fails the check.'''
+        try:
+            fn()
+        except E as exc:
+            why = str(exc).splitlines()[1:]
+            check(all(n in str(exc) for n in needles) and len(why) == count,
+                  f'{what}: {str(exc)!r} lacks {needles}, or has not {count} reason(s)')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        else:
+            check(False, f'{what}: no refusal')
+        check(not Path(out).exists(), f'{what}: a refused deck wrote {out}')
+
+    def built(fn, what):
+        '''what fn returns; None, and a failed check, when it raises.'''
+        try:
+            return fn()
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            return None
+
+    def files_of(d):
+        '''every file of a deck but deck.json, which records the time.'''
+        return {str(f.relative_to(d)): f.read_bytes() for f in sorted(Path(d).rglob('*'))
+                if f.is_file() and f.name != 'deck.json'}
+    ## each alone, with the two stations and with none: the issue's
+    ## seven first (a NaN or zero dt, a zero nex_x or nproc_x, a NaN
+    ## z_bottom, pml_m or hdur), then the rest of the family, and a
+    ## number given as text where the deck computes with it
+    cases = (('Settings', 'dt',         (nan, 0.0, -0.005, inf, '0.005')),
+             ('Mesh',     'nex_x',      (0, -16, nan, 16.5, '16')),
+             ('Mesh',     'nproc_x',    (0, -1, nan, 1.5)),
+             ('Mesh',     'z_bottom',   (nan, inf, -inf)),
+             ('Settings', 'pml_m',      (nan, inf, -1000.0)),
+             ('Settings', 'hdur',       (nan, inf, -0.1, '0.1')),
+             ('Settings', 't_rec',      (nan, inf, 0.0, -2.0)),
+             ('Settings', 'dt_sample',  (nan, inf, 0.0, -0.025)),
+             ('Settings', 'm0_unit',    (nan, inf, '1e13')),
+             ('Settings', 'pml_f0',     (nan, inf, -0.5, 'x')),
+             ('Settings', 'fmax',       (nan, inf, 0.0, -0.5)),
+             ('Mesh',     'x0',         (nan, -inf)),
+             ('Mesh',     'y0',         (nan,)),
+             ('Mesh',     'lx',         (nan, inf, 0.0, -8000.0)),
+             ('Mesh',     'ly',         (0.0, -8000.0)),
+             ('Mesh',     'nex_y',      (0, -16)),
+             ('Mesh',     'nproc_y',    (0,)),
+             ('Mesh',     'interfaces', ([nan], [inf], ['-1000.0'])),
+             ('Mesh',     'layers',     ([4, 0], [4, -4], [nan, 4], [4, 4.5])),
+             ('Mesh',     'doublings',  ([0], [-1], [nan], [4.5])),
+             ('Frame',    'zone',       (nan, 0, 61, 5.5, '5.0')),
+             ('Frame',    'e0',         (nan, inf, '261385.0')),
+             ('Frame',    'n0',         (nan,)))
+    k = 0
+    for cls, key, vals in cases:
+        for v in vals:
+            for st in (None, []):
+                k  += 1
+                arg = {cls.lower(): dc.replace(base[cls], **{key: v})}
+                refused(lambda arg=arg, st=st, k=k: deck(f'v{k}', stations=st, **arg),
+                        f'{cls}.{key} = {v!r}' + ('' if st is None else ', no stations'),
+                        [f'{cls}.{key} = {v!r}: '], tmp / f'v{k}')
+    ## several at once, beside a refusal of the model: every reason in
+    ## one error, and no file
+    mv = small_model()
+    mv['vs'][0][3, 4, 4] = nan
+    refused(lambda: deck('v_many', mesh=dc.replace(MESH, nex_x=0, z_bottom=nan),
+                         settings=dc.replace(SET, dt=nan, hdur=nan), model=mv),
+            'four values and a NaN in vs together',
+            ['Mesh.nex_x = 0: ', 'Mesh.z_bottom = nan: ', 'Settings.dt = nan: ',
+             'Settings.hdur = nan: ', 'vs holds 1 values that are not finite'],
+            tmp / 'v_many', count=5)
+    ## a refused value leaves out only the checks that read it: each of
+    ## the others gives its reason in the same error, and nothing more.
+    ## the per-layer checks among them: the resolution reads fmax, the
+    ## Courant number dt, and the bottom layer alone z_bottom; only a
+    ## fault of the geometry or the model stops them all
+    north = {'id': 'XX.NOR.', 'lat': 19.60, 'lon': -155.27}
+    east  = {'id': 'XX.EAS.', 'lat': 19.40, 'lon': -155.08}
+    wide  = {'lx': 10000.0, 'nex_x': 20}
+    cover = ['the topography spans x -4000.0 to 4000.0 m; the block is x -4000.0 to 6000.0 m',
+             'the model spans x -4000.0 to 4000.0 m, short of the block']
+    ## dt = dt_sample = 0.025 s gives layer 2 a Courant number of 1.042,
+    ## fmax = 5 Hz both layers too few points per wavelength
+    fast  = {'dt': 0.025, 'dt_sample': 0.025}
+    cfl   = ['layer 2 (-1000 to 400 m): Courant number 1.042 above 0.6; lower dt']
+    ppw   = ['layer 1 (-4000 to -1000 m): 0.80 GLL points per shortest S wavelength at 5.0 Hz',
+             'layer 2 (-1000 to 400 m): 1.60 GLL points per shortest S wavelength at 5.0 Hz']
+    gates = (('z_bottom = nan, the inner interfaces falling',
+              {'mesh': dc.replace(MESH, z_bottom=nan, interfaces=[-1000.0, -2000.0],
+                                  layers=[2, 2, 4])},
+              ['Mesh.z_bottom = nan: ', 'the inner interfaces [-1000.0, -2000.0] must rise '
+               'strictly']),
+             ('z_bottom = nan, an inner interface above the topography',
+              {'mesh': dc.replace(MESH, z_bottom=nan, interfaces=[300.0])},
+              ['Mesh.z_bottom = nan: ', 'the highest inner interface (300.0 m) reaches the '
+               'lowest topography (0.0 m)']),
+             ('y0 = nan, the block too wide in x',
+              {'mesh': dc.replace(MESH, y0=nan, **wide), 'stations': []},
+              ['Mesh.y0 = nan: '] + cover),
+             ('ly = nan, the block too wide in x',
+              {'mesh': dc.replace(MESH, ly=nan, **wide), 'stations': []},
+              ['Mesh.ly = nan: '] + cover),
+             ('x0 = nan, a station far north',
+              {'mesh': dc.replace(MESH, x0=nan), 'stations': stations_near() + [north]},
+              ['Mesh.x0 = nan: ', '1 station(s) outside the block or inside its absorbing '
+               'layer: XX.NOR.']),
+             ('n0 = nan, a station and a source far east',
+              {'frame': dc.replace(FRAME, n0=nan), 'stations': stations_near() + [east],
+               'positions': [dict(position(), lon=-155.08)]},
+              ['Frame.n0 = nan: ', '1 station(s) outside the block or inside its absorbing '
+               'layer: XX.EAS.', 'source position p1 lies outside the block']),
+             ('hdur = nan, a Courant number too high',
+              {'settings': dc.replace(SET, hdur=nan, **fast)}, ['Settings.hdur = nan: '] + cfl),
+             ('zone = 61 with no station, a Courant number too high',
+              {'frame': dc.replace(FRAME, zone=61), 'settings': dc.replace(SET, **fast),
+               'stations': []}, ['Frame.zone = 61: '] + cfl),
+             ('nproc_x = 0, a Courant number too high',
+              {'mesh': dc.replace(MESH, nproc_x=0), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.nproc_x = 0: '] + cfl),
+             ('fmax = nan, a Courant number too high',
+              {'settings': dc.replace(SET, fmax=nan, **fast)}, ['Settings.fmax = nan: '] + cfl),
+             ('dt = nan, too few points per wavelength',
+              {'settings': dc.replace(SET, dt=nan, fmax=5.0)}, ['Settings.dt = nan: '] + ppw),
+             ('z_bottom = nan, a Courant number too high in the layer above the bottom one',
+              {'mesh': dc.replace(MESH, z_bottom=nan), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.z_bottom = nan: '] + cfl),
+             ## nor does a fault of the time axes or the placement, which
+             ## the table does not read
+             ('a station far north, a Courant number too high',
+              {'settings': dc.replace(SET, **fast), 'stations': stations_near() + [north]},
+              ['1 station(s) outside the block or inside its absorbing layer: XX.NOR.'] + cfl),
+             ('a station longitude of nan, a Courant number too high',
+              {'settings': dc.replace(SET, **fast),
+               'stations': [stations_near()[0], dict(stations_near()[1], lon=nan)]},
+              ['1 station(s) with a latitude or longitude that is not finite: XX.B02.00'] + cfl),
+             ('dt_sample not a multiple of dt, a Courant number too high',
+              {'settings': dc.replace(SET, dt=0.025, dt_sample=0.03)},
+              ['dt_sample=0.03 is not a multiple of dt=0.025'] + cfl),
+             ## the controls: no per-layer reason from a refused value
+             ## the layer reads, or beside a check of the geometry that
+             ## refuses, as before
+             ('[control] z_bottom = nan, too few points per wavelength in the bottom layer alone',
+              {'mesh': dc.replace(MESH, z_bottom=nan), 'settings': dc.replace(SET, fmax=1.5)},
+              ['Mesh.z_bottom = nan: ']),
+             ('[control] nex_x = 0, a Courant number too high',
+              {'mesh': dc.replace(MESH, nex_x=0), 'settings': dc.replace(SET, **fast)},
+              ['Mesh.nex_x = 0: ']),
+             ('[control] hdur = nan, nex_x not a multiple, a Courant number too high',
+              {'mesh': dc.replace(MESH, nex_x=15), 'settings': dc.replace(SET, hdur=nan, **fast)},
+              ['Settings.hdur = nan: ', 'nex_x=15 is not a multiple of 2']))
+    for i, (what, kw, needles) in enumerate(gates):
+        refused(lambda kw=kw, i=i: deck(f'v_gate{i}', **kw), what, needles, tmp / f'v_gate{i}',
+                count=len(needles))
+    ## a station or a source position that is not finite is refused as
+    ## such, not as one outside the block or above the surface
+    s = stations_near()
+    s[1]['lon'] = nan
+    refused(lambda: deck('v_sta', stations=s), 'a NaN station longitude',
+            ['1 station(s) with a latitude or longitude that is not finite: XX.B02.00 at '
+             'lat = 19.39, lon = nan'], tmp / 'v_sta')
+    for key, v, needle in (('lat', nan, 'at lat = nan, lon = -155.28: '),
+                           ('lon', inf, 'at lat = 19.4, lon = inf: '),
+                           ('depth_km', nan, 'at depth_km = nan: '),
+                           ('depth_km', -inf, 'at depth_km = -inf: '),
+                           ('depth_km', '1.0', "at depth_km = '1.0': ")):
+        k += 1
+        q  = dict(position(), **{key: v})
+        refused(lambda q=q, k=k: deck(f'v_pos{k}', positions=[q]),
+                f'a source position at {key} = {v!r}', ['source position p1 ' + needle],
+                tmp / f'v_pos{k}')
+    ## the controls: values at the edge of what works build. the limits
+    ## are only compared, and pml_m and pml_f0 are not read under
+    ## Stacey, so their decks are the others' to the byte
+    deck('v_base')
+    deck('v_lim', settings=dc.replace(SET, ppw_refuse=0.0, cfl_refuse=inf))
+    check(files_of(tmp / 'v_lim') == files_of(tmp / 'v_base'),
+          '[control] limits that pass built another deck')
+    deck('v_stacey', settings=dc.replace(SET, absorbing='stacey'))
+    deck('v_stacey_nan', settings=dc.replace(SET, absorbing='stacey', pml_m=nan, pml_f0=nan))
+    check(files_of(tmp / 'v_stacey_nan') == files_of(tmp / 'v_stacey'),
+          '[control] pml_m and pml_f0 changed a Stacey deck')
+    for i, (what, kw, pos) in enumerate((('a half duration of 0 s (a step)', {'hdur': 0.0}, ()),
+                                         ('a unit moment and force below zero',
+                                          {'m0_unit': -1e13, 'f_unit': -1e10}, ()),
+                                         ('a C-PML of 0 m at 0 Hz', {'pml_m': 0.0, 'pml_f0': 0.0}, ()),
+                                         ('a source at depth 0 km', {},
+                                          [dict(position(), depth_km=0.0)]))):
+        built(lambda i=i, kw=kw, pos=pos: deck(f'v_ok{i}', settings=dc.replace(SET, **kw),
+                                               positions=pos), f'[control] {what}')
+    ## text the bridge writes as given or converts itself builds the base
+    ## deck, as it always did: the zone, pml_f0, and the latitude and
+    ## longitude of a station and of a source position
+    texts = (("the zone '5'", {'frame': dc.replace(FRAME, zone='5')}),
+             ("pml_f0 '0.5'", {'settings': dc.replace(SET, pml_f0='0.5')}),
+             ('a station and a source position at coordinates given as text',
+              {'stations': [dict(s, lat=str(s['lat']), lon=str(s['lon'])) for s in stations_near()],
+               'positions': [dict(position(), lat='19.4', lon='-155.28')]}))
+    for i, (what, kw) in enumerate(texts):
+        built(lambda i=i, kw=kw: deck(f'v_text{i}', **kw), f'[control] {what}')
+        check(files_of(tmp / f'v_text{i}') == files_of(tmp / 'v_base'),
+              f'[control] {what} built another deck')
+    ## a value only the runs read is not refused: the deck is built with
+    ## the base deck's files (the stand-in CMTSOLUTION carries m0_unit)
+    ## and a warning naming the value, and write_source refuses the runs
+    ## that read it and writes the others
+    runs_of = (('f_unit',    (nan, -inf, 0.0, None, '1e10'), 'Fz',  'Mrr', set()),
+               ('force_stf', (nan, 2.5, None, '2'),          'Fz',  'Mrr', set()),
+               ('m0_unit',   (0.0,),                         'Mrr', 'Fz',  {'DATA/CMTSOLUTION'}))
+    for key, vals, src, other, moved in runs_of:
+        kind = 'force' if src in sf.FORCES else 'moment'
+        for v in vals:
+            k   += 1
+            d    = tmp / f'v{k}'
+            what = f'Settings.{key} = {v!r}'
+            man  = built(lambda d=d, key=key, v=v: deck(d.name, settings=dc.replace(SET, **{key: v})),
+                         f'{what}: refused, though only the {kind} runs read it')
+            if man is None:
+                continue
+            a, b = files_of(d), files_of(tmp / 'v_base')
+            check({p for p in set(a) | set(b) if a.get(p) != b.get(p)} == moved,
+                  f'{what}: another deck')
+            check(any(w.startswith(f'{what}: ') and w.endswith(f'write_source refuses the {kind} runs')
+                      for w in man['checks']['warnings']),
+                  f'{what}: no warning in {man["checks"]["warnings"]}')
+            refused(lambda d=d, src=src: sf.write_source(d, position(), src),
+                    f'{what}: write_source of {src}', [f'{what}: '], d / 'runs' / f'p1_{src}')
+            run = built(lambda d=d, other=other: sf.write_source(d, position(), other),
+                        f'[control] {what}: write_source of {other}')
+            check(run is not None and (run / 'DATA' / 'Par_file').exists(),
+                  f'[control] {what}: no {other} run')
+    ## write_source: a position that is not finite, and a value of
+    ## deck.json that its run reads (a deck.json of before #191, or one
+    ## edited by hand, can hold one), refused naming it with no run
+    ## written; a value the run does not read is not tested, and the
+    ## other kind of run is written. each case has a position of its
+    ## own, so each run folder is new
+    d = tmp / 'v_src'
+    deck('v_src')
+    for key, v, needle in (('depth_km', nan, 'at depth_km = nan: '),
+                           ('lat', inf, 'at lat = inf, lon = -155.28: '),
+                           ('depth_km', '1.0', "at depth_km = '1.0': ")):
+        k += 1
+        q  = dict(position(), name=f'r{k}', **{key: v})
+        refused(lambda q=q: sf.write_source(d, q, 'Mrr'), f'write_source at {key} = {v!r}',
+                [f'source position r{k} ' + needle], d / 'runs' / f'r{k}_Mrr')
+    run = built(lambda: sf.write_source(d, dict(position(), name='t', lat='19.4', lon='-155.28'),
+                                        'Mrr'), '[control] write_source at text coordinates')
+    ref = sf.write_source(d, dict(position(), name='n'), 'Mrr')
+    check(run is not None and (run / 'DATA' / 'CMTSOLUTION').read_bytes()
+          == (ref / 'DATA' / 'CMTSOLUTION').read_bytes(),
+          '[control] a position at text coordinates wrote another CMTSOLUTION')
+    good = json.loads((d / 'deck.json').read_text())
+
+    def edit(**parts):
+        '''the deck.json of d, with the values of parts by part.'''
+        man = json.loads(json.dumps(good))
+        for part, vals in parts.items():
+            man[part].update(vals)
+        (d / 'deck.json').write_text(json.dumps(man))
+    ## read by both kinds of run: the frame and the half duration
+    for part, key, v in (('frame', 'zone', 61), ('frame', 'zone', '5.0'), ('frame', 'e0', nan),
+                         ('frame', 'n0', inf), ('settings', 'hdur', -0.1),
+                         ('settings', 'hdur', nan)):
+        edit(**{part: {key: v}})
+        what = f'{part.title()}.{key} = {v!r}'
+        for src in ('Mrr', 'Fz'):
+            k += 1
+            refused(lambda k=k, src=src: sf.write_source(d, dict(position(), name=f'r{k}'), src),
+                    f'write_source of {src}, {what}', [f'{what}: '], d / 'runs' / f'r{k}_{src}')
+    ## read by one kind of run only: that run is refused, the other written
+    for key, v, src, other in (('m0_unit', 0.0, 'Mrr', 'Fz'), ('m0_unit', nan, 'Mrr', 'Fz'),
+                               ('f_unit', nan, 'Fz', 'Mrr'), ('f_unit', 0.0, 'Fz', 'Mrr'),
+                               ('force_stf', 2.5, 'Fz', 'Mrr'), ('force_stf', None, 'Fz', 'Mrr')):
+        k   += 1
+        what = f'Settings.{key} = {v!r}'
+        edit(settings={key: v})
+        refused(lambda k=k, src=src: sf.write_source(d, dict(position(), name=f'r{k}'), src),
+                f'write_source of {src}, {what}', [f'{what}: '], d / 'runs' / f'r{k}_{src}')
+        run = built(lambda k=k, other=other: sf.write_source(d, dict(position(), name=f'c{k}'),
+                                                             other),
+                    f'[control] write_source of {other}, {what}')
+        check(run is not None and run.name == f'c{k}_{other}', f'[control] {what}: no {other} run')
+    ## five at once: every reason in one error, and no run
+    k += 1
+    edit(frame={'e0': nan}, settings={'hdur': -0.1, 'f_unit': 0.0, 'force_stf': 2.5})
+    refused(lambda: sf.write_source(d, dict(position(), name=f'r{k}', depth_km=nan), 'Fz'),
+            'write_source of Fz with five values that cannot work',
+            ['Frame.e0 = nan: ', 'Settings.hdur = -0.1: ', 'Settings.f_unit = 0.0: ',
+             'Settings.force_stf = 2.5: ', f'source position r{k} at depth_km = nan: '],
+            d / 'runs' / f'r{k}_Fz', count=5)
+    edit()
+
+
 def test_numbers(tmp):
     '''a number the decimals of its file cannot hold is written in full.'''
     import dataclasses as dc
@@ -546,6 +916,34 @@ def test_numbers(tmp):
     ## the origin and the end of an axis carry the decimals of its nodes
     check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.00', '-3000.0', '-3000.0', '-3951.00'],
           f'origin and end of a grid at 12.25 m: {rows[0]}')
+    ## the topography (issue #192): an elevation two decimals do not hold
+    ## as a four-byte float takes the fewest decimals that do, so relief
+    ## finer than a centimeter is kept, on a block 1 m wide and on the
+    ## suite's; one they hold keeps the text two decimals give
+    def topo(name, tz, mesh=MESH, o=-4000.0, step=2000.0):
+        dd = tmp / name
+        dd.mkdir()
+        sf.write_interfaces(dd, mesh, (tz, [(o, step, 5), (o, step, 5)]))
+        return (dd / 'interface_top.dat').read_text()
+
+    f4  = np.float32
+    lab = dict(mesh=dc.replace(MESH, x0=-0.5, y0=-0.5, lx=1.0, ly=1.0, z_bottom=-0.5, interfaces=[-0.125]),
+               o=-0.5, step=0.25)
+    for name, tz, kw in (('top_lab', np.add.outer(np.arange(5) * 0.00625, np.arange(5) * 0.00625), lab),
+                         ('top_mm', 100.0 + np.add.outer(np.arange(5) * 0.003, np.arange(5) * 0.004), {})):
+        z = tz.ravel()
+        check(any(f4(float('%.2f' % v)) != f4(v) for v in z), f'[control] two decimals hold {name}')
+        txt = topo(name, tz, **kw).splitlines()
+        check(np.array_equal(f4([float(t) for t in txt]), f4(z)),
+              f'{name}: interface_top.dat is not the topography as four-byte floats: {txt}')
+        check(all(t == '%.2f' % v for t, v in zip(txt, z) if f4(float('%.2f' % v)) == f4(v)),
+              f'{name}: an elevation two decimals hold is not written with two: {txt}')
+    ## the control: whole meters, and the four-byte floats of two decimals
+    ## an RSF file holds, are written as two decimals give them
+    t32 = np.round(np.random.default_rng(192).uniform(0.0, 400.0, (5, 5)), 2).astype(f4).astype(np.float64)
+    for name, tz in (('top_m', small_top()[0]), ('top_f4', t32)):
+        check(topo(name, tz) == ''.join('%.2f\n' % v for v in tz.ravel()),
+              f'[control] {name}: not the text two decimals give')
 
 
 ## ---------------------------------------------------------------- runs
@@ -658,6 +1056,21 @@ def test_import_tiny(tmp):
             k0   = 1 if s.startswith('F') else 0
             worst = max(worst, float(np.abs(gf[i, j, :, k0:k0 + 8] - want).max() / np.abs(want).max()))
     check(worst < 1e-6, f'tiny run: worst relative error {worst:.2e}')
+    ## the header records the station map's positions as given (issue
+    ## #192): six decimals where they hold them, as before, and the
+    ## fewest that do otherwise, for stations surveyed to 1e-8 deg
+    check(hdr['station_lat'] == '19.430000,19.405000' and hdr['station_lon'] == '-155.270000,-155.300000',
+          f'[control] positions of four decimals: {hdr["station_lat"]} {hdr["station_lon"]}')
+    check(float('%.6f' % 19.43000123) != 19.43000123, '[control] six decimals hold 19.43000123')
+    fine = tmp / 'station_map_fine.csv'
+    fine.write_text('code,id,lat,lon,x_km,y_km\nS0001,XX.A01.,19.43000123,-155.27000456,0,0\n'
+                    'S0002,XX.B02.00,19.40500789,-155.30000321,0,0\n')
+    sf.import_position(runs, pos, fine, tmp / 'gf_fine.rsf', network='GB', m0_unit=1e13, f_unit=1e10)
+    f = rsf.open(tmp / 'gf_fine.rsf')
+    with f:
+        hf = {k: str(v).strip('"') for k, v in f.header.items()}
+    check(hf['station_lat'] == '19.43000123,19.40500789' and hf['station_lon'] == '-155.27000456,-155.30000321',
+          f'station positions surveyed to 1e-8 deg: {hf["station_lat"]} {hf["station_lon"]}')
     refuses(lambda: sf.import_position(runs, dict(pos, name='p2'), runs / 'station_map.csv',
                                        tmp / 'x.rsf', network='GB', m0_unit=1e13, f_unit=1e10),
             'missing runs', 'missing or not done', sf.Specfem3dError)
@@ -812,6 +1225,175 @@ def test_mtuq(tmp, gf):
     refine('three', d95, g3, d3, l3, log=said.append)()
     refine('zerow', d95, g3, d3, [0.0, -inf, -2.0], log=said.append)()
     check(not said, f'[control] said of samples all kept: {said}')
+
+    ## refine output that does not read as json, as an npz or as numbers
+    ## is refused in one sentence naming the file and the array, not by
+    ## a traceback of json's or numpy's (issue #192)
+    def refused(fn, what, *needles):
+        try:
+            fn()
+        except E as exc:
+            check('\n' not in str(exc) and all(n in str(exc) for n in needles),
+                  f'{what}: message {str(exc)!r} is not one sentence with {needles}')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        else:
+            check(False, f'{what}: no refusal')
+
+    for name, raw in (('cut', json.dumps(d95)[:-3].encode()), ('bin', bytes(range(256)))):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_{name}.json').write_bytes(raw)
+        refused(fn, f'a refine json that is not json ({name})', f'refine_{name}.json does not read as json')
+    refused(refine('txt', d95, ['a', 'b', 'c'], d3, l3), 'a text array', 'refine_lune_txt.npz: gamma does not read')
+    refused(refine('obj', d95, g3, d3, np.array([0.0, 'x', -2.0], dtype=object)), 'an object array',
+            'refine_lune_obj.npz: logw does not read')
+    fn = refine('nonpz', d95, g3, d3, l3)
+    (od / 'refine_lune_nonpz.npz').write_text(json.dumps(d95))
+    refused(fn, 'an npz that is json text', 'refine_lune_nonpz.npz does not read as an npz')
+    fn = refine('npy', d95, g3, d3, l3)
+    with open(od / 'refine_lune_npy.npz', 'wb') as fh:
+        np.save(fh, np.array(g3))
+    refused(fn, 'a .npy in the npz\'s place', 'refine_lune_npy.npz does not read as an npz')
+    ## the control: a text array that reads as numbers is imported as before
+    kt = refine('numtxt', d95, ['0.0', '5.0', '-5.0'], d3, l3)()
+    check(kt['nsamples'] == 3 and np.array_equal(lune('numtxt'), lune('three')),
+          f'[control] gamma as the text of three numbers {kt}')
+    ## an npz left empty or cut short, as by a stage killed while writing
+    ## it, does not read as one; a structured array does not read as
+    ## numbers (issue #192)
+    full = (od / 'refine_lune_three.npz').read_bytes()
+    for name, raw in (('nobytes', b''), ('halfnpz', full[:len(full) // 2])):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(raw)
+        refused(fn, f'an npz of {len(raw)} bytes', f'refine_lune_{name}.npz does not read as an npz')
+    refused(refine('struct', d95, np.zeros(3, dtype=[('a', 'f8'), ('b', 'f8')]), d3, l3),
+            'a structured array', 'refine_lune_struct.npz: gamma does not read as numbers')
+
+    ## an array whose bytes are damaged in the zip does not read from the
+    ## npz: stored, one byte of its samples flipped, so its CRC fails;
+    ## deflated, its stream's first block given the reserved type 3
+    def damage(name, comp):
+        p = od / f'refine_lune_{name}.npz'
+        if comp:
+            np.savez_compressed(p, gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+        raw = bytearray(p.read_bytes())
+        with zipfile.ZipFile(p) as zf:
+            h = zf.getinfo('gamma.npy').header_offset
+        k = h + 30 + int.from_bytes(raw[h + 26:h + 28], 'little') + int.from_bytes(raw[h + 28:h + 30], 'little')
+        if comp:
+            raw[k] |= 0b110
+        else:
+            raw[k + 10 + int.from_bytes(raw[k + 8:k + 10], 'little')] ^= 0xFF
+        p.write_bytes(bytes(raw))
+
+    for name, comp in (('crc', False), ('zbad', True)):
+        fn = refine(name, d95, g3, d3, l3)
+        damage(name, comp)
+        refused(fn, f'an npz whose gamma is damaged ({name})',
+                f'refine_lune_{name}.npz: gamma does not read from the npz')
+    ## the control: the same samples deflated and undamaged are imported
+    fn = refine('zok', d95, g3, d3, l3)
+    np.savez_compressed(od / 'refine_lune_zok.npz', gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+    kz = fn()
+    check(kz['nsamples'] == 3 and np.array_equal(lune('zok'), lune('three')),
+          f'[control] the three samples in a deflated npz {kz}')
+    ## arrays of 2000 samples (16128 bytes each), longer than zipfile's
+    ## reads of 4096 bytes, as the stand-in's 1000 are: zipfile checks an
+    ## array's CRC at the array's end, and numpy reads only as far as the
+    ## array's header says, so damage numpy meets first, or that stops it
+    ## more than one read short of the end, is refused all the same, and
+    ## so is damage to what the zip says of an array's compression, flags
+    ## or version (issue #192)
+    def npy(a):
+        buf = io.BytesIO()
+        np.save(buf, a)
+        return buf.getvalue()
+
+    def zipped(name, arrs, comp=False, crc=None):
+        '''the refine files of name, the npz written array by array from
+        the bytes of each .npy, dated as numpy dates them; crc gives an
+        array the CRC of other bytes, as damage after the writing leaves
+        it.'''
+        fn = refine(name, d95, g3, d3, l3)
+        p  = od / f'refine_lune_{name}.npz'
+        with zipfile.ZipFile(p, 'w') as zf:
+            for k, raw in arrs.items():
+                zf.writestr(zipfile.ZipInfo(k + '.npy'), raw, zipfile.ZIP_DEFLATED if comp else zipfile.ZIP_STORED)
+        raw = bytearray(p.read_bytes())
+        for k, was in (crc or {}).items():
+            with zipfile.ZipFile(p) as zf:
+                h, cd = zf.getinfo(k + '.npy').header_offset, zf.start_dir
+            e = raw.index(k.encode() + b'.npy', cd) - 46
+            raw[h + 14:h + 18] = zlib.crc32(was).to_bytes(4, 'little')
+            raw[e + 16:e + 20] = zlib.crc32(was).to_bytes(4, 'little')
+        p.write_bytes(bytes(raw))
+        return fn
+
+    rng  = np.random.default_rng(7)
+    big  = dict(gamma=rng.uniform(-25.0, 25.0, 2000), delta=rng.uniform(-80.0, 80.0, 2000),
+                logw=rng.uniform(-5.0, 0.0, 2000))
+    arrs = {k: npy(v) for k, v in big.items()}
+    buf  = io.BytesIO()
+    np.savez(buf, **big)
+    full = buf.getvalue()
+    with zipfile.ZipFile(buf) as zf:
+        cd = zf.start_dir
+    k = 30 + int.from_bytes(full[26:28], 'little') + int.from_bytes(full[28:30], 'little')
+    ## one bit of numpy's npz flipped: the opening quote of descr in
+    ## gamma's header, and in gamma's entry of the central directory its
+    ## compression method, its flag of encryption and the version it needs
+    for name, at, bit, said in (('hdr', k + 11, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cdm', cd + 10, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cde', cd + 8, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('ver', cd + 6, 6, ' does not read as an npz')):
+        raw = bytearray(full)
+        raw[at] ^= 1 << bit
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(bytes(raw))
+        refused(fn, f'an npz of 2000 samples, bit {bit} of byte {at} flipped ({name})',
+                f'refine_lune_{name}.npz{said}')
+    ## logw's header names '<f4' where '<f8' was written, its CRC that of
+    ## the bytes written: numpy reads half of logw, stored or deflated, and
+    ## stops short of the check
+    for name, comp in (('narrow', False), ('dnarrow', True)):
+        fn = zipped(name, dict(arrs, logw=arrs['logw'].replace(b"'<f8'", b"'<f4'")), comp,
+                    crc={'logw': arrs['logw']})
+        refused(fn, f'an npz whose logw names a narrower type ({name})',
+                f'refine_lune_{name}.npz: logw does not read from the npz, which is damaged')
+    ## a zip that is whole, whose gamma's header does not parse, as a
+    ## writer other than numpy could leave it, does not read as numbers
+    bad = bytearray(arrs['gamma'])
+    bad[11] ^= 1
+    refused(zipped('badhdr', dict(arrs, gamma=bytes(bad))), 'an npz whose gamma\'s header does not parse',
+            'refine_lune_badhdr.npz: gamma does not read as numbers')
+    ## the controls: the 2000 samples stored and deflated are imported to
+    ## one histogram, and so are they beside a fourth array whose CRC
+    ## fails, which the import does not read
+    kb = zipped('big', arrs)()
+    kd = zipped('bigz', arrs, True)()
+    kf = zipped('four', dict(arrs, kappa=npy(rng.uniform(0.0, 1.0, 2000))), crc={'kappa': b''})()
+    check(kb['nsamples'] == kd['nsamples'] == kf['nsamples'] == 2000
+          and np.array_equal(lune('big'), lune('bigz')) and np.array_equal(lune('big'), lune('four')),
+          f'[control] 2000 samples stored, deflated and beside a damaged fourth array {kb} {kd} {kf}')
+    ## the index of export_greens and the template of write_par are read
+    ## as json too: one that does not read as a json object is refused
+    ## naming it, and nothing is written (issue #192)
+    for name, raw in (('cut', '{"p1": '), ('list', '[]')):
+        bd = tmp / f'sac_{name}'
+        bd.mkdir()
+        (bd / 'positions.json').write_text(raw)
+        refused(lambda bd=bd: mtuq.export_greens([gf], bd), f'an index that is not a json object ({name})',
+                f'{bd / "positions.json"} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check((bd / 'positions.json').read_text() == raw and not (bd / 'p1').exists(),
+              f'a refused index ({name}) was changed, or Green\'s functions were written beside it')
+        tb = tmp / f'template_{name}.json'
+        tb.write_text(raw)
+        refused(lambda tb=tb: drv.write_par(tb, tmp / f'run_{name}.json', run_name='x', out_dir='o', scratch_dir='s'),
+                f'a template that is not a json object ({name})',
+                f'{tb} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check(not (tmp / f'run_{name}.json').exists(), f'a refused template ({name}) wrote a run par')
+    ## the control: an index export_greens wrote is read back and kept
+    check(mtuq.export_greens([gf], out) == idx, '[control] a second export does not keep the index')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)
@@ -868,6 +1450,7 @@ def main():
         test_geodesy()
         test_deck(tmp)
         test_refusals(tmp)
+        test_values(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -103,7 +103,9 @@ gb_file *gb_open_header(const char *path, gb_error *err);
  *   AUTO    split: header at path, binary mirrored under $GB_DATAPATH
  *           as <root>/myhome/<rest>/<name>@ for a header under the
  *           user's home and <root>/<real absolute dir>/<name>@
- *           elsewhere, invertibly; refused when GB_DATAPATH is unset
+ *           elsewhere (a first component myhome there taking an
+ *           underscore, ADR 0013), invertibly; refused when
+ *           GB_DATAPATH is unset
  *   PACKED  header and binary in the one file (pack=y)
  *   SPLIT   as AUTO, and a pipe is refused rather than packed (pack=n)
  *   BESIDE  <path>@ next to the header, relative in= (binary=beside)

@@ -593,6 +593,36 @@ def test_settings(tmp, base):
     D = survey(d, fs, out='np', hsem=20.0, margin=40.0, nproc=(2, 3))
     check(D['mesh']['nex'] % 2 == 0 and D['mesh']['ney'] % 3 == 0,
           f'each MPI slice holds whole elements: {D["mesh"]["nex"]} x {D["mesh"]["ney"]}')
+    ## check_survey called alone: a sample interval that cannot work is
+    ## refused naming it, its one reason, whether fpeak is given or would
+    ## come from the spectrum (write_survey takes the interval from the
+    ## wavelet, which refuses it there); the wavelet's own interval, as a
+    ## number or as text, is the control
+    mdl = sv.read_survey_model(fs['vp'], fs['vs'], fs['rho'], bathy=fs['bathy'], log=quiet)
+    sou = read(fs['sou'])[0].reshape(-1, 3)
+    rec = read(fs['rec'])[0].reshape(-1, 3)
+    for dt in (nan, inf, 0.0, -DTS, None, 'x'):
+        for fp in (F0, None):
+            what = f'check_survey at dt = {dt!r}, fpeak = {fp}'
+            try:
+                sv.check_survey(mdl, sou, ricker(), dt, sf.SurveySettings(fpeak=fp, hsem=20.0),
+                                rec=rec, log=quiet)
+                check(False, f'{what}: no refusal')
+            except sf.Specfem3dError as exc:
+                why = str(exc).splitlines()[1:]
+                check(len(why) == 1 and why[0].strip().startswith(f'dt = {dt!r}: '),
+                      f'{what}: {why}')
+            except Exception as exc:
+                check(False, f'{what}: {type(exc).__name__}: {exc}')
+    plans = []
+    for dt in (DTS, str(DTS)):
+        try:
+            plans.append(sv.check_survey(mdl, sou, ricker(), dt, sf.SurveySettings(hsem=20.0),
+                                         rec=rec, log=quiet))
+        except Exception as exc:
+            check(False, f'[control] check_survey at dt = {dt!r}: {type(exc).__name__}: {exc}')
+    check(len(plans) == 2 and plans[0]['DT'] == plans[1]['DT'] and plans[0]['dt'] == DTS,
+          '[control] the wavelet\'s interval given as text made another plan')
 
 
 ## ---------------------------------------------------------------- R: the RSF route

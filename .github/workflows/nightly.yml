@@ -64,6 +64,12 @@ jobs:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## TMPDIR is the runner's temporary folder, as in ci.yml (#207)
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        shell: bash -e {0}
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## as in ci.yml's c-core: a container leg's toolchain, git first.
       - name: the container's toolchain
         if: matrix.image != ''
