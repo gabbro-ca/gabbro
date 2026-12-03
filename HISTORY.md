@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `550ce8b2` (2026-12-03) docs: ADR 0046 calls pickdisp the first with side outputs no longer, and the API page says the mapping in its one sentence on tools as functions
 - `0634d14f` (2026-12-03) raytomo: run() refuses vref=None as ToolError, in the words it gives vref=fast
 - `1d7ce781` (2026-12-03) pickdisp: run() reads repick as the command line spells it, so repick=n does not re-pick
 - `024bdef2` (2026-12-03) raytomo: the pool forks its workers, so run() works from a script that does not guard its top level
