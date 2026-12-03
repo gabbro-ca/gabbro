@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0f388b8c` (2026-12-03) surface-wave spec: D6 and D7 are ruled, both for 1.1
 - `c4313807` (2026-12-03) provenance: zerocross's source was licensed again by its author, and the attestation names the Kilauea sources
 - `0405468f` (2026-12-03) authors: a contributor joins AUTHORS when added to CITATION.cff at a release
 - `7dbd436e` (2026-12-03) adr 0069: accepted, with each author's consent in place of the institutional licence
