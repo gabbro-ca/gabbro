@@ -102,8 +102,8 @@ The maintainer ruled on 2026-12-03: the header of such a port keeps
 `Provenance: original work.`, with the program named on its
 `Algorithm:` line as now, and this addendum is the statement.
 
-The sources are every program that `PROVENANCE.md` records as the
-maintainer's own in his repository
+The sources are every program that `PROVENANCE.md`, here and in
+gabbro-passive, records as the maintainer's own in his repository
 `github.com/aaronjgirard/Kilauea_ambient` or in his MTUQ project
 folder, each entry with what was read, when, and the tool it became.
 The audit holds the reading record of those read up to 2026-11-16, in
@@ -126,7 +126,10 @@ Among them:
   other tools of that row of the audit);
 - the location code of `REV3/r3_reloc/code/` and of the MTUQ project
   folder (`ttfield`, `hypoloc`, `ddreloc` and the other tools of that
-  section of the audit).
+  section of the audit);
+- the scripts of `REV2/c25_srcmovie/`, read for the example
+  `examples/kilauea_beams` of gabbro-passive (that repository's
+  `PROVENANCE.md`).
 
 His statements on record, each in the audit under its date: "Mbessel_disp.c
 and Mheatmap_dispersion.c are mine" (2026-11-15); "Yes, relicense.", of
