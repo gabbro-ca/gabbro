@@ -82,7 +82,15 @@ impl WritableStorageTraits for LocalStore {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        fs::write(path, &value)?;
+        if key.as_str().ends_with("zarr.json") {
+            // written whole and renamed over, so a crash mid-write can't
+            // leave a torn header
+            let tmp = path.with_extension("json.tmp");
+            fs::write(&tmp, &value)?;
+            fs::rename(&tmp, &path)?;
+        } else {
+            fs::write(path, &value)?;
+        }
         Ok(())
     }
 
@@ -101,6 +109,28 @@ impl WritableStorageTraits for LocalStore {
     fn supports_set_partial(&self) -> bool {
         false
     }
+}
+
+/// The suffix on the last history line of a store a gb run is still
+/// writing. `finish` takes it off, so a store that still has it is one
+/// whose run died.
+pub(crate) const UNFINISHED: &str = " (unfinished)";
+
+/// Refuses a store whose last history line is marked unfinished, quoting
+/// the line, so the message says which run died.
+pub(crate) fn check_finished(path: &Path, m: &Meta) -> Result<()> {
+    match m.history.last() {
+        Some(line) if line.ends_with(UNFINISHED) => {
+            bail!("{}: the gb run writing it didn't finish ({line})", path.display())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Writes the array's `zarr.json` (the store writes it to a temporary
+/// file and renames it over the old one).
+fn write_metadata(path: &Path, array: &Array<Store>) -> Result<()> {
+    array.store_metadata().map_err(|e| zerr(path, e))
 }
 
 /// Chunks read or written per call: one per thread, so the codecs run in
@@ -244,7 +274,7 @@ impl ZarrIn {
             bail!("{} is not a zarr array (no zarr.json)", path.display());
         }
         let store = Arc::new(LocalStore::new(path)?);
-        let array = Array::open(store.clone(), "/").map_err(|e| zerr(path, e))?;
+        let array = Array::open(store, "/").map_err(|e| zerr(path, e))?;
         let shape = array.shape().to_vec();
         if shape.is_empty() || shape.len() > MAX_DIM {
             bail!("{}: a {}-axis array is not a hypercube of 1 to {MAX_DIM} axes", path.display(), shape.len());
@@ -253,26 +283,8 @@ impl ZarrIn {
             bail!("{}: a {} store has no RSF format to carry it", path.display(), array.data_type());
         };
         let meta = meta_of(path, &shape, array.attributes())?;
-        // every chunk present: a missing one would read back as zeros
-        let grid = array.chunk_grid_shape().to_vec();
-        let total: u64 = grid.iter().product();
-        let mut missing = 0u64;
-        let mut idx = vec![0u64; grid.len()];
-        for _ in 0..total {
-            if store.size_key(&array.chunk_key(&idx)).map_err(|e| zerr(path, e))?.is_none() {
-                missing += 1;
-            }
-            for (i, n) in idx.iter_mut().zip(&grid).rev() {
-                *i += 1;
-                if *i < *n {
-                    break;
-                }
-                *i = 0;
-            }
-        }
-        if missing > 0 {
-            bail!("{}: {missing} of the store's {total} chunks are missing; it is incomplete", path.display());
-        }
+        // a chunk never written reads as the fill value, as zarr has it
+        check_finished(path, &meta)?;
         let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
         Ok(ZarrIn { path: path.to_path_buf(), meta, fmt, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
@@ -333,6 +345,8 @@ pub struct ZarrOut {
 
 struct Writing {
     array: Array<Store>,
+    /// The header as it reads once finished (without the unfinished mark).
+    meta: Meta,
     /// Rows of the slowest axis written, per chunk, and bytes per row.
     next: u64,
     rows: u64,
@@ -357,8 +371,8 @@ impl ZarrOut {
     /// Write `bytes`, whole rows of the slowest axis, after those written:
     /// whole chunks straight from the slice, in parallel, and a short last
     /// chunk through a subset write. Every chunk is stored, zeros too (by
-    /// default zarr leaves out a chunk of fill values, and a reader cannot
-    /// tell that from a lost one).
+    /// default zarr leaves out a chunk of fill values, which reads back the
+    /// same, but a store gb wrote then has every chunk on disk).
     fn flush_rows(w: &mut Writing, bytes: &[u8]) -> Result<()> {
         let n = (bytes.len() / w.row_bytes.max(1)) as u64;
         let opts = CodecOptions::default().with_store_empty_chunks(true);
@@ -396,6 +410,9 @@ impl ZarrOut {
             if w.next != w.array.shape()[0] {
                 bail!("{}: {} of {} rows written", self.path.display(), w.next, w.array.shape()[0]);
             }
+            // every row is in: the header loses its unfinished mark
+            w.array.attributes_mut().insert(ATTR.into(), attribute(&w.meta));
+            write_metadata(&self.path, &w.array)?;
         } else {
             bail!("{}: no header was written", self.path.display());
         }
@@ -420,8 +437,14 @@ impl Sink for ZarrOut {
         }
         fs::create_dir_all(&self.path).map_err(|e| zerr(&self.path, e))?;
         let store = Arc::new(LocalStore::new(&self.path)?);
+        // marked unfinished until `finish`, so a reader can tell a run
+        // that died from a store with chunks never written
+        let mut marked = m.clone();
+        if let Some(last) = marked.history.last_mut() {
+            last.push_str(UNFINISHED);
+        }
         let mut attrs = Map::new();
-        attrs.insert(ATTR.into(), attribute(m));
+        attrs.insert(ATTR.into(), attribute(&marked));
         let fill: zarrs::array::FillValue = match want {
             Format::NativeComplex => Complex::new(0.0f32, 0.0).into(),
             Format::NativeDoubleComplex => Complex::new(0.0f64, 0.0).into(),
@@ -436,7 +459,7 @@ impl Sink for ZarrOut {
             .build(store, "/")
             .map_err(|e| zerr(&self.path, e))?;
         array.store_metadata().map_err(|e| zerr(&self.path, e))?;
-        self.state = Some(Writing { array, next: 0, rows, row_bytes, pending: Vec::new() });
+        self.state = Some(Writing { array, meta: m.clone(), next: 0, rows, row_bytes, pending: Vec::new() });
         Ok(want)
     }
 
@@ -472,5 +495,49 @@ impl Drop for ZarrOut {
         if !self.done && self.state.is_some() {
             let _ = fs::remove_dir_all(&self.path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fresh path for a store, under the system's temporary directory.
+    fn store_path(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("gabbro-zarr-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        d
+    }
+
+    fn meta() -> Meta {
+        let mut m = Meta::of_shape(&[4, 3]).unwrap();
+        m.history = vec!["# window 0.1 < in.rsf".into()];
+        m
+    }
+
+    #[test]
+    fn a_killed_run_leaves_a_store_the_reader_refuses() {
+        let p = store_path("killed");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&meta(), Format::NativeFloat).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
+        // no Drop cleanup, as a hard kill leaves it
+        std::mem::forget(out);
+        let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
+        assert!(e.message().contains("didn't finish") && e.message().contains("(unfinished)"), "{}", e.message());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn a_finished_store_has_no_mark() {
+        let p = store_path("finished");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&meta(), Format::NativeFloat).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        let back = ZarrIn::open(&p).unwrap();
+        assert_eq!(back.meta.history, meta().history);
+        assert!(!p.join("zarr.json.tmp").exists());
+        let _ = fs::remove_dir_all(&p);
     }
 }

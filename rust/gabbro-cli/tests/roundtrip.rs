@@ -339,8 +339,8 @@ fn a_store_round_trips_the_samples_and_header() {
 
 #[test]
 fn a_store_of_zeros_keeps_every_chunk() {
-    // zarr leaves out a chunk of fill values by default, which a reader
-    // cannot tell from a lost one
+    // zarr leaves out a chunk of fill values by default (it reads back the
+    // same), but a store gb writes has every chunk on disk
     let dir = workdir("store_zeros");
     fs::write(dir.join("in.rsf"), packed(&[0.0; N1 * N2])).unwrap();
     ok(gb(&dir, &["window", "in.rsf", "z.zarr"]).output().unwrap());
@@ -348,16 +348,18 @@ fn a_store_of_zeros_keeps_every_chunk() {
 }
 
 #[test]
-fn a_store_missing_a_chunk_is_refused() {
+fn a_store_missing_a_chunk_reads_the_fill_value() {
+    // zarr's own rule: a chunk never written holds the fill value (zarr-python
+    // leaves out chunks of fill values, and a store made empty is filled later)
     let dir = workdir("store_missing");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     ok(gb(&dir, &["window", "in.rsf", "s.zarr"]).output().unwrap());
-    let chunk = files_under(&dir.join("s.zarr").join("c")).pop().expect("a chunk file");
-    fs::remove_file(chunk).unwrap();
-    let o = gb(&dir, &["window", "s.zarr", "t.zarr"]).output().unwrap();
-    assert!(!o.status.success());
-    assert!(String::from_utf8_lossy(&o.stderr).contains("missing"), "{}", String::from_utf8_lossy(&o.stderr));
-    assert!(!dir.join("t.zarr").exists());
+    // n1=4 by n2=3 is one chunk, so every sample was in the one removed
+    let chunks = files_under(&dir.join("s.zarr").join("c"));
+    assert_eq!(chunks.len(), 1);
+    fs::remove_file(&chunks[0]).unwrap();
+    ok(gb(&dir, &["window", "s.zarr", "--pack", "t.rsf"]).output().unwrap());
+    assert_eq!(read_rsf(&dir.join("t.rsf")).2, vec![0.0; N1 * N2]);
 }
 
 #[test]
