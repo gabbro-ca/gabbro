@@ -5584,12 +5584,14 @@ static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "The row names key1=, key2=, ... of a header table name the rows\n"
     "of axis 1, so a stack along axis 1 drops them, and a stack along\n"
-    "another axis keeps them. Arithmetic runs in double. Float data only; run dd first\n"
+    "another axis keeps them. Arithmetic runs in double. Float or\n"
+    "double data, and the output keeps the input's type, so a double\n"
+    "input is stacked and written at its own precision; run dd first\n"
     "for anything else. The input streams one block below the\n"
     "stacked axis at a time; nothing is held whole, except under\n"
     "op=median, which holds the blocks along the stacked axis at\n"
-    "once (for axis=2, the whole gather at each position above it)\n"
-    "to sort the values of each sample; an even count takes the mean\n"
+    "once (for axis=2, the whole gather at each position above it),\n"
+    "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
     "nan, wherever it falls.\n"
@@ -5612,7 +5614,7 @@ static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_stack[] = {

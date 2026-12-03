@@ -1009,6 +1009,52 @@ def test_stack(build, work):
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
 
+    ## float64 in, float64 out (issue #195): the accumulators were
+    ## double already, and now so are the samples read and written.
+    ## min, max and median only move values, so they are held exact;
+    ## a dead trace and a muted stretch exercise count=live
+    a64 = fine64(rng, (3, 4, 5))
+    a64[1, 2, :]  = 0.0
+    a64[0, 1, :2] = 0.0
+    src8 = work / 'stk_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    m64 = np.ma.masked_equal(a64, 0.0)
+    for args, ref, exact in [
+        ([],                       np.mean(a64, axis=1, keepdims=True), False),
+        (['op=sum'],               np.sum(a64, axis=1, keepdims=True), False),
+        (['op=rms'],               np.sqrt(np.mean(a64 * a64, axis=1, keepdims=True)), False),
+        (['op=prod'],              np.prod(a64, axis=1, keepdims=True), False),
+        (['op=min'],               np.min(a64, axis=1, keepdims=True), True),
+        (['op=max', 'axis=3'],     np.max(a64, axis=0, keepdims=True), True),
+        (['op=median'],            np.median(a64, axis=1, keepdims=True), True),
+        (['op=median', 'axis=1'],  np.median(a64, axis=2, keepdims=True), True),
+        (['count=live'],           m64.mean(axis=1, keepdims=True).filled(0.0), False),
+        (['op=median', 'count=live'],
+         np.ma.median(m64, axis=1, keepdims=True).filled(0.0), True),
+    ]:
+        out = work / 'stk_out64.rsf'
+        p = run(build, 'stack', *args, src8, out=out)
+        label = ' '.join(args) or 'mean'
+        check(f'stack {label} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'stack {label} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ok = got.dtype == np.float64 and got.shape == ref.shape and (
+            np.array_equal(got, ref) if exact else
+            np.allclose(got, ref, rtol=DTOL, atol=DTOL))
+        check(f'stack {label} on double matches numpy float64 '
+              f'{"exactly" if exact else f"to {DTOL:g}"}', ok,
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    out = work / 'stk_out32.rsf'
+    p = run(build, 'stack', 'op=median', work / 'stk_in.rsf', out=out)
+    check('stack [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 
