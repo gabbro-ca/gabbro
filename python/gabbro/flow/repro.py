@@ -31,10 +31,10 @@ and gb run's own local path runs it; raw inputs, the flow file and
 the modules it imports are read through the links. The engine never
 writes under the flow directory during a repro. Every file there is
 listed by size, time and inode before the rerun and after it, and by
-its content as well while a later write could share its time (a
-filesystem that keeps whole seconds gives every write in one second
-that second's time, issue #221); a copy the rerun may write is given
-a time no later write can share.
+its content as well while cache.settled() does not yet trust its
+time (a filesystem that keeps whole seconds gives every write in one
+second that second's time, issue #221); a copy the rerun may write
+is given a time settled() trusts.
 
 Per target the recorded sidecar and the fresh one are compared:
 reproduced when the output digests agree, differs otherwise, naming
@@ -291,13 +291,13 @@ def _skipped(flow, tasks, here, extra):
 
 def _unshared(path):
     '''give a file or directory the scratch tree made in place of a
-    side output a time no later write can share, two whole seconds
-    behind the clock, when the time it has could be shared
-    (cache.settled). a copy keeps its original's time, and a
-    filesystem that keeps whole seconds gives a write in that second
-    the same time, so a side output the rerun wrote, its own bytes
-    again included, would read as untouched (issue #221). a time that
-    already tells a later write is kept.'''
+    side output a time two whole seconds behind the clock, which
+    cache.settled() trusts, when it does not trust the time the copy
+    has. a copy keeps its original's time, and a filesystem that keeps
+    whole seconds gives a write in that second the same time, so a
+    side output the rerun wrote, its own bytes again included, would
+    read as untouched (issue #221). a time settled() already trusts is
+    kept.'''
     now = time.time_ns()
     st  = os.stat(path)
     if not settled(st.st_mtime_ns, now):
@@ -384,8 +384,8 @@ def _census(here, fence, own=frozenset(), read=None):
     '''every file and link under the flow directory by lstat (size,
     mtime, inode), leaving out the directories in fence and the files
     in own: what the rerun must leave exactly as it found it. one whose
-    time a later write could still share (cache.settled) is held by
-    its content too (_content); given read, the paths in it are held
+    time cache.settled() does not yet trust is held by its content
+    too (_content); given read, the paths in it are held
     so instead, the ones the census before the rerun held. a
     filesystem that keeps whole seconds gives a write in a file's
     second that second's time, so such a write is told by what it
