@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-02 10:16 MST.**
+**Updated 2026-12-03 03:48 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1233,7 +1233,9 @@ literature:
   convergence curve. `agirard/Mxcorr_allcomp_rms_gpu.cu` cites it
   in-source with equation numbers ("eqs 8-9") and reproduces the
   formula, so the derivation is already anchored:
-  $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\thinspace\overline{x_{j,n}}\Big|^2}$$
+
+    $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\thinspace\overline{x_{j,n}}\Big|^2}$$
+
 - **Girard, A.J. (2020). Direct migration of ambient seismic data.
   *Geophysical Prospecting* 68. doi:10.1111/1365-2478.12792.**
   Same volume, adjacent DOI.
