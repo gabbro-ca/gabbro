@@ -27,6 +27,7 @@ arithmetic is involved (smooth, attr).
 '''
 import argparse
 import atexit
+import contextlib
 import json
 import os
 import shutil
@@ -10096,7 +10097,10 @@ def main():
               file=sys.stderr)
         return 2
 
-    with tempfile.TemporaryDirectory() as tmp:
+    ## the headers the datapath's binaries belong to: removed at exit,
+    ## or kept and named with it when a check failed (#207)
+    with contextlib.nullcontext(tempfile.mkdtemp(prefix='gb-reference-')) as tmp:
+        atexit.register(tidy, tmp)
         work = Path(tmp)
         test_spike(build, work)
         test_window(build, work)

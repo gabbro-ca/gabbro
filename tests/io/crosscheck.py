@@ -1057,6 +1057,11 @@ def main():
     if args.workdir is None:
         args.workdir = tempfile.mkdtemp(prefix='rsf-crosscheck-')
         atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'crosscheck: keeps the datapath {GB_DATAPATH_DIR}')
 
     if not (Path(args.build) / 'gbin').exists():
         print(f'no tools in {args.build}; run make first', file=sys.stderr)
