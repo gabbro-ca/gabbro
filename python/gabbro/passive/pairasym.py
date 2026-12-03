@@ -281,7 +281,8 @@ def main(argv):
         with tempfile.TemporaryDirectory(prefix='gb-pairasym-') as scratch, \
                 cp.notes_on_stderr(PROG, verb):
             name = files[0] if files else None
-            src  = name if name not in (None, '-') else cp.open_input(None, scratch, fail)
+            src  = name if name not in (None, '-') else \
+                cp.Piped(lambda: cp.open_input(None, scratch, fail))
             res  = run(src, **kw)
             store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0

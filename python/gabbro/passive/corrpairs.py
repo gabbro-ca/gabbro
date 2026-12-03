@@ -23,9 +23,9 @@ the amendment of 2026-12-01): their run() refuses through
 refusal(prog), which raises gabbro.ToolError, reads each input and
 each table through volume() and read_recs(), which take a path or a
 store, and reports its progress on the tool's logger (Progress);
-main(argv) reads a piped input with open_input(), which spools it
-through rsf.spool_stdin, and prints the notes and the progress with
-notes_on_stderr().
+main(argv) hands run() a piped input as a Piped store, which spools
+it with open_input() through rsf.spool_stdin when run() first reads
+it, and prints the notes and the progress with notes_on_stderr().
 '''
 import contextlib
 import logging
@@ -37,7 +37,7 @@ import numpy as np
 
 from .. import ToolError, cliargs
 from ..io import rsf
-from ..io.store import as_store
+from ..io.store import Store, as_store
 
 
 def refusal(prog):
@@ -66,6 +66,35 @@ def volume(src, fail):
     f = as_store(src)
     real_data(f, cliargs.name_of(src), fail)
     return f
+
+
+class Piped(Store):
+    '''
+    stdin as main(argv) hands it to run(): a store that opens itself
+    with opener() the first time run() reads it. run() checks its
+    parameters first, so a bad parameter is refused before a piped
+    input is spooled, and an input that is missing is refused after
+    the parameters, in the order of the command line before ADR 0046.
+    '''
+
+    path = None
+
+    def __init__(self, opener):
+        self._opener = opener
+        self._file   = None
+
+    def _opened(self):
+        if self._file is None:
+            self._file = self._opener()
+        return self._file
+
+    axes      = property(lambda self: self._opened().axes)
+    shape     = property(lambda self: self._opened().shape)
+    rsf_shape = property(lambda self: self._opened().rsf_shape)
+    header    = property(lambda self: self._opened().header)
+    history   = property(lambda self: self._opened().history)
+    array     = property(lambda self: self._opened().array)
+    dtype     = property(lambda self: self._opened().dtype)
 
 
 def real_data(f, name, fail):

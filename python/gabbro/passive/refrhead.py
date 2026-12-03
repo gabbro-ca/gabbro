@@ -591,7 +591,7 @@ def main(argv):
         with tempfile.TemporaryDirectory(prefix='gb-refrhead-') as scratch, \
                 cp.notes_on_stderr(PROG, False):
             name = files[0] if files else None
-            src  = name if name not in (None, '-') else open_input(None, scratch)
+            src  = name if name not in (None, '-') else cp.Piped(lambda: open_input(None, scratch))
             res  = run(src, **kw)
             line = cliargs.stamp(PROG, opt, files)
             store.write(out, res['out'], history=line, pack=pack)

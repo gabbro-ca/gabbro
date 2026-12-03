@@ -583,6 +583,42 @@ def by_tool(prog, fn, *args, **kw):
         return None, '', []
 
 
+def on_terminal(build, tool, *args):
+    '''the tool from the command line with stdin a terminal; None where
+    this machine has no pseudo-terminal.'''
+    try:
+        m, s = os.openpty()
+    except (AttributeError, OSError):
+        return None
+    try:
+        return subprocess.run([str(Path(build) / f'gb{tool}')] + [str(a) for a in args], stdin=s,
+                              capture_output=True, text=True,
+                              env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
+    finally:
+        os.close(m)
+        os.close(s)
+
+
+def parameters_first(build, prog, fn, src, kw, argv, good):
+    '''stdin a terminal and no input named: a parameter run() refuses is
+    refused before the missing input, the order of the command line
+    before ADR 0046; good parameters are refused for the missing input
+    [control].'''
+    got = refused(fn, src, **kw)
+    p   = on_terminal(build, prog, *argv, 'out=tty.rsf')
+    q   = on_terminal(build, prog, *good, 'out=tty.rsf')
+    if p is None or q is None:
+        print(f'test_functions: {prog} with stdin a terminal skipped, no pseudo-terminal',
+              file=sys.stderr)
+        return
+    check(f'{prog}, stdin a terminal: {argv} is refused for its parameter, not the missing input',
+          got is not None and p.returncode == 1 and p.stderr == f'{prog}: {got[1]}\n'
+          and not Path('tty.rsf').exists(), f'{got} {p.returncode} {p.stderr!r}')
+    check(f'{prog}, stdin a terminal [control]: good parameters are refused for the missing input',
+          q.returncode == 1 and q.stderr.startswith(f'{prog}: no input: ')
+          and not Path('tty.rsf').exists(), q.stderr)
+
+
 def held_out(name, res, outs, paths, work, rsf, store, np):
     '''each output of a mapping against the file the command line wrote.'''
     check(f'{name}: run() returns its outputs by name, out first',
@@ -748,6 +784,16 @@ def source_location(build, work, rsf, store, np):
               and p.stderr == f'backproject: {got[1]}\n' and not Path('bpbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
+    ## ---- stdin a terminal: the parameters are checked before the input -
+    nolo = {k: v for k, v in band.items() if k != 'flo'}
+    parameters_first(build, 'pairasym', pairasym.run, cv, nolo, [a for a in bargs if a != 'flo=1'], bargs)
+    parameters_first(build, 'pairasym', pairasym.run, cv, dict(band, flo=4, fhi=1),
+                     bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:], bargs)
+    nolo = {k: v for k, v in stack.items() if k != 'flo'}
+    parameters_first(build, 'backproject', backproject.run, cv, nolo, [a for a in bpar if a != 'flo=1'], bpar)
+    parameters_first(build, 'backproject', backproject.run, cv, dict(stack, margin=-1),
+                     bpar[:-1] + ['margin=-1'], bpar)
+
 
 def refraction(build, work, rsf, store, np):
     '''refrhead (docs/specs/joint-vs-v1.md sect. 5): a head wave at 4430 m/s
@@ -803,6 +849,8 @@ def refraction(build, work, rsf, store, np):
               got is not None and got[0] == 'refrhead' and got[2] == '' and p.returncode == 1
               and p.stderr == f'refrhead: {got[1]}\n' and not Path('rhbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'refrhead', refrhead.run, 'rh.rsf', dict(fit, nboot=1),
+                     fargs[:4] + ['nboot=1'] + fargs[5:], fargs)
 
 
 if __name__ == '__main__':
