@@ -88,7 +88,7 @@ def test_bandpass_reads_d1_from_the_axes(work):
 
 def test_window_by_coordinate_matches_gb(work):
     gb("window", "--min", "1=0.5", "--max", "1=1.2", "--f", "2=4", "--j", "2=3", "--n", "3=1", "in.rsf", "ref.rsf")
-    w = gr.window("in.rsf", min1=0.5, max1=1.2, f2=4, j2=3, n3=1)
+    w = gr.window("in.rsf", min={1: 0.5}, max={1: 1.2}, f={2: 4}, j={2: 3}, n={3: 1})
     same(w, "ref.rsf")
     assert w.axes[0].o == pytest.approx(0.5) and w.axes[1].d == 75.0
 
@@ -97,22 +97,22 @@ def test_transp_and_smooth_match_gb(work):
     gb("transp", "--plane", "13", "in.rsf", "ref.rsf")
     same(gr.transp("in.rsf", plane=13), "ref.rsf")
     gb("smooth", "--rect", "1=5", "--rect", "2=2", "in.rsf", "ref.rsf")
-    same(gr.smooth("in.rsf", rect1=5, rect2=2), "ref.rsf")
+    same(gr.smooth("in.rsf", rect={1: 5, 2: 2}), "ref.rsf")
 
 
 def test_a_chain_matches_a_pipeline(work):
     gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
     gb("window", "--n", "1=256", "a.rsf", "b.rsf")
     gb("fft1", "b.rsf", "ref.rsf")
-    same(gr.fft1(gr.window(gr.bandpass("in.rsf", flo=5, fhi=60), n1=256)), "ref.rsf")
+    same(gr.fft1(gr.window(gr.bandpass("in.rsf", flo=5, fhi=60), n={1: 256})), "ref.rsf")
 
 
 def test_written_cube_is_read_by_gb(work):
-    spec = gr.fft1(gr.window("in.rsf", n2=10))
+    spec = gr.fft1(gr.window("in.rsf", n={2: 10}))
     spec.write("spec.rsf")
     gb("fft1", "--inv", "spec.rsf", "back.rsf")  # gb reads the header python wrote
     back = gr.open("back.rsf")
-    assert back.axes == gr.window("in.rsf", n2=10).axes
+    assert back.axes == gr.window("in.rsf", n={2: 10}).axes
     assert any(h.startswith("# fft1 ") and "(python)" in h for h in gr.open("spec.rsf").history)
 
 
@@ -126,7 +126,7 @@ def test_history_records_each_call(work):
 def test_plain_arrays_stay_plain(work):
     a = np.asarray(gr.open("in.rsf").data)
     assert isinstance(gr.fft1(a), np.ndarray)
-    assert isinstance(gr.window(a, n1=10), np.ndarray)
+    assert isinstance(gr.window(a, n={1: 10}), np.ndarray)
     np.testing.assert_array_equal(gr.bandpass(a, 0.004, flo=5, fhi=60), gr.bandpass("in.rsf", flo=5, fhi=60).data)
     with pytest.raises(TypeError, match="needs d1"):
         gr.bandpass(a, flo=5, fhi=60)
@@ -217,7 +217,7 @@ def test_chain_of_a_plain_array_stays_plain():
     a = np.random.default_rng(3).standard_normal((4, 64)).astype("f4")
     out = gr.chain(a, "smooth --rect 1=3", "window --n 1=32")
     assert isinstance(out, np.ndarray) and out.shape == (4, 32)
-    np.testing.assert_array_equal(out, gr.window(gr.smooth(a, rect1=3), n1=32))
+    np.testing.assert_array_equal(out, gr.window(gr.smooth(a, rect={1: 3}), n={1: 32}))
 
 
 def test_chain_refusals_name_the_step(work):
@@ -294,7 +294,7 @@ def test_a_store_holds_big_endian_and_complex_data_native(work):
     s = gr.open("big.zarr")
     assert s.dtype == np.dtype("=f4")
     np.testing.assert_array_equal(s.data, c.data)
-    spec = gr.fft1(gr.window("in.rsf", n2=4))
+    spec = gr.fft1(gr.window("in.rsf", n={2: 4}))
     spec.write("spec.zarr")
     assert gr.open("spec.zarr").dtype == np.complex64
 
@@ -305,3 +305,9 @@ def test_chain_reads_and_writes_stores(work):
     gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
     gb("transp", "a.rsf", "ref.rsf")
     same(gr.open("out.zarr"), "ref.rsf")
+
+
+def test_python_history_names_axes_as_the_cli_does(work):
+    w = gr.window("in.rsf", n={1: 256}, j={2: 2}, max={1: 1.5})
+    assert w.history[-1].endswith("(python) n:1:256 j:2:2 max:1:1.5")
+    assert gr.smooth("in.rsf", rect=(5, 3)).history[-1].endswith("(python) rect:1:5,2:3")

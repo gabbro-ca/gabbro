@@ -313,20 +313,6 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     Ok(None)
 }
 
-/// A parameter as the `gb` history line writes it.
-pub(crate) fn param(v: &Bound<'_, PyAny>) -> PyResult<String> {
-    let s = if let Ok(b) = v.extract::<bool>() {
-        (if b { "y" } else { "n" }).to_string()
-    } else if let Ok(i) = v.extract::<i64>() {
-        i.to_string()
-    } else if let Ok(f) = v.extract::<f64>() {
-        fmt_double(f)
-    } else {
-        v.str()?.to_string()
-    };
-    Ok(s.replace('=', ":").replace(['\n', '\r', '\t', '\x0c'], " "))
-}
-
 /// The cube a call made: `data` with `meta` and a history line in the form
 /// `gb` writes ("# tool version key:value ..."), marked as from python.
 pub(crate) fn finish<'py>(
@@ -346,12 +332,6 @@ pub(crate) fn finish<'py>(
     // a tool's output never carries the stray axis keys its input had
     meta.beyond.clear();
     Ok(Bound::new(py, Cube::make(&data, meta)?)?.into_any())
-}
-
-/// The given keyword arguments as history parameters, in call order.
-pub(crate) fn kw_params(kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<(String, Option<String>)>> {
-    let Some(k) = kwargs else { return Ok(Vec::new()) };
-    k.iter().filter(|(_, v)| !v.is_none()).map(|(k, v)| Ok((k.extract()?, Some(param(&v)?)))).collect()
 }
 
 pub(crate) fn as_refs(p: &[(String, Option<String>)]) -> Vec<(&str, Option<String>)> {

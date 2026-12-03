@@ -111,7 +111,7 @@ The package is `gabbro_rs`, the extension (`gabbro_rs._gabbro_rs`, also reachabl
 
 ```python
 import gabbro_rs as gr
-spec = gr.fft1(gr.window(gr.bandpass("shots.rsf", flo=5, fhi=60), n1=256))
+spec = gr.fft1(gr.window(gr.bandpass("shots.rsf", flo=5, fhi=60), n={1: 256}))
 spec.axes[0]          # Axis(n=129, d=0.9765625, o=0, label='Frequency', unit='Hz')
 spec.write("spec.rsf")
 ```

@@ -6,14 +6,13 @@
 // Provenance: original work.
 
 
-use gabbro_core::{Real, MAX_DIM};
+use gabbro_core::Real;
 use numpy::{
     dtype, BorrowError, Element, PyArray, PyArrayDescr, PyArrayDescrMethods, PyArrayDyn, PyArrayMethods,
     PyReadonlyArrayDyn, PyReadwriteArrayDyn, PyUntypedArray, PyUntypedArrayMethods,
 };
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
 
 use crate::err;
 
@@ -62,35 +61,6 @@ pub(crate) fn wide(a: &Bound<'_, PyAny>, complex: bool) -> PyResult<bool> {
 
 pub(crate) fn real_array<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<Arr<'py>> {
     Ok(if wide(a, false)? { Arr::F64(c_array(py, a)?) } else { Arr::F32(c_array(py, a)?) })
-}
-
-pub(crate) fn kw<'py, T>(kwargs: Option<&Bound<'py, PyDict>>, key: &str) -> PyResult<Option<T>>
-where
-    T: for<'a> FromPyObject<'a, 'py>,
-{
-    match kwargs.map(|k| k.get_item(key)).transpose()?.flatten() {
-        Some(v) if !v.is_none() => Ok(Some(v.extract().map_err(Into::into)?)),
-        _ => Ok(None),
-    }
-}
-
-/// Refuse a keyword that is not one of `stems` followed by an axis number,
-/// nor one of `plain`.
-pub(crate) fn check_keys(name: &str, kwargs: Option<&Bound<'_, PyDict>>, stems: &[&str], plain: &[&str]) -> PyResult<()> {
-    let Some(k) = kwargs else { return Ok(()) };
-    for key in k.keys() {
-        let key: String = key.extract()?;
-        let axis_key = stems.iter().any(|s| {
-            key.strip_prefix(s)
-                .and_then(|r| r.parse::<usize>().ok())
-                .map(|i| (1..=MAX_DIM).contains(&i))
-                .unwrap_or(false)
-        });
-        if !axis_key && !plain.contains(&key.as_str()) {
-            return Err(PyTypeError::new_err(format!("{name}() got an unexpected keyword '{key}'")));
-        }
-    }
-    Ok(())
 }
 
 /// A new array of `shape` (numpy order) holding `data`.

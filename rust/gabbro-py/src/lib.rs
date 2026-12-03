@@ -7,7 +7,9 @@
 // Provenance: original work.
 
 //! Axis numbering follows RSF, as the tools do: axis 1 is the fastest
-//! (numpy's last) axis, so `rect1=` smooths along `a.shape[-1]`.
+//! (numpy's last) axis, so `rect={1: 5}` smooths along `a.shape[-1]`.
+//! Per-axis arguments take `{axis: value}` or a sequence by axis, as the
+//! CLI takes `--rect 1=5`.
 //!
 //! Every function takes a plain array or a cube. A plain array gives back
 //! a plain array. A `Cube`, an RSF file object (`gabbro.io.rsf.RsfFile`)

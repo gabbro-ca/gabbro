@@ -18,60 +18,98 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use crate::arrays::{c_array, check_keys, from_bytes, in_place, kw, new_array, raw_bytes, real_array, wide, Arr};
-use crate::cube::{as_refs, finish, kw_params, to_cube};
+use crate::arrays::{c_array, from_bytes, in_place, new_array, raw_bytes, real_array, wide, Arr};
+use crate::cube::{as_refs, finish, to_cube};
 use crate::{err, rsf_shape};
 
-/// window(a, *, squeeze=True, f1=None, j1=None, n1=None, min1=None, max1=None, ...)
+/// A per-axis argument: a mapping `{axis: value}` with axes counted from
+/// 1 in the gb tools' order (axis 1 is numpy's last), as the CLI's `--n
+/// 1=256`, or a sequence in that order with None leaving an axis alone.
+/// One entry per axis.
+fn per_axis<'py, T>(name: &str, v: Option<&Bound<'py, PyAny>>) -> PyResult<Vec<Option<T>>>
+where
+    T: for<'a> FromPyObject<'a, 'py>,
+{
+    let mut out: Vec<Option<T>> = (0..MAX_DIM).map(|_| None).collect();
+    let Some(v) = v.filter(|v| !v.is_none()) else { return Ok(out) };
+    let mut set = |ax: usize, x: Bound<'py, PyAny>| -> PyResult<()> {
+        if !(1..=MAX_DIM).contains(&ax) {
+            return Err(PyValueError::new_err(format!("{name}: axis {ax} is not one of 1 to {MAX_DIM}")));
+        }
+        if !x.is_none() {
+            out[ax - 1] = Some(x.extract().map_err(Into::into)?);
+        }
+        Ok(())
+    };
+    if let Ok(d) = v.cast::<PyDict>() {
+        for (k, x) in d.iter() {
+            let ax = k.extract::<usize>().map_err(|_| PyTypeError::new_err(format!("{name} takes axis numbers as keys")))?;
+            set(ax, x)?;
+        }
+    } else {
+        let items = v.try_iter().map_err(|_| PyTypeError::new_err(format!("{name} takes {{axis: value}} or a sequence by axis")))?;
+        for (i, x) in items.enumerate() {
+            set(i + 1, x?)?;
+        }
+    }
+    Ok(out)
+}
+
+/// A per-axis argument as its history parameter, `axis:value,...` as the
+/// CLI stamps `--n 1=256`, or None when no axis is set.
+fn axis_param<T>(name: &str, v: &[Option<T>], show: impl Fn(&T) -> String) -> Option<(String, Option<String>)> {
+    let set: Vec<String> = v.iter().enumerate().filter_map(|(i, x)| x.as_ref().map(|x| format!("{}:{}", i + 1, show(x)))).collect();
+    (!set.is_empty()).then(|| (name.to_string(), Some(set.join(","))))
+}
+
+/// window(a, *, n=None, f=None, j=None, min=None, max=None, d=None, o=None, squeeze=True)
 ///
-/// Keep a regular subset of every axis, as `gb window` does: f<i>, j<i> and
-/// n<i> pick samples (first, stride, count), min<i>/max<i> pick by
-/// coordinate. On a cube the coordinates are its axes', and the result's
-/// axes start and step where the window does; a plain array takes d<i>/o<i>
-/// (defaults 1 and 0). With squeeze, length-1 axes move behind the others,
-/// as the tool moves them. Any dtype.
+/// Keep a regular subset of every axis, as `gb window` does: f, j and n
+/// pick samples (first, stride, count), min/max pick by coordinate. Each
+/// takes `{axis: value}` (axes from 1, axis 1 numpy's last) or a sequence
+/// by axis. On a cube the coordinates are its axes', and the result's axes
+/// start and step where the window does; a plain array takes d and o the
+/// same way (defaults 1 and 0). With squeeze, length-1 axes move behind
+/// the others, as the tool moves them. Any dtype.
 #[pyfunction]
-#[pyo3(signature = (a, *, squeeze=true, **kwargs))]
+#[pyo3(signature = (a, *, n=None, f=None, j=None, min=None, max=None, d=None, o=None, squeeze=true))]
+#[allow(clippy::too_many_arguments, reason = "the tool's options, each keyword-only")]
 pub(crate) fn window<'py>(
     py: Python<'py>,
     a: &Bound<'py, PyAny>,
+    n: Option<&Bound<'py, PyAny>>,
+    f: Option<&Bound<'py, PyAny>>,
+    j: Option<&Bound<'py, PyAny>>,
+    min: Option<&Bound<'py, PyAny>>,
+    max: Option<&Bound<'py, PyAny>>,
+    d: Option<&Bound<'py, PyAny>>,
+    o: Option<&Bound<'py, PyAny>>,
     squeeze: bool,
-    kwargs: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    check_keys("window", kwargs, &["f", "j", "n", "min", "max", "d", "o"], &[])?;
+    let (n, f, j) = (per_axis::<i64>("n", n)?, per_axis::<i64>("f", f)?, per_axis::<i64>("j", j)?);
+    let (min, max) = (per_axis::<f64>("min", min)?, per_axis::<f64>("max", max)?);
+    let (d, o) = (per_axis::<f64>("d", d)?, per_axis::<f64>("o", o)?);
     let cube = to_cube(py, a)?;
-    let src = cube.as_ref().map(|(d, _)| d.clone()).unwrap_or_else(|| a.clone());
+    let src = cube.as_ref().map(|(c, _)| c.clone()).unwrap_or_else(|| a.clone());
     let (bytes, dtype, shape) = raw_bytes(py, &src)?;
     let rshape = rsf_shape(&shape);
     let meta = match &cube {
         Some((_, m)) => {
-            for ax in 1..=MAX_DIM {
-                if kw::<f64>(kwargs, &format!("d{ax}"))?.is_some() || kw::<f64>(kwargs, &format!("o{ax}"))?.is_some() {
-                    return Err(PyValueError::new_err(format!("d{ax}/o{ax} come from the cube's axes")));
-                }
+            if d.iter().chain(&o).any(Option::is_some) {
+                return Err(PyValueError::new_err("d and o come from the cube's axes"));
             }
             m.clone()
         }
         None => {
             let mut m = Meta::of_shape(&rshape).map_err(err)?;
-            for (i, ax) in m.axes.iter_mut().enumerate() {
-                ax.d = kw(kwargs, &format!("d{}", i + 1))?.unwrap_or(1.0);
-                ax.o = kw(kwargs, &format!("o{}", i + 1))?.unwrap_or(0.0);
+            for (k, ax) in m.axes.iter_mut().enumerate() {
+                ax.d = d[k].unwrap_or(1.0);
+                ax.o = o[k].unwrap_or(0.0);
             }
             m
         }
     };
-    let sels = (1..=MAX_DIM)
-        .map(|ax| {
-            Ok(AxisSel {
-                f: kw(kwargs, &format!("f{ax}"))?,
-                j: kw(kwargs, &format!("j{ax}"))?,
-                n: kw(kwargs, &format!("n{ax}"))?,
-                min: kw(kwargs, &format!("min{ax}"))?,
-                max: kw(kwargs, &format!("max{ax}"))?,
-            })
-        })
-        .collect::<PyResult<Vec<_>>>()?;
+    let sels: Vec<AxisSel> = (0..MAX_DIM).map(|k| AxisSel { f: f[k], j: j[k], n: n[k], min: min[k], max: max[k] }).collect();
     let (wins, ometa) = window_meta(&meta, &sels, None, squeeze).map_err(err)?;
     let esize = dtype.itemsize();
     let src = bytes.as_slice()?;
@@ -80,7 +118,12 @@ pub(crate) fn window<'py>(
     match cube {
         None => Ok(data),
         Some(_) => {
-            let mut p = kw_params(kwargs)?;
+            let int = |v: &i64| v.to_string();
+            let mut p: Vec<_> = [axis_param("n", &n, int), axis_param("f", &f, int), axis_param("j", &j, int)]
+                .into_iter()
+                .chain([axis_param("min", &min, |v| fmt_double(*v)), axis_param("max", &max, |v| fmt_double(*v))])
+                .flatten()
+                .collect();
             if !squeeze {
                 p.push(("no-squeeze".into(), Some("y".into())));
             }
@@ -89,20 +132,22 @@ pub(crate) fn window<'py>(
     }
 }
 
-/// smooth(a, *, rect1=1, ..., rect9=1, repeat=1, out=None)
+/// smooth(a, *, rect=None, repeat=1, out=None)
 ///
-/// Triangle smoothing of radius rect<i> along each axis, `repeat` times,
-/// as `gb smooth` does. float32 or float64; the result keeps the dtype.
+/// Triangle smoothing along each axis, `repeat` times, as `gb smooth`
+/// does: `rect` is the half-width plus one per axis, as `{axis: r}` (axes
+/// from 1, axis 1 numpy's last) or a sequence by axis, 1 leaving an axis
+/// alone. float32 or float64; the result keeps the dtype.
 #[pyfunction]
-#[pyo3(signature = (a, *, repeat=1, out=None, **kwargs))]
+#[pyo3(signature = (a, *, rect=None, repeat=1, out=None))]
 pub(crate) fn smooth<'py>(
     py: Python<'py>,
     a: &Bound<'py, PyAny>,
+    rect: Option<&Bound<'py, PyAny>>,
     repeat: usize,
     out: Option<&Bound<'py, PyAny>>,
-    kwargs: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    check_keys("smooth", kwargs, &["rect"], &[])?;
+    let given = per_axis::<usize>("rect", rect)?;
     let cube = to_cube(py, a)?;
     let src = cube.as_ref().map(|(d, _)| d.clone()).unwrap_or_else(|| a.clone());
     let arr = real_array(py, &src)?;
@@ -110,17 +155,10 @@ pub(crate) fn smooth<'py>(
         Arr::F32(x) => x.ndim(),
         Arr::F64(x) => x.ndim(),
     };
-    let mut rect = vec![1usize; ndim];
-    for (i, r) in rect.iter_mut().enumerate() {
-        if let Some(v) = kw::<usize>(kwargs, &format!("rect{}", i + 1))? {
-            *r = v;
-        }
+    if let Some(ax) = (ndim + 1..=MAX_DIM).find(|&ax| given[ax - 1].is_some_and(|r| r > 1)) {
+        return Err(PyValueError::new_err(format!("axis {ax} outside the input's {ndim}")));
     }
-    for ax in ndim + 1..=MAX_DIM {
-        if kw::<usize>(kwargs, &format!("rect{ax}"))?.is_some_and(|r| r > 1) {
-            return Err(PyValueError::new_err(format!("axis {ax} outside the input's {ndim}")));
-        }
-    }
+    let rect: Vec<usize> = given[..ndim].iter().map(|r| r.unwrap_or(1)).collect();
     let data = match arr {
         Arr::F32(x) => {
             let shape = rsf_shape(x.shape());
@@ -134,7 +172,7 @@ pub(crate) fn smooth<'py>(
     match cube {
         None => Ok(data),
         Some((_, m)) => {
-            let mut p = kw_params(kwargs)?;
+            let mut p: Vec<_> = axis_param("rect", &given, usize::to_string).into_iter().collect();
             if repeat != 1 {
                 p.push(("repeat".into(), Some(repeat.to_string())));
             }

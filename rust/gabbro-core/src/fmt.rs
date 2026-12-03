@@ -5,35 +5,6 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of src/libgb/fmt.c (ADR 0006: read(write(x)) == x).
 
-/// `v` laid out positionally (never in exponent form) with `prec`
-/// significant digits, as `fmt_positional` in the C core does.
-fn positional(v: f64, prec: usize) -> String {
-    let e = format!("{:.*e}", prec - 1, v);
-    let (mant, exp) = e.split_once('e').expect("exponent form");
-    let ex: i32 = exp.parse().expect("exponent");
-    let dig: Vec<u8> = mant.bytes().filter(|b| b.is_ascii_digit()).take(17).collect();
-    let nd = dig.len() as i32;
-    let mut out = String::with_capacity(nd as usize + 24);
-    if v < 0.0 || (v == 0.0 && v.is_sign_negative()) {
-        out.push('-');
-    }
-    if ex < 0 {
-        out.push_str("0.");
-        out.extend(std::iter::repeat_n('0', (-ex - 1) as usize));
-        out.extend(dig.iter().map(|&b| b as char));
-    } else {
-        // the integer digits, then zeros past the last significant one
-        let int = ex as usize + 1;
-        out.extend(dig.iter().take(int).map(|&b| b as char));
-        out.extend(std::iter::repeat_n('0', int.saturating_sub(dig.len())));
-        if nd > ex + 1 {
-            out.push('.');
-            out.extend(dig[(ex + 1) as usize..].iter().map(|&b| b as char));
-        }
-    }
-    out
-}
-
 fn nonfinite(v: f64) -> String {
     if v.is_nan() {
         "nan".into()
@@ -44,32 +15,18 @@ fn nonfinite(v: f64) -> String {
     }
 }
 
-/// The shortest positional token that reads back as exactly `v`.
+/// The shortest positional token that reads back as exactly `v`: Rust's
+/// own formatting, which never uses exponent form. Where two shortest
+/// tokens read back alike (an exact tie, past 1e14 or so) it may pick
+/// the other one from C's fmt.c, which rounds half to even; both read
+/// back as `v`.
 pub fn fmt_double(v: f64) -> String {
-    if !v.is_finite() {
-        return nonfinite(v);
-    }
-    for prec in 1..=17 {
-        let cand = positional(v, prec);
-        if cand.parse::<f64>().map(|b| b.to_bits() == v.to_bits()).unwrap_or(false) {
-            return cand;
-        }
-    }
-    positional(v, 17)
+    if v.is_finite() { v.to_string() } else { nonfinite(v) }
 }
 
 /// The shortest positional token that reads back as exactly `v` in f32.
 pub fn fmt_float(v: f32) -> String {
-    if !v.is_finite() {
-        return nonfinite(v as f64);
-    }
-    for prec in 1..=9 {
-        let cand = positional(v as f64, prec);
-        if cand.parse::<f32>().map(|b| b.to_bits() == v.to_bits()).unwrap_or(false) {
-            return cand;
-        }
-    }
-    positional(v as f64, 9)
+    if v.is_finite() { v.to_string() } else { nonfinite(v as f64) }
 }
 
 /// `v` rounded to 15 significant digits, so that `o + f * d` lands on
@@ -125,6 +82,26 @@ mod tests {
         assert_eq!(fmt_double(-0.0), "-0");
         assert_eq!(fmt_double(0.1 + 0.2), "0.30000000000000004");
         assert_eq!(fmt_float(0.1), "0.1");
+    }
+
+    #[test]
+    fn every_token_reads_back_exactly() {
+        let mut x: u64 = 0x9e3779b97f4a7c15;
+        for _ in 0..200_000 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let (d, f) = (f64::from_bits(x), f32::from_bits(x as u32));
+            if d.is_finite() {
+                let t = fmt_double(d);
+                assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
+                assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
+            }
+            if f.is_finite() {
+                assert_eq!(fmt_float(f).parse::<f32>().map(f32::to_bits), Ok(f.to_bits()));
+            }
+        }
+        assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
     }
 
     #[test]
