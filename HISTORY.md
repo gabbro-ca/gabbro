@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
 - `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
 - `6735d195` (2026-12-02) sac: a computed value given as None is computed, so npts=None is the length of the data
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
