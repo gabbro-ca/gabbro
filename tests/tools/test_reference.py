@@ -2613,6 +2613,36 @@ def test_filter(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'filter {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    a64  = fine64(rng, (4, 64))
+    src8 = work / 'flt_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, fpts, apts in [
+        (['f=5,10,40,50', 'a=0,1,1,0'],
+         [5, 10, 40, 50],  [0, 1, 1, 0]),
+        (['f=20,30,40', 'a=1,0,1'],
+         [20, 30, 40],     [1, 0, 1]),
+    ]:
+        out = work / 'flt_out64.rsf'
+        p = run(build, 'filter', *args, src8, out=out)
+        check(f'filter {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        h   = np.interp(np.fft.rfftfreq(64, 0.004), fpts, apts)
+        ref = np.fft.irfft(np.fft.rfft(a64) * h, 64)
+        got = read_output(out)
+        check(f'filter {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'filter {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
     ## the first review's 3.4 for filter: a trapezoid on the drifting
     ## trace. its response has breaks, so its impulse response falls
     ## only as 1/t^2 and no pad is exact; n + max(n, 16/df) leaves 4.7e-4

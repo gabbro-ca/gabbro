@@ -2150,14 +2150,15 @@ static const char desc_filter[] =
     "of the output's rms. A trace that starts or ends away from zero still has an\n"
     "edge transient from its truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. The whole\n"
-    "input is held in memory. Float data only; run dd first for\n"
-    "anything else.\n";
+    "input is held in memory. Float or double data; run dd first for\n"
+    "anything else. The transform is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_filter[] = {
     "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
 };
 static const gb_input inputs_filter[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_filter[] = {
