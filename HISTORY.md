@@ -115,7 +115,9 @@ Newest entries appear at the top of each section.
 - `94f0bd3e` (2026-12-02) eikonal, raytomo: a default grid of 1 or 2 cells on an axis is refused, asking for its d and o
 - `d4349630` (2026-12-02) pairasym, srclocate, backproject, pickdisp: a recs= of two axes must have n1 = 2
 - `73662127` (2026-12-02) window: a window of axis 1 renames the row names key1..keym to the rows kept
+- `29cb74eb` (2026-12-02) check_pin, ADR 0014: a sibling's ci says when its core pin is behind the core's latest release; the rule of issue #189 recorded
 - `4a30ef57` (2026-12-02) correlate: the default maxlag is the longer length less one, every lag at which the two inputs overlap
+- `efc9a46d` (2026-12-02) main_ruleset: the rules on main of the five repositories, one command on the day they go public; the owners bypass them
 - `49910641` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode run through SPECFEM3D on Wendian
 - `4d2e996c` (2026-12-02) specfem3d: an explosion given fdir is refused, and the port's choices are ruled
 - `f48aafba` (2026-12-02) check_hardcoded_name: the sem3d_bridge manifest may quote its author, who names the project
