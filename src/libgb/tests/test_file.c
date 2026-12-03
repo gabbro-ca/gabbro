@@ -726,10 +726,12 @@ static char *expect_mirror(const char *root, const char *path)
 }
 
 /* the mirror's rule on paths no machine need hold, with a home the
- * test sets (ADR 0013 and its amendment of 2026-12-02, issue #174):
- * the root /dp, a header a.rsf. tests/flow/test_recovery.py holds the
- * python writer to this same table, so C and python give one answer.
- * a home of "" stands for none (no passwd entry). */
+ * test sets (ADR 0013 and its amendments of 2026-12-02 and 2026-12-03,
+ * issue #174): the root /dp, a header a.rsf. tests/flow/test_recovery.py
+ * holds the python writer to this same table, so C and python give one
+ * answer. a home of / holds only / itself, since a directory under the
+ * home has a slash after it; a home of "" stands for none (no passwd
+ * entry). */
 static const char *const mirror_rows[][3] = {
     /* home         directory            the binary of a.rsf          */
     { "/home/u",   "/home/u",           "/dp/myhome/a.rsf@"          },
@@ -747,6 +749,10 @@ static const char *const mirror_rows[][3] = {
     { "/myhome/u", "/myhome/u/x",       "/dp/myhome/x/a.rsf@"        },
     { "/myhome/u", "/myhome/v",         "/dp/myhome_/v/a.rsf@"       },
     { "/myhome/u", "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/",                 "/dp/myhome/a.rsf@"          },
+    { "/",         "/x",                "/dp/x/a.rsf@"               },
+    { "/",         "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
     { "",          "/home/u/x",         "/dp/home/u/x/a.rsf@"        },
     { "",          "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
 };

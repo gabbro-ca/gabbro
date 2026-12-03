@@ -81,10 +81,12 @@ SUBFLOW = FLOWFILE.replace("output='ints.rsf'", "output='sub/ints.rsf'") \
 
 
 ## the mirror's rule with a home the test sets (ADR 0013 and its
-## amendment of 2026-12-02, issue #174): home, directory, the binary of
-## a.rsf under the root /dp. src/libgb/tests/test_file.c holds the C
-## writer to this same table, so C and python give one answer. a home
-## of '' stands for none.
+## amendments of 2026-12-02 and 2026-12-03, issue #174): home,
+## directory, the binary of a.rsf under the root /dp.
+## src/libgb/tests/test_file.c holds the C writer to this same table, so
+## C and python give one answer. a home of / holds only / itself, since
+## a directory under the home has a slash after it; a home of '' stands
+## for none.
 MIRROR_ROWS = [
     ('/home/u',   '/home/u',          '/dp/myhome/a.rsf@'),
     ('/home/u',   '/home/u/x',        '/dp/myhome/x/a.rsf@'),
@@ -101,6 +103,10 @@ MIRROR_ROWS = [
     ('/myhome/u', '/myhome/u/x',      '/dp/myhome/x/a.rsf@'),
     ('/myhome/u', '/myhome/v',        '/dp/myhome_/v/a.rsf@'),
     ('/myhome/u', '/myhome',          '/dp/myhome_/a.rsf@'),
+    ('/',         '/',                '/dp/myhome/a.rsf@'),
+    ('/',         '/x',               '/dp/x/a.rsf@'),
+    ('/',         '/myhome',          '/dp/myhome_/a.rsf@'),
+    ('/',         '/myhome/x',        '/dp/myhome_/x/a.rsf@'),
     ('',          '/home/u/x',        '/dp/home/u/x/a.rsf@'),
     ('',          '/myhome/x',        '/dp/myhome_/x/a.rsf@'),
 ]
@@ -140,7 +146,7 @@ def mirror_rule(work):
         (hm / 'x').mkdir(parents=True)
         hm = hm.resolve()
         datapath.home = lambda: hm
-        inside, _ = datapath.mirror(hm / 'x' / 'a.rsf', root)
+        inside,  _ = datapath.mirror(hm / 'x' / 'a.rsf', root)
         outside, _ = datapath.mirror(Path('/myhome/x/a.rsf'), root)
         check('$HOME/x/a.rsf and /myhome/x/a.rsf have two binaries',
               inside != outside, f'{inside}, {outside}')

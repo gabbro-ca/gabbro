@@ -56,15 +56,15 @@ def place(hdir, hm):
     other (ADR 0013), except that outside the home a first part of
     myhome, alone or followed by underscores, takes one underscore
     more, so a real /myhome/x goes to myhome_/x and never meets
-    $HOME/x (issue #174, ADR 0013 amended 2026-12-02). the writer's
-    rule apart from the writer and the passwd entry; src/libgb/file.c
-    states it too (gb_mirror_path), and src/libgb/tests/test_file.c and
-    tests/flow/test_recovery.py hold the two to one table.'''
-    if hm is not None:
-        try:
-            return Path(HOME_TAG) / hdir.relative_to(hm)
-        except ValueError:
-            pass
+    $HOME/x (issue #174, ADR 0013 amended 2026-12-02). under the home
+    means the home itself or a path with a slash after it, as in C, so
+    a home of / holds only / (ADR 0013 amended 2026-12-03). the
+    writer's rule apart from the writer and the passwd entry;
+    src/libgb/file.c states it too (gb_mirror_path), and
+    src/libgb/tests/test_file.c and tests/flow/test_recovery.py hold
+    the two to one table.'''
+    if hm is not None and (hdir == hm or str(hdir).startswith(str(hm) + '/')):
+        return Path(HOME_TAG) / hdir.relative_to(hm)
     parts = hdir.parts[1:]
     if parts and _tagged(parts[0]):
         parts = (parts[0] + '_',) + parts[1:]
