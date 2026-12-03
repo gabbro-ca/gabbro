@@ -1133,10 +1133,11 @@ check "cat along axis 2 appends blocks" \
     "   5:             6            1            2            3            4" \
     "$("$GB"cat axis=2 "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"disfil | sed -n 2p)"
 # distinct inputs, so the order of the blocks is what is checked:
-# the fixture then a cube of ones.
+# the fixture then a cube of ones on the fixture's grid, since cat
+# refuses a d that differs on an axis it does not join (issue #152).
 check "cat keeps its inputs in order" \
     "   5:             6            1            1            1            1" \
-    "$("$GB"spike n1=3 n2=2 "$WORK/ones.rsf" && "$GB"cat axis=2 \
+    "$("$GB"spike n1=3 n2=2 d1=0.5 o1=-1 d2=2 "$WORK/ones.rsf" && "$GB"cat axis=2 \
        "$WORK/a.rsf" "$WORK/ones.rsf" | "$GB"disfil | sed -n 2p)"
 check "cat reads stdin where dash names it" "12" \
     "$("$GB"cp "$WORK/a.rsf" - | "$GB"cat axis=2 - "$WORK/a.rsf" \
@@ -1147,7 +1148,7 @@ check "cat refuses a shape mismatch" "1" \
 # an input with more axes than the first must not have its extra
 # elements silently dropped: caught passing before it was checked.
 check "cat refuses a hidden extra axis" "1" \
-    "$("$GB"spike n1=3 n2=2 n3=2 "$WORK/c3d.rsf" && "$GB"cat axis=2 \
+    "$("$GB"spike n1=3 n2=2 n3=2 d1=0.5 o1=-1 d2=2 "$WORK/c3d.rsf" && "$GB"cat axis=2 \
        "$WORK/a.rsf" "$WORK/c3d.rsf" >/dev/null 2>&1; echo $?)"
 # named on the concatenated axis itself, the extra axis is welcome:
 # a 3x2 counts as n3=1 there, so 6 plus 12 elements make 18.

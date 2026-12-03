@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -512,6 +512,14 @@ def main(argv):
                 fail('a pair has zero distance')
             xs = np.concatenate([xa, xb])
             ys = np.concatenate([ya, yb])
+            ## the default grid is the stations' box with a one-cell
+            ## margin on each side, three cells at least: one or two on
+            ## an axis whose d and o are both left to it are asked for
+            ## (issue #156)
+            for c, n in (('x', nx), ('y', ny)):
+                if n < 3 and f'd{c}' not in opt and f'o{c}' not in opt:
+                    fail(f'n{c}={n} is too few cells for the default grid, the stations\' '
+                         f'box with a one-cell margin on each side; give d{c}= and o{c}=')
             if 'dx' in opt:
                 dx = getf(opt, 'dx')
             else:

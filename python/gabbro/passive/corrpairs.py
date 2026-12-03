@@ -29,14 +29,24 @@ from ..io import rsf
 
 
 def open_input(name, scratch, fail):
-    '''the named file, or stdin spooled to a file in scratch.'''
+    '''the named file, or stdin spooled to a file in scratch; real data only.'''
     if name not in (None, '-'):
-        return rsf.open(name)
+        f = rsf.open(name)
+        real_data(f, name, fail)
+        return f
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
     spool = Path(scratch) / 'stdin.rsf'
     spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    f = rsf.open(spool)
+    real_data(f, 'stdin', fail)
+    return f
+
+
+def real_data(f, name, fail):
+    '''refuse a complex file, whose imaginary part a cast to real would drop (D16).'''
+    if f.data_format == 'native_complex':
+        fail(f'{name} holds complex data; the tool reads real data (float, double or int)')
 
 
 def read_block(vol, opt, fail):
@@ -76,13 +86,52 @@ def read_block(vol, opt, fail):
     return data, float(ax[0].o), float(ax[0].d)
 
 
+def as_pairs(f, key, name, fail):
+    '''
+    The values of a table of pairs, recs= or ref=, as [n, 2] in the
+    file's own type (D14): a table of two axes or more has n1 = 2, one
+    pair per column, and one axis of an even count is read as pairs in
+    order. Trailing axes of one sample do not count.
+
+    Args:
+        f    (rsf file): the table
+        key  (str):      its parameter, recs or ref
+        name (str):      the file as given
+        fail (callable): raises the tool's error
+
+    Returns:
+        array: the pairs [n, 2]
+    '''
+    shp = list(f.rsf_shape)
+    while len(shp) > 1 and shp[-1] == 1:
+        shp.pop()
+    if len(shp) > 1 and shp[0] != 2:
+        fail(f'{key}={name} has n1={shp[0]}, where a table of two axes takes n1 = 2, '
+             f'one pair per column')
+    if len(shp) == 1 and shp[0] % 2:
+        fail(f'{key}={name} holds {shp[0]} values on one axis, an odd count, which is not '
+             f'a list of pairs')
+    return np.asarray(f.array).reshape(-1, 2)
+
+
 def read_recs(path, nrec, fail):
     '''station coordinates [nrec, 2] in metres from recs=, float64.'''
     recs = rsf.open(path)
-    xy   = np.asarray(recs.array, dtype='=f8').reshape(-1, 2)
+    real_data(recs, f'recs={path}', fail)
+    xy   = np.asarray(as_pairs(recs, 'recs', path, fail), dtype='=f8')
     if nrec is not None and xy.shape[0] != nrec:
         fail(f'recs= holds {xy.shape[0]} stations for {nrec} receivers')
     return xy
+
+
+def finite_recs(xy, path, fail):
+    '''refuse a station whose coordinates are not finite, which no grid holds (D15).'''
+    bad = np.nonzero(~np.isfinite(xy).all(axis=1))[0]
+    if len(bad):
+        k    = int(bad[0])
+        more = f', and {len(bad) - 1} more station(s) are not either' if len(bad) > 1 else ''
+        fail(f'station {k} of recs={path} is at ({xy[k, 0]:g}, {xy[k, 1]:g}), not a finite '
+             f'place{more}')
 
 
 def pair_list(xy, dmin, dmax):

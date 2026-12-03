@@ -39,3 +39,12 @@ copyright (17 U.S.C. sect. 102(b)). See PLAN.md section 1.2.
     Its SPECFEM2D deck builder, output reader and model readers are
     ported onto gabbro's RSF I/O in specfem2d.py; its LICENSE and
     NOTICE are carried in third_party/m8r_specfem2d/.
+
+  sem3d_bridge (third_party/sem3d_bridge/, python/gabbro/bridge/specfem3d_survey.py)
+    sem3d_bridge, Copyright 2026 Ahmed Ahmed, Apache License 2.0.
+    Its RSF command, its writer of SPECFEM3D's input files and its
+    reader of the records are ported onto gabbro's RSF I/O in
+    specfem3d_survey.py; its LICENSE and NOTICE are carried in
+    third_party/sem3d_bridge/. Its two SPECFEM3D templates, which its
+    NOTICE names as GPL-3.0-or-later and not its author's, are not
+    carried.

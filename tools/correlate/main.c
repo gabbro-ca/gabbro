@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -131,7 +131,7 @@ int gb_tool_correlate(int argc, char **argv)
     }
 
     maxlag = gbcli_int(&a, "maxlag",
-                       (na < nb ? na : nb) - 1);
+                       (na > nb ? na : nb) - 1);
     if (maxlag < 0) {
         fprintf(stderr, "correlate: maxlag=%d must not be negative\n",
                 maxlag);

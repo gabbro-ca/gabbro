@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-12-02 14:43 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -222,7 +222,11 @@ This section pins what `eikonal` does with sect. 3, after
 (sect. 2), `noise=` among them, and
 `nx=`, `ny=` (must be given), `dx=`, `dy=`, `ox=`, `oy=` with
 `raytomo`'s defaults (the stations' box over $n_x - 2$ and $n_y - 2$
-cells, one cell of margin), `radius=800`, `nfit=6`, `tres=0.25`,
+cells, one cell of margin; an `nx=` or `ny=` of 1 or 2 with neither
+its `d` nor its `o` given is refused in one line asking for them,
+since the margin takes three cells; added 2026-12-02 14:43 MST,
+issue #156, where the defaults had left stations outside the grid
+at exit 0), `radius=800`, `nfit=6`, `tres=0.25`,
 `nmin=10`, `cov=0.5`, `vwin=0`, `srcmode=virtual` with `xsrc=`,
 `ysrc=`, `az=`, `sign=1`, `cone=0`, `msub=1`, `moff=0`, `master=`.
 Output: $x$ on axis 1 and $y$ on axis 2 at the cell centres,
@@ -404,7 +408,9 @@ Numpy constructions and synthetics with known velocities
 - **E5, the refusals**: a missing grid, a missing `ref=`, `vwin=`
   outside virtual mode, `cone=` under `srcmode=plane`,
   `srcmode=point` without `xsrc=`, and `timesout=` without
-  `master=`.
+  `master=`; and an `nx=` or `ny=` of 1 or 2 with neither its `d`
+  nor its `o` given, in one line asking for them, a run with either
+  given going as before (added 2026-12-02 14:43 MST, issue #156).
 - **E6, the methods' cubes at full size** (item 7), run once and not
   in the suite (it takes minutes on two cores): 400 random stations
   in a 6 km box, a 900 m/s disk of 1 km radius in 1000 m/s, a 2 Hz
