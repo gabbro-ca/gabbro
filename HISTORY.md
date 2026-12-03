@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
 - `86fc50aa` (2026-12-03) deco: double in gives double out, the solve double either way
 - `3aefb6a6` (2026-12-03) psd: double in gives double out, the transform double either way
 - `94f3937a` (2026-12-03) correlate: double in gives double out, and a double on either side promotes the pair
