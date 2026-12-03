@@ -7,7 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::{Format, Input, Layout, Meta, Output};
+use gabbro_core::io::{Reader, Sink, Source, Writer};
+use gabbro_core::{Format, Layout, Meta};
 use numpy::{PyArrayDescr, PyArrayDescrMethods};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -48,15 +49,26 @@ pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
 
 /// open(path) -> Cube
 ///
-/// An RSF file read by the core, as `gb` reads it, its samples
-/// memory-mapped (read-only) where they lie.
+/// An RSF file or a zarr store read by the core, as `gb` reads it: an
+/// RSF file's samples memory-mapped (read-only) where they lie, a store's
+/// read (and decompressed) into memory.
 #[pyfunction]
 pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
-    let inp = Input::open(Some(&path)).map_err(err)?;
-    let meta = inp.header.meta();
+    let mut opened = Reader::open(Some(&path)).map_err(err)?;
+    let meta = opened.meta();
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;
-    let dt = dtype_of(inp.header.format)?;
+    let dt = dtype_of(opened.format())?;
+    let inp = match &mut opened {
+        Reader::Rsf(i) => i,
+        Reader::Zarr(z) => {
+            let n: usize = shape.iter().product::<usize>() * z.fmt.esize();
+            let mut buf = vec![0u8; n];
+            py.detach(|| z.read(&mut buf)).map_err(err)?;
+            let flat = np.call_method1("frombuffer", (pyo3::types::PyBytes::new(py, &buf), dt))?;
+            return Cube::make(&flat.call_method1("reshape", (shape,))?, meta);
+        }
+    };
     let data = match &inp.binary {
         Some((file, off)) if shape.iter().all(|&n| n > 0) => {
             let kw = PyDict::new(py);
@@ -71,10 +83,10 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
     Cube::make(&data, meta)
 }
 
-/// Write `data` with the header `meta` as an RSF file through the `gb`
-/// tools' writer (`Cube.write`). RSF has no double complex, so complex128
-/// is narrowed to native_complex, each value rounded once, as `gb fft1`
-/// does.
+/// Write `data` with the header `meta` through the `gb` tools' writer
+/// (`Cube.write`): a zarr store, or RSF for a `.rsf` name. Neither has a
+/// double complex, so complex128 is narrowed to native_complex, each
+/// value rounded once, as `gb fft1` does.
 pub(crate) fn write_rsf(
     py: Python<'_>,
     data: &Bound<'_, PyAny>,
@@ -88,7 +100,6 @@ pub(crate) fn write_rsf(
     if data.getattr("dtype")?.eq("complex128")? {
         data = data.call_method1("astype", ("complex64",))?;
     }
-    let (bytes, dt, _) = raw_bytes(py, &data)?;
     let layout = match (pack, beside) {
         (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
         (true, false) => Layout::Packed,
@@ -96,9 +107,14 @@ pub(crate) fn write_rsf(
         (false, false) => Layout::Auto,
     };
     // never over the file the data is mapped from (a cube from open(), written back)
-    let mut out = Output::create_guarded(Some(path), layout, &mapped).map_err(err)?;
-    out.header.set_format(format_of(&dt)?);
-    out.header.set_meta(meta).map_err(err)?;
+    let mut out = Writer::create(Some(path), layout, &mapped).map_err(err)?;
+    let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;
+    let want = out.start(meta, fmt).map_err(err)?;
+    if want != fmt {
+        // a store holds big-endian floats native
+        data = data.call_method1("astype", (dtype_of(want)?,))?;
+    }
+    let (bytes, _, _) = raw_bytes(py, &data)?;
     out.write(bytes.as_slice()?).map_err(err)?;
     out.finish().map_err(err)
 }

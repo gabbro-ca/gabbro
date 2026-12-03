@@ -1,0 +1,472 @@
+// a hypercube as one Zarr v3 array: docs/specs/chunkstore-v1.md, read and
+// written in rust (zarrs) the way gabbro.io.zarr_store does in python.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: implements docs/specs/chunkstore-v1.md.
+
+//! The samples are the array, in storage order (axis 1, the fastest, is
+//! the last zarr axis). The header is one attribute, `gabbro`: the store
+//! version, the axes (axis 1 first, `d` and `o` as shortest-round-trip
+//! decimal strings, `n` carried by the shape), the free keys and the
+//! history. Chunks are whole traces: the array is cut only along its
+//! slowest axis, so a pipeline's blocks read and write whole chunks.
+//! Written chunks are raw samples with no compressor, as RSF's are
+//! (compressed stores, zarr-python's zstd default among them, still read).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use num_complex::Complex;
+use serde_json::{json, Map, Value};
+use rayon::prelude::*;
+use zarrs::array::{data_type, ArrayBytes, CodecOptions, Array, ArrayBuilder, DataType, ElementOwned};
+use zarrs::filesystem::FilesystemStore;
+use zarrs::storage::byte_range::ByteRangeIterator;
+use zarrs::storage::{
+    Bytes, MaybeBytesIterator, OffsetBytesIterator, ReadableStorageTraits, StorageError, StoreKey, StorePrefix,
+    WritableStorageTraits,
+};
+
+use crate::axis::{Axis, MAX_DIM};
+use crate::fmt::{fmt_double, parse_double};
+use crate::io::format::Format;
+use crate::meta::{Kv, Meta};
+use crate::io::{Sink, Source};
+use crate::{bail, Error, Result};
+
+/// The attribute holding the header, and the spec version it follows.
+const ATTR: &str = "gabbro";
+const STORE_VERSION: u64 = 1;
+
+/// Bytes a written chunk aims for: whole traces, cut along the slowest
+/// axis only.
+const CHUNK_BYTES: usize = 8 << 20;
+
+type Store = LocalStore;
+
+/// zarrs' filesystem store, with whole-key writes made without the fsync
+/// it does after each one. The store's files then reach the disk when the
+/// system writes them back, as an RSF binary's do; an fsync per chunk made
+/// a write about 3x slower than RSF's (a full flush, on macOS).
+struct LocalStore {
+    fs: FilesystemStore,
+    root: PathBuf,
+}
+
+impl LocalStore {
+    fn new(root: &Path) -> Result<LocalStore> {
+        let fs = FilesystemStore::new(root).map_err(|e| zerr(root, e))?;
+        Ok(LocalStore { fs, root: root.to_path_buf() })
+    }
+}
+
+impl ReadableStorageTraits for LocalStore {
+    fn get_partial_many<'a>(&'a self, key: &StoreKey, ranges: ByteRangeIterator<'a>) -> std::result::Result<MaybeBytesIterator<'a>, StorageError> {
+        self.fs.get_partial_many(key, ranges)
+    }
+
+    fn size_key(&self, key: &StoreKey) -> std::result::Result<Option<u64>, StorageError> {
+        self.fs.size_key(key)
+    }
+
+    fn supports_get_partial(&self) -> bool {
+        self.fs.supports_get_partial()
+    }
+}
+
+impl WritableStorageTraits for LocalStore {
+    fn set(&self, key: &StoreKey, value: Bytes) -> std::result::Result<(), StorageError> {
+        let path = self.root.join(key.as_str());
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(path, &value)?;
+        Ok(())
+    }
+
+    fn set_partial_many(&self, key: &StoreKey, values: OffsetBytesIterator) -> std::result::Result<(), StorageError> {
+        self.fs.set_partial_many(key, values)
+    }
+
+    fn erase(&self, key: &StoreKey) -> std::result::Result<(), StorageError> {
+        self.fs.erase(key)
+    }
+
+    fn erase_prefix(&self, prefix: &StorePrefix) -> std::result::Result<(), StorageError> {
+        self.fs.erase_prefix(prefix)
+    }
+
+    fn supports_set_partial(&self) -> bool {
+        false
+    }
+}
+
+/// Chunks read or written per call: one per thread, so the codecs run in
+/// parallel.
+fn batch() -> u64 {
+    rayon::current_num_threads().clamp(1, 32) as u64
+}
+
+fn zerr(path: &Path, e: impl std::fmt::Display) -> Error {
+    Error::io(format!("{}: {e}", path.display()))
+}
+
+/// Whether `path` names a store rather than an RSF file: a directory
+/// with a zarr.json, or any path that is not `.rsf` (the native format).
+pub fn is_store(path: &Path) -> bool {
+    path.join("zarr.json").is_file() || path.extension().is_none_or(|e| e != "rsf")
+}
+
+/// The RSF format of a store's element type (the samples a pipeline
+/// carries), or None for one RSF cannot hold.
+fn format_of(dt: &DataType) -> Option<Format> {
+    [
+        (data_type::float32(), Format::NativeFloat),
+        (data_type::float64(), Format::NativeDouble),
+        (data_type::complex64(), Format::NativeComplex),
+        (data_type::int32(), Format::NativeInt),
+        (data_type::int16(), Format::NativeShort),
+        (data_type::uint8(), Format::NativeUchar),
+    ]
+    .into_iter()
+    .find_map(|(t, f)| (*dt == t).then_some(f))
+}
+
+/// The store's element type for samples in `fmt`, and the format the
+/// samples must reach it in (an xdr float is stored native).
+fn data_type_of(fmt: Format) -> Result<(DataType, Format)> {
+    Ok(match fmt {
+        Format::NativeFloat | Format::XdrFloat => (data_type::float32(), Format::NativeFloat),
+        Format::NativeDouble => (data_type::float64(), Format::NativeDouble),
+        Format::NativeComplex => (data_type::complex64(), Format::NativeComplex),
+        Format::NativeInt => (data_type::int32(), Format::NativeInt),
+        Format::NativeShort => (data_type::int16(), Format::NativeShort),
+        Format::NativeUchar => (data_type::uint8(), Format::NativeUchar),
+        Format::AsciiFloat => bail!("ascii_float is not a store element type; run dd first"),
+    })
+}
+
+/// The `gabbro` attribute for a header.
+fn attribute(m: &Meta) -> Value {
+    let axes: Vec<Value> = m
+        .axes
+        .iter()
+        .map(|a| {
+            let mut e = Map::new();
+            e.insert("d".into(), fmt_double(a.d).into());
+            e.insert("o".into(), fmt_double(a.o).into());
+            if let Some(l) = &a.label {
+                e.insert("label".into(), l.clone().into());
+            }
+            if let Some(u) = &a.unit {
+                e.insert("unit".into(), u.clone().into());
+            }
+            Value::Object(e)
+        })
+        .collect();
+    let keys: Map<String, Value> = m.keys.iter().map(|kv| (kv.key.clone(), kv.val.clone().into())).collect();
+    json!({ "store": STORE_VERSION, "axes": axes, "keys": keys, "history": m.history })
+}
+
+/// The header a store's shape (storage order) and attribute say. A store
+/// without the attribute has unit axes; one whose attribute does not
+/// parse is refused by name.
+fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) -> Result<Meta> {
+    let counts: Vec<usize> = shape.iter().rev().map(|&n| n as usize).collect();
+    let mut m = Meta::of_shape(&counts)?;
+    let Some(a) = attrs.get(ATTR) else { return Ok(m) };
+    let bad = |what: &str| Error::new(format!("{}: the {ATTR} attribute {what}", path.display()));
+    let num = |v: Option<&Value>, default: f64| -> Result<f64> {
+        match v {
+            None => Ok(default),
+            Some(Value::String(s)) => parse_double(s).ok_or_else(|| bad("has an axis number that does not parse")),
+            Some(Value::Number(x)) => x.as_f64().ok_or_else(|| bad("has an axis number that does not parse")),
+            Some(_) => Err(bad("has an axis number that is not a decimal string")),
+        }
+    };
+    let text = |v: Option<&Value>| -> Result<Option<String>> {
+        match v {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) => Ok(Some(s.clone())),
+            Some(_) => Err(bad("has a label or unit that is not a string")),
+        }
+    };
+    if let Some(axes) = a.get("axes") {
+        let axes = axes.as_array().ok_or_else(|| bad("axes is not a list"))?;
+        if axes.len() != m.axes.len() {
+            return Err(bad(&format!("names {} axes for a {}-axis array", axes.len(), m.axes.len())));
+        }
+        for (ax, e) in m.axes.iter_mut().zip(axes) {
+            let e = e.as_object().ok_or_else(|| bad("has an axis that is not a mapping"))?;
+            *ax = Axis { n: ax.n, d: num(e.get("d"), 1.0)?, o: num(e.get("o"), 0.0)?, label: text(e.get("label"))?, unit: text(e.get("unit"))? };
+        }
+    }
+    if let Some(keys) = a.get("keys") {
+        let keys = keys.as_object().ok_or_else(|| bad("keys is not a mapping"))?;
+        for (k, v) in keys {
+            let v = v.as_str().ok_or_else(|| bad("keys hold something other than strings"))?;
+            m.keys.push(Kv { key: k.clone(), val: v.to_string(), quoted: true });
+        }
+    }
+    if let Some(h) = a.get("history") {
+        let h = h.as_array().ok_or_else(|| bad("history is not a list of lines"))?;
+        m.history = h.iter().map(|l| l.as_str().map(str::to_string)).collect::<Option<_>>().ok_or_else(|| bad("history is not a list of lines"))?;
+    }
+    Ok(m)
+}
+
+/// Host-order bytes of `T` samples, copied out of zarr's typed vector.
+fn bytes_of<T: bytemuck::Pod>(v: &[T]) -> &[u8] {
+    bytemuck::cast_slice(v)
+}
+
+/// A store open for reading: its header, its samples' format, and the
+/// samples in order, a run of chunks along the slowest axis at a time.
+pub struct ZarrIn {
+    pub path: PathBuf,
+    pub meta: Meta,
+    pub fmt: Format,
+    array: Array<Store>,
+    /// Rows of the slowest axis read so far, and how many a read takes.
+    next: u64,
+    rows: u64,
+    buf: Vec<u8>,
+    at: usize,
+}
+
+impl ZarrIn {
+    pub fn open(path: &Path) -> Result<ZarrIn> {
+        if !path.join("zarr.json").is_file() {
+            bail!("{} is not a zarr array (no zarr.json)", path.display());
+        }
+        let store = Arc::new(LocalStore::new(path)?);
+        let array = Array::open(store.clone(), "/").map_err(|e| zerr(path, e))?;
+        let shape = array.shape().to_vec();
+        if shape.is_empty() || shape.len() > MAX_DIM {
+            bail!("{}: a {}-axis array is not a hypercube of 1 to {MAX_DIM} axes", path.display(), shape.len());
+        }
+        let Some(fmt) = format_of(array.data_type()) else {
+            bail!("{}: a {} store has no RSF format to carry it", path.display(), array.data_type());
+        };
+        let meta = meta_of(path, &shape, array.attributes())?;
+        // every chunk present: a missing one would read back as zeros
+        let grid = array.chunk_grid_shape().to_vec();
+        let total: u64 = grid.iter().product();
+        let mut missing = 0u64;
+        let mut idx = vec![0u64; grid.len()];
+        for _ in 0..total {
+            if store.size_key(&array.chunk_key(&idx)).map_err(|e| zerr(path, e))?.is_none() {
+                missing += 1;
+            }
+            for (i, n) in idx.iter_mut().zip(&grid).rev() {
+                *i += 1;
+                if *i < *n {
+                    break;
+                }
+                *i = 0;
+            }
+        }
+        if missing > 0 {
+            bail!("{}: {missing} of the store's {total} chunks are missing; it is incomplete", path.display());
+        }
+        let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
+        Ok(ZarrIn { path: path.to_path_buf(), meta, fmt, array, next: 0, rows, buf: Vec::new(), at: 0 })
+    }
+
+    /// The next run of rows of the slowest axis (a batch of whole chunks
+    /// of it, which zarrs decodes in parallel).
+    fn fill(&mut self) -> Result<()> {
+        let shape = self.array.shape();
+        if self.next >= shape[0] {
+            bail!("the input ended early");
+        }
+        let end = (self.next + self.rows).min(shape[0]);
+        let ranges: Vec<std::ops::Range<u64>> =
+            std::iter::once(self.next..end).chain(shape[1..].iter().map(|&n| 0..n)).collect();
+        fn get<T: ElementOwned + bytemuck::Pod>(a: &Array<Store>, r: &[std::ops::Range<u64>]) -> Result<Vec<u8>> {
+            let v: Vec<T> = a.retrieve_array_subset(&r).map_err(|e| Error::io(e.to_string()))?;
+            Ok(bytes_of(&v).to_vec())
+        }
+        let a = &self.array;
+        self.buf = match self.fmt {
+            Format::NativeFloat => get::<f32>(a, &ranges)?,
+            Format::NativeDouble => get::<f64>(a, &ranges)?,
+            Format::NativeComplex => get::<Complex<f32>>(a, &ranges)?,
+            Format::NativeInt => get::<i32>(a, &ranges)?,
+            Format::NativeShort => get::<i16>(a, &ranges)?,
+            _ => get::<u8>(a, &ranges)?,
+        };
+        self.at = 0;
+        self.next = end;
+        Ok(())
+    }
+}
+
+impl Source for ZarrIn {
+    fn read(&mut self, mut out: &mut [u8]) -> Result<()> {
+        while !out.is_empty() {
+            if self.at == self.buf.len() {
+                self.fill()?;
+            }
+            let k = out.len().min(self.buf.len() - self.at);
+            out[..k].copy_from_slice(&self.buf[self.at..self.at + k]);
+            self.at += k;
+            out = &mut out[k..];
+        }
+        Ok(())
+    }
+}
+
+/// A store open for writing. The array is made when the header comes
+/// (`Sink::start`), then filled a chunk of whole traces at a time.
+/// Dropped without `finish`, the store is removed.
+pub struct ZarrOut {
+    path: PathBuf,
+    state: Option<Writing>,
+    done: bool,
+}
+
+struct Writing {
+    array: Array<Store>,
+    /// Rows of the slowest axis written, per chunk, and bytes per row.
+    next: u64,
+    rows: u64,
+    row_bytes: usize,
+    pending: Vec<u8>,
+}
+
+impl ZarrOut {
+    /// A store to be written at `path`: refused when `path` exists and is
+    /// not a zarr array (somebody's data); an existing store is replaced
+    /// whole when the header comes.
+    pub fn create(path: &Path, inputs: &[PathBuf]) -> Result<ZarrOut> {
+        if path.exists() && !path.join("zarr.json").is_file() {
+            bail!("{} exists and is not a zarr array; refusing to replace it", path.display());
+        }
+        if inputs.iter().any(|i| same_file::is_same_file(i, path).unwrap_or(false)) {
+            bail!("'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv", path.display());
+        }
+        Ok(ZarrOut { path: path.to_path_buf(), state: None, done: false })
+    }
+
+    /// Write `bytes`, whole rows of the slowest axis, after those written:
+    /// whole chunks straight from the slice, in parallel, and a short last
+    /// chunk through a subset write. Every chunk is stored, zeros too (by
+    /// default zarr leaves out a chunk of fill values, and a reader cannot
+    /// tell that from a lost one).
+    fn flush_rows(w: &mut Writing, bytes: &[u8]) -> Result<()> {
+        let n = (bytes.len() / w.row_bytes.max(1)) as u64;
+        let opts = CodecOptions::default().with_store_empty_chunks(true);
+        let ioerr = |e: zarrs::array::ArrayError| Error::io(e.to_string());
+        let chunk_bytes = w.rows as usize * w.row_bytes;
+        let (whole, rest) = if w.next.is_multiple_of(w.rows) {
+            bytes.split_at(bytes.len() / chunk_bytes * chunk_bytes)
+        } else {
+            bytes.split_at(0)
+        };
+        let first = w.next / w.rows;
+        let a = &w.array;
+        let tail = vec![0u64; a.shape().len() - 1];
+        whole.par_chunks(chunk_bytes).enumerate().try_for_each(|(i, c)| {
+            let idx: Vec<u64> = std::iter::once(first + i as u64).chain(tail.iter().copied()).collect();
+            a.store_chunk_opt(&idx, ArrayBytes::new_flen(c), &opts).map_err(ioerr)
+        })?;
+        if !rest.is_empty() {
+            let from = w.next + (whole.len() / w.row_bytes) as u64;
+            let ranges: Vec<std::ops::Range<u64>> =
+                std::iter::once(from..w.next + n).chain(a.shape()[1..].iter().map(|&k| 0..k)).collect();
+            a.store_array_subset_opt(&ranges, ArrayBytes::new_flen(rest), &opts).map_err(ioerr)?;
+        }
+        w.next += n;
+        Ok(())
+    }
+
+    /// Write what is left and keep the store.
+    pub fn finish(mut self) -> Result<()> {
+        if let Some(w) = &mut self.state {
+            let rest = std::mem::take(&mut w.pending);
+            if !rest.is_empty() {
+                Self::flush_rows(w, &rest)?;
+            }
+            if w.next != w.array.shape()[0] {
+                bail!("{}: {} of {} rows written", self.path.display(), w.next, w.array.shape()[0]);
+            }
+        } else {
+            bail!("{}: no header was written", self.path.display());
+        }
+        self.done = true;
+        Ok(())
+    }
+}
+
+impl Sink for ZarrOut {
+    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
+        if m.axes.is_empty() {
+            bail!("a store needs at least one axis");
+        }
+        let (dt, want) = data_type_of(fmt)?;
+        let shape: Vec<u64> = m.counts().iter().rev().map(|&n| n as u64).collect();
+        let row_bytes = shape[1..].iter().product::<u64>() as usize * want.esize();
+        let rows = (CHUNK_BYTES / row_bytes.max(1)).clamp(1, shape[0].max(1) as usize) as u64;
+        let chunk: Vec<u64> = std::iter::once(rows).chain(shape[1..].iter().map(|&n| n.max(1))).collect();
+        // a store is replaced whole: stale chunks of another shape must not survive
+        if self.path.exists() {
+            fs::remove_dir_all(&self.path).map_err(|e| zerr(&self.path, e))?;
+        }
+        fs::create_dir_all(&self.path).map_err(|e| zerr(&self.path, e))?;
+        let store = Arc::new(LocalStore::new(&self.path)?);
+        let mut attrs = Map::new();
+        attrs.insert(ATTR.into(), attribute(m));
+        let fill: zarrs::array::FillValue = match want {
+            Format::NativeComplex => Complex::new(0.0f32, 0.0).into(),
+            Format::NativeDouble => 0.0f64.into(),
+            Format::NativeInt => 0i32.into(),
+            Format::NativeShort => 0i16.into(),
+            Format::NativeUchar => 0u8.into(),
+            _ => 0.0f32.into(),
+        };
+        let array = ArrayBuilder::new(shape, chunk, dt, fill)
+            .attributes(attrs)
+            .build(store, "/")
+            .map_err(|e| zerr(&self.path, e))?;
+        array.store_metadata().map_err(|e| zerr(&self.path, e))?;
+        self.state = Some(Writing { array, next: 0, rows, row_bytes, pending: Vec::new() });
+        Ok(want)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        let Some(w) = &mut self.state else { bail!("{}: samples before the header", self.path.display()) };
+        // a batch of chunks at a time, which zarrs encodes in parallel,
+        // straight from `bytes` where whole batches lie; only the rows of
+        // a batch not yet complete wait in `pending`
+        let batch_bytes = (w.rows * batch()) as usize * w.row_bytes;
+        let mut bytes = bytes;
+        if !w.pending.is_empty() {
+            let k = (batch_bytes - w.pending.len()).min(bytes.len());
+            w.pending.extend_from_slice(&bytes[..k]);
+            bytes = &bytes[k..];
+            if w.pending.len() < batch_bytes {
+                return Ok(());
+            }
+            let full = std::mem::take(&mut w.pending);
+            Self::flush_rows(w, &full)?;
+        }
+        while bytes.len() >= batch_bytes {
+            let (head, rest) = bytes.split_at(batch_bytes);
+            Self::flush_rows(w, head)?;
+            bytes = rest;
+        }
+        w.pending.extend_from_slice(bytes);
+        Ok(())
+    }
+}
+
+impl Drop for ZarrOut {
+    fn drop(&mut self) {
+        if !self.done && self.state.is_some() {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}

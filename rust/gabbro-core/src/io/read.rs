@@ -89,6 +89,12 @@ fn map_file(f: &File) -> Result<Option<Mmap>> {
     Ok(Some(unsafe { Mmap::map(f)? }))
 }
 
+impl super::Source for Input {
+    fn read(&mut self, buf: &mut [u8]) -> Result<()> {
+        self.read_exact(buf)
+    }
+}
+
 impl Input {
     /// Open `path`, or stdin when None. The binary is located and, when
     /// it can be measured, held to the size the header declares.

@@ -12,7 +12,8 @@ use clap::parser::ValueSource;
 use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::pipeline::{self, Pipeline, Step};
-use gabbro_core::{bail, Input, Layout, Output, Result, VERSION};
+use gabbro_core::io::{Reader, Writer};
+use gabbro_core::{bail, Layout, Output, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "pack", "binary", "verbose"];
@@ -177,20 +178,14 @@ pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Resul
         }
         pipeline.budget((gb * 1073741824.0) as u64);
     }
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    pipeline.header(&inp.header.meta(), inp.header.format)?;
-    let mut out = Output::create_guarded(output.as_deref(), layout(m), &input_files(&inp))?;
-    if let Some(note) = &out.note {
+    let mut inp = Reader::open(inputs[0].as_deref())?;
+    pipeline.header(&inp.meta(), inp.format())?;
+    let mut out = Writer::create(output.as_deref(), layout(m), &inp.files())?;
+    if let Some(note) = out.note() {
         eprintln!("gb {tool}: {note}");
     }
     pipeline::run_files(&pipeline, &mut inp, &mut out)?;
     out.finish()
-}
-
-/// The files an opened input reads: its header (when it has a name) and
-/// its binary, which an output must not overwrite.
-pub fn input_files(inp: &Input) -> Vec<PathBuf> {
-    inp.path.iter().cloned().chain(inp.binary.iter().map(|(p, _)| p.clone())).collect()
 }
 
 /// Run one tool as a pipeline of one step, stamped as the tool.

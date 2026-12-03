@@ -8,14 +8,14 @@
 use std::path::PathBuf;
 
 use gabbro_core::pipeline::{run_files, Bytes, Collect, Pipeline};
-use gabbro_core::{Input, Layout, Meta, Output, Result};
+use gabbro_core::io::{Reader, Writer};
+use gabbro_core::{Layout, Meta, Result};
 use numpy::{PyArrayDescr, PyUntypedArray, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 
 use crate::arrays::{from_bytes, mapped_files, raw_bytes};
-use gabbro_cli::cli::input_files;
 use crate::cube::{to_cube, Cube};
 use crate::io::{dtype_of, format_of};
 use crate::{err, rsf_shape};
@@ -80,12 +80,12 @@ pub(crate) fn chain<'py>(
     if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? {
         let path: PathBuf = src.extract()?;
         let result = py.detach(|| -> Result<Collect> {
-            let mut inp = Input::open(Some(&path))?;
+            let mut inp = Reader::open(Some(&path))?;
             match &out {
                 Some(o) => {
                     // every refusal before the output exists, and never the input itself
-                    p.header(&inp.header.meta(), inp.header.format)?;
-                    let mut sink = Output::create_guarded(Some(o), layout, &input_files(&inp))?;
+                    p.header(&inp.meta(), inp.format())?;
+                    let mut sink = Writer::create(Some(o), layout, &inp.files())?;
                     run_files(&p, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -122,7 +122,7 @@ pub(crate) fn chain<'py>(
             Some(o) => {
                 // every refusal before the output exists, and never a file the data is mapped from
                 p.header(&meta, fmt)?;
-                let mut sink = Output::create_guarded(Some(o), layout, &mapped)?;
+                let mut sink = Writer::create(Some(o), layout, &mapped)?;
                 p.run(&meta, fmt, &mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())

@@ -35,6 +35,8 @@ serde       = { version = "1", features = ["derive"] }
 sysinfo     = { version = "0.40", default-features = false, features = ["system"] }
 toml        = "1"
 winapi-util = "0.1"
+zarrs       = { version = "0.23", default-features = false, features = ["filesystem", "zstd"] }
+serde_json  = "1"
 
 [profile.release]
 opt-level     = 3

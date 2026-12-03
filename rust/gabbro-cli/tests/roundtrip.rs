@@ -317,3 +317,69 @@ fn chain_history_is_the_pipes() {
     };
     assert_eq!(history("piped.rsf"), history("chained.rsf"));
 }
+
+/// A store's samples, read back through gb as a packed RSF file.
+fn store_samples(dir: &Path, store: &str) -> Vec<f32> {
+    ok(gb(dir, &["window", "--pack", store, "back.rsf"]).output().unwrap());
+    read_rsf(&dir.join("back.rsf")).2
+}
+
+#[test]
+fn a_store_round_trips_the_samples_and_header() {
+    let dir = workdir("store");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "out.zarr"]).output().unwrap());
+    assert!(dir.join("out.zarr").join("zarr.json").is_file());
+    assert!(files_under(&dir.join("dp")).is_empty(), "a store needs no binary under GB_DATAPATH");
+    assert_eq!(store_samples(&dir, "out.zarr"), samples());
+    let (hdr, _, _) = read_rsf(&dir.join("back.rsf"));
+    assert!(hdr.contains("d1=0.004"), "{hdr}");
+    assert!(hdr.contains("< out.zarr"), "the history names the store: {hdr}");
+}
+
+#[test]
+fn a_store_of_zeros_keeps_every_chunk() {
+    // zarr leaves out a chunk of fill values by default, which a reader
+    // cannot tell from a lost one
+    let dir = workdir("store_zeros");
+    fs::write(dir.join("in.rsf"), packed(&[0.0; N1 * N2])).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "z.zarr"]).output().unwrap());
+    assert_eq!(store_samples(&dir, "z.zarr"), vec![0.0; N1 * N2]);
+}
+
+#[test]
+fn a_store_missing_a_chunk_is_refused() {
+    let dir = workdir("store_missing");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "s.zarr"]).output().unwrap());
+    let chunk = files_under(&dir.join("s.zarr").join("c")).pop().expect("a chunk file");
+    fs::remove_file(chunk).unwrap();
+    let o = gb(&dir, &["window", "s.zarr", "t.zarr"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("missing"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(!dir.join("t.zarr").exists());
+}
+
+#[test]
+fn a_store_takes_no_layout_and_never_replaces_other_data() {
+    let dir = workdir("store_refusals");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let o = gb(&dir, &["window", "--pack", "in.rsf", "p.zarr"]).output().unwrap();
+    assert!(!o.status.success() && !dir.join("p.zarr").exists());
+    fs::create_dir_all(dir.join("mine")).unwrap();
+    fs::write(dir.join("mine").join("keep.txt"), b"keep").unwrap();
+    let o = gb(&dir, &["window", "in.rsf", "mine"]).output().unwrap();
+    assert!(!o.status.success());
+    assert_eq!(fs::read(dir.join("mine").join("keep.txt")).unwrap(), b"keep");
+}
+
+#[test]
+fn transp_and_chain_read_and_write_stores() {
+    let dir = workdir("store_tools");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "in.zarr"]).output().unwrap());
+    ok(gb(&dir, &["transp", "in.zarr", "t.zarr"]).output().unwrap());
+    assert_eq!(store_samples(&dir, "t.zarr"), transposed(&samples()));
+    ok(gb(&dir, &["chain", "in.zarr", "c.zarr", "--", "transp", ":", "transp"]).output().unwrap());
+    assert_eq!(store_samples(&dir, "c.zarr"), samples());
+}

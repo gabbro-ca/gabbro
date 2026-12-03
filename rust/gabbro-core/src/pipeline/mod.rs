@@ -26,7 +26,7 @@ use std::borrow::Cow;
 use num_complex::Complex;
 
 use crate::io::format::{decode, encode, swap_bytes, Format};
-use crate::io::{Input, Output};
+pub use crate::io::{Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, mem, Error, Result};
 
@@ -256,18 +256,6 @@ impl Block {
     }
 }
 
-/// Where samples come from: a file or pipe, or bytes in memory.
-pub trait Source {
-    /// Fill `buf` with the next bytes, or fail if they run out.
-    fn read(&mut self, buf: &mut [u8]) -> Result<()>;
-}
-
-impl Source for Input {
-    fn read(&mut self, buf: &mut [u8]) -> Result<()> {
-        self.read_exact(buf)
-    }
-}
-
 /// Bytes in memory as a source.
 pub struct Bytes<'a> {
     data: &'a [u8],
@@ -292,24 +280,6 @@ impl Source for Bytes<'_> {
     }
 }
 
-/// Where a pipeline's result goes.
-pub trait Sink {
-    /// The output's header, before any samples.
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<()>;
-    fn write(&mut self, bytes: &[u8]) -> Result<()>;
-}
-
-impl Sink for Output {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<()> {
-        self.header.set_format(fmt);
-        self.header.set_meta(m)
-    }
-
-    fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        Output::write(self, bytes)
-    }
-}
-
 /// A sink that keeps everything in memory.
 #[derive(Debug, Default)]
 pub struct Collect {
@@ -319,10 +289,10 @@ pub struct Collect {
 }
 
 impl Sink for Collect {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<()> {
+    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
         self.meta = m.clone();
         self.format = Some(fmt);
-        Ok(())
+        Ok(fmt)
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -506,12 +476,14 @@ impl Pipeline {
     /// result then feeds what follows.
     pub fn run(&self, meta: &Meta, fmt: Format, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
         let Plan { steps, out, meta: out_meta } = self.start(meta, fmt)?;
-        sink.start(&out_meta, out.fmt)?;
+        // the sink says which format it takes the samples in (a store
+        // takes xdr floats native)
+        let to = sink.start(&out_meta, out.fmt)?;
         let mut feed = Feed::Source(src);
         let mut steps = steps.into_iter().peekable();
         if steps.peek().is_none() {
             let n = meta.counts().iter().product();
-            return sink.write(&feed.next(fmt, n)?.encode(fmt));
+            return sink.write(&feed.next(fmt, n)?.encode(to));
         }
         loop {
             // a segment: the trace steps up to the next whole step (or the end)
@@ -545,7 +517,7 @@ impl Pipeline {
                     }
                     match &mut collected {
                         Some(c) => c.append(b)?,
-                        None => sink.write(&b.encode(out.fmt))?,
+                        None => sink.write(&b.encode(to))?,
                     }
                 }
             }
@@ -558,7 +530,7 @@ impl Pipeline {
             };
             let result = step.run(input)?;
             if steps.peek().is_none() {
-                return sink.write(&result.encode(out.fmt));
+                return sink.write(&result.encode(to));
             }
             feed = Feed::Memory(result, 0);
         }
@@ -567,7 +539,7 @@ impl Pipeline {
 
 /// Run `pipeline` over an opened input into `out` (an output file, as a
 /// `gb` tool does, or any other sink).
-pub fn run_files(pipeline: &Pipeline, inp: &mut Input, out: &mut dyn Sink) -> Result<()> {
-    let (meta, fmt) = (inp.header.meta(), inp.header.format);
+pub fn run_files(pipeline: &Pipeline, inp: &mut crate::io::Reader, out: &mut dyn Sink) -> Result<()> {
+    let (meta, fmt) = (inp.meta(), inp.format());
     pipeline.run(&meta, fmt, inp, out)
 }

@@ -6,6 +6,7 @@
 // src/cli/gbutil.c.
 
 use clap::{ArgMatches, Command};
+use gabbro_core::io::any::{reads_store, writes_store};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::kernels::transp::{parse_plane, transp_chunked, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
@@ -59,6 +60,11 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let budget = mem_budget(m)?;
 
     let (inputs, output) = cli::files(m, 1)?;
+    // a store in or out goes through the pipeline (the whole cube in
+    // memory); the out-of-core path below reads and writes RSF only
+    if inputs[0].as_deref().is_some_and(reads_store) || output.as_deref().is_some_and(writes_store) {
+        return cli::run_step("transp", m, step(m)?);
+    }
     let mut inp = Input::open(inputs[0].as_deref())?;
     // an axis named past the input's last is read from the header as C
     // reads it (a stray d3= without n3= still counts), then swapped

@@ -244,6 +244,18 @@ impl Output {
     }
 }
 
+impl super::Sink for Output {
+    fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
+        self.header.set_format(fmt);
+        self.header.set_meta(m)?;
+        Ok(fmt)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        Output::write(self, bytes)
+    }
+}
+
 impl Drop for Output {
     fn drop(&mut self) {
         if !matches!(self.stage, Stage::Done) {

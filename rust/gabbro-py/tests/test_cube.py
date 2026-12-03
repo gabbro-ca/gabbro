@@ -274,3 +274,34 @@ def test_axis_counts_are_what_a_header_holds():
     for bad in (-1, 2**31, 2**40):
         with pytest.raises(ValueError, match="an axis holds"):
             Axis(bad)
+
+
+def test_a_store_round_trips_a_cube(work):
+    c = gr.open("in.rsf")
+    c.write("c.zarr")
+    assert (work / "c.zarr" / "zarr.json").is_file()
+    s = gr.open("c.zarr")
+    assert s.axes == c.axes and s.keys == c.keys and s.history[0] == "# made by the test"
+    np.testing.assert_array_equal(s.data, c.data)
+    gb("window", "c.zarr", "back.rsf")  # gb reads the store python wrote
+    same(s, "back.rsf")
+
+
+def test_a_store_holds_big_endian_and_complex_data_native(work):
+    c = gr.open("in.rsf")
+    big = c.replace(data=c.data.astype(">f4"))
+    big.write("big.zarr")
+    s = gr.open("big.zarr")
+    assert s.dtype == np.dtype("=f4")
+    np.testing.assert_array_equal(s.data, c.data)
+    spec = gr.fft1(gr.window("in.rsf", n2=4))
+    spec.write("spec.zarr")
+    assert gr.open("spec.zarr").dtype == np.complex64
+
+
+def test_chain_reads_and_writes_stores(work):
+    gb("window", "in.rsf", "in.zarr")
+    gr.chain("in.zarr", "bandpass --flo 5 --fhi 60", "transp", out="out.zarr")
+    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
+    gb("transp", "a.rsf", "ref.rsf")
+    same(gr.open("out.zarr"), "ref.rsf")
