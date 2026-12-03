@@ -14,7 +14,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 
-use crate::arrays::{from_bytes, raw_bytes};
+use crate::arrays::{from_bytes, mapped_files, raw_bytes};
+use gabbro_cli::cli::input_files;
 use crate::cube::{to_cube, Cube};
 use crate::io::{dtype_of, format_of};
 use crate::{err, rsf_shape};
@@ -78,7 +79,9 @@ pub(crate) fn chain<'py>(
             let mut inp = Input::open(Some(&path))?;
             match &out {
                 Some(o) => {
-                    let mut sink = Output::create(Some(o), layout)?;
+                    // every refusal before the output exists, and never the input itself
+                    p.header(&inp.header.meta(), inp.header.format)?;
+                    let mut sink = Output::create_guarded(Some(o), layout, &input_files(&inp))?;
                     run_files(&mut p, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -102,9 +105,10 @@ pub(crate) fn chain<'py>(
         None => {
             let d = py.import("numpy")?.call_method1("asarray", (src,))?;
             let counts = rsf_shape(d.cast::<PyUntypedArray>()?.shape());
-            (d, Meta::of_shape(&counts))
+            (d, Meta::of_shape(&counts).map_err(err)?)
         }
     };
+    let mapped = mapped_files(&data)?;
     let (bytes, dt, _) = raw_bytes(py, &data)?;
     let fmt = format_of(&dt)?;
     let src_bytes = bytes.as_slice()?;
@@ -112,7 +116,9 @@ pub(crate) fn chain<'py>(
         let mut source = Bytes::new(src_bytes);
         match &out {
             Some(o) => {
-                let mut sink = Output::create(Some(o), layout)?;
+                // every refusal before the output exists, and never a file the data is mapped from
+                p.header(&meta, fmt)?;
+                let mut sink = Output::create_guarded(Some(o), layout, &mapped)?;
                 p.run(&meta, fmt, &mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())

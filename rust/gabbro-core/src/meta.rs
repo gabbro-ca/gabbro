@@ -32,12 +32,25 @@ pub struct Meta {
     pub axes: Vec<Axis>,
     pub keys: Vec<Kv>,
     pub history: Vec<String>,
+    /// Axes past the last one that the header still gave keys for (a
+    /// stray `d3=` with no `n3=`), as the C tools read them. Never
+    /// written: only `transp`, swapping in an axis past the last, uses
+    /// them, and a tool's output drops them.
+    pub beyond: Vec<Axis>,
 }
 
 impl Meta {
-    /// Unit axes (d=1, o=0) of the given counts, axis 1 first.
-    pub fn of_shape(counts: &[usize]) -> Meta {
-        Meta { axes: counts.iter().map(|&n| Axis::new(n as i32, 1.0, 0.0)).collect(), ..Meta::default() }
+    /// Unit axes (d=1, o=0) of the given counts, axis 1 first. A count
+    /// past what a header holds (i32::MAX) is refused, not truncated.
+    pub fn of_shape(counts: &[usize]) -> Result<Meta> {
+        let axes = counts
+            .iter()
+            .map(|&n| match i32::try_from(n) {
+                Ok(n) => Ok(Axis::new(n, 1.0, 0.0)),
+                Err(_) => Err(crate::Error::new(format!("an axis of {n} samples is past the {} a header holds", i32::MAX))),
+            })
+            .collect::<Result<_>>()?;
+        Ok(Meta { axes, ..Meta::default() })
     }
 
     /// The sample counts, axis 1 first.
@@ -91,5 +104,18 @@ impl Meta {
             bail!("the axes count {:?} (axis 1 first) but the data has {counts:?}", self.counts());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_count_past_a_header_is_refused_not_truncated() {
+        assert!(Meta::of_shape(&[4, 3]).is_ok());
+        assert!(Meta::of_shape(&[i32::MAX as usize]).is_ok());
+        assert!(Meta::of_shape(&[1 << 31]).is_err());
+        assert!(Meta::of_shape(&[(1usize << 32) + 5]).is_err());
     }
 }

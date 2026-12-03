@@ -43,20 +43,51 @@ pub fn cgroup_limit() -> Option<u64> {
     s.process(pid)?.cgroup_limits().map(|c| c.total_memory).filter(|&t| t > 0)
 }
 
-/// The SLURM allocation, from the job environment.
+/// The SLURM allocation, from the job environment: megabytes, or a
+/// number with a K, M, G or T suffix as SLURM writes them.
 pub fn slurm_limit() -> Option<u64> {
     let env = |k: &str| std::env::var(k).ok().filter(|s| !s.is_empty());
-    let num = |s: String| s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse::<f64>().ok();
     let mb = match env("SLURM_MEM_PER_NODE") {
-        Some(n) => num(n)?,
-        None => num(env("SLURM_MEM_PER_CPU")?)? * num(env("SLURM_CPUS_ON_NODE")?)?,
+        Some(n) => megabytes(&n)?,
+        None => megabytes(&env("SLURM_MEM_PER_CPU")?)? * env("SLURM_CPUS_ON_NODE")?.trim().parse::<f64>().ok()?,
     };
     (mb > 0.0).then_some((mb * 1048576.0) as u64)
+}
+
+/// A SLURM memory size in megabytes: a number, in megabytes unless it
+/// ends in K, M, G or T (any case); anything else is not a size.
+fn megabytes(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let (num, scale) = match s.char_indices().last()? {
+        (i, c) if c.is_ascii_alphabetic() => {
+            let scale = match c.to_ascii_uppercase() {
+                'K' => 1.0 / 1024.0,
+                'M' => 1.0,
+                'G' => 1024.0,
+                'T' => 1024.0 * 1024.0,
+                _ => return None,
+            };
+            (&s[..i], scale)
+        }
+        _ => (s, 1.0),
+    };
+    num.parse::<f64>().ok().map(|v| v * scale)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slurm_sizes() {
+        assert_eq!(megabytes("4096"), Some(4096.0));
+        assert_eq!(megabytes("4G"), Some(4096.0));
+        assert_eq!(megabytes("4g"), Some(4096.0));
+        assert_eq!(megabytes("512K"), Some(0.5));
+        assert_eq!(megabytes("2T"), Some(2.0 * 1024.0 * 1024.0));
+        assert_eq!(megabytes("1X"), None);
+        assert_eq!(megabytes(""), None);
+    }
 
     #[test]
     fn the_budget_is_bounded_by_what_the_machine_has() {

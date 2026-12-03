@@ -29,7 +29,11 @@ pub fn command() -> Command {
             .hide(ax > 3),
         );
     }
-    let cmd = cmd.arg(cli::int("repeat", "apply the whole smoothing this many times [default: 1]"));
+    let cmd = cmd.arg(cli::int("repeat", "apply the whole smoothing this many times [default: 1]")).arg(cli::float(
+        "mem",
+        "gigabytes to hold when smoothing along a slower axis needs the whole input [default: 70 percent of the \
+         tightest of the cgroup, SLURM, and node limits]",
+    ));
     cli::common(cmd, "the input")
 }
 

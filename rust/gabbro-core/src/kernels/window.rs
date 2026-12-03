@@ -109,6 +109,9 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
 /// its window, and squeeze moving length-1 axes behind the others.
 pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_ones: bool) -> Result<(Vec<Win>, Meta)> {
     let nd = m.axes.len();
+    if nd == 0 {
+        bail!("a window needs at least one axis");
+    }
     if let Some((i, _)) = sels.iter().enumerate().skip(nd).find(|(_, s)| !s.is_empty()) {
         bail!("axis {} outside the input's {nd}", i + 1);
     }

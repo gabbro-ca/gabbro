@@ -66,6 +66,14 @@ impl Output {
     /// Plan `path`'s binary (or stdout's, when None) by `layout` and
     /// create the header file.
     pub fn create(path: Option<&Path>, layout: Layout) -> Result<Output> {
+        Self::create_guarded(path, layout, &[])
+    }
+
+    /// [`Output::create`], refusing first, before any file is opened or
+    /// emptied, an output whose header or binary is one of `inputs` (a
+    /// tool cannot read a file and overwrite it; a mapped input would be
+    /// cut from under its reader).
+    pub fn create_guarded(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<Output> {
         let mut out = Output {
             header: Header::default(),
             stamp: None,
@@ -79,7 +87,10 @@ impl Output {
             hdr: None,
             bin: None,
             flushed: false,
-            finished: false,
+            // disarmed until create succeeds: a refusal inside create
+            // happens before any file is opened, and dropping the half-built
+            // output must not clean up (empty) a path it only planned
+            finished: true,
             note: None,
         };
         match path {
@@ -98,6 +109,8 @@ impl Output {
                     out.hdr_made = true;
                     if layout != Layout::Packed {
                         out.plan_binary(&r, layout)?;
+                        out.refuse(&r, inputs)?;
+                        out.finished = false;
                         return Ok(out);
                     }
                 }
@@ -122,17 +135,33 @@ impl Output {
                 } else {
                     out.plan_binary(p, layout)?;
                 }
+                out.refuse(p, inputs)?;
                 out.hdr_path = Some(p.to_path_buf());
                 let f = File::create(p).map_err(|e| Error::new(format!("cannot create '{}': {e}", p.display())))?;
                 out.hdr = Some(BufWriter::with_capacity(1 << 20, Box::new(f)));
             }
         }
+        out.finished = false;
         Ok(out)
     }
 
     fn plan_packed(&mut self) {
         self.inlined = true;
         self.in_val = "stdin".into();
+    }
+
+    /// Refuse when the header at `target`, or the binary planned for it,
+    /// is the same file as one of `inputs`.
+    fn refuse(&self, target: &Path, inputs: &[PathBuf]) -> Result<()> {
+        for t in [Some(target), self.bin_path.as_deref()].into_iter().flatten() {
+            if inputs.iter().any(|i| same_file::is_same_file(i, t).unwrap_or(false)) {
+                bail!(
+                    "'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv",
+                    t.display()
+                );
+            }
+        }
+        Ok(())
     }
 
     fn plan_binary(&mut self, path: &Path, layout: Layout) -> Result<()> {

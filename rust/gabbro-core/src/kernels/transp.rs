@@ -19,7 +19,6 @@
 
 use rayon::prelude::*;
 
-use crate::axis::Axis;
 use crate::Meta;
 
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
@@ -63,11 +62,15 @@ impl Plan {
 }
 
 /// The header after swapping axes `a` and `b` (1-based): they trade
-/// places whole, and an axis past the last is a unit one.
+/// places whole. An axis past the last is a unit one, with whatever stray
+/// keys the input header gave it (`Meta::beyond`), as `gb transp` reads it.
 pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     let mut out = m.clone();
-    out.axes.resize(out.axes.len().max(a.max(b)), Axis::default());
+    let nd = out.axes.len();
+    let pad = (nd..a.max(b)).map(|k| m.beyond.get(k - nd).cloned().unwrap_or_default());
+    out.axes.extend(pad.collect::<Vec<_>>());
     out.axes.swap(a - 1, b - 1);
+    out.beyond.clear();
     out
 }
 
@@ -76,16 +79,24 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
 /// is returned; see [`transp_chunked`] to stream it instead.
 pub fn transp(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
     let mut out = vec![0u8; src.len()];
+    transp_into(src, &mut out, esize, shape, a, b);
+    out
+}
+
+/// [`transp`] into `dst`, as long as `src`: for a caller that already
+/// holds the output buffer (a typed one, say, seen as bytes), so the
+/// cube is not copied again.
+pub fn transp_into(src: &[u8], dst: &mut [u8], esize: usize, shape: &[usize], a: usize, b: usize) {
+    assert_eq!(dst.len(), src.len(), "transp: the output must be as long as the input");
     let plan = Plan::new(shape, a, b);
     check(src, esize, &plan);
     if !plan.is_empty() {
         let u = plan.run * esize;
         let span = Span { io: 0, ia: 0, nia: plan.na, im: 0, nim: plan.mid, ib: 0, nib: plan.nb };
-        for (io, dst) in out.chunks_mut(plan.na * plan.mid * plan.nb * u).enumerate() {
-            fill(src, u, &plan, Span { io, ..span }, dst);
+        for (io, d) in dst.chunks_mut(plan.na * plan.mid * plan.nb * u).enumerate() {
+            fill(src, u, &plan, Span { io, ..span }, d);
         }
     }
-    out
 }
 
 /// As [`transp`], but the output goes to `sink` in order, in pieces of at
@@ -251,10 +262,14 @@ fn tile_n<const N: usize>(src: &[[u8; N]], p: &Plan, s: Span, dst: &mut [[u8; N]
                 let b1 = (b0 + TILE).min(s.nib);
                 // one slice of the input per tile, from its first unit; row
                 // ja of the tile starts ja - a0 units on and runs down a
-                // column, one unit every sb. rows and columns are reached
-                // with skip and step_by, which cannot panic, so the copy
-                // checks no index per row or per unit
+                // column, one unit every sb. rows and columns are walked
+                // with skip and step_by: they cannot panic, so the copy has
+                // no index check per unit, though step_by still compares
+                // against the slice's end at each step
                 let tile = &src[base + s.ia + a0 + na * im + sb * (s.ib + b0)..];
+                // the zips below stop at the shorter side: the tile must
+                // reach the last unit of its last row, or a row comes out short
+                debug_assert!(tile.len() > (a1 - a0 - 1) + (b1 - b0 - 1) * sb, "transp: tile past the input");
                 let rows = dst.chunks_exact_mut(s.nib).skip(a0 * s.nim + jm).step_by(s.nim).take(a1 - a0);
                 for (k, row) in rows.enumerate() {
                     let col = tile.iter().skip(k).step_by(sb);

@@ -24,6 +24,11 @@ pub fn command() -> Command {
              adds its history line; the files are the chain's, not the steps'.",
         );
     // the steps come after the files, as the last positional (after --)
+    let cmd = cmd.arg(cli::float(
+        "mem",
+        "gigabytes a step that needs the whole cube may hold [default: 70 percent of the tightest of the \
+         cgroup, SLURM, and node limits]",
+    ));
     cli::common(cmd, "the input").arg(
         Arg::new("steps")
             .num_args(1..)

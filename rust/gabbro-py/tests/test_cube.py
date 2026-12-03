@@ -227,3 +227,34 @@ def test_chain_refusals_name_the_step(work):
         gr.chain("in.rsf", "bandpass --fhi 400")
     with pytest.raises(ValueError, match="the files are the chain's"):
         gr.chain("in.rsf", "window --n1 3 other.rsf")
+
+
+def test_never_overwrites_its_own_input(work):
+    before = Path("in.rsf").read_bytes()
+    with pytest.raises(ValueError, match="also an input"):
+        gr.chain("in.rsf", "window --n1 50", out="in.rsf")
+    with pytest.raises(ValueError, match="also an input"):
+        gr.chain("in.rsf", "window --n1 50", out="in.rsf", pack=True)
+    c = gr.open("in.rsf")
+    with pytest.raises(ValueError, match="also an input"):
+        c.write("in.rsf")  # its samples are mapped from this file's binary
+    with pytest.raises(ValueError, match="also an input"):
+        gr.chain(c, "window --n1 50", out="in.rsf")
+    assert Path("in.rsf").read_bytes() == before
+    np.testing.assert_array_equal(gr.open("in.rsf").data, c.data)
+
+
+def test_a_refusing_step_leaves_an_existing_output_alone(work):
+    Path("exists.rsf").write_bytes(b"keep me")
+    with pytest.raises(ValueError, match="fft1"):
+        gr.chain("in.rsf", "fft1 --inv", out="exists.rsf")
+    with pytest.raises(ValueError, match="fft1"):
+        gr.chain(gr.open("in.rsf"), "fft1 --inv", out="exists.rsf")
+    assert Path("exists.rsf").read_bytes() == b"keep me"
+
+
+def test_zero_dimensional_input_is_refused_not_a_panic():
+    for call in (lambda: gr.window(np.float32(1)), lambda: gr.chain(np.float32(1), "window"),
+                 lambda: gr.chain(np.float32(1), "smooth --rect1 3")):
+        with pytest.raises(ValueError):
+            call()

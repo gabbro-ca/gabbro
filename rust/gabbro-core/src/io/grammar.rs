@@ -124,10 +124,36 @@ pub fn line_kind(s: &[u8]) -> LineKind {
     if token_at(s, i) != 0 {
         return LineKind::Keys;
     }
-    if (i..s.len()).any(|j| token_at(s, j) != 0) {
+    if has_binding(s) {
         return LineKind::History;
     }
     LineKind::Prose
+}
+
+/// Whether a binding starts anywhere in `s`: some `=` with, before it
+/// (past any blanks), a run of key characters that holds a key start,
+/// the same as `token_at` succeeding at some position, in one pass rather
+/// than a scan from every position (which was quadratic in the length of
+/// a line, minutes for a hostile 1 MiB one).
+fn has_binding(s: &[u8]) -> bool {
+    // the run of key characters just read, or just before the blanks
+    // being read, and whether it holds a key start
+    let (mut in_run, mut started) = (false, false);
+    for &c in s {
+        if is_key_char(c) {
+            if !in_run {
+                (in_run, started) = (true, false);
+            }
+            started |= is_key_start(c);
+        } else if is_blank(c) {
+            in_run = false;
+        } else if c == b'=' && started {
+            return true;
+        } else {
+            (in_run, started) = (false, false);
+        }
+    }
+    false
 }
 
 /// The closing quote of a token opening at `s[0]`, honouring escapes.
@@ -171,9 +197,6 @@ fn text(b: &[u8]) -> String {
 }
 
 fn parse_line(d: &mut Dict, s: &[u8]) -> Result<()> {
-    if line_kind(s) != LineKind::Keys {
-        return Ok(());
-    }
     let len = s.len();
     let mut i = 0;
     while i < len {
@@ -236,9 +259,10 @@ pub fn parse(d: &mut Dict, text_: &[u8]) -> Result<Vec<String>> {
         if line.is_empty() {
             continue;
         }
-        parse_line(d, line)?;
-        if line_kind(line) == LineKind::History {
-            hist.push(text(line));
+        match line_kind(line) {
+            LineKind::Keys => parse_line(d, line)?,
+            LineKind::History => hist.push(text(line)),
+            LineKind::Prose => {}
         }
     }
     Ok(hist)
@@ -287,6 +311,48 @@ pub fn quote(val: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A binding starts at some position: the definition `has_binding`
+    /// computes in one pass.
+    fn has_binding_by_scan(s: &[u8]) -> bool {
+        (0..s.len()).any(|j| token_at(s, j) != 0)
+    }
+
+    #[test]
+    fn one_pass_binding_search_agrees_with_the_scan() {
+        // every short line over an alphabet with each class in it, and
+        // pseudo-random longer ones
+        let alpha = b"a_1 \t=x#.";
+        let mut lines: Vec<Vec<u8>> = vec![vec![]];
+        for _ in 0..5 {
+            lines = lines.iter().flat_map(|l| alpha.iter().map(move |&c| [l.clone(), vec![c]].concat())).collect();
+            for l in &lines {
+                assert_eq!(has_binding(l), has_binding_by_scan(l), "{:?}", String::from_utf8_lossy(l));
+            }
+        }
+        let mut x = 0x2545_f491u32;
+        for _ in 0..20000 {
+            let n = (x % 40) as usize;
+            let l: Vec<u8> = (0..n)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    alpha[(x % alpha.len() as u32) as usize]
+                })
+                .collect();
+            assert_eq!(has_binding(&l), has_binding_by_scan(&l), "{:?}", String::from_utf8_lossy(&l));
+        }
+    }
+
+    #[test]
+    fn a_long_line_is_linear() {
+        // 1 MiB of key characters with no '=': the scan took minutes
+        let line = vec![b'a'; 1 << 20];
+        let t = std::time::Instant::now();
+        assert_eq!(line_kind(&line), LineKind::Prose);
+        assert!(t.elapsed().as_secs_f64() < 1.0, "{:?}", t.elapsed());
+    }
 
     #[test]
     fn grammar() {

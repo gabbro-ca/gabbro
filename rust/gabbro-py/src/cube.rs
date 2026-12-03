@@ -163,13 +163,13 @@ impl Cube {
         let arr = data.py().import("numpy")?.call_method1("asanyarray", (data,))?;
         let axes = match axes {
             Some(a) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
-            None => Meta::of_shape(&counts_of(&arr)?).axes,
+            None => Meta::of_shape(&counts_of(&arr)?).map_err(err)?.axes,
         };
         let history = history.unwrap_or_default();
         if let Some(h) = history.iter().find(|h| !value_ok(h)) {
             return Err(PyValueError::new_err(format!("a history line is one line: {h:?}")));
         }
-        Cube::make(&arr, Meta { axes, keys: keys_from(keys)?, history })
+        Cube::make(&arr, Meta { axes, keys: keys_from(keys)?, history, beyond: Vec::new() })
     }
 
     #[getter]
@@ -252,6 +252,7 @@ impl Cube {
             },
             keys: if keys.is_some() { keys_from(keys)? } else { self.meta.keys.clone() },
             history: history.unwrap_or_else(|| self.meta.history.clone()),
+            beyond: self.meta.beyond.clone(),
         };
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
     }
@@ -305,7 +306,7 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
         }
         let history = history.map(|h| h.extract::<Vec<String>>()).transpose()?.unwrap_or_default();
         let data = py.import("numpy")?.call_method1("asarray", (x,))?;
-        return Ok(Some((data, Meta { axes, keys, history })));
+        return Ok(Some((data, Meta { axes, keys, history, beyond: Vec::new() })));
     }
     Ok(None)
 }
@@ -340,6 +341,8 @@ pub(crate) fn finish<'py>(
         }
     }
     meta.history.push(line);
+    // a tool's output never carries the stray axis keys its input had
+    meta.beyond.clear();
     Ok(Bound::new(py, Cube::make(&data, meta)?)?.into_any())
 }
 

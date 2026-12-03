@@ -53,7 +53,7 @@ pub(crate) fn window<'py>(
             m.clone()
         }
         None => {
-            let mut m = Meta::of_shape(&rshape);
+            let mut m = Meta::of_shape(&rshape).map_err(err)?;
             for (i, ax) in m.axes.iter_mut().enumerate() {
                 ax.d = kw(kwargs, &format!("d{}", i + 1))?.unwrap_or(1.0);
                 ax.o = kw(kwargs, &format!("o{}", i + 1))?.unwrap_or(0.0);

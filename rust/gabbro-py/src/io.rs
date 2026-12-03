@@ -13,7 +13,7 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use crate::arrays::raw_bytes;
+use crate::arrays::{mapped_files, raw_bytes};
 use crate::cube::Cube;
 use crate::err;
 
@@ -83,6 +83,7 @@ pub(crate) fn write_rsf(
     pack: bool,
     beside: bool,
 ) -> PyResult<()> {
+    let mapped = mapped_files(data)?;
     let mut data = data.clone();
     if data.getattr("dtype")?.eq("complex128")? {
         data = data.call_method1("astype", ("complex64",))?;
@@ -94,7 +95,8 @@ pub(crate) fn write_rsf(
         (false, true) => Layout::Beside,
         (false, false) => Layout::Auto,
     };
-    let mut out = Output::create(Some(path), layout).map_err(err)?;
+    // never over the file the data is mapped from (a cube from open(), written back)
+    let mut out = Output::create_guarded(Some(path), layout, &mapped).map_err(err)?;
     out.header.set_format(format_of(&dt)?);
     out.header.set_meta(meta).map_err(err)?;
     out.write(bytes.as_slice()?).map_err(err)?;

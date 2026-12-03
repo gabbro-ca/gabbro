@@ -133,6 +133,26 @@ pub(crate) fn in_place<'py, T: Real + Element>(
     }
 }
 
+/// The files `a`'s memory is mapped from: an `np.memmap`, or a view of
+/// one (found down the `.base` chain), which an output must not
+/// overwrite while `a` still reads it.
+pub(crate) fn mapped_files(a: &Bound<'_, PyAny>) -> PyResult<Vec<std::path::PathBuf>> {
+    let mut out = Vec::new();
+    let mut cur = Some(a.clone());
+    // a base chain is short; the bound only guards against a cycle
+    for _ in 0..64 {
+        let Some(x) = cur else { break };
+        if let Ok(f) = x.getattr("filename")
+            && !f.is_none()
+            && let Ok(p) = f.extract()
+        {
+            out.push(p);
+        }
+        cur = x.getattr("base").ok().filter(|b| !b.is_none());
+    }
+    Ok(out)
+}
+
 /// The bytes, dtype and shape of `a` (any dtype) as a C-contiguous array.
 pub(crate) type RawBytes<'py> = (PyReadonlyArrayDyn<'py, u8>, Bound<'py, PyArrayDescr>, Vec<usize>);
 

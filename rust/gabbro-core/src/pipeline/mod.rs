@@ -109,13 +109,23 @@ impl Block {
         }
     }
 
-    /// A block of this one's type holding `bytes` (host order).
-    pub fn with_bytes(&self, bytes: Vec<u8>) -> Block {
+    /// The samples' bytes in host order, to write into.
+    pub fn bytes_mut(&mut self) -> &mut [u8] {
         match self {
-            Block::F32(_) => Block::F32(collect(&bytes)),
-            Block::F64(_) => Block::F64(collect(&bytes)),
-            Block::C32(_) => Block::C32(collect(&bytes)),
-            Block::Raw { esize, .. } => Block::Raw { esize: *esize, bytes },
+            Block::F32(v) => bytemuck::cast_slice_mut(v),
+            Block::F64(v) => bytemuck::cast_slice_mut(v),
+            Block::C32(v) => bytemuck::cast_slice_mut(v),
+            Block::Raw { bytes, .. } => bytes,
+        }
+    }
+
+    /// A block of this one's type and length, all zeros.
+    pub fn zeroed_like(&self) -> Block {
+        match self {
+            Block::F32(v) => Block::F32(vec![0.0; v.len()]),
+            Block::F64(v) => Block::F64(vec![0.0; v.len()]),
+            Block::C32(v) => Block::C32(vec![Complex::new(0.0, 0.0); v.len()]),
+            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: vec![0; bytes.len()] },
         }
     }
 
@@ -149,17 +159,16 @@ impl Block {
         Ok(())
     }
 
-    /// The first `n` samples, taken off the front.
-    fn take(&mut self, n: usize) -> Block {
-        fn split<T>(v: &mut Vec<T>, n: usize) -> Vec<T> {
-            let rest = v.split_off(n.min(v.len()));
-            std::mem::replace(v, rest)
+    /// A copy of `n` samples from sample `at` (fewer at the end).
+    fn slice(&self, at: usize, n: usize) -> Block {
+        fn part<T: Clone>(v: &[T], at: usize, n: usize) -> Vec<T> {
+            v.iter().skip(at).take(n).cloned().collect()
         }
         match self {
-            Block::F32(v) => Block::F32(split(v, n)),
-            Block::F64(v) => Block::F64(split(v, n)),
-            Block::C32(v) => Block::C32(split(v, n)),
-            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: split(bytes, n * *esize) },
+            Block::F32(v) => Block::F32(part(v, at, n)),
+            Block::F64(v) => Block::F64(part(v, at, n)),
+            Block::C32(v) => Block::C32(part(v, at, n)),
+            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: part(bytes, at * esize, n * esize) },
         }
     }
 }
@@ -291,6 +300,7 @@ pub struct Pipeline {
     steps: Vec<(Step, String)>,
     names: Vec<String>,
     named: bool,
+    budget: Option<u64>,
 }
 
 /// What a step sees: its input's counts and format.
@@ -300,22 +310,42 @@ struct Stage {
 }
 
 impl Stage {
+    /// Samples along axis 1 (0 for an empty axis).
+    fn n1(&self) -> usize {
+        self.counts.first().copied().unwrap_or(1)
+    }
+
     fn traces(&self) -> usize {
         self.counts.iter().skip(1).product()
     }
+
+    /// Bytes of one trace.
+    fn trace_bytes(&self) -> usize {
+        self.n1() * self.fmt.esize()
+    }
+
+    /// Bytes of the whole cube.
+    fn bytes(&self) -> usize {
+        self.counts.iter().product::<usize>() * self.fmt.esize()
+    }
 }
 
-/// Where the next blocks come from: the source, or a whole step's result.
+/// Where the next blocks come from: the source, or a whole step's result
+/// and how far into it the blocks have got.
 enum Feed<'s> {
     Source(&'s mut dyn Source),
-    Memory(Block),
+    Memory(Block, usize),
 }
 
 impl Feed<'_> {
     fn next(&mut self, fmt: Format, n: usize) -> Result<Block> {
         match self {
             Feed::Source(s) => Block::read(&mut **s, fmt, n),
-            Feed::Memory(b) => Ok(b.take(n)),
+            Feed::Memory(b, at) => {
+                let out = b.slice(*at, n);
+                *at += n;
+                Ok(out)
+            }
         }
     }
 }
@@ -330,6 +360,13 @@ impl Pipeline {
     pub fn push(&mut self, name: impl Into<String>, step: Step, stamp: impl Into<String>) -> &mut Self {
         self.steps.push((step, stamp.into()));
         self.names.push(name.into());
+        self
+    }
+
+    /// The bytes the steps that need the whole cube may hold at once
+    /// (default: the node's memory budget, `mem::default_budget`).
+    pub fn budget(&mut self, bytes: u64) -> &mut Self {
+        self.budget = Some(bytes);
         self
     }
 
@@ -353,15 +390,50 @@ impl Pipeline {
     /// output's header and format.
     fn start(&mut self, meta: &Meta, fmt: Format) -> Result<(Vec<Stage>, Meta, Format)> {
         let (mut m, mut f) = (meta.clone(), fmt);
-        let mut stages = Vec::with_capacity(self.steps.len());
+        let mut stages = Vec::with_capacity(self.steps.len() + 1);
         let named = self.named;
+        let blame = |name: &str, e: Error| if named { Error::new(format!("{name}: {e}")) } else { e };
         for ((step, stamp), name) in self.steps.iter_mut().zip(&self.names) {
-            let (om, of) = step.start(&m, f).map_err(|e| if named { Error::new(format!("{name}: {e}")) } else { e })?;
+            let (om, of) = step.start(&m, f).map_err(|e| blame(name, e))?;
             stages.push(Stage { counts: m.counts(), fmt: f });
             m = om;
+            // a written header never carries stray keys past its last axis
+            m.beyond.clear();
             m.history.push(stamp.clone());
             f = of;
         }
+        stages.push(Stage { counts: m.counts(), fmt: f });
+        // a step that needs the whole cube holds its input and its output
+        // (or working copy) at once, and while a run of trace steps sits
+        // between it and an earlier one, that one's result too
+        let budget = self.budget.unwrap_or_else(mem::default_budget) as usize;
+        let mut feeding = 0;
+        for (j, (step, name)) in self.steps.iter().map(|(s, _)| s).zip(&self.names).enumerate() {
+            match step {
+                Step::Whole(_) => {
+                    let need = 2 * stages[j].bytes() + feeding;
+                    if need > budget {
+                        let mb = |b: usize| b.div_ceil(1 << 20);
+                        let what = format!(
+                            "needs the whole cube in memory, {} MB with its working copy, past the {} MB budget",
+                            mb(need),
+                            mb(budget)
+                        );
+                        return Err(if named {
+                            blame(name, Error::new(format!("{what}; raise it with --mem, or split the chain here")))
+                        } else {
+                            Error::new(format!("{what}; raise it with --mem (gigabytes)"))
+                        });
+                    }
+                    feeding = 0;
+                }
+                Step::Trace(_) if j > 0 && matches!(self.steps[j - 1].0, Step::Whole(_)) => {
+                    feeding = stages[j].bytes();
+                }
+                Step::Trace(_) => {}
+            }
+        }
+        stages.pop(); // the output's, needed only for the check above
         Ok((stages, m, f))
     }
 
@@ -387,16 +459,22 @@ impl Pipeline {
             let end = (i..self.steps.len()).find(|&j| matches!(self.steps[j].0, Step::Whole(_))).unwrap_or(self.steps.len());
             let mut collected = (end < self.steps.len()).then(|| Block::empty(stages[end].fmt));
             if end > i {
-                let n1 = stages[i].counts.first().copied().unwrap_or(1).max(1);
+                let n1 = stages[i].n1();
                 let ntr = stages[i].traces();
-                let per = (BLOCK_BYTES / (n1 * stages[i].fmt.esize())).clamp(1, ntr.max(1));
+                // traces per block: sized by the widest trace anywhere in
+                // the run (fft1 --n1 can make each one far wider than it came
+                // in), so a block stays near BLOCK_BYTES at every step
+                let out_trace = stages.get(end).map(Stage::trace_bytes).unwrap_or_else(|| out_trace_bytes(&out_meta, out_fmt));
+                let widest = stages[i..end].iter().map(Stage::trace_bytes).chain([out_trace]).max().unwrap_or(1);
+                let per = (BLOCK_BYTES / widest.max(1)).clamp(1, ntr.max(1));
                 let mut seen = vec![0usize; end - i];
                 for done in (0..ntr).step_by(per) {
                     let k = per.min(ntr - done);
                     let mut b = feed.next(stages[i].fmt, k * n1)?;
                     for (j, s) in (i..end).enumerate() {
                         let Step::Trace(step) = &self.steps[s].0 else { unreachable!("a run of trace steps") };
-                        let n = b.len() / stages[s].counts.first().copied().unwrap_or(1).max(1);
+                        // an empty axis 1 still has its traces, of no samples
+                        let n = b.len().checked_div(stages[s].n1()).unwrap_or(k);
                         b = step.block(seen[j], b)?;
                         seen[j] += n;
                     }
@@ -409,19 +487,9 @@ impl Pipeline {
             if end == self.steps.len() {
                 return Ok(());
             }
-            // the whole step: all of its input in memory, then its result
-            // feeds whatever follows
+            // the whole step (its memory checked in start): all of its
+            // input in memory, then its result feeds whatever follows
             let st = &stages[end];
-            let bytes: usize = st.counts.iter().product::<usize>() * st.fmt.esize();
-            let budget = mem::default_budget() as usize;
-            if bytes > budget {
-                bail!(
-                    "step {} needs the whole cube in memory ({} MB, past the {} MB budget); split the chain there",
-                    end + 1,
-                    bytes >> 20,
-                    budget >> 20
-                );
-            }
             let whole = match collected {
                 Some(c) if end > i => c,
                 _ => feed.next(st.fmt, st.counts.iter().product())?,
@@ -431,11 +499,16 @@ impl Pipeline {
             if end + 1 == self.steps.len() {
                 return sink.write(&result.encode(out_fmt));
             }
-            feed = Feed::Memory(result);
+            feed = Feed::Memory(result, 0);
             i = end + 1;
         }
         Ok(())
     }
+}
+
+/// Bytes of one output trace.
+fn out_trace_bytes(m: &Meta, fmt: Format) -> usize {
+    m.counts().first().copied().unwrap_or(1) * fmt.esize()
 }
 
 /// Run `pipeline` over an opened input into `out` (an output file, as a

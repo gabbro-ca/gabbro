@@ -212,3 +212,72 @@ fn smooth_and_bandpass_round_trip_through_files() {
     ok(gb(&dir, &["bandpass", "--flo", "5", "--fhi", "60", "z.rsf", "b.rsf"]).output().unwrap());
     assert!(read_rsf(&dir.join("b.rsf")).2.iter().all(|&x| x == 0.0));
 }
+
+#[test]
+fn whole_cube_budget_is_refused_before_any_output() {
+    // a transp in a chain needs the cube twice; with --mem far below that,
+    // the refusal comes first and an existing output is left as it was
+    let dir = workdir("budget");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem", "1e-9", "--", "window", "--n1", "3", ":", "transp"])
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("transp: needs the whole cube") && err.contains("--mem"), "{err}");
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+    // a single tool's message speaks of the tool, not a chain
+    let o = gb(&dir, &["smooth", "--rect2", "2", "--mem", "1e-9", "in.rsf", "s.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && !err.contains("chain") && err.contains("--mem"), "{err}");
+    assert!(!dir.join("s.rsf").exists());
+    // and enough --mem lets both run
+    ok(gb(&dir, &["smooth", "--rect2", "2", "--mem", "1", "in.rsf", "s.rsf"]).output().unwrap());
+}
+
+#[test]
+fn an_empty_axis_1_gives_an_empty_output() {
+    let dir = workdir("empty1");
+    let mut v = b"n1=0\nn2=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    fs::write(dir.join("e.rsf"), v).unwrap();
+    ok(gb(&dir, &["window", "--pack", "e.rsf", "w.rsf"]).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("w.rsf"));
+    assert!(data.is_empty() && hdr.contains("n1=0"), "{hdr}");
+}
+
+#[test]
+fn chain_transp_reads_stray_axis_keys_as_gb_transp_does() {
+    // d3=, o3= and label3= with no n3=: gb transp swaps that axis in whole
+    let dir = workdir("stray");
+    let mut v = format!("n1={N1}\nn2={N2}\nd3=0.5\no3=7\nlabel3=\"depth\"\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+    v.extend_from_slice(SEP);
+    samples().iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join("s.rsf"), v).unwrap();
+    ok(gb(&dir, &["transp", "--plane", "13", "--pack", "s.rsf", "a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["chain", "--pack", "s.rsf", "b.rsf", "--", "transp", "--plane", "13"]).output().unwrap());
+    let keys = |p: &str| {
+        let (hdr, _, data) = read_rsf(&dir.join(p));
+        let mut k: Vec<String> = hdr.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).map(String::from).collect();
+        k.sort();
+        (k, data)
+    };
+    let (a, b) = (keys("a.rsf"), keys("b.rsf"));
+    assert!(a.0.iter().any(|l| l == "d1=0.5") && a.0.iter().any(|l| l == "label1=\"depth\""), "{:?}", a.0);
+    assert_eq!(a, b);
+}
+
+#[test]
+fn refuses_an_output_whose_binary_is_the_input() {
+    // the input's binary sits beside it as y.rsf@; writing y.rsf beside
+    // would truncate the binary still being read
+    let dir = workdir("samebin");
+    let bin: Vec<u8> = samples().iter().flat_map(|x| x.to_ne_bytes()).collect();
+    fs::write(dir.join("y.rsf@"), &bin).unwrap();
+    fs::write(dir.join("x.rsf"), format!("n1={N1}\nn2={N2}\ndata_format=\"native_float\"\nin=\"y.rsf@\"\n")).unwrap();
+    let o = gb(&dir, &["window", "--binary", "beside", "x.rsf", "y.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("also an input"));
+    assert_eq!(fs::read(dir.join("y.rsf@")).unwrap(), bin);
+}

@@ -13,7 +13,7 @@ use crate::io::format::{Format, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
-use crate::kernels::transp::{transp, transp_meta};
+use crate::kernels::transp::{transp_into, transp_meta};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Result, MAX_DIM};
@@ -267,6 +267,9 @@ impl SmoothStep {
             bail!("real data only; run dd first");
         }
         let nd = m.axes.len();
+        if nd == 0 {
+            bail!("the input has no axis to smooth");
+        }
         if let Some(ax) = (nd + 1..=MAX_DIM).find(|&ax| self.rect.get(ax - 1).is_some_and(Option::is_some)) {
             bail!("axis {ax} outside the input's {nd}");
         }
@@ -343,7 +346,10 @@ impl WholeStep for TranspStep {
     }
 
     fn run(&self, b: Block) -> Result<Block> {
-        let out = transp(b.bytes(), b.esize(), &self.counts, self.a, self.b);
-        Ok(b.with_bytes(out))
+        // straight into a typed output, so the cube is held twice (in and
+        // out), not three times
+        let mut out = b.zeroed_like();
+        transp_into(b.bytes(), out.bytes_mut(), b.esize(), &self.counts, self.a, self.b);
+        Ok(out)
     }
 }

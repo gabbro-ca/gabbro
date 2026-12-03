@@ -263,10 +263,14 @@ impl Header {
     /// The format-free part of this header: its axes, its free keys (as a
     /// tool's output carries them, quoted) and its history.
     pub fn meta(&self) -> Meta {
+        let nd = self.ndim();
+        let stray = |i: usize| ["d", "o", "label", "unit"].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
+        let last = (nd + 1..=MAX_DIM).rev().find(|&i| stray(i)).unwrap_or(nd);
         Meta {
             axes: self.axes(),
             keys: self.keys().map(|(k, v)| Kv { key: k.into(), val: v.into(), quoted: true }).collect(),
             history: self.history.clone(),
+            beyond: (nd + 1..=last).map(|i| self.axis(i)).collect(),
         }
     }
 

@@ -170,14 +170,27 @@ pub fn create_output(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>], out
 /// started (and every refusal made) before the output exists.
 pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Result<()> {
     let (inputs, output) = files(m, 1)?;
+    // --mem, for the tools that hold a whole cube (smooth, chain)
+    if let Some(&gb) = m.try_get_one::<f64>("mem").ok().flatten() {
+        if gb.is_nan() || gb <= 0.0 {
+            bail!("--mem {} must be positive, in gigabytes", fmt_double(gb));
+        }
+        pipeline.budget((gb * 1073741824.0) as u64);
+    }
     let mut inp = Input::open(inputs[0].as_deref())?;
     pipeline.header(&inp.header.meta(), inp.header.format)?;
-    let mut out = Output::create(output.as_deref(), layout(m))?;
+    let mut out = Output::create_guarded(output.as_deref(), layout(m), &input_files(&inp))?;
     if let Some(note) = &out.note {
         eprintln!("gb {tool}: {note}");
     }
     pipeline::run_files(&mut pipeline, &mut inp, &mut out)?;
     out.finish()
+}
+
+/// The files an opened input reads: its header (when it has a name) and
+/// its binary, which an output must not overwrite.
+pub fn input_files(inp: &Input) -> Vec<PathBuf> {
+    inp.path.iter().cloned().chain(inp.binary.iter().map(|(p, _)| p.clone())).collect()
 }
 
 /// Run one tool as a pipeline of one step, stamped as the tool.

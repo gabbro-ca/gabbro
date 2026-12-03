@@ -71,14 +71,22 @@ impl Format {
 pub trait Sample: Real {
     /// The RSF format of this type in host byte order.
     const FORMAT: Format;
+    /// The sample with its bytes in the other order.
+    fn swapped(self) -> Self;
 }
 
 impl Sample for f32 {
     const FORMAT: Format = Format::NativeFloat;
+    fn swapped(self) -> Self {
+        f32::from_bits(self.to_bits().swap_bytes())
+    }
 }
 
 impl Sample for f64 {
     const FORMAT: Format = Format::NativeDouble;
+    fn swapped(self) -> Self {
+        f64::from_bits(self.to_bits().swap_bytes())
+    }
 }
 
 /// The precision a real-valued RSF file holds, for dispatching a tool.
@@ -108,8 +116,10 @@ pub(crate) fn fits<T: Sample>(fmt: Format) -> bool {
 /// little-endian host. A big-endian host already has xdr's order.
 pub(crate) fn swap_bytes<T: Sample>(data: &mut [T]) {
     if cfg!(target_endian = "little") {
-        let n = size_of::<T>();
-        bytemuck::cast_slice_mut::<T, u8>(data).chunks_exact_mut(n).for_each(<[u8]>::reverse);
+        // a whole-word swap per sample, one instruction each and open to
+        // vectorizing (a reversal of each sample's bytes as a chunk would
+        // need its size as a constant, which a generic T cannot give)
+        data.iter_mut().for_each(|x| *x = x.swapped());
     }
 }
 
@@ -134,8 +144,13 @@ pub fn encode<T: Sample>(data: &[T], fmt: Format) -> Cow<'_, [u8]> {
     if fmt == T::FORMAT {
         return Cow::Borrowed(bytemuck::cast_slice(data));
     }
-    let mut v = data.to_vec();
-    swap_bytes(&mut v);
-    Cow::Owned(bytemuck::cast_slice(&v).to_vec())
+    // one copy, its samples' bytes reversed in place (xdr on a
+    // little-endian host; a big-endian host already has its order)
+    let mut bytes = bytemuck::cast_slice::<T, u8>(data).to_vec();
+    if cfg!(target_endian = "little") {
+        let n = size_of::<T>(); // generic, so not a const for as_chunks
+        bytes.chunks_exact_mut(n).for_each(<[u8]>::reverse);
+    }
+    Cow::Owned(bytes)
 }
 
