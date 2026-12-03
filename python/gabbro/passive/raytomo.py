@@ -539,7 +539,7 @@ def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None
     if vrefmode not in ('mean', 'median'):
         try:
             float(vrefmode)
-        except ValueError:
+        except (TypeError, ValueError):
             fail(f'vref={vrefmode} is not mean, median, or a velocity')
     vmin = None if vmin is None else float(vmin)
     vmax = None if vmax is None else float(vmax)

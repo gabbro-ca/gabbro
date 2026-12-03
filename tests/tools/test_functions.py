@@ -709,6 +709,12 @@ def main():
               got is not None and got[0] == 'raytomo' and got[2] == '' and p.returncode == 1
               and p.stderr == f'raytomo: {got[1]}\n' and not Path('rtbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    try:
+        got = refused(raytomo.run, cv, **dict(grid, vref=None))
+    except TypeError as e:
+        got = ('TypeError', str(e), '')
+    check('raytomo refuses vref=None as ToolError in the words of vref=fast, printing nothing',
+          got == ('raytomo', 'vref=None is not mean, median, or a velocity', ''), str(got))
     ## run() from a script that does not guard its top level, on two
     ## workers: the pool forks them, so the script is not imported again
     Path('rtpool.py').write_text(
