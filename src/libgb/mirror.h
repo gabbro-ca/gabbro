@@ -29,8 +29,8 @@
  * under the home when it is the home or has a slash after it, so a
  * home of / holds only /. home may be null (no passwd entry).
  * malloc'd, null when out of memory. the python writer states the
- * same rule (gabbro.datapath.place), and test_file.c and
- * tests/flow/test_recovery.py hold the two to one table. */
+ * same rule (place, in the package's datapath module), and test_file.c
+ * and tests/flow/test_recovery.py hold the two to one table. */
 char *gb_mirror_path(const char *root, size_t rlen, const char *home,
                      const char *dir, const char *base);
 
