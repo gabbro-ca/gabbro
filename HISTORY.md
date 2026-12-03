@@ -104,6 +104,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
+- `e6cf6935` (2026-12-03) volgrid: a function first, run() returns the volume, the fill and the ground by name and main(argv) writes them
 - `3beadafd` (2026-12-03) vsgate: a function first, run() returns the table and main(argv) writes it
 - `52fabf2b` (2026-12-03) jointvs: the manual's description is under the 4095 characters a C99 string may hold
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
@@ -317,6 +318,7 @@ Newest entries appear at the top of each section.
 - `fc4da76` (2026-11-30) reviews: the two scripts never run on linux join the closed set
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
+- `6c595f9` (2026-11-29) volgrid: a field of a joint inversion's cells gridded and hung from the ground, on samples of elevation
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
 - `28dd92f` (2026-11-29) vsgate: two shear-velocity volumes compared at elevations, the gates of a joint inversion
 - `c9c36d5` (2026-11-29) jointvs: funcs= and funcout=, linear functionals of ln Vs and their exact posterior; niter=0 evaluates a model

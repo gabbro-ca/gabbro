@@ -3,7 +3,7 @@
 Updated 2026-11-30 22:53 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -275,6 +275,26 @@ default) and their correlation, written only for more than ten cells,
 as the program writes it. One run per field: Vp/Vs is the same call
 on the `kappaout=` cubes.
 
+**The volumes: `volgrid`** (added 2026-11-29). The program's volumes
+(`c18_volumes.py`) carry a field of the cells onto a regular grid for
+the maps, sections and block medians: each finite layer by a
+thin-plate spline with smoothing (Duchon 1977; Wahba 1990), of the log
+for a positive field, then a gaussian, then a mask beyond a distance
+from the nearest cell; the grid's columns hang from the ground with
+the layers' depths, and each sample of elevation takes the layer that
+holds it. `volgrid` reads the field from `jointvs`'s cube (layer, x,
+y) and the cells' surfaces and layer depths from its `topout=` cube
+(the median depths of the finite layers above the last; the last
+reaches the bottom), and the ground from a DEM: smoothed by a gaussian
+of `demsig=`, and with `hang=cells` corrected by the spline (at
+`rawrbf=`, no gaussian, masked) of the cells' surface less the DEM, so
+the columns hang where the inversion hung its cells. The SciPy routines
+of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
+`map_coordinates` of order 1) are written in numpy to their documented
+definitions. A node exactly at `maskr=` from its nearest cell is
+inside, within 1e-6 m (the positions come from axes rounded in their
+last bits).
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -357,6 +377,22 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   empty cell left out. **G2** a volume against itself: correlation 1,
   ratio 1, every cell within the band. **G3** the refusals (no `ref=`,
   a `ref=` of other axes, `sens=` without a floor).
+- **V1** the thin-plate spline passes through the data without
+  smoothing and holds a plane exactly with or without it. **V2** the
+  gaussian of an impulse is the normalised kernel truncated at four
+  sigma, a constant kept under both edge rules. **V3** SciPy as a black
+  box where it imports (never imported by the tool): the spline against
+  `RBFInterpolator` to $10^{-9}$, the gaussians against
+  `gaussian_filter` and the bilinear read against `map_coordinates` to
+  $10^{-13}$. **V4** the tool on nine cells of a plane in ln Vs: the
+  plane on the grid without smoothing, empty above the ground and
+  beyond `maskr=`, each elevation in the layer that holds it, the fill
+  classes. **V5** the refusal without `top=`. Parity with the program
+  on the model of record (`REV3/run5g/vol_g`, 135 by 135 by 213): the
+  same 2,045,111 samples hold a value in Vs, Vp/Vs, the Vs sensitivity
+  and the raw Vs; every value within $1.2 \times 10^{-7}$ relative (one
+  float32 rounding); the hanging ground within 0.25 mm; the fill
+  classes identical.
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head

@@ -199,6 +199,7 @@ PYTHON_SEAM = {
     'srclocate':   'passive.srclocate',
     'velbody':     'passive.velbody',
     'vsgate':      'passive.vsgate',
+    'volgrid':     'passive.volgrid',
     'wiggle':      'plot.cli',
 }
 
