@@ -58,8 +58,6 @@ import shlex
 import subprocess
 import sys
 import time
-import zipfile
-import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -306,14 +304,21 @@ def _samples(z, key, path):
     '''one array of the refine npz as float64 samples; one whose bytes
     are damaged in the zip, or that does not read as numbers, is
     refused, naming the file and the array.'''
+    ## the array is read to its end, where zipfile checks its CRC, before
+    ## numpy reads it: numpy reads only as far as the array's header says,
+    ## so a damaged header could fail in numpy's parser, or name a narrower
+    ## type and leave the rest, and its CRC, unread
+    name = key if key in z.zip.namelist() else key + '.npy'
     try:
-        return np.asarray(z[key], dtype=np.float64).ravel()
-    except (TypeError, ValueError) as exc:
-        raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
-                        f'stage writes gamma, delta and logw as numbers') from None
-    except (EOFError, OSError, zipfile.BadZipFile, zlib.error) as exc:
+        z.zip.read(name)
+    except Exception as exc:                                  # noqa: BLE001
         raise MtuqError(f'{path}: {key} does not read from the npz, which is '
                         f'damaged ({exc})') from None
+    try:
+        return np.asarray(z[key], dtype=np.float64).ravel()
+    except Exception as exc:                                  # noqa: BLE001
+        raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
+                        f'stage writes gamma, delta and logw as numbers') from None
 
 
 def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
@@ -361,13 +366,17 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     if not isinstance(d95, (list, tuple)) or len(d95) != 2:
         raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
                         f'of delta as a pair; the refine stage writes it')
-    ## for a file that is no npz, numpy's message advises loading it with
-    ## pickles allowed, so that message is not passed on (its refusal of
-    ## an object array is, in _samples); a .npy opens as one array, which
-    ## is no npz either
+    ## a file that does not open as an npz is refused whatever stops it,
+    ## without the reason: for a file that is no npz, numpy's message
+    ## advises loading it with pickles allowed (its refusal of an object
+    ## array is passed on, in _samples); a .npy opens as one array, which
+    ## is no npz either; a file the system will not open is python's
+    ## error, as the json's is
     try:
         z = np.load(nz, allow_pickle=False)
-    except (EOFError, ValueError, zipfile.BadZipFile):
+    except OSError:
+        raise
+    except Exception:                                         # noqa: BLE001
         z = None
     if not isinstance(z, np.lib.npyio.NpzFile):
         raise MtuqError(f'{nz} does not read as an npz; the refine stage writes '

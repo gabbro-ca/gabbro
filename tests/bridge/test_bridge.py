@@ -43,9 +43,10 @@ SPECFEM3D or MTUQ installed.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
-  breaks the driver contract refused, a damaged npz among it, and an
-  index or a template that does not read as a json object; samples
-  that cannot be placed or weighted dropped and counted.
+  breaks the driver contract refused, a damaged npz among it, of
+  arrays short and longer than zipfile's first read, and an index or
+  a template that does not read as a json object; samples that cannot
+  be placed or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -54,6 +55,7 @@ functions another program made of it; tests/bridge/parity.py).
 
     python3 -B tests/bridge/test_bridge.py
 '''
+import io
 import json
 import math
 import os
@@ -62,6 +64,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -967,6 +970,84 @@ def test_mtuq(tmp, gf):
     kz = fn()
     check(kz['nsamples'] == 3 and np.array_equal(lune('zok'), lune('three')),
           f'[control] the three samples in a deflated npz {kz}')
+    ## arrays of 2000 samples (16128 bytes each), longer than zipfile's
+    ## reads of 4096 bytes, as the stand-in's 1000 are: zipfile checks an
+    ## array's CRC at the array's end, and numpy reads only as far as the
+    ## array's header says, so damage numpy meets first, or that stops it
+    ## more than one read short of the end, is refused all the same, and
+    ## so is damage to what the zip says of an array's compression, flags
+    ## or version (issue #192)
+    def npy(a):
+        buf = io.BytesIO()
+        np.save(buf, a)
+        return buf.getvalue()
+
+    def zipped(name, arrs, comp=False, crc=None):
+        '''the refine files of name, the npz written array by array from
+        the bytes of each .npy, dated as numpy dates them; crc gives an
+        array the CRC of other bytes, as damage after the writing leaves
+        it.'''
+        fn = refine(name, d95, g3, d3, l3)
+        p  = od / f'refine_lune_{name}.npz'
+        with zipfile.ZipFile(p, 'w') as zf:
+            for k, raw in arrs.items():
+                zf.writestr(zipfile.ZipInfo(k + '.npy'), raw, zipfile.ZIP_DEFLATED if comp else zipfile.ZIP_STORED)
+        raw = bytearray(p.read_bytes())
+        for k, was in (crc or {}).items():
+            with zipfile.ZipFile(p) as zf:
+                h, cd = zf.getinfo(k + '.npy').header_offset, zf.start_dir
+            e = raw.index(k.encode() + b'.npy', cd) - 46
+            raw[h + 14:h + 18] = zlib.crc32(was).to_bytes(4, 'little')
+            raw[e + 16:e + 20] = zlib.crc32(was).to_bytes(4, 'little')
+        p.write_bytes(bytes(raw))
+        return fn
+
+    rng  = np.random.default_rng(7)
+    big  = dict(gamma=rng.uniform(-25.0, 25.0, 2000), delta=rng.uniform(-80.0, 80.0, 2000),
+                logw=rng.uniform(-5.0, 0.0, 2000))
+    arrs = {k: npy(v) for k, v in big.items()}
+    buf  = io.BytesIO()
+    np.savez(buf, **big)
+    full = buf.getvalue()
+    with zipfile.ZipFile(buf) as zf:
+        cd = zf.start_dir
+    k = 30 + int.from_bytes(full[26:28], 'little') + int.from_bytes(full[28:30], 'little')
+    ## one bit of numpy's npz flipped: the opening quote of descr in
+    ## gamma's header, and in gamma's entry of the central directory its
+    ## compression method, its flag of encryption and the version it needs
+    for name, at, bit, said in (('hdr', k + 11, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cdm', cd + 10, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cde', cd + 8, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('ver', cd + 6, 6, ' does not read as an npz')):
+        raw = bytearray(full)
+        raw[at] ^= 1 << bit
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(bytes(raw))
+        refused(fn, f'an npz of 2000 samples, bit {bit} of byte {at} flipped ({name})',
+                f'refine_lune_{name}.npz{said}')
+    ## logw's header names '<f4' where '<f8' was written, its CRC that of
+    ## the bytes written: numpy reads half of logw, stored or deflated, and
+    ## stops short of the check
+    for name, comp in (('narrow', False), ('dnarrow', True)):
+        fn = zipped(name, dict(arrs, logw=arrs['logw'].replace(b"'<f8'", b"'<f4'")), comp,
+                    crc={'logw': arrs['logw']})
+        refused(fn, f'an npz whose logw names a narrower type ({name})',
+                f'refine_lune_{name}.npz: logw does not read from the npz, which is damaged')
+    ## a zip that is whole, whose gamma's header does not parse, as a
+    ## writer other than numpy could leave it, does not read as numbers
+    bad = bytearray(arrs['gamma'])
+    bad[11] ^= 1
+    refused(zipped('badhdr', dict(arrs, gamma=bytes(bad))), 'an npz whose gamma\'s header does not parse',
+            'refine_lune_badhdr.npz: gamma does not read as numbers')
+    ## the controls: the 2000 samples stored and deflated are imported to
+    ## one histogram, and so are they beside a fourth array whose CRC
+    ## fails, which the import does not read
+    kb = zipped('big', arrs)()
+    kd = zipped('bigz', arrs, True)()
+    kf = zipped('four', dict(arrs, kappa=npy(rng.uniform(0.0, 1.0, 2000))), crc={'kappa': b''})()
+    check(kb['nsamples'] == kd['nsamples'] == kf['nsamples'] == 2000
+          and np.array_equal(lune('big'), lune('bigz')) and np.array_equal(lune('big'), lune('four')),
+          f'[control] 2000 samples stored, deflated and beside a damaged fourth array {kb} {kd} {kf}')
     ## the index of export_greens and the template of write_par are read
     ## as json too: one that does not read as a json object is refused
     ## naming it, and nothing is written (issue #192)

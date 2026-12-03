@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:56 MST
+Updated 2026-12-03 00:56 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -394,8 +394,10 @@ sentence that names the file (`MtuqError`): either file missing, a
 json that does not read as json or holds no `delta_95` pair, an npz
 that does not read as one (empty or cut short among them) or lacks
 one of the three arrays, an array that does not read from it, the
-npz being damaged, or not as numbers (named with the file), arrays of
-different lengths, no samples at all, or no sample kept
+npz being damaged (each array is read to its end, where zipfile
+checks its CRC, before numpy reads it), or not as numbers (named with
+the file), arrays of different lengths, no samples at all, or no
+sample kept
 with a weight above zero (every log weight $-\infty$, or every sample
 dropped). An array of text that reads as numbers is read as those
 numbers. Changed 2026-12-01 10:43 MST
@@ -416,7 +418,19 @@ an npz whose array was damaged in the zip ended in a `BadZipFile`
 decompress), and the index of `export_greens` and the template of
 `write_par`, read as json the same way, ended in a `JSONDecodeError`
 that named no file, or in a `TypeError` or an `AttributeError` when
-they held json that was not an object.
+they held json that was not an object. Changed 2026-12-03 00:56 MST
+(issue #192): numpy reads an array only as far as its header says,
+and zipfile checks an array's CRC only at its end, so the damaged
+header of an array longer than zipfile's reads of 4096 bytes (1000
+samples are 8128 bytes) ended in a
+`tokenize.TokenError` or a `SyntaxError`, or, naming a narrower type,
+was read in part and imported without a word; damage to what the
+central directory says of an array's compression, flags or version
+ended in a `NotImplementedError` or a `RuntimeError`. Each array is
+now read to its end before numpy reads it, and whatever else stops
+the npz or an array from reading is refused in the same sentences; a
+file the system will not open is python's own error, as the json's
+is.
 
 ## 8. Tests and the parity case
 
@@ -444,8 +458,11 @@ station map gives them, of four decimals and of eight; the SAC layout
 read back; a stand-in
 driver through its three stages and its posterior imported; refine
 output that breaks the contract of sect. 7 refused, case by case, a
-damaged npz among it, and an index or a template that does not read
-as a json object;
+damaged npz among it, of arrays of three samples and of 2000 (one bit
+flipped in a header or in the central directory, a header naming a
+narrower type, stored and deflated; the same arrays undamaged, and
+beside a damaged fourth array, imported), and an index or a template
+that does not read as a json object;
 samples with a NaN, an infinite weight or a position off the lune
 dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
