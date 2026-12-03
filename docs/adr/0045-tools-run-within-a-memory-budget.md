@@ -8,7 +8,7 @@ budget helper", "The tools"), `gabbro-passive/docs/specs/xcorr-v1.md`
 sect. 7 (the memory addendum of 2026-09-17) and anchor A9,
 ADR 0039
 
-Updated 2026-12-02 23:04 MST
+Updated 2026-12-03 00:07 MST
 
 Backfilled on 2026-09-26 from `docs/design/wa-dnr-memory-parallelism.md`
 and the memory addendum of `xcorr-v1.md` sect. 7.
@@ -72,3 +72,17 @@ helper's refusal and left at exit 1 without a word (the outside review
 of 2026-12-01, issue #174). Such a budget is now no limit, `INT64_MAX`,
 clamped and not refused, the value arm64 already gave. A `mem=` that is
 not positive, `nan` included, is still refused in a sentence.
+
+## Amendment, 2026-12-03 00:07 MST: a SLURM limit past what a 64-bit count holds is no limit either
+
+The amendment above left the helper's other conversion as it was.
+Without `mem=`, `SLURM_MEM_PER_NODE`, or `SLURM_MEM_PER_CPU` times
+`SLURM_CPUS_ON_NODE`, is megabytes turned into bytes by the same plain
+cast, so a value from 8796093022208 MB ($2^{63}$ bytes) up, `inf`, or a
+product past a double was undefined there too (the review of the fix,
+issue #174). Both conversions now go through one clamp: such a SLURM
+value is no limit from SLURM, and the cgroup's limit and physical
+memory govern. That is the budget both architectures already reached,
+arm64 by saturating and x86-64 by a negative count the helper passed
+over. The values are read with `strtod`, which gives `inf` for a number
+past a double, where `atof` is undefined.
