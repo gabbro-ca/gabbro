@@ -3973,6 +3973,56 @@ def test_detrend(build, work):
     check('detrend refuses a trace shorter than two knots',
           p.returncode != 0)
 
+    ## float64 in, float64 out: the trend was double already, and now
+    ## so are the samples, the residual and trendout=; the spline and
+    ## the gauss trend each against its numpy reference to 1e-13
+    a64 = np.empty((n2, n1))
+    for k in range(n2):
+        a64[k] = (5 * np.sin(2 * np.pi * x / 900.0 + k) + 0.02 * x
+                  + 0.3 * rng.standard_normal(n1))
+    src8  = work / 'dt_in64.rsf'
+    out8  = work / 'dt_out64.rsf'
+    tout8 = work / 'dt_trend64.rsf'
+    write_double(src8, a64, [rsf.Axis(n1, 0.5, 0.0, 'Time', 's'),
+                             rsf.Axis(n2, 1.0, 0.0, 'Station', None)])
+    p = run(build, 'detrend', 'knot=30', 'smooth=15', 'npass=3',
+            'conv=1e-6', f'trendout={tout8}', src8, out=out8)
+    check('detrend on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got, gtr = read_output(out8), read_output(tout8)
+        ref = np.stack([spline_trend_ref(a64[k], 60, 30, 3, 1e-6)
+                        for k in range(n2)])
+        check('detrend on double writes native_double, and so does '
+              'trendout=', out_format(out8) == 'native_double' and
+              out_format(tout8) == 'native_double',
+              f'{out_format(out8)} {out_format(tout8)}')
+        check(f'detrend on double: trendout= matches the numpy spline '
+              f'in float64 to {DTOL:g}',
+              gtr.dtype == np.float64 and
+              np.allclose(gtr, ref, rtol=DTOL, atol=DTOL),
+              f'{np.abs(gtr - ref).max()}')
+        check(f'detrend on double: the output is input minus trend to '
+              f'{DTOL:g}',
+              np.allclose(got, a64 - gtr, rtol=DTOL, atol=DTOL),
+              f'{np.abs(got - (a64 - gtr)).max()}')
+    p = run(build, 'detrend', 'type=gauss', 'smooth=25', src8, out=out8)
+    check('detrend type=gauss on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        sig = 25 / 0.5                                    # samples
+        h   = int(np.ceil(3.0 * sig))
+        ii  = np.arange(n1)
+        ie  = np.arange(n1 + 2 * h)
+        W   = np.exp(-0.5 * ((ii[:, None] + h - ie[None, :]) / sig) ** 2)
+        W[np.abs(ii[:, None] + h - ie[None, :]) > np.ceil(3.0 * sig)] = 0.0
+        ext = np.stack([detrend_extend(a, h) for a in a64])
+        ref = a64 - (ext @ W.T) / W.sum(1)[None, :]
+        got = read_output(out8)
+        check(f'detrend type=gauss on double matches the numpy convolution '
+              f'in float64 to {DTOL:g}',
+              out_format(out8) == 'native_double' and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'{np.abs(got - ref).max()}')
+
     ## the line C1's comment promises, which the first review's 3.9
     ## found missing: a line of slope 0.01 comes off exactly under the
     ## default smoothing and under type=gauss, where a one-sided window

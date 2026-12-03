@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -48,7 +48,9 @@ windows as one series, put the windows onto axis 1 first, which is
 a relabel when they are contiguous. Traces stream through, so the
 input may be larger than memory, and are detrended in parallel, as
 many at once as mem= allows, the same bytes at any thread count.
-Float data only; run dd first for anything else.
+Float or double data; run dd first for anything else. The trend
+is double either way, and the output and trendout= keep the
+input's type: double in, double out.
 """
 
 references = [
@@ -58,7 +60,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named"
 
 [[example]]

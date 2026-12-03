@@ -1317,13 +1317,15 @@ static const char desc_detrend[] =
     "a relabel when they are contiguous. Traces stream through, so the\n"
     "input may be larger than memory, and are detrended in parallel, as\n"
     "many at once as mem= allows, the same bytes at any thread count.\n"
-    "Float data only; run dd first for anything else.\n";
+    "Float or double data; run dd first for anything else. The trend\n"
+    "is double either way, and the output and trendout= keep the\n"
+    "input's type: double in, double out.\n";
 static const char *const usage_detrend[] = {
     "" GB_CLI_PREFIX "detrend knot=120 [smooth=60] [type=spline] [npass=1] [conv=1e-4] [taper=0] [subtract=y] [trendout=trend.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "detrend type=gauss smooth=60 < in.rsf > out.rsf",
 };
 static const gb_input inputs_detrend[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_detrend[] = {
