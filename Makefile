@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated November 2026.
+## Updated December 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -329,13 +329,16 @@ segy:
 ## the SPECFEM3D and MTUQ bridges and the SAC format of
 ## docs/specs/specfem3d-bridge-v1.md and sac-v1.md, and the SPECFEM2D
 ## bridge of specfem2d-bridge-v1.md, against closed forms, hand-built
-## fixtures and a stored run, no program installed. needs numpy.
-## SPECFEM_BIN adds a real 3-D run, GB_SF3D_PARITY the parity case,
-## and SPECFEM2D_BIN with SPECFEM2D_DATA the real 2-D runs; without
-## them those legs say they are skipped.
+## fixtures and a stored run, no program installed, and the 3-D
+## bridge's survey mode (sect. 11) against stored surveys. needs numpy.
+## SPECFEM_BIN adds the real 3-D runs, GB_SF3D_PARITY the parity case,
+## GB_SEM3D_PARITY the survey mode's parity with its package, and
+## SPECFEM2D_BIN with SPECFEM2D_DATA the real 2-D runs; without them
+## those legs say they are skipped.
 bridge:
 	@$(PYTHON) -B tests/bridge/test_bridge.py
 	@$(PYTHON) -B tests/bridge/test_specfem2d.py
+	@$(PYTHON) -B tests/bridge/test_specfem3d_survey.py
 
 ## the interchange conventions of docs/specs/rsf-v1.md (epoch<i>,
 ## coord<i>) and the rsf files DASCore wrote (tests/io/dascore), read
