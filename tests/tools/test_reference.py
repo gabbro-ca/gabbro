@@ -385,6 +385,100 @@ def test_smooth(build, work):
     p = run(build, 'smooth', 'rect1=3', 'repeat=0', srci, out=out)
     check('smooth F05 refuses repeat=0', p.returncode != 0)
 
+    ## the two running boxes of issue #172 against the same numpy
+    ## triangle: a rect of every kind (even, odd, longer than the axis,
+    ## its period 2n, and a period and one), on an axis longer than the
+    ## 4096 samples the tool takes a line in, and on one of 3
+    rng  = np.random.default_rng(20261203)
+    wide = rng.standard_normal((3, 9000)).astype('=f4')
+    srcw = work / 'smo_wide.rsf'
+    write_input(srcw, wide, [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(3, 0.1, 0.0, None, None)])
+    for args, rects in [
+        (['rect1=50'],            (50, 1)),
+        (['rect1=51'],            (51, 1)),
+        (['rect1=4097'],          (4097, 1)),   # longer than a piece of the line
+        (['rect1=5000', 'rect2=2'], (5000, 2)),
+        (['rect2=5'],             (1, 5)),      # one short of the period
+        (['rect2=6'],             (1, 6)),      # the period: the mean of the axis
+        (['rect2=7'],             (1, 7)),      # the period and one
+        (['rect1=3', 'rect2=20'], (3, 20)),     # three periods and two
+    ]:
+        p = run(build, 'smooth', *args, srcw, out=out)
+        ref = triangle_1d(wide.astype('=f8'), rects[0], axis=-1)
+        ref = triangle_1d(ref, rects[1], axis=0)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'smooth {" ".join(args)} on 9000 by 3 matches numpy',
+              got is not None and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-7),
+              p.stderr if got is None else f'max diff {np.max(np.abs(got - ref))}')
+
+    ## one sample of 1e30 among samples of 1e-5: an output is the sum of
+    ## its own window and nothing else, so beyond the reach of the large
+    ## sample the small ones come out to 1e-6 of themselves. a sum that
+    ## adds the entering sample and takes off the leaving one would keep
+    ## the rounding of the large one, 1e14 here, for the rest of the line
+    tall = (rng.standard_normal((1, 6000)) * 1e-5).astype('=f4')
+    tall[0, 2000] = 1e30
+    srct = work / 'smo_tall.rsf'
+    write_input(srct, tall, [rsf.Axis(6000, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    for rr in (10, 300):
+        p = run(build, 'smooth', f'rect1={rr}', srct, out=out)
+        ref = triangle_1d(tall.astype('=f8'), rr, axis=-1)
+        far = np.abs(np.arange(6000) - 2000) >= rr
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'smooth rect1={rr} keeps samples of 1e-5 whole beside one of 1e30',
+              got is not None and np.allclose(got[0, far], ref[0, far],
+                                              rtol=1e-6, atol=1e-12),
+              p.stderr if got is None else
+              f'max diff {np.max(np.abs(got[0, far] - ref[0, far]))}')
+
+    ## the time does not grow with rect (issue #172): rect1=1000 takes
+    ## what rect1=10 takes, where each output once summed 2 * rect taps
+    ## and took 100 times as long. the best of three runs each, and a
+    ## second of slack, so a busy machine does not fail it
+    import time
+    flat = work / 'smo_flat.rsf'
+    write_input(flat, np.ones((1500, 2000), dtype='=f4'),
+                [rsf.Axis(2000, 1.0, 0.0, None, None),
+                 rsf.Axis(1500, 1.0, 0.0, None, None)])
+    took = {}
+    for rr in (10, 1000):
+        took[rr] = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            p  = run(build, 'smooth', f'rect1={rr}', flat, out=out)
+            took[rr].append(time.perf_counter() - t0)
+        took[rr] = min(took[rr]) if p.returncode == 0 else float('inf')
+    check('smooth rect1=1000 takes the time of rect1=10, not 100 times it',
+          took[1000] < 5.0 * took[10] + 1.0,
+          f'{took[10]:.2f} s and {took[1000]:.2f} s')
+
+    ## mem= (ADR 0045, issue #172): the input is held once, 4 bytes a
+    ## sample, with a scratch of at most 40 bytes for each sample of the
+    ## widest rect and 33 kB; an input past the budget is refused in one
+    ## line, before it is read, and nothing is written
+    outm = work / 'smo_mem.rsf'
+    p = run(build, 'smooth', 'rect1=3', 'mem=9.4e-5', srcw, out=outm)
+    check('smooth mem=9.4e-5 refuses the 108 kB input in one line that says '
+          'to raise mem=',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          'raise mem=' in p.stderr and 'GB' in p.stderr, p.stderr)
+    check('the refusal left nothing behind', not outm.exists())
+    p0 = run(build, 'smooth', 'rect1=3', srcw, out=out)
+    p  = run(build, 'smooth', 'rect1=3', 'mem=1.32e-4', srcw, out=outm)
+    check('[control] smooth mem=1.32e-4 holds the same input and writes what '
+          'no mem= writes',
+          p0.returncode == 0 and p.returncode == 0 and
+          np.array_equal(read_output(outm), read_output(out)),
+          p0.stderr + p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'mem=0', srcw, out=outm)
+    check('smooth mem=0 is refused in one line',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          'mem=0 must be positive' in p.stderr, p.stderr)
+
 
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
