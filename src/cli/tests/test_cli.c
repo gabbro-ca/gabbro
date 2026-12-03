@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -10,11 +10,13 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "gbcli.h"
 #include "gbtest.h"
+#include "gbutil.h"
 #include "tools.h"
 
 static gb_error e;
@@ -145,6 +147,54 @@ static int select_with(const char *kv, gb_device_probe probe,
     fclose(tmp);
     gbcli_free(&a);
     return rc;
+}
+
+/* a stand-in with the one parameter of a memory budget, declared as
+ * transp, detrend, ttfield and winselect declare it. */
+static const gb_param mem_params[] = {
+    { "mem", "float", NULL, "gigabytes", NULL },
+};
+
+static const gb_tool mem_tool = {
+    "t", "a tool with a memory budget that exists only in this test",
+    "a description\n", test_usage, 1,
+    mem_params, (int)(sizeof mem_params / sizeof mem_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
+/* gbcli_mem_budget for one mem= value, with stderr captured as
+ * select_with captures it, so a refusal's sentence is testable. */
+static int64_t budget_with(const char *kv, char *msg, size_t cap)
+{
+    gb_args  a;
+    gb_error err;
+    char    *argv[2];
+    int      saved;
+    int64_t  got;
+    size_t   n;
+    FILE    *tmp = tmpfile();
+
+    argv[0] = (char *)"t";
+    argv[1] = (char *)kv;
+    msg[0]  = '\0';
+    if (tmp == NULL) return -99;
+    if (gbcli_parse(&a, &mem_tool, 2, argv, &err) != 0) {
+        fclose(tmp);
+        return -98;
+    }
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    got = gbcli_mem_budget(&a, "t");
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    gbcli_free(&a);
+    return got;
 }
 
 int main(void)
@@ -647,6 +697,34 @@ int main(void)
                               msg, sizeof msg), 0);
         CHECK_INT(dev, GB_DEVICE_CPU);
         CHECK_STR(msg, "t: device=cpu (not a cuda build)\n");
+    }
+
+    /* mem= is gigabytes, the budget bytes. a budget past what int64_t
+     * holds (2^33 GB is 2^63 bytes, and inf) is no limit, the largest
+     * count: the conversion was undefined, arm64 saturated and x86-64
+     * gave INT64_MIN, which its tool took for a refusal and left
+     * without a word (issue #174). 2^33 - 1 GB still converts, exactly.
+     * nan, zero and a negative are refused in a sentence, as before. */
+    {
+        char msg[256];
+
+        CHECK_INT(budget_with("mem=1", msg, sizeof msg), (int64_t)1 << 30);
+        CHECK_INT(budget_with("mem=0.5", msg, sizeof msg), (int64_t)1 << 29);
+        CHECK_INT(budget_with("mem=8589934591", msg, sizeof msg),
+                  (int64_t)8589934591 << 30);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=8589934592", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=1e30", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=inf", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=nan", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=nan must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=0", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=0 must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=-1", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=-1 must be positive, in gigabytes\n");
     }
 
     /* a cpu-only tool carries no device declaration; the whole

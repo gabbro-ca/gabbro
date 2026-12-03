@@ -8,7 +8,7 @@ budget helper", "The tools"), `gabbro-passive/docs/specs/xcorr-v1.md`
 sect. 7 (the memory addendum of 2026-09-17) and anchor A9,
 ADR 0039
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-12-02 23:04 MST
 
 Backfilled on 2026-09-26 from `docs/design/wa-dnr-memory-parallelism.md`
 and the memory addendum of `xcorr-v1.md` sect. 7.
@@ -61,3 +61,14 @@ acceptable." The tools were reworked to run within the node's memory:
 - The budget defaults to a fraction of the tightest limit rather than
   to the node, so a tool inside a SLURM allocation or a cgroup sizes
   itself to what it was granted.
+
+## Amendment, 2026-12-02 23:04 MST: a `mem=` past what a 64-bit count holds is no limit
+
+`gbcli_mem_budget` turned `mem=` into bytes with a plain cast, which C
+leaves undefined for a value an `int64_t` cannot hold: `mem=1e30`,
+`mem=inf`, and anything from 8589934592 GB ($2^{63}$ bytes) up. arm64
+saturated it; x86-64 gave `INT64_MIN`, which the tools took for the
+helper's refusal and left at exit 1 without a word (the outside review
+of 2026-12-01, issue #174). Such a budget is now no limit, `INT64_MAX`,
+clamped and not refused, the value arm64 already gave. A `mem=` that is
+not positive, `nan` included, is still refused in a sentence.

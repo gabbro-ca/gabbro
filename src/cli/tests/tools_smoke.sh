@@ -1753,6 +1753,13 @@ check "fft1 refuses a length that does not fit the spectrum" "1" \
     "$("$GB"spike n1=8 | "$GB"fft1 | "$GB"fft1 inv=y n1=12 > /dev/null 2>&1; echo $?)"
 check "fft1 refuses an unknown norm" "1" \
     "$("$GB"spike n1=8 | "$GB"fft1 norm=sym > /dev/null 2>&1; echo $?)"
+# past 2146636800, the largest length with no prime factor beyond 11
+# that an int holds, opt=y has nothing to round up to: refused at once,
+# where good_size counted on past INT_MAX (issue #174).
+"$GB"spike n1=1 > "$WORK/fft_one.rsf"
+refuses "fft1 opt=y refuses a length with no good size an int holds" \
+    "fft1: opt=y finds no length at or above 2146636801" \
+    "$WORK/fft_one.rsf" fft1 opt=y n1=2146636801
 
 # ---- fft3 ----------------------------------------------------------
 # a constant of 4 along axis 2 lands in the zero bin, which sits in
@@ -2039,6 +2046,15 @@ check "convolve refuses a filter off the grid" "1" \
 "$GB"spike n1=2 d1=1 | "$GB"put o1=nan > "$WORK/cnv_onan.rsf"
 refuses "convolve refuses a filter whose origin is nan" "convolve: the filter's o1=nan is not finite" \
     "$WORK/cnv_onan.rsf" convolve "$WORK/cnv_in.rsf" -
+# a filter 2^31 samples away, its o1 on the grid at the edge of an int,
+# meets none of the input: zeros. the tap's index i - lag0 - k was an
+# int and overflowed, which C leaves undefined (issue #174).
+check "convolve with a filter 2^31 samples before the data gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=-2147483648 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve with a filter 2^31 samples after the data gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=2147483647 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 check "convolve refuses a mismatched interval" "1" \
     "$("$GB"spike n1=2 d1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
 check "convolve refuses a filter of more than one trace" "1" \

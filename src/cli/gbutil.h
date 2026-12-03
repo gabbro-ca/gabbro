@@ -50,7 +50,9 @@ uint8_t gb_sat_uchar(double v);
  * process runs under (the cgroup's memory limit, which is the SLURM
  * task's; SLURM_MEM_PER_NODE; the node's physical memory), never
  * below 64 MB. an explicit mem= is taken as given, however small; one
- * that is not positive is refused in prog's name and returns -1. */
+ * that is not positive (nan included) is refused in prog's name and
+ * returns -1; one of 2^63 bytes or more (8589934592 GB and past, and
+ * inf) is no limit and returns INT64_MAX (issue #174). */
 int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
 
 /* remember the launcher's argv[0]; main() calls this once before any

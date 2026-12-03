@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -12,6 +12,7 @@
  */
 /* the fft1 tool: the real-to-complex fourier transform along axis 1, and its inverse.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +44,8 @@
 enum { NORM_BACKWARD, NORM_ORTHO, NORM_FORWARD };
 
 /* the next length at or above n with no prime factor beyond 11: the
- * ones pocketfft has a codelet for. */
+ * ones pocketfft has a codelet for. -1 when no such length fits in an
+ * int, which is any n past 2146636800 (issue #174). */
 static int good_size(int n)
 {
     for (;;) {
@@ -53,7 +55,8 @@ static int good_size(int n)
 
         for (p = 0; p < 5; p++)
             while (m % primes[p] == 0) m /= primes[p];
-        if (m == 1) return n;
+        if (m == 1)       return n;
+        if (n == INT_MAX) return -1;
         n++;
     }
 }
@@ -232,7 +235,18 @@ int gb_tool_fft1(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (opt) nfft = good_size(nfft);
+        if (opt) {
+            int good = good_size(nfft);
+
+            if (good < 0) {
+                fprintf(stderr, "fft1: opt=y finds no length at or above "
+                        "%d with no prime factor beyond 11 that an int "
+                        "holds\n", nfft);
+                rc = 1;
+                goto done;
+            }
+            nfft = good;
+        }
         nc = nfft / 2 + 1;
     } else {
         int recorded = 0;

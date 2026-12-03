@@ -219,6 +219,7 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
 
     if (gbcli_has(a, "mem")) {
         double gb = gbcli_float(a, "mem", 0.0);
+        double bytes;
 
         if (!(gb > 0.0)) {
             char num[GB_NUM_MAX];
@@ -228,7 +229,10 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
                               ? gbcli_str(a, "mem", "") : num);
             return -1;
         }
-        return (int64_t)(gb * 1073741824.0);
+        /* 2^63 bytes and past (2^33 GB, inf) is no limit, the largest
+         * count: the cast is undefined there (issue #174). */
+        bytes = gb * 1073741824.0;
+        return bytes < 9223372036854775808.0 ? (int64_t)bytes : INT64_MAX;
     }
     lim = physical_limit();
     l   = cgroup_limit();
