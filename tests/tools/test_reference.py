@@ -26,16 +26,30 @@ without arithmetic (spike, window), rtol 1e-6 where float32
 arithmetic is involved (smooth, attr).
 '''
 import argparse
+import atexit
+import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'test_reference: left in {path}', file=sys.stderr)
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 import numpy as np
 
@@ -10134,7 +10148,10 @@ def main():
               file=sys.stderr)
         return 2
 
-    with tempfile.TemporaryDirectory() as tmp:
+    ## the headers the datapath's binaries belong to: removed at exit,
+    ## or kept and named with it when a check failed (#207)
+    with contextlib.nullcontext(tempfile.mkdtemp(prefix='gb-reference-')) as tmp:
+        atexit.register(tidy, tmp)
         work = Path(tmp)
         test_spike(build, work)
         test_window(build, work)

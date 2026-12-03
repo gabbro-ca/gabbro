@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 00:15 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -150,7 +150,9 @@ the samples went to scratch. The mirror path spells out where the
 header is: here `$GB_DATAPATH` followed by the header's absolute
 directory, because this ran outside the home directory; a header
 under the home directory maps to `$GB_DATAPATH/myhome/` and its path
-below home. The mapping runs backwards exactly, which is what lets
+below home; a top-level `myhome`, `myhome_` and so on outside the home
+takes one underscore more, so the two never meet. The mapping runs
+backwards exactly, which is what lets
 `gb orphans` find binaries whose header is gone:
 
 <!-- run -->

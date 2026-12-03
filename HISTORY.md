@@ -103,13 +103,62 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
+- `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
 - `c311d19a` (2026-12-03) docs: the grid bounds of the source-location spec render as math on GitHub
+- `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
+- `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
+- `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
+- `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
+- `90d4bf85` (2026-12-03) Merge fix-192 into fixes-round-3: the bridges: interface_top.dat keeps relief finer than a centimeter, station positions as given, MTUQ refine output and sac.write refused in a sentence where they ended in a traceback (#192); the bridge spec keeps the later Updated line; HISTORY kept newest first
+- `784cb512` (2026-12-03) Merge fix-191 into fixes-round-3: specfem3d refuses a time step, a length or a count that cannot work, in one sentence naming it, before any file is written (#191); HISTORY kept newest first
 - `e4c5483a` (2026-12-03) docs: the display of the CWP_CTEAM audit renders on GitHub and the site alike
 - `53e7562a` (2026-12-03) docs: the displays of four specs render on GitHub and the site alike
 - `9ad0db52` (2026-12-03) docs: the math of the earthquake-location spec renders on GitHub
+- `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
+- `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
+- `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
+- `7f76d457` (2026-12-03) ci: a suite that leaves a folder under the temp root fails its job, and two suites keep file times finer than a second
+- `fcafc2c2` (2026-12-03) sac: the spec and the docstring say that with no samples depmin, depmax and depmen are not checked
+- `2aa20164` (2026-12-03) mtuq: each array of the refine npz is read to its end, where its CRC is checked, before numpy reads it
+- `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
+- `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
+- `5560c460` (2026-12-03) cli: a SLURM limit of 2^63 bytes or more reads as none, as an unset one does, so it never raises the budget
+- `75aed3f6` (2026-12-03) codegen: the --root self-test passes where git has no identity of its own
+- `8f8f0c2f` (2026-12-03) docs, tests: the guides and the two test oracles state the mirror as amended, a top-level myhome taking one underscore more
+- `920d46ab` (2026-12-03) datapath: a passwd home of / holds only / itself, as in the C writer, so the two writers mirror every directory alike
+- `c257f392` (2026-12-03) fft1: inv=y refuses a half spectrum of more than 2^30 bins in a sentence, where its lengths overflowed an int
+- `a99e442e` (2026-12-03) cli: a SLURM memory limit of 2^63 bytes or more is no limit, as a mem= of that size is
+- `c74f04f7` (2026-12-02) specfem3d: the note on stations written to six decimals gives 7.9 cm for a position, and the prose added for #192 is spelled the US way
+- `10be3f2b` (2026-12-02) mtuq: an npz damaged in the zip, and an index or a template that is not a json object, are refused in one sentence naming the file
+- `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
+- `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
+- `2cd8295a` (2026-12-02) sac: npts and the header form given as a NaN, an infinity or text are refused in one sentence naming the key
+- `3e131284` (2026-12-02) codegen: under --root, a shallow sibling checkout keeps the months its generated headers state, and says so
+- `f0ab2ad4` (2026-12-02) tests: the exit handler asks for a traceback before the failure count, so a suite that fails on import names its folder
+- `1407d701` (2026-12-02) ci: on a self-hosted runner each job's TMPDIR is the runner's temporary folder
+- `f2f3994b` (2026-12-02) test_reference, crosscheck, test_functions: the folders they make under the temp root are removed at exit, or named when a check failed
+- `72628210` (2026-12-02) tests: a suite that passes leaves nothing under the temp root, and one that fails names the folders it leaves
+- `5d972255` (2026-12-02) libgb: the comment above plan_mirror keeps its paragraph as it was and states the amendment in one of its own
+- `e9988db2` (2026-12-02) libgb, datapath: a directory outside the home named myhome has a place of its own in the GB_DATAPATH mirror, which now inverts exactly
+- `b0b59ae7` (2026-12-02) mtuq: a .npy written in the place of the refine npz is refused as an npz that does not read as one
+- `aa5aa00d` (2026-12-02) convolve, fft1, cli: a filter 2^31 samples away gives zeros, opt=y past the last good length is refused, and mem= past 2^63 bytes is no limit
+- `223438a5` (2026-12-02) specfem3d: the header of the Green's functions records the stations' positions as the station map gives them
+- `3cae1b04` (2026-12-02) specfem3d: interface_top.dat keeps relief finer than a centimetre
+- `f3f50a8a` (2026-12-02) mtuq: refine output that does not read as json, as an npz or as numbers is refused in one sentence
+- `91e6ee5f` (2026-12-02) specfem3d: a time step, a length or a count that cannot work is refused in a sentence naming it
+- `6735d195` (2026-12-02) sac: a computed value given as None is computed, so npts=None is the length of the data
+- `e3af8d2b` (2026-12-02) codegen: under --root, a sibling's generated files are dated from the sibling's own history
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
+- `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small
+- `2e34e4ad` (2026-12-02) store, membrane, noisecorr: a result over half the memory budget is held in a temporary file, not in memory
+- `1f31bb66` (2026-12-02) membrane, noisecorr, recovery: the run() docstrings the site renders give each argument its own line and type, and each return its type
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
+- `96695192` (2026-12-02) ADR 0046, python API: membrane, noisecorr and recovery are converted, eleven modules left
+- `82cc4528` (2026-12-02) recovery: a function first, run() returning the recovery table as a store held in memory, main(argv) its command line
+- `8d566842` (2026-12-02) noisecorr: a function first, run() returning the correlation volume as a store held in memory, main(argv) its command line
+- `dd74064e` (2026-12-02) membrane: a function first, run() returning the Green's functions as a store held in memory, main(argv) its command line
 - `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
 - `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits
 - `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows

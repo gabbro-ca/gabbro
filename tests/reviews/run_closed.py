@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -22,7 +22,10 @@ the tree as it is, runs each one unchanged with the arguments its
 own README gives it, and fails if any exits nonzero. `make reviews`
 runs it; `make check` includes it. The outside review of 2026-10-15
 adds one script per engine finding it closed, under
-tests/reviews/2026-10-15/, run the same way.
+tests/reviews/2026-10-15/, run the same way. Each script runs with a
+temp root of its own inside this run's, and what a script that passes
+made is removed with it; a failing run leaves the run's folder and
+names it (#207).
 
 Left out, and why (the 2026-10-10 triage, on macOS 15 and the full
 test venv):
@@ -230,16 +233,21 @@ def main():
               'write their inputs with it: pip install numpy)')
         return 0
 
-    ## the scripts that replay ci steps read RUNNER_TEMP as the runner
-    ## sets it; outside a runner a fresh directory stands in for it.
-    env = dict(os.environ)
-    env.setdefault('RUNNER_TEMP', tempfile.mkdtemp(prefix='gb-runner-temp-'))
-
     todo = [c for c in CLOSED if args.only is None or args.only in c[0]]
     if not todo:
         print(f'no closed review script named like {args.only!r}',
               file=sys.stderr)
         return 1
+
+    ## each script runs with a temp root of its own inside this run's,
+    ## removed when the script passes; the run's is removed when none
+    ## failed and named when one did (#207). the scripts that replay ci
+    ## steps read RUNNER_TEMP as the runner sets it; outside a runner a
+    ## folder of this run's stands in for it.
+    top = Path(tempfile.mkdtemp(prefix='gb-reviews-'))
+    env = dict(os.environ)
+    if 'RUNNER_TEMP' not in env:
+        env['RUNNER_TEMP'] = tempfile.mkdtemp(prefix='runner-temp-', dir=top)
     width  = max(len(rel) for rel, _, _ in todo)
     failed = skipped = run = 0
     t0 = time.monotonic()
@@ -251,11 +259,12 @@ def main():
             print(f'SKIP {rel:<{width}}  ({" and ".join(lack)})')
             continue
         run += 1
-        t1 = time.monotonic()
+        tmp = tempfile.mkdtemp(prefix=f'{script.stem}-', dir=top)
+        t1  = time.monotonic()
         try:
             p = subprocess.run(argv_for(script, form, build), cwd=ROOT,
-                               env=env, capture_output=True, text=True,
-                               timeout=TIMEOUT)
+                               env=dict(env, TMPDIR=tmp), capture_output=True,
+                               text=True, timeout=TIMEOUT)
             rc, out = p.returncode, p.stdout + p.stderr
         except subprocess.TimeoutExpired as exc:
             rc  = 124
@@ -264,12 +273,17 @@ def main():
         if rc != 0:
             failed += 1
             print(f'FAIL {rel:<{width}}  exit {rc} in {dt:5.1f} s\n{tail(out)}')
-        elif args.verbose:
+            continue
+        shutil.rmtree(tmp, ignore_errors=True)
+        if args.verbose:
             last = out.strip().splitlines()[-1][:100] if out.strip() else ''
             print(f'ok   {rel:<{width}}  {dt:5.1f} s  {last}')
     print(f'reviews: {run} closed scripts run, {failed} failed'
           + (f', {skipped} skipped' if skipped else '')
-          + f', {time.monotonic() - t0:.1f} s')
+          + f', {time.monotonic() - t0:.1f} s'
+          + (f'; left in {top}' if failed else ''))
+    if not failed:
+        shutil.rmtree(top, ignore_errors=True)
     return 1 if failed else 0
 
 

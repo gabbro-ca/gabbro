@@ -28,6 +28,7 @@
 #include "dict.h"
 #include "fmt.h"
 #include "hdr.h"
+#include "mirror.h"
 #include "gb/file.h"
 
 #define GB_CHUNK 4096           /* elements per scratch buffer */
@@ -1249,6 +1250,45 @@ static int mirror_dirs(char *path, size_t rlen, gb_error *err)
     return 0;
 }
 
+/* the length of an absolute directory's first component with its
+ * slash ("/myhome" of "/myhome/x") when that component is the home
+ * tag alone or followed by underscores, else 0. */
+static size_t tag_lead(const char *rel)
+{
+    size_t tlen = strlen(GB_HOME_TAG);
+    size_t n;
+
+    if (rel[0] != '/' || strncmp(rel + 1, GB_HOME_TAG, tlen) != 0) return 0;
+    for (n = 1 + tlen; rel[n] == '_'; n++) continue;
+    return (rel[n] == '\0' || rel[n] == '/') ? n : 0;
+}
+
+char *gb_mirror_path(const char *root, size_t rlen, const char *home,
+                     const char *dir, const char *base)
+{
+    size_t      hlen = (home != NULL) ? strlen(home) : 0;
+    const char *tag  = "";
+    const char *rel;
+    size_t      lead = 0, need;
+    char       *out;
+
+    if (home != NULL && strncmp(dir, home, hlen) == 0 &&
+        (dir[hlen] == '\0' || dir[hlen] == '/')) {
+        tag = "/" GB_HOME_TAG;
+        rel = dir + hlen;                             /* "" or "/rest" */
+    } else {
+        rel  = (strcmp(dir, "/") == 0) ? "" : dir;   /* "/abs/dir" */
+        lead = tag_lead(rel);
+    }
+    need = rlen + strlen(tag) + strlen(rel) + (lead != 0 ? 1u : 0u) + 1 +
+           strlen(base) + 2;
+    out  = malloc(need);
+    if (out == NULL) return NULL;
+    snprintf(out, need, "%.*s%s%.*s%s%s/%s@", (int)rlen, root, tag,
+             (int)lead, rel, lead != 0 ? "_" : "", rel + lead, base);
+    return out;
+}
+
 /* the mirror under $GB_DATAPATH (ADR 0013): <root>/myhome/<rest> for
  * a header under the user's home, <root>/<real absolute dir> for
  * anything else, then the header's own name plus @. invertible by
@@ -1258,6 +1298,11 @@ static int mirror_dirs(char *path, size_t rlen, gb_error *err)
  * is realpath'd so two spellings of one place land together and the
  * mirror says where the header really is; home comes from the passwd
  * entry. in= records the absolute result. no random names, ever.
+ *
+ * gb_mirror_path states the rule: outside the home, a first component
+ * of myhome, alone or followed by underscores, takes one underscore
+ * more, so a real /myhome/x has a place of its own and never meets
+ * $HOME/x (issue #174, ADR 0013 amended 2026-12-02).
  *
  * a header that itself sits under the root is written by the same
  * rule and earns a note: binaries live there, work does not. */
@@ -1272,9 +1317,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     char          *rhome = NULL;
     char          *rroot = NULL;
     char          *out   = NULL;
-    const char    *rel;
-    const char    *tag   = "";
-    size_t         rlen, hlen, need;
+    size_t         rlen;
     int            rc = -1;
 
     /* the root itself: created if missing, then resolved, so that a
@@ -1353,22 +1396,11 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     }
 
     if (pw != NULL && pw->pw_dir != NULL) rhome = realpath(pw->pw_dir, NULL);
-    hlen = (rhome != NULL) ? strlen(rhome) : 0;
-    if (rhome != NULL && strncmp(rdir, rhome, hlen) == 0 &&
-        (rdir[hlen] == '\0' || rdir[hlen] == '/')) {
-        tag = "/" GB_HOME_TAG;
-        rel = rdir + hlen;                            /* "" or "/rest" */
-    } else {
-        rel = (strcmp(rdir, "/") == 0) ? "" : rdir;   /* "/abs/dir" */
-    }
-
-    need = rlen + strlen(tag) + strlen(rel) + 1 + strlen(base) + 2;
-    out  = malloc(need);
+    out = gb_mirror_path(rroot, rlen, rhome, rdir, base);
     if (out == NULL) {
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
         goto done;
     }
-    snprintf(out, need, "%.*s%s%s/%s@", (int)rlen, rroot, tag, rel, base);
 
     if (mirror_dirs(out, rlen, err) != 0) goto done;
     f->in_val = dup_str(out);

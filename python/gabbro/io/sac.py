@@ -33,6 +33,7 @@ docs/design/dependency-policy.md bars.
     sac.write('out.sac', tr.data, delta=0.025, b=-0.15,
               kstnm='S1', kcmpnm='Z.Mrr')
 '''
+import math
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -154,6 +155,15 @@ def read(path):
     return SacTrace(data=data, header=hdr, little=little)
 
 
+def _num(conv, v):
+    '''v as conv (int or float) takes it; NaN for a value it does not
+    take (int of a NaN, an infinity or text), which agrees with none.'''
+    try:
+        return conv(v)
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
+
+
 def write(path, data, delta, b=0.0, little=True, **keys):
     '''
     Write one evenly sampled SAC time series, header version 6, or
@@ -170,15 +180,25 @@ def write(path, data, delta, b=0.0, little=True, **keys):
 
     Returns:
         None. npts, e, depmin, depmax and depmen are computed from the
-        samples and are what the file holds. One of them given as a
-        key is accepted when it agrees with the computed value (the
-        floats to single precision) and refused when it does not; so
-        are nvhdr other than 6 or 7, iftype other than 1 and leven
-        other than 1.
+        samples and are what the file holds. One of them given as None
+        is computed, as if it were left out, so npts=None is the length
+        of the data. One given as anything else is accepted when it
+        agrees with the computed value and refused when it does not:
+        npts as int() takes it (5.0 and 5.9 agree with five samples),
+        the floats to single precision, and a value int() or float()
+        does not take, such as a NaN or an infinity for npts, agrees
+        with none. nvhdr other than 6 or 7, iftype other than 1 and
+        leven other than 1 are refused the same way. With no samples
+        depmin, depmax and depmen are not computed, so not checked:
+        they are written as given, like the keys the writer does not
+        compute.
     '''
     x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     if not np.isfinite(delta) or delta <= 0:
         raise SacError(f'delta {delta} is not a positive sample interval')
+    ## a computed value given as None is computed, as if left out
+    keys = {k: v for k, v in keys.items()
+            if not (v is None and k in ('npts', 'e', 'depmin', 'depmax', 'depmen'))}
     flt = [UNDEF_F] * NFLOAT
     its = [UNDEF_I] * NINT
     txt = bytearray(b' ' * NCHAR)
@@ -196,12 +216,12 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         amp = max(abs(calc['depmin']), abs(calc['depmax']))
         span.update(depmin=4 * amp, depmax=4 * amp, depmen=max(4, n) * amp)
     for k, c in calc.items():
-        if k in keys and not (int(keys[k]) == c if k == 'npts'
-                              else abs(float(keys[k]) - c) <= EPS * span[k]):
+        if k in keys and not (_num(int, keys[k]) == c if k == 'npts'
+                              else abs(_num(float, keys[k]) - c) <= EPS * span[k]):
             raise SacError(f'{k}={keys[k]!r} is given and the samples give '
                            f'{c!r}; the writer computes {k}, so leave it out')
     for k, ok in (('nvhdr', (6, 7)), ('iftype', (ITIME,)), ('leven', (1,))):
-        if k in keys and int(keys[k]) not in ok:
+        if k in keys and _num(int, keys[k]) not in ok:
             raise SacError(f'{k}={keys[k]!r} is given and this writer writes '
                            f'{" or ".join(str(v) for v in ok)} only, the '
                            f'evenly sampled time series')

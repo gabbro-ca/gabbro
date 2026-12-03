@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -15,8 +16,11 @@
 '''
 the noisecorr tool: docs/specs/noise-synthetics-v1.md sect. 5.
 
-The C shim (tools/noisecorr) validates the call against the registry
-and execs this module. Per frequency, the annulus sources of one seed
+run() is the tool: typed arguments in, the correlation volume out as
+a store held in memory (ADR 0046, the amendment of 2026-12-01).
+main(argv) is its command line, which the C shim (tools/noisecorr)
+execs after validating the call against the registry: it parses, calls
+run() and writes. Per frequency, the annulus sources of one seed
 (power 1/n each) and the local source (power p(f) relative to the
 annulus total), mutually uncorrelated, with the random phase of a
 finite stack of K spectral estimates:
@@ -27,18 +31,26 @@ then the coherency S_mr / sqrt(S_mm S_rr), a cosine taper over the
 first and last ntaper= frequencies, and the sum to lags. A wave from
 the master to the receiver lands at negative lag: energy that reaches
 the master later is at positive lag, as xcorr writes it. numpy only.
+
+run() reports each frequency on the logger at DEBUG and the summary
+at INFO; the command line prints the first with verbose=y, and the
+second always.
 '''
+import logging
 import sys
 import time
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import simgrid as sg
 
-PROG = 'noisecorr'
-EPS  = 1e-12
+PROG   = 'noisecorr'
+EPS    = 1e-12
+FLOATS = ('pow1', 'pow2', 'f1', 'f2', 'maxlag', 'dt')
+INTS   = ('seed', 'nstack', 'seedph', 'ntaper', 'chunk')
 
 
 ## ---- the numerics, pure functions the reference test repeats ----------
@@ -103,6 +115,109 @@ def lag_matrix(f, df, lag, ntaper):
     return (2.0 * df * w[:, None]) * np.exp(2j * np.pi * f[:, None] * lag[None, :])
 
 
+def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0,
+        seedph=2000, ntaper=2, maxlag=None, dt=None, chunk=64):
+    '''
+    The correlation volume of a synthetic noise field from membrane
+    Green's functions.
+
+    Args:
+        g      (str or Store): the Green's functions: complex, stations on axis 1, targets on axis 2, frequencies evenly spaced on axis 3 [Hz]
+        srcs   (str or Store): the target table membrane was given: n1 >= 3 (x, y [m], group)
+        seed   (int):          the group of annulus sources summed; also seeds the cross terms
+        pow1   (float):        the local source's power at and below f1, relative to the annulus total
+        pow2   (float):        its power at and above f2; pow1 when None
+        f1     (float):        the frequency the power ramps from [Hz]; the first when None
+        f2     (float):        the frequency the power ramps to [Hz]; the last when None
+        nstack (int):          K, the spectral estimates the stack holds; 0 makes the sources exactly uncorrelated
+        seedph (int):          added to the seed to seed the cross terms' generator
+        ntaper (int):          frequencies tapered by a cosine at each end
+        maxlag (float):        the largest lag [s]; half the period of the frequency step when None
+        dt     (float):        the lag step [s]; a quarter period of the highest frequency when None
+        chunk  (int):          masters summed to lags at once
+
+    Returns:
+        (MemoryStore): float32, lag on axis 1 [s], receivers on axis 2, masters on axis 3, one block on axis 4, xcorr_blocks=ZZ; a result over half of gabbro.io.store.mem_budget() is held in a temporary file, not in memory
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    fail = sg.refusal(PROG)
+    log  = cliargs.notes(PROG)
+    call = dict(srcs=None if srcs is None else cliargs.name_of(srcs), seed=seed, pow1=pow1,
+                pow2=pow2, f1=f1, f2=f2, nstack=nstack, seedph=seedph, ntaper=ntaper,
+                maxlag=maxlag, dt=dt, chunk=chunk)
+    sg.given(fail, 'srcs', srcs)
+    src = store.as_store(g)
+    if np.dtype(src.dtype).kind != 'c' or len(src.axes) < 3:
+        fail('the input must be what membrane writes: complex, stations on '
+             'axis 1, targets on axis 2, frequency on axis 3')
+    nsta, ntgt, nf = src.axes[0].n, src.axes[1].n, src.axes[2].n
+    f  = sg.centres(src.axes[2])
+    df = float(src.axes[2].d)
+    if nf < 2 or df <= 0 or f[0] <= 0:
+        fail('axis 3 must be at least two frequencies above 0 Hz, evenly spaced')
+    tab = sg.read_table(srcs, 3, fail, 'srcs=')
+    if len(tab) != ntgt:
+        fail(f'srcs= holds {len(tab)} sources for the {ntgt} targets of the input')
+    seed = int(seed)
+    grp  = np.rint(tab[:, 2]).astype(int)
+    rows = np.flatnonzero(grp == seed)
+    if len(rows) == 0:
+        fail(f'no source of seed {seed} in srcs=: the seeds there are '
+             + ', '.join(str(s) for s in sorted(set(grp[grp > 0]))))
+    loc     = np.flatnonzero(grp == 0)
+    row_loc = int(loc[0]) if len(loc) else -1
+    p1      = float(pow1)
+    p2      = p1 if pow2 is None else float(pow2)
+    f1      = float(f[0]) if f1 is None else float(f1)
+    f2      = float(f[-1]) if f2 is None else float(f2)
+    if p1 < 0 or p2 < 0:
+        fail('need pow1 >= 0 and pow2 >= 0')
+    if (p1 > 0 or p2 > 0) and row_loc < 0:
+        fail('a local-source power needs the local source, group 0, in srcs=')
+    nstack = int(nstack)
+    seedph = int(seedph)
+    ntaper = int(ntaper)
+    maxlag = 0.5 / df if maxlag is None else float(maxlag)
+    dt     = 0.25 / float(f[-1]) if dt is None else float(dt)
+    chunk  = int(chunk)
+    if nstack < 0 or ntaper < 0 or 2 * ntaper > nf or chunk < 1:
+        fail('need nstack >= 0, 0 <= 2 ntaper <= the frequencies, chunk >= 1')
+    if maxlag <= 0 or dt <= 0 or dt > maxlag:
+        fail('need 0 < dt <= maxlag')
+    nlag = int(round(2.0 * maxlag / dt)) + 1
+    lag  = -maxlag + dt * np.arange(nlag)
+    ploc = power_law(f, f1, f2, p1, p2)
+    Em   = lag_matrix(f, df, lag, ntaper)
+
+    t0  = time.time()
+    Gv  = np.asarray(src.array).reshape(nf, ntgt, nsta)
+    coh = np.zeros((nf, nsta, nsta), np.complex64)
+    for k in range(nf):
+        coh[k] = coherency(Gv[k], rows, row_loc, float(ploc[k]), k, seed, nstack,
+                           seedph).astype(np.complex64)
+        log.debug(f'{f[k]:.4g} Hz')
+    t1   = time.time()
+    axes = [rsf.Axis(nlag, dt, -maxlag, 'Lag', 's'),
+            rsf.Axis(nsta, 1.0, 0.0, 'Receiver', None),
+            rsf.Axis(nsta, 1.0, 0.0, 'Master', None),
+            rsf.Axis(1, 1.0, 0.0, 'Block', None)]
+    vol  = store.result_array((1, nsta, nsta, nlag), '=f4')
+    arr  = vol.reshape(nsta, nsta, nlag)
+    for m0 in range(0, nsta, chunk):
+        m1 = min(m0 + chunk, nsta)
+        arr[m0:m1] = np.real(np.tensordot(coh[:, m0:m1, :], Em,
+                                          axes=([0], [0]))).astype('=f4')
+    log.info(f'seed {seed}, {len(rows)} annulus sources'
+             + (f' and the local source at power {ploc[0]:.3g} to {ploc[-1]:.3g}'
+                if row_loc >= 0 else '')
+             + f'; {nsta} stations, {nlag} lags; spectra {t1 - t0:.0f} s, lags '
+             f'{time.time() - t1:.0f} s')
+    line = cliargs.stamp_call(PROG, call, [g])
+    return store.MemoryStore(vol, axes, header={'xcorr_blocks': 'ZZ'}, history=[line])
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
@@ -119,79 +234,19 @@ def main(argv):
         if out in (None, '-', ''):
             t.fail('the correlations are written to a named file: out=c.rsf or a '
                    'second positional')
-        if 'srcs' not in opt:
-            t.fail('srcs= must be given')
-        src = rsf.open(files[0])
-        if src.data_format != 'native_complex' or len(src.axes) < 3:
-            t.fail('the input must be what membrane writes: complex, stations on '
-                   'axis 1, targets on axis 2, frequency on axis 3')
-        nsta, ntgt, nf = src.axes[0].n, src.axes[1].n, src.axes[2].n
-        f  = sg.centres(src.axes[2])
-        df = float(src.axes[2].d)
-        if nf < 2 or df <= 0 or f[0] <= 0:
-            t.fail('axis 3 must be at least two frequencies above 0 Hz, evenly spaced')
-        tab = sg.read_table(opt['srcs'], 3, t.fail, 'srcs=')
-        if len(tab) != ntgt:
-            t.fail(f'srcs= holds {len(tab)} sources for the {ntgt} targets of the input')
-        seed   = t.i('seed', 1)
-        grp    = np.rint(tab[:, 2]).astype(int)
-        rows   = np.flatnonzero(grp == seed)
-        if len(rows) == 0:
-            t.fail(f'no source of seed {seed} in srcs=: the seeds there are '
-                   + ', '.join(str(s) for s in sorted(set(grp[grp > 0]))))
-        loc     = np.flatnonzero(grp == 0)
-        row_loc = int(loc[0]) if len(loc) else -1
-        p1      = t.f('pow1', 0.0)
-        p2      = t.f('pow2', p1)
-        f1      = t.f('f1', float(f[0]))
-        f2      = t.f('f2', float(f[-1]))
-        if p1 < 0 or p2 < 0:
-            t.fail('need pow1 >= 0 and pow2 >= 0')
-        if (p1 > 0 or p2 > 0) and row_loc < 0:
-            t.fail('a local-source power needs the local source, group 0, in srcs=')
-        nstack = t.i('nstack', 0)
-        seedph = t.i('seedph', 2000)
-        ntaper = t.i('ntaper', 2)
-        maxlag = t.f('maxlag', 0.5 / df)
-        dt     = t.f('dt', 0.25 / float(f[-1]))
-        chunk  = t.i('chunk', 64)
-        if nstack < 0 or ntaper < 0 or 2 * ntaper > nf or chunk < 1:
-            t.fail('need nstack >= 0, 0 <= 2 ntaper <= the frequencies, chunk >= 1')
-        if maxlag <= 0 or dt <= 0 or dt > maxlag:
-            t.fail('need 0 < dt <= maxlag')
-        nlag = int(round(2.0 * maxlag / dt)) + 1
-        lag  = -maxlag + dt * np.arange(nlag)
-        ploc = power_law(f, f1, f2, p1, p2)
-        Em   = lag_matrix(f, df, lag, ntaper)
-
-        t0  = time.time()
-        Gv  = np.asarray(src.array).reshape(nf, ntgt, nsta)
-        coh = np.zeros((nf, nsta, nsta), np.complex64)
-        for k in range(nf):
-            coh[k] = coherency(Gv[k], rows, row_loc, float(ploc[k]), k, seed, nstack,
-                               seedph).astype(np.complex64)
+        kw = {name: opt[name] for name in ('srcs',) if name in opt}
+        kw.update({name: t.f(name) for name in FLOATS if name in opt})
+        kw.update({name: t.i(name) for name in INTS if name in opt})
+        with cliargs.notes_on_stderr(PROG) as log:
+            ## each frequency, when asked
             if verb:
-                print(f'{PROG}: {f[k]:.4g} Hz', file=sys.stderr)
-        t1 = time.time()
-        line = cliargs.stamp(PROG, opt, files)
-        axes = [rsf.Axis(nlag, dt, -maxlag, 'Lag', 's'),
-                rsf.Axis(nsta, 1.0, 0.0, 'Receiver', None),
-                rsf.Axis(nsta, 1.0, 0.0, 'Master', None),
-                rsf.Axis(1, 1.0, 0.0, 'Block', None)]
-        with rsf.create(out, axes, dtype='float32', history=line, pack=pack,
-                        keys={'xcorr_blocks': 'ZZ'}) as g:
-            arr = g.array.reshape(nsta, nsta, nlag)
-            for m0 in range(0, nsta, chunk):
-                m1 = min(m0 + chunk, nsta)
-                arr[m0:m1] = np.real(np.tensordot(coh[:, m0:m1, :], Em,
-                                                  axes=([0], [0]))).astype('=f4')
-        print(f'{PROG}: seed {seed}, {len(rows)} annulus sources'
-              + (f' and the local source at power {ploc[0]:.3g} to {ploc[-1]:.3g}'
-                 if row_loc >= 0 else '')
-              + f'; {nsta} stations, {nlag} lags; spectra {t1 - t0:.0f} s, lags '
-              f'{time.time() - t1:.0f} s', file=sys.stderr)
+                log.setLevel(logging.DEBUG)
+                for h in log.handlers:
+                    h.setLevel(logging.DEBUG)
+            res = run(files[0], **kw)
+        store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

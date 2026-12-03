@@ -25,9 +25,18 @@ a python-backed tool's function returns (ADR 0046, the amendment of
 2026-12-01). as_store() takes a path or a store, which is what such a
 function accepts for each input, and write() puts any store to an rsf
 file.
+
+A function's result too large for memory is held in a temporary file
+(ruled 2026-12-02): result_array() gives zeros in memory up to half
+of mem_budget(), the C tools' memory budget, and beyond it zeros in
+an unlinked temporary file, mapped, so the command line's memory use
+is what it was when it wrote straight into its output. The file is
+made where TMPDIR names (python's tempfile.gettempdir()): on a node
+whose /tmp is small, point TMPDIR at a scratch file system.
 '''
 import os
 import re
+import tempfile
 from abc import ABC, abstractmethod
 
 import numpy as np
@@ -205,3 +214,125 @@ def write(path, store, history=None, keys=None, pack=None, binary=None):
                     history=lines) as w:
         w.array[:] = arr.reshape(w.array.shape)
     return path
+
+
+## ---- the memory budget, as the C tools have it (src/cli/gbutil.c) ----
+
+_NUM = re.compile(r'\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?')
+
+
+def _atof(text):
+    '''the number text starts with, 0 when none, as C's atof reads it.'''
+    m = _NUM.match(text)
+    return float(m.group(0)) if m else 0.0
+
+
+def _limit_file(path):
+    '''one cgroup limit file: a byte count, or -1 for "max", the huge
+    sentinels of no limit, or no file.'''
+    try:
+        with open(path) as fp:
+            line = fp.readline()
+    except OSError:
+        return -1
+    m = re.match(r'\s*[+-]?\d+', line)
+    if m is None:
+        return -1
+    v = int(m.group(0))
+    return -1 if (v <= 0 or v >= 1 << 62) else v
+
+
+def _cgroup_limit():
+    '''the cgroup's memory limit, walking from the process's own group
+    to the root so a limit set on a parent is found; v2 names the
+    group on a "0::" line of /proc/self/cgroup, v1 on a memory line.'''
+    try:
+        with open('/proc/self/cgroup') as fp:
+            lines = fp.read().splitlines()
+    except OSError:
+        return -1
+    group, v2 = '', False
+    for line in lines:
+        if line.startswith('0::'):
+            group, v2 = line[3:], True
+            break
+        at = line.find(':memory:')
+        if at < 0:
+            at = line.find(',memory:')
+        if at >= 0:
+            group = line[line.index(':', at + 1) + 1:]
+            break
+    if not group:
+        return -1
+    while True:
+        lim = _limit_file(f'/sys/fs/cgroup{group}/memory.max' if v2 else
+                          f'/sys/fs/cgroup/memory{group}/memory.limit_in_bytes')
+        if lim > 0 or not group or '/' not in group:
+            return lim
+        group = group[:group.rindex('/')]
+
+
+def _slurm_limit():
+    '''the slurm job's memory: SLURM_MEM_PER_NODE in MB, else
+    SLURM_MEM_PER_CPU times SLURM_CPUS_ON_NODE; -1 when not set.'''
+    node = os.environ.get('SLURM_MEM_PER_NODE', '')
+    cpu  = os.environ.get('SLURM_MEM_PER_CPU', '')
+    ncpu = os.environ.get('SLURM_CPUS_ON_NODE', '')
+    mb   = 0.0
+    if node:
+        mb = _atof(node)
+    elif cpu and ncpu:
+        mb = _atof(cpu) * _atof(ncpu)
+    return int(mb * 1048576.0) if mb > 0.0 else -1
+
+
+def _physical_limit():
+    '''the machine's physical memory in bytes, -1 when not known.'''
+    try:
+        pages, psize = os.sysconf('SC_PHYS_PAGES'), os.sysconf('SC_PAGE_SIZE')
+    except (AttributeError, ValueError, OSError):
+        return -1
+    return pages * psize if pages > 0 and psize > 0 else -1
+
+
+def mem_budget():
+    '''
+    The memory a tool may use, in bytes: the C tools' budget
+    (gbcli_mem_budget, src/cli/gbutil.c) without their mem= option.
+    The smallest of the physical memory, the cgroup's limit and the
+    slurm job's, 8 GB when none is known, times 0.7, at least 64 MB.
+
+    Returns:
+        (int): the budget [bytes]
+    '''
+    lim = _physical_limit()
+    for lv in (_cgroup_limit(), _slurm_limit()):
+        if lv > 0 and (lim < 0 or lv < lim):
+            lim = lv
+    if lim < 0:
+        lim = 8 << 30
+    return max(int(lim * 0.7), 64 << 20)
+
+
+def result_array(shape, dtype):
+    '''
+    Zeros for a function's result: in memory when the array is at most
+    half of mem_budget(), else in a temporary file under
+    tempfile.gettempdir() (TMPDIR; point it at scratch where /tmp is
+    small), unlinked at once and mapped read and write, so the
+    operating system pages it and nothing is left behind.
+
+    Args:
+        shape (tuple): the array's shape, numpy order
+        dtype (str or numpy.dtype): the array's type
+
+    Returns:
+        (numpy.ndarray): zeros, a numpy.memmap when held in a file
+    '''
+    dt     = np.dtype(dtype)
+    nbytes = int(np.prod(shape, dtype=np.int64)) * dt.itemsize
+    if nbytes <= mem_budget() // 2:
+        return np.zeros(shape, dt)
+    with tempfile.TemporaryFile(dir=tempfile.gettempdir()) as fp:
+        fp.truncate(nbytes)
+        return np.memmap(fp, dtype=dt, mode='r+', shape=tuple(shape))

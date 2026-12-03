@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 00:15 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -621,7 +621,9 @@ split.rsf [[0.0, 3.0, 0.0, 0.0], [0.0, 3.0, 0.0, 0.0]]
 The mirror path spells out where the header is. Here that is
 `$GB_DATAPATH` followed by the header's absolute directory, because
 this ran outside the home directory; a header under the home directory
-maps to `$GB_DATAPATH/myhome/` and its path below home. The two files
+maps to `$GB_DATAPATH/myhome/` and its path below home; a top-level
+`myhome`, `myhome_` and so on outside the home takes one underscore
+more, so the two never meet. The two files
 hold the same values, since a reader follows `in=` and nothing else.
 
 A named output with neither `GB_DATAPATH` nor `pack=y` is refused,

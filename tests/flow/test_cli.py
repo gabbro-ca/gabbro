@@ -25,6 +25,7 @@ as cwd and an environment that never mentions the repo.
     tests/flow/test_cli.py --build build-make
 '''
 import argparse
+import atexit
 import importlib.util
 import json
 import os
@@ -37,9 +38,20 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'flow_cli: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 fails  = []
 checks = 0
@@ -623,6 +635,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowcli-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -1347,8 +1360,6 @@ def main():
     nothing_planted_runs(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 
