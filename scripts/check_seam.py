@@ -72,7 +72,7 @@ _PY = f'python/{PACKAGE}'
 ## first commit.
 STARTED_WITH = frozenset((
     'io.convert',
-    'passive.backproject',
+    'passive.backproject', 'passive.datavec', 'passive.ddreloc',
     'passive.hypoloc', 'passive.jointvs', 'passive.membrane',
     'passive.noisecorr', 'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo', 'passive.recovery',
