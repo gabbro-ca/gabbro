@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
 - `ea65d7eb` (2026-12-03) docs: the location spec counts the 59 runs of hypoloc and ddreloc that were compared
 - `326d2381` (2026-12-03) ddreloc: no event in the system leaves the grid of the fields, and one given off it is left out
