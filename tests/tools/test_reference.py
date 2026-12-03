@@ -2519,6 +2519,34 @@ def test_bandpass(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    a64  = fine64(rng, (4, 64))
+    src8 = work / 'bp_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, kw in [
+        (['flo=10', 'fhi=60'],             dict(flo=10.0, fhi=60.0)),
+        (['flo=5', 'fhi=50', 'nlo=2', 'nhi=8'],
+         dict(flo=5.0, fhi=50.0, nlo=2, nhi=8)),
+    ]:
+        out = work / 'bp_out64.rsf'
+        p = run(build, 'bandpass', *args, src8, out=out)
+        check(f'bandpass {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = bandpass_ref(a64, 0.004, **kw)
+        got = read_output(out)
+        check(f'bandpass {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'bandpass {" ".join(args)} on double matches numpy '
+              f'float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
     ## the first review's 3.4: the product is circular. a trace that
     ## drifts from 0 to 5 counts under the chain's flo=0.5, against the
     ## linear convolution (the same response on a transform 256 traces

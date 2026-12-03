@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -23,6 +23,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -113,7 +114,7 @@ static void scale_half(double *hc, const double *h, int n)
 /* one trace filtered in place: zero-padded to nfft (nfft = nin when
  * pad=n), transformed, the bins scaled, transformed back, and the
  * first nin samples kept. hc is this thread's scratch. */
-static int filter_trace(float *trace, const double *h, double *hc,
+static int filter_trace(double *trace, const double *h, double *hc,
                         rfft_plan plan, int nin, int nfft)
 {
     int i;
@@ -123,7 +124,7 @@ static int filter_trace(float *trace, const double *h, double *hc,
     if (rfft_forward(plan, hc, 1.0) != 0) return -1;
     scale_half(hc, h, nfft);
     if (rfft_backward(plan, hc, 1.0 / (double)nfft) != 0) return -1;
-    for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
+    for (i = 0; i < nin; i++) trace[i] = hc[i];
     return 0;
 }
 
@@ -133,7 +134,7 @@ int gb_tool_bandpass(int argc, char **argv)
     gb_error   e;
     gb_file   *in   = NULL;
     gb_file   *out  = NULL;
-    float     *data = NULL;
+    double    *data = NULL;
     double    *hc   = NULL;
     double    *h    = NULL;
     rfft_plan *plan = NULL;
@@ -199,11 +200,9 @@ int gb_tool_bandpass(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first (a complex "
-                      "spectrum already has fft1's axis to window)");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE " (a complex spectrum already "
+                      "has fft1's axis to window)");
         goto done;
     }
 
@@ -295,7 +294,7 @@ int gb_tool_bandpass(int argc, char **argv)
         int       bad = 0;
         int       b;
 
-        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
+        got = gb_read_reals(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("bandpass", &e); goto done; }
         if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
@@ -319,7 +318,7 @@ int gb_tool_bandpass(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
+        if (gb_write_reals(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
             rc = gbcli_fail("bandpass", &e);
             goto done;
         }

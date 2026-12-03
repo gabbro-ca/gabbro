@@ -314,13 +314,15 @@ static const char desc_bandpass[] =
     "an edge transient from that truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else.\n"
+    "The transform is double either way, and the output keeps the\n"
+    "input's type: double in, double out.\n";
 static const char *const usage_bandpass[] = {
     "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_bandpass[] = {
