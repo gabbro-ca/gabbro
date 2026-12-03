@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a3e3bbf6` (2026-12-03) ftan: a float recs= and ref= are held as float, as before, and a double one as double
 - `31e7e774` (2026-12-03) ftan: pairout= is double when the volume or recs= is, the coordinates as recs= holds them
 - `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
 - `86fc50aa` (2026-12-03) deco: double in gives double out, the solve double either way
