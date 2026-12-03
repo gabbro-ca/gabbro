@@ -281,3 +281,39 @@ fn refuses_an_output_whose_binary_is_the_input() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("also an input"));
     assert_eq!(fs::read(dir.join("y.rsf@")).unwrap(), bin);
 }
+
+#[test]
+fn chain_refuses_its_own_options_on_a_step() {
+    let dir = workdir("chainopts");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    // --mem on smooth, which has one as a tool; the others on window
+    for step in [&["window", "--n1", "3", "--pack"][..], &["window", "--binary", "beside"], &["window", "-v"], &["smooth", "--rect1", "2", "--mem", "2"]] {
+        let opt = step[step.len() - 1];
+        let mut words = vec!["chain", "in.rsf", "out.rsf", "--"];
+        words.extend(step);
+        let o = gb(&dir, &words).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("is the chain's"), "{opt}: {err}");
+        assert!(!dir.join("out.rsf").exists());
+    }
+}
+
+#[test]
+fn chain_history_is_the_pipes() {
+    // the same history lines as the tools piped together: the first step
+    // reading the file, the rest reading a pipe
+    let dir = workdir("history");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let gbp = |args: &str| format!("{GB} {args}");
+    let pipe = format!("{} | {} | {} > piped.rsf", gbp("window --n1 3 in.rsf"), gbp("smooth --rect1 2"), gbp("transp --pack"));
+    let shell = if cfg!(windows) { ("cmd", "/C") } else { ("sh", "-c") };
+    let o = Command::new(shell.0).arg(shell.1).arg(&pipe).current_dir(&dir).env("GB_DATAPATH", dir.join("dp")).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    ok(gb(&dir, &["chain", "--pack", "in.rsf", "chained.rsf", "--", "window", "--n1", "3", ":", "smooth", "--rect1", "2", ":", "transp"])
+        .output()
+        .unwrap());
+    let history = |p: &str| -> Vec<String> {
+        read_rsf(&dir.join(p)).0.lines().filter(|l| l.starts_with("# ")).map(String::from).collect()
+    };
+    assert_eq!(history("piped.rsf"), history("chained.rsf"));
+}

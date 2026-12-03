@@ -5,6 +5,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
+use std::path::PathBuf;
+
+use clap::parser::ValueSource;
 use clap::{Arg, ArgMatches, Command};
 use gabbro_core::pipeline::{Pipeline, Step};
 use gabbro_core::{bail, Error, Result};
@@ -39,29 +42,45 @@ pub fn command() -> Command {
     )
 }
 
+/// Options a step would take as a tool that belong to the chain as a
+/// whole: where the files are and go, how the output is laid out, and the
+/// memory whole steps may hold. A step that names one is refused, since
+/// only the chain's own would take effect.
+const CHAIN_OPTIONS: &[(&str, &str)] = &[
+    ("files", "the files are the chain's"),
+    ("out", "--out is the chain's"),
+    ("pack", "--pack is the chain's"),
+    ("binary", "--binary is the chain's"),
+    ("verbose", "--verbose is the chain's"),
+    ("mem", "--mem is the chain's"),
+];
+
 /// The steps of a chain, from tool names and their options separated by
-/// `:` tokens, each parsed by the tool's own command.
-pub fn parse<S: AsRef<str>>(words: &[S]) -> Result<Pipeline> {
+/// `:` tokens, each parsed by the tool's own command. `inputs` are the
+/// chain's, for the history: the first step is stamped reading them and
+/// the rest reading a pipe, as the same tools piped together are.
+pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<Pipeline> {
     let mut p = Pipeline::new();
     p.name_steps();
     let words: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
-    for seg in words.split(|w| *w == ":") {
+    for (i, seg) in words.split(|w| *w == ":").enumerate() {
         let Some(&name) = seg.first() else { bail!("an empty step (two ':' in a row, or one at an end)") };
         let tool = find(name).ok_or_else(|| Error::new(format!("no tool named '{name}'")))?;
         let Some(step_of) = tool.step else { bail!("{name} cannot be a step") };
         let m = (tool.command)().try_get_matches_from(seg).map_err(|e| Error::new(format!("{name}: {e}")))?;
-        for routing in ["files", "out"] {
-            if m.contains_id(routing) && m.value_source(routing) == Some(clap::parser::ValueSource::CommandLine) {
-                bail!("{name}: the files are the chain's, given before the --, not a step's");
-            }
+        let given = |id: &str| m.try_contains_id(id).unwrap_or(false) && m.value_source(id) == Some(ValueSource::CommandLine);
+        if let Some((_, what)) = CHAIN_OPTIONS.iter().find(|(id, _)| given(id)) {
+            bail!("{name}: {what}, given before the --, not a step's");
         }
         let step: Step = step_of(&m).map_err(|e| Error::new(format!("{name}: {e}")))?;
-        p.push(name, step, cli::stamp(name, &m, &[]));
+        let read = if i == 0 { inputs.to_vec() } else { vec![None] };
+        p.push(name, step, cli::stamp(name, &m, &read));
     }
     Ok(p)
 }
 
 pub fn run(m: &ArgMatches) -> Result<()> {
     let words: Vec<String> = m.get_many::<String>("steps").map(|v| v.cloned().collect()).unwrap_or_default();
-    cli::run_pipeline("chain", m, parse(&words)?)
+    let (inputs, _) = cli::files(m, 1)?;
+    cli::run_pipeline("chain", m, parse(&words, &inputs)?)
 }

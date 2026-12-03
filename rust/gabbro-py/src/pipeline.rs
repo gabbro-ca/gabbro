@@ -69,7 +69,11 @@ pub(crate) fn chain<'py>(
     pack: bool,
     beside: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let p: Pipeline = gabbro_cli::tools::chain::parse(&words(py, &steps)?).map_err(err)?;
+    // the history names the input file the chain reads, or a pipe ("-")
+    // for samples handed over from python
+    let path: Option<PathBuf> =
+        if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? { Some(src.extract()?) } else { None };
+    let p: Pipeline = gabbro_cli::tools::chain::parse(&words(py, &steps)?, &[path]).map_err(err)?;
     let layout = layout(pack, beside)?;
 
     // a path: the core reads it, mapped or streamed, as gb would
