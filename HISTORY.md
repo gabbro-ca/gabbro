@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fc9e3581` (2026-12-03) adr 0032: tranche 1 is the tools that only move, scale or filter samples
 - `120594ff` (2026-12-03) adr 0032: 41 of the issue's 44 pages refused double, not 44
 - `1ec20912` (2026-12-03) adr 0032: slant, beamsteer and dispersion are tranche 3 of the float64 order
 - `0d126001` (2026-12-03) bandpass: a float input's block of traces stays float
