@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -91,10 +91,14 @@ def main():
         if rc:
             bad.append(f'correlate {na},{nb}: {err[:40]}')
         else:
+            ## 2026-12-02 14:24 MST: the maintainer ruled on 2026-12-02
+            ## (issue #151) that the default maxlag is max(na, nb) - 1,
+            ## every lag at which the two lengths overlap; it was
+            ## min(na, nb) - 1. a lag past numpy's full range is zero.
             c, f = gb.read('c.rsf')
             full = np.correlate(av, bv, 'full')
-            ml   = min(na, nb) - 1
-            ref  = np.array([full[l + nb - 1] for l in range(-ml, ml + 1)])
+            ml   = max(na, nb) - 1
+            ref  = np.array([full[l + nb - 1] if 0 <= l + nb - 1 < full.size else 0.0 for l in range(-ml, ml + 1)])
             worst = max(worst, float(np.abs(c[0] - ref).max()))
             if abs(f.axes[0].o - (0.2 + 0.1 - ml * 0.1)) > 1e-9:
                 bad.append(f'correlate {na},{nb} origin {f.axes[0].o}')

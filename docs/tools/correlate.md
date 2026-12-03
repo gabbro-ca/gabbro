@@ -17,11 +17,11 @@ pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's
 interval, centred so that o1 = oa - ob - maxlag d: the axis
 carries the true time lag, origins included, and the
 autocorrelation of a file with itself peaks at lag zero. maxlag=
-is in samples and covers the full overlap of the two lengths
-unless said; one past any overlap is refused. The intervals must
-match exactly. Both inputs are held whole in memory, and the
-output beside them. Float data only; run dd first for anything
-else.
+is in samples and is the longer length less one unless said,
+every lag at which the two lengths overlap; one past any overlap
+is refused. The intervals must match exactly. Both inputs are
+held whole in memory, and the output beside them. Float data
+only; run dd first for anything else.
 
 ## Inputs
 
@@ -34,7 +34,7 @@ else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `maxlag=` | int | the full overlap | largest lag in samples; the lag axis holds 2 maxlag + 1 of them |
+| `maxlag=` | int | the longer length less one | largest lag in samples; the lag axis holds 2 maxlag + 1 of them |
 
 ## Examples
 

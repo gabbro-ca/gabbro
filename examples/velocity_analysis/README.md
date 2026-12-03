@@ -1,6 +1,6 @@
 # Velocity analysis of CMP gathers of known velocity
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-11-30 12:17 MST
 
 We recover the rms velocity of three synthetic CMP gathers from their
 semblance scans, correct each gather's moveout with the picked
@@ -26,7 +26,7 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 
 Each gather is made by `math` in one expression: four Ricker
 reflections, each on its hyperbola $t = \sqrt{t_0^2 + x^2 / v^2}$,
-with $v = v_0 + 0.4\,t_0$ and $v_0$ of 1.5, 1.7, and 1.9 km/s for the
+with $v = v_0 + 0.4\thinspace t_0$ and $v_0$ of 1.5, 1.7, and 1.9 km/s for the
 three gathers, then `noise` with a seed per gather. `f.map` runs one
 `velan` scan over the three gathers. A python action picks each scan
 into an rms velocity trace; `nmo` reads that trace through `vel=`, so

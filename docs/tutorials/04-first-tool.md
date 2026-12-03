@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-10-12 10:14 MDT
+Updated 2026-11-30 12:17 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -244,7 +244,7 @@ samples of the second, and so on, so for a cube of three axes the
 sample at indices $(i_1, i_2, i_3)$, counted from zero, sits at
 element
 
-$$k = i_1 + n_1\,(i_2 + n_2\, i_3).$$
+$$k = i_1 + n_1\thinspace(i_2 + n_2\thinspace i_3).$$
 
 Stepping $i_1$ by one steps one element; stepping $i_2$ steps $n_1$.
 So the loop over axis 1 is the inner one, the one that walks adjacent

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -34,7 +35,6 @@ and of two independent half gathers. numpy only.
 '''
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
@@ -392,9 +392,7 @@ def open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name a gather or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 def parse_args(argv):

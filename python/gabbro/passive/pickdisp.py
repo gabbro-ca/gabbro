@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -37,12 +37,12 @@ J0 - J2 kernel of Love and radial Rayleigh waves in both tiers (ADR
 '''
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
 from .. import cliargs
 from ..io import rsf
+from . import corrpairs as cp
 from . import seislib_pick as sp
 
 PROG = 'pickdisp'
@@ -90,9 +90,7 @@ def _open_input(name, scratch):
         return rsf.open(name)
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 ## ---- the numerics, each a pure function the reference test repeats ---
@@ -650,11 +648,11 @@ def main(argv):
             data = np.asarray(vol.array).reshape(nblk, n3, n2, n1)[ib]
 
             recs = rsf.open(opt['recs'])
-            xy = np.asarray(recs.array).reshape(-1, 2)
+            xy = cp.as_pairs(recs, 'recs', opt['recs'], fail)
             if xy.shape[0] != n2:
                 fail(f'recs= holds {xy.shape[0]} stations for {n2} receivers')
             refc = rsf.open(opt['ref'])
-            rc = np.asarray(refc.array).reshape(-1, 2)
+            rc = cp.as_pairs(refc, 'ref', opt['ref'], fail)
             ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
             if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
                 fail('ref= needs at least two points with increasing frequency')

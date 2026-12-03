@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -38,6 +38,18 @@ int gb_hdr_value_ok(const char *v);
  * is written exactly as it is, which is the one form the reference
  * reader and ours read alike (docs/specs/rsf-v1.md, escapes). 1 or 0. */
 int gb_hdr_value_plain(const char *v);
+
+/* the reader binds a key shorter than this and takes a longer run of
+ * key characters for prose. */
+#define GB_HDR_KEY_MAX 256
+
+/* a key as the grammar binds it (docs/specs/rsf-v1.md, the header
+ * grammar): a letter or an underscore, then letters, digits and
+ * underscores, under GB_HDR_KEY_MAX characters. 1 or 0. a key
+ * holding a newline, a blank, a quote or an equals sign would write
+ * a line the reader binds as something else, another key's value
+ * among them, so a writer refuses it before anything is written. */
+int gb_hdr_key_ok(const char *k);
 
 /* what a line of header text is. a line whose first token is a
  * key=value binding is a KEYS line and every token on it binds. a
