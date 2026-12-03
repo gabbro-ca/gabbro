@@ -5653,14 +5653,15 @@ static const char desc_stretch[] =
     "the forward did. An inverse whose parameters contradict the\n"
     "recorded ones is refused. Interpolation is linear both ways, so a\n"
     "round trip is close, not bit-exact. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The interpolation is double either way,\n"
+    "and the output keeps the input's type: double in, double out.\n";
 static const char *const usage_stretch[] = {
     "" GB_CLI_PREFIX "stretch [rule=pow] [power=2] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stretch inv=y < stretched.rsf > trace.rsf",
 };
 static const gb_input inputs_stretch[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_stretch[] = {

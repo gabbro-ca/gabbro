@@ -2145,6 +2145,56 @@ def test_stretch(build, work):
               f.axes[0].o == 0.1 and f.axes[0].label == 'Time',
               repr(f.axes[0]))
 
+    ## float64 in, float64 out, both ways: the interpolation was double
+    ## already, and now so are the samples it reads and writes
+    a64  = fine64(rng, (3, 48))
+    src8 = work / 'str_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(48, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    for args, inv_f in [
+        (['power=2'],    lambda s: np.sqrt(s)),
+        (['rule=log'],   np.exp),
+    ]:
+        out = work / 'str_out64.rsf'
+        p = run(build, 'stretch', *args, src8, out=out)
+        check(f'stretch {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        f = rsf.RsfFile(out)
+        s_grid = f.axes[0].o + f.axes[0].d * np.arange(f.axes[0].n)
+        t_of_s = np.clip(inv_f(s_grid), t_in[0], t_in[-1])
+        ref = np.stack([np.interp(t_of_s, t_in, tr) for tr in a64])
+        got = read_output(out)
+        check(f'stretch {" ".join(args)} on double writes native_double',
+              f.data_format == 'native_double', f.data_format)
+        check(f'stretch {" ".join(args)} on double matches numpy.interp '
+              f'in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    mid8  = work / 'str_mid64.rsf'
+    back8 = work / 'str_back64.rsf'
+    p = run(build, 'stretch', src8, out=mid8)
+    q = run(build, 'stretch', 'inv=y', mid8, out=back8)
+    check('stretch inv=y on double runs', p.returncode == 0 and
+          q.returncode == 0, p.stderr + q.stderr)
+    if q.returncode == 0:
+        fm, fb = rsf.RsfFile(mid8), rsf.RsfFile(back8)
+        s_mid  = fm.axes[0].o + fm.axes[0].d * np.arange(fm.axes[0].n)
+        t_back = fb.axes[0].o + fb.axes[0].d * np.arange(fb.axes[0].n)
+        ref = np.stack([np.interp(t_back ** 2, s_mid, tr)
+                        for tr in read_output(mid8)])
+        got = read_output(back8)
+        check('stretch inv=y on double writes native_double',
+              fb.data_format == 'native_double', fb.data_format)
+        check(f'stretch inv=y on double matches numpy.interp in float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- wavelet -------------------------------------------------------
 ## a generator against a generator: numpy builds the ricker and the
