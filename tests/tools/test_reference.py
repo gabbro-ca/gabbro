@@ -10828,6 +10828,57 @@ def test_refrhead(build, work):
     check('refrhead H6 two halves of one head wave pass the split gate, and the whole is a refraction',
           vals['gate_split'] == 1 and vals['refraction'] == 1, f'{vals}')
 
+    ## H7, double through (issue #195): a gather whose values float32
+    ## cannot hold, written as native_double, gives the measurement,
+    ## stackout= and beamout= as double, each the module's evaluation of
+    ## sect. 5 in float64 on the same samples, to the bit. split= is a
+    ## second gather, a data input: a float gather with a double split=
+    ## is promoted to double, and so is the reverse; fold=, splitfold=
+    ## and column= are tables
+    g7, l7, o7 = rh_gather(4430.0, 1.0, noise=0.1, seed=7)
+    ax7  = [rsf.Axis(len(l7), 0.02, l7[0], 'lag', 's'), rsf.Axis(len(o7), 50.0, 0.0, 'offset', 'm')]
+    lag7 = l7[0] + 0.02 * np.arange(len(l7))
+    gd7  = work / 'rh_h7.rsf'
+    write_double(gd7, g7, ax7)
+    a7   = ['vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,7000', 'tmin=0.3', 'nboot=20', 'nbootc=5', 'nc=301']
+    out7 = {n: work / f'rh_h7_{n}.rsf' for n in ('out', 'stackout', 'beamout')}
+    p    = run(build, 'refrhead', *a7, f'stackout={out7["stackout"]}', f'beamout={out7["beamout"]}', gd7,
+               out=out7['out'])
+    check('refrhead H7 the gather holds values float32 cannot', bool(np.all(g7 != g7.astype('=f4'))))
+    check('refrhead H7 a double gather writes the measurement, stackout= and beamout= as native_double',
+          p.returncode == 0 and all(out_format(f) == 'native_double' for f in out7.values()),
+          p.stderr[-300:] + str([out_format(f) for f in out7.values() if f.exists()]))
+    par7 = dict(rh.PAR, nboot=20, nboot_c=5, nc=301, min_fold=3.0)
+    fd7  = np.full(len(o7), 3.0)
+    v7, m7, _ = rh.measure(g7, lag7, o7, fd7, 'pos', par7, (1.2, 1.9), (3000.0, 8000.0),
+                           (3000.0, 7000.0), 0.3, None)
+    row7 = np.array([v7[k] for k in rh.FIELDS], float)
+    if p.returncode == 0:
+        check('refrhead H7 the double measurement, moveout stack and slant stack are sect. 5 in float64, to the bit',
+              np.array_equal(read_output(out7['out']), np.where(np.isfinite(row7), row7, 0.0))
+              and np.array_equal(read_output(out7['stackout']), m7['S'])
+              and np.array_equal(read_output(out7['beamout']), m7['B']),
+              f'{read_output(out7["out"])} against {row7}')
+    ga7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=8)
+    gb7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=9)
+    sp7  = np.stack([ga7, gb7])
+    for tag, gtype, stype in (('a float gather with a double split=', 'f4', 'f8'),
+                              ('a double gather with a float split=', 'f8', 'f4')):
+        gp7, ss7 = work / f'rh_h7_g{gtype}.rsf', work / f'rh_h7_s{stype}.rsf'
+        (write_double if gtype == 'f8' else write_input)(gp7, g7 if gtype == 'f8' else g7.astype('=f4'), ax7)
+        (write_double if stype == 'f8' else write_input)(ss7, sp7 if stype == 'f8' else sp7.astype('=f4'),
+                                                         ax7 + [rsf.Axis(2, 1.0, 0.0, 'half', None)])
+        om7 = work / f'rh_h7_m{gtype}.rsf'
+        p   = run(build, 'refrhead', *a7, f'split={ss7}', gp7, out=om7)
+        gm  = g7 if gtype == 'f8' else g7.astype('=f4').astype('=f8')
+        sm  = sp7 if stype == 'f8' else sp7.astype('=f4').astype('=f8')
+        vm, _, _ = rh.measure(gm, lag7, o7, fd7, 'pos', par7, (1.2, 1.9), (3000.0, 8000.0),
+                              (3000.0, 7000.0), 0.3, None, [(sm[0], fd7), (sm[1], fd7)])
+        rm  = np.array([vm[k] for k in rh.FIELDS], float)
+        check(f'refrhead H7 {tag} is promoted: native_double, sect. 5 in float64 on those samples, to the bit',
+              p.returncode == 0 and out_format(om7) == 'native_double'
+              and np.array_equal(read_output(om7), np.where(np.isfinite(rm), rm, 0.0)), p.stderr[-300:])
+
 
 def main():
     ap = argparse.ArgumentParser()

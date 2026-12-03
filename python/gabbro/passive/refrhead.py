@@ -472,7 +472,7 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
         splitfold (str or Store): their folds, n2 = 2; minfold everywhere when None
 
     Returns:
-        (dict): name to MemoryStore, float32: out the 19 fields of refrhead_fields=, zero for a value that does not exist; stackout the moveout stack (intercept on axis 1 [s], moveout velocity on axis 2 [m/s]) and beamout the slant stack (phase velocity on axis 1 [m/s], frequency on axis 2 [Hz]), both left out when the gather holds too few bins to fit
+        (dict): name to MemoryStore, float32, float64 each when the gather or split= is double: out the 19 fields of refrhead_fields=, zero for a value that does not exist; stackout the moveout stack (intercept on axis 1 [s], moveout velocity on axis 2 [m/s]) and beamout the slant stack (phase velocity on axis 1 [m/s], frequency on axis 2 [Hz]), both left out when the gather holds too few bins to fit
 
     Raises:
         ToolError: the refusal the command line prints
@@ -508,7 +508,8 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
     vfac = float(vfac)
     if par['nboot'] < 2 or par['nboot_c'] < 2 or not (0 < par['cmin'] < par['cmax']) or par['nc'] < 3:
         fail('need nboot and nbootc at least 2, 0 < cmin < cmax and nc at least 3')
-    gath, lag, off = gather_of(store.as_store(gath))
+    srcs           = [store.as_store(gath)]
+    gath, lag, off = gather_of(srcs[0])
     if gath.shape[0] != 1:
         fail('one gather: lag on axis 1, offset on axis 2, nothing above')
     gath = gath[0]
@@ -529,7 +530,8 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
             fail('column= needs positive thicknesses and velocities')
         column = (ca[:, 0], ca[:, 1] * vfac)
     if split is not None:
-        sg, sl, so = gather_of(store.as_store(split))
+        srcs.append(store.as_store(split))
+        sg, sl, so = gather_of(srcs[1])
         if sg.shape != (2,) + gath.shape:
             fail('split= holds two gathers of the gather\'s shape on axis 3')
         sf = np.full((2, len(off)), par['min_fold'])
@@ -539,14 +541,16 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
     vals, m, why = measure(gath, lag, off, fold, side, par, band, vwin, roff, tmin, column, split)
 
     line = cliargs.stamp_call(PROG, call, [gnam])
+    ## the gathers decide the type; fold=, splitfold= and column= are tables
+    odt  = cp.out_type(*srcs)
     row  = np.array([vals[k] for k in FIELDS], float)
-    res  = {'out': store.MemoryStore(np.where(np.isfinite(row), row, 0.0).astype('=f4'),
+    res  = {'out': store.MemoryStore(np.where(np.isfinite(row), row, 0.0).astype(odt),
                                      [rsf.Axis(len(FIELDS), 1.0, 0.0, 'field', None)],
                                      header={'refrhead_fields': ','.join(FIELDS)},
                                      history=[line])}
     if 'S' in m:
         res['stackout'] = store.MemoryStore(
-            m['S'].astype('=f4'),
+            m['S'].astype(odt),
             [rsf.Axis(len(m['t0grid']), par['dt0'], m['t0grid'][0], 'intercept', 's'),
              rsf.Axis(len(m['vgrid']), m['vgrid'][1] - m['vgrid'][0], m['vgrid'][0],
                       'moveout velocity', 'm/s')], history=[line])
@@ -554,7 +558,7 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
         cax   = np.linspace(par['cmin'], par['cmax'], par['nc'])
         fstep = m['f'][1] - m['f'][0] if len(m['f']) > 1 else 1.0
         res['beamout'] = store.MemoryStore(
-            m['B'].astype('=f4'),
+            m['B'].astype(odt),
             [rsf.Axis(len(cax), cax[1] - cax[0], cax[0], 'phase velocity', 'm/s'),
              rsf.Axis(len(m['f']), fstep, m['f'][0], 'Frequency', 'Hz')], history=[line])
     log.info(f'{vals["bins"]} bins: c {vals["c"]:.0f} +- {vals["sig_c"]:.0f} m/s (half width {vals["hw_c"]:.0f}), '

@@ -1292,6 +1292,23 @@ def refraction(build, work, rsf, store, np):
               and res['out'].history[0].startswith('# refrhead ')
               and 'vwin:3000,8000 band:1.2,1.9' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), str(res['out'].history))
+    ## a double gather (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    g64 = gth * (1.0 + 1e-9)
+    gax = rsf.open('rh.rsf').axes
+    with rsf.create('rh64.rsf', gax, dtype='float64', pack=True) as w:
+        w.array[:] = g64
+    outs = ['rh64.rsf', 'rh64_s.rsf', 'rh64_b.rsf']
+    p    = shell(build, 'refrhead', *fargs, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh64.rsf', outs[0])
+    check('refrhead on a double gather: the command line runs', p.returncode == 0, p.stderr[-400:])
+    r64, _, _ = by_tool('refrhead', refrhead.run, store.MemoryStore(g64.copy(), gax), **fit)
+    if r64 is not None and p.returncode == 0:
+        held_out('refrhead on a float64 store held in memory', r64, ('out', 'stackout', 'beamout'), outs,
+                 work, rsf, store, np)
+        check('refrhead: a float64 gather gives float64 outputs, which the command line writes as '
+              'native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double' for f in outs),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('a band upside down', dict(fit, band=(1.9, 1.2)), fargs[:1] + ['band=1.9,1.2'] + fargs[2:]),
             ('a single bootstrap draw', dict(fit, nboot=1), fargs[:4] + ['nboot=1'] + fargs[5:])]:

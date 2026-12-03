@@ -5005,12 +5005,15 @@ static const char desc_refrhead[] =
     "refraction; zero for a value that does not exist. stackout= writes\n"
     "S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\n"
     "frequency). stderr says the measurement and why a depth is missing.\n"
-    "Runs in the python package (numpy only). Float data only.\n";
+    "Runs in the python package (numpy only). Float or double: a double\n"
+    "gather or split= gives every output as double (native_double),\n"
+    "computed in double throughout; fold=, splitfold= and column= are\n"
+    "tables and do not decide the type.\n";
 static const char *const usage_refrhead[] = {
     "" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
 };
 static const gb_input inputs_refrhead[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_refrhead[] = {
