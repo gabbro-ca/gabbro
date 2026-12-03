@@ -21,8 +21,10 @@ SPECFEM3D or MTUQ installed.
   read back, in both byte orders; bad files are refused, and so is a
   key that disagrees with what the writer computes from the samples,
   a NaN for npts among them; one given as None is computed, any other
-  given as None is taken as not given, and a value no header word can
-  hold is refused naming its key.
+  the writer does not check given as None is taken as not given (nvhdr,
+  iftype and leven, which it checks, and a key it does not name are
+  refused as None), and a value no header word can hold is refused
+  naming its key, on one line.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -330,6 +332,53 @@ def test_sac(tmp):
     except Exception as exc:
         got = f'{type(exc).__name__}: {exc}'
     check(got is True, f"delta='0.5' is not the file written with delta=0.5: {got}")
+    ## the exceptions to None taken as not given: nvhdr, iftype and
+    ## leven, which the writer checks, are refused as None, and a key it
+    ## does not name is refused as None as for any value, no file left
+    ## (issue #216)
+    unnamed = 'kstnmm is not a header value this writer names'
+    for i, (key, val, need) in enumerate((('nvhdr', None, 'nvhdr=None is given and '),
+                                          ('iftype', None, 'iftype=None is given and '),
+                                          ('leven', None, 'leven=None is given and '),
+                                          ('kstnmm', None, unnamed), ('kstnmm', 'S1', unnamed))):
+        p = tmp / f'q{i}.sac'
+        try:
+            sac.write(p, y, delta=0.5, **{key: val})
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(need) and not p.exists(), f'{key}={val!r}: {got}')
+    ## e is b + (npts - 1) delta: when b and delta fit their words and e
+    ## does not, the refusal names b and delta, which were given, no file
+    ## left (issue #216)
+    for i, (dlt, b0) in enumerate(((3.4028235e38, 1.0), (1e38, 3.4e38))):
+        p = tmp / f'e{i}.sac'
+        try:
+            sac.write(p, y, delta=dlt, b=b0)
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith('e=') and f'b={b0!r}' in got and f'delta={dlt!r}' in got
+              and '\n' not in got and not p.exists(), f'e from b={b0!r} and delta={dlt!r}: {got}')
+    ## an array of two dimensions, whose repr runs over lines, is named
+    ## on one line, so the refusal stays one sentence (issue #216)
+    for i, (key, val) in enumerate((('delta', np.full((2, 2), 0.5)), ('b', np.zeros((3, 1))),
+                                    ('stla', np.zeros((2, 2))), ('nzyear', np.ones((2, 2))))):
+        p = tmp / f'a{i}.sac'
+        try:
+            sac.write(p, y, **dict(dict(delta=0.5), **{key: val}))
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        need = 'delta array(' if key == 'delta' else f'{key}=array('
+        check(got.startswith(need) and '\n' not in got and not p.exists(),
+              f'{key} as an array of shape {val.shape}: {got!r}')
 
 
 ## ---------------------------------------------------------------- geodesy

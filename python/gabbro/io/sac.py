@@ -164,10 +164,17 @@ def _num(conv, v):
         return math.nan
 
 
-def _word(k, v):
+def _show(v):
+    '''repr(v) on one line, as a refusal names it: the repr of an array
+    of two or more dimensions runs over lines.'''
+    return ' '.join(s.strip() for s in repr(v).splitlines())
+
+
+def _word(k, v, how=''):
     '''v as the header word of key k holds it: float() of it as a
     four-byte float, int() of it as a four-byte integer, its text as
-    ASCII bytes; SacError naming k for a value its word cannot hold.'''
+    ASCII bytes; SacError naming k, and how v came when how says it,
+    for a value its word cannot hold.'''
     try:
         if k in FLOATS:
             w = float(v)
@@ -181,7 +188,8 @@ def _word(k, v):
         word = ('four-byte float word' if k in FLOATS else
                 'four-byte integer word' if k in INTS else
                 f'{CHARS[k][1]}-byte ASCII text field')
-        raise SacError(f'{k}={v!r} is not a value its {word} can hold') from None
+        raise SacError(f'{k}={_show(v)}{how} is not a value its {word} '
+                       f'can hold') from None
     return w
 
 
@@ -218,14 +226,19 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         like any value that is not a positive number. A value its
         word cannot hold is refused in one sentence naming the key,
         before the file is written: text float() or int() does not
-        take, a NaN or an infinity for an integer word, a number
-        beyond the range of its four-byte word, text that is not
-        ASCII. Text that reads as a number is written as that number.
+        take, a NaN or an infinity for an integer word, a finite
+        number beyond the range of its four-byte word, text that is
+        not ASCII; e beyond its word, from b and delta that fit
+        theirs, is refused naming b and delta. Text that reads as a
+        number is written as that number. A NaN or an infinity for a
+        float word the writer neither computes nor checks is written
+        as given: issue #216 leaves whether to refuse it to the
+        maintainer.
     '''
-    x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
+    x  = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     dt = _num(float, delta)
     if not (math.isfinite(dt) and dt > 0):
-        raise SacError(f'delta {delta!r} is not a positive sample interval')
+        raise SacError(f'delta {_show(delta)} is not a positive sample interval')
     b = 0.0 if b is None else _word('b', b)
     ## a key given as None is left out, as if not given: a computed
     ## value is computed, any other word the writer does not check is
@@ -263,9 +276,13 @@ def write(path, data, delta, b=0.0, little=True, **keys):
                 leven=1, iztype=9)
     vals.update(keys)
     vals.update(calc)
+    ## e, which the writer computes, names what it comes from when its
+    ## word cannot hold it
+    how = (f', which the writer computes as b + (npts - 1) delta from '
+           f'b={b!r}, delta={dt!r} and npts={n},')
     for k, v in vals.items():
         if k in FLOATS:
-            flt[FLOATS[k]] = _word(k, v)
+            flt[FLOATS[k]] = _word(k, v, how if k == 'e' else '')
         elif k in INTS:
             its[INTS[k]] = _word(k, v)
         elif k in CHARS:

@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-03 10:54 MST
+Updated 2026-12-03 11:28 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -58,17 +58,22 @@ other float or integer key the writer neither computes nor checks,
 given as `None`, ended in python's `TypeError`, and `delta` in
 numpy's; a text key given as `None`, `kstnm` among them, wrote the
 text `None`. Text `float` or `int` does not take, a NaN or an infinity
-for an integer word, a number beyond the range of its four-byte word
-and text that is not ASCII ended in python's `ValueError`,
+for an integer word, a finite number beyond the range of its four-byte
+word (the computed `e` among them, from `b` and `delta` that fit
+theirs) and text that is not ASCII ended in python's `ValueError`,
 `OverflowError`, `struct.error` or `UnicodeEncodeError`, naming no
 key. Such a key given as `None` is now taken as not given, a text key
 left unset; `delta`, which has no default, given as `None` or as text
 `float` does not take, is refused as no positive sample interval;
-every other such value is refused in one sentence naming the key, no
-file written (sect. 3). Text that reads as a number is written as that
-number, as it always was, and `delta` given so, which numpy refused,
-is now taken as that number like every float key; no other file
-written before is refused or changed.
+every other such value is refused in one sentence naming the key, `e`
+naming `b` and `delta` as well, no file written (sect. 3). Text that
+reads as a number is written as that number, as it always was, and
+`delta` given so, which numpy refused, is now taken as that number
+like every float key; no other file written before is refused or
+changed. A NaN or an infinity for a float word the writer neither
+computes nor checks is written as given, as before: the issue leaves
+whether to refuse it to the maintainer (corrected 2026-12-03 11:28
+MST: "finite", `e` and this sentence added).
 
 ## 1. Scope
 
@@ -140,16 +145,26 @@ unset by the writer and ignored by the reader.
   written without it, `b` 0, `iztype` 9 and the other words unset, so
   `kstnm=None` leaves the station name unset, not the text `None`.
   `nvhdr`, `iftype` and `leven`, which the writer checks, are refused
-  as `None` like any value but theirs, and `delta`, which has no
+  as `None` like any value but theirs, a key the writer does not name
+  is refused as `None` as with any value, and `delta`, which has no
   default, is refused as `None` like any value that is not a positive
   number. A value its word cannot hold is refused in one sentence
   naming the key, before a file is written: for a float word a value
-  `float` does not take or one beyond the range of a four-byte float;
-  for an integer word a value `int` does not take (a NaN, an infinity,
-  text such as `'5.0'`) or one beyond the range of a four-byte
-  integer; for a text field text that is not ASCII. Text that reads as
-  a number is written as that number, so `stla='19.5'` writes the file
-  `stla=19.5` writes.
+  `float` does not take or a finite number too large for a four-byte
+  float (one that rounds to an infinity, above about
+  $3.4 \times 10^{38}$ in magnitude); for an integer word a value
+  `int` does not take (a NaN, an infinity, text such as `'5.0'`) or
+  one beyond the range of a four-byte integer; for a text field text
+  that is not ASCII. `e`, which the writer computes, is refused so
+  when `b` and `delta` fit their words and
+  $b + (n_{\rm pts} - 1)\thinspace\Delta$ does not, in a sentence that
+  names `b`, `delta` and `npts` as well. The value given is named on
+  one line, an array's repr joined, so the refusal stays one sentence.
+  Text that reads as a number is written as that number, so
+  `stla='19.5'` writes the file `stla=19.5` writes. A NaN or an
+  infinity for a float word the writer neither computes nor checks,
+  `b` or `stla`, is written as given, and with `b` so `e` is the same:
+  issue #216 leaves whether to refuse it to the maintainer.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -196,4 +211,9 @@ file; `delta` as `None` and as text, and a value no word can hold
 that is not ASCII, and text for `depmin` with no samples), refused in
 one sentence naming the key, no file left behind; text that reads as a
 number, and numbers at the edge of a word's range, written as those
-numbers, and `delta` as `'0.5'` the file `delta=0.5` writes.
+numbers, and `delta` as `'0.5'` the file `delta=0.5` writes. `nvhdr`,
+`iftype` and `leven` given as `None`, and a key the writer does not
+name given as `None` or as text, refused naming the key, no file left
+behind; `e` beyond its word, from `b` and `delta` that fit theirs,
+refused naming `b` and `delta`; an array of two dimensions for
+`delta`, `b`, `stla` and `nzyear` refused in a sentence on one line.
