@@ -9,7 +9,7 @@ message: "If you use gabbro, please cite it with the metadata below."
 type: software
 title: gabbro
 abstract: >-
-  Unlocking the signals in large seismic datasets. gabbro processes
+  Unlocking the signals in large continuous seismic datasets. gabbro processes
   large multidimensional arrays, seismic data first: small command-line
   tools read and write RSF files and chain in shell pipes, and a Python
   flow engine runs the same tools as a graph, on a laptop or a SLURM
