@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-02 10:00 MST
+Updated 2026-12-03 15:04 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -38,6 +38,20 @@ cmake --build build
 With no build type given, a Makefile or Ninja build takes
 `RelWithDebInfo` and says so; that is the optimisation `make` builds
 with (`-O2 -g`).
+
+The tools that work in parallel (`bandpass`, `fft1`, `psd` and
+others) use OpenMP when the compiler has it, and one thread when it
+does not. Apple's clang does not, so on a Mac install Homebrew's
+libomp before the build:
+
+```sh
+brew install libomp               # a Mac only; after an earlier build, make clean first
+```
+
+Both builds look for it where `brew --prefix libomp` says, and each
+says in one line which it is: `openmp: on` or `openmp: off`. The bytes
+written are the same at any thread count, and `OMP_NUM_THREADS` sets
+the count. `make OPENMP=n` builds without it.
 
 ## The Python package
 

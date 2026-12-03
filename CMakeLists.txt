@@ -75,9 +75,35 @@ target_compile_definitions(gb_flags INTERFACE _FILE_OFFSET_BITS=64)
 ## openmp when the compiler has it (the streaming tools run their
 ## traces in parallel, the same bytes at any thread count); the same
 ## code builds single-threaded without it.
+##
+## apple's clang carries no openmp runtime; homebrew's libomp serves
+## when it is installed (brew install libomp), and OpenMP_ROOT is the
+## hint FindOpenMP needs to see it. brew names the place whether or
+## not anything is there, so omp.h is looked for; a root the caller
+## names is left alone, and -DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON
+## turns openmp off. the configure says which it is in one line.
+if(CMAKE_C_COMPILER_ID STREQUAL "AppleClang"
+   AND NOT DEFINED OpenMP_ROOT AND NOT DEFINED ENV{OpenMP_ROOT})
+    find_program(GB_BREW brew)
+    if(GB_BREW)
+        execute_process(COMMAND ${GB_BREW} --prefix libomp
+                        OUTPUT_VARIABLE GB_LIBOMP
+                        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(GB_LIBOMP AND EXISTS "${GB_LIBOMP}/include/omp.h")
+            set(OpenMP_ROOT "${GB_LIBOMP}")
+        endif()
+    endif()
+endif()
 find_package(OpenMP COMPONENTS C)
 if(OpenMP_C_FOUND)
     target_link_libraries(gb_flags INTERFACE OpenMP::OpenMP_C)
+    message(STATUS "openmp: on (${OpenMP_C_FLAGS})")
+elseif(CMAKE_DISABLE_FIND_PACKAGE_OpenMP)
+    message(STATUS "openmp: off (CMAKE_DISABLE_FIND_PACKAGE_OpenMP)")
+elseif(CMAKE_C_COMPILER_ID STREQUAL "AppleClang")
+    message(STATUS "openmp: off, the tools run on one thread (brew install libomp, then configure again)")
+else()
+    message(STATUS "openmp: off, the tools run on one thread")
 endif()
 if(APPLE)
     target_compile_definitions(gb_flags INTERFACE _DARWIN_C_SOURCE)

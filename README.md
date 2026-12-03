@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-01 11:40 MST
+Updated 2026-12-03 15:04 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -20,6 +20,7 @@ The name lives in a single constant (`meta/project.toml`), and
 A C99 compiler and make, nothing else:
 
 ```sh
+# on a Mac, optional, first: brew install libomp (without it the threaded tools run on one thread)
 make                            # builds build-make/gb and the gb* links
 make test WERROR=1              # the smoke suite and the C suites, no python needed
 make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
