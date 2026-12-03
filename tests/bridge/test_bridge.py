@@ -20,7 +20,11 @@ SPECFEM3D or MTUQ installed.
 - SAC files built by struct.pack alone are read, and written files
   read back, in both byte orders; bad files are refused, and so is a
   key that disagrees with what the writer computes from the samples,
-  a NaN for npts among them; one given as None is computed.
+  a NaN for npts among them; one given as None is computed, any other
+  the writer does not check given as None is taken as not given (nvhdr,
+  iftype and leven, which it checks, and a key it does not name are
+  refused as None), and a value no header word can hold is refused
+  naming its key, on one line.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -265,6 +269,116 @@ def test_sac(tmp):
               and all(t2.header[k] == v if isinstance(v, (int, str)) else abs(t2.header[k] - v) <= 1e-6
                       for k, v in tr.header.items()),
               f'{name}: a header as read does not go back into the writer: {t2.header}')
+    ## a key the writer neither computes nor checks, given as None, is
+    ## taken as not given: the file is the one written without it, b 0,
+    ## iztype 9, the station name unset (issue #216)
+    sac.write(tmp / 'u0.sac', y, delta=0.5)
+    skip = ('delta', 'npts', 'e', 'depmin', 'depmax', 'depmen', 'nvhdr', 'iftype', 'leven')
+    for key in [k for k in (*sac.FLOATS, *sac.INTS, *sac.CHARS) if k not in skip]:
+        p = tmp / f'u0_{key}.sac'
+        try:
+            sac.write(p, y, delta=0.5, **{key: None})
+            got = p.read_bytes() == (tmp / 'u0.sac').read_bytes()
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got is True, f'{key}=None is not the file written without it: {got}')
+    ## the control: the station name as the text None is another file,
+    ## so the check above can fail
+    sac.write(tmp / 'u1.sac', y, delta=0.5, kstnm='None')
+    check(sac.read(tmp / 'u1.sac').header.get('kstnm') == 'None'
+          and (tmp / 'u1.sac').read_bytes() != (tmp / 'u0.sac').read_bytes(),
+          '[control] the station name None is the file written without it')
+    ## delta, which has no default, as None or as text float() does not
+    ## take, and a value no word can hold (text float() or int() does not
+    ## take, a NaN or an infinity for an integer word, a number beyond its
+    ## four-byte word, text that is not ASCII) are refused in one sentence
+    ## naming the key, no file left (issue #216)
+    zero = np.zeros(0, dtype=np.float32)
+    for i, (key, val, z) in enumerate((('delta', None, y), ('delta', 'x', y), ('b', 'x', y),
+                                       ('b', 1e39, y), ('stla', 'x', y), ('evdp', [1.0], y),
+                                       ('baz', -3.5e38, y), ('depmin', 'x', zero),
+                                       ('nzhour', 'twelve', y), ('nzyear', nan, y),
+                                       ('nzjday', inf, y), ('nzmin', -inf, y), ('nzsec', '5.0', y),
+                                       ('nzmsec', 2 ** 31, y), ('idep', -2 ** 31 - 1, y),
+                                       ('kstnm', 'S\u00e9', y), ('kevnm', 'gr\u00fcn', y))):
+        p    = tmp / f'v{i}.sac'
+        need = (f'delta {val!r} is not a positive sample interval' if key == 'delta'
+                else f'{key}={val!r} is not a value its ')
+        try:
+            sac.write(p, z, **dict(dict(delta=0.5, b=1.0), **{key: val}))
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(need) and '\n' not in got and not p.exists(),
+              f'{key}={val!r} with {len(z)} samples: {got}')
+    ## the control: text that reads as a number is written as that
+    ## number, as it always was, and a number at the edge of its word's
+    ## range is written
+    edge = dict(nzjday=-2 ** 31, nzmsec=2 ** 31 - 1, baz=3.4028235e38)
+    sac.write(tmp / 'n0.sac', y, delta=0.5, b=1.0, stla=19.5, nzyear=2026, **edge)
+    sac.write(tmp / 'n1.sac', y, delta=0.5, b='1.0', stla='19.5', nzyear='2026', **edge)
+    hdr = sac.read(tmp / 'n1.sac').header
+    check((tmp / 'n1.sac').read_bytes() == (tmp / 'n0.sac').read_bytes()
+          and hdr['nzjday'] == -2 ** 31 and hdr['nzmsec'] == 2 ** 31 - 1
+          and hdr['baz'] == float(np.float32(3.4028235e38)) and hdr['stla'] == 19.5,
+          f'[control] text that reads as a number, or a number at the edge of its word: {hdr}')
+    ## delta given as text that reads as a number is taken as that
+    ## number, like every float key, where numpy refused it (issue #216)
+    try:
+        sac.write(tmp / 'n2.sac', y, delta='0.5', b=1.0, stla=19.5, nzyear=2026, **edge)
+        got = (tmp / 'n2.sac').read_bytes() == (tmp / 'n0.sac').read_bytes()
+    except Exception as exc:
+        got = f'{type(exc).__name__}: {exc}'
+    check(got is True, f"delta='0.5' is not the file written with delta=0.5: {got}")
+    ## the exceptions to None taken as not given: nvhdr, iftype and
+    ## leven, which the writer checks, are refused as None, and a key it
+    ## does not name is refused as None as for any value, no file left
+    ## (issue #216)
+    unnamed = 'kstnmm is not a header value this writer names'
+    for i, (key, val, need) in enumerate((('nvhdr', None, 'nvhdr=None is given and '),
+                                          ('iftype', None, 'iftype=None is given and '),
+                                          ('leven', None, 'leven=None is given and '),
+                                          ('kstnmm', None, unnamed), ('kstnmm', 'S1', unnamed))):
+        p = tmp / f'q{i}.sac'
+        try:
+            sac.write(p, y, delta=0.5, **{key: val})
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(need) and not p.exists(), f'{key}={val!r}: {got}')
+    ## e is b + (npts - 1) delta: when b and delta fit their words and e
+    ## does not, the refusal names b and delta, which were given, no file
+    ## left (issue #216)
+    for i, (dlt, b0) in enumerate(((3.4028235e38, 1.0), (1e38, 3.4e38))):
+        p = tmp / f'e{i}.sac'
+        try:
+            sac.write(p, y, delta=dlt, b=b0)
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith('e=') and f'b={b0!r}' in got and f'delta={dlt!r}' in got
+              and '\n' not in got and not p.exists(), f'e from b={b0!r} and delta={dlt!r}: {got}')
+    ## an array of two dimensions, whose repr runs over lines, is named
+    ## on one line, so the refusal stays one sentence (issue #216)
+    for i, (key, val) in enumerate((('delta', np.full((2, 2), 0.5)), ('b', np.zeros((3, 1))),
+                                    ('stla', np.zeros((2, 2))), ('nzyear', np.ones((2, 2))))):
+        p = tmp / f'a{i}.sac'
+        try:
+            sac.write(p, y, **dict(dict(delta=0.5), **{key: val}))
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        need = 'delta array(' if key == 'delta' else f'{key}=array('
+        check(got.startswith(need) and '\n' not in got and not p.exists(),
+              f'{key} as an array of shape {val.shape}: {got!r}')
 
 
 ## ---------------------------------------------------------------- geodesy
