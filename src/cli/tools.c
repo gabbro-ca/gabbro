@@ -4466,16 +4466,18 @@ static const char desc_pwd[] =
     "follows. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
-    "any dip= field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "any dip= field beside it. Float or double data; run dd first for\n"
+    "anything else. The output is double (native_double) when the\n"
+    "input or dip= is double, a float one promoted, and float when\n"
+    "both are float, as it always was.\n";
 static const char *const usage_pwd[] = {
     "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
 };
 static const gb_input inputs_pwd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwd[] = {

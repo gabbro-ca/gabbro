@@ -3370,6 +3370,65 @@ def test_pwd(build, work):
               np.allclose(got, want, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(got - want))}')
 
+    ## float64 in, float64 out (issue #195): a double input, a double
+    ## dip= field, or both, and the two mixed cases, which promote to
+    ## double, against the same stencil in numpy float64
+    d64   = fine64(rng, (n2, n1))
+    dip64 = (0.8 * np.sin(np.linspace(0, 2, n2 * n1)).reshape(n2, n1)
+             + 1e-9)
+    src8  = work / 'pwd_in64.rsf'
+    dsrc8 = work / 'pwd_dip64.rsf'
+    write_double(src8, d64, axes)
+    write_double(dsrc8, dip64, axes)
+    out = work / 'pwd_out64.rsf'
+    for name, args, ref in [
+        ('double input, p=',        ['p=0.35', src8],
+         pwd_ref(d64, np.float64(0.35))),
+        ('double input, double dip=', [f'dip={dsrc8}', src8],
+         pwd_ref(d64, dip64)),
+        ('float input, double dip=',  [f'dip={dsrc8}', src],
+         pwd_ref(d.astype('=f8'), dip64)),
+        ('double input, float dip=',  [f'dip={dsrc}', src8],
+         pwd_ref(d64, dip.astype('=f8'))),
+    ]:
+        p = run(build, 'pwd', *args, out=out)
+        check(f'pwd {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'pwd {name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'pwd {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    p = run(build, 'pwd', f'dip={dsrc}', src, out=out)
+    check('pwd [control] a float input and float dip= still write '
+          'native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
+    ## a float input is held as float, four bytes a sample (#195): the
+    ## input and the residual are whole in memory, so the double run's
+    ## peak exceeds the float run's by at least half of 2 x 4 bytes a
+    ## sample; float buffers held as double make the two peaks equal
+    peaks = []
+    big   = rng.standard_normal((8, 200_000))
+    for name, fmt in (('pwd_mem32', 'native_float'),
+                      ('pwd_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, None, None)],
+                        data_format=fmt) as w:
+            w.array[:] = big
+        rc, rss = peak_rss(build, 'pwd', ['p=0.3'], msrc,
+                           work / f'{name}_out.rsf')
+        check(f'pwd {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('pwd holds a float input as float: its peak memory is below '
+          'the double run\'s by the float buffers',
+          peaks[1] - peaks[0] >= 0.5 * 2 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- dip -----------------------------------------------------------
 ## the estimator against a numpy rendition of the same smoothed
