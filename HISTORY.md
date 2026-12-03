@@ -103,10 +103,20 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
+- `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts
+- `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
+- `61adc372` (2026-12-03) adr: the records of #221 claim no more than the stat tier keeps
+- `1a70501c` (2026-12-03) test_repro: the census holds a file through a long rerun and a link by its target
+- `65c80add` (2026-12-03) adversarial: a40 holds an output hashed as it was written to a rewrite in its second
 - `3cf9457d` (2026-12-03) convolve: a lag of whole samples is on the grid however far, at a d1 no double holds and past 2^52
 - `8e175315` (2026-12-03) specfem3d: an NPROC or a row count that overflows is refused, write_source names the deck.json values it places by, and the survey refuses a NaN limit
+- `7da9b54c` (2026-12-03) adr: the HFS+ misses of #221 are stated as seen, and the census's reads on such a filesystem
 - `e4bc10b1` (2026-12-03) mtuq: the summary's numbers are finite, each refusal or note names its value, a family that makes no header key is left out and said, and a complex array is named only when there is one
 - `f9510652` (2026-12-03) sac: a refusal names its value on one line, the computed e names b and delta, and the None exceptions are tested
+- `8a5d28b0` (2026-12-03) ci: the repro suite and the tutorials run in the temp root whatever times it keeps
+- `cb7ceb53` (2026-12-03) repro: the watch names a write in the second of a whole-second time
+- `fd5d6e5e` (2026-12-03) cache: a fingerprint whose whole-second time a later write could share is not trusted
 - `d9467489` (2026-12-03) specfem3d: a NaN grid or limit and an overflow are refused, a whole float is written as an integer, and write_source places its source
 - `9d1b8153` (2026-12-03) fft3, ttfield, convolve: opt=y past the last good length is refused, mem= past 2^31 threads keeps them, and a lag past an int is on the grid
 - `422a545a` (2026-12-03) sac: a key given as None is taken as not given, and a value its word cannot hold is refused naming the key
