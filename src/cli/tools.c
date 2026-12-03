@@ -4382,13 +4382,15 @@ static const char desc_psd[] =
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
     "zero or less, or one that is not finite, is refused. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else. The\n"
+    "transform is double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
 };
 static const gb_input inputs_psd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_psd[] = {

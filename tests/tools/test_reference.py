@@ -4600,6 +4600,35 @@ def test_psd(build, work):
     p = run(build, 'psd', 'taper=tukey', src, out=out)
     check('psd refuses an unknown taper', p.returncode != 0)
 
+    ## float64 (issue #195): a double input's densities are written as
+    ## native_double, held to numpy's float64 construction at the
+    ## double tolerance, relative to each spectrum's peak, both tapers
+    for n in (4096, 4095):
+        x64  = fine64(rng, (3, n)) * 2.0
+        src8 = work / f'psd_noise64_{n}.rsf'
+        out8 = work / 'psd_out64.rsf'
+        write_double(src8, x64, [
+            rsf.Axis(n, d, 0.0, 'Time', 's'),
+            rsf.Axis(3, 1.0, 0.0, None, None)])
+        for hann in (True, False):
+            args = [] if hann else ['taper=none']
+            name = f'psd {"hann" if hann else "taper=none"} n={n} on double'
+            p = run(build, 'psd', *args, src8, out=out8)
+            check(f'{name} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            check(f'{name} writes native_double',
+                  out_format(out8) == 'native_double', out_format(out8))
+            got = read_output(out8)
+            ref, _w, _u = psd_ref(x64, d, hann)
+            check(f'{name} matches numpy float64 to {DTOL:g} of the peak',
+                  got.dtype == np.float64 and got.shape == ref.shape and
+                  np.allclose(got, ref, rtol=DTOL,
+                              atol=DTOL * ref.max(axis=1, keepdims=True)),
+                  f'max diff {np.abs(got - ref).max() / ref.max():.2e} '
+                  f'of the peak' if got.shape == ref.shape else
+                  f'shape {got.shape}')
+
 
 ## ---- the thread count ---------------------------------------------------
 ## the streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
