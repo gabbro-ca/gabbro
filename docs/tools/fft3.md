@@ -23,7 +23,8 @@ otherwise. Every other axis is untouched.
 Nothing is padded unless asked. n= zero-pads the axis to that
 length first (it never cuts: run window for that), and opt=y
 rounds the length up to the next one whose prime factors are
-2, 3, 5, 7, and 11. The forward transform records the origin,
+2, 3, 5, 7, and 11; past 2146636800, the last such length an int
+holds, it is refused. The forward transform records the origin,
 interval, label, unit, and shift it replaced as fft3_ax<axis>_
 keys in the header.
 

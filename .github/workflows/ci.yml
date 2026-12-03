@@ -93,9 +93,7 @@ jobs:
   ## RUNNER_TEMP already, since each step's script is written there.
   ## github's runners are thrown away after each job and keep their
   ## default, so the step is skipped there. c-core, flow and slurm end
-  ## by checking that their suites left nothing there, and c-core's
-  ## two suites that need file times finer than a second move to /tmp
-  ## for their step where RUNNER_TEMP keeps whole seconds.
+  ## by checking that their suites left nothing there.
 
   ## the lint hooks of .pre-commit-config.yaml on every file: python
   ## lint, spelling in the reader's pages, the workflows' mistakes and
@@ -639,27 +637,16 @@ jobs:
       ## scratch tree of links and every output held to its sidecar;
       ## nondeterminism, a moved input, and a rebuilt tool are named,
       ## and the flow directory is digested before and after each call.
-      ##
-      ## this suite and the tutorials below rewrite a file at its own
-      ## size and look again within the second, and gb repro's write
-      ## census and the cache's stat tier tell such a rewrite by its
-      ## modification time to the nanosecond. on a filesystem that
-      ## keeps whole seconds both miss it, on main as here (both suites
-      ## fail with their temp root on HFS+), and RUNNER_TEMP, the temp
-      ## root on a self-hosted runner, is on beegfs on wendian, whose
-      ## resolution is not known (#207). so where a new file's time has
-      ## no fraction of a second (the probe exits 0), the step says so
-      ## and works in a folder of the machine's own /tmp, removed when
-      ## it ends. the stat tier on such a filesystem is the engine's
-      ## question, not this job's.
+      ## it runs in the temp root whatever times that keeps: since #221
+      ## the stat tier and gb repro's watch tell a rewrite at the same
+      ## size in the second of a whole-second time, and this suite and
+      ## the tutorials below pass with their temp root on HFS+. the
+      ## step still says which the temp root keeps: where it keeps
+      ## whole seconds the engine reads back an output it hashed as it
+      ## wrote it (ADR 0019, amended for #221).
       - name: gb repro reruns apart and holds outputs to their sidecars
         run: |
-          if python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); raise SystemExit(os.stat(f.name).st_mtime_ns % 10**9 != 0)'; then
-            echo "${TMPDIR:-/tmp} keeps whole seconds; this step works in a folder of /tmp"
-            TMPDIR=$(mktemp -d /tmp/gb-ci-XXXXXX)
-            export TMPDIR
-            trap 'rm -rf "$TMPDIR"' EXIT
-          fi
+          python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
           python3 -B tests/flow/test_repro.py --build build-make
 
       ## the tutorials and the guide, run as written: every block they
@@ -667,16 +654,9 @@ jobs:
       ## tutorial runs against a stubbed scheduler (a real one is the
       ## slurm job's), and the tool tutorial builds in a throwaway copy
       ## of the tree, so it needs this job's compiler as well as its
-      ## numpy and matplotlib. the temp root as for gb repro above.
+      ## numpy and matplotlib.
       - name: the tutorials and the guide run as written
-        run: |
-          if python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); raise SystemExit(os.stat(f.name).st_mtime_ns % 10**9 != 0)'; then
-            echo "${TMPDIR:-/tmp} keeps whole seconds; this step works in a folder of /tmp"
-            TMPDIR=$(mktemp -d /tmp/gb-ci-XXXXXX)
-            export TMPDIR
-            trap 'rm -rf "$TMPDIR"' EXIT
-          fi
-          python3 -B tests/docs/run_tutorials.py --build build-make
+        run: python3 -B tests/docs/run_tutorials.py --build build-make
 
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds

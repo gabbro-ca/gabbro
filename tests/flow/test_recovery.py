@@ -32,6 +32,7 @@ import argparse
 import atexit
 import json
 import os
+import pwd
 import re
 import shutil
 import struct
@@ -170,6 +171,145 @@ def mirror_rule(work):
         datapath.home = keep
 
 
+## a sitecustomize for the python gb starts: with RECOVERY_PASSWD set,
+## pwd.getpwuid finds no entry ('none') or one whose home is what
+## follows 'home:', the empty string included, so gb orphans runs as a
+## user the machine has no entry for and no uid is changed.
+PASSWD_SITE = '''\
+import os
+import pwd
+
+PW = os.environ.get('RECOVERY_PASSWD')
+if PW is not None:
+    def getpwuid(uid):
+        if not PW.startswith('home:'):
+            raise KeyError(f'getpwuid(): uid not found: {uid}')
+        return pwd.struct_passwd(('u', '*', uid, 0, '', PW[5:], '/bin/sh'))
+    pwd.getpwuid = getpwuid
+'''
+
+
+def passwd(hm):
+    '''a pwd.getpwuid that finds no entry when hm is None, else one
+    whose home is hm as given, the empty string included.'''
+    def getpwuid(uid):
+        if hm is None:
+            raise KeyError(f'getpwuid(): uid not found: {uid}')
+        return pwd.struct_passwd(('u', '*', uid, 0, '', str(hm), '/bin/sh'))
+    return getpwuid
+
+
+def home_lookup(work, gb, env):
+    '''home() itself, the step that turns the passwd entry into the
+    home the rule takes, asked as the C writer asks it
+    (src/libgb/file.c, plan_mirror; issue #219): no entry, an empty
+    home and a home realpath cannot resolve are no home, so a split
+    write goes to the directory's absolute path under the root, where
+    C puts it, and does not end in a KeyError or take the working
+    directory for the home. a binary under <root>/myhome then reads
+    back to no header: invert refuses it, and gb orphans reports it
+    unreadable, never stale, so --remove --yes keeps it. the entry is
+    replaced in this process and in the python gb orphans starts.'''
+    from gabbro import datapath
+    keep = pwd.getpwuid
+    here = os.getcwd()
+    base = work / 'home_lookup'
+    (base / 'home' / 'x').mkdir(parents=True)
+    (base / 'link').symlink_to(base / 'home')
+    (base / 'dp').mkdir()
+    (base / 'cwd').mkdir()
+    real  = (base / 'home').resolve()
+    hroot = (base / 'dp').resolve()
+    mine  = hroot / 'myhome' / 'x' / 'a.rsf@'
+    flat  = Path(f'{hroot}{real}') / 'x' / 'a.rsf@'
+
+    def ask(fn, *argv):
+        '''what fn returns, or the exception it raises.'''
+        try:
+            return fn(*argv)
+        except Exception as e:
+            return e
+
+    try:
+        pwd.getpwuid = passwd(base / 'link')
+        got = ask(datapath.home)
+        check('[control] home() is the passwd entry\'s home, resolved',
+              got == real, f'{got!r}, want {real}')
+        for label, hm in (('no passwd entry', None), ('an empty home', ''),
+                          ('a home that does not resolve', base / 'absent')):
+            pwd.getpwuid = passwd(hm)
+            got = ask(datapath.home)
+            check(f'{label} is no home', got is None, f'{got!r}')
+
+        ## a split write asked in the header's own directory, which an
+        ## empty home was taken for
+        os.chdir(real / 'x')
+        for tag, label, hm, want in (('[control] ', 'a home', base / 'link', mine),
+                                     ('', 'no passwd entry', None, flat),
+                                     ('', 'an empty home', '', flat)):
+            pwd.getpwuid = passwd(hm)
+            got = ask(datapath.mirror, Path('a.rsf'), hroot)
+            got = got[0] if isinstance(got, tuple) else got
+            check(f'{tag}with {label} the binary of a.rsf goes where C puts it',
+                  got == want, f'{got!r}, want {want}')
+        os.chdir(here)
+
+        mine.write_bytes(bytes(16))
+        pwd.getpwuid = passwd(base / 'link')
+        got = ask(datapath.invert, mine, hroot)
+        check('[control] with a home a binary under myhome reads back to '
+              'its header', got == real / 'x' / 'a.rsf', f'{got!r}')
+        pwd.getpwuid = passwd(None)
+        got = ask(datapath.invert, mine, hroot)
+        check('with no home invert refuses a binary under myhome with a '
+              'ValueError, which gb repro passes over',
+              isinstance(got, ValueError), f'{got!r}')
+    finally:
+        pwd.getpwuid = keep
+        os.chdir(here)
+
+    ## gb orphans from a directory with no header in it, where an
+    ## orphan goes with --remove --yes: the [control], with a home,
+    ## lists the same binary to go.
+    (base / 'site').mkdir()
+    (base / 'site' / 'sitecustomize.py').write_text(PASSWD_SITE)
+
+    def orphans(pw, *argv):
+        e = dict(env, PYTHONPATH=str(base / 'site'), RECOVERY_PASSWD=pw)
+        return subprocess.run([str(gb), 'orphans', '--root', str(hroot), *argv],
+                              cwd=base / 'cwd', env=e, capture_output=True,
+                              text=True)
+
+    p = orphans(f'home:{base / "link"}', '--remove')
+    check('[control] with a home gb orphans --remove lists the binary under '
+          'myhome to go, its header gone',
+          p.returncode == 0 and 'would go' in p.stdout and str(mine) in p.stdout
+          and str(real / 'x' / 'a.rsf') in p.stdout, p.stdout + p.stderr)
+    for label, pw in (('no passwd entry', 'none'), ('an empty home', 'home:'),
+                      ('a home that does not resolve',
+                       f'home:{base / "absent"}')):
+        mine.write_bytes(bytes(16))
+        p    = orphans(pw)
+        line = next((l for l in p.stdout.splitlines() if str(mine) in l), '')
+        check(f'with {label} gb orphans reports the binary under myhome '
+              f'unreadable, not stale, without a traceback',
+              p.returncode == 0 and 'Traceback' not in p.stderr
+              and line.startswith('unreadable') and '0 stale' in p.stdout,
+              p.stdout + p.stderr)
+        p = orphans(pw, '--json')
+        try:
+            rows = json.loads(p.stdout)
+        except ValueError:
+            rows = []
+        check(f'with {label} gb orphans --json gives it no header',
+              [(r['binary'], r['header'], r['status']) for r in rows]
+              == [(str(mine), None, 'unreadable')], p.stdout + p.stderr)
+        p = orphans(pw, '--remove', '--yes')
+        check(f'with {label} gb orphans --remove --yes keeps it',
+              p.returncode == 0 and 'removed 0 stale' in p.stdout
+              and mine.exists(), p.stdout + p.stderr)
+
+
 def seed_rsf(path):
     '''a 3x2 float file of the values 1..6, no writer involved.'''
     Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
@@ -210,6 +350,8 @@ def main():
     env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
     env['GB_TEST_BUILD'] = str(build)
     env['GB_DATAPATH']   = GB_DATAPATH_DIR
+
+    home_lookup(work, gb, env)
 
     def run(*argv, expect=0, cwd=work, env=env):
         p = subprocess.run([str(gb), *argv], cwd=cwd, env=env,

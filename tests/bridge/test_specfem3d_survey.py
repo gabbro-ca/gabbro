@@ -590,6 +590,23 @@ def test_settings(tmp, base):
            node_offsets=(0.3, 0.6), ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf, cpml=0)
     check(files_of(d / 'same') == files_of(base / 'deck'),
           '[control] settings that work built another survey')
+    ## a check limit that is NaN or not a number is refused naming it, as
+    ## in the earthquake mode (issue #220): a NaN one switched its check
+    ## off, so an under-resolved survey refused by default was written,
+    ## and text or None ended in python's TypeError
+    for name in ('ppw_warn', 'ppw_refuse', 'aspect_warn', 'aspect_refuse', 'msub_warn', 'msub_refuse'):
+        for v in (nan, None, '5.0'):
+            refused(lambda name=name, v=v: survey(d, fs, **{'hsem': 20.0, name: v}),
+                    f'SurveySettings {name} = {v!r}', f'SurveySettings.{name} = {v!r}: ')
+    refused(lambda: survey(d, fs, out='nan_ppw', hsem=20.0, margin=40.0, rows=[1, 10], ppw_refuse=nan),
+            'an under-resolved survey at ppw_refuse = nan', 'SurveySettings.ppw_refuse = nan: ')
+    check(not (d / 'nan_ppw').exists(), 'an under-resolved survey at ppw_refuse = nan wrote a file')
+    ## the control: infinite limits, and an integer one too large for a
+    ## double, can work and build the base survey
+    survey(d, fs, out='lims', hsem=20.0, margin=40.0, ppw_warn=-inf, ppw_refuse=-inf, aspect_warn=inf,
+           msub_warn=10 ** 400)
+    check(files_of(d / 'lims') == files_of(base / 'deck'),
+          '[control] infinite limits built another survey')
     D = survey(d, fs, out='np', hsem=20.0, margin=40.0, nproc=(2, 3))
     check(D['mesh']['nex'] % 2 == 0 and D['mesh']['ney'] % 3 == 0,
           f'each MPI slice holds whole elements: {D["mesh"]["nex"]} x {D["mesh"]["ney"]}')

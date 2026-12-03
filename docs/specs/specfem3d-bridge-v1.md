@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 00:56 MST
+Updated 2026-12-03 11:53 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -139,6 +139,13 @@ The decimals each file has always carried:
 - `interfaces.dat`: the corner and the spacing of each grid one, and
   the elevation of a flat interface in its file one, all given.
 - `interface_top.dat`: each elevation of the topography two.
+- The integer keys none: `NEX_XI`, `NEX_ETA`, `NPROC_XI`,
+  `NPROC_ETA`, `NZ_DOUBLING_1`, `NZ_DOUBLING_2` and
+  `UTM_PROJECTION_ZONE` of `Mesh_Par_file`, and `NPROC` and
+  `UTM_PROJECTION_ZONE` of the two `Par_file`s. A count or a zone
+  given as a whole float, and a zone given as bytes, is written as
+  its integer (`nex_x = 16.0` is `NEX_XI = 16`, a zone of `b'5'` is
+  `5`), and a zone given as text as given.
 
 Two kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
@@ -160,6 +167,18 @@ whose elevations are not whole centimeters, such as a DEM read as
 four-byte floats, now writes more decimals per elevation (three to
 five for most elevations between 0 and 4000 m, more near zero); one
 of whole centimeters is written to the byte as before.
+
+Changed 2026-12-03 11:53 MST (issue #220): a count or a zone given as
+a whole float passed the checks of sect. 4 and was written as python
+prints the float, `NEX_XI = 16.0`, `NPROC_XI = 2.0`, `NPROC = 4.0`,
+`NZ_DOUBLING_1 = 4.0` and `UTM_PROJECTION_ZONE = 5.0`, keys that have
+always carried an integer, and a zone given as bytes, which the
+checks read as its integer, as `UTM_PROJECTION_ZONE = b'5'`. The
+issue found that a list-directed read of gfortran 16.2.0 into an
+integer refuses `16.0` and reads `16`; no SPECFEM3D program was run
+on either. Such a deck is now the deck of the integers, every file to
+the byte but `deck.json`, which records the inputs as given; a deck
+of integers, or of a zone given as text, is written as before.
 
 The files of one example of the SPECFEM3D repository
 (`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
@@ -232,30 +251,53 @@ written.
   its value (`Settings.dt = nan: the solver time step [s] must be
   finite and above zero`). Each is tested for what it must be, since
   a NaN fails every comparison: `dt`, `t_rec`, `dt_sample` and `fmax`
-  finite and above zero; `hdur` finite and not negative (zero is a
-  step); `m0_unit` finite (the stand-in `CMTSOLUTION` carries it;
-  below zero it works, divided back out on import); under a C-PML,
+  finite and above zero, and `t_rec` and `dt_sample` no more steps of
+  `dt` than a double holds ($t_{\rm rec} / \Delta t$ and
+  $\Delta t_{\rm sample} / \Delta t$ finite); `hdur` finite and not
+  negative (zero is a step); `m0_unit` finite, and finite in the dyne
+  cm of the stand-in `CMTSOLUTION`, which carries $10^7$ times it
+  (below zero it works, divided back out on import); under a C-PML,
   `pml_m` and `pml_f0` finite and not negative; the corner
   $(x_0, y_0)$, `z_bottom` and each inner interface finite; $l_x$ and
   $l_y$ finite and above zero; `nex_x`, `nex_y`, `nproc_x`, `nproc_y`
   and the rows of each layer and of each doubling whole numbers of at
-  least 1; the UTM zone a whole number from 1 to 60, and the frame
-  origin finite. A number given as text is refused where the bridge
-  computes with it; where it writes the value as given or converts it
-  itself, text that reads as a number is taken, as it always was (the
-  zone, read with `int()`, `pml_f0`, and the latitude and longitude of
-  a station or a source position). The four limits are only compared
-  and are not tested, and under Stacey `pml_m` and `pml_f0` are not
-  read. A check that would read a refused value is not made, and
-  every other check is: the cover along $x$ when $y_0$ or $l_y$ is
-  refused, the placement along $x$ when $y_0$, $l_y$ or the northing
-  $n_0$ is (and the same along $y$), the order of the inner
-  interfaces and the highest one under the topography when
-  `z_bottom` is, and the checks per layer (below) when a value they
-  do not read is: the Courant number when `fmax` is refused, the
-  resolution when `dt` is, and both in every layer but the bottom one
-  when `z_bottom` is; every layer reads the widths, `nex_x`, `nex_y`,
-  the inner interfaces, the layers and the doublings.
+  least 1, and the two counts the deck makes of them and writes as
+  integers, `NPROC` of the `Par_file`s (`nproc_x` times `nproc_y`)
+  and the rows of the region row of `Mesh_Par_file` (the sum of the
+  rows per layer), no larger than a double holds; the UTM zone a
+  whole number from 1 to 60, and the frame origin finite; and the
+  four limits, `ppw_warn`, `ppw_refuse`, `cfl_warn` and `cfl_refuse`,
+  each a number and not NaN, since a NaN limit switches its check off
+  without a word. An infinite limit can work and is taken
+  (`cfl_refuse = inf` refuses no Courant number), and so can an
+  integer too large for a double, which compares as one.
+  The elevations of the topography, and the origin and the spacing of
+  each axis of the model (each of vp, vs and rho) and of the
+  topography, are tested the same way: one that is not finite is
+  refused, naming the axis, or the count of such elevations and the
+  place of the first. A number given as text is refused where the
+  bridge computes with it; where it writes the value as given or
+  converts it itself, text that reads as a number is taken, as it
+  always was (the zone, read with `int()`, `pml_f0`, and the latitude
+  and longitude of a station or a source position). Under Stacey
+  `pml_m` and `pml_f0` are not read. A check that would read a
+  refused value is not made, and every other check is: the cover
+  along $x$ when $y_0$ or $l_y$ is refused, the placement along $x$
+  when $y_0$, $l_y$ or the northing $n_0$ is (and the same along $y$),
+  the order of the inner interfaces and the highest one under the
+  topography when `z_bottom` is; the cover along an axis of the
+  topography or the model that is refused; the highest inner
+  interface under the topography, the model top, a source's depth and
+  the checks of the top layer when an elevation is; the start and the
+  top of the model when its $z$ axis is; and the checks per layer
+  (below) when a value they do not read is: the Courant number when
+  `fmax`, `ppw_warn` or `ppw_refuse` is refused, the resolution when
+  `dt`, `cfl_warn` or `cfl_refuse` is, the refusal of either when its
+  warning limit is and its warning when its refusal limit is, both in
+  every layer but the bottom one when `z_bottom` is, and both in
+  every layer but the top one when an elevation is; every layer reads
+  the widths, `nex_x`, `nex_y`, the inner interfaces, the layers, the
+  doublings and the model's $z$ axis.
 - **Run values**: `f_unit` and `force_stf` are read by the force runs
   alone, and the moment runs divide by `m0_unit`. An `f_unit` that is
   not finite or is zero, a `force_stf` that is not a whole number, and
@@ -275,6 +317,9 @@ written.
   below the surface and above the bottom layer. A station whose
   latitude or longitude is not finite, and a source position whose
   latitude, longitude or depth is not finite, is refused as such.
+  `check_deck` applies the rule to the stations and to the positions
+  given to `write_deck`, and `write_source` to the position of its
+  run (below).
 - **Time**: `dt_sample` a multiple of `dt`.
 - **Resolution and stability, per layer.** With $N = 5$ GLL points per
   element edge, the largest element dimension $h_{\max}$ (horizontal
@@ -300,16 +345,27 @@ written.
   them a refused value leaves out.
 
 `write_source` refuses, before it writes a run, a position whose
-latitude, longitude or depth is not finite, and a value of the deck's
-frame or settings that this run's source file takes and that cannot
-work: `zone`, `e0`, `n0` and `hdur` for every run; `m0_unit` finite
-and not zero for a moment run; `f_unit` finite and not zero and
-`force_stf` a whole number for a force run. A value the run does not
-read is not tested, so a zero `m0_unit` does not stop a force run. A
-`deck.json` written before these checks, or edited by hand, can hold
-any of them, and `check_deck` only warns of the run values. Every
-reason is given at once. It does not check where the position is;
-`check_deck` does that for the positions given to `write_deck`.
+latitude, longitude or depth is not finite, a position the
+**Placement** rule refuses (outside the block or inside its absorbing
+layer, above the surface or within the bottom absorbing layer), and a
+value of the deck's frame or settings that this run's source file
+takes and that cannot work: `zone`, `e0`, `n0` and `hdur` for every
+run; `m0_unit` finite and not zero, and finite in dyne cm, for a
+moment run; `f_unit` finite and not zero and `force_stf` a whole
+number for a force run. A value the run does not read is not tested,
+so a zero `m0_unit` does not stop a force run. A `deck.json` written
+before these checks, or edited by hand, can hold any of them, and
+`check_deck` only warns of the run values. The position is placed as
+`check_deck` places it, in the same sentences, with the block, the
+frame and the settings of `deck.json` and the lowest topography its
+checks record (`z_top_m` of the top layer, the same number). A value
+of `deck.json` the placement reads and that cannot work is refused
+naming it, as `check_deck` refuses it: the corner $(x_0, y_0)$, $l_x$
+or $l_y$, `z_bottom`, `pml_m` under a C-PML, an `absorbing` that is
+neither `pml` nor `stacey`, and a lowest topography recorded that is
+not finite. A bound that reads such a value is left out and every
+other bound is made, as in `check_deck`, and the depth is left out
+when `deck.json` records no checks. Every reason is given at once.
 
 **Changed 2026-12-03 00:42 MST (issue #191).** These values were
 tested by comparisons, which are false for a NaN, or not at all. On
@@ -375,6 +431,51 @@ coordinates of a station or a position as text) builds the same deck:
 the deck files of every case of `tests/bridge/test_bridge.py`, and the
 files of every survey of `tests/bridge/test_specfem3d_survey.py`, are
 the same to the byte.
+
+**Changed 2026-12-03 11:53 MST (issue #220).** Four kinds of value
+were still compared and not tested, or not checked at all (a fifth,
+a whole float in an integer key, is in sect. 3). On the code before:
+
+- A NaN elevation of the topography was written into
+  `interface_top.dat` as `nan`, and into `deck.json`, which then held
+  NaN and was not json; a NaN spacing of an axis of the topography or
+  the model was written into `interfaces.dat` or the tomography file
+  as `nan`. Beside a NaN elevation, the top layer's element sizes
+  came from its horizontal size alone, so its Courant number of 1.042
+  at $\Delta t = 0.025$ s, which refuses, was taken as 0.521 and only
+  warned, and a source at 1 km depth was refused as above the
+  surface. Three model files whose $z$ spacing was NaN were refused
+  as on different grids after the deck's folders were made.
+- A NaN limit switched its check off without a word, and `deck.json`
+  held it as NaN (ruled by the maintainer 2026-12-03 04:33 MST for
+  the 2-D twin, issue #213, and applied here: a NaN limit is
+  refused).
+- A record or a sample interval of more steps of `dt` than a double
+  holds ($t_{\rm rec} = 10^{300}$ s at $\Delta t = 10^{-10}$ s) ended
+  in python's `OverflowError`, and a unit moment of $10^{302}$ N m
+  wrote `Mrr: inf` into the stand-in `CMTSOLUTION` and into each
+  moment run. `nproc_x` and `nproc_y` whose product overflows were
+  written `NPROC = inf` into both `Par_file`s, and rows per layer
+  whose sum overflows (`layers = [1e308, 1e308]`) ended in python's
+  `OverflowError` after the tomography file and the interface files
+  were written.
+- `write_source` wrote the run of a position outside the block or
+  above the surface (ruled by the maintainer 2026-12-03 07:29 MST on
+  issue #220: it refuses a position the **Placement** rule refuses,
+  as `write_deck` does), and the run of any position from a
+  `deck.json` whose corner, width, bottom, C-PML thickness, kind of
+  absorbing layer or recorded lowest topography cannot work.
+
+Each is now refused in a sentence naming it before any file or
+folder is made, and the checks that read it are left out; a count or
+a zone given as a whole float, and a zone given as bytes, is written
+as its integer (sect. 3). No value that built a correct deck is
+refused: an infinite limit builds as before, and so does an integer
+limit too large for a double; a limit given as text, or `None`, which
+ended in python's `TypeError`, is refused as not a number. The deck
+files of every case of `tests/bridge/test_bridge.py` before this
+change, and the files of every survey of
+`tests/bridge/test_specfem3d_survey.py`, are the same to the byte.
 
 ## 5. The run
 
@@ -491,13 +592,38 @@ $n_2$ = $\delta$ from $-90$ to $90$ deg, cell centres on the axes, the
 normalized weights summed per cell (the cells sum to one); the
 header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
-each family.
+each family. Each value is written as a finite number: a json number
+as given, and text that reads as a number (as the text of an array
+is read, below) as that number; NaN and the infinities, which json
+does not hold but python writes and reads in it (`NaN`, `Infinity`),
+are no finite number. `delta_95` is required (below); the others are
+written when the json has them: `null` is absent, and a value that
+is not a finite number, a `best_full` or a `dbic_at_zbest` that is
+not a json object, or a family whose name makes no header key
+(letters, digits and underscores, a dot written `p`) is left out of
+the header and said once through `log`, naming the file, the key and
+the value, since the histogram does not need them. `fit_ok` is a
+flag, written 1 when the json's `fit_ok` is true by python's truth
+and 0 otherwise, absent and `null` among them. Changed 2026-12-03 11:34 MST
+(issue #217): the summary was written as the json gave it: text
+quoted and a boolean as 1 or 0, NaN and the infinities as `nan` and
+`inf`, and a `null` left out, so a `delta_95` of text, a boolean,
+NaN, an infinity or a `null` gave no interval of $\delta$ in the
+header; an object or a list ended in a `TypeError` of the RSF
+writer, and a family whose name makes no header key in the writer's
+`RsfError`, which named neither the file nor `dbic_at_zbest`. A
+`best_full` that was not a json object, `null` among them, ended in
+an `AttributeError`, and so did a `dbic_at_zbest` that was not one,
+except an empty one, `0` or `false`, which was read as absent
+without a note.
 
 A sample that cannot be placed or weighted is dropped and counted,
-not refused: one whose $\gamma$, $\delta$ or log weight is NaN, whose
-log weight is $+\infty$, or that lies off the lune ($\gamma$ outside
-$-30$ to $30$ deg, $\delta$ outside $-90$ to $90$ deg; the edge is on
-it). The weights are normalized over the samples kept, so the cells
+not refused: one whose $\gamma$, $\delta$ or log weight is NaN, or
+complex with an imaginary part that is not zero, whose log weight is
+$+\infty$, or that lies off the lune ($\gamma$ outside $-30$ to $30$
+deg, $\delta$ outside $-90$ to $90$ deg; the edge is on it). An array
+whose imaginary parts are all zero is read as its real parts. The
+weights are normalized over the samples kept, so the cells
 sum to one whatever was dropped. A log weight of $-\infty$ is a
 weight of zero and is kept. The header key `nsamples` is the number
 of samples kept and `ndropped` the number dropped, 0 when none, and
@@ -506,11 +632,14 @@ is not zero. Changed 2026-12-01 10:45 MST (issue #145): the weights were normali
 before the samples off the lune fell out of the histogram, so its
 cells summed to less than one, and one NaN log weight, or log
 weights all $-\infty$, made every cell NaN; `nsamples` counted every
-sample each time.
+sample each time. Changed 2026-12-03 10:54 MST (issue #217): a complex value was
+read as its real part, under numpy's `ComplexWarning`, so a sample
+whose imaginary part was not zero was placed on the lune.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json that does not read as json or holds no `delta_95` pair, an npz
+json that does not read as json or holds no `delta_95` pair of
+finite numbers (the value and its index named), an npz
 that does not read as one (empty or cut short among them) or lacks
 one of the three arrays, an array that does not read from it, the
 npz being damaged (each array is read to its end, where zipfile
@@ -581,10 +710,26 @@ and in
 reads (the zone, the frame origin and the half duration for both
 kinds, `m0_unit` for a moment, `f_unit` and `force_stf` for a force),
 refused with no run written while the other kind is written, and
-five at once in one error. Beside them, the controls that values at
-the edge of what works build (a half duration of zero, a unit moment
-and force below zero, a C-PML of zero, a source at depth zero), that
-the limits, and `pml_m` and `pml_f0` under Stacey, change no file,
+five at once in one error. Of issue #220: an elevation, or the origin
+or spacing of an axis of the topography or the model, that is not
+finite (three RSF files among them), each limit given as NaN and two
+given as text and as `None`, and a record, a sample interval, a unit
+moment, an `NPROC` and a sum of rows that overflow a double, each
+refused by the sentence of its value with no file written and the
+checks that do not read it made; `write_source` refusing a position outside the
+block, in its absorbing layer at a side or at the bottom, or above
+the surface, for both kinds of run, with the controls that
+`write_deck` refuses the same positions and that sources at depths 0
+and 2.999 km are written, and naming each value of a `deck.json` that
+its placement reads and that cannot work (a corner, a width,
+`z_bottom`, `pml_m`, `absorbing`, the lowest topography recorded),
+the bounds that do not read it made. Beside them, the controls that
+values at the edge of what works build (a half duration of zero, a
+unit moment and force below zero, a C-PML of zero, a source at depth
+zero, a unit moment of $10^{301}$ N m, and an `NPROC` and a sum of
+rows that a double holds), that the limits (infinite ones and an
+integer one too large for a double among them), and `pml_m` and
+`pml_f0` under Stacey, change no file,
 and that the text the bridge has always taken (a zone of `'5'`, a
 `pml_f0` of `'0.5'`, the coordinates of a station and a position)
 builds the base deck; numbers
@@ -599,7 +744,9 @@ elevations of whole centimeters written as two decimals give them;
 numbers the bridge computes (the nodes of grids at decimal
 origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
-byte as the one-decimal formats give; the installation
+byte as the one-decimal formats give; a count or a zone given as a
+whole float, and a zone given as bytes, giving the deck of the
+integers; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample, and its header's station positions as the
@@ -612,8 +759,12 @@ flipped in a header or in the central directory, a header naming a
 narrower type, stored and deflated; the same arrays undamaged, and
 beside a damaged fourth array, imported), and an index or a template
 that does not read as a json object;
-samples with a NaN, an infinite weight or a position off the lune
-dropped and counted, the histogram that of the samples kept. Two legs
+samples with a NaN, an infinite weight, a position off the lune or an
+imaginary part that is not zero dropped and counted, the histogram
+that of the samples kept; a `delta_95` that is not a pair of finite numbers refused, and
+a value of the summary that is not a finite number, a `best_full` or
+a `dbic_at_zbest` that is not a json object, or a family whose name
+makes no header key, left out of the header and said. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`
@@ -962,8 +1113,12 @@ than three elements does not absorb; `nproc` not two whole numbers of
 at least 1; `node_offsets` not finite or not $0 < a_1 < a_2$; `rows`
 of the wrong length or not whole numbers of at least 1; `fdir` not
 three finite numbers, not all zero; `source`, `floor` or `zref` not
-one of their words); `fdir` given with `source='explosion'`, which
-has no direction; a marine key on a land model or the reverse
+one of their words; `ppw_warn`, `ppw_refuse`, `aspect_warn`,
+`aspect_refuse`, `msub_warn` or `msub_refuse` NaN or not a number,
+since a NaN limit switches its check off without a word, while an
+infinite limit can work and is taken); `fdir` given with
+`source='explosion'`, which has no direction; a marine key on a land
+model or the reverse
 (`nodes`, `bathy`, `floor` on land; `source`, `fdir`, `zref`, `topo`
 on a marine model), no receivers, more than one source, an element
 that does not divide the model, a marine C-PML with `gpu=True` (the
@@ -998,6 +1153,19 @@ ratio past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
 `msub_warn` (40) and `msub_refuse` (200).
 `SurveySettings(resolution=False)` reports these refusals as warnings
 and writes the same files byte for byte.
+
+Changed 2026-12-03 11:53 MST (issue #220): the six limits were only
+compared. A NaN limit switched its check off without a word, so the
+marine survey of the suite's inputs at `hsem` = 20 m and `fpeak` =
+60 Hz, refused by default for 2.00 GLL points per minimum wavelength,
+was written at `ppw_refuse` = NaN with a warning only, and its
+`deck.json` held NaN, which is not json; a limit given as text or
+`None` ended in python's `TypeError`. As the maintainer ruled on
+2026-12-03 04:33 MST for the 2-D twin (issue #213), and as sect. 4
+has it, a NaN limit is refused, since it can never work. An infinite
+limit, or an integer one too large for a double, builds as before,
+and the files of every survey of `tests/bridge/test_specfem3d_survey.py`
+are the same to the byte.
 
 **Notes**, in the log and in `deck.json`'s warnings, not refusals: a
 wavelet not decayed at its last sample (over 2 per cent of its peak:

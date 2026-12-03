@@ -60,7 +60,7 @@ import numpy as np
 
 from . import specfem2d as _sf2
 from . import specfem3d as _sf3
-from .specfem3d import GLL_GAP, NGLL, Specfem3dError, _num, _slack
+from .specfem3d import GLL_GAP, NGLL, Specfem3dError, _limit, _num, _slack
 
 SHOULDER     = 2.5                        # [x fpeak] the wavelet's high-frequency shoulder
 COURANT      = 0.4                        # of the smallest GLL spacing over the fastest vp
@@ -102,7 +102,8 @@ class SurveySettings:
     '''
     What a survey computes and records, and the limits of its checks.
     A value left at None takes its default; a marine key given on a
-    land model, or the reverse, is refused.
+    land model, or the reverse, is refused; so is a limit that is NaN
+    or not a number (an infinite one can work).
 
     Args:
         fpeak         (float): [Hz] the wavelet's peak frequency (default
@@ -223,6 +224,17 @@ def _check_settings(s, bad):
         bad.append(f'SurveySettings.network = {s.network!r}: one word, the network code')
     if not isinstance(s.par, dict):
         bad.append(f'SurveySettings.par = {s.par!r}: a dict of Par_file keys and values')
+    ## a limit is only compared: an infinite one can work, and a NaN one
+    ## switches its check off without a word (_limit)
+    for name, what in (('ppw_warn',      'GLL points per minimum wavelength that warn'),
+                       ('ppw_refuse',    'GLL points per minimum wavelength that refuse'),
+                       ('aspect_warn',   'element aspect ratio that warns'),
+                       ('aspect_refuse', 'element aspect ratio that refuses'),
+                       ('msub_warn',     'solver steps per wavelet sample that warn'),
+                       ('msub_refuse',   'solver steps per wavelet sample that refuse')):
+        v = getattr(s, name)
+        if not _limit(v):
+            bad.append(f'SurveySettings.{name} = {v!r}: the {what} must be a number, not NaN')
 
 
 ## ---------------------------------------------------------------- inputs
