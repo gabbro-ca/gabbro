@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -102,6 +102,7 @@ _gb_params() {
     ttfield) echo "stations= air= r0= fine= boxh= boxup= boxdown= r0f= frac= order= step= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
     velbody) echo "op= x0= y0= rad= r1= r2= fac= amin= amax= coord= col=" ;;
+    volgrid) echo "top= dem= x0= y0= dx= nx= ny= ztop= zbot= dz= rbf= sig= maskr= demsig= rawrbf= hang= log= fillout= surfout=" ;;
     vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
@@ -269,6 +270,7 @@ complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbttfield
 complete -o nospace -o filenames -F _gb_complete gbvelan
 complete -o nospace -o filenames -F _gb_complete gbvelbody
+complete -o nospace -o filenames -F _gb_complete gbvolgrid
 complete -o nospace -o filenames -F _gb_complete gbvsgate
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle
