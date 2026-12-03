@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e4c5483a` (2026-12-03) docs: the display of the CWP_CTEAM audit renders on GitHub and the site alike
 - `53e7562a` (2026-12-03) docs: the displays of four specs render on GitHub and the site alike
 - `9ad0db52` (2026-12-03) docs: the math of the earthquake-location spec renders on GitHub
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
