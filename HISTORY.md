@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87156955` (2026-12-03) tests: a run given --workdir keeps the datapath only where its outputs read from it
 - `40b649f7` (2026-12-03) test_reference, crosscheck: a failing reference run keeps its headers with the datapath, and a crosscheck given --workdir keeps the datapath
 - `731cf7a0` (2026-12-03) tests: a run given --workdir keeps the datapath its outputs read from, and names it
 - `7f76d457` (2026-12-03) ci: a suite that leaves a folder under the temp root fails its job, and two suites keep file times finer than a second
