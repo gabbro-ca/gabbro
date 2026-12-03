@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
 - `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
 - `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
 - `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
