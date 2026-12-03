@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3bc73315` (2026-12-03) cut: a double input is zeroed and written as double
 - `74e3cd65` (2026-12-03) threshold: double in gives double out, held to the threshold as given
 - `7f603857` (2026-12-03) clip: double in gives double out, clipped at the bounds as given
 - `5f1461d9` (2026-12-03) mask: a double input is masked at its own precision
