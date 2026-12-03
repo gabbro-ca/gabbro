@@ -108,6 +108,7 @@ Newest entries appear at the top of each section.
 - `f9510652` (2026-12-03) sac: a refusal names its value on one line, the computed e names b and delta, and the None exceptions are tested
 - `9d1b8153` (2026-12-03) fft3, ttfield, convolve: opt=y past the last good length is refused, mem= past 2^31 threads keeps them, and a lag past an int is on the grid
 - `422a545a` (2026-12-03) sac: a key given as None is taken as not given, and a value its word cannot hold is refused naming the key
+- `77591834` (2026-12-03) datapath: no passwd entry, an empty home or one realpath cannot resolve is no home, as in the C writer
 - `c1dc8669` (2026-12-03) mtuq: a delta_95 that does not read as numbers is refused, a summary value that is not a number is left out and said, and a complex sample is dropped and counted
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
