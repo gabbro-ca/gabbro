@@ -252,6 +252,15 @@ int gb_tool_fft1(int argc, char **argv)
         int recorded = 0;
 
         nc = nin;
+        /* past 2^30 bins both real lengths, 2 nc - 2 and 2 nc - 1, are
+         * past INT_MAX, so no n1= can match (issue #174) */
+        if (nc > INT_MAX / 2 + 1) {
+            fprintf(stderr, "fft1: a half spectrum of %d bins has no real "
+                    "length an int holds (%lld or %lld would)\n", nc,
+                    2 * (long long)nc - 2, 2 * (long long)nc - 1);
+            rc = 1;
+            goto done;
+        }
         if (gbcli_has(&a, "n1"))
             nfft = gbcli_int(&a, "n1", 0);
         else if (gb_get_int(in, KEY_N, &recorded))
@@ -261,7 +270,7 @@ int gb_tool_fft1(int argc, char **argv)
         if (nfft < 1 || nfft / 2 + 1 != nc) {
             fprintf(stderr, "fft1: a real length of %d does not match a "
                     "half spectrum of %d bins (%d or %d would)\n",
-                    nfft, nc, 2 * (nc - 1), 2 * nc - 1);
+                    nfft, nc, 2 * (nc - 1), 2 * (nc - 1) + 1);
             rc = 1;
             goto done;
         }

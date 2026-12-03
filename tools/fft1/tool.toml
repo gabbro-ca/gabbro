@@ -42,8 +42,9 @@ inv=y takes a half spectrum back to a real trace of the recorded
 length (or n1=, or twice the spectrum's length less two when the
 file says nothing), restoring the recorded origin, label, unit,
 and interval as typed, so a round trip gives back the axis it
-started from. The imaginary parts of the zero and Nyquist bins
-are ignored, since a real trace has none.
+started from. A half spectrum of more than 1073741824 bins has no
+real length an int holds, and is refused. The imaginary parts of
+the zero and Nyquist bins are ignored, since a real trace has none.
 
 norm= names which direction carries the 1/n: backward (the
 default) leaves the forward sum unscaled and divides the
