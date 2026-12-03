@@ -15,7 +15,9 @@ import pytest
 import gabbro_rs as gr
 from gabbro_rs import Axis, Cube
 
-GB = os.environ.get("GB_RUST", str(Path(__file__).resolve().parents[2] / "target" / "release" / "gb"))
+GB = os.environ.get(
+    "GB_RUST", str(Path(__file__).resolve().parents[2] / "target" / "release" / ("gb.exe" if os.name == "nt" else "gb"))
+)
 pytestmark = pytest.mark.skipif(not Path(GB).is_file(), reason=f"no gb binary at {GB} (cargo build --release)")
 
 AXES = (Axis(500, 0.004, 0.1, "Time", "s"), Axis(40, 25.0, 100.0, "Offset", "m"), Axis(3, 1.0, 1.0, "Shot", None))

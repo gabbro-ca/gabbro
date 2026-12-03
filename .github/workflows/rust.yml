@@ -1,5 +1,7 @@
 ## the rust spike under rust/: build, unit tests, the gb round trips
-## (gabbro-cli/tests/roundtrip.rs) and clippy, on linux and windows.
+## (gabbro-cli/tests/roundtrip.rs) and clippy, then the python wheel
+## built with maturin and its tests (gabbro-py/tests, which also check
+## each python function against the gb binary), on linux and windows.
 ## the round trips are the cross-platform check: where a split binary
 ## lands under GB_DATAPATH, a redirected stdin and stdout, pipes, the
 ## same-file refusals and the cleanup after a failure. on the windows
@@ -67,4 +69,20 @@ jobs:
         run: cargo test --release --locked
 
       - name: clippy
-        run: cargo clippy --release --locked --all-targets -- -D warnings
+        run: |
+          cargo clippy --release --locked --all-targets -- -D warnings
+          cargo clippy --release --locked -p gabbro-py -- -D warnings
+
+      ## the oldest python the abi3 wheel supports, so a newer api can't slip in
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: the python wheel and its tests
+        run: |
+          python -m venv ../.venv
+          if [ -d ../.venv/Scripts ]; then py=../.venv/Scripts/python; else py=../.venv/bin/python; fi
+          "$py" -m pip install --quiet maturin numpy pytest
+          "$py" -m maturin build --release --locked -m gabbro-py/Cargo.toml -o wheels
+          "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
+          "$py" -m pytest -q -rs gabbro-py/tests
