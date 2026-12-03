@@ -103,6 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9ad7caa8` (2026-12-03) Merge fix-221 into fixes-round-5: the stat tier and gb repro see a rewrite in place at the same size in the same second on a filesystem that keeps whole seconds (#221); HISTORY kept newest first
+- `2acf6c51` (2026-12-03) Merge fix-220 into fixes-round-5: specfem3d refuses a NaN grid or limit and an overflow, writes a whole float as an integer, and write_source refuses a source the Placement rule refuses (#220); the bridge spec keeps the later Updated line; HISTORY kept newest first
+- `e51db920` (2026-12-03) Merge fix-219 into fixes-round-5: datapath.home has no home where the C writer has none, so rsf.create, the python-backed tools and gb orphans go on for a uid with no passwd entry or an empty home (#219); HISTORY kept newest first
+- `1d0afa38` (2026-12-03) Merge fix-218 into fixes-round-5: fft3 refuses opt=y past 2146636800, ttfield runs every thread a budget past 2^31 threads allows, and convolve takes a whole lag past an int as on the grid (#218); HISTORY kept newest first
+- `269ca6aa` (2026-12-03) Merge fix-217 into fixes-round-5: mtuq.import_posterior refuses a delta_95 that does not read as numbers, leaves out and says a summary value that is not a number or not a json object, and drops and counts a complex sample (#217); HISTORY kept newest first
+- `31003303` (2026-12-03) Merge fix-216 into fixes-round-5: sac.write takes a key given as None as not given and refuses a value its header word cannot hold in one sentence naming the key (#216); HISTORY kept newest first
 - `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
 - `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts
 - `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
