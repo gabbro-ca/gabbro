@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c161e2fd` (2026-12-03) raytomo: double curves give every output but hitsout= in double
 - `17e593bc` (2026-12-03) srclocate: a double table gives a double cost map, vout= and bestout=
 - `bc0f445b` (2026-12-03) pairasym: a double volume gives a double table, computed in double throughout
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
