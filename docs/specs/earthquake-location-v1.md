@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 15:07 MST
+Updated 2026-12-03 15:17 MST
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -1354,24 +1354,23 @@ Kilauea reports. Each can follow as an option of these tools.
   2026-12-03 14:45 MST). The fault was the order of two rules and a
   limit that took no account of the grid: an event was held to the
   grid of the fields (#84) and then put on the ground limit, wherever
-  that was.
-  Two mendings were at hand: to refuse a `below=` deeper than the
-  fields in one line, as one that is not finite is refused (#119), or
-  to hold the limit to the grid. The second is taken. The limit of a
-  column is the ground surface less `below=`, or the last node of the
-  fields where that would be deeper, and every use of the limit reads
-  that one value: the start, the step shortened at the limit, the
-  event put on it after a step, and column 10. The order of the rules
-  then no longer matters, and a limit on the grid is the number it
-  was. The reasons: the maintainer's steer for these fixes ("a flag is
-  fine, don't narrow or over-reject"); such a `below=` ran before, and
-  nothing that ran is refused now; and the limit is a column's own, so
-  under ground with relief one value can be too deep for some columns
-  and right for the rest. What a reader sees with a `below=` deeper
-  than the fields under every column: every event on the last node,
-  column 10 = 1, none marked converged, since an event that the limit
-  holds keeps a full step that stays long, and a summary line that
-  says converged 0.
+  that was. Two mendings were at hand: to refuse a `below=` deeper
+  than the fields in one line, as one that is not finite is refused
+  (#119), or to hold the limit to the grid. The second is taken. The
+  limit of a column is the ground surface less `below=`, or the last
+  node of the fields where that would be deeper, and every use of the
+  limit reads that one value: the start, the step shortened at the
+  limit, the event put on it after a step, and column 10. The order of
+  the rules then no longer matters, and a limit on the grid is the
+  number it was. The reasons: the maintainer's steer for these fixes
+  ("a flag is fine, don't narrow or over-reject"); such a `below=` ran
+  before, and nothing that ran is refused now; and the limit is a
+  column's own, so under ground with relief one value can be too deep
+  for some columns and right for the rest. What a reader sees with a
+  `below=` deeper than the fields under every column: every event on
+  the last node, column 10 = 1, none marked converged, since an event
+  that the limit holds keeps a full step that stays long, and a
+  summary line that says converged 0.
 
   Measured 2026-12-03 on the issue's case, a cube of 31 nodes of 100 m
   whose last node is 2900 m deep, twelve stations and five events 740
@@ -1389,8 +1388,8 @@ Kilauea reports. Each can follow as an option of these tools.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared by
   sha256, header and binary, with the tree of main at 2c2a6cf2 and
-  with the change: every file written by the 63 runs of the two tools
-  in the location group of the reference suite as it was (19 write an
+  with the change: every file written by the 59 runs of the two tools
+  in the location group of the reference suite as it was (15 write an
   output, 44 are refusals, in the same words), by the examples of the
   two manuals, by the six command lines of the functions test and by
   `examples/earthquake_location` run by its flow; and, on a cube of 31
@@ -1513,7 +1512,7 @@ Kilauea reports. Each can follow as an option of these tools.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:
-  every file written by the 63 runs of the two tools in the location
+  every file written by the 59 runs of the two tools in the location
   group of the reference suite as it was, by the examples of the two
   manuals, by the six command lines of the functions test and by
   `examples/earthquake_location` run by its flow. No file differs. On
