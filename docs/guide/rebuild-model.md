@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 11:20 MST
+Updated 2026-12-03 13:03 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -383,16 +383,20 @@ we trust the filesystem:
 - **stat** (the default): each file's `(device, inode, size,
   mtime_ns)` is fingerprinted in `.gabbro/cache.db`; while the
   fingerprint matches, the digest recorded with it is reused, and when
-  it misses the file is read and hashed again. A fingerprint is kept
-  only once its time can tell a later write: at once for a time with a
-  fraction of a second, and for a whole-second time once the clock is
-  two seconds past it, since a filesystem that keeps whole seconds
-  (HFS+ among them) gives every write in one second that second's
-  time, and a rewrite at the same size in that second would keep the
-  fingerprint (issue #221). Until then every look at the file reads
-  it, and so does the first look after, which keeps the fingerprint;
-  on such a filesystem that is a read or two of each output the engine
-  has just written.
+  it misses the file is read and hashed again. A filesystem gives
+  every write in one step of its clock the same time, and on one that
+  keeps whole seconds (HFS+ and BeeGFS among them) a rewrite at the
+  same size in the second of a fingerprint's time would keep the
+  fingerprint (issue #221). A whole-second time is therefore kept in a
+  fingerprint only once the clock is two seconds past it. Until then
+  every look at the file reads it, and so does the first look after,
+  which keeps the fingerprint: an intermediate output of `gb run` is
+  read by the task that reads it, by a `gb plan` run at once, and by
+  the first plan after the two seconds, three reads where a filesystem
+  with finer times reads a packed pipeline output not at all
+  (ADR 0019). A time with a fraction of a second is kept at once,
+  which takes the filesystem's clock to step finer than the gap
+  between a fingerprint and a later write (below).
 - **hash** (`--verify hash` on any verb): every file is read and
   hashed, trusted ones included.
 - **trusted** (`f.fetch(...)`, or `--trust-inputs GLOB`): a raw input
@@ -406,11 +410,13 @@ we trust the filesystem:
 
 The stat tier has a documented blind spot, an edit that keeps the
 size, the inode, and the modification time of a fingerprint it
-trusts, which takes putting a time back. We make one on purpose. On a
-filesystem that keeps whole seconds the raw input's last fingerprint
-may not be trusted yet, so we first give it an old time and plan,
-which reads it again (its time moved) and keeps a fingerprint the
-stat tier trusts on any filesystem:
+trusts, which takes putting a time back or a filesystem clock that
+steps coarser than the gap between the fingerprint and the edit
+("What the engine does not track", below). We make one on purpose.
+On a filesystem that keeps whole seconds the raw input's last
+fingerprint may not be trusted yet, so we first give it an old time
+and plan, which reads it again (its time moved) and keeps a
+fingerprint the stat tier trusts on any filesystem:
 
 <!-- run -->
 ```sh
@@ -677,6 +683,15 @@ a way to make it wrong if we do not know it:
   by a name it computes (`importlib.import_module(name)`) reaches code
   the walk cannot see before the task runs. List that file among the
   task's `inputs=`, and an edit to it rebuilds the task.
+- **An action's file under one long-lived process.** A flow driven
+  from one python process, not through `gb`, reads an action's source
+  through python's `linecache`, which tells a file by its size and
+  modification time. On a filesystem that keeps whole seconds, the
+  action's file rewritten at its own size in the second of the last
+  plan keeps the action's identity until the process ends (adversarial
+  a16 with its temp root on HFS+; seen with issue #221 and not fixed
+  there). `gb plan` and `gb run` start a process each and are not
+  affected.
 - **A tool that is not deterministic.** The model assumes the same
   inputs, parameters, and binary make the same bytes. The tools keep
   their side of that (`gbnoise` is seeded, 0 when unseeded, and no
@@ -685,11 +700,15 @@ a way to make it wrong if we do not know it:
 - **What the stat tier cannot see.** An edit that keeps size, inode,
   and the modification time of a fingerprint it trusts, and any edit
   to a trusted input, is invisible until `--verify hash`, as shown
-  above. Keeping a trusted fingerprint's time takes a time put back,
-  or a filesystem whose clock runs more than a second behind the
-  machine's: a rewrite at the same size in the second of a
-  whole-second time is seen, since such a fingerprint is not trusted
-  until the clock is two seconds past its time (issue #221). An input
+  above. A rewrite at the same size in the second of a whole-second
+  time is seen, since such a fingerprint is not trusted until the
+  clock is two seconds past its time (issue #221). Keeping a trusted
+  fingerprint's time takes a time put back, a filesystem whose clock
+  runs more than a second behind the machine's, or a time with a
+  fraction of a second from a clock that steps coarser than the gap
+  between the fingerprint and the rewrite: exFAT keeps 10 ms, so a
+  fingerprint taken in the 10 ms of a file's time is kept through a
+  rewrite at the same size in those 10 ms. An input
   trusted by stat is never read at all: `--verify hash` re-stats it,
   so an edit that also keeps its size and modification time stays
   invisible even then (we checked: `0 of 1 task(s) would run` under

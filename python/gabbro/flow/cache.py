@@ -29,17 +29,19 @@ contract, which is that verify='hash' must catch what verify='stat'
 may not. Pretending the blind spot does not exist would be worse than
 having it.
 
-An edit keeps the fingerprint only by putting its time back, as long
-as that time can tell a later write. A filesystem that keeps whole
-seconds (HFS+) gives every write in one second that second's time, so
-a file rewritten in place at its own size in the second it was
-fingerprinted keeps the fingerprint with nothing put back, a
-false-negative rebuild (issue #221, ADR 0008). A fingerprint is
-therefore kept with its time only once that time can tell a later
-write (settled()): a time with a fraction of a second at once, a
-whole-second time once the clock is two seconds past it. Until then
+A filesystem gives every write in one step of its clock the same
+time, and the step is its own: nanoseconds on APFS, 10 ms on exFAT,
+a whole second on HFS+. A fingerprint taken in the step of the file's
+time is kept through a rewrite in place at the same size in that
+step, with nothing put back, a false-negative rebuild (issue #221,
+ADR 0008). A whole-second time is therefore kept in a fingerprint
+only once the clock is two seconds past it (settled()); until then
 the row holds the digest without a time, which no stat matches, so
-the next look reads the file and stores its fingerprint afresh.
+the next look reads the file and stores its fingerprint afresh. A
+time with a fraction of a second is kept at once, which takes the
+step to be finer than the gap between a fingerprint and a later
+write; where it is coarser (exFAT), such a rewrite is still missed
+until verify='hash'.
 
 BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
@@ -75,13 +77,17 @@ SETTLE_NS = 2 * 10**9        # [ns] how far the clock passes a whole-second
 
 
 def settled(mtime_ns, now_ns):
-    '''whether a file's time, read at now_ns, tells the file apart from
-    any write made after that read (issue #221). a time with a
-    fraction of a second does. a filesystem that keeps whole seconds
-    gives every write in one second the same time, so a whole-second
-    time does only once the clock is SETTLE_NS past it: the second it
-    names, and one more for a filesystem clock up to a second behind
-    this one or a filesystem that keeps two-second times.'''
+    '''whether a fingerprint taken at now_ns may keep the file's time
+    mtime_ns, that is, whether a write after now_ns would move that
+    time (issue #221). a filesystem that keeps whole seconds gives
+    every write in one second the same time, so a whole-second time
+    may be kept only once the clock is SETTLE_NS past it: the second
+    it names, and one more for a filesystem clock up to a second
+    behind this one or a filesystem that keeps two-second times. a
+    time with a fraction of a second may be kept at once, which takes
+    the filesystem's clock to step finer than the gap between the
+    fingerprint and a later write; where it steps coarser (exFAT keeps
+    10 ms), a write in the step of mtime_ns keeps that time.'''
     return mtime_ns % 10**9 != 0 or mtime_ns + SETTLE_NS <= now_ns
 
 
@@ -236,9 +242,9 @@ class Cache:
         --verify=hash: the file is stat'ed and never read; one whose
         fingerprint still matches keeps its recorded digest, one
         that moved gets a fresh stat digest. a fingerprint is stored
-        with its time only once that time can tell a later write
-        (settled); until then it is stored without one, and the stat
-        tier reads the file at its next look (issue #221).'''
+        with its time only once settled() allows it; until then it is
+        stored without one, and the stat tier reads the file at its
+        next look (issue #221).'''
         memo_key = (path, 'stat')
         if verify not in ('hash', 'restat') and memo_key in self._memo:
             return self._memo[memo_key]
@@ -288,11 +294,10 @@ class Cache:
         written (ADR 0019) under the file's current fingerprint,
         exactly as content_hash would have after reading it back, so
         the next stat-tier lookup hits without a read; like
-        content_hash, without the time while that time could still
-        be shared by a later write (settled), when the next lookup
-        reads the file. the caller vouches that every byte of the
-        file passed through its digest and that the file is
-        self-contained (no binary to fold in).'''
+        content_hash, without the time until settled() allows it,
+        when the next lookup reads the file. the caller vouches that
+        every byte of the file passed through its digest and that the
+        file is self-contained (no binary to fold in).'''
         now = time.time_ns()
         st  = os.stat(path)
         self.conn.execute(

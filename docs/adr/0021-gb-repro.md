@@ -12,7 +12,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-12-03 11:45 MST
+Updated 2026-12-03 13:03 MST
 
 ## Context
 
@@ -153,12 +153,13 @@ for a reason that says nothing about the computation.
   directory (less the work directory and the scratch tree) is listed
   by size, mtime, and inode before the rerun and after it, and one
   whose time a later write could still share by its content as well,
-  a file by a digest of its bytes and a link by its target. A time
-  with a fraction of a second tells a later write at once; a
+  a file by a digest of its bytes and a link by its target. A
   filesystem that keeps whole seconds gives every write in one second
-  that second's time, so a whole-second time tells one only once the
-  clock is two seconds past it (amended for issue #221). Any change is
-  named on stderr and makes the exit 1.
+  that second's time, so a whole-second time is taken to tell a later
+  write only once the clock is two seconds past it, and a time with a
+  fraction of a second at once (amended for issue #221; what that
+  leaves is under "What gb repro cannot prove"). Any change is named
+  on stderr and makes the exit 1.
 - **`gb lock` is not built.** The sidecar tree is the lock: it records
   every tool by id and digest, every parameter in canonical form, and
   every input and output by path and digest, per output and beside
@@ -224,7 +225,11 @@ for a reason that says nothing about the computation.
   later read can see, and no comparison of the file can tell it, so
   it is not named. The watch takes a filesystem's clock to be within
   a second of the machine's: on one further behind, a rewrite at the
-  same size in the second of a file's time can go unnamed.
+  same size in the second of a file's time can go unnamed. It also
+  takes a time with a fraction of a second to come from a clock that
+  steps finer than the gap between two writes: on a filesystem that
+  steps coarser (exFAT keeps 10 ms), the rerun's rewrite at the same
+  size of a file last written in the same 10 ms can go unnamed.
 - **What the key leaves out.** The environment beyond the allowlist,
   the libraries a tool links, the machine: a repro on the machine that
   made the record proves less than one on another.
@@ -245,6 +250,10 @@ filesystem that keeps whole seconds the census reads each file whose
 time is within two seconds of the clock twice, before the rerun and
 after it, and writes nothing there. The one
 write no comparison can tell, a file's own bytes again in the second
-of its time, is stated under "What gb repro cannot prove". The `whole`
-case of `tests/flow/test_repro.py` simulates whole-second times on any
-filesystem and fails without the change.
+of its time, is stated under "What gb repro cannot prove", with the
+window a time with a fraction of a second leaves where the clock
+steps coarser than the writes. The `whole` case of
+`tests/flow/test_repro.py` simulates whole-second times on any
+filesystem and fails without the change; its `slow` case, a rerun
+that outlasts the two seconds, fails unless the census after the
+rerun holds by content the files the census before it held.
