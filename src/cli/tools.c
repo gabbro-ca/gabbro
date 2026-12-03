@@ -4683,8 +4683,8 @@ static const char *const refs_rayleigh[] = {
 
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
-      "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
-      "must be given", NULL },
+      "the pair geometry pickdisp wrote: float or double, n1 = 6, "
+      "n2 = pairs; must be given", NULL },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
       "or ox= is given, since the default grid takes three", NULL },
@@ -4807,13 +4807,14 @@ static const char desc_raytomo[] =
     "are inverted by as many worker processes as the task's cpus\n"
     "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
     "the ray operator, with the same bytes at any count. The outputs are\n"
-    "named files. Float data only.\n";
+    "named files. Float or double curves; double curves give every\n"
+    "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {
-    { "curves.rsf", "one", "float",
+    { "curves.rsf", "one", "float or double",
       "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_raytomo[] = {

@@ -736,6 +736,24 @@ def main():
         got = ('TypeError', str(e), '')
     check('raytomo refuses vref=None as ToolError in the words of vref=fast, printing nothing',
           got == ('raytomo', 'vref=None is not mean, median, or a velocity', ''), str(got))
+    ## double curves (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same curves as native_double
+    c32 = rsf.open(cv)
+    c64 = np.asarray(c32.array, dtype='f8') * (1.0 + 1e-9)
+    with rsf.create('cv64.rsf', c32.axes, dtype='float64', pack=True) as w:
+        w.array[:] = c64
+    outs = {n: f'rt64_{n}.rsf' for n in names}
+    p    = shell(build, 'raytomo', *gargs, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                 'cv64.rsf', outs['out'])
+    check('raytomo on double curves: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = hear('raytomo', raytomo.run, store.MemoryStore(c64.copy(), c32.axes), **grid)
+    if p.returncode == 0:
+        for n in names:
+            same_as_file(f'raytomo on a float64 store held in memory, {n}', r64[n], outs[n], rsf, np)
+        check('raytomo: float64 curves give float64 outputs but hitsout=, as the command line writes them',
+              all(r64[n].dtype == (np.float32 if n == 'hitsout' else np.float64) for n in names)
+              and all(rsf.open(outs[n]).data_format == ('native_float' if n == 'hitsout' else 'native_double')
+                      for n in names), str([r64[n].dtype for n in names]))
     ## run() from a script that does not guard its top level, on two
     ## workers: the pool forks them, so the script is not imported again
     Path('rtpool.py').write_text(

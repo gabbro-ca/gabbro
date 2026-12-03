@@ -45,8 +45,8 @@ import tempfile
 import numpy as np
 
 from .. import ToolError, cliargs
-from ..io import rsf
-from ..io import store
+from ..io import rsf, store
+from .corrpairs import out_type
 
 PROG    = 'raytomo'
 OUTPUTS = ('slowout', 'hitsout', 'resout', 'epsout', 'lcurveout')
@@ -497,7 +497,7 @@ def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None
         vmax    (float):        a ceiling on the output velocity [m/s]; off when None
 
     Returns:
-        (dict): name to MemoryStore, float32 each, in this order: out, the velocity map (x on axis 1 [m], y on axis 2 [m], frequency on axis 3); slowout, the slowness map [s/m]; hitsout, the rays per cell; resout, the RMS traveltime residual per frequency, before and after; epsout, the roughness weight used per frequency; lcurveout, the L-curves (n1 = 2, n2 = neps, n3 = frequency)
+        (dict): name to MemoryStore, float32 each, float64 each but hitsout when the curves are double, in this order: out, the velocity map (x on axis 1 [m], y on axis 2 [m], frequency on axis 3); slowout, the slowness map [s/m]; hitsout, the rays per cell; resout, the RMS traveltime residual per frequency, before and after; epsout, the roughness weight used per frequency; lcurveout, the L-curves (n1 = 2, n2 = neps, n3 = frequency)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -623,24 +623,40 @@ def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None
     fax  = rsf.Axis(nfreq, ax[0].d, ax[0].o, ax[0].label or 'Frequency', ax[0].unit or 'Hz')
     xax  = rsf.Axis(nx, dx, ox + 0.5 * dx, 'x', 'm')
     yax  = rsf.Axis(ny, dy, oy + 0.5 * dy, 'y', 'm')
-    conv = {'raytomo_iters':  ','.join(str(int(i)) for i in iters),
-            'raytomo_relres': ','.join(f'{r:.3g}' for r in relres)}
+    conv = {'raytomo_iters': ','.join(str(int(i)) for i in iters), 'raytomo_relres': ','.join(f'{r:.3g}' for r in relres)}
     grid = [xax, yax, fax]
-    out  = {'out':       store.MemoryStore(vel.reshape(nfreq, ny, nx).astype('=f4'), grid,
-                                           header=conv, history=hist),
-            'slowout':   store.MemoryStore(slo.reshape(nfreq, ny, nx).astype('=f4'), grid,
-                                           history=hist),
-            'hitsout':   store.MemoryStore(hits.reshape(nfreq, ny, nx).astype('=f4'), grid,
-                                           history=hist),
-            'resout':    store.MemoryStore(res.T.astype('=f4'),
-                                           [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
-                                           history=hist),
-            'epsout':    store.MemoryStore(epsused.astype('=f4'), [fax], history=hist),
-            'lcurveout': store.MemoryStore(lcurves.astype('=f4'),
-                                           [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness',
-                                                     None),
-                                            rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
-                                           history=hist)}
+    if out_type(src) == '=f4':
+        out  = {'out':       store.MemoryStore(vel.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                               header=conv, history=hist),
+                'slowout':   store.MemoryStore(slo.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                               history=hist),
+                'hitsout':   store.MemoryStore(hits.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                               history=hist),
+                'resout':    store.MemoryStore(res.T.astype('=f4'),
+                                               [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
+                                               history=hist),
+                'epsout':    store.MemoryStore(epsused.astype('=f4'), [fax], history=hist),
+                'lcurveout': store.MemoryStore(lcurves.astype('=f4'),
+                                               [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness',
+                                                         None),
+                                                rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
+                                               history=hist)}
+    else:
+        ## double curves (issue #195): every output in double but the
+        ## counts of hitsout=, which are float as for float curves
+        out  = {'out':       store.MemoryStore(vel.reshape(nfreq, ny, nx), grid, header=conv,
+                                               history=hist),
+                'slowout':   store.MemoryStore(slo.reshape(nfreq, ny, nx), grid, history=hist),
+                'hitsout':   store.MemoryStore(hits.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                               history=hist),
+                'resout':    store.MemoryStore(res.T.copy(), [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
+                                               history=hist),
+                'epsout':    store.MemoryStore(epsused, [fax], history=hist),
+                'lcurveout': store.MemoryStore(lcurves,
+                                               [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness',
+                                                         None),
+                                                rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
+                                               history=hist)}
     log.info(f'{nfreq - skipped} frequencies inverted on {nx} by {ny} cells, '
              f'{skipped} skipped')
     return out

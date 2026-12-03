@@ -5924,6 +5924,42 @@ def test_raytomo(build, work):
         check('raytomo R2 residuals fall to nothing',
               res.shape == (2, 1) and res[1, 0] < 1e-6 * res[0, 0], repr(res))
 
+    ## R8, double through (issue #195): the curves of R2 as native_double,
+    ## values float32 cannot hold, give a double map equal to the model in
+    ## float64; every output but hitsout=, which counts, is double, and
+    ## pairs= is a table of the geometry that does not decide the type
+    grid = [f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed',
+            'niter=2000']
+    cpd  = work / 'rt_r8_curves.rsf'
+    write_double(cpd, c[:, None], [rsf.Axis(1, 1.0, 1.0, 'Frequency', 'Hz'),
+                                   rsf.Axis(len(c), 1.0, 0.0, 'Pair', None)])
+    o8   = work / 'rt_r8_map.rsf'
+    side = {n: work / f'rt_r8_{n}.rsf' for n in ('slowout', 'hitsout', 'resout', 'epsout')}
+    p    = run(build, 'raytomo', f'pairs={pp}', *grid, 'tol=1e-15', *[f'{n}={f}' for n, f in side.items()],
+               cpd, out=o8)
+    check('raytomo R8 nine in ten of the curves or more hold values float32 cannot',
+          np.count_nonzero(c != c.astype('=f4')) >= 0.9 * len(c), f'{np.count_nonzero(c != c.astype("=f4"))} of {len(c)}')
+    fmts = {n: out_format(f) for n, f in [('out', o8)] + list(side.items()) if f.exists()}
+    check('raytomo R8 double curves write every output native_double but hitsout=, which stays native_float',
+          p.returncode == 0 and fmts == {'out': 'native_double', 'slowout': 'native_double',
+                                         'hitsout': 'native_float', 'resout': 'native_double',
+                                         'epsout': 'native_double'}, p.stderr + str(fmts))
+    if p.returncode == 0:
+        got = read_output(o8).reshape(-1)
+        check('raytomo R8 the double map recovers the model in float64 to 1e-12 in every cell',
+              np.allclose(got, vtrue.ravel(), rtol=1e-12, atol=0),
+              f'max rel {np.abs(got / vtrue.ravel() - 1).max()}')
+        check('raytomo R8 slowout= is the reciprocal of the double map, exactly',
+              np.array_equal(read_output(side['slowout']).reshape(-1), 1.0 / got))
+    ppd  = work / 'rt_r8_pairs.rsf'
+    write_double(ppd, np.column_stack([np.zeros(len(xa)), np.arange(len(xa)) + 1, xa, ya, xb, yb]),
+                 [rsf.Axis(6, 1.0, 0.0, None, None), rsf.Axis(len(xa), 1.0, 0.0, 'Pair', None)])
+    o8c  = work / 'rt_r8_ctl.rsf'
+    p    = run(build, 'raytomo', f'pairs={ppd}', *grid, 'tol=1e-13', cp, out=o8c)
+    check('raytomo R8 [control] float curves with a double pairs= write native_float, the R2 map to the bit',
+          p.returncode == 0 and out_format(o8c) == 'native_float'
+          and np.array_equal(read_output(o8c), read_output(out)), p.stderr)
+
     ## R3: the checkerboard
     nx, ny, dx, dy, ox, oy = 20, 16, 100.0, 100.0, 0.0, 0.0
     xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 14)
