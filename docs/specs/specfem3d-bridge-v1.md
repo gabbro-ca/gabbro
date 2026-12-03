@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:07 MST
+Updated 2026-12-02 23:14 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -403,7 +403,9 @@ a `JSONDecodeError` (a `UnicodeDecodeError` when it was binary), an
 array of text that did not read as numbers in a numpy `ValueError`
 (an array of python objects the same, a structured one in a
 `TypeError`), and an npz that was not one in a numpy `ValueError`
-whose message suggests loading the file with pickles allowed.
+whose message suggests loading the file with pickles allowed, or in
+a `TypeError` when a `.npy` was written in its place (2026-12-02
+23:14 MST).
 
 ## 8. Tests and the parity case
 

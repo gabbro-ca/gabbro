@@ -340,12 +340,15 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
         raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
                         f'of delta as a pair; the refine stage writes it')
     ## numpy's own message for a file that is no npz says to load it
-    ## with pickles allowed, so it is not passed on
+    ## with pickles allowed, so it is not passed on; a .npy opens as
+    ## one array, which is no npz either
     try:
         z = np.load(nz, allow_pickle=False)
     except (EOFError, ValueError, zipfile.BadZipFile):
+        z = None
+    if not isinstance(z, np.lib.npyio.NpzFile):
         raise MtuqError(f'{nz} does not read as an npz; the refine stage writes '
-                        f'gamma, delta and logw in one') from None
+                        f'gamma, delta and logw in one')
     with z:
         miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
         if miss:

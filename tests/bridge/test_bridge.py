@@ -896,6 +896,10 @@ def test_mtuq(tmp, gf):
     fn = refine('nonpz', d95, g3, d3, l3)
     (od / 'refine_lune_nonpz.npz').write_text(json.dumps(d95))
     refused(fn, 'an npz that is json text', 'refine_lune_nonpz.npz does not read as an npz')
+    fn = refine('npy', d95, g3, d3, l3)
+    with open(od / 'refine_lune_npy.npz', 'wb') as fh:
+        np.save(fh, np.array(g3))
+    refused(fn, 'a .npy in the npz\'s place', 'refine_lune_npy.npz does not read as an npz')
     ## the control: a text array that reads as numbers is imported as before
     kt = refine('numtxt', d95, ['0.0', '5.0', '-5.0'], d3, l3)()
     check(kt['nsamples'] == 3 and np.array_equal(lune('numtxt'), lune('three')),
