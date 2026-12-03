@@ -739,7 +739,8 @@ def source_location(build, work, rsf, store, np):
     for what, kw, argv in [
             ('a velocity below zero', dict(stack, vels=[1000, -5]), bpar[:4] + ['vels=1000,-5'] + bpar[5:]),
             ('a velocity that is not finite', dict(stack, vels=[1000, float('inf')]),
-             bpar[:4] + ['vels=1000,inf'] + bpar[5:])]:
+             bpar[:4] + ['vels=1000,inf'] + bpar[5:]),
+            ('a list of no velocities', dict(stack, vels=[]), bpar[:4] + ['vels='] + bpar[5:])]:
         got = refused(backproject.run, cv, **kw)
         p   = shell(build, 'backproject', *argv, cv, 'bpbad.rsf')
         check(f'backproject refuses {what} as ToolError in the command line\'s words, printing nothing',

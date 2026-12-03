@@ -158,7 +158,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
         flo    (float):        the low corner of the band [Hz]
         fhi    (float):        the high corner of the band [Hz], below the Nyquist frequency
         vlo    (float):        the slow edge of the velocity window [m/s]
-        vels   (list):         the velocities stacked [m/s], each positive
+        vels   (list):         the velocities stacked [m/s], one or more, each positive
         dx     (float):        the grid step along x [m]
         dy     (float):        the grid step along y [m]; dx when None
         margin (float):        the grid's reach beyond the stations [m]
@@ -188,6 +188,8 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
                       ('dx', dx)):
         if val is None:
             fail(f'{name}= must be given')
+    if not vals:
+        fail("vels= takes a comma list of velocities, not ''")
     flo, fhi, vlo = float(flo), float(fhi), float(vlo)
     dx     = float(dx)
     dy     = dx if dy is None else float(dy)
