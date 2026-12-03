@@ -10,7 +10,6 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
-#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,14 +35,16 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
-/* (int) of a double past int's range is undefined, and arm64 and
- * x86-64 give different bytes for it; saturate instead, so both
- * give the same. nan lands at INT_MIN. */
-static int sat_int(double v)
+/* a lag of whole samples, r, as the index takes it. past nin, or
+ * before -(nin + nf), the filter meets none of the data and every sum
+ * is zero; a lag there is moved to that edge, which gives the same
+ * zeros, so no lag is too far and the cast stays in range (issue
+ * #218, where a clip to an int was read as a lag off the grid). */
+static int64_t clip_lag(double r, int nin, int nf)
 {
-    if (v >= 2147483647.0)    return INT_MAX;
-    if (!(v > -2147483648.0)) return INT_MIN;
-    return (int)v;
+    if (r > (double)nin)                 return nin;
+    if (r < -((double)nin + (double)nf)) return -((int64_t)nin + nf);
+    return (int64_t)r;
 }
 
 static int float_format(const gb_file *f)
@@ -65,9 +66,9 @@ int gb_tool_convolve(int argc, char **argv)
     float    *flt  = NULL;
     float    *res  = NULL;
     gb_axis   ax1, axf;
-    double    lag;
-    int64_t   total, ntr, tr;
-    int       nin, nf, lag0, i, k;
+    double    lag, whole;
+    int64_t   total, ntr, tr, lag0;
+    int       nin, nf, i, k;
     ssize_t   got;
     int       rc = 0;
 
@@ -142,8 +143,8 @@ int gb_tool_convolve(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    lag0 = sat_int(floor(lag + 0.5));
-    if (fabs(lag - (double)lag0) > 1e-6) {
+    whole = floor(lag + 0.5);
+    if (fabs(lag - whole) > 1e-6) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
         fprintf(stderr, "convolve: the filter's o1=%s does not land on "
@@ -151,6 +152,7 @@ int gb_tool_convolve(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    lag0 = clip_lag(whole, nin, nf);
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
@@ -187,7 +189,8 @@ int gb_tool_convolve(int argc, char **argv)
             double acc = 0.0;
 
             for (k = 0; k < nf; k++) {
-                /* in 64 bits: lag0 may lie at either end of an int */
+                /* in 64 bits: at lag0 = -(nin + nf), j reaches
+                 * 2 nin + nf - 1, which an int may not hold */
                 int64_t j = (int64_t)i - lag0 - k;
 
                 if (j >= 0 && j < nin)

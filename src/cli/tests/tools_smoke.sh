@@ -1830,6 +1830,18 @@ check "fft3 shift=y on a length-1 axis writes o2=0" \
     "o2=0" \
     "$("$GB"spike n1=4 n2=1 | "$GB"fft1 | "$GB"fft3 shift=y | "$GB"in | grep -o 'o2=[^ ]*')"
 
+# thirteen is prime: opt=y rounds it to fourteen, the control for the
+# refusal below. past 2146636800, the largest length with no prime
+# factor beyond 11 that an int holds, opt=y has nothing to round up
+# to: refused at once, before any allocation, where good_size counted
+# on past INT_MAX (issue #218, as fft1 since #174).
+check "fft3 opt=y pads a prime length" "n2=14" \
+    "$("$GB"spike n1=1 n2=13 | "$GB"dd type=complex | "$GB"fft3 opt=y | grep -a '^n2=')"
+"$GB"spike n1=1 n2=1 | "$GB"dd type=complex > "$WORK/fft3_one.rsf"
+refuses "fft3 opt=y refuses a length with no good size an int holds" \
+    "fft3: opt=y finds no length at or above 2146636801" \
+    "$WORK/fft3_one.rsf" fft3 opt=y n=2146636801
+
 # ---- taper ---------------------------------------------------------
 # a linear taper of three on a constant of ones is a ramp of
 # quarters: 1/4 2/4 3/4 1 3/4 2/4 1/4.
@@ -2085,6 +2097,27 @@ check "convolve refuses a filter of more than one trace" "1" \
     "$("$GB"spike n1=2 n2=2 d1=1 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
 check "convolve refuses a single input" "1" \
     "$("$GB"convolve "$WORK/cnv_in.rsf" > /dev/null 2>&1; echo $?)"
+# a lag of whole samples is on the data's grid however far. past an
+# int, sat_int clipped it and the grid test read the clip as a lag off
+# the grid; the filter meets none of the input, so the sum is zeros
+# (issue #218). past int64_t too, at 1e20. a lag that far but off the
+# grid is still refused, with the grid's sentence.
+check "convolve with a filter at a lag of 2^31 samples gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=2147483648 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve with a filter at a lag of -2^31 - 1 samples gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=-2147483649 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve with a filter at a lag of -3e9 samples gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=-3000000000 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve with a filter at a lag of 1e20 samples gives zeros" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=1e20 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+"$GB"spike n1=4 d1=1 o1=2147483648.5 > "$WORK/cnv_faroff.rsf"
+refuses "convolve refuses a filter off the grid past an int" \
+    "convolve: the filter's o1=2147483648.5 does not land on the data's grid of d1=1" \
+    "$WORK/cnv_faroff.rsf" convolve "$WORK/cnv_in.rsf" -
 
 # ---- correlate -----------------------------------------------------
 # deltas at samples 3 and 2: the correlation is a spike at lag +1,
@@ -2758,6 +2791,23 @@ else
     printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 3))
 fi
+# the stations run as many at once as mem= allows. four stations on a
+# 3 by 3 by 3 cube hold 675 bytes a thread, so 2048 GB holds 3.3e9
+# threads, past an int: the quotient was cast to int first, wrapped,
+# and ran one thread (issue #218). four threads asked for, 2048 GB
+# runs as many as 1 GB; a build without openmp runs one at each.
+"$GB"math n1=3 n2=3 n3=3 d1=100 d2=100 d3=100 result=1000 > "$WORK/eq_vel3.rsf"
+"$GB"math n1=3 n2=4 result=100 > "$WORK/eq_sta4.rsf"
+ttthreads() {
+    OMP_NUM_THREADS=4 "$GB"ttfield stations="$WORK/eq_sta4.rsf" r0=1 mem="$1" \
+        "$WORK/eq_vel3.rsf" "$WORK/eq_tt3.rsf" 2>&1 > /dev/null |
+        sed -n 's/^ttfield: .* on \([0-9][0-9]*\) threads*.*$/\1/p'
+}
+ttn1=$(ttthreads 1)
+case $ttn1 in ''|*[!0-9]*|0*) ttok="no count: '$ttn1'" ;; *) ttok=yes ;; esac
+check "ttfield at mem=1 says how many threads it ran" "yes" "$ttok"
+check "ttfield runs as many threads at mem=2048 as at mem=1" \
+    "$ttn1" "$(ttthreads 2048)"
 # ---- noisesrc, velbody, elevslice, recovery --------------------------
 # the local source is the last row, group 0; a cell at the centre of a
 # uniform 1000 m/s field scaled by 0.85 reads 850; two 100 m layers
