@@ -5045,14 +5045,15 @@ static const char desc_resamp[] =
     "input stderr says so and names the remedy: run bandpass fhi= at or\n"
     "below the new Nyquist, 1/(2 d1), before resampling. The whole\n"
     "input is held in memory, and the\n"
-    "output beside it. Float data only; run dd first for anything\n"
-    "else.\n";
+    "output beside it. Float or double data; run dd first for\n"
+    "anything else. The interpolation is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_resamp[] = {
     "" GB_CLI_PREFIX "resamp d1=... [o1=...] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "resamp d1=0.002 < in.rsf > out.rsf",
 };
 static const gb_input inputs_resamp[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
 };
 static const gb_example examples_resamp[] = {

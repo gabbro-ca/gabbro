@@ -2051,6 +2051,35 @@ def test_resamp(build, work):
               np.isclose(f.axes[0].d, dnew) and
               np.isclose(f.axes[0].o, onew), repr(f.axes[0]))
 
+    ## float64 in, float64 out: the interpolation was double already,
+    ## and now so are the samples it reads and writes
+    a64  = fine64(rng, (5, 32))
+    src8 = work / 'rsp_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(32, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, dnew, onew in [
+        (['d1=0.002'],                    0.002, 0.1),
+        (['d1=0.004', 'o1=0.103'],        0.004, 0.103),
+    ]:
+        nnew = int(np.floor((tend - onew) / dnew + 1e-9)) + 1
+        out  = work / 'rsp_out64.rsf'
+        p = run(build, 'resamp', *args, src8, out=out)
+        check(f'resamp {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        t_out = onew + dnew * np.arange(nnew)
+        ref = np.stack([np.interp(t_out, t_in, tr) for tr in a64])
+        got = read_output(out)
+        check(f'resamp {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'resamp {" ".join(args)} on double matches numpy.interp '
+              f'in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- stretch -------------------------------------------------------
 ## the stretched sampling against numpy.interp on the same derived
