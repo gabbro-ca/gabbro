@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `68af0abb` (2026-12-03) velan: double in gives double out
 - `516e2ad7` (2026-12-03) inmo: double in gives double out, the gather or vel= alike
 - `a382056e` (2026-12-03) nmo: double in gives double out, the gather or vel= alike
 - `34afd307` (2026-12-03) dix: double in gives double out, both ways
