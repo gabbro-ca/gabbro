@@ -640,9 +640,14 @@ jobs:
       ## it runs in the temp root whatever times that keeps: since #221
       ## the stat tier and gb repro's watch tell a rewrite at the same
       ## size in the second of a whole-second time, and this suite and
-      ## the tutorials below pass with their temp root on HFS+.
+      ## the tutorials below pass with their temp root on HFS+. the
+      ## step still says which the temp root keeps: where it keeps
+      ## whole seconds the engine reads back an output it hashed as it
+      ## wrote it (ADR 0019, amended for #221).
       - name: gb repro reruns apart and holds outputs to their sidecars
-        run: python3 -B tests/flow/test_repro.py --build build-make
+        run: |
+          python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
+          python3 -B tests/flow/test_repro.py --build build-make
 
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
