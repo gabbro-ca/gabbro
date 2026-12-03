@@ -572,12 +572,11 @@ def main():
 
 
 def location(build, work):
-    '''the location stream of issue #197: hypoloc, its input and side
-    output on the fields of its manual's example, against its command
-    line.'''
+    '''the location stream of issue #197: hypoloc and ddreloc on the
+    fields of their manuals' example, against their command lines.'''
     import numpy as np
     from gabbro.io import rsf, store
-    from gabbro.passive import hypoloc
+    from gabbro.passive import ddreloc, hypoloc
 
     vel   = make(build, 'eq_vel.rsf', 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100',
                  'result=1000')
@@ -593,6 +592,8 @@ def location(build, work):
                  '1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05')
     start = make(build, 'eq_start.rsf', 'spike', 'n1=3', 'n2=2', 'nsp=6', 'k1=1,2,3,1,2,3',
                  'k2=1,1,1,2,2,2', 'mag=420,580,450,560,430,330')
+    absl  = make(build, 'eq_abs.rsf', 'spike', 'n1=4', 'n2=2', 'nsp=6', 'k1=1,2,3,1,2,3', 'k2=1,1,1,2,2,2',
+                 'mag=500,500,530,500,500,370')
 
     ## ---- hypoloc: a side output, so a mapping out --------------------
     base  = dict(ttp=ttp, ground=vel, hypo=start)
@@ -643,6 +644,56 @@ def location(build, work):
         check(f'hypoloc refuses {what} as ToolError in the command line\'s words, printing nothing',
               got is not None and got[0] == 'hypoloc' and got[2] == '' and p.returncode == 1
               and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+
+    ## ---- ddreloc: the absolute locations in, the relocations out -------
+    base  = dict(ttp=ttp, ground=vel, hypo=absl, minlnk=5, mindt=1)
+    bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={absl}', 'minlnk=5', 'mindt=1']
+    calls = [
+        ('the manual\'s pair', base, bargv),
+        ('with every constant given', dict(base, maxsep=1500, maxngh=3, niter=6, cut=0.4, iterc6=2, iterc4=4,
+                                           c6=5, c4=3, wcon=50, damp=0.02, densemax=4, madfloor=0.05,
+                                           below=30, maxstep=300, h=40, vpvs=1.7),
+         bargv + ['maxsep=1500', 'maxngh=3', 'niter=6', 'cut=0.4', 'iterc6=2', 'iterc4=4', 'c6=5', 'c4=3',
+                  'wcon=50', 'damp=0.02', 'densemax=4', 'madfloor=0.05', 'below=30', 'maxstep=300', 'h=40',
+                  'vpvs=1.7']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'dd{i}.rsf'
+        p   = shell(build, 'ddreloc', *argv, picks, out)
+        check(f'ddreloc {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('ddreloc', ddreloc.run, picks, **kw)
+        same_as_file(f'ddreloc {what}', res, out, rsf, np)
+        rewritten(f'ddreloc {what}', res, out, work, store)
+        check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
+              list(res.header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+              and res.header == {k: v for k, v in rsf.open(out).header.items() if k in res.header},
+              str(res.header))
+        check(f'ddreloc {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    p = shell(build, 'ddreloc', *bargv, 'verbose=y', picks, 'ddv.rsf')
+    _, _, heard = hear('ddreloc', ddreloc.run, picks, **base, level=logging.DEBUG)
+    check('ddreloc: run() reports each iteration at DEBUG, the lines verbose=y prints',
+          len(heard) == 11 and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
+          f'{heard} vs {p.stderr!r}')
+    res, _, _ = hear('ddreloc', ddreloc.run, held_copy(picks, rsf, store, np),
+                     **dict(base, ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
+                            hypo=held_copy(absl, rsf, store, np)))
+    same_as_file('ddreloc from stores held in memory', res, 'dd0.rsf', rsf, np)
+    check('ddreloc: the result says where it came from',
+          len(res.history) == 1 and res.history[0].startswith('# ddreloc ')
+          and 'hypo:(memory)' in res.history[0] and 'minlnk:5' in res.history[0]
+          and res.history[0].endswith('< (memory)'), str(res.history))
+    for what, kw, argv in [
+            ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
+            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1'])]:
+        got = refused(ddreloc.run, picks, **kw)
+        p   = shell(build, 'ddreloc', *argv, picks, 'ddbad.rsf')
+        check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'ddreloc' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'ddreloc: {got[1]}\n' and not Path('ddbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
 

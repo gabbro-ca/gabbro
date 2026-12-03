@@ -85,16 +85,9 @@ def typed(opt, name, default=None):
     return opt.get(name, default)
 
 
-def loc_par(opt):
-    '''the absolute location's constants from the options, sect. 4'''
-    return loc_consts(geti(opt, 'maxiter', 20), getf(opt, 'steptol', 5.0), geti(opt, 'rwfrom', 3),
-                      getf(opt, 'biweight', 4.685), getf(opt, 'below', 25.0),
-                      getf(opt, 'maxstep', 500.0), getf(opt, 'madfloor', 0.1))
-
-
-def loc_consts(maxiter=20, steptol=5.0, rwfrom=3, biweight=4.685, below=25.0, maxstep=500.0,
-               madfloor=0.1):
-    '''the absolute location's constants, sect. 4, typed'''
+def loc_par(maxiter=20, steptol=5.0, rwfrom=3, biweight=4.685, below=25.0, maxstep=500.0,
+            madfloor=0.1):
+    '''the absolute location's constants, sect. 4'''
     par = dict(max_iter=int(maxiter), step_tol_m=float(steptol), rw_from=int(rwfrom),
                biweight_c=float(biweight), below_m=float(below), max_step_m=float(maxstep),
                mad_floor=float(madfloor))
@@ -233,7 +226,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         if hypo is None:
             hc.fail('hypo= must be given, the start positions')
         air = float(air)
-        par = loc_consts(maxiter, steptol, rwfrom, biweight, below, maxstep, madfloor)
+        par = loc_par(maxiter, steptol, rwfrom, biweight, below, maxstep, madfloor)
         tol = float(tol)
         cat = bool(catalog)
         zs  = [] if zstarts is None else list(call['zstarts'])

@@ -72,7 +72,7 @@ _PY = f'python/{PACKAGE}'
 ## first commit.
 STARTED_WITH = frozenset((
     'io.convert',
-    'passive.backproject', 'passive.datavec', 'passive.ddreloc',
+    'passive.backproject', 'passive.datavec',
     'passive.hypoloc', 'passive.jointvs', 'passive.membrane',
     'passive.noisecorr', 'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo', 'passive.recovery',
@@ -83,7 +83,7 @@ STARTED_WITH = frozenset((
 ## the modules still to convert. take a name off when its module
 ## gains run(); the gate fails until you do.
 NOT_YET = {
-    'passive.backproject', 'passive.datavec', 'passive.ddreloc',
+    'passive.backproject', 'passive.datavec',
     'passive.jointvs',
     'passive.pairasym', 'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo',

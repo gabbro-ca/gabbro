@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 03:50 MST
+Updated 2026-12-03 03:53 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -40,7 +40,7 @@ A python-backed tool is a function first (ADR 0046, the amendment of
 its page's parameters as typed keyword arguments, returns the result
 as a `MemoryStore` (a tool with side outputs, a mapping of output
 name to store, `out` first), and refuses with `gabbro.ToolError`.
-Seven are converted so far; the others follow.
+Eight are converted so far; the others follow.
 
 ::: gabbro
     options:
@@ -71,6 +71,10 @@ Seven are converted so far; the others follow.
       members: [run]
 
 ::: gabbro.passive.hypoloc
+    options:
+      members: [run]
+
+::: gabbro.passive.ddreloc
     options:
       members: [run]
 
