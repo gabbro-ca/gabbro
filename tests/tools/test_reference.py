@@ -3276,6 +3276,28 @@ def test_velan(build, work):
         check('velan peaks at the velocity the event was built with',
               int(np.argmax(row)) == 4, f'panel row {row}')
 
+    ## float64 in, float64 out (issue #195): the stack, the energy and
+    ## their prefix sums were double already; now so are the samples
+    ## they read and the panel they fill
+    a64  = fine64(rng, (n2, n1))
+    src8 = work / 'vel_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    out = work / 'vel_out64.rsf'
+    p = run(build, 'velan', f'v0={v0}', f'dv={dv}', f'nv={nv}',
+            f'rect={rect}', src8, out=out)
+    check('velan on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = velan_ref(a64, t, x, v0 + dv * np.arange(nv), rect)
+        got = read_output(out)
+        check('velan on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'velan on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- dix -----------------------------------------------------------
 ## both directions against their numpy one-liners on a smooth

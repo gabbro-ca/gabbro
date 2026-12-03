@@ -21,13 +21,15 @@ velocity axis and must all be given, positive; rect= is 5 unless
 said. The gather's grammar is nmo's: time on axis 1 starting at
 or after zero, offset on axis 2; a third axis means one panel per
 gather. The whole gather is held in memory, and the panel beside
-it. Float data only; run dd first for anything else.
+it. Float or double data; run dd first for anything else. The
+stack, the energy and their sums are double either way, and the
+panel keeps the gather's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 
 ## Parameters
 

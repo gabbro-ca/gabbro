@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -47,6 +48,21 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* sample k of a buffer held as float (fv) or as double (dv, the other
+ * NULL), read as a double. */
+static double get(const float *fv, const double *dv, int64_t k)
+{
+    return dv != NULL ? dv[k] : (double)fv[k];
+}
+
+/* and written: a float buffer takes the value narrowed by a cast, the
+ * narrowing the tool has always written. */
+static void put(float *fv, double *dv, int64_t k, double x)
+{
+    if (dv != NULL) dv[k] = x;
+    else            fv[k] = (float)x;
+}
+
 int gb_tool_velan(int argc, char **argv)
 {
     gb_args   a;
@@ -55,6 +71,8 @@ int gb_tool_velan(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double gather's samples */
+    double   *dres = NULL;      /* its panel */
     double   *stk  = NULL;
     double   *nrg  = NULL;
     double   *pfx  = NULL;
@@ -62,7 +80,7 @@ int gb_tool_velan(int argc, char **argv)
     gb_axis   ax1, ax2, vax;
     char      unit_buf[128];
     double    v0, dv;
-    int       nv, rect, n1, n2, i, j, k;
+    int       nv, rect, n1, n2, i, j, k, dbl;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -116,12 +134,11 @@ int gb_tool_velan(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("velan", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to carry offsets");
         goto done;
@@ -156,24 +173,31 @@ int gb_tool_velan(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof *ddat : sizeof *data)) {
         rc = fail_msg("the input holds nothing to scan");
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
+    }
     stk   = malloc((size_t)n1 * sizeof *stk);
     nrg   = malloc((size_t)n1 * sizeof *nrg);
     pfx   = malloc(((size_t)n1 + 1) * sizeof *pfx);
     pfy   = malloc(((size_t)n1 + 1) * sizeof *pfy);
-    if (data == NULL || res == NULL || stk == NULL || nrg == NULL ||
-        pfx == NULL || pfy == NULL) {
+    if ((dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) ||
+        stk == NULL || nrg == NULL || pfx == NULL || pfy == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("velan", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -191,8 +215,8 @@ int gb_tool_velan(int argc, char **argv)
                 nrg[i] = 0.0;
             }
             for (j = 0; j < n2; j++) {
-                const float *src = data + (rest * n2 + j) * n1;
-                double       x   = ax2.o + (double)j * ax2.d;
+                const int64_t at = (rest * n2 + j) * n1;
+                double        x  = ax2.o + (double)j * ax2.d;
 
                 for (i = 0; i < n1; i++) {
                     double t0 = ax1.o + (double)i * ax1.d;
@@ -207,8 +231,8 @@ int gb_tool_velan(int argc, char **argv)
                     m = (int)p;
                     if (m > n1 - 2) m = n1 - 2;
                     f = p - (double)m;
-                    s = (1.0 - f) * (double)src[m]
-                      + f         * (double)src[m + 1];
+                    s = (1.0 - f) * get(data, ddat, at + m)
+                      + f         * get(data, ddat, at + m + 1);
                     stk[i] += s;
                     nrg[i] += s * s;
                 }
@@ -230,8 +254,8 @@ int gb_tool_velan(int argc, char **argv)
                 if (hi > n1 - 1) hi = n1 - 1;
                 ssq   = pfx[hi + 1] - pfx[lo];
                 nrg_w = (double)n2 * (pfy[hi + 1] - pfy[lo]);
-                res[(rest * nv + k) * n1 + i] =
-                    nrg_w > 0.0 ? (float)(ssq / nrg_w) : 0.0f;
+                put(res, dres, (rest * nv + k) * n1 + i,
+                    nrg_w > 0.0 ? ssq / nrg_w : 0.0);
             }
         }
     }
@@ -260,9 +284,11 @@ int gb_tool_velan(int argc, char **argv)
         rc = gbcli_fail("velan", &e);
         goto done;
     }
-    if (gb_write_floats(out, res,
-                        (size_t)nrest * (size_t)n1 * (size_t)nv,
-                        &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres,
+                              (size_t)nrest * (size_t)n1 * (size_t)nv, &e)
+             : gb_write_floats(out, res,
+                               (size_t)nrest * (size_t)n1 * (size_t)nv,
+                               &e)) < 0) {
         rc = gbcli_fail("velan", &e);
         goto done;
     }
@@ -270,6 +296,8 @@ int gb_tool_velan(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     free(stk);
     free(nrg);
     free(pfx);

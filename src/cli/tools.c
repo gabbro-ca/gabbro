@@ -5979,13 +5979,15 @@ static const char desc_velan[] =
     "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
     "or after zero, offset on axis 2; a third axis means one panel per\n"
     "gather. The whole gather is held in memory, and the panel beside\n"
-    "it. Float data only; run dd first for anything else.\n";
+    "it. Float or double data; run dd first for anything else. The\n"
+    "stack, the energy and their sums are double either way, and the\n"
+    "panel keeps the gather's type: double in, double out.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
 };
 static const gb_input inputs_velan[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_velan[] = {
