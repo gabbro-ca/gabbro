@@ -92,20 +92,34 @@ static void progress(int mode, int done, int total, double t0)
     fflush(stderr);
 }
 
-/* the reference curve, np pairs (f, v), at f: linear between its points
- * and its end values beyond them */
-static double ref_at(const double *crv, int np, double f)
+/* sample o of a grid held as float (f) or as double (d, f then NULL) */
+static double grid_at(const float *f, const double *d, size_t o)
+{
+    return d ? d[o] : (double)f[o];
+}
+
+/* v into sample o of a grid: as it is when double, narrowed when float */
+static void grid_put(float *f, double *d, size_t o, double v)
+{
+    if (d) d[o] = v;
+    else   f[o] = (float)v;
+}
+
+/* the reference curve, np pairs (f, v) held as float (cf) or double
+ * (cd), at f: linear between its points and its end values beyond them */
+static double ref_at(const float *cf, const double *cd, int np, double f)
 {
     int k;
 
-    if (f <= crv[0]) return crv[1];
+    if (f <= grid_at(cf, cd, 0)) return grid_at(cf, cd, 1);
     for (k = 1; k < np; k++) {
-        double f0 = crv[2 * (k - 1)], f1 = crv[2 * k];
-        double v0 = crv[2 * (k - 1) + 1], v1 = crv[2 * k + 1];
+        size_t j  = 2 * (size_t)k;
+        double f0 = grid_at(cf, cd, j - 2), f1 = grid_at(cf, cd, j);
+        double v0 = grid_at(cf, cd, j - 1), v1 = grid_at(cf, cd, j + 1);
 
         if (f <= f1) return v0 + (f - f0) / (f1 - f0) * (v1 - v0);
     }
-    return crv[2 * (np - 1) + 1];
+    return grid_at(cf, cd, 2 * (size_t)np - 1);
 }
 
 /* n samples into a float buffer, or a double one when db is not NULL
@@ -132,19 +146,6 @@ static int skip_slabs(gb_file *f, int nslab, float *buf, double *db, size_t n, g
     for (q = 0; q < nslab; q++)
         if (read_all(f, buf, db, n, e) != 0) return -1;
     return 0;
-}
-
-/* sample o of a grid held as float (f) or as double (d, f then NULL) */
-static double grid_at(const float *f, const double *d, size_t o)
-{
-    return d ? d[o] : (double)f[o];
-}
-
-/* v into sample o of a grid: as it is when double, narrowed when float */
-static void grid_put(float *f, double *d, size_t o, double v)
-{
-    if (d) d[o] = v;
-    else   f[o] = (float)v;
 }
 
 /* the block named or numbered by blk among nblk, pickdisp's rule: a name
@@ -223,9 +224,9 @@ int gb_tool_ftan(int argc, char **argv)
     gb_error     e;
     gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *sides, *noises, *opath[NSIDE];
-    float       *slab = NULL, *grp = NULL, *res[NGRID], *tab = NULL;
+    float       *xy = NULL, *crv = NULL, *slab = NULL, *grp = NULL, *res[NGRID], *tab = NULL;
     double      *dslab = NULL, *dgrp = NULL, *dres[NGRID], *dtab = NULL;   /* a double input's */
-    double      *xy = NULL, *crv = NULL;
+    double      *dxy = NULL, *dcrv = NULL;                                  /* double recs=, ref= */
     double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL;
     double      *t1g = NULL, *t1p = NULL;
     int         *pidx = NULL, *pm = NULL, *pr = NULL, *nnb = NULL, **nb = NULL;
@@ -393,17 +394,21 @@ int gb_tool_ftan(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    /* pairout= copies recs='s coordinates: double when they are, or
-     * when the volume is */
+    /* recs= held in its own type, as ref= below; pairout= copies its
+     * coordinates: double when they are, or when the volume is */
     pdbl = dbl || gb_real_kind(rf) == GB_REAL_DOUBLE;
-    xy = malloc(2 * (size_t)nrec * sizeof *xy);
+    if (gb_real_kind(rf) == GB_REAL_DOUBLE) dxy = malloc(2 * (size_t)nrec * sizeof *dxy);
+    else                                    xy  = malloc(2 * (size_t)nrec * sizeof *xy);
     sx = malloc((size_t)nrec * sizeof *sx);
     sy = malloc((size_t)nrec * sizeof *sy);
-    if (xy == NULL || sx == NULL || sy == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(rf, NULL, xy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if ((xy == NULL && dxy == NULL) || sx == NULL || sy == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    if (read_all(rf, xy, dxy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     for (m = 0; m < nrec; m++) {
-        sx[m] = xy[2 * m];
-        sy[m] = xy[2 * m + 1];
+        sx[m] = grid_at(xy, dxy, 2 * (size_t)m);
+        sy[m] = grid_at(xy, dxy, 2 * (size_t)m + 1);
         if (!isfinite(sx[m]) || !isfinite(sy[m])) {
             fprintf(stderr, PROG ": station %d of recs= is not finite\n", m);
             rc = 1;
@@ -418,12 +423,16 @@ int gb_tool_ftan(int argc, char **argv)
                       "n2 >= 2 points");
         goto done;
     }
-    crv = malloc(2 * (size_t)nrp * sizeof *crv);
-    if (crv == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(cf, NULL, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (gb_real_kind(cf) == GB_REAL_DOUBLE) dcrv = malloc(2 * (size_t)nrp * sizeof *dcrv);
+    else                                    crv  = malloc(2 * (size_t)nrp * sizeof *crv);
+    if (crv == NULL && dcrv == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if (read_all(cf, crv, dcrv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     for (q = 0; q < nrp; q++) {
-        if (!(crv[2 * q + 1] > 0.0) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
-            (q > 0 && !(crv[2 * q] > crv[2 * q - 2]))) {
+        size_t j  = 2 * (size_t)q;
+        double fq = grid_at(crv, dcrv, j), vq = grid_at(crv, dcrv, j + 1);
+
+        if (!(vq > 0.0) || !isfinite(vq) || !isfinite(fq) ||
+            (q > 0 && !(fq > grid_at(crv, dcrv, j - 2)))) {
             rc = fail_msg("ref= needs increasing frequencies and positive velocities");
             goto done;
         }
@@ -581,7 +590,7 @@ int gb_tool_ftan(int argc, char **argv)
         }
         for (k = 0; k < nf; k++) {
             double    fk  = f_lo + k * df;
-            double    cr  = ref_at(crv, nrp, fk), lam = cr / fk;
+            double    cr  = ref_at(crv, dcrv, nrp, fk), lam = cr / fk;
             double    rad = stackr > 0.0 ? min_d(stackr, stackwl * lam) : 0.0;
             double    rnb = 0.5 * nwl * lam;
             long long lm  = 0, lb = 0, lq = 0, ls = 0;
@@ -770,6 +779,8 @@ done:
     free(dtab);
     free(xy);
     free(crv);
+    free(dxy);
+    free(dcrv);
     free(slab);
     free(sx);
     free(sy);
