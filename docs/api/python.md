@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 03:57 MST
+Updated 2026-12-03 03:58 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -74,6 +74,10 @@ converted so far; the others follow.
       members: [run]
 
 ::: gabbro.passive.srclocate
+    options:
+      members: [run]
+
+::: gabbro.passive.backproject
     options:
       members: [run]
 

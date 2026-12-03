@@ -593,9 +593,9 @@ def held_out(name, res, outs, paths, work, rsf, store, np):
 
 
 def source_location(build, work, rsf, store, np):
-    '''pairasym and srclocate (docs/specs/source-location-v1.md): a
-    correlation volume of wavelets at the lags of a point source.'''
-    from gabbro.passive import pairasym, srclocate
+    '''pairasym, srclocate and backproject (docs/specs/source-location-v1.md):
+    a correlation volume of wavelets at the lags of a point source.'''
+    from gabbro.passive import backproject, pairasym, srclocate
     xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
                     [2000.0, 1500.0]])
     n, n1, o1, dt = len(xy), 2001, -10.0, 0.01
@@ -703,6 +703,47 @@ def source_location(build, work, rsf, store, np):
         check(f'srclocate refuses {what} as ToolError in the command line\'s words, printing nothing',
               got is not None and got[0] == 'srclocate' and got[2] == '' and p.returncode == 1
               and p.stderr == f'srclocate: {got[1]}\n' and not Path('slbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- backproject: a volume in, maps and their peaks out ------------
+    stack = dict(recs=recs, flo=1, fhi=4, vlo=300, vels=[800, 1000, 1200], dx=500, margin=500)
+    bpar  = [f'recs={recs}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=500', 'margin=500']
+    calls = [
+        ('by the page\'s defaults', stack, bpar),
+        ('both signs and a draw of the pairs', dict(stack, dy=400, sign='both', smin=2, nsub=6, seed=4,
+                                                    taper=0.2, dmax=4500, guard=1, nnoise=5, block=0),
+         bpar + ['dy=400', 'sign=both', 'smin=2', 'nsub=6', 'seed=4', 'taper=0.2', 'dmax=4500', 'guard=1',
+                 'nnoise=5', 'block=0']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'bp{i}.rsf', f'bp{i}_p.rsf']
+        p    = shell(build, 'backproject', *argv, f'peakout={outs[1]}', cv, outs[0])
+        check(f'backproject {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('backproject', backproject.run, cv, **kw)
+        if res is None:
+            continue
+        held_out(f'backproject {what}', res, ('out', 'peakout'), outs, work, rsf, store, np)
+        check(f'backproject {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'backproject: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('backproject', backproject.run, held_copy(cv, rsf, store, np),
+                        **dict(stack, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('backproject from stores held in memory', res['out'], 'bp0.rsf', rsf, np)
+        check('backproject: the maps carry their velocities and say where they came from',
+              res['out'].header == {'backproject_vels': '800,1000,1200'}
+              and res['out'].history[0].startswith('# backproject ')
+              and 'vels:800,1000,1200' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('a velocity below zero', dict(stack, vels=[1000, -5]), bpar[:4] + ['vels=1000,-5'] + bpar[5:]),
+            ('a velocity that is not finite', dict(stack, vels=[1000, float('inf')]),
+             bpar[:4] + ['vels=1000,inf'] + bpar[5:])]:
+        got = refused(backproject.run, cv, **kw)
+        p   = shell(build, 'backproject', *argv, cv, 'bpbad.rsf')
+        check(f'backproject refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'backproject' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'backproject: {got[1]}\n' and not Path('bpbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
 if __name__ == '__main__':

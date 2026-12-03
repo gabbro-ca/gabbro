@@ -97,8 +97,6 @@ def read_block(vol, block, fail):
         fail('axis 1 must be lag with o1 < 0 and d1 > 0, as xcorr domain=time writes')
     names = vol.header.get('xcorr_blocks')
     names = [s.strip() for s in names.split(',')] if names else None
-    if isinstance(block, dict):
-        block = block.get('block')
     blk   = ('ZZ' if names else '0') if block is None else str(block)
     if names and blk in names:
         ib = names.index(blk)
@@ -271,8 +269,6 @@ def source_grid(xy, dx, dy, margin, fail):
 
 def signs_of(sign, fail):
     '''sign= (1, -1 or both) as the list of lag signs to scan, +1 first.'''
-    if isinstance(sign, dict):
-        sign = sign.get('sign', '1')
     s = str(sign)
     if s in ('1', '+1'):
         return [1.0]
@@ -295,10 +291,7 @@ class Progress:
         self.unit  = unit
         self.total = total
         self.log   = log
-        self.mode  = None
-        if isinstance(log, bool):
-            self.mode = 1 if log else (2 if os.isatty(2) else 0)
-        self.on    = log.isEnabledFor(logging.DEBUG) if self.mode is None else self.mode > 0
+        self.on    = log.isEnabledFor(logging.DEBUG)
         self.t0    = time.monotonic()
         self.last  = -1.0
 
@@ -311,15 +304,8 @@ class Progress:
         self.last = now
         took = now - self.t0
         left = took * (self.total - done) / done if done > 0 else 0.0
-        text = (f'{done} of {self.total} {self.unit}, {took:.0f} s elapsed, '
-                f'about {left:.0f} s left')
-        if self.mode is None:
-            self.log.debug(text, extra={'last': done >= self.total})
-            return
-        head = '\r' if self.mode == 2 else ''
-        tail = '      ' + ('\n' if done >= self.total else '') if self.mode == 2 else '\n'
-        sys.stderr.write(f'{head}{self.prog}: {text}{tail}')
-        sys.stderr.flush()
+        self.log.debug(f'{done} of {self.total} {self.unit}, {took:.0f} s elapsed, '
+                       f'about {left:.0f} s left', extra={'last': done >= self.total})
 
 
 class _Bar(logging.Handler):

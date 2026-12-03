@@ -83,7 +83,7 @@ STARTED_WITH = frozenset((
 ## the modules still to convert. take a name off when its module
 ## gains run(); the gate fails until you do.
 NOT_YET = {
-    'passive.backproject', 'passive.datavec', 'passive.ddreloc',
+    'passive.datavec', 'passive.ddreloc',
     'passive.hypoloc', 'passive.jointvs',
     'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo',
