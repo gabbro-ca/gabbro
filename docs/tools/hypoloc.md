@@ -44,7 +44,8 @@ step is cut at a face of the grid of the fields, a step that would end
 over a column with no ground is halved up to five times and then not
 taken, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
-above the ground less below= metres. An event has converged when its
+above the ground less below= metres, or the fields' last node if
+higher. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
 begun; the run stops at maxiter= iterations. An event whose picks put
 it past a face of the grid is written on the face, not converged: its
@@ -96,7 +97,7 @@ outputs are named files. Float data only.
 | `rwfrom=` | int | 3 | the iteration from which the biweight reweights the picks |
 | `biweight=` | float | 4.685 | the biweight's cutoff in normalised median absolute deviations |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit, and an event on it is held at the ground and not converged |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |

@@ -1011,7 +1011,8 @@ static const gb_param params_ddreloc[] = {
     { "hypo",     "string", NULL,
       "the absolute locations: float, n1 at least 4 (x, y, depth in "
       "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given", NULL },
+      "writes; must be given; an event off the grid of the fields "
+      "is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1049,7 +1050,8 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -1082,8 +1084,11 @@ static const char desc_ddreloc[] =
     "c6= normalised median absolute deviations (floored at madfloor=) until\n"
     "iterc4= and c4= from there. An event with fewer than mindt= rows of\n"
     "weight leaves the system and keeps its absolute position. Steps are\n"
-    "capped at maxstep= metres and kept below= metres under the ground, as\n"
-    "in hypoloc. The equations are solved dense up to densemax= unknowns\n"
+    "capped at maxstep= metres, cut at a face of the grid of the fields and\n"
+    "kept below= metres under the ground, as in hypoloc, so no event in the\n"
+    "system leaves the grid. An event that hypo= gives off the grid is left\n"
+    "out of the system and written as given, not relocated. The equations\n"
+    "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
@@ -2603,7 +2608,9 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit, and an event on it is held at the ground "
+      "and not converged", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -2656,7 +2663,8 @@ static const char desc_hypoloc[] =
     "over a column with no ground is halved up to five times and then not\n"
     "taken, a step that would raise\n"
     "the weighted misfit is halved up to five times, and no event rises\n"
-    "above the ground less below= metres. An event has converged when its\n"
+    "above the ground less below= metres, or the fields' last node if\n"
+    "higher. An event has converged when its\n"
     "full step is shorter than steptol= metres after the reweighting has\n"
     "begun; the run stops at maxiter= iterations. An event whose picks put\n"
     "it past a face of the grid is written on the face, not converged: its\n"

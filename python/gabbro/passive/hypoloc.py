@@ -202,7 +202,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         rwfrom   (int):          the iteration from which the biweight reweights the picks
         biweight (float):        the biweight's cutoff in normalised median absolute deviations
         madfloor (float):        the floor on the normalised median absolute deviation of the weighted residuals
-        below    (float):        the least depth below the ground surface an event may take [m]
+        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it
         maxstep  (float):        a longer step is shortened to this [m]
         h        (float):        the step of the travel-time gradient's differences [m]
         air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]

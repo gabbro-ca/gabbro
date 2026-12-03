@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -46,8 +47,11 @@ Tukey's biweight about the median weighted residual, with a cutoff of
 c6= normalised median absolute deviations (floored at madfloor=) until
 iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
-capped at maxstep= metres and kept below= metres under the ground, as
-in hypoloc. The equations are solved dense up to densemax= unknowns
+capped at maxstep= metres, cut at a face of the grid of the fields and
+kept below= metres under the ground, as in hypoloc, so no event in the
+system leaves the grid. An event that hypo= gives off the grid is left
+out of the system and written as given, not relocated. The equations
+are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
 weight), one column per event; the header's ddreloc_rms= is the
@@ -105,7 +109,7 @@ doc  = "the velocity cube the fields were made from, for its ground surface; mus
 [[param]]
 name = "hypo"
 type = "string"
-doc  = "the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given"
+doc  = "the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields is left out and written as given"
 
 [[param]]
 name    = "maxsep"
@@ -195,7 +199,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m; finite"
+doc     = "the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit"
 
 [[param]]
 name    = "maxstep"
