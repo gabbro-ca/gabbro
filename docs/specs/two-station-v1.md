@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 03:48 MST
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -259,16 +259,16 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
 
-   $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+    $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
 
-   on `nv=` velocities from `vmin=` to `vmax=` and the frequency
-   grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
-   or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
-   first review's 3.1) undoes the far-field phase of the causal
-   branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
-   at $c(f)$ is a ridge of value one at $c(f)$ and not
-   $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
-   beside it, one cycle apart in $1/c$.
+    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
+    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
+    or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
+    first review's 3.1) undoes the far-field phase of the causal
+    branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
+    at $c(f)$ is a ridge of value one at $c(f)$ and not
+    $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
+    beside it, one cycle apart in $1/c$.
 4. **The cycle jump** at $(f, v)$:
    $\Delta v = \big|v - 1/(1/(r f) + 1/v)\big|$, the velocity
    difference of one cycle in $r f / c$.
@@ -324,38 +324,38 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
 
-   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+    $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
 
-   over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
-   folded trace's length, so the window spans nine independent
-   frequencies, along the reference's shape through the pick. It
-   lies in $[-1, 1]$ and is near one on a ridge. The image at the
-   pick's own frequency is one by construction, for noise too, so
-   no statistic of one column separates the two; away from it
-   noise's phase is random, the image there has mean zero and
-   variance one half, and $q$ for noise sits near $1/9$ with a
-   spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
-   the columns of six noise-only pairs, the columns being
-   correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
-   percent of its peak). A floor on $q$ is D6's and stays deferred.
-   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
-   `qfloor=`, set by the user and off by default; a tier 1 pair whose
-   mean* $q$ *over its picks is under it is dropped and named (D6).*
+    over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
+    folded trace's length, so the window spans nine independent
+    frequencies, along the reference's shape through the pick. It
+    lies in $[-1, 1]$ and is near one on a ridge. The image at the
+    pick's own frequency is one by construction, for noise too, so
+    no statistic of one column separates the two; away from it
+    noise's phase is random, the image there has mean zero and
+    variance one half, and $q$ for noise sits near $1/9$ with a
+    spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
+    the columns of six noise-only pairs, the columns being
+    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
+    percent of its peak). A floor on $q$ is D6's and stays deferred.
+    *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
+    `qfloor=`, set by the user and off by default; a tier 1 pair whose
+    mean* $q$ *over its picks is under it is dropped and named (D6).*
 9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
 
-   $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+    $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
 
-   with $c_\mathrm{ref}$ linear between the points of `ref=` and held
-   beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
-   the fold holds, $(n_s - 1)\thinspace d_1$ with
-   $n_s = \min(i_0 + 1,\thinspace n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
-   on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
-   column there is zeroed, so the ridge never picks it, and both
-   tiers' curves are cut there as `minlam=` cuts (D7); a tier left
-   with fewer than `minpicks=` columns is not tried. The count per
-   pair is said on stderr.
+    with $c_\mathrm{ref}$ linear between the points of `ref=` and held
+    beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
+    the fold holds, $(n_s - 1)\thinspace d_1$ with
+    $n_s = \min(i_0 + 1,\thinspace n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+    on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
+    column there is zeroed, so the ridge never picks it, and both
+    tiers' curves are cut there as `minlam=` cuts (D7); a tier left
+    with fewer than `minpicks=` columns is not tried. The count per
+    pair is said on stderr.
 
 ## 3b. Tier 2, pinned
 

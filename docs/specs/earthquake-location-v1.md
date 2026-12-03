@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-01 00:06 MST
+Updated 2026-12-03 03:48 MST
 
 **Changed 2026-12-01 00:06 MST, issue #116: an event that starts or
 ends beside a column with no ground is not marked converged.** Every
@@ -436,7 +436,7 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    and what to do where relief or such a change lies within $r_0$ of
    a station: a smaller `r0=`, or the two levels of item 4.
 4. **Two levels** (`fine=` $h_f > 0$). A box about the station,
-   $x_i = p_x + (-b h_f + i\,h_f)$ for $i \le 2b$ with $b$ = `boxh=`,
+   $x_i = p_x + (-b h_f + i\thinspace h_f)$ for $i \le 2b$ with $b$ = `boxh=`,
    the same in y, and depths from $p_z$ less `boxup=` fine spacings
    down by $h_f$ to $p_z$ plus `boxdown=` of them, samples item 2's
    slowness and the ground indicator trilinearly, ground where the
@@ -532,7 +532,7 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    misfit is halved, at most five times. After the step, an event
    above the limit is put on it. `below=` is finite (#119).
 4. **The reweighting.** From iteration `rwfrom=`, the weights are
-   $w_k\,B(w_k r_k - m_e;\ c\,\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
+   $w_k\thinspace B(w_k r_k - m_e;\ c\thinspace\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
    biweight, $m_e$ and $\mathrm{MAD}_e$ the median and the normalised
    median absolute deviation (1.4826) of the event's weighted
    residuals, $c$ = `biweight=`, $\mu$ = `madfloor=`.
