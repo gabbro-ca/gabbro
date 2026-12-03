@@ -92,7 +92,10 @@ jobs:
   ## steps carry it to the compute node (srun --export=ALL), which sees
   ## RUNNER_TEMP already, since each step's script is written there.
   ## github's runners are thrown away after each job and keep their
-  ## default, so the step is skipped there.
+  ## default, so the step is skipped there. c-core, flow and slurm end
+  ## by checking that their suites left nothing there, and c-core's
+  ## two suites that need file times finer than a second move to /tmp
+  ## for their step where RUNNER_TEMP keeps whole seconds.
 
   ## the lint hooks of .pre-commit-config.yaml on every file: python
   ## lint, spelling in the reader's pages, the workflows' mistakes and
@@ -636,17 +639,44 @@ jobs:
       ## scratch tree of links and every output held to its sidecar;
       ## nondeterminism, a moved input, and a rebuilt tool are named,
       ## and the flow directory is digested before and after each call.
+      ##
+      ## this suite and the tutorials below rewrite a file at its own
+      ## size and look again within the second, and gb repro's write
+      ## census and the cache's stat tier tell such a rewrite by its
+      ## modification time to the nanosecond. on a filesystem that
+      ## keeps whole seconds both miss it, on main as here (both suites
+      ## fail with their temp root on HFS+), and RUNNER_TEMP, the temp
+      ## root on a self-hosted runner, is on beegfs on wendian, whose
+      ## resolution is not known (#207). so where a new file's time has
+      ## no fraction of a second (the probe exits 0), the step says so
+      ## and works in a folder of the machine's own /tmp, removed when
+      ## it ends. the stat tier on such a filesystem is the engine's
+      ## question, not this job's.
       - name: gb repro reruns apart and holds outputs to their sidecars
-        run: python3 -B tests/flow/test_repro.py --build build-make
+        run: |
+          if python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); raise SystemExit(os.stat(f.name).st_mtime_ns % 10**9 != 0)'; then
+            echo "${TMPDIR:-/tmp} keeps whole seconds; this step works in a folder of /tmp"
+            TMPDIR=$(mktemp -d /tmp/gb-ci-XXXXXX)
+            export TMPDIR
+            trap 'rm -rf "$TMPDIR"' EXIT
+          fi
+          python3 -B tests/flow/test_repro.py --build build-make
 
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
       ## tutorial runs against a stubbed scheduler (a real one is the
       ## slurm job's), and the tool tutorial builds in a throwaway copy
       ## of the tree, so it needs this job's compiler as well as its
-      ## numpy and matplotlib.
+      ## numpy and matplotlib. the temp root as for gb repro above.
       - name: the tutorials and the guide run as written
-        run: python3 -B tests/docs/run_tutorials.py --build build-make
+        run: |
+          if python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); raise SystemExit(os.stat(f.name).st_mtime_ns % 10**9 != 0)'; then
+            echo "${TMPDIR:-/tmp} keeps whole seconds; this step works in a folder of /tmp"
+            TMPDIR=$(mktemp -d /tmp/gb-ci-XXXXXX)
+            export TMPDIR
+            trap 'rm -rf "$TMPDIR"' EXIT
+          fi
+          python3 -B tests/docs/run_tutorials.py --build build-make
 
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
@@ -655,6 +685,23 @@ jobs:
           test -n "$cmake_bin"
           "$cmake_bin" --version
           ./build-make/gb list
+
+      ## a suite removes what it made under the temp root once it
+      ## passes, and keeps it, naming it, only when a check failed
+      ## (#207). one that leaves a folder there after all, or one added
+      ## with a bare mkdtemp, fails here instead of filling a runner's
+      ## disk. RUNNER_TEMP holds the runner's own files and the ones
+      ## this job names as well, so the check looks for the names the
+      ## suites give their folders, and python's own. github's runners
+      ## keep their default temp root and skip it.
+      - name: the suites left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suites above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
 
       ## the compute node back to the cluster, whatever happened above,
       ## a cancelled run included.
@@ -861,6 +908,18 @@ jobs:
           fi
           echo "ok: rejected, every scenario, by the suite's own count."
 
+      ## as at the end of c-core (#207). the mutant runs above fail by
+      ## design and keep their work in the folders their --workdir
+      ## names, which the check does not look for.
+      - name: the suites left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suites above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
+
   ## the executors against real slurm: the runner itself becomes a
   ## one-node cluster (slurm-wlm from apt, no containers), and the
   ## same test a real site runs drives a real array, real afterok,
@@ -931,6 +990,16 @@ jobs:
 
       - name: a real array, real afterok, and a clean resume
         run: python3 -B tests/flow/test_slurm_real.py --build build-make
+
+      ## as at the end of c-core (#207).
+      - name: the suite left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suite above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
 
       - name: slurm daemon logs on failure
         if: failure()
