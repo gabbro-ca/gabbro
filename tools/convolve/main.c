@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -187,7 +187,8 @@ int gb_tool_convolve(int argc, char **argv)
             double acc = 0.0;
 
             for (k = 0; k < nf; k++) {
-                int j = i - lag0 - k;
+                /* in 64 bits: lag0 may lie at either end of an int */
+                int64_t j = (int64_t)i - lag0 - k;
 
                 if (j >= 0 && j < nin)
                     acc += (double)flt[k] * (double)src[j];

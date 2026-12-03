@@ -725,7 +725,8 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         model    (SurveyModel)   : read_survey_model's
         sou      (array)         : [m] [1, 3] x, y, z of the source
         wav      (array)         : the wavelet, nt samples at k dt
-        dt       (float)         : [s] its sample interval
+        dt       (float)         : [s] its sample interval, finite and
+                                   above zero
         settings (SurveySettings): the survey's settings
         rec      (array)         : [m] [n, 3] the receivers, or None
         nodes    (array)         : [m] [n, 2] the sea-floor stations, or None
@@ -771,10 +772,16 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         bad.append('no receivers: rec (geophones, n1 = 3)')
     wav = np.asarray(wav, float).ravel()
     nt  = int(wav.size)
-    dt  = float(dt)
+    ## write_survey takes dt from the wavelet, which refuses it there; a
+    ## caller of this function gives it
+    okdt = math.isfinite(_number(dt)) and _number(dt) > 0
+    if not okdt:
+        bad.append(f'dt = {dt!r}: the wavelet\'s sample interval [s] must be finite and above '
+                   f'zero')
+    dt    = _number(dt)
     fpeak = s.fpeak
     fsrc  = 'given'
-    if fpeak is None:
+    if fpeak is None and okdt:
         fpeak = _fpeak(wav, nt, dt)
         fsrc  = 'spectral peak'
         if not fpeak > 0:

@@ -83,6 +83,15 @@ def _keys(f):
     return {k: str(v).strip('"') for k, v in f.header.items()}
 
 
+def _json(path, why):
+    '''the json of a file; one that does not read as json is refused,
+    naming the file, and why says what it should hold.'''
+    try:
+        return json.loads(Path(path).read_text())
+    except ValueError as exc:
+        raise MtuqError(f'{path} does not read as json ({exc}); {why}') from None
+
+
 ## ---------------------------------------------------------------- greens
 
 def export_greens(gf_paths, out_dir, little=True):
@@ -90,7 +99,9 @@ def export_greens(gf_paths, out_dir, little=True):
     Write Green's function cubes in the SAC layout of an MTUQ client
     of SPECFEM3D seismograms, and update the index positions.json.
     The source depth is written in evdp in km, the unit of the SAC
-    manual and the one MTUQ's SAC reader takes.
+    manual and the one MTUQ's SAC reader takes. An index that does
+    not read as a json object is refused, naming it, before anything
+    is written.
 
     Args:
         gf_paths (list): RSF cubes of gabbro.bridge.specfem3d.import_position
@@ -104,7 +115,10 @@ def export_greens(gf_paths, out_dir, little=True):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     idx_path = out / 'positions.json'
-    idx = json.loads(idx_path.read_text()) if idx_path.exists() else {}
+    why = 'export_greens writes it as the index of positions, a json object'
+    idx = _json(idx_path, why) if idx_path.exists() else {}
+    if not isinstance(idx, dict):
+        raise MtuqError(f'{idx_path} does not hold a json object; {why}')
     for p in gf_paths:
         f = rsf.open(p)
         with f:
@@ -218,6 +232,8 @@ class Driver:
         '''
         A run par: the template's keys with the overrides set; a path
         the driver resolves against its own folder is made absolute.
+        A template that does not read as a json object is refused,
+        naming it.
 
         Args:
             template  (str): the template par (json)
@@ -228,7 +244,11 @@ class Driver:
         Returns:
             dict: the run par written.
         '''
-        par = json.loads(Path(os.path.expanduser(str(template))).read_text())
+        tp  = Path(os.path.expanduser(str(template)))
+        why = 'write_par reads a template as a json object of par keys'
+        par = _json(tp, why)
+        if not isinstance(par, dict):
+            raise MtuqError(f'{tp} does not hold a json object; {why}')
         for k in ('run_name', 'out_dir', 'scratch_dir'):
             if k not in par and k not in overrides:
                 raise MtuqError(f'{template} has no {k} and none is given')
@@ -280,6 +300,27 @@ class Driver:
 
 ## ---------------------------------------------------------------- posterior
 
+def _samples(z, key, path):
+    '''one array of the refine npz as float64 samples; one whose bytes
+    are damaged in the zip, or that does not read as numbers, is
+    refused, naming the file and the array.'''
+    ## the array is read to its end, where zipfile checks its CRC, before
+    ## numpy reads it: numpy reads only as far as the array's header says,
+    ## so a damaged header could fail in numpy's parser, or name a narrower
+    ## type and leave the rest, and its CRC, unread
+    name = key if key in z.zip.namelist() else key + '.npy'
+    try:
+        z.zip.read(name)
+    except Exception as exc:                                  # noqa: BLE001
+        raise MtuqError(f'{path}: {key} does not read from the npz, which is '
+                        f'damaged ({exc})') from None
+    try:
+        return np.asarray(z[key], dtype=np.float64).ravel()
+    except Exception as exc:                                  # noqa: BLE001
+        raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
+                        f'stage writes gamma, delta and logw as numbers') from None
+
+
 def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
     '''
     The refine stage's posterior on the lune as an RSF histogram:
@@ -295,10 +336,12 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     it is not zero. A logw of -inf is a weight of zero and is kept.
 
     Refine output that breaks the driver contract is refused, naming
-    the file: a json or an npz that is missing, a json with no
-    delta_95 pair, an npz without gamma, delta or logw, with arrays
-    of different lengths, with no samples, or with no sample of a
-    weight above zero.
+    the file: a json or an npz that is missing, a json that does not
+    read as json or holds no delta_95 pair, an npz that does not read
+    as one (empty or cut short among them), without gamma, delta or
+    logw, with one of them damaged in the zip or that does not read
+    as numbers (named), with arrays of different lengths, with no
+    samples, or with no sample of a weight above zero.
 
     Args:
         out_dir  (str): the run's out_dir
@@ -318,16 +361,31 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     for p in (js, nz):
         if not p.is_file():
             raise MtuqError(f'{p} is missing; the refine stage writes it')
-    res = json.loads(js.read_text())
+    res = _json(js, 'the refine stage writes it as json')
     d95 = res.get('delta_95') if isinstance(res, dict) else None
     if not isinstance(d95, (list, tuple)) or len(d95) != 2:
         raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
                         f'of delta as a pair; the refine stage writes it')
-    with np.load(nz, allow_pickle=False) as z:
+    ## a file that does not open as an npz is refused whatever stops it,
+    ## without the reason: for a file that is no npz, numpy's message
+    ## advises loading it with pickles allowed (its refusal of an object
+    ## array is passed on, in _samples); a .npy opens as one array, which
+    ## is no npz either; a file the system will not open is python's
+    ## error, as the json's is
+    try:
+        z = np.load(nz, allow_pickle=False)
+    except OSError:
+        raise
+    except Exception:                                         # noqa: BLE001
+        z = None
+    if not isinstance(z, np.lib.npyio.NpzFile):
+        raise MtuqError(f'{nz} does not read as an npz; the refine stage writes '
+                        f'gamma, delta and logw in one')
+    with z:
         miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
         if miss:
             raise MtuqError(f'{nz} lacks {", ".join(miss)}')
-        g, dl, lw = (np.asarray(z[k], dtype=np.float64).ravel() for k in ('gamma', 'delta', 'logw'))
+        g, dl, lw = (_samples(z, k, nz) for k in ('gamma', 'delta', 'logw'))
     if not len(g) == len(dl) == len(lw):
         raise MtuqError(f'{nz}: gamma, delta and logw hold {len(g)}, {len(dl)} '
                         f'and {len(lw)} samples; a sample is one of each')
