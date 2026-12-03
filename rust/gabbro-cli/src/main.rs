@@ -4,10 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
-mod cli;
-mod tools;
-
 use clap::Command;
+use gabbro_cli::tools;
 
 fn main() {
     let cmd = Command::new("gb")

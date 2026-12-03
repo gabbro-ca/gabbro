@@ -26,6 +26,6 @@ of shape ``(n3, n2, n1)`` has ``axes == (axis1, axis2, axis3)``.
 # Provenance: original work.
 
 from . import _gabbro_rs as kernels
-from ._gabbro_rs import Axis, Cube, __version__, bandpass, fft1, ifft1, open, smooth, transp, window
+from ._gabbro_rs import Axis, Cube, __version__, bandpass, chain, fft1, ifft1, open, smooth, transp, window
 
-__all__ = ["Axis", "Cube", "open", "window", "smooth", "bandpass", "fft1", "ifft1", "transp", "kernels"]
+__all__ = ["Axis", "Cube", "open", "window", "smooth", "bandpass", "fft1", "ifft1", "transp", "chain", "kernels"]

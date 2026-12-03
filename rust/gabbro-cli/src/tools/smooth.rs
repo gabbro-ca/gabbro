@@ -4,11 +4,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/smooth/main.c.
 
-use std::path::{Path, PathBuf};
-
 use clap::{ArgMatches, Command};
-use gabbro_core::kernels::smooth::smooth;
-use gabbro_core::{bail, Input, Precision, Result, Sample, MAX_DIM};
+use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::{bail, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -46,50 +44,18 @@ fn positive(m: &ArgMatches, key: &str) -> Result<Option<usize>> {
     }
 }
 
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let (inputs, output) = cli::files(m, 1)?;
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    let Some(precision) = Precision::of(inp.header.format) else {
-        bail!("real data only; run dd first");
-    };
-    let shape = inp.header.shape();
-    let nd = shape.len();
-    for ax in nd + 1..=MAX_DIM {
-        if m.get_one::<i64>(rect_id(ax)).is_some() {
-            bail!("axis {ax} outside the input's {nd}");
-        }
-    }
-    let mut rect = Vec::with_capacity(nd);
-    for ax in 1..=nd {
-        rect.push(positive(m, rect_id(ax))?.unwrap_or(1));
+pub fn step(m: &ArgMatches) -> Result<Step> {
+    let mut rect = Vec::with_capacity(MAX_DIM);
+    for ax in 1..=MAX_DIM {
+        rect.push(positive(m, rect_id(ax))?);
     }
     let repeat = positive(m, "repeat")?.unwrap_or(1);
-    if inp.header.size().unwrap_or(0) <= 0 {
-        bail!("the input holds nothing to smooth");
-    }
-
-    match precision {
-        Precision::Single => apply::<f32>(m, &inputs, output.as_deref(), &mut inp, &shape, &rect, repeat),
-        Precision::Double => apply::<f64>(m, &inputs, output.as_deref(), &mut inp, &shape, &rect, repeat),
-    }
+    Ok(steps::smooth_step(rect, repeat))
 }
 
-/// Read, smooth, and write in the input's precision; the output keeps
-/// the input's format (xdr stays xdr).
-fn apply<T: Sample>(
-    m: &ArgMatches,
-    inputs: &[Option<PathBuf>],
-    output: Option<&Path>,
-    inp: &mut Input,
-    shape: &[usize],
-    rect: &[usize],
-    repeat: usize,
-) -> Result<()> {
-    let mut data = inp.reals::<T>()?;
-    smooth(&mut data, shape, rect, repeat)?;
-
-    let mut out = cli::create_output("smooth", m, inputs, output)?;
-    out.header.copy_meta(&inp.header, None)?;
-    out.write_reals(&data)?;
-    out.finish()
+/// Along axis 1 alone the traces stream through a block at a time; along
+/// a slower axis the whole input is held in memory, and a working copy.
+/// The output keeps the input's format (xdr stays xdr).
+pub fn run(m: &ArgMatches) -> Result<()> {
+    cli::run_step("smooth", m, step(m)?)
 }

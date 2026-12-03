@@ -5,9 +5,11 @@
 // Provenance: original work.
 
 use clap::{ArgMatches, Command};
+use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 pub mod bandpass;
+pub mod chain;
 pub mod fft1;
 pub mod smooth;
 pub mod transp;
@@ -17,12 +19,20 @@ pub struct Tool {
     pub name: &'static str,
     pub command: fn() -> Command,
     pub run: fn(&ArgMatches) -> Result<()>,
+    /// The tool as a pipeline step, for `gb chain` and the python bindings.
+    pub step: Option<fn(&ArgMatches) -> Result<Step>>,
+}
+
+/// The tool registered as `name`.
+pub fn find(name: &str) -> Option<&'static Tool> {
+    TOOLS.iter().find(|t| t.name == name)
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "bandpass", command: bandpass::command, run: bandpass::run },
-    Tool { name: "fft1", command: fft1::command, run: fft1::run },
-    Tool { name: "smooth", command: smooth::command, run: smooth::run },
-    Tool { name: "transp", command: transp::command, run: transp::run },
-    Tool { name: "window", command: window::command, run: window::run },
+    Tool { name: "chain", command: chain::command, run: chain::run, step: None },
+    Tool { name: "bandpass", command: bandpass::command, run: bandpass::run, step: Some(bandpass::step) },
+    Tool { name: "fft1", command: fft1::command, run: fft1::run, step: Some(fft1::step) },
+    Tool { name: "smooth", command: smooth::command, run: smooth::run, step: Some(smooth::step) },
+    Tool { name: "transp", command: transp::command, run: transp::run, step: Some(transp::step) },
+    Tool { name: "window", command: window::command, run: window::run, step: Some(window::step) },
 ];

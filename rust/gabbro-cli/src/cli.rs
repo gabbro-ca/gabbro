@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use clap::parser::ValueSource;
 use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 use gabbro_core::fmt::fmt_double;
-use gabbro_core::{bail, Layout, Output, Result, VERSION};
+use gabbro_core::pipeline::{self, Pipeline, Step};
+use gabbro_core::{bail, Input, Layout, Output, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "pack", "binary", "verbose"];
@@ -163,4 +164,26 @@ pub fn create_output(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>], out
     }
     out.set_stamp(&stamp(tool, m, inputs))?;
     Ok(out)
+}
+
+/// Run `pipeline` from this call's input to its output: every step is
+/// started (and every refusal made) before the output exists.
+pub fn run_pipeline(tool: &str, m: &ArgMatches, mut pipeline: Pipeline) -> Result<()> {
+    let (inputs, output) = files(m, 1)?;
+    let mut inp = Input::open(inputs[0].as_deref())?;
+    pipeline.header(&inp.header.meta(), inp.header.format)?;
+    let mut out = Output::create(output.as_deref(), layout(m))?;
+    if let Some(note) = &out.note {
+        eprintln!("gb {tool}: {note}");
+    }
+    pipeline::run_files(&mut pipeline, &mut inp, &mut out)?;
+    out.finish()
+}
+
+/// Run one tool as a pipeline of one step, stamped as the tool.
+pub fn run_step(tool: &str, m: &ArgMatches, step: Step) -> Result<()> {
+    let (inputs, _) = files(m, 1)?;
+    let mut p = Pipeline::new();
+    p.push(tool, step, stamp(tool, m, &inputs));
+    run_pipeline(tool, m, p)
 }

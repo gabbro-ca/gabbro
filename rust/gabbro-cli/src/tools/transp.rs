@@ -8,6 +8,7 @@
 use clap::{ArgMatches, Command};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::kernels::transp::{transp_chunked, transp_meta, Plan};
+use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Input, Result, MAX_DIM};
 
 use crate::cli;
@@ -44,6 +45,16 @@ fn mem_budget(m: &ArgMatches) -> Result<u64> {
         return Ok((gb * 1073741824.0) as u64);
     }
     Ok(gabbro_core::mem::default_budget())
+}
+
+/// The step for a chain: the whole cube in memory (gb transp itself
+/// streams a file through within --mem instead).
+pub fn step(m: &ArgMatches) -> Result<Step> {
+    let plane = m.get_one::<i64>("plane").copied().unwrap_or(12);
+    if !(10..=99).contains(&plane) {
+        bail!("plane={plane} is not two distinct axes");
+    }
+    steps::transp_step((plane / 10) as usize, (plane % 10) as usize)
 }
 
 pub fn run(m: &ArgMatches) -> Result<()> {

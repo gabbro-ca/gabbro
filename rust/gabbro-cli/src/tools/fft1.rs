@@ -5,9 +5,9 @@
 // Provenance: port of tools/fft1/main.c.
 
 use clap::{Arg, ArgMatches, Command};
-use gabbro_core::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Complex, Fft1Plan, Norm};
-use gabbro_core::io::decode;
-use gabbro_core::{bail, Format, Input, Output, Precision, Result, Sample};
+use gabbro_core::kernels::fft1::Norm;
+use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::Result;
 
 use crate::cli;
 
@@ -48,153 +48,19 @@ pub fn command() -> Command {
     cli::common(cmd, "the input")
 }
 
-fn decode_complex(bytes: &[u8], out: &mut [Complex<f32>]) {
-    bytemuck::cast_slice_mut(out).copy_from_slice(bytes);
-}
-
-/// The next `buf.len()` bytes of the binary: borrowed from the map, or
-/// read from the pipe into `buf`.
-fn next_bytes<'a>(inp: &'a mut Input, pos: &mut usize, buf: &'a mut [u8]) -> Result<&'a [u8]> {
-    let n = buf.len();
-    if inp.mapped().is_some() {
-        let m = inp.mapped().expect("mapped");
-        if *pos + n > m.len() {
-            bail!("the input ended early");
-        }
-        let s = &m[*pos..*pos + n];
-        *pos += n;
-        return Ok(s);
-    }
-    inp.read_exact(buf)?;
-    Ok(buf)
-}
-
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let (inputs, output) = cli::files(m, 1)?;
+pub fn step(m: &ArgMatches) -> Result<Step> {
     let inverse = m.get_flag("inv");
     let opt = m.get_flag("opt");
+    if inverse && opt {
+        eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
+    }
     let norm = Norm::parse(m.get_one::<String>("norm").map(String::as_str).unwrap_or("backward"))?;
-    let n1_arg = m.get_one::<i64>("n1").copied();
-
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    let fmt = inp.header.format;
-    if inverse {
-        if fmt != Format::NativeComplex {
-            bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
-        }
-    } else if Precision::of(fmt).is_none() {
-        bail!("float or double data only; run dd first (--inv takes a complex spectrum back)");
-    }
-
-    let ax1 = inp.header.axis(1);
-    let nin = ax1.n as i64;
-    if inp.header.ndim() < 1 || nin < 1 {
-        bail!("the input has no axis 1 to transform");
-    }
-    if ax1.d.is_nan() || ax1.d <= 0.0 {
-        bail!(
-            "axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= \
-             first"
-        );
-    }
-
-    let meta = inp.header.meta();
-    let (nfft, ometa) = if !inverse {
-        let mut nfft = n1_arg.unwrap_or(nin);
-        if nfft < nin {
-            bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
-        }
-        if nfft > i32::MAX as i64 {
-            bail!("--n1 {nfft} is past the longest axis a header holds");
-        }
-        if opt {
-            nfft = good_size(nfft as usize) as i64;
-        }
-        (nfft as usize, forward_meta(&meta, nfft as usize)?)
-    } else {
-        // the forward recorded the axis it replaced, so the round trip
-        // gives back the typed values; a spectrum from elsewhere is derived
-        let (nfft, ometa) = inverse_meta(&meta, n1_arg)?;
-        if opt {
-            eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
-        }
-        (nfft, ometa)
-    };
-    let nin = nin as usize;
-
-    let ntr = match inp.header.size() {
-        Some(s) => s as usize / nin,
-        None => bail!("the input's size overflows"),
-    };
-    if ntr < 1 {
-        bail!("the input holds no traces");
-    }
-
-    let plan = Fft1Plan::new(nfft);
-
-    let mut out = cli::create_output("fft1", m, &inputs, output.as_deref())?;
-    out.header.set_format(if inverse { Format::NativeFloat } else { Format::NativeComplex });
-    out.header.set_meta(&ometa)?;
-
-    // a block of traces at a time, so memory is a few megabytes, not the file
-    let block = plan.block_traces(nin, ntr);
-    if inverse {
-        inverse_blocks(&mut inp, &mut out, &plan, norm, ntr, block)?;
-    } else {
-        match inp.precision()? {
-            Precision::Single => forward_blocks::<f32>(&mut inp, &mut out, &plan, norm, nin, ntr, block)?,
-            Precision::Double => forward_blocks::<f64>(&mut inp, &mut out, &plan, norm, nin, ntr, block)?,
-        }
-    }
-    out.finish()
+    Ok(steps::fft1(inverse, norm, m.get_one::<i64>("n1").copied(), opt))
 }
 
-/// Forward over `T` samples; the spectrum goes out as native_complex,
-/// each f64 bin rounded once to f32 (RSF has no double complex).
-fn forward_blocks<T: Sample>(
-    inp: &mut Input,
-    out: &mut Output,
-    plan: &Fft1Plan,
-    norm: Norm,
-    nin: usize,
-    ntr: usize,
-    block: usize,
-) -> Result<()> {
-    let fmt = inp.header.format;
-    let nc = half_len(plan.nfft());
-    let zero = Complex::new(T::zero(), T::zero());
-    let mut spec = vec![zero; block * nc];
-    let mut spec32 = vec![Complex::new(0.0f32, 0.0); block * nc];
-    let mut raw = vec![0u8; block * nin * size_of::<T>()];
-    let (mut pos, mut done) = (0usize, 0usize);
-    while done < ntr {
-        let nb = (ntr - done).min(block);
-        let bytes = next_bytes(inp, &mut pos, &mut raw[..nb * nin * size_of::<T>()])?;
-        let reals = decode::<T>(bytes, fmt);
-        plan.forward_into(&reals, nin, &mut spec[..nb * nc], norm);
-        for (o, c) in spec32.iter_mut().zip(&spec[..nb * nc]) {
-            *o = Complex::new(c.re.as_() as f32, c.im.as_() as f32);
-        }
-        out.write(bytemuck::cast_slice(&spec32[..nb * nc]))?;
-        done += nb;
-    }
-    Ok(())
-}
-
-/// Inverse of a native_complex spectrum to f32 traces.
-fn inverse_blocks(inp: &mut Input, out: &mut Output, plan: &Fft1Plan, norm: Norm, ntr: usize, block: usize) -> Result<()> {
-    let (nfft, nc) = (plan.nfft(), half_len(plan.nfft()));
-    let mut spec = vec![Complex::new(0.0f32, 0.0); block * nc];
-    let mut reals = vec![0.0f32; block * nfft];
-    let mut raw = vec![0u8; block * nc * 8];
-    let (mut pos, mut done) = (0usize, 0usize);
-    while done < ntr {
-        let nb = (ntr - done).min(block);
-        let bytes = next_bytes(inp, &mut pos, &mut raw[..nb * nc * 8])?;
-        decode_complex(bytes, &mut spec[..nb * nc]);
-        plan.inverse_into(&spec[..nb * nc], &mut reals[..nb * nfft], norm);
-        out.write_reals(&reals[..nb * nfft])?;
-        done += nb;
-    }
-    Ok(())
+/// A block of traces at a time, so memory is a few megabytes, not the
+/// file. The spectrum goes out as native_complex, each f64 bin rounded
+/// once to f32 (RSF has no double complex); the inverse writes float.
+pub fn run(m: &ArgMatches) -> Result<()> {
+    cli::run_step("fft1", m, step(m)?)
 }

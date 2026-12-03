@@ -21,6 +21,7 @@
 //! a list) is converted once with `np.require` first.
 
 mod arrays;
+mod pipeline;
 mod cube;
 mod io;
 mod tools;
@@ -29,6 +30,7 @@ use gabbro_core::VERSION;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use crate::pipeline::chain;
 use crate::cube::{Cube, PyAxis};
 use crate::io::open;
 use crate::tools::{bandpass, fft1, ifft1, smooth, transp, window};
@@ -54,5 +56,6 @@ fn _gabbro_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(fft1, m)?)?;
     m.add_function(wrap_pyfunction!(ifft1, m)?)?;
     m.add_function(wrap_pyfunction!(transp, m)?)?;
+    m.add_function(wrap_pyfunction!(chain, m)?)?;
     Ok(())
 }

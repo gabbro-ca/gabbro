@@ -5,13 +5,11 @@
 // Provenance: port of tools/bandpass/main.c.
 
 use clap::{ArgMatches, Command};
-use gabbro_core::kernels::bandpass::{Bandpass, BandpassPlan};
-use gabbro_core::{bail, Input, Output, Precision, Result, Sample};
+use gabbro_core::kernels::bandpass::Bandpass;
+use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::{bail, Result};
 
 use crate::cli;
-
-/// Bytes of input held at a time: the input may be larger than memory.
-const BLOCK_BYTES: usize = 64 << 20;
 
 pub fn command() -> Command {
     let cmd = Command::new("bandpass")
@@ -48,57 +46,20 @@ fn order(m: &ArgMatches, name: &str) -> Result<u32> {
     }
 }
 
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let params = Bandpass {
+/// The step this call makes; the filter's own checks happen here, before
+/// any input is opened.
+pub fn step(m: &ArgMatches) -> Result<Step> {
+    steps::bandpass(Bandpass {
         flo: m.get_one::<f64>("flo").copied(),
         fhi: m.get_one::<f64>("fhi").copied(),
         nlo: order(m, "nlo")?,
         nhi: order(m, "nhi")?,
         pad: m.get_flag("pad"),
-    };
-    params.validate()?;
-
-    let (inputs, output) = cli::files(m, 1)?;
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    let precision = match Precision::of(inp.header.format) {
-        Some(p) => p,
-        None => bail!("real data only (float or double); run dd first (a complex spectrum already has fft1's axis to window)"),
-    };
-    if inp.header.ndim() < 1 {
-        bail!("axis 1 needs at least two samples to filter");
-    }
-    let ax1 = inp.header.axis(1);
-    let n1 = ax1.n.max(0) as usize;
-    // settles every refusal on the axis before the output exists
-    let plan = BandpassPlan::new(n1, ax1.d, &params)?;
-    let total = inp.header.size().unwrap_or(0) as usize;
-    if total == 0 {
-        bail!("the input holds nothing to filter");
-    }
-
-    // copy_meta keeps the input's format: xdr stays xdr, double stays double
-    let mut out = cli::create_output("bandpass", m, &inputs, output.as_deref())?;
-    out.header.copy_meta(&inp.header, None)?;
-    match precision {
-        Precision::Single => stream::<f32>(&mut inp, &mut out, &plan, n1, total)?,
-        Precision::Double => stream::<f64>(&mut inp, &mut out, &plan, n1, total)?,
-    }
-    out.finish()
+    })
 }
 
-/// Filter the input block by block, a whole number of traces at a time.
-fn stream<T: Sample>(inp: &mut Input, out: &mut Output, plan: &BandpassPlan, n1: usize, total: usize) -> Result<()> {
-    let ntr = total / n1;
-    let nblk = (BLOCK_BYTES / (size_of::<T>() * n1)).clamp(1, ntr);
-    let mut data = vec![T::zero(); nblk * n1];
-    let mut tr = 0;
-    while tr < ntr {
-        let nb = nblk.min(ntr - tr);
-        let block = &mut data[..nb * n1];
-        inp.read_reals(block)?;
-        plan.apply(block)?;
-        out.write_reals(block)?;
-        tr += nb;
-    }
-    Ok(())
+/// Traces stream through block by block; the output keeps the input's
+/// format (xdr stays xdr, double stays double).
+pub fn run(m: &ArgMatches) -> Result<()> {
+    cli::run_step("bandpass", m, step(m)?)
 }

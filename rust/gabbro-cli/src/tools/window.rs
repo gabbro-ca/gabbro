@@ -5,8 +5,9 @@
 // Provenance: port of tools/window/main.c.
 
 use clap::{Arg, ArgMatches, Command};
-use gabbro_core::kernels::window::{window_bytes, window_meta, AxisSel};
-use gabbro_core::{bail, Input, Result, MAX_DIM};
+use gabbro_core::kernels::window::AxisSel;
+use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::{bail, Result, MAX_DIM};
 
 use crate::cli;
 
@@ -45,53 +46,17 @@ fn sel(m: &ArgMatches, ax: usize) -> AxisSel {
     AxisSel { f: i("f"), j: i("j"), n: i("n"), min: f("min"), max: f("max") }
 }
 
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let (inputs, output) = cli::files(m, 1)?;
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    let meta = inp.header.meta();
-    let axes = &meta.axes;
-
-    // --rows gathers named rows of axis 1 instead of a regular window
+pub fn step(m: &ArgMatches) -> Result<Step> {
     let names: Option<Vec<String>> = m.get_many::<String>("rows").map(|v| v.cloned().collect());
-    let rows: Option<Vec<usize>> = match &names {
-        None => None,
-        Some(names) => {
-            if !sel(m, 1).is_empty() {
-                bail!("--rows replaces the window options on axis 1");
-            }
-            let mut idx = Vec::new();
-            for name in names {
-                let k = (1..=axes[0].n as usize)
-                    .find(|k| inp.header.get(&format!("key{k}")) == Some(name.as_str()))
-                    .ok_or_else(|| {
-                        gabbro_core::Error::new(format!(
-                            "--rows names \"{name}\" but no key1=..key{}= holds it",
-                            axes[0].n
-                        ))
-                    })?;
-                idx.push(k - 1);
-            }
-            Some(idx)
-        }
-    };
-
-    let sels: Vec<AxisSel> = (1..=MAX_DIM).map(|ax| sel(m, ax)).collect();
-    let (wins, mut ometa) = window_meta(&meta, &sels, rows.as_deref(), !m.get_flag("no-squeeze"))?;
-    if let Some(names) = &names {
-        ometa.remove_prefix("key");
-        for (i, name) in names.iter().enumerate() {
-            ometa.set_str(&format!("key{}", i + 1), name)?;
-        }
+    if names.as_ref().is_some_and(Vec::is_empty) {
+        bail!("--rows names nothing");
     }
+    let sels: Vec<AxisSel> = (1..=MAX_DIM).map(|ax| sel(m, ax)).collect();
+    Ok(steps::window(sels, names, !m.get_flag("no-squeeze")))
+}
 
-    let mut out = cli::create_output("window", m, &inputs, output.as_deref())?;
-    out.header.set_format(inp.header.format);
-    out.header.set_meta(&ometa)?;
-
-    let esize = inp.header.esize();
-    let nin = inp.header.shape();
-    let bytes = inp.bytes()?;
-    let result = window_bytes(&bytes, esize, &nin, &wins, rows.as_deref());
-    out.write(&result)?;
-    out.finish()
+/// Trace by trace, in a block at a time: a file input is memory-mapped
+/// and a pipe streamed, so neither is held whole.
+pub fn run(m: &ArgMatches) -> Result<()> {
+    cli::run_step("window", m, step(m)?)
 }

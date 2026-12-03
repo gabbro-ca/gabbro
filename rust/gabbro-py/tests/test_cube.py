@@ -184,3 +184,46 @@ def test_keys_set_in_python_are_written_like_gb_writes_them(work):
     Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf", pack=True)
     text = Path("k.rsf").read_bytes().split(b"\x0c\x0c\x04")[0].decode()
     assert "line=7\n" in text and 'survey="north"' in text
+
+
+CHAIN = ["bandpass --flo 5 --fhi 60", "window --n1 256 --j2 2", "fft1"]
+
+
+def test_chain_matches_the_piped_tools(work):
+    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
+    gb("window", "--n1", "256", "--j2", "2", "a.rsf", "b.rsf")
+    gb("fft1", "b.rsf", "ref.rsf")
+    same(gr.chain("in.rsf", *CHAIN), "ref.rsf")            # from a path, read by rust
+    same(gr.chain(gr.open("in.rsf"), *CHAIN), "ref.rsf")   # from a cube
+    assert gr.chain("in.rsf", *CHAIN, out="out.rsf") is None
+    same(gr.open("out.rsf"), "ref.rsf")
+    h = gr.open("out.rsf").history
+    assert [x.split()[1] for x in h[-3:]] == ["bandpass", "window", "fft1"]
+
+
+def test_chain_matches_gb_chain_and_takes_word_lists(work):
+    words = " : ".join(CHAIN).split()
+    subprocess.run([GB, "chain", "in.rsf", "ref.rsf", "--", *words], check=True)
+    same(gr.chain("in.rsf", ["bandpass", "--flo", "5", "--fhi", "60"], "window --n1 256 --j2 2", "fft1"), "ref.rsf")
+
+
+def test_chain_through_a_whole_cube_step(work):
+    steps = ["smooth --rect1 5 --rect2 3", "transp --plane 13", "window --n2 2", "fft1"]
+    gb("chain", "in.rsf", "ref.rsf", "--", *" : ".join(steps).split())
+    same(gr.chain("in.rsf", *steps), "ref.rsf")
+
+
+def test_chain_of_a_plain_array_stays_plain():
+    a = np.random.default_rng(3).standard_normal((4, 64)).astype("f4")
+    out = gr.chain(a, "smooth --rect1 3", "window --n1 32")
+    assert isinstance(out, np.ndarray) and out.shape == (4, 32)
+    np.testing.assert_array_equal(out, gr.window(gr.smooth(a, rect1=3), n1=32))
+
+
+def test_chain_refusals_name_the_step(work):
+    with pytest.raises(ValueError, match="no tool named 'nope'"):
+        gr.chain("in.rsf", "nope")
+    with pytest.raises(ValueError, match="bandpass: .*Nyquist"):
+        gr.chain("in.rsf", "bandpass --fhi 400")
+    with pytest.raises(ValueError, match="the files are the chain's"):
+        gr.chain("in.rsf", "window --n1 3 other.rsf")

@@ -6,11 +6,12 @@ The motivation is in the outside review notes (`gabbro-review.md` and `gabbro-ru
 
 ## Layout
 
-- `gabbro-core`, in three layers that only depend downward:
+- `gabbro-core`, in layers that only depend downward:
   - the model: `Axis` and `Meta` (a hypercube's axes, free keys and history), with no knowledge of any file format;
   - `kernels`: each tool's numerics as plain functions over slices in RSF order (axis 1 fastest), generic over `f32` and `f64` (`Real` is only a name for the num-traits bounds a kernel needs), plus the tool's rule from one `Meta` to the next;
+  - `pipeline`: a chain of tools in one pass (the one layer that uses both `kernels` and `io`). Steps that work on whole traces are fused a block at a time; a step that needs the whole cube is a barrier that holds what reaches it in memory, within the memory budget.
   - `io`: everything about files. `format` (the element formats, `Sample`, samples to and from bytes), `grammar` (the header text), `header` (the `Header` and its conversion to and from `Meta`), `read` and `write` (`Input` and `Output`), `stream` (what's behind stdin and stdout, and paths in their ordinary form) and `datapath` (where a binary goes under `GB_DATAPATH`).
-- `gabbro-cli`: the `gb` command, one `clap` subcommand per tool (`gb window --f1 300 --n1 400 in.rsf out.rsf`). RSF on stdin and stdout, so pipes work as before. It does not keep the old `key=value` grammar.
+- `gabbro-cli`: a library (each tool's `clap` command and its pipeline step, so the Python bindings parse steps the same way) and the `gb` command, one `clap` subcommand per tool (`gb window --f1 300 --n1 400 in.rsf out.rsf`). RSF on stdin and stdout, so pipes work as before. It does not keep the old `key=value` grammar.
 - `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import gabbro_rs`), split like the core: `cube` (the `Cube` and `Axis` classes), `io` (`open` and the format mapping), `arrays` (borrowing numpy arrays) and `tools` (one function per tool).
 - `compat/gb`: a test adapter, not part of the product. It puts the old `key=value` command line in front of the Rust tools so the existing test suites run unchanged against a mixed build.
 
@@ -79,6 +80,30 @@ Calling a tool from Python on a numpy array (in process) against writing an RSF 
 | bandpass, 64 MB | 96 ms | 97 ms | 10.4 ms |
 
 The in-process results are identical to the Rust CLI's.
+
+## Pipelines
+
+`bandpass`, `fft1`, `window` and `smooth` run as one-step pipelines (`gabbro_core::pipeline`), and their output is byte-identical to before. `gb chain` runs several tools as one pipeline in one process:
+
+```sh
+gb chain shots.rsf spec.rsf -- bandpass --flo 5 --fhi 60 : window --n1 256 : fft1
+```
+
+Each step takes the tool's own options and writes its history line. Steps that work on whole traces (`bandpass`, `fft1`, `window`, `smooth` along axis 1) are fused, so a block of traces is read once and goes through all of them before it is written, and no intermediate file or pipe exists. `transp` and `smooth` along a slower axis need the whole cube, so what reaches them is held in memory (within the memory budget) and streaming resumes after them. Each step converts its result to the format the tool would write, so a chain writes the same samples, axes and keys as the tools piped together (checked on 15 chains, including ones through `transp`). From Python, `gr.chain("shots.rsf", "bandpass --flo 5 --fhi 60", "window --n1 256", "fft1", out="spec.rsf")` runs the same pipeline with the same parser, with the GIL released; a path is read by the core, and without `out` the result comes back as a cube.
+
+`bandpass -> window -> fft1` on 1 GB of float32 (n1=2000), best of 3:
+
+| | Mac, all cores | Mac, 1 thread | x86-64, 24 threads | x86-64, 1 thread |
+|---|---|---|---|---|
+| C tools, piped | 1.02 s | 1.00 s | 0.68 s | 1.61 s |
+| C tools, files between | 2.00 s | 2.01 s | 1.04 s | 2.22 s |
+| Rust tools, piped | 0.62 s | 2.01 s | 1.57 s | 1.99 s |
+| Rust tools, files between | 0.61 s | 2.08 s | 1.21 s | 1.76 s |
+| `gb chain` | 0.42 s | 1.83 s | 0.71 s | 1.30 s |
+| Python `gr.chain(..., out=)` | 0.41 s | | 0.60 s | |
+| Python, one function per tool | 0.34 s | | 0.77 s | |
+
+The Mac's C build has no OpenMP, so its C rows are one thread either way, and its single-thread Rust rows still carry rustfft's aarch64 gap. Fusing is about 1.5x faster than piping the Rust tools on the Mac and 2.2x on x86-64. The piped Rust tools are slow on x86-64, I think because three processes each start a 24-thread rayon pool on 32 hardware threads and the idle workers spin while each waits on its pipe; a chain doesn't have that problem. In a chain the reading and writing are done on one thread between the parallel steps, so overlapping them with the compute is the next thing to try. The in-memory Python functions are fastest on the Mac but need the whole cube (and each intermediate) in memory, which a chain never does.
 
 ## Python notes
 
