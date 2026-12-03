@@ -188,7 +188,10 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         the floats to single precision, and a value int() or float()
         does not take, such as a NaN or an infinity for npts, agrees
         with none. nvhdr other than 6 or 7, iftype other than 1 and
-        leven other than 1 are refused the same way.
+        leven other than 1 are refused the same way. With no samples
+        depmin, depmax and depmen are not computed, so not checked:
+        they are written as given, like the keys the writer does not
+        compute.
     '''
     x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     if not np.isfinite(delta) or delta <= 0:

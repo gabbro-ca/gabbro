@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-02 23:52 MST
+Updated 2026-12-03 00:57 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -40,10 +40,14 @@ key (sect. 3).
 **Changed 2026-12-02 23:52 MST (issue #192): a value that is no
 number is refused in the writer's sentence.** `npts`, `nvhdr`,
 `iftype` or `leven` given as a NaN, an infinity or text that `int`
-does not take, and `e`, `depmin`, `depmax` or `depmen` given as text
-that `float` does not take, ended in python's `ValueError` or
-`OverflowError` from the conversion, naming no key; each is refused in
-the sentence of sect. 3. Sect. 3 said "`npts` agrees when it is
+does not take, and `e` (or `depmin`, `depmax` or `depmen`, when there
+are samples) given as text that `float` does not take, ended in
+python's `ValueError` or `OverflowError` from the conversion, naming
+no key; each is refused in the sentence of sect. 3. With no samples
+`depmin`, `depmax` and `depmen` are not computed, so not checked, and
+text `float` does not take still ends in python's `ValueError`, as for
+any float key the writer does not compute (corrected 2026-12-03 00:57
+MST). Sect. 3 said "`npts` agrees when it is
 equal", but the writer takes `npts` as `int` takes it, so 5.9 agrees
 with five samples; sect. 3 now says what the writer does, and nothing
 written before is refused.
@@ -94,9 +98,10 @@ unset by the writer and ignored by the reader.
   accepted when it agrees with the computation and refused when it
   does not, in one sentence naming the key, the value given and the
   value computed. `npts` agrees when python's `int` of it is the
-  number of samples, so 5.0 and 5.9 agree with five; a value `int`
-  does not take (a NaN, an infinity, text) agrees with no count, and
-  one `float` does not take with no float. The floats agree to
+  number of samples, so 5.0, 5.9 and the text `'5'` agree with five;
+  a value `int` does not take (a NaN, an infinity, text such as
+  `'5.0'`) agrees with no count, and one `float` does not take with
+  no float. The floats agree to
   single precision, so that a header as `read` returns it goes back
   into `write`: with $\epsilon = 2^{-23}$, `e` within
   $4\thinspace\epsilon\thinspace(\lvert b\rvert + (n_{\rm pts} - 1)\thinspace\Delta)$,
@@ -109,7 +114,8 @@ unset by the writer and ignored by the reader.
   a NaN among them, is refused the same
   way, since the module writes the evenly sampled time series and
   nothing else (sect. 1). With no samples `depmin`, `depmax` and
-  `depmen` are not computed and stay as given, or unset.
+  `depmen` are not computed, so not checked: they stay as given, like
+  a key the writer does not compute, or unset.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
