@@ -780,7 +780,8 @@ static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
     "element is zeroed only where every axis selects it.\n"
-    "Float data only; run dd first for anything else. A bound that\n"
+    "Float or double data, and the output keeps the input's type;\n"
+    "run dd first for anything else. A bound that\n"
     "is not a number, or on an axis whose d is 0, is refused. The\n"
     "input streams one row of axis 1 at a time.\n";
 static const char *const usage_cut[] = {
@@ -788,7 +789,7 @@ static const char *const usage_cut[] = {
     "" GB_CLI_PREFIX "cut min1=0.2 max1=0.4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_cut[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_cut[] = {

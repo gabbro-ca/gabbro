@@ -355,7 +355,7 @@
    "name": "cut",
    "binary": "gbcut",
    "summary": "Zero a portion of a hypercube.",
-   "description": "The complement of window: the same selection, erased in\nplace of extracted, the shape and header untouched. An\nelement is zeroed only where every axis selects it.\nFloat data only; run dd first for anything else. A bound that\nis not a number, or on an axis whose d is 0, is refused. The\ninput streams one row of axis 1 at a time.\n",
+   "description": "The complement of window: the same selection, erased in\nplace of extracted, the shape and header untouched. An\nelement is zeroed only where every axis selects it.\nFloat or double data, and the output keeps the input's type;\nrun dd first for anything else. A bound that\nis not a number, or on an axis whose d is 0, is refused. The\ninput streams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "n1",

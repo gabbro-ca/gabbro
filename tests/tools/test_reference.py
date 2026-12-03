@@ -1748,6 +1748,41 @@ def test_threshold(build, work):
               f'max diff {np.max(np.abs(got - ref))}')
 
 
+## ---- cut -----------------------------------------------------------
+## the complement of window against numpy's slice assignment, exact:
+## cut moves no value, it zeroes some, on float and on double.
+
+def test_cut(build, work):
+    rng  = np.random.default_rng(20261204)
+    axes = [rsf.Axis(12, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(5, 2.0, 10.0, None, None),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    args = ['f1=2', 'j1=3', 'n1=3', 'f2=1', 'n2=3', 'f3=1']
+    arr  = rng.standard_normal((3, 5, 12)).astype('=f4')
+    a64  = fine64(rng, (3, 5, 12))
+    out  = work / 'cut_out.rsf'
+    for name, data, fmt in [('float', arr, 'native_float'),
+                            ('double', a64, 'native_double')]:
+        src = work / f'cut_in_{name}.rsf'
+        if fmt == 'native_float':
+            write_input(src, data, axes)
+        else:
+            write_double(src, data, axes)
+        p = run(build, 'cut', *args, src, out=out)
+        tag = '[control] ' if name == 'float' else ''
+        check(f'cut {tag}on {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = data.copy()
+        ref[1:, 1:4, 2:2 + 3 * 3:3] = 0
+        got = read_output(out)
+        check(f'cut {tag}on {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        check(f'cut {tag}on {name} equals numpy slice assignment, exactly',
+              got.dtype == data.dtype and got.shape == ref.shape and
+              np.array_equal(got, ref))
+
+
 ## ---- mask ----------------------------------------------------------
 ## the int mask against numpy's comparison, exact. a double input is
 ## compared at its own precision: values a float32 could not tell
@@ -10336,6 +10371,7 @@ def main():
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
+        test_cut(build, work)
         test_mask(build, work)
         test_mutter(build, work)
         test_resamp(build, work)
