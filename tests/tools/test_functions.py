@@ -565,9 +565,94 @@ def main():
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
+    source_location(build, work, rsf, store, np)
+
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
 
+
+def by_tool(prog, fn, *args, **kw):
+    '''a call that runs: (result, printed, logger lines at INFO); a
+    refusal is reported as a failed check, not raised.'''
+    from gabbro import ToolError
+    try:
+        return hear(prog, fn, *args, **kw)
+    except ToolError as e:
+        check(f'{prog}: run() runs', False, str(e))
+        return None, '', []
+
+
+def source_location(build, work, rsf, store, np):
+    '''pairasym (docs/specs/source-location-v1.md): a correlation volume
+    of wavelets at the lags of a point source.'''
+    from gabbro.passive import pairasym
+    xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                    [2000.0, 1500.0]])
+    n, n1, o1, dt = len(xy), 2001, -10.0, 0.01
+    rng = np.random.default_rng(11)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(*(xy[m] - (3000.0, 2500.0))) - np.hypot(*(xy[r] - (3000.0, 2500.0)))) / 1000.0
+            t   = o1 + dt * np.arange(n1) - tau
+            w   = np.exp(-0.5 * (t / 0.35) ** 2) * np.cos(4 * np.pi * t) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    with rsf.create('cv.rsf', [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+                               rsf.Axis(n, 1.0, 0.0, 'Master', None)], dtype='float32', pack=True) as w:
+        w.array[:] = vol.astype('=f4')
+    with rsf.create('sl_recs.rsf', [rsf.Axis(2), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)],
+                    dtype='float32', pack=True) as w:
+        w.array[:] = xy.astype('=f4')
+    cv, recs = 'cv.rsf', 'sl_recs.rsf'
+
+    ## ---- pairasym: a volume in, a table out ---------------------------
+    band  = dict(recs=recs, flo=1, fhi=4, vlo=500, vhi=5000)
+    bargs = [f'recs={recs}', 'flo=1', 'fhi=4', 'vlo=500', 'vhi=5000']
+    calls = [
+        ('by the page\'s defaults', band, bargs),
+        ('on a distance range with its own taper, guard and noise', dict(band, block='0', taper=0.2,
+                                                                       dmin=1000, dmax=4200, guard=1,
+                                                                       nnoise=20),
+         bargs + ['block=0', 'taper=0.2', 'dmin=1000', 'dmax=4200', 'guard=1', 'nnoise=20']),
+        ('with a window that drops pairs', dict(band, vlo=300), bargs[:3] + ['vlo=300', 'vhi=5000']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'pa{i}.rsf'
+        p   = shell(build, 'pairasym', *argv, cv, out)
+        check(f'pairasym {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('pairasym', pairasym.run, cv, **kw)
+        if res is None:
+            continue
+        same_as_file(f'pairasym {what}', res, out, rsf, np)
+        rewritten(f'pairasym {what}', res, out, work, store)
+        check(f'pairasym {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'pairasym: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    p = shell(build, 'pairasym', *bargs, 'verbose=y', cv, 'pav.rsf')
+    _, _, heard = hear('pairasym', pairasym.run, cv, **band, level=logging.DEBUG)
+    check('pairasym: run() reports its progress at DEBUG, the lines verbose=y prints',
+          len(heard) >= 3 and heard[0].startswith('0 of 4 masters')
+          and untimed([f'pairasym: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+          f'{heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('pairasym', pairasym.run, held_copy(cv, rsf, store, np),
+                        **dict(band, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('pairasym from stores held in memory', res, 'pa0.rsf', rsf, np)
+        check('pairasym: the result says where it came from',
+              len(res.history) == 1 and res.history[0].startswith('# pairasym ')
+              and 'recs:(memory) flo:1 fhi:4 vlo:500 vhi:5000' in res.history[0]
+              and res.history[0].endswith('< (memory)'), str(res.history))
+    for what, kw, argv in [
+            ('a band upside down', dict(band, flo=4, fhi=1), bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:]),
+            ('a complex volume', dict(band), None)]:
+        args = [cv] if argv else ['g.rsf']
+        got  = refused(pairasym.run, *args, **kw)
+        p    = shell(build, 'pairasym', *(argv or bargs), *args, 'pabad.rsf')
+        check(f'pairasym refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'pairasym' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'pairasym: {got[1]}\n' and not Path('pabad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
 
 if __name__ == '__main__':
     sys.exit(main())
