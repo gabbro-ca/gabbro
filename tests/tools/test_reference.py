@@ -1138,6 +1138,36 @@ def test_noise(build, work):
                       rtol=1e-5, atol=1e-6),
           'identity broken')
 
+    ## float64 in, float64 out: the draws are double already. one seed
+    ## gives one sequence, so the double run's noise narrowed to float
+    ## is the float run's to the bit, and the add-vs-replace identity
+    ## holds to double tolerance
+    a64  = fine64(rng, (1, 5000))
+    src8 = work / 'nz_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(5000, 1.0, 0.0, None, None),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    o4 = work / 'nz_o4.rsf'
+    o5 = work / 'nz_o5.rsf'
+    p4 = run(build, 'noise', 'seed=5', src8, out=o4)
+    p5 = run(build, 'noise', 'seed=5', 'rep=y', src8, out=o5)
+    check('noise on double runs', p4.returncode == 0 and p5.returncode == 0,
+          p4.stderr + p5.stderr)
+    if p4.returncode == 0 and p5.returncode == 0:
+        add64 = read_output(o4)
+        rep64 = read_output(o5)
+        check('noise on double writes native_double',
+              out_format(o4) == 'native_double' and
+              out_format(o5) == 'native_double',
+              f'{out_format(o4)} {out_format(o5)}')
+        check('noise on double draws the float run\'s noise, unnarrowed',
+              rep64.dtype == np.float64 and
+              np.array_equal(rep64.astype('=f4'), replaced) and
+              np.mean(rep64 != rep64.astype('=f4').astype('=f8')) > 0.99)
+        check(f'noise on double added is input plus replaced to {DTOL:g}',
+              np.allclose(add64, a64 + rep64, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(add64 - (a64 + rep64)))}')
+
 
 ## ---- headermath ----------------------------------------------------
 

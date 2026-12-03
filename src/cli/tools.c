@@ -3438,15 +3438,18 @@ static const char desc_noise[] =
     "(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit\n"
     "form of the splittable generator of Steele, Lea and Flood\n"
     "(2014), and the normal variates come from Marsaglia's polar\n"
-    "method (Marsaglia and Bray, 1964). Float data only; run dd\n"
-    "first for anything else. The input streams block by block;\n"
-    "nothing is held whole.\n";
+    "method (Marsaglia and Bray, 1964). Float or double data; run\n"
+    "dd first for anything else. The noise is drawn in double either\n"
+    "way, and the output keeps the input's type: a double input takes\n"
+    "the draws whole, a float one takes them narrowed to float, so one\n"
+    "seed gives the same noise to both. The input streams block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_noise[] = {
     "" GB_CLI_PREFIX "noise seed=1 var=0.01 in.rsf out.rsf",
     "" GB_CLI_PREFIX "noise type=uniform range=0.5 rep=y < in.rsf",
 };
 static const gb_input inputs_noise[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_noise[] = {
