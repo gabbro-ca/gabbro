@@ -3709,7 +3709,7 @@
    "name": "sort",
    "binary": "gbsort",
    "summary": "Sort the values of a file.",
-   "description": "The whole file sorts as one sequence and refills the same\nshape, which is what picking a threshold or a quantile\nwants. Float data only; run dd first for anything else. The\nwhole input is held in memory.\n",
+   "description": "The whole file sorts as one sequence and refills the same\nshape, which is what picking a threshold or a quantile\nwants. Float or double data, and the output keeps the input's\ntype; run dd first for anything else. The whole input is held\nin memory.\n",
    "params": [
     {
      "name": "order",

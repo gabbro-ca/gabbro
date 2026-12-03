@@ -5316,14 +5316,15 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float data only; run dd first for anything else. The\n"
-    "whole input is held in memory.\n";
+    "wants. Float or double data, and the output keeps the input's\n"
+    "type; run dd first for anything else. The whole input is held\n"
+    "in memory.\n";
 static const char *const usage_sort[] = {
     "" GB_CLI_PREFIX "sort [order=desc] in.rsf out.rsf",
     "" GB_CLI_PREFIX "sort order=asc absolute=n < in.rsf > out.rsf",
 };
 static const gb_input inputs_sort[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_sort[] = {

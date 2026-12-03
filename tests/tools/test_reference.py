@@ -1072,6 +1072,32 @@ def test_structure2(build, work):
         check(f'sort {" ".join(args) or "desc"} equals numpy sort',
               np.array_equal(got, ref), 'order differs')
 
+    ## float64 in, float64 out, sorted at its own precision: values
+    ## 1e-12 apart, which float32 would make ties, keep their order
+    a64 = fine64(np.random.default_rng(20261205), (4, 6))
+    a64[0, :3] = [0.3 + 1e-12, -0.3, 0.3 - 1e-12]
+    src8 = work / 's2_in64.rsf'
+    write_double(src8, a64, [rsf.Axis(6, 1.0, 0.0, None, None),
+                             rsf.Axis(4, 1.0, 0.0, None, None)])
+    for args, ref in [
+        ([],                np.sort(np.abs(a64.ravel()))[::-1]),
+        (['order=asc', 'absolute=n'], np.sort(a64.ravel())),
+    ]:
+        o8 = work / 's2_out64.rsf'
+        p = run(build, 'sort', *args, src8, out=o8)
+        check(f'sort {" ".join(args) or "desc"} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(o8).ravel()
+        check(f'sort {" ".join(args) or "desc"} on double writes '
+              'native_double', out_format(o8) == 'native_double',
+              out_format(o8))
+        check(f'sort {" ".join(args) or "desc"} on double equals numpy '
+              'sort in float64, exactly',
+              got.dtype == np.float64 and np.array_equal(got, ref),
+              'order differs')
+
 
 ## ---- noise ---------------------------------------------------------
 ## an rng cannot match a second implementation value for value, so

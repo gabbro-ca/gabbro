@@ -12,14 +12,15 @@ gbsort order=asc absolute=n < in.rsf > out.rsf
 
 The whole file sorts as one sequence and refills the same
 shape, which is what picking a threshold or a quantile
-wants. Float data only; run dd first for anything else. The
-whole input is held in memory.
+wants. Float or double data, and the output keeps the input's
+type; run dd first for anything else. The whole input is held
+in memory.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
