@@ -193,9 +193,11 @@ int gb_tool_histogram(int argc, char **argv)
         rc = gbcli_fail("histogram", &e);
         goto done;
     }
+    /* a double input's axis is written as binned: fifteen figures
+     * would move the centres of a narrow double range by whole bins */
     oax.n     = nbin;
-    oax.d     = gb_snap(width);
-    oax.o     = gb_snap(lo + width / 2.0);
+    oax.d     = dbl ? width            : gb_snap(width);
+    oax.o     = dbl ? lo + width / 2.0 : gb_snap(lo + width / 2.0);
     oax.label = "Value";
     oax.unit  = NULL;
     if (gb_format_set(out, GB_NATIVE_INT, &e) != 0 ||

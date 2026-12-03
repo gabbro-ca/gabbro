@@ -2522,6 +2522,40 @@ def test_histogram(build, work):
               np.isclose(f.axes[0].o, lo + w / 2, rtol=DTOL, atol=0),
               repr(f.axes[0]))
 
+    ## a narrow double range far from zero (review of #195): values
+    ## within 1e-8 of a million, where fifteen significant figures of
+    ## the first centre would move it by whole bins. the axis is held
+    ## to a millionth of a bin, and every value in range is counted
+    a6 = 1e6 + rng.uniform(0.0, 1e-8, (5, 1000))
+    src6 = work / 'hst_in6.rsf'
+    write_double(src6, a6, [
+        rsf.Axis(1000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, nbin, lo, hi in [
+        (['n1=25'], 25, float(a6.min()), float(a6.max())),
+        (['n1=7', 'min=1000000.000000002', 'max=1000000.000000009'], 7,
+         1000000.000000002, 1000000.000000009),
+    ]:
+        out = work / 'hst_out6.rsf'
+        p = run(build, 'histogram', *args, src6, out=out)
+        check(f'histogram {" ".join(args)} on a narrow double range runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        nin = int(np.sum((a6 >= lo) & (a6 <= hi)))
+        check(f'histogram {" ".join(args)} on a narrow double range '
+              f'counts every value in range',
+              got.shape == (nbin,) and int(got.sum()) == nin,
+              f'{got.sum()} vs {nin}')
+        f = rsf.RsfFile(out)
+        w = (hi - lo) / nbin
+        check(f'histogram {" ".join(args)} on a narrow double range '
+              f'keeps its centres on the bins',
+              abs(f.axes[0].o - (lo + w / 2)) <= 1e-6 * w and
+              abs(f.axes[0].d - w) <= 1e-12 * w,
+              f'{f.axes[0]!r}; centre {lo + w / 2!r}, width {w!r}')
+
 
 ## ---- quantile ------------------------------------------------------
 ## the sorted reads against numpy.percentile's default linear

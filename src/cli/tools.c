@@ -2540,10 +2540,11 @@ static const char desc_histogram[] =
     "Float or double data; run dd first for anything else. A double\n"
     "input is binned at its own precision, with the extremes and the\n"
     "bin edges taken in double; the counts are int whatever the\n"
-    "input's type, since a count is not a value of the data; the\n"
+    "input's type, since a count is not a value of the data. The\n"
     "bin centres and width on the output's axis are in the input's\n"
-    "unit and are written in the header to fifteen significant\n"
-    "figures for either type.\n";
+    "unit: a float input's are written in the header to fifteen\n"
+    "significant figures, a double input's at full double precision,\n"
+    "so the centres of a narrow double range stay on its bins.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
