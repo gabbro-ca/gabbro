@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `25deb06c` (2026-12-03) readme: the core has 90 tools
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `e781ec2b` (2026-12-03) brand: the tagline says large continuous seismic datasets
 - `f67501ac` (2026-12-03) release: the first public release is 1.0.0, by the ruling of 2026-12-03
