@@ -6547,7 +6547,7 @@ def test_srcloc_stdin_relative(build, work):
 
     def fed(tool, args, src, out, pipe=False):
         '''the tool run from another folder with src redirected in, or piped.'''
-        cmd = [str(Path(build) / 'gb'), tool, f'recs={rp}', *args, f'out={out}']
+        cmd = [str((Path(build) / 'gb').resolve()), tool, f'recs={rp}', *args, f'out={out}']
         if pipe:
             return subprocess.run(cmd, input=src.read_text(), capture_output=True, text=True,
                                   cwd=away, env=env)
