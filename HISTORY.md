@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
 - `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
 - `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
