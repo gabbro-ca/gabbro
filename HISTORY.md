@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0119bc0d` (2026-12-03) pairasym, srclocate, backproject, refrhead: module docstrings in even lines, refrhead's opening block aligned
 - `a0ccd0cb` (2026-12-03) corrpairs: pairasym, backproject and refrhead check their parameters before a piped input is read
 - `83474eab` (2026-12-03) backproject: run() refuses a list of no velocities as ToolError, in the command line's words
 - `a0fb7fe6` (2026-12-03) python API: rsf.stdin_folder and rsf.spool_stdin are listed, their docstrings in the form the site renders
