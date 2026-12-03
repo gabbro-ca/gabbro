@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -12,29 +13,40 @@
 '''
 the volgrid tool: docs/specs/joint-vs-v1.md sect. 4.
 
-The C shim (tools/volgrid) validates the call against the registry and
-execs this module. A field of jointvs (layer, x, y; the cells where it is
-finite and above zero) is carried onto a regular grid layer by layer: a
-thin-plate spline with smoothing (of the log for a positive field), a
-gaussian, and a mask beyond maskr= of the nearest cell. The grid's
-columns hang from the ground (the DEM smoothed and corrected to the
-cells' surfaces, or the DEM itself) with the inversion's layer depths,
-and each sample of elevation takes the layer that holds it. numpy only:
-the spline, the gaussian, the bilinear sampling and the nearest distance
-are written here to the definitions SciPy documents for
-RBFInterpolator(kernel='thin_plate_spline'), ndimage.gaussian_filter
-(truncate 4) and map_coordinates(order=1).
+run() is the tool: typed arguments in, the volume, the fill class and
+the ground out as stores held in memory, by name with out first (ADR
+0046, the amendment of 2026-12-01). main(argv) is its command line,
+which the C shim (tools/volgrid) execs after validating the call
+against the registry: it parses, calls run() and writes out and the
+side outputs it names (fillout=, surfout=). A field of jointvs (layer,
+x, y; the cells where it is finite and above zero) is carried onto a
+regular grid layer by layer: a thin-plate spline with smoothing (of the
+log for a positive field), a gaussian, and a mask beyond maskr= of the
+nearest cell. The grid's columns hang from the ground (the DEM smoothed
+and corrected to the cells' surfaces, or the DEM itself) with the
+inversion's layer depths, and each sample of elevation takes the layer
+that holds it. numpy only: the spline, the gaussian, the bilinear
+sampling and the nearest distance are written here to the definitions
+SciPy documents for RBFInterpolator(kernel='thin_plate_spline'),
+ndimage.gaussian_filter (truncate 4) and map_coordinates(order=1).
+
+run() reports on the logger at INFO when the cells' layers differ, and
+the summary; the command line prints both.
 '''
 import sys
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import simgrid as sg
 
-PROG = 'volgrid'
-EPS  = 1e-6                 # [m] a node at maskr= exactly is inside: the positions come from axes rounded in their last bits
+PROG    = 'volgrid'
+OUTPUTS = ('fillout', 'surfout')
+FLOATS  = ('x0', 'y0', 'dx', 'ztop', 'zbot', 'dz', 'rbf', 'sig', 'maskr', 'demsig', 'rawrbf')
+HANGS   = ('cells', 'dem')
+EPS     = 1e-6              # [m] a node at maskr= exactly is inside: the positions come from axes rounded in their last bits
 
 
 ## ---------------------------------------------------------------- the numerics
@@ -127,7 +139,7 @@ def grid_level(px, py, val, gx, gy, smooth, sig, maskr, dx, log, dist=None):
     return out
 
 
-def hang(stack, th_cum, zsurf, zel):
+def hang_columns(stack, th_cum, zsurf, zel):
     '''vol[k, iy, ix]: the layer of the column under zsurf that holds zel[k], nan above the surface, the last layer to the bottom'''
     dep = zsurf[None, :, :] - zel[:, None, None]
     k   = np.clip(np.searchsorted(th_cum, dep.ravel(), side='right') - 1, 0, len(th_cum) - 1).reshape(dep.shape)
@@ -138,9 +150,9 @@ def hang(stack, th_cum, zsurf, zel):
 
 ## ---------------------------------------------------------------- the tool
 
-def cube_cells(path, fail, what):
-    '''a (layer, x, y) field: values (cells, layers), x and y of every column, the axes'''
-    f = rsf.open(path)
+def cube_cells(src, fail, what):
+    '''a (layer, x, y) field, a path or a store: values (cells, layers), x and y of every column, the axes'''
+    f = store.as_store(src)
     if len(f.axes) != 3:
         fail(f'{what} must be (layer, x, y) as jointvs writes it')
     nl, nx, ny = [ax.n for ax in f.axes]
@@ -149,6 +161,114 @@ def cube_cells(path, fail, what):
     ys = f.axes[2].o + f.axes[2].d * np.arange(ny)
     gx, gy = np.meshgrid(xs, ys)
     return a, gx.ravel(), gy.ravel(), f.axes
+
+
+def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, ztop=1300.0,
+        zbot=-4000.0, dz=25.0, rbf=1.0, sig=300.0, maskr=600.0, demsig=100.0, rawrbf=0.05,
+        hang='cells', log=True):
+    '''
+    A field of a joint inversion's cells gridded and hung from the
+    ground, on samples of elevation.
+
+    Args:
+        f      (str or Store): the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it
+        top    (str or Store): the layer tops of jointvs (topout=), elevation [m], on the field's axes
+        dem    (str or Store): the ground's elevation [m] on an x, y grid of the field's frame; its key nodata (default -9999) marks a hole, filled with the median
+        x0     (float):        the first grid node's x [m]
+        y0     (float):        the first grid node's y [m]
+        dx     (float):        the grid step in x and y [m]
+        nx     (int):          the grid's nodes in x
+        ny     (int):          the grid's nodes in y
+        ztop   (float):        the highest sample of elevation [m]
+        zbot   (float):        the lowest sample of elevation [m]
+        dz     (float):        the step of elevation [m]
+        rbf    (float):        the thin-plate spline's smoothing
+        sig    (float):        the gaussian after the spline [m]; 0 for none
+        maskr  (float):        a node farther than this from a cell is left empty [m]
+        demsig (float):        the gaussian of the DEM before it is read on the grid [m]
+        rawrbf (float):        hang=cells: the smoothing of the spline of the cells' surface less the DEM
+        hang   (str):          cells, the DEM corrected to the cells' surfaces, or dem, the DEM itself
+        log    (bool):         the spline of the natural log of the field (a positive field)
+
+    Returns:
+        (dict): name to MemoryStore, float32, out first: out the volume (x and y on axes 1 and 2 [m], elevation descending on axis 3 [m], zero where empty), fillout the fill class of each node (1 a cell's node, 2 interpolated, 0 empty), surfout the ground the columns hang from [m]
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    fail = sg.refusal(PROG)
+    note = cliargs.notes(PROG)
+    call = dict(top=None if top is None else cliargs.name_of(top),
+                dem=None if dem is None else cliargs.name_of(dem),
+                x0=x0, y0=y0, dx=dx, nx=nx, ny=ny, ztop=ztop, zbot=zbot, dz=dz, rbf=rbf, sig=sig,
+                maskr=maskr, demsig=demsig, rawrbf=rawrbf, hang=hang, log=log)
+    for name, val in (('top', top), ('dem', dem), ('x0', x0), ('y0', y0), ('dx', dx), ('nx', nx),
+                      ('ny', ny)):
+        sg.given(fail, name, val)
+    x0, y0, dx         = float(x0), float(y0), float(dx)
+    nx, ny             = int(nx), int(ny)
+    ztop, zbot, dz     = float(ztop), float(zbot), float(dz)
+    smooth, sig, maskr = float(rbf), float(sig), float(maskr)
+    demsig, rawrbf     = float(demsig), float(rawrbf)
+    if hang not in HANGS:
+        fail(f'hang={hang} is not one of {", ".join(HANGS)}')
+    log = bool(log)
+    if dx <= 0 or dz <= 0 or nx < 2 or ny < 2 or ztop <= zbot or smooth < 0 or sig < 0 or maskr <= 0:
+        fail('need dx, dz and maskr positive, nx and ny at least 2, ztop above zbot, rbf and sig not negative')
+    val, cx, cy, ax = cube_cells(f, fail, 'the field')
+    tops, _, _, tax = cube_cells(top, fail, 'top=')
+    if [a.n for a in tax] != [a.n for a in ax]:
+        fail('top= must have the field\'s axes')
+    has = np.all(np.isfinite(tops), axis=1) & (np.abs(tops).sum(1) > 0) & np.any(sg.modelled(val), axis=1)
+    if has.sum() < 4:
+        fail(f'{int(has.sum())} cells hold a value and their layer tops; the spline needs 4')
+    px, py, tops, val = cx[has], cy[has], tops[has], val[has]
+    nl     = val.shape[1]
+    nfin   = nl - 1
+    zc     = tops[:, 0]                                                       # [m] each cell's surface
+    th     = tops[:, :-1] - tops[:, 1:]                                       # [m] its layers
+    th_med = np.median(th[:, :nfin - 1], axis=0)
+    if np.abs(th[:, :nfin - 1] - th_med).max() > 1e-2:
+        note.info(f'the finite layers above the last differ between cells by up to '
+                  f'{np.abs(th[:, :nfin - 1] - th_med).max():.3g} m; their median is used')
+    th_cum = np.r_[0.0, np.cumsum(th_med)]                                    # [m] tops of the finite layers below the surface
+
+    ## the grid, the DEM on it and at the cells, and the ground the columns hang from
+    xax = x0 + dx * np.arange(nx)
+    yax = y0 + dx * np.arange(ny)
+    zel = np.arange(ztop, zbot - 0.5 * dz, -dz)
+    gx, gy = np.meshgrid(xax, yax)
+    ds  = store.as_store(dem)
+    da  = np.array(ds.array, '=f8').reshape(ds.axes[1].n, ds.axes[0].n)
+    nod = float(str(ds.header.get('nodata', '-9999')).strip('"'))
+    da[(da <= nod + 1e-6) | ~np.isfinite(da)] = np.nan
+    da  = np.where(np.isfinite(da), da, np.nanmedian(da))
+    ddx, ddy = ds.axes[0].d, ds.axes[1].d
+    if demsig > 0:
+        da = gauss2(da, demsig / ddx, 'reflect')
+
+    def dem_at(qx, qy):
+        return bilinear(da, (qy - ds.axes[1].o) / ddy, (qx - ds.axes[0].o) / ddx)
+    zdem = dem_at(gx, gy)
+    if hang == 'cells':
+        dzc   = zc - dem_at(px, py)
+        corr  = grid_level(px, py, dzc, gx, gy, rawrbf, 0.0, maskr, dx, False)
+        zsurf = zdem + np.where(np.isfinite(corr), corr, 0.0)
+    else:
+        zsurf = zdem
+    dist  = nearest_dist(px, py, gx, gy)
+    stack = np.array([grid_level(px, py, val[:, l], gx, gy, smooth, sig, maskr, dx, log, dist) for l in range(nfin)])
+    vol   = hang_columns(stack, th_cum, zsurf, zel)
+    axes  = [rsf.Axis(nx, dx, x0, 'x', 'm'), rsf.Axis(ny, dx, y0, 'y', 'm'), rsf.Axis(len(zel), -dz, ztop, 'Elevation', 'm')]
+    res   = np.where(np.isfinite(vol), vol, 0.0)                             # (z, y, x) in memory: x fastest
+    fill  = np.where(dist < 1.0, 1, np.where(dist <= maskr + EPS, 2, 0))
+    fin   = np.isfinite(vol)
+    note.info(f'{int(has.sum())} cells, {nfin} finite layers onto {nx} by {ny} by {len(zel)}; '
+              f'{int(fin.sum())} of {fin.size} samples hold a value')
+    line = cliargs.stamp_call(PROG, call, [f])
+    return {'out':     store.MemoryStore(res.astype('=f4'), axes, history=[line]),
+            'fillout': store.MemoryStore(fill.astype('=f4'), axes[:2], history=[line]),
+            'surfout': store.MemoryStore(zsurf.astype('=f4'), axes[:2], history=[line])}
 
 
 def main(argv):
@@ -165,79 +285,20 @@ def main(argv):
             t.fail('one field, named: the input is read whole')
         if out in (None, '-', ''):
             t.fail('the volume is written to a named file: out=v.rsf or a second positional')
-        for name in ('top', 'dem', 'x0', 'y0', 'dx', 'nx', 'ny'):
-            if name not in opt:
-                t.fail(f'{name}= must be given')
-        x0, y0, dx = t.f('x0'), t.f('y0'), t.f('dx')
-        nx, ny = t.i('nx'), t.i('ny')
-        ztop, zbot, dz = t.f('ztop', 1300.0), t.f('zbot', -4000.0), t.f('dz', 25.0)
-        smooth, sig, maskr = t.f('rbf', 1.0), t.f('sig', 300.0), t.f('maskr', 600.0)
-        demsig, rawrbf = t.f('demsig', 100.0), t.f('rawrbf', 0.05)
-        hang_to = t.choice('hang', ('cells', 'dem'), 'cells')
-        log = opt.get('log', 'y').lower() in ('y', '1', 'true')
-        if dx <= 0 or dz <= 0 or nx < 2 or ny < 2 or ztop <= zbot or smooth < 0 or sig < 0 or maskr <= 0:
-            t.fail('need dx, dz and maskr positive, nx and ny at least 2, ztop above zbot, rbf and sig not negative')
-        val, cx, cy, ax = cube_cells(files[0], t.fail, 'the field')
-        top, _, _, tax = cube_cells(opt['top'], t.fail, 'top=')
-        if [a.n for a in tax] != [a.n for a in ax]:
-            t.fail('top= must have the field\'s axes')
-        has = np.all(np.isfinite(top), axis=1) & (np.abs(top).sum(1) > 0) & np.any(sg.modelled(val), axis=1)
-        if has.sum() < 4:
-            t.fail(f'{int(has.sum())} cells hold a value and their layer tops; the spline needs 4')
-        px, py, top, val = cx[has], cy[has], top[has], val[has]
-        nl     = val.shape[1]
-        nfin   = nl - 1
-        zc     = top[:, 0]                                                    # [m] each cell's surface
-        th     = top[:, :-1] - top[:, 1:]                                     # [m] its layers
-        th_med = np.median(th[:, :nfin - 1], axis=0)
-        if np.abs(th[:, :nfin - 1] - th_med).max() > 1e-2:
-            print(f'{PROG}: the finite layers above the last differ between cells by up to '
-                  f'{np.abs(th[:, :nfin - 1] - th_med).max():.3g} m; their median is used', file=sys.stderr)
-        th_cum = np.r_[0.0, np.cumsum(th_med)]                                 # [m] tops of the finite layers below the surface
-
-        ## the grid, the DEM on it and at the cells, and the ground the columns hang from
-        xax = x0 + dx * np.arange(nx)
-        yax = y0 + dx * np.arange(ny)
-        zel = np.arange(ztop, zbot - 0.5 * dz, -dz)
-        gx, gy = np.meshgrid(xax, yax)
-        dem = rsf.open(opt['dem'])
-        da  = np.asarray(dem.array, '=f8').reshape(dem.axes[1].n, dem.axes[0].n)
-        nod = float(str(dem.header.get('nodata', '-9999')).strip('"'))
-        da[(da <= nod + 1e-6) | ~np.isfinite(da)] = np.nan
-        da  = np.where(np.isfinite(da), da, np.nanmedian(da))
-        ddx, ddy = dem.axes[0].d, dem.axes[1].d
-        if demsig > 0:
-            da = gauss2(da, demsig / ddx, 'reflect')
-
-        def dem_at(qx, qy):
-            return bilinear(da, (qy - dem.axes[1].o) / ddy, (qx - dem.axes[0].o) / ddx)
-        zdem = dem_at(gx, gy)
-        if hang_to == 'cells':
-            dzc   = zc - dem_at(px, py)
-            corr  = grid_level(px, py, dzc, gx, gy, rawrbf, 0.0, maskr, dx, False)
-            zsurf = zdem + np.where(np.isfinite(corr), corr, 0.0)
-        else:
-            zsurf = zdem
-        dist  = nearest_dist(px, py, gx, gy)
-        stack = np.array([grid_level(px, py, val[:, l], gx, gy, smooth, sig, maskr, dx, log, dist) for l in range(nfin)])
-        vol   = hang(stack, th_cum, zsurf, zel)
-        line  = cliargs.stamp(PROG, opt, files)
-        axes  = [rsf.Axis(nx, dx, x0, 'x', 'm'), rsf.Axis(ny, dx, y0, 'y', 'm'), rsf.Axis(len(zel), -dz, ztop, 'Elevation', 'm')]
-        res   = np.where(np.isfinite(vol), vol, 0.0)                         # (z, y, x) in memory: x fastest
-        with rsf.create(out, axes, dtype='float32', history=line, pack=pack) as g:
-            g.array[:] = res.astype('=f4')
-        if opt.get('fillout'):
-            fill = np.where(dist < 1.0, 1, np.where(dist <= maskr + EPS, 2, 0)).astype('=f4')
-            with rsf.create(opt['fillout'], axes[:2], dtype='float32', history=line, pack=pack) as g:
-                g.array[:] = fill
-        if opt.get('surfout'):
-            with rsf.create(opt['surfout'], axes[:2], dtype='float32', history=line, pack=pack) as g:
-                g.array[:] = zsurf.astype('=f4')
-        fin = np.isfinite(vol)
-        print(f'{PROG}: {int(has.sum())} cells, {nfin} finite layers onto {nx} by {ny} by {len(zel)}; '
-              f'{int(fin.sum())} of {fin.size} samples hold a value', file=sys.stderr)
+        kw = {name: opt[name] for name in ('top', 'dem', 'hang') if name in opt}
+        kw.update({name: t.f(name) for name in FLOATS if name in opt})
+        kw.update({name: t.i(name) for name in ('nx', 'ny') if name in opt})
+        if 'log' in opt:
+            kw['log'] = opt['log'].lower() in ('y', '1', 'true')
+        with cliargs.notes_on_stderr(PROG):
+            res = run(files[0], **kw)
+        line = cliargs.stamp(PROG, opt, files)
+        store.write(out, res['out'], history=line, pack=pack)
+        for name in OUTPUTS:
+            if opt.get(name):
+                store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

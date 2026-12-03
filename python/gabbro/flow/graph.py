@@ -198,6 +198,7 @@ PYTHON_SEAM = {
     'refrhead':    'passive.refrhead',
     'srclocate':   'passive.srclocate',
     'velbody':     'passive.velbody',
+    'volgrid':     'passive.volgrid',
     'wiggle':      'plot.cli',
 }
 
