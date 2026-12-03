@@ -566,6 +566,7 @@ def main():
               f'{got} {p.returncode} {p.stderr!r}')
 
     source_location(build, work, rsf, store, np)
+    refraction(build, work, rsf, store, np)
 
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
@@ -745,6 +746,63 @@ def source_location(build, work, rsf, store, np):
               got is not None and got[0] == 'backproject' and got[2] == '' and p.returncode == 1
               and p.stderr == f'backproject: {got[1]}\n' and not Path('bpbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+
+
+def refraction(build, work, rsf, store, np):
+    '''refrhead (docs/specs/joint-vs-v1.md sect. 5): a head wave at 4430 m/s
+    on an in-line gather.'''
+    from gabbro.passive import refrhead
+    off = 50.0 * np.arange(121)
+    lag = -5.0 + 0.02 * np.arange(501)
+    t   = lag[None, :] - off[:, None] / 4430.0 - 1.0
+    gth = np.exp(-(t * 1.86) ** 2) * np.cos(2 * np.pi * 1.55 * t)
+    with rsf.create('rh.rsf', [rsf.Axis(501, 0.02, -5.0, 'lag', 's'), rsf.Axis(121, 50.0, 0.0, 'offset', 'm')],
+                    dtype='float32', pack=True) as w:
+        w.array[:] = gth.astype('=f4')
+    with rsf.create('rh_col.rsf', [rsf.Axis(2), rsf.Axis(2)], dtype='float32', pack=True) as w:
+        w.array[:] = np.array([[300.0, 2000.0], [9000.0, 3000.0]], dtype='=f4')
+    fit   = dict(vwin=(3000, 8000), band=(1.2, 1.9), roff=(3000, 6000), tmin=1, nboot=20, nbootc=5, nc=301)
+    fargs = ['vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,6000', 'tmin=1', 'nboot=20', 'nbootc=5', 'nc=301']
+    calls = [
+        ('a head wave', fit, fargs),
+        ('under a column, its own window edges and seed', dict(fit, column='rh_col.rsf', vfac=1.1, seed=4,
+                                                               fktaper=0.2, shift=0.15, tallow=1.2),
+         fargs + ['column=rh_col.rsf', 'vfac=1.1', 'seed=4', 'fktaper=0.2', 'shift=0.15', 'tallow=1.2']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'rh{i}.rsf', f'rh{i}_s.rsf', f'rh{i}_b.rsf']
+        p    = shell(build, 'refrhead', *argv, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh.rsf', outs[0])
+        check(f'refrhead {what}: the command line runs, beamout= included', p.returncode == 0, p.stderr[-400:])
+        res, printed, heard = by_tool('refrhead', refrhead.run, 'rh.rsf', **kw)
+        if res is None:
+            continue
+        held_out(f'refrhead {what}', res, ('out', 'stackout', 'beamout'), outs, work, rsf, store, np)
+        check(f'refrhead {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'refrhead: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    b = rsf.open('rh0_b.rsf') if Path('rh0_b.rsf').exists() else None
+    check('refrhead: beamout= is the slant stack with phase velocity on axis 1 and frequency on axis 2, '
+          'as the page says',
+          b is not None and b.axes[0].n == 301 and b.axes[0].label == 'phase velocity'
+          and b.axes[1].label == 'Frequency', str(b and b.axes))
+    res, _, _ = by_tool('refrhead', refrhead.run, held_copy('rh.rsf', rsf, store, np), **fit)
+    if res is not None:
+        same_as_file('refrhead from a store held in memory', res['out'], 'rh0.rsf', rsf, np)
+        check('refrhead: the result carries its field names and says where it came from',
+              res['out'].header == {'refrhead_fields': ','.join(refrhead.FIELDS)}
+              and res['out'].history[0].startswith('# refrhead ')
+              and 'vwin:3000,8000 band:1.2,1.9' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), str(res['out'].history))
+    for what, kw, argv in [
+            ('a band upside down', dict(fit, band=(1.9, 1.2)), fargs[:1] + ['band=1.9,1.2'] + fargs[2:]),
+            ('a single bootstrap draw', dict(fit, nboot=1), fargs[:4] + ['nboot=1'] + fargs[5:])]:
+        got = refused(refrhead.run, 'rh.rsf', **kw)
+        p   = shell(build, 'refrhead', *argv, 'rh.rsf', 'rhbad.rsf')
+        check(f'refrhead refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'refrhead' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'refrhead: {got[1]}\n' and not Path('rhbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
 
 if __name__ == '__main__':
     sys.exit(main())
