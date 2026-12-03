@@ -19,7 +19,8 @@ SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
   read back, in both byte orders; bad files are refused, and so is a
-  key that disagrees with what the writer computes from the samples.
+  key that disagrees with what the writer computes from the samples,
+  a NaN for npts among them; one given as None is computed.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -40,17 +41,21 @@ SPECFEM3D or MTUQ installed.
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
   the deck as given; numbers the bridge computes (the nodes of a grid
   at a decimal origin and spacing, a far corner, a depth, a moment)
-  keep the decimals they always had.
+  keep the decimals they always had; relief finer than a centimeter in
+  the topography is kept to single precision.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
   from closed forms) imports to the Green's functions the closed
-  forms and the rotation give, sample for sample.
+  forms and the rotation give, sample for sample, its header holding
+  the station map's positions as given.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
-  breaks the driver contract refused; samples that cannot be placed
-  or weighted dropped and counted.
+  breaks the driver contract refused, a damaged npz among it, of
+  arrays short and longer than zipfile's first read, and an index or
+  a template that does not read as a json object; samples that cannot
+  be placed or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -59,6 +64,7 @@ functions another program made of it; tests/bridge/parity.py).
 
     python3 -B tests/bridge/test_bridge.py
 '''
+import io
 import json
 import math
 import os
@@ -66,6 +72,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -210,6 +218,41 @@ def test_sac(tmp):
               depmen=2.0, nvhdr=6, iftype=1, leven=1)
     check((tmp / 'k1.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
           '[control] computed values given as keys change the file')
+    ## a computed value given as None is computed, as if left out (issue
+    ## #192): npts=None is the length of the data, with samples or none
+    for n in (5, 0):
+        z = np.arange(n, dtype=np.float32)
+        sac.write(tmp / f'none{n}.sac', z, delta=0.5, b=1.0)
+        for key in ('npts', 'e', 'depmin', 'depmax', 'depmen'):
+            p = tmp / f'none{n}_{key}.sac'
+            try:
+                sac.write(p, z, delta=0.5, b=1.0, **{key: None})
+                got = p.read_bytes() == (tmp / f'none{n}.sac').read_bytes()
+            except Exception as exc:
+                got = f'{type(exc).__name__}: {exc}'
+            check(got is True, f'{key}=None with {n} samples is not the file written without it: {got}')
+    ## a value that is no number for npts, or for a key held to the one
+    ## form written, is refused in the module's sentence naming the key,
+    ## not by python's error of the conversion (issue #192)
+    nan, inf = float('nan'), float('inf')
+    for key, val in (('npts', nan), ('npts', inf), ('npts', -inf), ('npts', 'five'), ('nvhdr', nan),
+                     ('iftype', inf), ('leven', 'one')):
+        try:
+            sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val})
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(f'{key}={val!r} is given and '), f'{key}={val!r} with five samples: {got}')
+    check(not (tmp / 'k.sac').exists(), 'a refused write left a file')
+    ## the control: npts is taken as int() takes it, as it always was, so
+    ## 5.0 and 5.9 agree with five samples and give the file written
+    ## without npts
+    for val in (5.0, 5.9, np.int64(5)):
+        sac.write(tmp / 'k3.sac', y, delta=0.5, b=1.0, npts=val)
+        check((tmp / 'k3.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
+              f'[control] npts={val!r} with five samples is not the file written without it')
     ## a header as read goes back into the writer: its e, depmin, depmax
     ## and depmen are the file's four-byte floats and agree to single
     ## precision, in both versions
@@ -873,6 +916,34 @@ def test_numbers(tmp):
     ## the origin and the end of an axis carry the decimals of its nodes
     check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.00', '-3000.0', '-3000.0', '-3951.00'],
           f'origin and end of a grid at 12.25 m: {rows[0]}')
+    ## the topography (issue #192): an elevation two decimals do not hold
+    ## as a four-byte float takes the fewest decimals that do, so relief
+    ## finer than a centimeter is kept, on a block 1 m wide and on the
+    ## suite's; one they hold keeps the text two decimals give
+    def topo(name, tz, mesh=MESH, o=-4000.0, step=2000.0):
+        dd = tmp / name
+        dd.mkdir()
+        sf.write_interfaces(dd, mesh, (tz, [(o, step, 5), (o, step, 5)]))
+        return (dd / 'interface_top.dat').read_text()
+
+    f4  = np.float32
+    lab = dict(mesh=dc.replace(MESH, x0=-0.5, y0=-0.5, lx=1.0, ly=1.0, z_bottom=-0.5, interfaces=[-0.125]),
+               o=-0.5, step=0.25)
+    for name, tz, kw in (('top_lab', np.add.outer(np.arange(5) * 0.00625, np.arange(5) * 0.00625), lab),
+                         ('top_mm', 100.0 + np.add.outer(np.arange(5) * 0.003, np.arange(5) * 0.004), {})):
+        z = tz.ravel()
+        check(any(f4(float('%.2f' % v)) != f4(v) for v in z), f'[control] two decimals hold {name}')
+        txt = topo(name, tz, **kw).splitlines()
+        check(np.array_equal(f4([float(t) for t in txt]), f4(z)),
+              f'{name}: interface_top.dat is not the topography as four-byte floats: {txt}')
+        check(all(t == '%.2f' % v for t, v in zip(txt, z) if f4(float('%.2f' % v)) == f4(v)),
+              f'{name}: an elevation two decimals hold is not written with two: {txt}')
+    ## the control: whole meters, and the four-byte floats of two decimals
+    ## an RSF file holds, are written as two decimals give them
+    t32 = np.round(np.random.default_rng(192).uniform(0.0, 400.0, (5, 5)), 2).astype(f4).astype(np.float64)
+    for name, tz in (('top_m', small_top()[0]), ('top_f4', t32)):
+        check(topo(name, tz) == ''.join('%.2f\n' % v for v in tz.ravel()),
+              f'[control] {name}: not the text two decimals give')
 
 
 ## ---------------------------------------------------------------- runs
@@ -985,6 +1056,21 @@ def test_import_tiny(tmp):
             k0   = 1 if s.startswith('F') else 0
             worst = max(worst, float(np.abs(gf[i, j, :, k0:k0 + 8] - want).max() / np.abs(want).max()))
     check(worst < 1e-6, f'tiny run: worst relative error {worst:.2e}')
+    ## the header records the station map's positions as given (issue
+    ## #192): six decimals where they hold them, as before, and the
+    ## fewest that do otherwise, for stations surveyed to 1e-8 deg
+    check(hdr['station_lat'] == '19.430000,19.405000' and hdr['station_lon'] == '-155.270000,-155.300000',
+          f'[control] positions of four decimals: {hdr["station_lat"]} {hdr["station_lon"]}')
+    check(float('%.6f' % 19.43000123) != 19.43000123, '[control] six decimals hold 19.43000123')
+    fine = tmp / 'station_map_fine.csv'
+    fine.write_text('code,id,lat,lon,x_km,y_km\nS0001,XX.A01.,19.43000123,-155.27000456,0,0\n'
+                    'S0002,XX.B02.00,19.40500789,-155.30000321,0,0\n')
+    sf.import_position(runs, pos, fine, tmp / 'gf_fine.rsf', network='GB', m0_unit=1e13, f_unit=1e10)
+    f = rsf.open(tmp / 'gf_fine.rsf')
+    with f:
+        hf = {k: str(v).strip('"') for k, v in f.header.items()}
+    check(hf['station_lat'] == '19.43000123,19.40500789' and hf['station_lon'] == '-155.27000456,-155.30000321',
+          f'station positions surveyed to 1e-8 deg: {hf["station_lat"]} {hf["station_lon"]}')
     refuses(lambda: sf.import_position(runs, dict(pos, name='p2'), runs / 'station_map.csv',
                                        tmp / 'x.rsf', network='GB', m0_unit=1e13, f_unit=1e10),
             'missing runs', 'missing or not done', sf.Specfem3dError)
@@ -1139,6 +1225,175 @@ def test_mtuq(tmp, gf):
     refine('three', d95, g3, d3, l3, log=said.append)()
     refine('zerow', d95, g3, d3, [0.0, -inf, -2.0], log=said.append)()
     check(not said, f'[control] said of samples all kept: {said}')
+
+    ## refine output that does not read as json, as an npz or as numbers
+    ## is refused in one sentence naming the file and the array, not by
+    ## a traceback of json's or numpy's (issue #192)
+    def refused(fn, what, *needles):
+        try:
+            fn()
+        except E as exc:
+            check('\n' not in str(exc) and all(n in str(exc) for n in needles),
+                  f'{what}: message {str(exc)!r} is not one sentence with {needles}')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        else:
+            check(False, f'{what}: no refusal')
+
+    for name, raw in (('cut', json.dumps(d95)[:-3].encode()), ('bin', bytes(range(256)))):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_{name}.json').write_bytes(raw)
+        refused(fn, f'a refine json that is not json ({name})', f'refine_{name}.json does not read as json')
+    refused(refine('txt', d95, ['a', 'b', 'c'], d3, l3), 'a text array', 'refine_lune_txt.npz: gamma does not read')
+    refused(refine('obj', d95, g3, d3, np.array([0.0, 'x', -2.0], dtype=object)), 'an object array',
+            'refine_lune_obj.npz: logw does not read')
+    fn = refine('nonpz', d95, g3, d3, l3)
+    (od / 'refine_lune_nonpz.npz').write_text(json.dumps(d95))
+    refused(fn, 'an npz that is json text', 'refine_lune_nonpz.npz does not read as an npz')
+    fn = refine('npy', d95, g3, d3, l3)
+    with open(od / 'refine_lune_npy.npz', 'wb') as fh:
+        np.save(fh, np.array(g3))
+    refused(fn, 'a .npy in the npz\'s place', 'refine_lune_npy.npz does not read as an npz')
+    ## the control: a text array that reads as numbers is imported as before
+    kt = refine('numtxt', d95, ['0.0', '5.0', '-5.0'], d3, l3)()
+    check(kt['nsamples'] == 3 and np.array_equal(lune('numtxt'), lune('three')),
+          f'[control] gamma as the text of three numbers {kt}')
+    ## an npz left empty or cut short, as by a stage killed while writing
+    ## it, does not read as one; a structured array does not read as
+    ## numbers (issue #192)
+    full = (od / 'refine_lune_three.npz').read_bytes()
+    for name, raw in (('nobytes', b''), ('halfnpz', full[:len(full) // 2])):
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(raw)
+        refused(fn, f'an npz of {len(raw)} bytes', f'refine_lune_{name}.npz does not read as an npz')
+    refused(refine('struct', d95, np.zeros(3, dtype=[('a', 'f8'), ('b', 'f8')]), d3, l3),
+            'a structured array', 'refine_lune_struct.npz: gamma does not read as numbers')
+
+    ## an array whose bytes are damaged in the zip does not read from the
+    ## npz: stored, one byte of its samples flipped, so its CRC fails;
+    ## deflated, its stream's first block given the reserved type 3
+    def damage(name, comp):
+        p = od / f'refine_lune_{name}.npz'
+        if comp:
+            np.savez_compressed(p, gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+        raw = bytearray(p.read_bytes())
+        with zipfile.ZipFile(p) as zf:
+            h = zf.getinfo('gamma.npy').header_offset
+        k = h + 30 + int.from_bytes(raw[h + 26:h + 28], 'little') + int.from_bytes(raw[h + 28:h + 30], 'little')
+        if comp:
+            raw[k] |= 0b110
+        else:
+            raw[k + 10 + int.from_bytes(raw[k + 8:k + 10], 'little')] ^= 0xFF
+        p.write_bytes(bytes(raw))
+
+    for name, comp in (('crc', False), ('zbad', True)):
+        fn = refine(name, d95, g3, d3, l3)
+        damage(name, comp)
+        refused(fn, f'an npz whose gamma is damaged ({name})',
+                f'refine_lune_{name}.npz: gamma does not read from the npz')
+    ## the control: the same samples deflated and undamaged are imported
+    fn = refine('zok', d95, g3, d3, l3)
+    np.savez_compressed(od / 'refine_lune_zok.npz', gamma=np.array(g3), delta=np.array(d3), logw=np.array(l3))
+    kz = fn()
+    check(kz['nsamples'] == 3 and np.array_equal(lune('zok'), lune('three')),
+          f'[control] the three samples in a deflated npz {kz}')
+    ## arrays of 2000 samples (16128 bytes each), longer than zipfile's
+    ## reads of 4096 bytes, as the stand-in's 1000 are: zipfile checks an
+    ## array's CRC at the array's end, and numpy reads only as far as the
+    ## array's header says, so damage numpy meets first, or that stops it
+    ## more than one read short of the end, is refused all the same, and
+    ## so is damage to what the zip says of an array's compression, flags
+    ## or version (issue #192)
+    def npy(a):
+        buf = io.BytesIO()
+        np.save(buf, a)
+        return buf.getvalue()
+
+    def zipped(name, arrs, comp=False, crc=None):
+        '''the refine files of name, the npz written array by array from
+        the bytes of each .npy, dated as numpy dates them; crc gives an
+        array the CRC of other bytes, as damage after the writing leaves
+        it.'''
+        fn = refine(name, d95, g3, d3, l3)
+        p  = od / f'refine_lune_{name}.npz'
+        with zipfile.ZipFile(p, 'w') as zf:
+            for k, raw in arrs.items():
+                zf.writestr(zipfile.ZipInfo(k + '.npy'), raw, zipfile.ZIP_DEFLATED if comp else zipfile.ZIP_STORED)
+        raw = bytearray(p.read_bytes())
+        for k, was in (crc or {}).items():
+            with zipfile.ZipFile(p) as zf:
+                h, cd = zf.getinfo(k + '.npy').header_offset, zf.start_dir
+            e = raw.index(k.encode() + b'.npy', cd) - 46
+            raw[h + 14:h + 18] = zlib.crc32(was).to_bytes(4, 'little')
+            raw[e + 16:e + 20] = zlib.crc32(was).to_bytes(4, 'little')
+        p.write_bytes(bytes(raw))
+        return fn
+
+    rng  = np.random.default_rng(7)
+    big  = dict(gamma=rng.uniform(-25.0, 25.0, 2000), delta=rng.uniform(-80.0, 80.0, 2000),
+                logw=rng.uniform(-5.0, 0.0, 2000))
+    arrs = {k: npy(v) for k, v in big.items()}
+    buf  = io.BytesIO()
+    np.savez(buf, **big)
+    full = buf.getvalue()
+    with zipfile.ZipFile(buf) as zf:
+        cd = zf.start_dir
+    k = 30 + int.from_bytes(full[26:28], 'little') + int.from_bytes(full[28:30], 'little')
+    ## one bit of numpy's npz flipped: the opening quote of descr in
+    ## gamma's header, and in gamma's entry of the central directory its
+    ## compression method, its flag of encryption and the version it needs
+    for name, at, bit, said in (('hdr', k + 11, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cdm', cd + 10, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('cde', cd + 8, 0, ': gamma does not read from the npz, which is damaged'),
+                                ('ver', cd + 6, 6, ' does not read as an npz')):
+        raw = bytearray(full)
+        raw[at] ^= 1 << bit
+        fn = refine(name, d95, g3, d3, l3)
+        (od / f'refine_lune_{name}.npz').write_bytes(bytes(raw))
+        refused(fn, f'an npz of 2000 samples, bit {bit} of byte {at} flipped ({name})',
+                f'refine_lune_{name}.npz{said}')
+    ## logw's header names '<f4' where '<f8' was written, its CRC that of
+    ## the bytes written: numpy reads half of logw, stored or deflated, and
+    ## stops short of the check
+    for name, comp in (('narrow', False), ('dnarrow', True)):
+        fn = zipped(name, dict(arrs, logw=arrs['logw'].replace(b"'<f8'", b"'<f4'")), comp,
+                    crc={'logw': arrs['logw']})
+        refused(fn, f'an npz whose logw names a narrower type ({name})',
+                f'refine_lune_{name}.npz: logw does not read from the npz, which is damaged')
+    ## a zip that is whole, whose gamma's header does not parse, as a
+    ## writer other than numpy could leave it, does not read as numbers
+    bad = bytearray(arrs['gamma'])
+    bad[11] ^= 1
+    refused(zipped('badhdr', dict(arrs, gamma=bytes(bad))), 'an npz whose gamma\'s header does not parse',
+            'refine_lune_badhdr.npz: gamma does not read as numbers')
+    ## the controls: the 2000 samples stored and deflated are imported to
+    ## one histogram, and so are they beside a fourth array whose CRC
+    ## fails, which the import does not read
+    kb = zipped('big', arrs)()
+    kd = zipped('bigz', arrs, True)()
+    kf = zipped('four', dict(arrs, kappa=npy(rng.uniform(0.0, 1.0, 2000))), crc={'kappa': b''})()
+    check(kb['nsamples'] == kd['nsamples'] == kf['nsamples'] == 2000
+          and np.array_equal(lune('big'), lune('bigz')) and np.array_equal(lune('big'), lune('four')),
+          f'[control] 2000 samples stored, deflated and beside a damaged fourth array {kb} {kd} {kf}')
+    ## the index of export_greens and the template of write_par are read
+    ## as json too: one that does not read as a json object is refused
+    ## naming it, and nothing is written (issue #192)
+    for name, raw in (('cut', '{"p1": '), ('list', '[]')):
+        bd = tmp / f'sac_{name}'
+        bd.mkdir()
+        (bd / 'positions.json').write_text(raw)
+        refused(lambda bd=bd: mtuq.export_greens([gf], bd), f'an index that is not a json object ({name})',
+                f'{bd / "positions.json"} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check((bd / 'positions.json').read_text() == raw and not (bd / 'p1').exists(),
+              f'a refused index ({name}) was changed, or Green\'s functions were written beside it')
+        tb = tmp / f'template_{name}.json'
+        tb.write_text(raw)
+        refused(lambda tb=tb: drv.write_par(tb, tmp / f'run_{name}.json', run_name='x', out_dir='o', scratch_dir='s'),
+                f'a template that is not a json object ({name})',
+                f'{tb} does not ' + ('read as json' if name == 'cut' else 'hold a json object'))
+        check(not (tmp / f'run_{name}.json').exists(), f'a refused template ({name}) wrote a run par')
+    ## the control: an index export_greens wrote is read back and kept
+    check(mtuq.export_greens([gf], out) == idx, '[control] a second export does not keep the index')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)

@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 00:42 MST
+Updated 2026-12-03 00:56 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -138,13 +138,28 @@ The decimals each file has always carried:
   `%.1f %.1f %.2f` and its header origin in $z$ `-4000.00`.
 - `interfaces.dat`: the corner and the spacing of each grid one, and
   the elevation of a flat interface in its file one, all given.
+- `interface_top.dat`: each elevation of the topography two.
 
-Three kinds of value stay at fixed decimals whatever they are, being
+Two kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
 vs and rho on a node line and their extremes in the header (`%.1f`),
-the topography elevations (`%.2f`), and the frame positions of the
+and the frame positions of the
 stations and the sources, which come from the projection (`%.3f`,
-half a millimetre).
+half a millimeter). The topography's elevations are data held to the
+precision of the four-byte floats an RSF file holds: each keeps two
+decimals when they hold it as a four-byte float, and otherwise takes
+the fewest that do, elevation by elevation, so relief finer than a
+centimeter is kept and an elevation of whole centimeters is written
+as it always was.
+
+Changed 2026-12-02 23:05 MST (issue #192): the elevations were
+written with `%.2f`, so relief finer than a centimeter was lost: a
+block 1 m wide whose topography rose 50 mm in steps of 6.25 mm was
+meshed on 6 levels of whole centimeters, up to 5 mm off. A topography
+whose elevations are not whole centimeters, such as a DEM read as
+four-byte floats, now writes more decimals per elevation (three to
+five for most elevations between 0 and 4000 m, more near zero); one
+of whole centimeters is written to the byte as before.
 
 The files of one example of the SPECFEM3D repository
 (`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
@@ -412,7 +427,18 @@ sect. 7 writes each source on its own record).
 The header carries the position (`position`, `src_lat`, `src_lon`,
 `src_depth_km`), the axis names (`components`, `sources`), the
 stations (`stations`, `station_lat`, `station_lon`, `station_az`,
-comma lists), the units, and this spec's path. A run with no
+comma lists), the units, and this spec's path. `station_lat` and
+`station_lon` are the station map's positions as given: six decimals
+(0.1 m) when they hold one, and otherwise the fewest decimals that
+do, as the source's position is written in full; `station_az` has
+nine. Changed 2026-12-02 23:07 MST (issue #192): they were written
+with `%.6f`, so a station surveyed to $10^{-8}$ deg (a millimeter)
+was recorded up to 5.6 cm off in each coordinate and 7.9 cm in
+position, and the header's azimuths, computed from
+the full positions, were not those of its own positions. A position
+of six decimals or fewer is written as before; the SAC export of
+sect. 7 takes the full position into its four-byte `stla` and `stlo`.
+A run with no
 `done` marker is refused unless `require_done=False`; so is a station
 with other than one seismogram per channel, or a seismogram on
 another time axis.
@@ -435,7 +461,8 @@ is in `evdp` in km (stated 2026-12-01): the SAC manual gives `evdp`
 in kilometers, "previously meters", and MTUQ's SAC reader
 (`mtuq/io/readers/SAC.py`, read 2026-12-01) multiplies it by 1000 to
 get meters, so a depth written in m would be read a thousand times
-too deep.
+too deep. An index that does not read as a json object is refused in
+one sentence that names it (`MtuqError`), before any file is written.
 
 **The driver contract.** A stage is
 
@@ -450,7 +477,8 @@ gpu2 run). `Driver.resolve` refuses an interpreter that cannot import
 `mtuq.Origin`. The
 stages are `scan` and `post` (the scan script) and `refine` (the
 refine script). The run par is the template's keys with the bridge's
-overrides (`write_par`), and a `_gabbro` key saying which were set.
+overrides (`write_par`), and a `_gabbro` key saying which were set;
+a template that does not read as a json object is refused, naming it.
 The refine stage must write, in the par's `out_dir`,
 `refine_<run_name>.json` (at least `delta_95`, and `best_depth_km`,
 `ess`, `best_full`, `dbic_at_zbest`, `fit_ok` when it has them) and
@@ -482,13 +510,46 @@ sample each time.
 
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
-json with no `delta_95` pair, an npz without one of the three arrays,
-arrays of different lengths, no samples at all, or no sample kept
+json that does not read as json or holds no `delta_95` pair, an npz
+that does not read as one (empty or cut short among them) or lacks
+one of the three arrays, an array that does not read from it, the
+npz being damaged (each array is read to its end, where zipfile
+checks its CRC, before numpy reads it), or not as numbers (named with
+the file), arrays of different lengths, no samples at all, or no
+sample kept
 with a weight above zero (every log weight $-\infty$, or every sample
-dropped). Changed 2026-12-01 10:43 MST
+dropped). An array of text that reads as numbers is read as those
+numbers. Changed 2026-12-01 10:43 MST
 (issue #148): a json with no `delta_95`, arrays of different lengths
 and an npz with no samples ended in a `KeyError` or a numpy
-`ValueError` that named neither the file nor the contract.
+`ValueError` that named neither the file nor the contract. Changed
+2026-12-02 23:03 MST (issue #192): a json that was not json ended in
+a `JSONDecodeError` (a `UnicodeDecodeError` when it was binary), an
+array of text that did not read as numbers in a numpy `ValueError`
+(an array of python objects the same, a structured one in a
+`TypeError`), and an npz that was not one in a numpy `ValueError`
+whose message suggests loading the file with pickles allowed, or in
+a `TypeError` when a `.npy` was written in its place (2026-12-02
+23:14 MST); an empty npz ended in an `EOFError` and one cut short in
+a zipfile `BadZipFile`. Changed 2026-12-02 23:55 MST (issue #192):
+an npz whose array was damaged in the zip ended in a `BadZipFile`
+(a bad CRC) or a `zlib.error` (a deflate stream that does not
+decompress), and the index of `export_greens` and the template of
+`write_par`, read as json the same way, ended in a `JSONDecodeError`
+that named no file, or in a `TypeError` or an `AttributeError` when
+they held json that was not an object. Changed 2026-12-03 00:56 MST
+(issue #192): numpy reads an array only as far as its header says,
+and zipfile checks an array's CRC only at its end, so the damaged
+header of an array longer than zipfile's reads of 4096 bytes (1000
+samples are 8128 bytes) ended in a
+`tokenize.TokenError` or a `SyntaxError`, or, naming a narrower type,
+was read in part and imported without a word; damage to what the
+central directory says of an array's compression, flags or version
+ended in a `NotImplementedError` or a `RuntimeError`. Each array is
+now read to its end before numpy reads it, and whatever else stops
+the npz or an array from reading is refused in the same sentences; a
+file the system will not open is python's own error, as the json's
+is.
 
 ## 8. Tests and the parity case
 
@@ -532,15 +593,25 @@ duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
 interface, a block bottom, an absorbing-layer thickness) read back
 from the deck as given, every node line of the tomography file among
-them; numbers the bridge computes (the nodes of grids at decimal
+them; relief finer than a centimeter in the topography, on a block
+1 m wide and on the suite's, read back as four-byte floats, and
+elevations of whole centimeters written as two decimals give them;
+numbers the bridge computes (the nodes of grids at decimal
 origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
-forms) sample for sample; the SAC layout read back; a stand-in
+forms) sample for sample, and its header's station positions as the
+station map gives them, of four decimals and of eight; the SAC layout
+read back; a stand-in
 driver through its three stages and its posterior imported; refine
-output that breaks the contract of sect. 7 refused, case by case;
+output that breaks the contract of sect. 7 refused, case by case, a
+damaged npz among it, of arrays of three samples and of 2000 (one bit
+flipped in a header or in the central directory, a header naming a
+narrower type, stored and deflated; the same arrays undamaged, and
+beside a damaged fourth array, imported), and an index or a template
+that does not read as a json object;
 samples with a NaN, an infinite weight or a position off the lune
 dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
