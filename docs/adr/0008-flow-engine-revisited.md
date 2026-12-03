@@ -6,6 +6,8 @@
 **Supersedes:** ADR 0004 (flow engine architecture)
 **Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
 
+Updated 2026-12-03 11:20 MST
+
 ## Context
 
 ADR 0004 decided to build a bespoke DAG core and wrap Parsl for HPC
@@ -249,3 +251,63 @@ scheduling defect.
 Both are fixed on branch `review-fixes-py` (gabbro-ca/gabbro#6). The
 ruling on whether to keep the bespoke core is the maintainer's to make
 again.
+
+## Reopened 2026-12-03 11:20 MST: whole-second file times (issue #221)
+
+Under the rule above, a false-negative rebuild seen by the round 3
+fix of #207 reopens this ADR. A filesystem that keeps whole seconds
+(HFS+; whether BeeGFS does is something we haven't clarified yet)
+gives every write in one second that second's time, so a file
+rewritten in place at its own size in the second the stat tier
+fingerprinted it kept size, inode, and time with nothing put back.
+`gb plan` and `gb run` then called an output made from the replaced
+bytes up to date, an output rebuilt for another reason recorded their
+digest in its sidecar, and `gb repro`'s watch named no such write
+into the flow directory (issue #221, whose script is
+`whole_seconds.sh`). The suites showed it as soon as their temp root
+was an HFS+ image: scenario 01 and adversarial a01, a03, a11, a12,
+a15, a16, a18, a29, a34, a35, and a37 were CRITICAL. It is key policy
+again, in what the stat tier takes as evidence, and no DAG or
+scheduling defect.
+
+**Ruled 2026-12-03 07:29 MST, Aaron Girard:** a false-negative
+rebuild under this ADR, not part of the stat tier's trade.
+
+The fix, in `python/gabbro/flow/cache.py`: a fingerprint is kept with
+its time only once that time can tell a later write, at once for a
+time with a fraction of a second, and for a whole-second time once
+the clock is two seconds past it (the second it names, and one more
+for a filesystem clock up to a second behind the machine's or a
+filesystem that keeps two-second times). Until then the row keeps the
+digest without a time, which no stat matches, so the next look reads
+the file. Nothing changes where times have a fraction of a second; on
+a filesystem that keeps whole seconds the cost is a read or two of
+each file looked at within two seconds of its writing, an output the
+engine hashed as it wrote it (ADR 0019) among them. `gb repro`'s
+watch is amended in ADR 0021.
+
+The adversarial scenarios are **a38**, the raw binary given the whole
+second the clock is in, fingerprinted by a plan in that second, then
+rewritten at its own size and given the same second: both tasks must
+rebuild and `b.rsf` be made from the bytes on disk; and **a39**, the
+same with `b.rsf` deleted after the rewrite, so it rebuilds for that
+reason: its sidecar must record the binary on disk. They simulate
+whole-second times on any filesystem with `os.utime` to the whole
+second, and each is CRITICAL against the engine as it stood and
+against `mutant-never`. They differ from scenario 06, a02, and a07,
+the stated blind spot, in when the fingerprint was taken: there it is
+taken well after the time it records, and the time is then put back,
+which no ordinary write does; here the time is the one the filesystem
+itself gives a write in the second the fingerprint was taken.
+
+Seen and not fixed here: with the temp root on HFS+, a16 still misses
+after this fix. Within one python process an action's source rewritten
+at its own size in the second of the last plan keeps the action's
+identity, because `inspect.getsource` reads through python's
+`linecache`, which tells a file by its size and mtime (emptying the
+cache before each plan makes a16 pass there). `gb plan` and `gb run`
+start a process each and are not affected; a flow driven from one
+long-lived process is. The identity walk is in
+`python/gabbro/flow/graph.py`, outside this fix. The fix is on branch
+`fix-221`, and the ruling on whether to keep the bespoke core is the
+maintainer's to make again.

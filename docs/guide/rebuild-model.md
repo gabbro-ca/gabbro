@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 11:20 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -383,7 +383,16 @@ we trust the filesystem:
 - **stat** (the default): each file's `(device, inode, size,
   mtime_ns)` is fingerprinted in `.gabbro/cache.db`; while the
   fingerprint matches, the digest recorded with it is reused, and when
-  it misses the file is read and hashed again.
+  it misses the file is read and hashed again. A fingerprint is kept
+  only once its time can tell a later write: at once for a time with a
+  fraction of a second, and for a whole-second time once the clock is
+  two seconds past it, since a filesystem that keeps whole seconds
+  (HFS+ among them) gives every write in one second that second's
+  time, and a rewrite at the same size in that second would keep the
+  fingerprint (issue #221). Until then every look at the file reads
+  it, and so does the first look after, which keeps the fingerprint;
+  on such a filesystem that is a read or two of each output the engine
+  has just written.
 - **hash** (`--verify hash` on any verb): every file is read and
   hashed, trusted ones included.
 - **trusted** (`f.fetch(...)`, or `--trust-inputs GLOB`): a raw input
@@ -396,9 +405,28 @@ we trust the filesystem:
   it.
 
 The stat tier has a documented blind spot, an edit that keeps the
-size, the inode, and the modification time to the nanosecond. We make
-one on purpose, flipping the last byte of the raw input in place and
-putting its time back:
+size, the inode, and the modification time of a fingerprint it
+trusts, which takes putting a time back. We make one on purpose. On a
+filesystem that keeps whole seconds the raw input's last fingerprint
+may not be trusted yet, so we first give it an old time and plan,
+which reads it again (its time moved) and keeps a fingerprint the
+stat tier trusts on any filesystem:
+
+<!-- run -->
+```sh
+touch -t 202601010000 raw.rsf
+gb plan
+```
+
+<!-- expect -->
+```text
+ok    wind
+ok    smooth2
+0 of 2 task(s) would run
+```
+
+Then we flip the last byte of the raw input in place and put its time
+back:
 
 <!-- run -->
 ```python
@@ -655,12 +683,18 @@ a way to make it wrong if we do not know it:
   header line reads a clock); a tool of our own that reads a clock or
   an unseeded random source would defeat the model silently.
 - **What the stat tier cannot see.** An edit that keeps size, inode,
-  and modification time, and any edit to a trusted input, is invisible
-  until `--verify hash`, as shown above. An input trusted by stat is
-  never read at all: `--verify hash` re-stats it, so an edit that also
-  keeps its size and modification time stays invisible even then (we
-  checked: `0 of 1 task(s) would run` under `--verify hash` after such
-  an edit, `1 of 1` once the file was touched).
+  and the modification time of a fingerprint it trusts, and any edit
+  to a trusted input, is invisible until `--verify hash`, as shown
+  above. Keeping a trusted fingerprint's time takes a time put back,
+  or a filesystem whose clock runs more than a second behind the
+  machine's: a rewrite at the same size in the second of a
+  whole-second time is seen, since such a fingerprint is not trusted
+  until the clock is two seconds past its time (issue #221). An input
+  trusted by stat is never read at all: `--verify hash` re-stats it,
+  so an edit that also keeps its size and modification time stays
+  invisible even then (we checked: `0 of 1 task(s) would run` under
+  `--verify hash` after such an edit, `1 of 1` once the file was
+  touched).
 - **Another flow's outputs.** `gb clean` counts every sidecar below the
   flow's directory as the flow's own, except under a subdirectory
   that holds another flow, a `flow.py` (or a file named as this

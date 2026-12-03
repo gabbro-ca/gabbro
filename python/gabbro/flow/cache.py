@@ -29,6 +29,18 @@ contract, which is that verify='hash' must catch what verify='stat'
 may not. Pretending the blind spot does not exist would be worse than
 having it.
 
+An edit keeps the fingerprint only by putting its time back, as long
+as that time can tell a later write. A filesystem that keeps whole
+seconds (HFS+) gives every write in one second that second's time, so
+a file rewritten in place at its own size in the second it was
+fingerprinted keeps the fingerprint with nothing put back, a
+false-negative rebuild (issue #221, ADR 0008). A fingerprint is
+therefore kept with its time only once that time can tell a later
+write (settled()): a time with a fraction of a second at once, a
+whole-second time once the clock is two seconds past it. Until then
+the row holds the digest without a time, which no stat matches, so
+the next look reads the file and stores its fingerprint afresh.
+
 BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
 enough that it has not earned one yet.
@@ -58,6 +70,27 @@ from ..header import HEADER_MAX, SEPARATOR, decode, is_header, parse_header
 CHUNK     = 1 << 20
 HDR_MAX   = HEADER_MAX       # GB_HDR_MAX in src/libgb/hdr.h: a header the
                              # library reads is a header the key follows
+SETTLE_NS = 2 * 10**9        # [ns] how far the clock passes a whole-second
+                             # time before that time tells a later write
+
+
+def settled(mtime_ns, now_ns):
+    '''whether a file's time, read at now_ns, tells the file apart from
+    any write made after that read (issue #221). a time with a
+    fraction of a second does. a filesystem that keeps whole seconds
+    gives every write in one second the same time, so a whole-second
+    time does only once the clock is SETTLE_NS past it: the second it
+    names, and one more for a filesystem clock up to a second behind
+    this one or a filesystem that keeps two-second times.'''
+    return mtime_ns % 10**9 != 0 or mtime_ns + SETTLE_NS <= now_ns
+
+
+def _kept(st, now_ns):
+    '''the time a fingerprint row keeps for a stat taken at now_ns:
+    the file's, or None while that time could still be shared by a
+    later write (settled). no stat matches a row without a time, so
+    the next look at the file reads it.'''
+    return st.st_mtime_ns if settled(st.st_mtime_ns, now_ns) else None
 
 
 def digester():
@@ -202,7 +235,10 @@ class Cache:
         verify='restat' is the trust_stat tier's answer to
         --verify=hash: the file is stat'ed and never read; one whose
         fingerprint still matches keeps its recorded digest, one
-        that moved gets a fresh stat digest.'''
+        that moved gets a fresh stat digest. a fingerprint is stored
+        with its time only once that time can tell a later write
+        (settled); until then it is stored without one, and the stat
+        tier reads the file at its next look (issue #221).'''
         memo_key = (path, 'stat')
         if verify not in ('hash', 'restat') and memo_key in self._memo:
             return self._memo[memo_key]
@@ -214,6 +250,7 @@ class Cache:
                 self._memo[memo_key] = row[0]
                 return row[0]
 
+        now = time.time_ns()
         st  = os.stat(path)
         row = self.conn.execute(
             'SELECT dev,inode,size,mtime_ns,content_hash '
@@ -241,7 +278,7 @@ class Cache:
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
             (path, _i64(st.st_dev), _i64(st.st_ino),
-             st.st_size, st.st_mtime_ns, digest))
+             st.st_size, _kept(st, now), digest))
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
         return digest
@@ -250,15 +287,18 @@ class Cache:
         '''record a digest taken from the bytes as the file was
         written (ADR 0019) under the file's current fingerprint,
         exactly as content_hash would have after reading it back, so
-        the next stat-tier lookup hits without a read. the caller
-        vouches that every byte of the file passed through its
-        digest and that the file is self-contained (no binary to
-        fold in).'''
-        st = os.stat(path)
+        the next stat-tier lookup hits without a read; like
+        content_hash, without the time while that time could still
+        be shared by a later write (settled), when the next lookup
+        reads the file. the caller vouches that every byte of the
+        file passed through its digest and that the file is
+        self-contained (no binary to fold in).'''
+        now = time.time_ns()
+        st  = os.stat(path)
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
             (path, _i64(st.st_dev), _i64(st.st_ino),
-             st.st_size, st.st_mtime_ns, digest))
+             st.st_size, _kept(st, now), digest))
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
 
