@@ -582,10 +582,20 @@ def by_tool(prog, fn, *args, **kw):
         return None, '', []
 
 
+def held_out(name, res, outs, paths, work, rsf, store, np):
+    '''each output of a mapping against the file the command line wrote.'''
+    check(f'{name}: run() returns its outputs by name, out first',
+          list(res) == list(outs), str(list(res)))
+    for key, path in zip(outs, paths):
+        if key in res:
+            same_as_file(f'{name}, {key}', res[key], path, rsf, np)
+            rewritten(f'{name}, {key}', res[key], path, work, store)
+
+
 def source_location(build, work, rsf, store, np):
-    '''pairasym (docs/specs/source-location-v1.md): a correlation volume
-    of wavelets at the lags of a point source.'''
-    from gabbro.passive import pairasym
+    '''pairasym and srclocate (docs/specs/source-location-v1.md): a
+    correlation volume of wavelets at the lags of a point source.'''
+    from gabbro.passive import pairasym, srclocate
     xy  = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
                     [2000.0, 1500.0]])
     n, n1, o1, dt = len(xy), 2001, -10.0, 0.01
@@ -652,6 +662,47 @@ def source_location(build, work, rsf, store, np):
         check(f'pairasym refuses {what} as ToolError in the command line\'s words, printing nothing',
               got is not None and got[0] == 'pairasym' and got[2] == '' and p.returncode == 1
               and p.stderr == f'pairasym: {got[1]}\n' and not Path('pabad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- srclocate: a table in, a cost map, a velocity map and a node out
+    scan  = dict(recs=recs, dx=500, margin=1000, vmin=500, vmax=1500, nv=11)
+    sargs = [f'recs={recs}', 'dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    calls = [
+        ('by the page\'s defaults', scan, sargs),
+        ('both signs, a reference and a draw of the pairs', dict(scan, dy=400, sign='both', refx=3000,
+                                                                 refy=2500, amin=0.3, smin=2, nsub=6,
+                                                                 seed=3),
+         sargs + ['dy=400', 'sign=both', 'refx=3000', 'refy=2500', 'amin=0.3', 'smin=2', 'nsub=6',
+                  'seed=3']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = [f'sl{i}.rsf', f'sl{i}_v.rsf', f'sl{i}_b.rsf']
+        p    = shell(build, 'srclocate', *argv, f'vout={outs[1]}', f'bestout={outs[2]}', 'pa0.rsf', outs[0])
+        check(f'srclocate {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('srclocate', srclocate.run, 'pa0.rsf', **kw)
+        if res is None:
+            continue
+        held_out(f'srclocate {what}', res, ('out', 'vout', 'bestout'), outs, work, rsf, store, np)
+        check(f'srclocate {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'srclocate: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = by_tool('srclocate', srclocate.run, held_copy('pa0.rsf', rsf, store, np),
+                        **dict(scan, recs=held_copy(recs, rsf, store, np)))
+    if res is not None:
+        same_as_file('srclocate from stores held in memory', res['out'], 'sl0.rsf', rsf, np)
+        check('srclocate: each output says where it came from',
+              all(len(r.history) == 1 and r.history[0].startswith('# srclocate ')
+                  and 'recs:(memory) dx:500' in r.history[0] and r.history[0].endswith('< (memory)')
+                  for r in res.values()), str(res['out'].history))
+    for what, kw, argv in [
+            ('a grid step of zero', dict(scan, dx=0), sargs[:1] + ['dx=0'] + sargs[2:]),
+            ('a margin that is not a number', dict(scan, margin=float('nan')),
+             sargs[:2] + ['margin=nan'] + sargs[3:])]:
+        got = refused(srclocate.run, 'pa0.rsf', **kw)
+        p   = shell(build, 'srclocate', *argv, 'pa0.rsf', 'slbad.rsf')
+        check(f'srclocate refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'srclocate' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'srclocate: {got[1]}\n' and not Path('slbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
 if __name__ == '__main__':

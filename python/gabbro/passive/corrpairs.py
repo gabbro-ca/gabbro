@@ -269,9 +269,11 @@ def source_grid(xy, dx, dy, margin, fail):
     return gx, gy
 
 
-def signs_of(opt, fail):
-    '''sign= as the list of lag signs to scan, +1 first.'''
-    s = opt.get('sign', '1')
+def signs_of(sign, fail):
+    '''sign= (1, -1 or both) as the list of lag signs to scan, +1 first.'''
+    if isinstance(sign, dict):
+        sign = sign.get('sign', '1')
+    s = str(sign)
     if s in ('1', '+1'):
         return [1.0]
     if s == '-1':

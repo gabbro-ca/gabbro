@@ -87,7 +87,7 @@ NOT_YET = {
     'passive.hypoloc', 'passive.jointvs',
     'passive.pickdisp',
     'passive.rayleigh', 'passive.raytomo',
-    'passive.refrhead', 'passive.srclocate',
+    'passive.refrhead',
 }
 
 ## the modules whose work is not one store, so they keep main(argv)
