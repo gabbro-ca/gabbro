@@ -19,8 +19,8 @@ SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
   read back, in both byte orders; bad files are refused, and so is a
-  key that disagrees with what the writer computes from the samples;
-  one given as None is computed.
+  key that disagrees with what the writer computes from the samples,
+  a NaN for npts among them; one given as None is computed.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -217,6 +217,28 @@ def test_sac(tmp):
             except Exception as exc:
                 got = f'{type(exc).__name__}: {exc}'
             check(got is True, f'{key}=None with {n} samples is not the file written without it: {got}')
+    ## a value that is no number for npts, or for a key held to the one
+    ## form written, is refused in the module's sentence naming the key,
+    ## not by python's error of the conversion (issue #192)
+    nan, inf = float('nan'), float('inf')
+    for key, val in (('npts', nan), ('npts', inf), ('npts', -inf), ('npts', 'five'), ('nvhdr', nan),
+                     ('iftype', inf), ('leven', 'one')):
+        try:
+            sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val})
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got.startswith(f'{key}={val!r} is given and '), f'{key}={val!r} with five samples: {got}')
+    check(not (tmp / 'k.sac').exists(), 'a refused write left a file')
+    ## the control: npts is taken as int() takes it, as it always was, so
+    ## 5.0 and 5.9 agree with five samples and give the file written
+    ## without npts
+    for val in (5.0, 5.9, np.int64(5)):
+        sac.write(tmp / 'k3.sac', y, delta=0.5, b=1.0, npts=val)
+        check((tmp / 'k3.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
+              f'[control] npts={val!r} with five samples is not the file written without it')
     ## a header as read goes back into the writer: its e, depmin, depmax
     ## and depmen are the file's four-byte floats and agree to single
     ## precision, in both versions
