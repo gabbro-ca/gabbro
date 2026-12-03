@@ -38,19 +38,19 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Float data only.
+files. Real data (float, double or int); complex is refused.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `table.rsf` | one | float | the pairasym table, n1 = 9, n2 = pairs; named, never stdin |
+| `table.rsf` | one | float, double or int | the pairasym table, n1 = 9, n2 = pairs; named, never stdin |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
+| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
 | `dx=` | float | none | the grid step in x, metres; must be given |
 | `dy=` | float | dx | the grid step in y, metres |
 | `margin=` | float | 0 | metres the grid reaches beyond the stations' extent on every side |
@@ -60,7 +60,7 @@ files. Float data only.
 | `amin=` | float | 0.5 | a pair is one-sided when its asymmetry is at least this in size |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a pair fitted |
 | `nsub=` | int | 40000 | the most pairs fitted; more are subsampled without replacement |
-| `seed=` | int | 1 | the seed of the subsample's generator |
+| `seed=` | int | 1 | the seed of the subsample's generator, zero or more; used only when a subset is drawn |
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |

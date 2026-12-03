@@ -103,6 +103,19 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `56b2007c` (2026-12-02) transp, stack: the row names key1..keyN are dropped when axis 1 no longer holds the rows
+- `bd652b52` (2026-12-02) backproject: the key backproject_vels= holds the velocities as given, not to six digits
+- `b84afc9c` (2026-12-02) srclocate: the table is checked on both sides, its indices before the cast, its fitted lags for NaN, and for rows
+- `ad7892ce` (2026-12-02) smoke: the cube of ones that cat joins to the fixture is on the fixture's grid
+- `1d34cd83` (2026-12-02) srclocate, backproject: a negative seed= is refused in one line where a subset is drawn with it
+- `12e803c6` (2026-12-02) srclocate, backproject: a velocity, grid step or margin that is not finite is refused in one line naming it
+- `2ea44c81` (2026-12-02) cat: a sampling d that differs on an axis not joined is refused, and an origin o that differs is joined and said
+- `3d0a2113` (2026-12-02) pairasym, srclocate, backproject: a complex volume, recs= or table is refused in one line naming the file
+- `6111493e` (2026-12-02) pairasym, srclocate, backproject: a station that is not at a finite place is dropped and counted, or refused naming it
+- `94f0bd3e` (2026-12-02) eikonal, raytomo: a default grid of 1 or 2 cells on an axis is refused, asking for its d and o
+- `d4349630` (2026-12-02) pairasym, srclocate, backproject, pickdisp: a recs= of two axes must have n1 = 2
+- `73662127` (2026-12-02) window: a window of axis 1 renames the row names key1..keym to the rows kept
+- `4a30ef57` (2026-12-02) correlate: the default maxlag is the longer length less one, every lag at which the two inputs overlap
 - `49910641` (2026-12-02) specfem3d spec: sect. 11.8 records the survey mode run through SPECFEM3D on Wendian
 - `4d2e996c` (2026-12-02) specfem3d: an explosion given fdir is refused, and the port's choices are ruled
 - `f48aafba` (2026-12-02) check_hardcoded_name: the sem3d_bridge manifest may quote its author, who names the project

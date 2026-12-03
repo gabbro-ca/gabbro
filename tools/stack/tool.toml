@@ -20,7 +20,9 @@ usage = [
 
 description = """
 The axis stays in the header with one sample on it.
-Arithmetic runs in double. Float data only; run dd first
+The row names key1=, key2=, ... of a header table name the rows
+of axis 1, so a stack along axis 1 drops them, and a stack along
+another axis keeps them. Arithmetic runs in double. Float data only; run dd first
 for anything else. The input streams one block below the
 stacked axis at a time; nothing is held whole, except under
 op=median, which holds the blocks along the stacked axis at

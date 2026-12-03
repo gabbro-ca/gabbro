@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-02 14:43 MST
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -90,8 +90,13 @@ Grid: `nx=`, `ny=` (required), `dx=`, `dy=` (metres; default the
 stations' bounding box divided by `nx - 2` and `ny - 2`), `ox=`,
 `oy=` (the left and bottom edges of cell 0; default one cell
 below the box's minimum, so the defaults put every station inside
-with a one-cell margin). A station of a kept pair outside the grid
-refuses the run (D2).
+with a one-cell margin). That margin takes three cells on an axis,
+so an `nx=` or `ny=` of 1 or 2 with neither its `d` nor its `o`
+given is refused in one line asking for them. A station of a kept
+pair outside the grid refuses the run (D2). (Added 2026-12-02 14:43
+MST, issue #156: with 1 or 2 cells the defaults left a station
+outside, so `nx=1` met the refusal of D2 and `nx=2` put the station
+at the box's maximum on the grid's far edge.)
 
 Inversion: `vref=` (`mean` of the picked velocities at each
 frequency, the default and seislib's; `median`, the report's
@@ -215,7 +220,10 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   and hit by at least three rays.
 - **R5, the tool's gates**: a frequency below `minrays=` is zeros
   and said; `vmin=`/`vmax=` clip; a station outside the grid
-  refuses; `resout=` before and after equal the numpy residuals;
+  refuses; an `nx=` or `ny=` of 1 or 2 with neither its `d` nor its
+  `o` given refuses in one line asking for them, and runs with
+  either given (added 2026-12-02 14:43 MST, issue #156);
+  `resout=` before and after equal the numpy residuals;
   the output axes are the cell centres and the input frequency
   axis. Added 2026-09-26 (the first review's 3.3): two cells where
   one ray fixes the first and a faster one then needs a negative
