@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0405468f` (2026-12-03) authors: a contributor joins AUTHORS when added to CITATION.cff at a release
 - `7dbd436e` (2026-12-03) adr 0069: accepted, with each author's consent in place of the institutional licence
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
