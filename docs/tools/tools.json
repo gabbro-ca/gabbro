@@ -2343,7 +2343,7 @@
    "name": "mutter",
    "binary": "gbmutter",
    "summary": "Mute above or below a linear time-offset line.",
-   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it survives), inner=y zeroes every sample after\nit. tlen= widens the cut into a linear taper over that much of\nthe time axis, from zero on the line to one tlen past it. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float data only; run dd first for anything\nelse.\n",
+   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it survives), inner=y zeroes every sample after\nit. tlen= widens the cut into a linear taper over that much of\nthe time axis, from zero on the line to one tlen past it. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float or double data; run dd first for\nanything else. The weights are double either way, and the output\nkeeps the input's type: double in, double out.\n",
    "params": [
     {
      "name": "t0",

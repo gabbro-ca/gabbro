@@ -3335,14 +3335,15 @@ static const char desc_mutter[] =
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
     "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
-    "is held in memory. Float data only; run dd first for anything\n"
-    "else.\n";
+    "is held in memory. Float or double data; run dd first for\n"
+    "anything else. The weights are double either way, and the output\n"
+    "keeps the input's type: double in, double out.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
 };
 static const gb_input inputs_mutter[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_mutter[] = {

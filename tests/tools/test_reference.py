@@ -1892,6 +1892,36 @@ def test_mutter(build, work):
                                                [0, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
           p.stderr if p.returncode else repr(read_output(out)[0]))
 
+    ## float64 in, float64 out: the weights were double already, and
+    ## now so are the samples they scale
+    a64  = fine64(rng, (3, 8, 40))
+    src8 = work / 'mut_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(8, 25.0, -100.0, 'Offset', 'm'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    for args, kw in [
+        (['t0=0.02', 'v0=2000', 'tlen=0.03'],
+         dict(t0=0.02, slope=1 / 2000, tlen=0.03)),
+        (['t0=0.1', 'inner=y'],
+         dict(t0=0.1, inner=True)),
+    ]:
+        out = work / 'mut_out64.rsf'
+        p = run(build, 'mutter', *args, src8, out=out)
+        check(f'mutter {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([mutter_ref(g, t, x, **kw) for g in a64])
+        got = read_output(out)
+        check(f'mutter {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'mutter {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- resamp --------------------------------------------------------
 ## linear interpolation against numpy.interp, up and down, shifted
