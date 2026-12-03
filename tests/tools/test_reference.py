@@ -1528,6 +1528,35 @@ def test_agc(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'agc {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the box sums were double already, and
+    ## now so are the samples, both on axis 1 alone and with a window
+    ## on axis 2 (the sliding path)
+    a64 = fine64(rng, (5, 40))
+    a64[2, 10:20] = 0.0
+    src8 = work / 'agc_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, rects, level in [
+        (['rect1=5', 'level=2.5'],       [(-1, 5)],          2.5),
+        (['rect1=4', 'rect2=2'],         [(-1, 4), (0, 2)],  1.0),
+    ]:
+        out = work / 'agc_out64.rsf'
+        p = run(build, 'agc', *args, src8, out=out)
+        check(f'agc {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = agc_ref(a64, rects, level)
+        got = read_output(out)
+        check(f'agc {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'agc {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
     ## independent of the prefix sums above (the 2026-09-26 review's F04):
     ## a step of 2 after five zeros under rect1=3, by hand as the
     ## description reads, each sample over the rms of the samples present

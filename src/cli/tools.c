@@ -108,15 +108,17 @@ static const char desc_agc[] =
     "wider than its axis is refused. The input streams. With rect1\n"
     "alone it is held a block of traces at a time; a window on a\n"
     "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
-    "with two running sums in double, twenty bytes a sample, so\n"
-    "memory grows with rectk and not with the length of axis k.\n"
-    "Float data only; run dd first for anything else.\n";
+    "held in double with two running sums in double, twenty-four\n"
+    "bytes a sample, so memory grows with rectk and not with the\n"
+    "length of axis k. Float or double data; run dd first for\n"
+    "anything else. The arithmetic is double either way, and the\n"
+    "output keeps the input's type: double in, double out.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
 };
 static const gb_input inputs_agc[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_agc[] = {
