@@ -26,16 +26,14 @@ mod arrays;
 mod pipeline;
 mod cube;
 mod io;
-mod tools;
 
 use gabbro_core::VERSION;
 use pyo3::exceptions::{PyMemoryError, PyOSError, PyValueError};
 use pyo3::prelude::*;
 
-use crate::pipeline::chain;
+use crate::pipeline::{chain, run_tool, tool_help, tool_names};
 use crate::cube::{Cube, PyAxis};
 use crate::io::open;
-use crate::tools::{bandpass, fft1, ifft1, smooth, transp, window};
 
 /// A core error as the python exception for its kind: a refused input or
 /// request is ValueError, a failed file or stream OSError, memory that
@@ -61,12 +59,9 @@ fn _gabbro_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyAxis>()?;
     m.add_class::<Cube>()?;
     m.add_function(wrap_pyfunction!(open, m)?)?;
-    m.add_function(wrap_pyfunction!(window, m)?)?;
-    m.add_function(wrap_pyfunction!(smooth, m)?)?;
-    m.add_function(wrap_pyfunction!(bandpass, m)?)?;
-    m.add_function(wrap_pyfunction!(fft1, m)?)?;
-    m.add_function(wrap_pyfunction!(ifft1, m)?)?;
-    m.add_function(wrap_pyfunction!(transp, m)?)?;
     m.add_function(wrap_pyfunction!(chain, m)?)?;
+    m.add_function(wrap_pyfunction!(run_tool, m)?)?;
+    m.add_function(wrap_pyfunction!(tool_names, m)?)?;
+    m.add_function(wrap_pyfunction!(tool_help, m)?)?;
     Ok(())
 }

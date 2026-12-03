@@ -14,13 +14,14 @@ use super::Source;
 use crate::{bail, Result};
 
 /// Samples in the type a format holds: float for native and xdr float
-/// (held native), double, float complex, or raw elements of any other
+/// (held native), double, float complex, double complex, or raw elements of any other
 /// format (which only the steps that move samples take).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
     F32(Vec<f32>),
     F64(Vec<f64>),
     C32(Vec<Complex<f32>>),
+    C64(Vec<Complex<f64>>),
     Raw { esize: usize, bytes: Vec<u8> },
 }
 
@@ -31,6 +32,7 @@ impl Block {
             Format::NativeFloat | Format::XdrFloat => Block::F32(Vec::new()),
             Format::NativeDouble => Block::F64(Vec::new()),
             Format::NativeComplex => Block::C32(Vec::new()),
+            Format::NativeDoubleComplex => Block::C64(Vec::new()),
             f => Block::Raw { esize: f.esize(), bytes: Vec::new() },
         }
     }
@@ -41,6 +43,7 @@ impl Block {
             Format::NativeFloat | Format::XdrFloat => Block::F32(decode::<f32>(bytes, fmt).into_owned()),
             Format::NativeDouble => Block::F64(decode::<f64>(bytes, fmt).into_owned()),
             Format::NativeComplex => Block::C32(collect(bytes)),
+            Format::NativeDoubleComplex => Block::C64(collect(bytes)),
             f => Block::Raw { esize: f.esize(), bytes: bytes.to_vec() },
         }
     }
@@ -64,6 +67,10 @@ impl Block {
                 v.resize(n, Complex::new(0.0, 0.0));
                 src.read(bytemuck::cast_slice_mut(v))?;
             }
+            Block::C64(v) => {
+                v.resize(n, Complex::new(0.0, 0.0));
+                src.read(bytemuck::cast_slice_mut(v))?;
+            }
             Block::Raw { esize, bytes } => {
                 bytes.resize(n * *esize, 0);
                 src.read(bytes)?;
@@ -78,6 +85,12 @@ impl Block {
             Block::F32(v) => encode(v, fmt),
             Block::F64(v) => encode(v, fmt),
             Block::C32(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
+            // narrowed for RSF, which has no double complex: each part rounded once
+            Block::C64(v) if fmt == Format::NativeComplex => {
+                let narrow: Vec<Complex<f32>> = v.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect();
+                Cow::Owned(bytemuck::cast_slice(&narrow).to_vec())
+            }
+            Block::C64(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
             Block::Raw { bytes, .. } => Cow::Borrowed(bytes),
         }
     }
@@ -88,6 +101,7 @@ impl Block {
             Block::F32(v) => bytemuck::cast_slice(v),
             Block::F64(v) => bytemuck::cast_slice(v),
             Block::C32(v) => bytemuck::cast_slice(v),
+            Block::C64(v) => bytemuck::cast_slice(v),
             Block::Raw { bytes, .. } => bytes,
         }
     }
@@ -98,6 +112,7 @@ impl Block {
             Block::F32(v) => bytemuck::cast_slice_mut(v),
             Block::F64(v) => bytemuck::cast_slice_mut(v),
             Block::C32(v) => bytemuck::cast_slice_mut(v),
+            Block::C64(v) => bytemuck::cast_slice_mut(v),
             Block::Raw { bytes, .. } => bytes,
         }
     }
@@ -108,6 +123,7 @@ impl Block {
             Block::F32(v) => Block::F32(vec![0.0; v.len()]),
             Block::F64(v) => Block::F64(vec![0.0; v.len()]),
             Block::C32(v) => Block::C32(vec![Complex::new(0.0, 0.0); v.len()]),
+            Block::C64(v) => Block::C64(vec![Complex::new(0.0, 0.0); v.len()]),
             Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: vec![0; bytes.len()] },
         }
     }
@@ -117,6 +133,7 @@ impl Block {
         match self {
             Block::F32(_) => 4,
             Block::F64(_) | Block::C32(_) => 8,
+            Block::C64(_) => 16,
             Block::Raw { esize, .. } => *esize,
         }
     }
@@ -136,6 +153,7 @@ impl Block {
             (Block::F32(a), Block::F32(b)) => a.extend(b),
             (Block::F64(a), Block::F64(b)) => a.extend(b),
             (Block::C32(a), Block::C32(b)) => a.extend(b),
+            (Block::C64(a), Block::C64(b)) => a.extend(b),
             (Block::Raw { bytes: a, .. }, Block::Raw { bytes: b, .. }) => a.extend(b),
             _ => bail!("a step changed its sample type mid-stream"),
         }
@@ -151,6 +169,7 @@ impl Block {
             Block::F32(v) => Block::F32(part(v, at, n)),
             Block::F64(v) => Block::F64(part(v, at, n)),
             Block::C32(v) => Block::C32(part(v, at, n)),
+            Block::C64(v) => Block::C64(part(v, at, n)),
             Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: part(bytes, at * esize, n * esize) },
         }
     }

@@ -1,5 +1,5 @@
-# tests of the python bindings: which arrays are used in place, which are
-# converted, and that the layout of the input never changes the answer.
+# tests of the python bindings: the tools' options as keywords, which dtypes
+# they take, and that the layout of the input never changes the answer.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -15,7 +15,7 @@ A = RNG.standard_normal((6, 50, 64))
 
 KERNELS = {
     "smooth": lambda x: g.smooth(x, rect=(5, 3)),
-    "bandpass": lambda x: g.bandpass(x, 0.004, flo=5, fhi=60),
+    "bandpass": lambda x: g.bandpass(x, d={1: 0.004}, flo=5, fhi=60),
     "fft1": g.fft1,
     "window": lambda x: g.window(x, f={1: 3}, n={1: 40}, j={2: 2}),
     "transp": lambda x: g.transp(x, plane=13),
@@ -45,7 +45,7 @@ def test_layout_does_not_change_the_answer(name, dt):
         assert np.array_equal(got, want), label
 
 
-@pytest.mark.parametrize("dt, want", [("f8", np.float64), ("f4", np.float32), ("f2", np.float32), ("i4", np.float32), ("u2", np.float32)])
+@pytest.mark.parametrize("dt, want", [("f8", np.float64), ("f4", np.float32)])
 def test_precision(dt, want):
     assert g.smooth(A.astype(dt), rect={1: 3}).dtype == want
 
@@ -54,9 +54,11 @@ def test_a_list_runs_in_double():
     assert g.smooth(A[0, 0].tolist(), rect={1: 3}).dtype == np.float64
 
 
-@pytest.mark.parametrize("dt", ["c8", "?"])
-def test_refuses_non_real(dt):
-    with pytest.raises(TypeError):
+@pytest.mark.parametrize("dt, err", [("i4", ValueError), ("c8", ValueError), ("f2", TypeError), ("u2", TypeError), ("?", TypeError)])
+def test_refuses_what_the_cli_refuses(dt, err):
+    # smooth takes float or double, as gb smooth does (an int is "run dd first");
+    # a dtype with no sample type at all is a TypeError
+    with pytest.raises(err):
         g.smooth(np.zeros(8, dt), rect={1: 3})
 
 
@@ -71,38 +73,37 @@ def test_ifft1_round_trip(dt):
         assert np.allclose(back, a, atol=1e-5 if dt == "f4" else 1e-12)
 
 
-def test_aligned_c_input_is_used_in_place():
-    # reading and writing the same array in one call can only conflict if the
-    # input was borrowed in place rather than copied
-    a = A.astype("f4")
-    with pytest.raises(ValueError, match="shares memory"):
-        g.smooth(a, rect={1: 3}, out=a)
-    # a converted input is a copy, so out= the original is fine
-    f = np.asfortranarray(a)
-    o = np.empty_like(a)
-    g.smooth(f, rect={1: 3}, out=o)
-    assert np.array_equal(o, g.smooth(a, rect={1: 3}))
-
-
-def test_out_must_be_c_ordered():
-    a = A.astype("f4")
-    with pytest.raises(TypeError, match="C-contiguous"):
-        g.smooth(a, rect={1: 3}, out=np.empty_like(a, order="F"))
-    with pytest.raises(TypeError):
-        g.smooth(a, rect={1: 3}, out=np.empty_like(a, dtype="f8"))
-    ro = np.empty_like(a)
-    ro.flags.writeable = False
-    with pytest.raises(TypeError):
-        g.smooth(a, rect={1: 3}, out=ro)
-
-
 @pytest.mark.parametrize("dt", ["i2", ">f8", "c16", "u1"])
-def test_any_dtype_tools_keep_the_dtype(dt):
+def test_moving_tools_keep_the_dtype(dt):
     a = (A * 10).astype(dt)
-    assert g.transp(a).dtype == a.dtype
+    native = a.dtype.newbyteorder("=")
+    assert g.transp(a).dtype == native
     assert np.array_equal(g.transp(a), np.swapaxes(a, -1, -2))
     w = g.window(np.asfortranarray(a), n={1: 7})
-    assert w.dtype == a.dtype and np.array_equal(w, a[..., :7])
+    assert w.dtype == native and np.array_equal(w, a[..., :7])
+
+
+def test_out_writes_a_file_as_gb_would(tmp_path):
+    a = A.astype("f4")
+    assert g.smooth(a, rect={1: 3}, out=tmp_path / "s.zarr") is None
+    np.testing.assert_array_equal(g.open(tmp_path / "s.zarr").data, g.smooth(a, rect={1: 3}))
+
+
+def test_out_takes_only_a_path(tmp_path):
+    a = A.astype("f4")
+    g.smooth(a, rect={1: 3}, out=str(tmp_path / "s.rsf"), pack=True)
+    cube = g.open(tmp_path / "s.rsf")
+    for target in (cube, np.empty_like(a)):
+        with pytest.raises(TypeError, match=f"not an? {type(target).__name__} .*comes back"):
+            g.smooth(a, rect={1: 3}, out=target)
+        with pytest.raises(TypeError, match="out is the path"):
+            g.chain(a, "smooth --rect 1=3", out=target)
+
+
+def test_every_registered_tool_is_a_function_with_the_cli_help():
+    for name in g.kernels.tool_names():
+        f = getattr(g, name)
+        assert f.__name__ == name and "Usage:" in f.__doc__
 
 
 def test_per_axis_arguments_take_a_mapping_or_a_sequence():
@@ -119,6 +120,9 @@ def test_per_axis_arguments_take_a_mapping_or_a_sequence():
     (lambda a: g.window(a, n={0: 3}), ValueError),          # axes count from 1
     (lambda a: g.window(a, n={10: 3}), ValueError),
     (lambda a: g.window(a, n=3), TypeError),                # a bare number names no axis
+    (lambda a: g.bandpass(a, flo=5, fhi=60, pad="yes"), TypeError),  # a flag takes True or False
+    (lambda a: g.bandpass(a, flo=True), TypeError),
+    (lambda a: g.window(a, n={1: 3}, out=3), TypeError),
     (lambda a: g.window(a, n={"x": 3}), TypeError),
 ])
 def test_per_axis_arguments_are_checked(call, err):

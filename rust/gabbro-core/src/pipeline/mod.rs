@@ -97,6 +97,7 @@ impl Block {
             Block::F32(v) => Block::F32(op.gather(v, 1)),
             Block::F64(v) => Block::F64(op.gather(v, 1)),
             Block::C32(v) => Block::C32(op.gather(v, 1)),
+            Block::C64(v) => Block::C64(op.gather(v, 1)),
             Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: op.gather(bytes, *esize) },
         }
     }

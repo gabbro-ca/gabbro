@@ -50,6 +50,7 @@ fn arrow_type(fmt: Format) -> Result<(DataType, usize, Format)> {
     Ok(match fmt {
         Format::NativeFloat | Format::XdrFloat => (DataType::Float32, 1, Format::NativeFloat),
         Format::NativeComplex => (DataType::Float32, 2, Format::NativeComplex),
+        Format::NativeDoubleComplex => (DataType::Float64, 2, Format::NativeDoubleComplex),
         Format::NativeDouble => (DataType::Float64, 1, Format::NativeDouble),
         Format::NativeInt => (DataType::Int32, 1, Format::NativeInt),
         Format::NativeShort => (DataType::Int16, 1, Format::NativeShort),
@@ -93,11 +94,12 @@ impl ArrowIn {
         let DataType::FixedSizeList(child, size) = field.data_type() else {
             return Err(bad("the column is not a fixed-size list of samples"));
         };
-        let complex = field.metadata().get(ELEMENT).is_some_and(|e| e == "complex64");
+        let complex = field.metadata().get(ELEMENT).is_some_and(|e| e == "complex64" || e == "complex128");
         let fmt = match (child.data_type(), complex) {
             (DataType::Float32, false) => Format::NativeFloat,
             (DataType::Float32, true) => Format::NativeComplex,
             (DataType::Float64, false) => Format::NativeDouble,
+            (DataType::Float64, true) => Format::NativeDoubleComplex,
             (DataType::Int32, false) => Format::NativeInt,
             (DataType::Int16, false) => Format::NativeShort,
             (DataType::UInt8, false) => Format::NativeUchar,
@@ -192,7 +194,7 @@ impl ArrowOut {
             Arc::new(PrimitiveArray::<T>::new(ScalarBuffer::new(buf, 0, n), None))
         }
         match fmt {
-            Format::NativeDouble => prim::<Float64Type>(buf),
+            Format::NativeDouble | Format::NativeDoubleComplex => prim::<Float64Type>(buf),
             Format::NativeInt => prim::<Int32Type>(buf),
             Format::NativeShort => prim::<Int16Type>(buf),
             Format::NativeUchar => prim::<UInt8Type>(buf),
@@ -260,8 +262,13 @@ impl Sink for ArrowOut {
         }
         let child: FieldRef = Arc::new(Field::new("sample", dt, false));
         let mut field = Field::new_fixed_size_list("trace", child.clone(), size, false);
-        if want == Format::NativeComplex {
-            field = field.with_metadata(HashMap::from([(ELEMENT.to_string(), "complex64".to_string())]));
+        let element = match want {
+            Format::NativeComplex => Some("complex64"),
+            Format::NativeDoubleComplex => Some("complex128"),
+            _ => None,
+        };
+        if let Some(e) = element {
+            field = field.with_metadata(HashMap::from([(ELEMENT.to_string(), e.to_string())]));
         }
         let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr.to_string())])));
         let out = self.out.take().ok_or_else(|| Error::new("the stream was started twice"))?;
@@ -313,6 +320,10 @@ impl Sink for ArrowOut {
             (Block::F32(v), Format::NativeFloat) => Buffer::from_vec(v),
             (Block::F64(v), Format::NativeDouble) => Buffer::from_vec(v),
             (Block::C32(v), Format::NativeComplex) => match bytemuck::allocation::try_cast_vec::<_, f32>(v) {
+                Ok(v) => Buffer::from_vec(v),
+                Err((_, v)) => return self.write(bytemuck::cast_slice(&v)),
+            },
+            (Block::C64(v), Format::NativeDoubleComplex) => match bytemuck::allocation::try_cast_vec::<_, f64>(v) {
                 Ok(v) => Buffer::from_vec(v),
                 Err((_, v)) => return self.write(bytemuck::cast_slice(&v)),
             },

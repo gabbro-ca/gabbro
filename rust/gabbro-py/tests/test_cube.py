@@ -113,7 +113,7 @@ def test_written_cube_is_read_by_gb(work):
     gb("fft1", "--inv", "spec.rsf", "back.rsf")  # gb reads the header python wrote
     back = gr.open("back.rsf")
     assert back.axes == gr.window("in.rsf", n={2: 10}).axes
-    assert any(h.startswith("# fft1 ") and "(python)" in h for h in gr.open("spec.rsf").history)
+    assert gr.open("spec.rsf").history[-1] == f"# fft1 {gr.__version__} < -"  # stamped as gb stamps a pipe
 
 
 def test_history_records_each_call(work):
@@ -127,11 +127,11 @@ def test_plain_arrays_stay_plain(work):
     a = np.asarray(gr.open("in.rsf").data)
     assert isinstance(gr.fft1(a), np.ndarray)
     assert isinstance(gr.window(a, n={1: 10}), np.ndarray)
-    np.testing.assert_array_equal(gr.bandpass(a, 0.004, flo=5, fhi=60), gr.bandpass("in.rsf", flo=5, fhi=60).data)
-    with pytest.raises(TypeError, match="needs d1"):
+    np.testing.assert_array_equal(gr.bandpass(a, d={1: 0.004}, flo=5, fhi=60), gr.bandpass("in.rsf", flo=5, fhi=60).data)
+    with pytest.raises(ValueError, match="Nyquist"):  # a plain array's d1 is 1 unless given
         gr.bandpass(a, flo=5, fhi=60)
-    with pytest.raises(TypeError, match="comes from the cube"):
-        gr.bandpass("in.rsf", 0.002, flo=5, fhi=60)
+    with pytest.raises(ValueError, match="come from the file's axes"):
+        gr.bandpass("in.rsf", d={1: 0.002}, flo=5, fhi=60)
 
 
 def test_axes_must_match_the_data():
@@ -307,7 +307,9 @@ def test_chain_reads_and_writes_stores(work):
     same(gr.open("out.zarr"), "ref.rsf")
 
 
-def test_python_history_names_axes_as_the_cli_does(work):
+def test_python_history_is_the_cli_stamp(work):
     w = gr.window("in.rsf", n={1: 256}, j={2: 2}, max={1: 1.5})
-    assert w.history[-1].endswith("(python) n:1:256 j:2:2 max:1:1.5")
-    assert gr.smooth("in.rsf", rect=(5, 3)).history[-1].endswith("(python) rect:1:5,2:3")
+    assert w.history[-1] == f"# window {gr.__version__} n:1:256 j:2:2 max:1:1.5 < in.rsf"
+    gb("window", "--n", "1=256", "--j", "2=2", "--max", "1=1.5", "in.rsf", "ref.rsf")
+    assert gr.open("ref.rsf").history[-1] == w.history[-1]
+    assert gr.smooth("in.rsf", rect=(5, 3)).history[-1] == f"# smooth {gr.__version__} rect:1:5,2:3 < in.rsf"

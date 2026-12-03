@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use gabbro_core::fmt::{fmt_double, parse_double};
 use gabbro_core::io::grammar::value_ok;
 use gabbro_core::io::is_reserved;
-use gabbro_core::{Axis, Kv, Meta, VERSION};
+use gabbro_core::{Axis, Kv, Meta};
 use numpy::{PyArray1, PyUntypedArray, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -311,30 +311,5 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
         return Ok(Some((data, Meta { axes, keys, history, beyond: Vec::new() })));
     }
     Ok(None)
-}
-
-/// The cube a call made: `data` with `meta` and a history line in the form
-/// `gb` writes ("# tool version key:value ..."), marked as from python.
-pub(crate) fn finish<'py>(
-    py: Python<'py>,
-    data: Bound<'py, PyAny>,
-    mut meta: Meta,
-    tool: &str,
-    params: &[(&str, Option<String>)],
-) -> PyResult<Bound<'py, PyAny>> {
-    let mut line = format!("# {tool} {VERSION} (python)");
-    for (k, v) in params {
-        if let Some(v) = v {
-            line.push_str(&format!(" {k}:{v}"));
-        }
-    }
-    meta.history.push(line);
-    // a tool's output never carries the stray axis keys its input had
-    meta.beyond.clear();
-    Ok(Bound::new(py, Cube::make(&data, meta)?)?.into_any())
-}
-
-pub(crate) fn as_refs(p: &[(String, Option<String>)]) -> Vec<(&str, Option<String>)> {
-    p.iter().map(|(k, v)| (k.as_str(), v.clone())).collect()
 }
 

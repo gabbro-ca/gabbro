@@ -21,6 +21,9 @@ pub enum Format {
     XdrFloat,
     NativeDouble,
     NativeShort,
+    /// Double complex: no RSF format (C has none), so an RSF writer narrows
+    /// it to native_complex; zarr, arrow and numpy hold it as is.
+    NativeDoubleComplex,
 }
 
 impl Format {
@@ -34,6 +37,7 @@ impl Format {
             Format::XdrFloat => "xdr_float",
             Format::NativeDouble => "native_double",
             Format::NativeShort => "native_short",
+            Format::NativeDoubleComplex => "native_double_complex",
         }
     }
 
@@ -57,6 +61,7 @@ impl Format {
             Format::NativeUchar => 1,
             Format::NativeShort => 2,
             Format::NativeComplex | Format::NativeDouble => 8,
+            Format::NativeDoubleComplex => 16,
             _ => 4,
         }
     }

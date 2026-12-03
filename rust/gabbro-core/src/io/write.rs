@@ -246,6 +246,9 @@ impl Output {
 
 impl super::Sink for Output {
     fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
+        // RSF has no double complex: it is written as native_complex, each
+        // part rounded once, as gb fft1 writes a double input's spectrum
+        let fmt = if fmt == crate::io::Format::NativeDoubleComplex { crate::io::Format::NativeComplex } else { fmt };
         self.header.set_format(fmt);
         self.header.set_meta(m)?;
         Ok(fmt)

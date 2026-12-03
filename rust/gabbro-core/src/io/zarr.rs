@@ -126,6 +126,7 @@ fn format_of(dt: &DataType) -> Option<Format> {
         (data_type::float32(), Format::NativeFloat),
         (data_type::float64(), Format::NativeDouble),
         (data_type::complex64(), Format::NativeComplex),
+        (data_type::complex128(), Format::NativeDoubleComplex),
         (data_type::int32(), Format::NativeInt),
         (data_type::int16(), Format::NativeShort),
         (data_type::uint8(), Format::NativeUchar),
@@ -141,6 +142,7 @@ fn data_type_of(fmt: Format) -> Result<(DataType, Format)> {
         Format::NativeFloat | Format::XdrFloat => (data_type::float32(), Format::NativeFloat),
         Format::NativeDouble => (data_type::float64(), Format::NativeDouble),
         Format::NativeComplex => (data_type::complex64(), Format::NativeComplex),
+        Format::NativeDoubleComplex => (data_type::complex128(), Format::NativeDoubleComplex),
         Format::NativeInt => (data_type::int32(), Format::NativeInt),
         Format::NativeShort => (data_type::int16(), Format::NativeShort),
         Format::NativeUchar => (data_type::uint8(), Format::NativeUchar),
@@ -294,6 +296,7 @@ impl ZarrIn {
             Format::NativeFloat => get::<f32>(a, &ranges)?,
             Format::NativeDouble => get::<f64>(a, &ranges)?,
             Format::NativeComplex => get::<Complex<f32>>(a, &ranges)?,
+            Format::NativeDoubleComplex => get::<Complex<f64>>(a, &ranges)?,
             Format::NativeInt => get::<i32>(a, &ranges)?,
             Format::NativeShort => get::<i16>(a, &ranges)?,
             _ => get::<u8>(a, &ranges)?,
@@ -421,6 +424,7 @@ impl Sink for ZarrOut {
         attrs.insert(ATTR.into(), attribute(m));
         let fill: zarrs::array::FillValue = match want {
             Format::NativeComplex => Complex::new(0.0f32, 0.0).into(),
+            Format::NativeDoubleComplex => Complex::new(0.0f64, 0.0).into(),
             Format::NativeDouble => 0.0f64.into(),
             Format::NativeInt => 0i32.into(),
             Format::NativeShort => 0i16.into(),

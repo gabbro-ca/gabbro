@@ -9,11 +9,14 @@ use std::path::PathBuf;
 
 use gabbro_core::pipeline::{run_files, Bytes, Collect, Pipeline};
 use gabbro_core::io::{Reader, Writer};
+use gabbro_cli::tools::{find, Tool, TOOLS};
+use gabbro_core::fmt::fmt_double;
 use gabbro_core::{Layout, Meta, Result};
 use numpy::{PyArrayDescr, PyUntypedArray, PyUntypedArrayMethods};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyString;
+use clap::ArgAction;
+use pyo3::types::{PyBool, PyDict, PyList, PyString, PyTuple};
 
 use crate::arrays::{from_bytes, mapped_files, raw_bytes};
 use crate::cube::{to_cube, Cube};
@@ -65,19 +68,187 @@ pub(crate) fn chain<'py>(
     py: Python<'py>,
     src: &Bound<'py, PyAny>,
     steps: Vec<Bound<'py, PyAny>>,
-    out: Option<PathBuf>,
+    out: Option<&Bound<'py, PyAny>>,
     pack: bool,
     beside: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
+    run(py, src, &words(py, &steps)?, out_path(out)?, pack, beside, None, None)
+}
+
+/// run_tool(name, src, /, *, out=None, pack=False, beside=False, d=None, o=None, **options)
+///
+/// One tool, its options given as keywords and turned into the tool's own
+/// command-line words, parsed by the tool's clap parser and run through
+/// the same pipeline `gb` runs: `flo=5` is `--flo=5`, `pad=True` is
+/// `--pad`, a per-axis `n={1: 256}` (or `n=(256,)`) is `--n=1=256`, and a
+/// list is a comma list. `d` and `o` give a plain array's axes, the same
+/// way per axis (defaults 1 and 0). gabbro_rs.window and the rest are this.
+#[pyfunction]
+#[pyo3(signature = (name, src, /, *, out=None, pack=false, beside=false, d=None, o=None, **options))]
+#[allow(clippy::too_many_arguments, reason = "the python call's keywords")]
+pub(crate) fn run_tool<'py>(
+    py: Python<'py>,
+    name: &str,
+    src: &Bound<'py, PyAny>,
+    out: Option<&Bound<'py, PyAny>>,
+    pack: bool,
+    beside: bool,
+    d: Option<&Bound<'py, PyAny>>,
+    o: Option<&Bound<'py, PyAny>>,
+    options: Option<&Bound<'py, PyDict>>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let words = tool_words(name, options)?;
+    let axes = |what: &str, v: Option<&Bound<'py, PyAny>>| -> PyResult<Vec<(usize, f64)>> {
+        v.map(|v| axis_items(what, v)?.into_iter().map(|(ax, x)| Ok((ax, x.extract::<f64>()?))).collect()).transpose().map(Option::unwrap_or_default)
+    };
+    let (d, o) = (axes("d", d)?, axes("o", o)?);
+    run(py, src, &words, out_path(out)?, pack, beside, Some(&d), Some(&o))
+}
+
+/// `out` is where to write the result, so a path (a str or os.PathLike).
+/// A cube or an array there is refused by name: the result comes back as
+/// one when `out` is left out, and nothing is written into an existing one.
+fn out_path(out: Option<&Bound<'_, PyAny>>) -> PyResult<Option<PathBuf>> {
+    let Some(out) = out else { return Ok(None) };
+    if out.is_none() {
+        return Ok(None);
+    }
+    if out.is_instance_of::<PyString>() || out.hasattr("__fspath__")? {
+        return Ok(Some(out.extract()?));
+    }
+    let kind = out.get_type().qualname()?.to_string();
+    let a = if kind.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) || kind == "ndarray" { "an" } else { "a" };
+    Err(PyTypeError::new_err(format!(
+        "out is the path to write to, not {a} {kind} (leave it unset and the result comes back as a cube, or as an array for an array)"
+    )))
+}
+
+/// The tools `run_tool` takes: every tool that can be a pipeline step.
+#[pyfunction]
+pub(crate) fn tool_names() -> Vec<&'static str> {
+    TOOLS.iter().filter(|t| t.step.is_some()).map(|t| t.name).collect()
+}
+
+/// A tool's help, as `gb <name> --help` prints it.
+#[pyfunction]
+pub(crate) fn tool_help(name: &str) -> PyResult<String> {
+    let tool = step_tool(name)?;
+    Ok((tool.command)().render_long_help().to_string())
+}
+
+fn step_tool(name: &str) -> PyResult<&'static Tool> {
+    find(name).filter(|t| t.step.is_some()).ok_or_else(|| PyValueError::new_err(format!("no tool named '{name}'")))
+}
+
+/// The options python handles itself (the files, and the output's place
+/// and layout), which a tool's keywords may not name.
+const ROUTING: &[&str] = &["files", "out", "pack", "binary", "verbose"];
+
+/// A per-axis value's items: `{axis: value}`, or a sequence by axis from
+/// 1 with None leaving an axis alone.
+fn axis_items<'py>(key: &str, v: &Bound<'py, PyAny>) -> PyResult<Vec<(usize, Bound<'py, PyAny>)>> {
+    if let Ok(dict) = v.cast::<PyDict>() {
+        return dict
+            .iter()
+            .map(|(k, x)| Ok((k.extract::<usize>().map_err(|_| PyTypeError::new_err(format!("{key} takes axis numbers as keys")))?, x)))
+            .filter(|r| r.as_ref().map_or(true, |(_, x)| !x.is_none()))
+            .collect();
+    }
+    if v.is_instance_of::<PyString>() || v.try_iter().is_err() {
+        return Err(PyTypeError::new_err(format!("{key} is per axis: {{axis: value}} or a sequence by axis")));
+    }
+    let mut out = Vec::new();
+    for (i, x) in v.try_iter()?.enumerate() {
+        let x = x?;
+        if !x.is_none() {
+            out.push((i + 1, x));
+        }
+    }
+    Ok(out)
+}
+
+/// One value as a command-line word: an int as written, a float as the
+/// shortest token that reads back, a string as is.
+fn word(key: &str, v: &Bound<'_, PyAny>) -> PyResult<String> {
+    if v.is_instance_of::<PyBool>() {
+        return Err(PyTypeError::new_err(format!("{key} takes a value, not True or False")));
+    }
+    if let Ok(i) = v.extract::<i64>() {
+        return Ok(i.to_string());
+    }
+    if let Ok(f) = v.extract::<f64>() {
+        return Ok(fmt_double(f));
+    }
+    if let Ok(s) = v.extract::<String>() {
+        return Ok(s);
+    }
+    Err(PyTypeError::new_err(format!("{key} takes a number or a string, not {}", v.get_type().name()?)))
+}
+
+/// The tool's command-line words for these keywords, each found among the
+/// tool's own clap arguments (an underscore standing for a hyphen).
+fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<String>> {
+    let cmd = (step_tool(name)?.command)();
+    let mut w = vec![name.to_string()];
+    let Some(options) = options else { return Ok(w) };
+    for (k, v) in options.iter() {
+        let key: String = k.extract()?;
+        if v.is_none() {
+            continue;
+        }
+        let dashed = key.replace('_', "-");
+        let arg = cmd
+            .get_arguments()
+            .find(|a| a.get_id() == key.as_str() || a.get_id() == dashed.as_str())
+            .filter(|a| a.get_long().is_some() && !ROUTING.contains(&a.get_id().as_str()))
+            .ok_or_else(|| PyTypeError::new_err(format!("{name}() got an unexpected keyword '{key}'")))?;
+        let long = format!("--{}", arg.get_long().unwrap_or_default());
+        let per_axis = arg.get_value_names().is_some_and(|n| n.iter().any(|s| s.as_str().starts_with("AXIS=")));
+        if matches!(arg.get_action(), ArgAction::SetTrue) {
+            let on: bool = v.extract().map_err(|_| PyTypeError::new_err(format!("{key} is a flag: True or False")))?;
+            if on {
+                w.push(long);
+            }
+        } else if per_axis {
+            for (ax, x) in axis_items(&key, &v)? {
+                w.push(format!("{long}={ax}={}", word(&key, &x)?));
+            }
+        } else if v.is_instance_of::<PyList>() || v.is_instance_of::<PyTuple>() {
+            let items: Vec<String> = v.try_iter()?.map(|x| word(&key, &x?)).collect::<PyResult<_>>()?;
+            w.push(format!("{long}={}", items.join(",")));
+        } else {
+            w.push(format!("{long}={}", word(&key, &v)?));
+        }
+    }
+    Ok(w)
+}
+
+/// Run the pipeline `words` describe over `src`: what chain() and every
+/// tool function do. `d` and `o` set a plain array's axes.
+#[allow(clippy::too_many_arguments, reason = "the python call's keywords")]
+fn run<'py>(
+    py: Python<'py>,
+    src: &Bound<'py, PyAny>,
+    words: &[String],
+    out: Option<PathBuf>,
+    pack: bool,
+    beside: bool,
+    d: Option<&[(usize, f64)]>,
+    o: Option<&[(usize, f64)]>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let axes_given = d.is_some_and(|v| !v.is_empty()) || o.is_some_and(|v| !v.is_empty());
     // the history names the input file the chain reads, or a pipe ("-")
     // for samples handed over from python
     let path: Option<PathBuf> =
         if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? { Some(src.extract()?) } else { None };
-    let p: Pipeline = gabbro_cli::tools::chain::parse(&words(py, &steps)?, &[path]).map_err(err)?;
+    let p: Pipeline = gabbro_cli::tools::chain::parse(words, &[path]).map_err(err)?;
     let layout = layout(pack, beside)?;
 
     // a path: the core reads it, mapped or streamed, as gb would
     if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? {
+        if axes_given {
+            return Err(PyValueError::new_err("d and o come from the file's axes"));
+        }
         let path: PathBuf = src.extract()?;
         let result = py.detach(|| -> Result<Collect> {
             let mut inp = Reader::open(Some(&path))?;
@@ -105,14 +276,30 @@ pub(crate) fn chain<'py>(
     let cube = to_cube(py, src)?;
     let is_cube = cube.is_some();
     let (data, meta) = match cube {
-        Some((d, m)) => (d, m),
+        Some(_) if axes_given => return Err(PyValueError::new_err("d and o come from the cube's axes")),
+        Some((data, m)) => (data, m),
         None => {
-            let d = py.import("numpy")?.call_method1("asarray", (src,))?;
-            let counts = rsf_shape(d.cast::<PyUntypedArray>()?.shape());
-            (d, Meta::of_shape(&counts).map_err(err)?)
+            let data = py.import("numpy")?.call_method1("asarray", (src,))?;
+            let counts = rsf_shape(data.cast::<PyUntypedArray>()?.shape());
+            let mut m = Meta::of_shape(&counts).map_err(err)?;
+            for (&(ax, v), what) in d.unwrap_or_default().iter().map(|p| (p, "d")).chain(o.unwrap_or_default().iter().map(|p| (p, "o"))) {
+                let Some(a) = m.axes.get_mut(ax - 1).filter(|_| ax >= 1) else {
+                    return Err(PyValueError::new_err(format!("{what}: axis {ax} is not one of the array's {}", counts.len())));
+                };
+                if what == "d" { a.d = v } else { a.o = v }
+            }
+            (data, m)
         }
     };
     let mapped = mapped_files(&data)?;
+    // samples in the other byte order are converted to this one, so a
+    // result is always in native order
+    let dt = data.getattr("dtype")?;
+    let data = if dt.getattr("byteorder")?.extract::<String>()? == ">" {
+        data.call_method1("astype", (dt.call_method1("newbyteorder", ("=",))?,))?
+    } else {
+        data
+    };
     let (bytes, dt, _) = raw_bytes(py, &data)?;
     let fmt = format_of(&dt)?;
     let src_bytes = bytes.as_slice()?;

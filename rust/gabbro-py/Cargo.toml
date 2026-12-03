@@ -19,5 +19,6 @@ crate-type = ["cdylib"]
 [dependencies]
 gabbro-core = { workspace = true }
 gabbro-cli  = { workspace = true }
+clap        = { workspace = true }
 numpy       = { workspace = true }
 pyo3        = { workspace = true }

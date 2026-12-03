@@ -629,6 +629,7 @@ dependencies = [
 name = "gabbro-py"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "gabbro-cli",
  "gabbro-core",
  "numpy",

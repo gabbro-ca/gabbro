@@ -88,7 +88,7 @@ impl StepSpec for Fft1Spec {
     fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         let inverse = matches!(self.dir, Fft1::Inverse { .. });
         if inverse {
-            if fmt != Format::NativeComplex {
+            if !matches!(fmt, Format::NativeComplex | Format::NativeDoubleComplex) {
                 bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
             }
         } else if Precision::of(fmt).is_none() {
@@ -124,7 +124,15 @@ impl StepSpec for Fft1Spec {
             bail!("the input holds no traces");
         }
         let run = Fft1Run { inverse, norm: self.norm, nin: nin as usize, plan: Fft1Plan::new(nfft) };
-        let fmt = if inverse { Format::NativeFloat } else { Format::NativeComplex };
+        // double stays double: a double spectrum (which an RSF writer
+        // narrows, having no double complex) and a double inverse
+        let double = matches!(fmt, Format::NativeDouble | Format::NativeDoubleComplex);
+        let fmt = match (inverse, double) {
+            (true, false) => Format::NativeFloat,
+            (true, true) => Format::NativeDouble,
+            (false, false) => Format::NativeComplex,
+            (false, true) => Format::NativeDoubleComplex,
+        };
         Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
     }
 }
@@ -147,15 +155,19 @@ impl TraceRun for Fft1Run {
                 Block::C32(spec)
             }
             (false, Block::F64(v)) => {
-                // RSF has no double complex: each f64 bin is rounded once, as gb fft1 writes it
                 let mut spec = vec![Complex::new(0.0f64, 0.0); v.len() / self.nin * nc];
                 self.plan.forward_into(&v, self.nin, &mut spec, self.norm);
-                Block::C32(spec.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect())
+                Block::C64(spec)
             }
             (true, Block::C32(v)) => {
                 let mut out = vec![0.0f32; v.len() / nc * nfft];
                 self.plan.inverse_into(&v, &mut out, self.norm);
                 Block::F32(out)
+            }
+            (true, Block::C64(v)) => {
+                let mut out = vec![0.0f64; v.len() / nc * nfft];
+                self.plan.inverse_into(&v, &mut out, self.norm);
+                Block::F64(out)
             }
             _ => bail!("fft1 was handed samples of the wrong type"),
         })

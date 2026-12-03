@@ -25,6 +25,7 @@ pub(crate) fn dtype_of(f: Format) -> PyResult<&'static str> {
         Format::XdrFloat => ">f4",
         Format::NativeDouble => "=f8",
         Format::NativeComplex => "=c8",
+        Format::NativeDoubleComplex => "=c16",
         Format::NativeInt => "=i4",
         Format::NativeShort => "=i2",
         Format::NativeUchar => "u1",
@@ -40,10 +41,11 @@ pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
         (b'f', 4, false) if dt.byteorder() == b'>' => Format::XdrFloat,
         (b'f', 8, true) => Format::NativeDouble,
         (b'c', 8, true) => Format::NativeComplex,
+        (b'c', 16, true) => Format::NativeDoubleComplex,
         (b'i', 4, true) => Format::NativeInt,
         (b'i', 2, true) => Format::NativeShort,
         (b'u', 1, _) => Format::NativeUchar,
-        _ => return Err(PyTypeError::new_err(format!("RSF has no format for dtype {dt}"))),
+        _ => return Err(PyTypeError::new_err(format!("no gabbro sample type for dtype {dt}: float32 or 64, complex64 or 128, int32, int16 or uint8"))),
     })
 }
 
@@ -91,9 +93,10 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
 
 /// Write `data` with the header `meta` through the `gb` tools' writer
 /// (`Cube.write`): a zarr store, an arrow stream for a `.arrows` name, or
-/// RSF for a `.rsf` name. Neither has a
-/// double complex, so complex128 is narrowed to native_complex, each
-/// value rounded once, as `gb fft1` does.
+/// RSF for a `.rsf` name. The writer says which format it takes: RSF has
+/// no double complex, so complex128 is narrowed to native_complex there
+/// (each value rounded once, as `gb fft1` writes it), and a store or a
+/// stream takes big-endian floats native.
 pub(crate) fn write_rsf(
     py: Python<'_>,
     data: &Bound<'_, PyAny>,
@@ -104,9 +107,6 @@ pub(crate) fn write_rsf(
 ) -> PyResult<()> {
     let mapped = mapped_files(data)?;
     let mut data = data.clone();
-    if data.getattr("dtype")?.eq("complex128")? {
-        data = data.call_method1("astype", ("complex64",))?;
-    }
     let layout = match (pack, beside) {
         (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
         (true, false) => Layout::Packed,
@@ -118,7 +118,6 @@ pub(crate) fn write_rsf(
     let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;
     let want = out.start(meta, fmt).map_err(err)?;
     if want != fmt {
-        // a store holds big-endian floats native
         data = data.call_method1("astype", (dtype_of(want)?,))?;
     }
     let (bytes, _, _) = raw_bytes(py, &data)?;

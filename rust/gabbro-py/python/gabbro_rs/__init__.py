@@ -26,6 +26,37 @@ of shape ``(n3, n2, n1)`` has ``axes == (axis1, axis2, axis3)``.
 # Provenance: original work.
 
 from . import _gabbro_rs as kernels
-from ._gabbro_rs import Axis, Cube, __version__, bandpass, chain, fft1, ifft1, open, smooth, transp, window
+from ._gabbro_rs import Axis, Cube, __version__, chain, open
 
-__all__ = ["Axis", "Cube", "open", "window", "smooth", "bandpass", "fft1", "ifft1", "transp", "chain", "kernels"]
+
+def _tool(name):
+    """A python function for ``gb <name>``: its options as keywords, parsed
+    by the tool's own parser and run through the same pipeline."""
+
+    def run(src, /, *, out=None, pack=False, beside=False, d=None, o=None, **options):
+        return kernels.run_tool(name, src, out=out, pack=pack, beside=beside, d=d, o=o, **options)
+
+    run.__name__ = run.__qualname__ = name
+    run.__module__ = __name__
+    run.__doc__ = (
+        f"{name}(src, /, *, out=None, pack=False, beside=False, d=None, o=None, **options)\n\n"
+        f"``gb {name}`` in process. Each option is a keyword: ``--flo 5`` is ``flo=5``, a flag is\n"
+        "``flag=True``, a per-axis ``--n 1=256`` is ``n={1: 256}`` (or a sequence by axis, None\n"
+        "leaving an axis alone), and a hyphen is an underscore. ``src`` is a path, a cube or a\n"
+        "plain array (whose axes ``d`` and ``o`` give, per axis). With ``out`` the result is\n"
+        "written there and None returned; otherwise it comes back as a cube, or a plain array\n"
+        "for one.\n\n" + kernels.tool_help(name)
+    )
+    return run
+
+
+_TOOLS = kernels.tool_names()
+globals().update({_name: _tool(_name) for _name in _TOOLS})
+
+
+def ifft1(src, /, **options):
+    """``fft1(src, inv=True, ...)``: a half spectrum back to real traces."""
+    return fft1(src, inv=True, **options)  # noqa: F821 (made from the registry above)
+
+
+__all__ = ["Axis", "Cube", "open", "chain", "ifft1", "kernels", *_TOOLS]
