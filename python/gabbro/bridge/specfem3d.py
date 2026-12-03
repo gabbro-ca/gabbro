@@ -706,9 +706,9 @@ def write_interfaces(d, mesh, top):
     x fastest, then the element rows per layer. The corner and spacing
     of each grid and the elevation of a flat interface read back as
     given (_num). An elevation of the topography is written to the
-    centimetre when two decimals hold it as a four-byte float, the
+    centimeter when two decimals hold it as a four-byte float, the
     precision of an RSF file, and otherwise with the fewest decimals
-    that do, so relief finer than a centimetre is kept.
+    that do, so relief finer than a centimeter is kept.
     '''
     tz, (tx, ty) = top
     rows = ['# written by gabbro.bridge.specfem3d: interfaces bottom first',

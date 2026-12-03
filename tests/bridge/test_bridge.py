@@ -32,7 +32,7 @@ SPECFEM3D or MTUQ installed.
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
   the deck as given; numbers the bridge computes (the nodes of a grid
   at a decimal origin and spacing, a far corner, a depth, a moment)
-  keep the decimals they always had; relief finer than a centimetre in
+  keep the decimals they always had; relief finer than a centimeter in
   the topography is kept to single precision.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
@@ -588,7 +588,7 @@ def test_numbers(tmp):
           f'origin and end of a grid at 12.25 m: {rows[0]}')
     ## the topography (issue #192): an elevation two decimals do not hold
     ## as a four-byte float takes the fewest decimals that do, so relief
-    ## finer than a centimetre is kept, on a block 1 m wide and on the
+    ## finer than a centimeter is kept, on a block 1 m wide and on the
     ## suite's; one they hold keeps the text two decimals give
     def topo(name, tz, mesh=MESH, o=-4000.0, step=2000.0):
         dd = tmp / name
@@ -608,7 +608,7 @@ def test_numbers(tmp):
               f'{name}: interface_top.dat is not the topography as four-byte floats: {txt}')
         check(all(t == '%.2f' % v for t, v in zip(txt, z) if f4(float('%.2f' % v)) == f4(v)),
               f'{name}: an elevation two decimals hold is not written with two: {txt}')
-    ## the control: whole metres, and the four-byte floats of two decimals
+    ## the control: whole meters, and the four-byte floats of two decimals
     ## an RSF file holds, are written as two decimals give them
     t32 = np.round(np.random.default_rng(192).uniform(0.0, 400.0, (5, 5)), 2).astype(f4).astype(np.float64)
     for name, tz in (('top_m', small_top()[0]), ('top_f4', t32)):
