@@ -7,6 +7,7 @@ Updated 2026-11-16 21:04 MST
 Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
+Updated 2026-12-03 14:56 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -976,7 +977,11 @@ have their line here too.
              Aaron J. Girard, September 2026", "License: GNU GPL v2
              (Madagascar standard)", his by his statement of
              2026-11-15 (audit rule 4; the Kilauea_ambient section of
-             docs/design/cwp-cteam-audit.md), read in full; for the
+             docs/design/cwp-cteam-audit.md), and licensed again by
+             him, as its author, under Apache-2.0 on 2026-11-17 ("Yes,
+             relicense.", the same section of the audit), so the GPL
+             line of that header does not bind this port (noted
+             2026-12-03 14:56 MST, issue #185); read in full; for the
              delivered parameters, `DELIVERABLES/SConstruct` and
              `par.txt`; for a check by hand, his libgb build of the same
              program, `DELIVERABLES/src/bessel_disp.c` on his
