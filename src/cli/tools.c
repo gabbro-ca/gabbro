@@ -624,16 +624,19 @@ static const char desc_correlate[] =
     "is in samples and is the longer length less one unless said,\n"
     "every lag at which the two lengths overlap; one past any overlap\n"
     "is refused. The intervals must match exactly. Both inputs are\n"
-    "held whole in memory, and the output beside them. Float data\n"
-    "only; run dd first for anything else.\n";
+    "held whole in memory, and the output beside them. Float or double\n"
+    "data; run dd first for anything else. The sums are double either\n"
+    "way; two float inputs give a float output, and a double input, or\n"
+    "one of each, gives a double output (native_double), the float one\n"
+    "widened exactly.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
-    { "a.rsf", "one", "float",
+    { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "b.rsf", "one", "float",
+    { "b.rsf", "one", "float or double",
       "one trace, or the first input's shape exactly; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {

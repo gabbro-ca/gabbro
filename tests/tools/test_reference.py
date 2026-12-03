@@ -2380,6 +2380,47 @@ def test_correlate(build, work):
           and np.count_nonzero(got) == 1,
           f'exit {p.returncode}, {got}, {p.stderr}')
 
+    ## float64 (issue #195): the four pairings of float and double,
+    ## pairwise and one-against-many. two floats give float; a double
+    ## on either side gives native_double, the float one widened
+    ## exactly, held to numpy in float64 at the double tolerance
+    a64 = fine64(rng, (4, 30))
+    b64 = fine64(rng, (4, 30))
+    w64 = fine64(rng, 9)
+    write_double(work / 'cor_a64.rsf', a64, axes)
+    write_double(work / 'cor_b64.rsf', b64, axes)
+    write_double(work / 'cor_w64.rsf', w64,
+                 [rsf.Axis(9, 0.004, -0.016, 'Time', 's')])
+    for name, first, second, aa, other, maxlag, fmt in [
+        ('float and float', asrc, bsrc, arr, brr, 10, 'native_float'),
+        ('double and float', work / 'cor_a64.rsf', bsrc, a64, brr, 10,
+         'native_double'),
+        ('float and double', asrc, work / 'cor_b64.rsf', arr, b64, 10,
+         'native_double'),
+        ('double and double', work / 'cor_a64.rsf', work / 'cor_b64.rsf',
+         a64, b64, 10, 'native_double'),
+        ('double against a double trace', work / 'cor_a64.rsf',
+         work / 'cor_w64.rsf', a64, [w64] * 4, 8, 'native_double'),
+        ('float against a double trace', asrc, work / 'cor_w64.rsf', arr,
+         [w64] * 4, 8, 'native_double'),
+    ]:
+        out = work / 'cor_out64.rsf'
+        p = run(build, 'correlate', first, second, f'maxlag={maxlag}',
+                out=out)
+        check(f'correlate {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'correlate {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        ref = np.stack([corr(a, b, maxlag) for a, b in zip(aa, other)])
+        got = read_output(out)
+        tol = DTOL if fmt == 'native_double' else 1e-6
+        check(f'correlate {name} matches numpy float64 to {tol:g}',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=tol, atol=tol),
+              f'max diff {np.max(np.abs(got - ref))}'
+              if got.shape == ref.shape else f'shape {got.shape}')
+
 
 ## ---- histogram -----------------------------------------------------
 ## integer counts against numpy.histogram, exact: same edges, same
