@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `e6cf6935` (2026-12-03) volgrid: a function first, run() returns the volume, the fill and the ground by name and main(argv) writes them
 - `3beadafd` (2026-12-03) vsgate: a function first, run() returns the table and main(argv) writes it
