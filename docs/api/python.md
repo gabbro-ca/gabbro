@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-02 15:38 MST
+Updated 2026-12-03 08:37 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -9,7 +9,7 @@ files needs only NumPy; the plotting functions need matplotlib.
 
 ::: gabbro.io.rsf
     options:
-      members: [open, create, RsfFile, RsfWriter, Axis, RsfError]
+      members: [open, create, RsfFile, RsfWriter, Axis, RsfError, stdin_folder, spool_stdin]
 
 ## SEG-Y and SU files
 
@@ -38,8 +38,11 @@ files needs only NumPy; the plotting functions need matplotlib.
 A python-backed tool is a function first (ADR 0046, the amendment of
 2026-12-01): `run()` takes the tool's inputs as paths or stores and
 its page's parameters as typed keyword arguments, returns the result
-as a `MemoryStore`, and refuses with `gabbro.ToolError`. Six are
-converted so far; the others follow.
+as a `MemoryStore` (a tool with side outputs, a mapping of output
+name to store, `out` first), and refuses with `gabbro.ToolError`.
+Fifteen are converted so far; the others follow. A text output is a
+store too: `datavec` returns its `textout` as a store of the text's
+bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro
     options:
@@ -66,6 +69,42 @@ converted so far; the others follow.
       members: [run]
 
 ::: gabbro.passive.recovery
+    options:
+      members: [run]
+
+::: gabbro.passive.hypoloc
+    options:
+      members: [run]
+
+::: gabbro.passive.ddreloc
+    options:
+      members: [run]
+
+::: gabbro.passive.datavec
+    options:
+      members: [run, text_from]
+
+::: gabbro.passive.pairasym
+    options:
+      members: [run]
+
+::: gabbro.passive.srclocate
+    options:
+      members: [run]
+
+::: gabbro.passive.backproject
+    options:
+      members: [run]
+
+::: gabbro.passive.refrhead
+    options:
+      members: [run]
+
+::: gabbro.passive.pickdisp
+    options:
+      members: [run]
+
+::: gabbro.passive.raytomo
     options:
       members: [run]
 

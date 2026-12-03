@@ -103,22 +103,44 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
 - `659036b5` (2026-12-03) adr 0032: the first pull request converts all of tranche 1
 - `fc9e3581` (2026-12-03) adr 0032: tranche 1 is the tools that only move, scale or filter samples
 - `120594ff` (2026-12-03) adr 0032: 41 of the issue's 44 pages refused double, not 44
 - `1ec20912` (2026-12-03) adr 0032: slant, beamsteer and dispersion are tranche 3 of the float64 order
+- `0119bc0d` (2026-12-03) pairasym, srclocate, backproject, refrhead: module docstrings in even lines, refrhead's opening block aligned
 - `0d126001` (2026-12-03) bandpass: a float input's block of traces stays float
+- `a0ccd0cb` (2026-12-03) corrpairs: pairasym, backproject and refrhead check their parameters before a piped input is read
 - `d712babc` (2026-12-03) ci: the self-hosted jobs of coverage, nightly, site, changelog and release-gate set TMPDIR to the runner's temporary folder
+- `83474eab` (2026-12-03) backproject: run() refuses a list of no velocities as ToolError, in the command line's words
+- `550ce8b2` (2026-12-03) docs: ADR 0046 calls pickdisp the first with side outputs no longer, and the API page says the mapping in its one sentence on tools as functions
+- `0634d14f` (2026-12-03) raytomo: run() refuses vref=None as ToolError, in the words it gives vref=fast
+- `1d7ce781` (2026-12-03) pickdisp: run() reads repick as the command line spells it, so repick=n does not re-pick
+- `024bdef2` (2026-12-03) raytomo: the pool forks its workers, so run() works from a script that does not guard its top level
+- `aed3b4e7` (2026-12-03) datavec: its module constants are column-aligned at the equals sign, OUTPUTS among them
+- `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
+- `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
+- `1759fe4f` (2026-12-03) adr 0046: datavec's textout as a string is a departure from rule 1 that waits on the maintainer's ruling
 - `c311d19a` (2026-12-03) docs: the grid bounds of the source-location spec render as math on GitHub
 - `c7f05e22` (2026-12-03) detrend: double in gives double out, trendout= too
 - `d5b22d0c` (2026-12-03) stretch: double in gives double out, both ways
 - `8a40ba48` (2026-12-03) libgb: mirror.h names the python writer's rule without spelling the project's name, as gate 9b asks
+- `a0fb7fe6` (2026-12-03) python API: rsf.stdin_folder and rsf.spool_stdin are listed, their docstrings in the form the site renders
 - `012d6f6f` (2026-12-03) resamp: double in gives double out
+- `8db83ea4` (2026-12-03) refrhead: run() is the tool as a function; main parses, runs and writes
 - `34728a60` (2026-12-03) filter: double in gives double out
+- `eb1d9c69` (2026-12-03) backproject: run() is the tool as a function; main parses, runs and writes
+- `581d8f79` (2026-12-03) check_seam: STARTED_WITH names datavec and ddreloc again; only NOT_YET loses them
+- `039ecfa0` (2026-12-03) srclocate: run() is the tool as a function; main parses, runs and writes
+- `60791be4` (2026-12-03) pairasym: run() is the tool as a function; main parses, runs and writes
+- `7eabc43e` (2026-12-03) datavec: run() is the tool as a function, the cells, the agreement and the text side outputs by name; main parses, runs and writes
+- `9981a23f` (2026-12-03) raytomo: run() is the tool as a function, returning the map and its five side outputs by name; main parses, runs and writes
 - `b777db40` (2026-12-03) bandpass: double in gives double out
+- `8a838eb1` (2026-12-03) pickdisp: run() is the tool as a function, returning the curves and its four side outputs by name; main parses, runs and writes
 - `15aed361` (2026-12-03) sort: a double input is sorted at its own precision and written as double
+- `fd5f152d` (2026-12-03) ddreloc: run() is the tool as a function; main parses, runs and writes
 - `12a04b3d` (2026-12-03) noise: double in gives double out, one seed one sequence
 - `3b24fe6d` (2026-12-03) Merge fix-174 into fixes-round-3: convolve, fft1 and the memory budget convert their integers without overflow, and a top-level myhome outside the home has a place of its own in the GB_DATAPATH mirror (#174); HISTORY kept newest first
 - `d8e94ed5` (2026-12-03) Merge fix-207 into fixes-round-3: the test suites leave nothing under the temp root when they pass and name what they keep when they fail, and ci's self-hosted jobs work in the runner's temporary folder (#207); HISTORY kept newest first
@@ -126,6 +148,7 @@ Newest entries appear at the top of each section.
 - `b425da96` (2026-12-03) Merge fix-202 into fixes-round-3: codegen under --root dates a sibling's generated files from the sibling's own history, and a shallow sibling checkout keeps the months its headers state (#202); HISTORY kept newest first
 - `90d4bf85` (2026-12-03) Merge fix-192 into fixes-round-3: the bridges: interface_top.dat keeps relief finer than a centimeter, station positions as given, MTUQ refine output and sac.write refused in a sentence where they ended in a traceback (#192); the bridge spec keeps the later Updated line; HISTORY kept newest first
 - `41b3ec35` (2026-12-03) agc: double in gives double out
+- `217dead4` (2026-12-03) hypoloc: run() is the tool as a function, the residuals a side output by name; main parses, runs and writes
 - `784cb512` (2026-12-03) Merge fix-191 into fixes-round-3: specfem3d refuses a time step, a length or a count that cannot work, in one sentence naming it, before any file is written (#191); HISTORY kept newest first
 - `e4c5483a` (2026-12-03) docs: the display of the CWP_CTEAM audit renders on GitHub and the site alike
 - `53e7562a` (2026-12-03) docs: the displays of four specs render on GitHub and the site alike
