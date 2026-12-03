@@ -256,7 +256,7 @@
    "name": "clip",
    "binary": "gbclip",
    "summary": "Clip amplitudes to a symmetric or one-sided range.",
-   "description": "clip=c replaces every value below -c with -c and above c with c.\nlower= and upper= do the same one side at a time, for an\nasymmetric range or a one-sided one; either alone leaves the\nother side untouched. One grammar per call: clip= with lower= or\nupper= is refused, as is a lower above the upper, and a call with\nneither says nothing and is refused. Float data only; run dd\nfirst for anything else. The input streams through 65536\nsamples at a time, so it may be larger than memory.\n",
+   "description": "clip=c replaces every value below -c with -c and above c with c.\nlower= and upper= do the same one side at a time, for an\nasymmetric range or a one-sided one; either alone leaves the\nother side untouched. One grammar per call: clip= with lower= or\nupper= is refused, as is a lower above the upper, and a call with\nneither says nothing and is refused. Float or double data; run\ndd first for anything else. The output keeps the input's type,\nand a double input is clipped at the bounds as given. The input\nstreams through 65536 samples at a time, so it may be larger\nthan memory.\n",
    "params": [
     {
      "name": "clip",

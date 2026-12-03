@@ -1658,6 +1658,33 @@ def test_clip(build, work):
         check(f'clip {" ".join(args)} equals numpy.clip',
               got.shape == ref.shape and np.array_equal(got, ref))
 
+    ## float64 in, float64 out, clipped at the bounds as given: a
+    ## bound float32 cannot hold (0.1) is met exactly
+    a64  = 3.0 * fine64(rng, (4, 50))
+    src8 = work / 'clip_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, lo, hi in [
+        (['clip=0.1'],                 -0.1,    0.1),
+        (['lower=-0.3', 'upper=1.7'],  -0.3,    1.7),
+        (['upper=0.1'],                None,    0.1),
+    ]:
+        out = work / 'clip_out64.rsf'
+        p = run(build, 'clip', *args, src8, out=out)
+        check(f'clip {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.clip(a64, lo, hi)
+        got = read_output(out)
+        check(f'clip {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'clip {" ".join(args)} on double equals numpy.clip in '
+              'float64, exactly',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.array_equal(got, ref))
+
 
 ## ---- threshold -----------------------------------------------------
 ## both modes against their numpy one-liners; hard moves no value,

@@ -453,15 +453,17 @@ static const char desc_clip[] =
     "asymmetric range or a one-sided one; either alone leaves the\n"
     "other side untouched. One grammar per call: clip= with lower= or\n"
     "upper= is refused, as is a lower above the upper, and a call with\n"
-    "neither says nothing and is refused. Float data only; run dd\n"
-    "first for anything else. The input streams through 65536\n"
-    "samples at a time, so it may be larger than memory.\n";
+    "neither says nothing and is refused. Float or double data; run\n"
+    "dd first for anything else. The output keeps the input's type,\n"
+    "and a double input is clipped at the bounds as given. The input\n"
+    "streams through 65536 samples at a time, so it may be larger\n"
+    "than memory.\n";
 static const char *const usage_clip[] = {
     "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
 };
 static const gb_input inputs_clip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_clip[] = {
