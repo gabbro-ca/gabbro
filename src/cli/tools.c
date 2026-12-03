@@ -2757,16 +2757,19 @@ static const char desc_inmo[] =
     "at some offset cannot be inverted and is refused. nmo then inmo\n"
     "is close, not bit-exact: both directions interpolate. The time\n"
     "axis must start at or after zero. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data, the\n"
+    "gather and vel= alike; run dd first for anything else. The\n"
+    "inversion is double either way; the output is double when the\n"
+    "gather or vel= is, and float, as it always was, when both are\n"
+    "float.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
 };
 static const gb_input inputs_inmo[] = {
-    { "flat.rsf", "one", "float",
+    { "flat.rsf", "one", "float or double",
       "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {

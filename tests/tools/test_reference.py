@@ -3134,6 +3134,72 @@ def test_inmo(build, work):
                           rtol=0.02, atol=0.02),
               f'max diff {np.max(np.abs(got[:, keep] - smooth[:, keep]))}')
 
+    ## float64 (issue #195): the gather and vel= are two data inputs,
+    ## so all four pairings of their types; either one double makes
+    ## the output double, held to numpy in float64 at a double
+    ## tolerance, and float with float stays native_float
+    a64   = fine64(rng, (n2, n1))
+    src8  = work / 'inm_in64.rsf'
+    write_double(src8, a64, axes)
+    vp64  = vprof.astype('=f8') + 1e-5 * np.pi
+    vsrc8 = work / 'inm_vel64.rsf'
+    write_double(vsrc8, vp64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    for name, dsrc, dat, vfile, vel, fmt in [
+        ('float gather, float vel=',   src,  arr, vsrc,  vprof, 'native_float'),
+        ('double gather, v=',          src8, a64, None,  np.full(n1, 2000.0),
+         'native_double'),
+        ('double gather, double vel=', src8, a64, vsrc8, vp64,  'native_double'),
+        ('double gather, float vel=',  src8, a64, vsrc,  vprof, 'native_double'),
+        ('float gather, double vel=',  src,  arr, vsrc8, vp64,  'native_double'),
+    ]:
+        out  = work / 'inm_out64.rsf'
+        args = [f'vel={vfile}'] if vfile is not None else ['v=2000']
+        p = run(build, 'inmo', *args, dsrc, out=out)
+        check(f'inmo {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'inmo {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        if fmt == 'native_float':
+            continue
+        ref = inmo_ref(dat, t, x, vel.astype('=f8'))
+        got = read_output(out)
+        check(f'inmo {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## nmo then inmo on a double gather: the page says the round trip
+    ## is close, not exact (both directions interpolate), so the
+    ## double check is the composition of the two numpy renditions in
+    ## float64, to a double tolerance, and the float one's closeness
+    s64  = np.tile(np.exp(-((t - 0.12) / 0.03) ** 2), (n2, 1))
+    s64 += fine64(rng, (n2, n1)) * 1e-6
+    ssrc = work / 'inm_smooth64.rsf'
+    write_double(ssrc, s64, axes)
+    mid  = work / 'inm_mid64.rsf'
+    back = work / 'inm_back64.rsf'
+    p = run(build, 'nmo', 'v=2000', ssrc, out=mid)
+    q = run(build, 'inmo', 'v=2000', mid, out=back)
+    check('nmo then inmo on double runs',
+          p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        got = read_output(back)
+        vc  = np.full(n1, 2000.0)
+        ref = inmo_ref(nmo_ref(s64, t, x, vc), t, x, vc)
+        lost = np.sqrt(t[-1] ** 2 + (x[-1] / 2000.0) ** 2) - t[-1]
+        keep = (t > x[-1] / 2000.0 + 0.01) & (t < t[-1] - lost)
+        check('nmo then inmo on double writes native_double',
+              out_format(back) == 'native_double', out_format(back))
+        check(f'nmo then inmo on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+        check('nmo then inmo returns the double gather closely',
+              np.allclose(got[:, keep], s64[:, keep],
+                          rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[:, keep] - s64[:, keep]))}')
+
 
 ## ---- velan ---------------------------------------------------------
 ## the semblance panel against a numpy rendition of the same scan,
