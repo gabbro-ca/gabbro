@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -22,7 +22,8 @@ description = """
 The complement of window: the same selection, erased in
 place of extracted, the shape and header untouched. An
 element is zeroed only where every axis selects it.
-Float data only; run dd first for anything else. A bound that
+Float or double data, and the output keeps the input's type;
+run dd first for anything else. A bound that
 is not a number, or on an axis whose d is 0, is refused. The
 input streams one row of axis 1 at a time.
 """
@@ -30,7 +31,7 @@ input streams one row of axis 1 at a time.
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]

@@ -38,13 +38,15 @@ convolution of a trace that starts or ends away from zero still has
 an edge transient from that truncation; detrend or taper first for
 that. pad=n, the default, keeps the circular product. Traces
 stream through block by block, so the input may be larger than
-memory. Float data only; run dd first for anything else.
+memory. Float or double data; run dd first for anything else.
+The transform is double either way, and the output keeps the
+input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
 
 ## Parameters
 

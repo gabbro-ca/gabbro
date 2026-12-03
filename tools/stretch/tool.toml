@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -36,8 +36,9 @@ default to pow and 2 as the forward's do, so say them whenever
 the forward did. An inverse whose parameters contradict the
 recorded ones is refused. Interpolation is linear both ways, so a
 round trip is close, not bit-exact. The whole input is held in
-memory, and the output beside it. Float data only; run dd first
-for anything else.
+memory, and the output beside it. Float or double data; run dd
+first for anything else. The interpolation is double either way,
+and the output keeps the input's type: double in, double out.
 """
 
 references = [
@@ -48,7 +49,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1"
 
 [[example]]
