@@ -7,7 +7,7 @@
 `docs/design/maintainer-attestation.md` sect. 3, `HISTORY.md`
 (2026-09-04), `AUTHORS`, `NOTICE`, `REUSE.toml`
 
-Updated 2026-12-03 14:26 MST
+Updated 2026-12-03 14:56 MST
 
 ## Context
 
@@ -133,3 +133,11 @@ So the release does not wait on a statement from Colorado School of
 Mines or from the Center for Wave Phenomena. Code of other authors
 comes in after the release, each with its author's consent on record
 (ADR 0035).
+
+## Addendum, 2026-12-03 14:56 MST: how a contributor joins `AUTHORS`
+
+The maintainer's ruling of 2026-12-03 on what issue #182 still asked,
+which the addendum of 2026-12-01 14:07 MST left unruled: a
+contributor joins `AUTHORS` when the maintainers add them to
+`CITATION.cff` at a release. The two lists stay one list.
+`CONTRIBUTING.md` sect. 5 says so.
