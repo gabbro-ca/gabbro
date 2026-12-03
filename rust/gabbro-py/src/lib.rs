@@ -17,6 +17,13 @@
 //! core function the `gb` tool uses for its header (`fft1::forward_meta`,
 //! `window::window_meta`, ...), plus a history line for the call.
 //!
+//! A cube's storage is any array-like. Tools read it by kind, never whole:
+//! a numpy array (a memmap included) in place, a `zarr.Array` in a local
+//! directory by the core's own Zarr reader, and anything else a slab of
+//! whole rows of its slowest axis at a time through its indexing
+//! (`slabs`). `open` gives a cube over `zarr.open_array` for a store when
+//! zarr-python is installed.
+//!
 //! A native, C-contiguous, aligned float32 or float64 array (a memmap
 //! included) is used in place. Anything else (a big-endian `xdr_float`
 //! memmap, a misaligned packed one, a strided or Fortran-ordered view, ints,
@@ -26,6 +33,7 @@ mod arrays;
 mod pipeline;
 mod cube;
 mod io;
+mod slabs;
 
 use gabbro_core::VERSION;
 use pyo3::exceptions::{PyMemoryError, PyOSError, PyValueError};

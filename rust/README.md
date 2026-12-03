@@ -12,7 +12,7 @@ The motivation is in the outside review notes (`gabbro-review.md` and `gabbro-ru
   - `pipeline`: a chain of tools in one pass (the one layer that uses both `kernels` and `io`). A step is its options (`StepSpec`); starting it on a header checks the input and returns the output header and the running step (`TraceRun` or `WholeRun`), so a step cannot run unstarted. Steps that work on whole traces are fused a block at a time; a step that needs the whole cube is a barrier that holds what reaches it in memory, within the memory budget.
   - `io`: everything about files. `format` (the element formats, `Sample`, samples to and from bytes), `grammar` (the header text), `header` (the `Header` and its conversion to and from `Meta`), `read` and `write` (`Input` and `Output`), `stream` (what's behind stdin and stdout, and paths in their ordinary form) and `datapath` (where a binary goes under `GB_DATAPATH`).
 - `gabbro-cli`: a library (each tool's `clap` command and its pipeline step, so the Python bindings parse steps the same way) and the `gb` command, one `clap` subcommand per tool (`gb window --f 1=300 --n 1=400 in.zarr out.zarr`), with per-axis options as `AXIS=VALUE`. A named output is a Zarr store unless it ends in `.rsf`, a pipe carries an Arrow IPC stream (`GB_STREAM=rsf` for RSF, for the C tools), and stdin takes either. It does not keep the old `key=value` grammar.
-- `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import gabbro_rs`), split like the core: `cube` (the `Cube` and `Axis` classes), `io` (`open` and the format mapping), `arrays` (borrowing numpy arrays) and `tools` (one function per tool).
+- `gabbro-py`: PyO3 bindings, built with maturin into one `abi3` wheel per platform (`import gabbro_rs`), split like the core: `cube` (the `Cube` and `Axis` classes), `io` (`open` and the format mapping), `arrays` (borrowing numpy arrays), `slabs` (reading any other storage a slab at a time) and `pipeline` (`chain` and one function per tool, made from the CLI's registry).
 - `compat/gb`: a test adapter, not part of the product. It puts the old `key=value` command line in front of the Rust tools so the existing test suites run unchanged against a mixed build.
 
 ## Building and testing
@@ -118,14 +118,29 @@ spec.write("spec.rsf")
 
 That gives the same axes, keys and samples as `gb bandpass --flo 5 --fhi 60 shots.rsf | gb window --n 1=256 | gb fft1`, without the subprocesses or the intermediate files (`gabbro-py/tests/test_cube.py` checks each function against the tool).
 
-`Cube` and `Axis` are Rust classes. A `Cube` is the core's `Meta` (axes, free keys and history: a header without the format and the binary's location) plus a numpy array, so memmaps, `out=` and zero-copy input all work as before. Each tool's header rules are one core function from `Meta` to `Meta` (`fft1::forward_meta`, `fft1::inverse_meta`, `window::window_meta`, `transp::transp_meta`), and both the `gb` tools and the Python functions call them, so the two can't drift apart (the CLI's output is byte-identical to before the change). `Meta` keeps whether each key is written quoted, which is what keeps those bytes the same. `gr.open` maps the samples where the core's reader says they are, and `Cube.write` uses the core's writer. `Axis` is immutable and `keys`/`history` hand back copies, so a changed cube comes from `cube.replace(...)`. Both classes pickle.
+`Cube` and `Axis` are Rust classes. A `Cube` is the core's `Meta` (axes, free keys and history: a header without the format and the binary's location) plus its storage, which is any array-like (numpy, memmaps included, a `zarr.Array`, h5py, dask). Each tool's header rules are one core function from `Meta` to `Meta` (`fft1::forward_meta`, `fft1::inverse_meta`, `window::window_meta`, `transp::transp_meta`), and both the `gb` tools and the Python functions call them, so the two can't drift apart (the CLI's output is byte-identical to before the change). `Meta` keeps whether each key is written quoted, which is what keeps those bytes the same. `gr.open` maps the samples where the core's reader says they are, and `Cube.write` uses the core's writer. `Axis` is immutable and `keys`/`history` hand back copies, so a changed cube comes from `cube.replace(...)`. Both classes pickle.
 
 - A native, C-contiguous, aligned float32 or float64 array is used in place, including a read-only `np.memmap` from `gabbro.io.rsf`. The GIL is released while a kernel runs.
 - Anything else is converted once with `np.require(a, dtype, ["C", "A"])`: a packed RSF memmap (its binary follows a header of any length, so it's often misaligned for float32), a big-endian `xdr_float` memmap, a strided or Fortran-ordered view, ints and lists. The checks use rust-numpy's own flags and dtypes (`is_c_contiguous`, `is_aligned`, `PyArrayDescr`). Its `as_slice` alone isn't enough, since it also accepts a Fortran-ordered array and the kernels would then read it in the wrong order.
 - `float64` input stays `float64` (as does a list), other floats and ints run in `float32`. `fft1` returns `complex128` for double input.
-- `out=` must be a writeable, C-contiguous, aligned array of the input's dtype, and not the input itself.
+- `out=` is a path to write the result to (a store, `.rsf` or `.arrows`), as a tool's output is. Without it the result comes back in memory.
 - Errors from the core raise `ValueError` for an input or request the tool refuses, `OSError` for a file or stream that failed, and `MemoryError` when memory runs out. Writing over a file the data is still mapped from (`chain(..., out=)` or `Cube.write`) is refused.
 - `gabbro-py/tests/test_bindings.py` checks these (every layout gives the same answer as a C-ordered array), run with `pytest gabbro-py/tests` after installing the wheel.
+
+### Cubes on disk
+
+A cube can live in a Zarr store and be read and written a chunk at a time, through zarr-python (an optional extra, `pip install gabbro-rs[zarr]`):
+
+```python
+c = gr.Cube.zeros([gr.Axis(1000, 0.004, label="Time"), 600, 5], path="shots.zarr")
+c.data[2] = traces          # writes those chunks, through zarr-python's indexing
+gr.open("shots.zarr")       # lazy, read only; writable=True opens it r+
+np.asarray(c)               # reads the whole store
+```
+
+The store is laid out the way `gb` writes one (whole traces per chunk, about 8 MiB, no compressor, the header in the `gabbro` attribute), so `gb` reads it and the other way round. A chunk never written takes no space and reads as the fill value. `cube.replace(...)` leaves the store alone and `cube.save_header()` writes the cube's header back to it. Without zarr-python, `open` still reads a store, into memory.
+
+Tools never load a store-backed cube whole. A `zarr.Array` in a local directory is read by the core itself (zarrs, with the cube's own header, so a `replace`d one is honored), and any other array-like (a remote or in-memory store, h5py, dask) is read a slab of whole traces at a time through its indexing. `Cube.write` streams the same way. A `gb` run writing a store marks its history line ` (unfinished)` until its last row is in, and the reader refuses a store still marked, so a killed run can't be mistaken for one with chunks never written.
 
 ## Cross-platform
 

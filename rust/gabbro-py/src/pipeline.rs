@@ -12,16 +12,17 @@ use gabbro_core::io::{Reader, Writer};
 use gabbro_cli::tools::{find, Tool, TOOLS};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::{Layout, Meta, Result};
-use numpy::{PyArrayDescr, PyUntypedArray, PyUntypedArrayMethods};
+use numpy::{PyArrayDescr, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use clap::ArgAction;
 use pyo3::types::{PyBool, PyDict, PyList, PyString, PyTuple};
 
 use crate::arrays::{from_bytes, mapped_files, raw_bytes};
-use crate::cube::{to_cube, Cube};
+use crate::cube::{counts_of, is_storage, to_cube, Cube};
+use crate::slabs::source_of;
 use crate::io::{dtype_of, format_of};
-use crate::{err, rsf_shape};
+use crate::err;
 
 /// The words of `gb chain`: each step a string in the tool's own options
 /// ("bandpass --flo 5 --fhi 60", split as a shell would) or a list of
@@ -241,7 +242,8 @@ fn run<'py>(
     // for samples handed over from python
     let path: Option<PathBuf> =
         if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? { Some(src.extract()?) } else { None };
-    let p: Pipeline = gabbro_cli::tools::chain::parse(words, &[path]).map_err(err)?;
+    let parse = |input: Option<PathBuf>| -> PyResult<Pipeline> { gabbro_cli::tools::chain::parse(words, &[input]).map_err(err) };
+    let p = parse(path)?;
     let layout = layout(pack, beside)?;
 
     // a path: the core reads it, mapped or streamed, as gb would
@@ -279,8 +281,8 @@ fn run<'py>(
         Some(_) if axes_given => return Err(PyValueError::new_err("d and o come from the cube's axes")),
         Some((data, m)) => (data, m),
         None => {
-            let data = py.import("numpy")?.call_method1("asarray", (src,))?;
-            let counts = rsf_shape(data.cast::<PyUntypedArray>()?.shape());
+            let data = if is_storage(src)? { src.clone() } else { py.import("numpy")?.call_method1("asarray", (src,))? };
+            let counts = counts_of(&data)?;
             let mut m = Meta::of_shape(&counts).map_err(err)?;
             for (&(ax, v), what) in d.unwrap_or_default().iter().map(|p| (p, "d")).chain(o.unwrap_or_default().iter().map(|p| (p, "o"))) {
                 let Some(a) = m.axes.get_mut(ax - 1).filter(|_| ax >= 1) else {
@@ -291,6 +293,34 @@ fn run<'py>(
             (data, m)
         }
     };
+    if data.cast::<PyUntypedArray>().is_err() {
+        // not numpy: a local zarr store read by the core, anything else in
+        // slabs through its own indexing, so it is never loaded whole
+        let mut s = source_of(py, &data, &meta.counts())?;
+        // the history names the store read, as for a path, or a pipe
+        let p = if s.store.is_some() { parse(s.store.clone())? } else { p };
+        let inputs: Vec<PathBuf> = s.store.iter().cloned().collect();
+        let result = py.detach(|| -> Result<Collect> {
+            match &out {
+                Some(o) => {
+                    p.header(&meta, s.fmt)?;
+                    let mut sink = Writer::create(Some(o), layout, &inputs)?;
+                    p.run(&meta, s.fmt, &mut *s.source, &mut sink)?;
+                    s.source.end()?;
+                    sink.finish()?;
+                    Ok(Collect::default())
+                }
+                None => {
+                    let mut sink = Collect::default();
+                    p.run(&meta, s.fmt, &mut *s.source, &mut sink)?;
+                    s.source.end()?;
+                    Ok(sink)
+                }
+            }
+        });
+        let collected = result.map_err(err)?;
+        return if out.is_some() { Ok(py.None().into_bound(py)) } else { finish(py, collected, is_cube) };
+    }
     let mapped = mapped_files(&data)?;
     // samples in the other byte order are converted to this one, so a
     // result is always in native order

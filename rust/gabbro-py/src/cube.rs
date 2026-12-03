@@ -478,8 +478,7 @@ impl Cube {
     /// `gb fft1` does.
     #[pyo3(signature = (path, *, pack=false, beside=false))]
     fn write(&self, py: Python<'_>, path: PathBuf, pack: bool, beside: bool) -> PyResult<()> {
-        let data = py.import("numpy")?.call_method1("asanyarray", (self.data.bind(py),))?;
-        write_rsf(py, &data, &self.meta, &path, pack, beside)
+        write_rsf(py, self.data.bind(py), &self.meta, &path, pack, beside)
     }
 
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
@@ -495,8 +494,7 @@ impl Cube {
 pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<Option<(Bound<'py, PyAny>, Meta)>> {
     if let Ok(c) = x.cast::<Cube>() {
         let c = c.borrow();
-        let data = py.import("numpy")?.call_method1("asanyarray", (c.data.bind(py),))?;
-        return Ok(Some((data, c.meta.clone())));
+        return Ok(Some((c.data.bind(py).clone(), c.meta.clone())));
     }
     if x.is_instance_of::<PyString>() || x.hasattr("__fspath__")? {
         let c = open(py, x.extract()?, false)?;

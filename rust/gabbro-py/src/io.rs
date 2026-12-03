@@ -9,13 +9,14 @@ use std::path::{Path, PathBuf};
 
 use gabbro_core::io::{Reader, Sink, Source, Writer};
 use gabbro_core::{Format, Layout, Meta};
-use numpy::{PyArrayDescr, PyArrayDescrMethods};
+use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use crate::arrays::{mapped_files, raw_bytes};
 use crate::cube::Cube;
+use crate::slabs::{source_of, stream};
 use crate::err;
 
 /// The numpy dtype an RSF format maps as.
@@ -127,14 +128,26 @@ pub(crate) fn write_rsf(
     pack: bool,
     beside: bool,
 ) -> PyResult<()> {
-    let mapped = mapped_files(data)?;
-    let mut data = data.clone();
     let layout = match (pack, beside) {
         (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
         (true, false) => Layout::Packed,
         (false, true) => Layout::Beside,
         (false, false) => Layout::Auto,
     };
+    if data.cast::<PyUntypedArray>().is_err() {
+        // not numpy: streamed a slab at a time, never over the store it is read from
+        let mut s = source_of(py, data, &meta.counts())?;
+        let inputs: Vec<PathBuf> = s.store.iter().cloned().collect();
+        return py
+            .detach(|| -> gabbro_core::Result<()> {
+                let mut out = Writer::create(Some(path), layout, &inputs)?;
+                stream(&mut s, meta, &mut out)?;
+                out.finish()
+            })
+            .map_err(err);
+    }
+    let mapped = mapped_files(data)?;
+    let mut data = data.clone();
     // never over the file the data is mapped from (a cube from open(), written back)
     let mut out = Writer::create(Some(path), layout, &mapped).map_err(err)?;
     let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;

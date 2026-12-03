@@ -19,6 +19,16 @@ does, without a subprocess or an intermediate file.
 so Python and the CLI share one implementation of every header rule.
 Axes are in RSF order (axis 1 first), which is numpy's last axis: a cube
 of shape ``(n3, n2, n1)`` has ``axes == (axis1, axis2, axis3)``.
+
+A cube's samples can be any array-like: numpy, or a ``zarr.Array`` for a
+cube on disk (``pip install gabbro-rs[zarr]``):
+
+>>> c = gr.Cube.zeros([gr.Axis(1000, 0.004), 600, 5], path="shots.zarr")
+>>> c.data[2] = traces
+>>> gr.smooth(gr.open("shots.zarr"), rect={1: 5})
+
+Tools read a store-backed cube a chunk at a time, never whole, and
+``np.asarray(cube)`` reads all of it.
 """
 
 # SPDX-License-Identifier: Apache-2.0
