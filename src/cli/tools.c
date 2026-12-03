@@ -1370,14 +1370,16 @@ static const char desc_dip[] =
     "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
-    "slope field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "slope field beside it. Float or double data, and the output keeps\n"
+    "the input's type: a double input is computed and its slopes are\n"
+    "carried in double between passes, where a float one stores them\n"
+    "as float, as it always has. Run dd first for anything else.\n";
 static const char *const usage_dip[] = {
     "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
     "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
 };
 static const gb_input inputs_dip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dip[] = {

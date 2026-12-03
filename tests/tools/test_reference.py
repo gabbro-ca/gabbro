@@ -3457,6 +3457,59 @@ def test_dip(build, work):
               np.allclose(core, p_true, atol=0.02),
               f'range {core.min()} to {core.max()}')
 
+    ## float64 in, float64 out (issue #195): a double input carries its
+    ## slope field in double between passes, where a float input's is
+    ## stored as float, so the numpy float64 iteration is matched to a
+    ## double tolerance, not the 1e-4 above
+    d64  = fine64(rng, (n2, n1))
+    src8 = work / 'dip_in64.rsf'
+    write_double(src8, d64, axes)
+    out  = work / 'dip_out64.rsf'
+    for args, kw in [
+        (['rect1=4'],
+         dict(rect1=4, rect2=1, niter=5, p0=0.0, pmax=2.0)),
+        (['rect1=6', 'rect2=3', 'niter=3', 'p0=0.2', 'pmax=1.5'],
+         dict(rect1=6, rect2=3, niter=3, p0=0.2, pmax=1.5)),
+    ]:
+        p = run(build, 'dip', *args, src8, out=out)
+        check(f'dip {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = dip_ref(d64, **kw)
+        got = read_output(out)
+        check(f'dip {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'dip {" ".join(args)} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    p = run(build, 'dip', 'rect1=4', src, out=out)
+    check('dip [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
+    ## a float input and its slope field stay float (#195): the double
+    ## run's peak exceeds the float run's by at least half of 2 x 4
+    ## bytes a sample
+    peaks = []
+    big   = rng.standard_normal((8, 200_000))
+    for name, fmt in (('dip_mem32', 'native_float'),
+                      ('dip_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, None, None)],
+                        data_format=fmt) as w:
+            w.array[:] = big
+        rc, rss = peak_rss(build, 'dip', ['rect1=3', 'niter=1'], msrc,
+                           work / f'{name}_out.rsf')
+        check(f'dip {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('dip holds a float input as float: its peak memory is below '
+          'the double run\'s by the float buffers',
+          peaks[1] - peaks[0] >= 0.5 * 2 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- pwsmooth ------------------------------------------------------
 ## the dip-following triangle against a numpy rendition of the same
