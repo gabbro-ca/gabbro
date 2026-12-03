@@ -6393,6 +6393,31 @@ def test_pairasym(build, work):
           g is not None and g.shape == (3, 9) and ref.shape == (3, 9) and 'dropped' not in p.stderr
           and np.allclose(g, ref, rtol=1e-5, atol=1e-6), f'{p.stderr} {g}')
 
+    ## S22, double through (issue #195): the volume of S1, whose values
+    ## float32 cannot hold, written as native_double, gives a double
+    ## table equal to the numpy evaluation in float64; recs= is a table
+    ## of the stations and does not decide the type
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(3, 1.0, 0.0, 'Master', None)]
+    vpd = work / 'sl_s22_vol.rsf'
+    write_double(vpd, vol, vax)
+    o22 = work / 'sl_s22_tab.rsf'
+    p   = run(build, 'pairasym', f'recs={rp}', *band, vpd, out=o22)
+    g   = read_output(o22).reshape(-1, 9) if p.returncode == 0 else None
+    ref = sl_asym_ref(vol, xy, o1, dt, 1.0, 4.0, 500.0, 2000.0)
+    check('pairasym S22 the volume holds values float32 cannot', bool(np.all(vol[0, 1] != vol[0, 1].astype('=f4'))))
+    check('pairasym S22 a double volume writes native_double',
+          p.returncode == 0 and out_format(o22) == 'native_double', p.stderr + (out_format(o22) if o22.exists() else ''))
+    check('pairasym S22 the double table equals the numpy evaluation of sect. 3 in float64 to 1e-12',
+          g is not None and g.shape == ref.shape and np.allclose(g, ref, rtol=1e-12, atol=0),
+          f'{np.abs(g - ref).max(axis=0) if g is not None and g.shape == ref.shape else g}')
+    rpd = work / 'sl_s22_recs.rsf'
+    write_double(rpd, xy, [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, 'Receiver', None)])
+    p   = run(build, 'pairasym', f'recs={rpd}', *band, vp, out=o22)
+    check('pairasym S22 [control] a float volume with a double recs= writes native_float, the S1 table to the bit',
+          p.returncode == 0 and out_format(o22) == 'native_float'
+          and np.array_equal(read_output(o22).reshape(-1, 9), got), p.stderr)
+
 
 def sl_stations(seed, n, span):
     rng = np.random.default_rng(seed)
@@ -6910,6 +6935,11 @@ def sl_write_as(path, arr, axes, fmt):
     return path
 
 
+## the source-location tools that write double for a double volume or
+## table (issue #195)
+SL_DOUBLE = {'pairasym'}
+
+
 def test_srcloc_real_data(build, work):
     ## S17, real data only (#130): a complex volume, recs= or table is
     ## refused in one line that names the file, from a file or from
@@ -6974,6 +7004,16 @@ def test_srcloc_real_data(build, work):
                 p   = go(rp, vp2, tp, out['ref'])
                 files = (rr, sl_write_as(work / f'sl_s17_vol_{tag}.rsf', vr, vax, fmt), tp)
             p = go(*files, outs[tool])
+            ## a tool that writes double for double input (issue #195)
+            ## gives the float output's values in double: narrowed, they
+            ## are the float output to the bit
+            if fmt == 'native_double' and tool in SL_DOUBLE:
+                check(f'{tool} S17 [control] a {tag} {what} give native_double whose narrowing is the '
+                      'float output, to the bit',
+                      p.returncode == 0 and out_format(outs[tool]) == 'native_double'
+                      and np.array_equal(read_output(outs[tool]).astype('=f4'), read_output(out['ref'])),
+                      p.stderr[-400:])
+                continue
             check(f'{tool} S17 [control] a {tag} {what} give the float output, to the bit',
                   p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
                   p.stderr[-400:])

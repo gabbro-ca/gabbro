@@ -1,6 +1,15 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 04:18 MST
+Updated 2026-12-03 14:18 MST
+
+**Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
+output.** `pairasym` read a double volume and wrote its table as
+float32, so float64 work was narrowed at its write. It now writes
+`native_double` when the volume is double, computed in double
+throughout as before; a float or int volume gives the float table,
+the same to the byte. `recs=` is a table of the stations and does
+not decide the type (sect. 2). S22 is the test, and S17's double
+case now expects double.
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -232,7 +241,8 @@ refused in one line that names the file, or stdin (D16).
 
 **`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
 given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
-(2 s), `nnoise=` (10). Output: float, $n_1 = 9$ (master, receiver,
+(2 s), `nnoise=` (10). Output: float, double when the volume is
+double (issue #195; `recs=` does not decide), $n_1 = 9$ (master, receiver,
 distance in m, asymmetry, peak lag in s, apparent velocity in m/s,
 signal-to-noise ratio, causal energy, acausal energy), $n_2$ = kept
 pairs.
@@ -484,7 +494,9 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   files holding the values of the float ones (the volume made whole
   numbers for the int file) give the float ones' outputs, to the bit:
   the volume and `recs=` of `pairasym` and `backproject`, and the
-  `recs=` and the double table of `srclocate`.
+  `recs=` and the double table of `srclocate`. Since issue #195 a
+  double volume gives `pairasym` a double table, whose narrowing to
+  float is the float one's to the bit.
 - **S18, parameters that are not finite** (#131): the stations,
   wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
   `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
@@ -512,6 +524,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   the same; `vels=750,1e3,1250.5,0.5e4` writes
   "750,1000,1250.5,5000", as before. Each key reads back as the
   velocities given.
+- **S22, double through** (#195): the stations and volume of S1, the
+  volume written as `native_double`, its values ones float32 cannot
+  hold. `pairasym` writes `native_double`, and its table equals the
+  numpy evaluation of sect. 3 in float64 to a relative $10^{-12}$. A
+  float volume with a double `recs=` writes the S1 table, float, to
+  the bit [control].
 
 ## 5. Out of scope, on purpose
 

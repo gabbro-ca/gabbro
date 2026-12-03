@@ -1096,6 +1096,20 @@ def source_location(build, work, rsf, store, np):
               len(res.history) == 1 and res.history[0].startswith('# pairasym ')
               and 'recs:(memory) flo:1 fhi:4 vlo:500 vhi:5000' in res.history[0]
               and res.history[0].endswith('< (memory)'), str(res.history))
+    ## a double volume (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    with rsf.create('cv64.rsf', vax, dtype='float64', pack=True) as w:
+        w.array[:] = vol
+    p = shell(build, 'pairasym', *bargs, 'cv64.rsf', 'pa64.rsf')
+    check('pairasym on a double volume: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('pairasym', pairasym.run, store.MemoryStore(vol.copy(), vax), **band)
+    if r64 is not None and p.returncode == 0:
+        same_as_file('pairasym on a float64 store held in memory', r64, 'pa64.rsf', rsf, np)
+        check('pairasym: a float64 store gives a float64 table, which the command line writes as '
+              'native_double', r64.dtype == np.float64
+              and rsf.open('pa64.rsf').data_format == 'native_double', str(r64.dtype))
     for what, kw, argv in [
             ('a band upside down', dict(band, flo=4, fhi=1), bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:]),
             ('a complex volume', dict(band), None)]:
