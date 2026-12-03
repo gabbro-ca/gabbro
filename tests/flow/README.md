@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-03 00:58 MST
+Updated 2026-12-03 03:05 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -37,9 +37,13 @@ check fails, the run leaves it for inspection and names it.
 remove it when they end, passed or failed. The directory the tools
 write their binaries to (`GB_DATAPATH`), where a suite makes one, is
 made under the temp root and goes the same way, so a passing run
-leaves nothing there; a run given `--workdir` keeps it too, since the
-outputs in the work directory read their binaries from it, and names
-it (issue #207, 2026-12-02 23:12 MST; amended 2026-12-03 00:58 MST).
+leaves nothing there. A run of `test_pipeline.py`, `test_recovery.py`,
+`test_repro.py` or `test_slurm_real.py` given `--workdir` keeps it
+too, since outputs in the work directory read their binaries from it,
+and names it; `test_cli.py` and `test_real_tool.py` write their
+outputs' data into the work directory, so with `--workdir` theirs goes
+the same way as without (issue #207, 2026-12-02 23:12 MST; amended
+2026-12-03 00:58 MST and 2026-12-03 03:05 MST).
 
 ## Layout
 
