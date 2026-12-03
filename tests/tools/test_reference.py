@@ -2587,6 +2587,47 @@ def test_quantile(build, work):
         check(f'quantile {" ".join(args)} says how many it left out',
               '3 nan or inf values left out' in p.stderr, p.stderr)
 
+    ## float64 in, float64 out (issue #195): held, sorted and
+    ## interpolated in double. pct=0 and pct=100 only pick a value and
+    ## are held exact; a nan and an inf are left out as for float
+    a64 = fine64(rng, (5, 300))
+    a64[1, 4] = np.nan
+    a64[3, 8] = -np.inf
+    src8 = work / 'qnt_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(300, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    fin = a64[np.isfinite(a64)]
+    for args, pcts, use_abs, exact in [
+        (['pct=0,100'],               [0.0, 100.0],         False, True),
+        (['pct=5,50,95,99.5'],        [5, 50, 95, 99.5],    False, False),
+        (['pct=1,99', 'abs=y'],       [1.0, 99.0],          True,  False),
+    ]:
+        out = work / 'qnt_out64.rsf'
+        p = run(build, 'quantile', *args, src8, out=out)
+        check(f'quantile {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.percentile(np.abs(fin) if use_abs else fin, pcts)
+        got = read_output(out)
+        check(f'quantile {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ok = got.dtype == np.float64 and got.shape == ref.shape and (
+            np.array_equal(got, ref) if exact else
+            np.allclose(got, ref, rtol=DTOL, atol=DTOL))
+        check(f'quantile {" ".join(args)} on double matches '
+              f'numpy.percentile in float64 '
+              f'{"exactly" if exact else f"to {DTOL:g}"}', ok,
+              f'{got} vs {ref}')
+        check(f'quantile {" ".join(args)} on double says how many it '
+              f'left out', '2 nan or inf values left out' in p.stderr,
+              p.stderr)
+    out = work / 'qnt_out32.rsf'
+    p = run(build, 'quantile', 'pct=50', src, out=out)
+    check('quantile [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
 
 ## ---- bandpass ------------------------------------------------------
 ## the butterworth response against numpy's rfft/irfft with the same

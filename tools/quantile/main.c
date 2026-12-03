@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "tools.h"
 
 #define MAX_PCT 128
@@ -38,6 +39,14 @@ static int cmp_float(const void *pa, const void *pb)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
+static int cmp_double(const void *pa, const void *pb)
+{
+    double x = *(const double *)pa;
+    double y = *(const double *)pb;
+
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
 int gb_tool_quantile(int argc, char **argv)
 {
     gb_args     a;
@@ -46,11 +55,13 @@ int gb_tool_quantile(int argc, char **argv)
     gb_file    *out  = NULL;
     float      *data = NULL;
     float      *res  = NULL;
+    double     *ddat = NULL;    /* a double input's values */
+    double     *dres = NULL;
     gb_axis     oax;
     char        b1[GB_NUM_MAX];
     double      pct[MAX_PCT];
     const char *pct_s, *p;
-    int         npct, use_abs, k;
+    int         npct, use_abs, k, dbl;
     int64_t     total, nfin, i;
     ssize_t     got;
     int         rc = 0;
@@ -104,29 +115,37 @@ int gb_tool_quantile(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("quantile", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "quantile: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "quantile: " GB_REAL_REFUSE "\n");
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         fprintf(stderr, "quantile: the input holds nothing to rank\n");
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
-    res  = malloc((size_t)npct * sizeof *res);
-    if (data == NULL || res == NULL) {
+    /* a float input is held and ranked as float, as it always was; a
+     * double one as double */
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)npct * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)npct * sizeof *res);
+    }
+    if (dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) {
         fprintf(stderr, "quantile: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("quantile", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "quantile: the input ended early\n");
@@ -139,7 +158,12 @@ int gb_tool_quantile(int argc, char **argv)
      * the rest counted and said, and the percentiles are of the
      * finite values alone. */
     nfin = 0;
-    for (i = 0; i < total; i++) {
+    for (i = 0; i < total && dbl; i++) {
+        double v = use_abs ? fabs(ddat[i]) : ddat[i];
+
+        if (isfinite(v)) ddat[nfin++] = v;
+    }
+    for (i = 0; i < total && !dbl; i++) {
         float v = use_abs ? fabsf(data[i]) : data[i];
 
         if (isfinite(v)) data[nfin++] = v;
@@ -153,13 +177,20 @@ int gb_tool_quantile(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    qsort(data, (size_t)nfin, sizeof *data, cmp_float);
+    if (dbl) qsort(ddat, (size_t)nfin, sizeof *ddat, cmp_double);
+    else     qsort(data, (size_t)nfin, sizeof *data, cmp_float);
 
     for (k = 0; k < npct; k++) {
         double  h  = pct[k] / 100.0 * (double)(nfin - 1);
         int64_t lo = (int64_t)h;
         double  f  = h - (double)lo;
 
+        if (dbl) {
+            dres[k] = lo + 1 < nfin
+                    ? (1.0 - f) * ddat[lo] + f * ddat[lo + 1]
+                    : ddat[lo];
+            continue;
+        }
         res[k] = lo + 1 < nfin
                ? (float)((1.0 - f) * (double)data[lo]
                        + f         * (double)data[lo + 1])
@@ -177,11 +208,13 @@ int gb_tool_quantile(int argc, char **argv)
     oax.o     = 0.0;
     oax.label = "Quantile";
     oax.unit  = NULL;
-    if (gb_axis_set(out, 1, oax, &e) != 0) {
+    if (gb_axis_set(out, 1, oax, &e) != 0 ||
+        (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0)) {
         rc = gbcli_fail("quantile", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)npct, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)npct, &e)
+             : gb_write_floats(out, res, (size_t)npct, &e)) < 0) {
         rc = gbcli_fail("quantile", &e);
         goto done;
     }
@@ -189,6 +222,8 @@ int gb_tool_quantile(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("quantile", &e);

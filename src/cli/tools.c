@@ -4559,7 +4559,10 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A value\n"
+    "value per requested percentile on a bare index axis, in the\n"
+    "input's type: float for a float input, and double\n"
+    "(native_double) for a double one, which is held, sorted and\n"
+    "interpolated in double. A value\n"
     "that is nan or inf is not an order statistic: every such value\n"
     "is left out before the sort, how many were left out is said on\n"
     "stderr, and the percentiles are those of the finite values.\n"
@@ -4568,14 +4571,16 @@ static const char desc_quantile[] =
     "level of nan is no level at all, where the finite statistics\n"
     "with the count are what that flow needs. A percentile outside 0\n"
     "to 100 (nan included) is refused, and so is an input with no\n"
-    "finite value. The whole input is held in memory and sorted in\n"
-    "place. Float data only; run dd first for anything else.\n";
+    "finite value. The whole input is held in memory, in its own\n"
+    "type, and sorted in place. Float or double data; run dd first\n"
+    "for anything else. pct= is a parameter, not a data input: its\n"
+    "numbers are read in double for either type of input.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
 };
 static const gb_input inputs_quantile[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened" },
 };
 static const gb_example examples_quantile[] = {
