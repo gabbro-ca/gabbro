@@ -97,6 +97,27 @@ def read_output(path):
     return np.array(rsf.RsfFile(path).array)
 
 
+## float64 through the tools (issue #195): a converted tool reads
+## native_double and writes it, so its double case is held to a double
+## tolerance against numpy in float64, never float32's 1e-6.
+DTOL = 1e-13
+
+
+def write_double(path, arr, axes):
+    with rsf.create(path, axes=axes, data_format='native_double') as w:
+        w.array[:] = arr
+
+
+def out_format(path):
+    return rsf.RsfFile(path).data_format
+
+
+def fine64(rng, shape):
+    '''float64 values float32 cannot hold: each one moves when
+    narrowed, so a tool that narrows anywhere fails the double check.'''
+    return rng.standard_normal(shape) * 0.5 + 1e-9
+
+
 ## ---- spike ---------------------------------------------------------
 ## a generator against a generator: numpy builds the same cube from
 ## the same parameter meaning, independently of the C code.
@@ -835,6 +856,39 @@ def test_math(build, work):
               np.allclose(got, ref, rtol=1e-6, atol=1e-7),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## float64 in, float64 out, evaluated in double throughout; a
+    ## float input with a double file bound is promoted to double
+    a64 = fine64(rng, (3, 8))
+    y64 = fine64(rng, (3, 8))
+    write_double(work / 'ma_in64.rsf', a64, axes)
+    write_double(work / 'ma_y64.rsf', y64, axes)
+    for name, src, extra, ref in [
+        ('double input',  'ma_in64.rsf', [],
+         np.sin(2 * np.pi * x1) + a64 ** 2),
+        ('double input and file', 'ma_in64.rsf',
+         ['y=' + str(work / 'ma_y64.rsf')], a64 - 2 * y64),
+        ('float input, double file', 'ma_in.rsf',
+         ['y=' + str(work / 'ma_y64.rsf')], a - 2 * y64),
+    ]:
+        expr = 'input-2*y' if extra else 'sin(2*pi*x1)+input^2'
+        out  = work / 'ma_out64.rsf'
+        p = run(build, 'math', f'result={expr}', *extra, work / src,
+                out=out)
+        check(f'math {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'math {name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'math {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    out = work / 'ma_out32.rsf'
+    p = run(build, 'math', 'result=input*2+1', work / 'ma_in.rsf', out=out)
+    check('math [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
 
 ## ---- stack ---------------------------------------------------------
 
@@ -1032,6 +1086,32 @@ def test_structure2(build, work):
         check(f'sort {" ".join(args) or "desc"} equals numpy sort',
               np.array_equal(got, ref), 'order differs')
 
+    ## float64 in, float64 out, sorted at its own precision: values
+    ## 1e-12 apart, which float32 would make ties, keep their order
+    a64 = fine64(np.random.default_rng(20261205), (4, 6))
+    a64[0, :3] = [0.3 + 1e-12, -0.3, 0.3 - 1e-12]
+    src8 = work / 's2_in64.rsf'
+    write_double(src8, a64, [rsf.Axis(6, 1.0, 0.0, None, None),
+                             rsf.Axis(4, 1.0, 0.0, None, None)])
+    for args, ref in [
+        ([],                np.sort(np.abs(a64.ravel()))[::-1]),
+        (['order=asc', 'absolute=n'], np.sort(a64.ravel())),
+    ]:
+        o8 = work / 's2_out64.rsf'
+        p = run(build, 'sort', *args, src8, out=o8)
+        check(f'sort {" ".join(args) or "desc"} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(o8).ravel()
+        check(f'sort {" ".join(args) or "desc"} on double writes '
+              'native_double', out_format(o8) == 'native_double',
+              out_format(o8))
+        check(f'sort {" ".join(args) or "desc"} on double equals numpy '
+              'sort in float64, exactly',
+              got.dtype == np.float64 and np.array_equal(got, ref),
+              'order differs')
+
 
 ## ---- noise ---------------------------------------------------------
 ## an rng cannot match a second implementation value for value, so
@@ -1097,6 +1177,36 @@ def test_noise(build, work):
           np.allclose(added, arr.astype('=f8') + replaced,
                       rtol=1e-5, atol=1e-6),
           'identity broken')
+
+    ## float64 in, float64 out: the draws are double already. one seed
+    ## gives one sequence, so the double run's noise narrowed to float
+    ## is the float run's to the bit, and the add-vs-replace identity
+    ## holds to double tolerance
+    a64  = fine64(rng, (1, 5000))
+    src8 = work / 'nz_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(5000, 1.0, 0.0, None, None),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    o4 = work / 'nz_o4.rsf'
+    o5 = work / 'nz_o5.rsf'
+    p4 = run(build, 'noise', 'seed=5', src8, out=o4)
+    p5 = run(build, 'noise', 'seed=5', 'rep=y', src8, out=o5)
+    check('noise on double runs', p4.returncode == 0 and p5.returncode == 0,
+          p4.stderr + p5.stderr)
+    if p4.returncode == 0 and p5.returncode == 0:
+        add64 = read_output(o4)
+        rep64 = read_output(o5)
+        check('noise on double writes native_double',
+              out_format(o4) == 'native_double' and
+              out_format(o5) == 'native_double',
+              f'{out_format(o4)} {out_format(o5)}')
+        check('noise on double draws the float run\'s noise, unnarrowed',
+              rep64.dtype == np.float64 and
+              np.array_equal(rep64.astype('=f4'), replaced) and
+              np.mean(rep64 != rep64.astype('=f4').astype('=f8')) > 0.99)
+        check(f'noise on double added is input plus replaced to {DTOL:g}',
+              np.allclose(add64, a64 + rep64, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(add64 - (a64 + rep64)))}')
 
 
 ## ---- headermath ----------------------------------------------------
@@ -1488,6 +1598,35 @@ def test_agc(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'agc {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the box sums were double already, and
+    ## now so are the samples, both on axis 1 alone and with a window
+    ## on axis 2 (the sliding path)
+    a64 = fine64(rng, (5, 40))
+    a64[2, 10:20] = 0.0
+    src8 = work / 'agc_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, rects, level in [
+        (['rect1=5', 'level=2.5'],       [(-1, 5)],          2.5),
+        (['rect1=4', 'rect2=2'],         [(-1, 4), (0, 2)],  1.0),
+    ]:
+        out = work / 'agc_out64.rsf'
+        p = run(build, 'agc', *args, src8, out=out)
+        check(f'agc {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = agc_ref(a64, rects, level)
+        got = read_output(out)
+        check(f'agc {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'agc {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
     ## independent of the prefix sums above (the 2026-09-26 review's F04):
     ## a step of 2 after five zeros under rect1=3, by hand as the
     ## description reads, each sample over the rms of the samples present
@@ -1561,6 +1700,33 @@ def test_gain(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'gain {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the gain is double already, and now so
+    ## are the samples it reads and writes
+    a64  = fine64(rng, (4, 30))
+    src8 = work / 'gain_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(30, 0.004, -0.02, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, kw in [
+        (['tpow=1.5', 'epow=3'],  dict(tpow=1.5, epow=3.0)),
+        (['tpow=2', 'gpow=0.5'],  dict(tpow=2.0, gpow=0.5)),
+    ]:
+        out = work / 'gain_out64.rsf'
+        p = run(build, 'gain', *args, src8, out=out)
+        check(f'gain {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = gain_ref(a64, t, **kw)
+        got = read_output(out)
+        check(f'gain {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'gain {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- clip ----------------------------------------------------------
 ## both grammars against numpy.clip, exact: clipping moves values
@@ -1590,6 +1756,33 @@ def test_clip(build, work):
         got = read_output(out)
         check(f'clip {" ".join(args)} equals numpy.clip',
               got.shape == ref.shape and np.array_equal(got, ref))
+
+    ## float64 in, float64 out, clipped at the bounds as given: a
+    ## bound float32 cannot hold (0.1) is met exactly
+    a64  = 3.0 * fine64(rng, (4, 50))
+    src8 = work / 'clip_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, lo, hi in [
+        (['clip=0.1'],                 -0.1,    0.1),
+        (['lower=-0.3', 'upper=1.7'],  -0.3,    1.7),
+        (['upper=0.1'],                None,    0.1),
+    ]:
+        out = work / 'clip_out64.rsf'
+        p = run(build, 'clip', *args, src8, out=out)
+        check(f'clip {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.clip(a64, lo, hi)
+        got = read_output(out)
+        check(f'clip {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'clip {" ".join(args)} on double equals numpy.clip in '
+              'float64, exactly',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.array_equal(got, ref))
 
 
 ## ---- threshold -----------------------------------------------------
@@ -1623,6 +1816,109 @@ def test_threshold(build, work):
         ok = got.shape == ref.shape and np.allclose(
             got, ref, rtol=1e-6, atol=1e-7)
         check('threshold mode=soft matches numpy', ok)
+
+    ## float64 in, float64 out, held to the threshold as given: 0.1
+    ## is not a float32, and values 1e-12 either side of it fall on
+    ## their own side
+    a64 = fine64(rng, (4, 50))
+    a64[0, :4] = [0.1, 0.1 - 1e-12, -0.1 - 1e-12, 0.1 + 1e-12]
+    src8 = work / 'thr_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for mode, ref in [
+        ('hard', np.where(np.abs(a64) < 0.1, 0.0, a64)),
+        ('soft', np.sign(a64) * np.maximum(np.abs(a64) - 0.1, 0.0)),
+    ]:
+        p = run(build, 'threshold', 'value=0.1', f'mode={mode}', src8,
+                out=out)
+        check(f'threshold mode={mode} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'threshold mode={mode} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'threshold mode={mode} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL) and
+              (got[0, 1] == 0.0) and (got[0, 2] != 0.0),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+
+## ---- cut -----------------------------------------------------------
+## the complement of window against numpy's slice assignment, exact:
+## cut moves no value, it zeroes some, on float and on double.
+
+def test_cut(build, work):
+    rng  = np.random.default_rng(20261204)
+    axes = [rsf.Axis(12, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(5, 2.0, 10.0, None, None),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    args = ['f1=2', 'j1=3', 'n1=3', 'f2=1', 'n2=3', 'f3=1']
+    arr  = rng.standard_normal((3, 5, 12)).astype('=f4')
+    a64  = fine64(rng, (3, 5, 12))
+    out  = work / 'cut_out.rsf'
+    for name, data, fmt in [('float', arr, 'native_float'),
+                            ('double', a64, 'native_double')]:
+        src = work / f'cut_in_{name}.rsf'
+        if fmt == 'native_float':
+            write_input(src, data, axes)
+        else:
+            write_double(src, data, axes)
+        p = run(build, 'cut', *args, src, out=out)
+        tag = '[control] ' if name == 'float' else ''
+        check(f'cut {tag}on {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = data.copy()
+        ref[1:, 1:4, 2:2 + 3 * 3:3] = 0
+        got = read_output(out)
+        check(f'cut {tag}on {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        check(f'cut {tag}on {name} equals numpy slice assignment, exactly',
+              got.dtype == data.dtype and got.shape == ref.shape and
+              np.array_equal(got, ref))
+
+
+## ---- mask ----------------------------------------------------------
+## the int mask against numpy's comparison, exact. a double input is
+## compared at its own precision: values a float32 could not tell
+## apart from a bound fall on the side they are on.
+
+def test_mask(build, work):
+    rng  = np.random.default_rng(20261203)
+    axes = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(3, 0.1, 0.0, None, None)]
+    arr  = rng.standard_normal((3, 40)).astype('=f4')
+    src  = work / 'mask_in.rsf'
+    write_input(src, arr, axes)
+    out  = work / 'mask_out.rsf'
+    p = run(build, 'mask', 'min=-0.5', 'max=0.25', src, out=out)
+    check('mask [control] float runs and writes native_int',
+          p.returncode == 0 and out_format(out) == 'native_int', p.stderr)
+    if p.returncode == 0:
+        a   = arr.astype('=f8')
+        ref = ((a >= -0.5) & (a <= 0.25)).astype('=i4')
+        check('mask [control] float equals numpy',
+              np.array_equal(read_output(out), ref))
+
+    a64 = fine64(rng, (3, 40))
+    a64[0, :6] = [0.25 - 1e-12, 0.25, 0.25 + 1e-12,
+                  -0.5 - 1e-12, -0.5, -0.5 + 1e-12]
+    src8 = work / 'mask_in64.rsf'
+    write_double(src8, a64, axes)
+    p = run(build, 'mask', 'min=-0.5', 'max=0.25', src8, out=out)
+    check('mask on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = ((a64 >= -0.5) & (a64 <= 0.25)).astype('=i4')
+        got = read_output(out)
+        check('mask on double writes native_int, its own output type',
+              out_format(out) == 'native_int', out_format(out))
+        check('mask on double equals numpy float64, the bounds to 1e-12',
+              np.array_equal(got, ref) and
+              list(got[0, :6]) == [1, 1, 0, 0, 1, 1], f'{got[0, :6]}')
 
 
 ## ---- mutter --------------------------------------------------------
@@ -1695,6 +1991,36 @@ def test_mutter(build, work):
                                                [0, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
           p.stderr if p.returncode else repr(read_output(out)[0]))
 
+    ## float64 in, float64 out: the weights were double already, and
+    ## now so are the samples they scale
+    a64  = fine64(rng, (3, 8, 40))
+    src8 = work / 'mut_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(8, 25.0, -100.0, 'Offset', 'm'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    for args, kw in [
+        (['t0=0.02', 'v0=2000', 'tlen=0.03'],
+         dict(t0=0.02, slope=1 / 2000, tlen=0.03)),
+        (['t0=0.1', 'inner=y'],
+         dict(t0=0.1, inner=True)),
+    ]:
+        out = work / 'mut_out64.rsf'
+        p = run(build, 'mutter', *args, src8, out=out)
+        check(f'mutter {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([mutter_ref(g, t, x, **kw) for g in a64])
+        got = read_output(out)
+        check(f'mutter {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'mutter {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- resamp --------------------------------------------------------
 ## linear interpolation against numpy.interp, up and down, shifted
@@ -1738,6 +2064,35 @@ def test_resamp(build, work):
               f.axes[0].n == nnew and
               np.isclose(f.axes[0].d, dnew) and
               np.isclose(f.axes[0].o, onew), repr(f.axes[0]))
+
+    ## float64 in, float64 out: the interpolation was double already,
+    ## and now so are the samples it reads and writes
+    a64  = fine64(rng, (5, 32))
+    src8 = work / 'rsp_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(32, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, dnew, onew in [
+        (['d1=0.002'],                    0.002, 0.1),
+        (['d1=0.004', 'o1=0.103'],        0.004, 0.103),
+    ]:
+        nnew = int(np.floor((tend - onew) / dnew + 1e-9)) + 1
+        out  = work / 'rsp_out64.rsf'
+        p = run(build, 'resamp', *args, src8, out=out)
+        check(f'resamp {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        t_out = onew + dnew * np.arange(nnew)
+        ref = np.stack([np.interp(t_out, t_in, tr) for tr in a64])
+        got = read_output(out)
+        check(f'resamp {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'resamp {" ".join(args)} on double matches numpy.interp '
+              f'in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
 
 
 ## ---- stretch -------------------------------------------------------
@@ -1803,6 +2158,56 @@ def test_stretch(build, work):
               f.axes[0].n == 48 and f.axes[0].d == 0.004 and
               f.axes[0].o == 0.1 and f.axes[0].label == 'Time',
               repr(f.axes[0]))
+
+    ## float64 in, float64 out, both ways: the interpolation was double
+    ## already, and now so are the samples it reads and writes
+    a64  = fine64(rng, (3, 48))
+    src8 = work / 'str_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(48, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    for args, inv_f in [
+        (['power=2'],    lambda s: np.sqrt(s)),
+        (['rule=log'],   np.exp),
+    ]:
+        out = work / 'str_out64.rsf'
+        p = run(build, 'stretch', *args, src8, out=out)
+        check(f'stretch {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        f = rsf.RsfFile(out)
+        s_grid = f.axes[0].o + f.axes[0].d * np.arange(f.axes[0].n)
+        t_of_s = np.clip(inv_f(s_grid), t_in[0], t_in[-1])
+        ref = np.stack([np.interp(t_of_s, t_in, tr) for tr in a64])
+        got = read_output(out)
+        check(f'stretch {" ".join(args)} on double writes native_double',
+              f.data_format == 'native_double', f.data_format)
+        check(f'stretch {" ".join(args)} on double matches numpy.interp '
+              f'in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+    mid8  = work / 'str_mid64.rsf'
+    back8 = work / 'str_back64.rsf'
+    p = run(build, 'stretch', src8, out=mid8)
+    q = run(build, 'stretch', 'inv=y', mid8, out=back8)
+    check('stretch inv=y on double runs', p.returncode == 0 and
+          q.returncode == 0, p.stderr + q.stderr)
+    if q.returncode == 0:
+        fm, fb = rsf.RsfFile(mid8), rsf.RsfFile(back8)
+        s_mid  = fm.axes[0].o + fm.axes[0].d * np.arange(fm.axes[0].n)
+        t_back = fb.axes[0].o + fb.axes[0].d * np.arange(fb.axes[0].n)
+        ref = np.stack([np.interp(t_back ** 2, s_mid, tr)
+                        for tr in read_output(mid8)])
+        got = read_output(back8)
+        check('stretch inv=y on double writes native_double',
+              fb.data_format == 'native_double', fb.data_format)
+        check(f'stretch inv=y on double matches numpy.interp in float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
 
 
 ## ---- wavelet -------------------------------------------------------
@@ -2177,6 +2582,18 @@ def drift_case(build, work, tool, args, resp):
     return x, rms, lin, outs[0], outs[1]
 
 
+def peak_rss(build, tool, args, src, out):
+    '''run one tool and return its exit status and its peak resident
+    memory in bytes (ru_maxrss counts bytes on macOS, KiB on linux).'''
+    cmd = [str(Path(build) / 'gb'), tool] + list(args) + [str(src), str(out)]
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    p   = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+    _pid, status, ru = os.wait4(p.pid, 0)
+    rss = ru.ru_maxrss if sys.platform == 'darwin' else ru.ru_maxrss * 1024
+    return os.waitstatus_to_exitcode(status), rss
+
+
 def test_bandpass(build, work):
     rng = np.random.default_rng(20260917)
     arr = rng.standard_normal((4, 64)).astype('=f4')
@@ -2206,6 +2623,58 @@ def test_bandpass(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
+
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    a64  = fine64(rng, (4, 64))
+    src8 = work / 'bp_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, kw in [
+        (['flo=10', 'fhi=60'],             dict(flo=10.0, fhi=60.0)),
+        (['flo=5', 'fhi=50', 'nlo=2', 'nhi=8'],
+         dict(flo=5.0, fhi=50.0, nlo=2, nhi=8)),
+    ]:
+        out = work / 'bp_out64.rsf'
+        p = run(build, 'bandpass', *args, src8, out=out)
+        check(f'bandpass {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = bandpass_ref(a64, 0.004, **kw)
+        got = read_output(out)
+        check(f'bandpass {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'bandpass {" ".join(args)} on double matches numpy '
+              f'float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a float input's block of traces stays float, four bytes a
+    ## sample (float64-1 review A): the block is four traces a thread,
+    ## at least four, so the double run's peak memory exceeds the float
+    ## run's by at least 4 x 4 x n1 bytes, here held to half of it. a
+    ## float block held as double makes the two peaks equal
+    n1, n2 = 500_000, 8
+    big    = rng.standard_normal((n2, n1))
+    peaks  = []
+    for name, fmt in (('bp_mem32', 'native_float'),
+                      ('bp_mem64', 'native_double')):
+        src = work / f'{name}.rsf'
+        with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                   rsf.Axis(n2, 1.0, 0.0, None, None)],
+                        data_format=fmt) as w:
+            w.array[:] = big
+        rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
+                           work / f'{name}_out.rsf')
+        check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('bandpass holds a float input as float: its peak memory is '
+          'below the double run\'s by a float block',
+          peaks[1] - peaks[0] >= 0.5 * 4 * 4 * n1,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
     ## the first review's 3.4: the product is circular. a trace that
     ## drifts from 0 to 5 counts under the chain's flo=0.5, against the
@@ -2273,6 +2742,36 @@ def test_filter(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'filter {" ".join(args)} matches numpy', ok, detail)
 
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    a64  = fine64(rng, (4, 64))
+    src8 = work / 'flt_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    for args, fpts, apts in [
+        (['f=5,10,40,50', 'a=0,1,1,0'],
+         [5, 10, 40, 50],  [0, 1, 1, 0]),
+        (['f=20,30,40', 'a=1,0,1'],
+         [20, 30, 40],     [1, 0, 1]),
+    ]:
+        out = work / 'flt_out64.rsf'
+        p = run(build, 'filter', *args, src8, out=out)
+        check(f'filter {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        h   = np.interp(np.fft.rfftfreq(64, 0.004), fpts, apts)
+        ref = np.fft.irfft(np.fft.rfft(a64) * h, 64)
+        got = read_output(out)
+        check(f'filter {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'filter {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
     ## the first review's 3.4 for filter: a trapezoid on the drifting
     ## trace. its response has breaks, so its impulse response falls
     ## only as 1/t^2 and no pad is exact; n + max(n, 16/df) leaves 4.7e-4
@@ -2339,6 +2838,30 @@ def test_envelope(build, work):
             got = read_output(out)
             check(f'envelope hilbert n={n} matches imag(analytic)',
                   np.allclose(got, z.imag, rtol=1e-5, atol=1e-6))
+
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    for n in (64, 63):
+        a64  = fine64(rng, (4, n))
+        src8 = work / 'env_in64.rsf'
+        write_double(src8, a64, [
+            rsf.Axis(n, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(4, 0.1, 0.0, None, None)])
+        z = analytic(a64)
+        for args, ref in [([], np.abs(z)), (['hilbert=y'], z.imag)]:
+            out  = work / 'env_out64.rsf'
+            name = f'envelope {" ".join(args)} n={n} on double'
+            p = run(build, 'envelope', *args, src8, out=out)
+            check(f'{name} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            got = read_output(out)
+            check(f'{name} writes native_double',
+                  out_format(out) == 'native_double', out_format(out))
+            check(f'{name} matches numpy float64 to {DTOL:g}',
+                  got.dtype == np.float64 and got.shape == ref.shape and
+                  np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+                  f'max diff {np.max(np.abs(got - ref))}')
 
 
 ## ---- deco ----------------------------------------------------------
@@ -3499,6 +4022,56 @@ def test_detrend(build, work):
     p = run(build, 'detrend', 'knot=2000', 'smooth=0', src, out=out)
     check('detrend refuses a trace shorter than two knots',
           p.returncode != 0)
+
+    ## float64 in, float64 out: the trend was double already, and now
+    ## so are the samples, the residual and trendout=; the spline and
+    ## the gauss trend each against its numpy reference to 1e-13
+    a64 = np.empty((n2, n1))
+    for k in range(n2):
+        a64[k] = (5 * np.sin(2 * np.pi * x / 900.0 + k) + 0.02 * x
+                  + 0.3 * rng.standard_normal(n1))
+    src8  = work / 'dt_in64.rsf'
+    out8  = work / 'dt_out64.rsf'
+    tout8 = work / 'dt_trend64.rsf'
+    write_double(src8, a64, [rsf.Axis(n1, 0.5, 0.0, 'Time', 's'),
+                             rsf.Axis(n2, 1.0, 0.0, 'Station', None)])
+    p = run(build, 'detrend', 'knot=30', 'smooth=15', 'npass=3',
+            'conv=1e-6', f'trendout={tout8}', src8, out=out8)
+    check('detrend on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got, gtr = read_output(out8), read_output(tout8)
+        ref = np.stack([spline_trend_ref(a64[k], 60, 30, 3, 1e-6)
+                        for k in range(n2)])
+        check('detrend on double writes native_double, and so does '
+              'trendout=', out_format(out8) == 'native_double' and
+              out_format(tout8) == 'native_double',
+              f'{out_format(out8)} {out_format(tout8)}')
+        check(f'detrend on double: trendout= matches the numpy spline '
+              f'in float64 to {DTOL:g}',
+              gtr.dtype == np.float64 and
+              np.allclose(gtr, ref, rtol=DTOL, atol=DTOL),
+              f'{np.abs(gtr - ref).max()}')
+        check(f'detrend on double: the output is input minus trend to '
+              f'{DTOL:g}',
+              np.allclose(got, a64 - gtr, rtol=DTOL, atol=DTOL),
+              f'{np.abs(got - (a64 - gtr)).max()}')
+    p = run(build, 'detrend', 'type=gauss', 'smooth=25', src8, out=out8)
+    check('detrend type=gauss on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        sig = 25 / 0.5                                    # samples
+        h   = int(np.ceil(3.0 * sig))
+        ii  = np.arange(n1)
+        ie  = np.arange(n1 + 2 * h)
+        W   = np.exp(-0.5 * ((ii[:, None] + h - ie[None, :]) / sig) ** 2)
+        W[np.abs(ii[:, None] + h - ie[None, :]) > np.ceil(3.0 * sig)] = 0.0
+        ext = np.stack([detrend_extend(a, h) for a in a64])
+        ref = a64 - (ext @ W.T) / W.sum(1)[None, :]
+        got = read_output(out8)
+        check(f'detrend type=gauss on double matches the numpy convolution '
+              f'in float64 to {DTOL:g}',
+              out_format(out8) == 'native_double' and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'{np.abs(got - ref).max()}')
 
     ## the line C1's comment promises, which the first review's 3.9
     ## found missing: a line of slope 0.01 comes off exactly under the
@@ -10345,6 +10918,8 @@ def main():
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
+        test_cut(build, work)
+        test_mask(build, work)
         test_mutter(build, work)
         test_resamp(build, work)
         test_stretch(build, work)

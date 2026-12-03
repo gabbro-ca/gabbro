@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -17,6 +17,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -34,9 +35,10 @@ int gb_tool_envelope(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
     double   *cx   = NULL;
     cfft_plan plan = NULL;
-    int       hilb, nin, i, k;
+    int       hilb, nin, i, k, dbl;
     int64_t   total, ntr, tr;
     ssize_t   got;
     int       rc = 0;
@@ -68,12 +70,11 @@ int gb_tool_envelope(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("envelope", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nin = gb_axis_get(in, 1).n;
     if (gb_ndim(in) < 1 || nin < 2) {
@@ -83,20 +84,23 @@ int gb_tool_envelope(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to transform");
         goto done;
     }
     ntr  = total / nin;
-    data = malloc((size_t)total * sizeof *data);
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
     cx   = malloc((size_t)nin * 2 * sizeof *cx);
     plan = make_cfft_plan((size_t)nin);
-    if (data == NULL || cx == NULL || plan == NULL) {
+    if ((data == NULL && ddat == NULL) || cx == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("envelope", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -104,10 +108,10 @@ int gb_tool_envelope(int argc, char **argv)
     }
 
     for (tr = 0; tr < ntr; tr++) {
-        float *trace = data + tr * nin;
+        int64_t at = tr * nin;
 
         for (i = 0; i < nin; i++) {
-            cx[2 * i]     = trace[i];
+            cx[2 * i]     = dbl ? ddat[at + i] : (double)data[at + i];
             cx[2 * i + 1] = 0.0;
         }
         if (cfft_forward(plan, cx, 1.0) != 0) {
@@ -129,11 +133,15 @@ int gb_tool_envelope(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        for (i = 0; i < nin; i++)
-            trace[i] = hilb
-                     ? (float)cx[2 * i + 1]
-                     : (float)sqrt(cx[2 * i]     * cx[2 * i]
-                                 + cx[2 * i + 1] * cx[2 * i + 1]);
+        for (i = 0; i < nin; i++) {
+            double v = hilb
+                     ? cx[2 * i + 1]
+                     : sqrt(cx[2 * i]     * cx[2 * i]
+                          + cx[2 * i + 1] * cx[2 * i + 1]);
+
+            if (dbl) ddat[at + i] = v;
+            else     data[at + i] = (float)v;
+        }
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -146,13 +154,15 @@ int gb_tool_envelope(int argc, char **argv)
         rc = gbcli_fail("envelope", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("envelope", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     free(cx);
     if (plan) destroy_cfft_plan(plan);
     gb_close(in, &e);
