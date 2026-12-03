@@ -109,6 +109,7 @@ Newest entries appear at the top of each section.
 - `1d0afa38` (2026-12-03) Merge fix-218 into fixes-round-5: fft3 refuses opt=y past 2146636800, ttfield runs every thread a budget past 2^31 threads allows, and convolve takes a whole lag past an int as on the grid (#218); HISTORY kept newest first
 - `269ca6aa` (2026-12-03) Merge fix-217 into fixes-round-5: mtuq.import_posterior refuses a delta_95 that does not read as numbers, leaves out and says a summary value that is not a number or not a json object, and drops and counts a complex sample (#217); HISTORY kept newest first
 - `31003303` (2026-12-03) Merge fix-216 into fixes-round-5: sac.write takes a key given as None as not given and refuses a value its header word cannot hold in one sentence naming the key (#216); HISTORY kept newest first
+- `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
 - `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts
 - `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
