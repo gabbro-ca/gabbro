@@ -61,7 +61,7 @@ pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
         bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
     }
     let out = Axis {
-        n: half_len(nfft) as i32,
+        n: half_len(nfft),
         d: snap(1.0 / (nfft as f64 * ax1.d)),
         o: 0.0,
         label: Some("Frequency".into()),
@@ -101,7 +101,7 @@ pub fn inverse_len(nc: usize, n1: Option<i64>, rec: &Replaced) -> Result<usize> 
 /// back the typed values, else one derived from the frequency axis.
 pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
     Axis {
-        n: nfft as i32,
+        n: nfft,
         d: match rec.d {
             Some(d) if d > 0.0 => d,
             _ => snap(1.0 / (nfft as f64 * ax1.d)),
@@ -153,7 +153,7 @@ pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
 pub fn inverse_meta(m: &Meta, n1: Option<i64>) -> Result<(usize, Meta)> {
     let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
     let rec = recorded(m);
-    let nfft = inverse_len(ax1.n.max(0) as usize, n1, &rec)?;
+    let nfft = inverse_len(ax1.n, n1, &rec)?;
     let mut out = m.clone();
     out.remove_prefix("fft1_");
     out.axes[0] = inverse_axis(ax1, nfft, &rec);

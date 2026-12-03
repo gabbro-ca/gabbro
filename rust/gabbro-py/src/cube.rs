@@ -32,15 +32,17 @@ pub(crate) struct PyAxis(Axis);
 impl PyAxis {
     #[new]
     #[pyo3(signature = (n, d=1.0, o=0.0, label=None, unit=None))]
-    fn new(n: i32, d: f64, o: f64, label: Option<String>, unit: Option<String>) -> PyResult<Self> {
-        if n < 0 {
-            return Err(PyValueError::new_err(format!("an axis holds zero or more samples, not {n}")));
-        }
+    fn new(n: i64, d: f64, o: f64, label: Option<String>, unit: Option<String>) -> PyResult<Self> {
+        // as many samples as a header's count holds, none negative
+        let n = usize::try_from(n)
+            .ok()
+            .filter(|&n| n <= i32::MAX as usize)
+            .ok_or_else(|| PyValueError::new_err(format!("an axis holds 0 to {} samples, not {n}", i32::MAX)))?;
         Ok(PyAxis(Axis { n, d, o, label, unit }))
     }
 
     #[getter]
-    fn n(&self) -> i32 {
+    fn n(&self) -> usize {
         self.0.n
     }
     #[getter]
@@ -63,7 +65,7 @@ impl PyAxis {
     /// The sample coordinates, o + d * arange(n).
     fn coords<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
         let a = &self.0;
-        PyArray1::from_vec(py, (0..a.n.max(0)).map(|i| a.o + a.d * i as f64).collect())
+        PyArray1::from_vec(py, (0..a.n).map(|i| a.o + a.d * i as f64).collect())
     }
 
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {

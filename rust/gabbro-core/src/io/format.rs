@@ -107,11 +107,6 @@ impl Precision {
     }
 }
 
-/// `fmt` holds samples of type `T`.
-pub(crate) fn fits<T: Sample>(fmt: Format) -> bool {
-    fmt == T::FORMAT || (T::FORMAT == Format::NativeFloat && fmt == Format::XdrFloat)
-}
-
 /// Reverse each sample's bytes: big-endian (xdr) to native, or back, on a
 /// little-endian host. A big-endian host already has xdr's order.
 pub(crate) fn swap_bytes<T: Sample>(data: &mut [T]) {

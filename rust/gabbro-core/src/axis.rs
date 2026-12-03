@@ -11,7 +11,7 @@ pub const MAX_DIM: usize = 9;
 /// One axis: sample count, interval, origin, and optional label and unit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Axis {
-    pub n: i32,
+    pub n: usize,
     pub d: f64,
     pub o: f64,
     pub label: Option<String>,
@@ -19,7 +19,7 @@ pub struct Axis {
 }
 
 impl Axis {
-    pub fn new(n: i32, d: f64, o: f64) -> Self {
+    pub fn new(n: usize, d: f64, o: f64) -> Self {
         Axis { n, d, o, label: None, unit: None }
     }
 }

@@ -39,7 +39,7 @@ impl StepSpec for BandpassSpec {
         }
         let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
         // settles every refusal on the axis before the output exists
-        let plan = BandpassPlan::new(ax1.n.max(0) as usize, ax1.d, &self.0)?;
+        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }
@@ -186,7 +186,7 @@ impl StepSpec for WindowSpec {
                 }
                 let n1 = m.axes.first().map(|a| a.n).unwrap_or(0);
                 let row = |name: &String| {
-                    (1..=n1 as usize)
+                    (1..=n1)
                         .find(|k| m.get(&format!("key{k}")) == Some(name.as_str()))
                         .map(|k| k - 1)
                         .ok_or_else(|| Error::new(format!("--rows names \"{name}\" but no key1=..key{n1}= holds it")))

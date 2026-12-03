@@ -18,6 +18,9 @@ use crate::{bail, Result};
 
 // ---- the header ----------------------------------------------------------
 
+/// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
+const AXIS_KEYS: [&str; 5] = ["n", "d", "o", "label", "unit"];
+
 /// A header's bindings, its history lines, and its element format.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Header {
@@ -40,7 +43,7 @@ pub fn is_reserved(k: &str) -> bool {
     if k == "esize" || k == "data_format" || k == "in" {
         return true;
     }
-    ["n", "d", "o", "label", "unit"].iter().any(|stem| {
+    AXIS_KEYS.iter().any(|stem| {
         k.strip_prefix(stem)
             .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
             .unwrap_or(false)
@@ -71,7 +74,8 @@ impl Header {
     /// Axis `i` (1-based); an axis inside ndim with no binding is one sample.
     pub fn axis(&self, i: usize) -> Axis {
         let mut ax = Axis::default();
-        if let Some(n) = self.dict.get(&format!("n{i}")).and_then(parse_int) {
+        // a negative count is refused by guard when the header is read
+        if let Some(n) = self.dict.get(&format!("n{i}")).and_then(parse_int).and_then(|n| usize::try_from(n).ok()) {
             ax.n = n;
         }
         if let Some(d) = self.dict.get(&format!("d{i}")).and_then(parse_double) {
@@ -91,12 +95,12 @@ impl Header {
 
     /// The counts n1..n_ndim, axis 1 first.
     pub fn shape(&self) -> Vec<usize> {
-        self.axes().iter().map(|a| a.n.max(0) as usize).collect()
+        self.axes().iter().map(|a| a.n).collect()
     }
 
     /// Elements in the file, or None when the product overflows.
     pub fn size(&self) -> Option<i64> {
-        self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(a.n as i64))
+        self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
     }
 
     pub fn esize(&self) -> usize {
@@ -119,8 +123,9 @@ impl Header {
         if !(1..=MAX_DIM).contains(&i) {
             bail!("axis {i} outside 1..{MAX_DIM}");
         }
-        if ax.n < 0 {
-            bail!("axis {i} has negative n {}", ax.n);
+        // the header's count is the C tools' int
+        if ax.n > i32::MAX as usize {
+            bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
         }
         for s in [&ax.label, &ax.unit].into_iter().flatten() {
             if !grammar::value_ok(s) {
@@ -145,7 +150,7 @@ impl Header {
     /// Drop axis `i` and every axis key above it.
     pub fn truncate_axes(&mut self, nd: usize) {
         for i in nd + 1..=MAX_DIM {
-            for stem in ["n", "d", "o", "label", "unit"] {
+            for stem in AXIS_KEYS {
                 self.dict.remove(&format!("{stem}{i}"));
             }
         }
@@ -201,15 +206,13 @@ impl Header {
                 }
             }
         }
-        if self.size().is_none() {
-            bail!("the product of n1..n{} overflows int64", self.ndim());
-        }
+        let Some(size) = self.size() else { bail!("the product of n1..n{} overflows int64", self.ndim()) };
         if self.format != Format::AsciiFloat {
             if let Some(n) = self.dict.get("esize").and_then(parse_int)
                 && n as usize != self.format.esize() {
                     bail!("esize={n} disagrees with {}", self.format.name());
                 }
-            if self.size().and_then(|s| s.checked_mul(self.esize() as i64)).is_none() {
+            if size.checked_mul(self.esize() as i64).is_none() {
                 bail!("the byte count of the shape overflows int64");
             }
         }
@@ -247,7 +250,7 @@ impl Header {
             }
         };
         for i in 1..=self.ndim() {
-            for stem in ["n", "d", "o", "label", "unit"] {
+            for stem in AXIS_KEYS {
                 key_line(&mut b, &format!("{stem}{i}"));
             }
         }
@@ -264,7 +267,7 @@ impl Header {
     /// tool's output carries them, quoted) and its history.
     pub fn meta(&self) -> Meta {
         let nd = self.ndim();
-        let stray = |i: usize| ["d", "o", "label", "unit"].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
+        let stray = |i: usize| AXIS_KEYS[1..].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
         let last = (nd + 1..=MAX_DIM).rev().find(|&i| stray(i)).unwrap_or(nd);
         Meta {
             axes: self.axes(),

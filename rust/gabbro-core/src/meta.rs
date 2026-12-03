@@ -45,9 +45,11 @@ impl Meta {
     pub fn of_shape(counts: &[usize]) -> Result<Meta> {
         let axes = counts
             .iter()
-            .map(|&n| match i32::try_from(n) {
-                Ok(n) => Ok(Axis::new(n, 1.0, 0.0)),
-                Err(_) => Err(crate::Error::new(format!("an axis of {n} samples is past the {} a header holds", i32::MAX))),
+            .map(|&n| {
+                if n > i32::MAX as usize {
+                    bail!("an axis of {n} samples is past the {} a header holds", i32::MAX);
+                }
+                Ok(Axis::new(n, 1.0, 0.0))
             })
             .collect::<Result<_>>()?;
         Ok(Meta { axes, ..Meta::default() })
@@ -55,7 +57,7 @@ impl Meta {
 
     /// The sample counts, axis 1 first.
     pub fn counts(&self) -> Vec<usize> {
-        self.axes.iter().map(|a| a.n.max(0) as usize).collect()
+        self.axes.iter().map(|a| a.n).collect()
     }
 
     /// The value of a free key.

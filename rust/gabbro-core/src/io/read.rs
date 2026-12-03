@@ -5,7 +5,6 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of src/libgb/file.c; implements docs/specs/rsf-v1.md.
 
-use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -13,7 +12,7 @@ use std::path::{Path, PathBuf};
 use memmap2::Mmap;
 use same_file::Handle;
 
-use crate::io::format::{Format, Precision, Sample, decode, fits, swap_bytes};
+use crate::io::format::{Format, Precision};
 use crate::io::grammar::{self, Dict, HDR_MAX, SEP};
 use crate::io::header::Header;
 use crate::io::stream::{std_is_file, stream_path, Std};
@@ -22,10 +21,23 @@ use crate::{bail, Error, Result};
 // ---- reading -------------------------------------------------------------
 
 enum Source {
-    /// The whole binary, mapped; `pos` is how far sequential reads got.
+    /// The whole binary, mapped (`map` is None for an empty one), at bytes
+    /// `off..off + len` of the file; `pos` is how far sequential reads got.
     Mapped { map: Option<Mmap>, off: usize, len: usize, pos: usize },
-    /// A pipe: bytes taken past the header first, then the stream.
-    Stream { push: Vec<u8>, push_pos: usize, r: Box<dyn Read> },
+    /// A pipe: the bytes already read past the header, then the rest of
+    /// the stream, chained into one reader.
+    Stream(Box<dyn Read>),
+}
+
+impl Source {
+    /// A mapped binary's bytes.
+    fn mapped(&self) -> Option<&[u8]> {
+        match self {
+            Source::Mapped { map: Some(m), off, len, .. } => Some(&m[*off..*off + *len]),
+            Source::Mapped { map: None, .. } => Some(&[]),
+            Source::Stream(_) => None,
+        }
+    }
 }
 
 /// An RSF file open for reading.
@@ -135,11 +147,7 @@ impl Input {
                 binary = stream_path.clone().map(|p| (p, off));
                 Source::Mapped { map, off, len: want, pos: 0 }
             }
-            Some(rest) => Source::Stream {
-                push: rest,
-                push_pos: 0,
-                r: Box::new(io::stdin().lock()),
-            },
+            Some(rest) => Source::Stream(Box::new(io::Cursor::new(rest).chain(io::stdin().lock()))),
             None => {
                 let in_val = header.dict.get("in").ok_or_else(|| Error::new("header has no in= key"))?;
                 if in_val == "stdin" {
@@ -179,38 +187,28 @@ impl Input {
 
     /// The whole binary as one slice, when it is memory-mapped.
     pub fn mapped(&self) -> Option<&[u8]> {
-        match &self.src {
-            Source::Mapped { map, off, len, .. } => Some(match map {
-                Some(m) => &m[*off..*off + *len],
-                None => &[],
-            }),
-            Source::Stream { .. } => None,
-        }
+        self.src.mapped()
     }
 
     /// Fill `buf` with the next bytes of the binary, or fail if it ends.
     pub fn read_exact(&mut self, buf: &mut [u8]) -> Result<()> {
         match &mut self.src {
             Source::Mapped { map, off, len, pos } => {
-                if *pos + buf.len() > *len {
+                let end = *pos + buf.len();
+                if end > *len {
                     bail!("the input ended early");
                 }
-                if !buf.is_empty() {
-                    let m = map.as_ref().unwrap();
-                    buf.copy_from_slice(&m[*off + *pos..*off + *pos + buf.len()]);
+                // an empty binary has no map, and only an empty read gets here
+                if let Some(m) = map {
+                    buf.copy_from_slice(&m[*off + *pos..*off + end]);
                 }
-                *pos += buf.len();
+                *pos = end;
                 Ok(())
             }
-            Source::Stream { push, push_pos, r } => {
-                let take = (push.len() - *push_pos).min(buf.len());
-                buf[..take].copy_from_slice(&push[*push_pos..*push_pos + take]);
-                *push_pos += take;
-                r.read_exact(&mut buf[take..]).map_err(|e| match e.kind() {
-                    io::ErrorKind::UnexpectedEof => Error::new("the input ended early"),
-                    _ => Error::io(format!("cannot read binary: {e}")),
-                })
-            }
+            Source::Stream(r) => r.read_exact(buf).map_err(|e| match e.kind() {
+                io::ErrorKind::UnexpectedEof => Error::new("the input ended early"),
+                _ => Error::io(format!("cannot read binary: {e}")),
+            }),
         }
     }
 
@@ -224,28 +222,15 @@ impl Input {
                 *pos += n;
                 Ok(())
             }
-            Source::Stream { .. } => {
-                let mut sink = vec![0u8; n.min(1 << 20)];
-                let mut left = n;
-                while left > 0 {
-                    let k = left.min(sink.len());
-                    self.read_exact(&mut sink[..k])?;
-                    left -= k;
+            Source::Stream(r) => {
+                let got = io::copy(&mut r.by_ref().take(n as u64), &mut io::sink())
+                    .map_err(|e| Error::io(format!("cannot read binary: {e}")))?;
+                if got < n as u64 {
+                    bail!("the input ended early");
                 }
                 Ok(())
             }
         }
-    }
-
-    /// The whole binary: borrowed from the map, or read from the pipe.
-    pub fn bytes(&mut self) -> Result<Cow<'_, [u8]>> {
-        let want = (self.header.size().unwrap() as usize) * self.header.esize();
-        if self.mapped().is_some() {
-            return Ok(Cow::Borrowed(self.mapped().unwrap()));
-        }
-        let mut v = vec![0u8; want];
-        self.read_exact(&mut v)?;
-        Ok(Cow::Owned(v))
     }
 
     /// The precision of a real-valued input (f32 for native and xdr
@@ -256,39 +241,4 @@ impl Input {
             Error::new(format!("real data only (float or double); run dd first (data_format is {})", fmt.name()))
         })
     }
-
-    /// The whole binary as native samples of type `T`: f32 from native or
-    /// xdr floats, f64 from native doubles.
-    pub fn reals<T: Sample>(&mut self) -> Result<Vec<T>> {
-        let fmt = self.header.format;
-        if !fits::<T>(fmt) {
-            bail!("data_format is {}, not {}", fmt.name(), T::FORMAT.name());
-        }
-        let bytes = self.bytes()?;
-        Ok(decode::<T>(&bytes, fmt).into_owned())
-    }
-
-    /// The next `out.len()` samples, read straight into `out` (xdr
-    /// swapped to native).
-    pub fn read_reals<T: Sample>(&mut self, out: &mut [T]) -> Result<()> {
-        let fmt = self.header.format;
-        if !fits::<T>(fmt) {
-            bail!("data_format is {}, not {}", fmt.name(), T::FORMAT.name());
-        }
-        self.read_exact(bytemuck::cast_slice_mut(out))?;
-        if fmt != T::FORMAT {
-            swap_bytes(out);
-        }
-        Ok(())
-    }
-
-    /// The whole binary as native floats (xdr swapped).
-    pub fn floats(&mut self) -> Result<Vec<f32>> {
-        let fmt = self.header.format;
-        if !fmt.is_float() {
-            bail!("float data only; run dd first (data_format is {})", fmt.name());
-        }
-        self.reals::<f32>()
-    }
 }
-

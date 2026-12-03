@@ -162,7 +162,7 @@ pub fn window_axes(axes: &[Axis], wins: &[Win]) -> Vec<Axis> {
     axes.iter()
         .zip(wins)
         .map(|(a, w)| Axis {
-            n: w.n as i32,
+            n: w.n,
             o: snap(a.o + w.f as f64 * a.d),
             d: snap(a.d * w.j as f64),
             ..a.clone()
