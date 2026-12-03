@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
 - `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts
 - `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
 - `61adc372` (2026-12-03) adr: the records of #221 claim no more than the stat tier keeps
