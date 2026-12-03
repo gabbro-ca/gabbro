@@ -6099,6 +6099,63 @@ static const gb_example examples_velbody[] = {
       "velbody: r2= must be given", 1 },
 };
 
+static const gb_param params_vsgate[] = {
+    { "ref",    "string", NULL,
+      "the volume compared against, the input's axes; must be given", NULL },
+    { "top",    "string", NULL,
+      "the input's layer tops, elevation in metres, the input's "
+      "axes (jointvs topout=); must be given", NULL },
+    { "reftop", "string", NULL,
+      "ref='s layer tops, the input's axes; default top=", NULL },
+    { "sens",   "string", NULL,
+      "the input's sensitivity, the input's axes (jointvs "
+      "sensout=): the cells at or above floor= counted and "
+      "correlated apart", NULL },
+    { "floor",  "float",  "the input's jointvs_sens_floor",
+      "the sensitivity floor of sens=", NULL },
+    { "at",     "string", "900,500,0,-500,-1000,-1500,-2000,-3000",
+      "the elevations compared, metres, separated by commas", NULL },
+    { "tol",    "float",  "0.05",
+      "the band about a ratio of 1", NULL },
+};
+static const char desc_vsgate[] =
+    "The stability gates of a joint shear-velocity inversion\n"
+    "(docs/specs/joint-vs-v1.md sect. 4): a volume against another made\n"
+    "from other data, settings or path, cell by cell at fixed elevations,\n"
+    "as the program's gates compared its runs. The input and ref= are\n"
+    "fields on (layer, x, y) as jointvs writes them (Vs, Vp/Vs or any\n"
+    "positive field), a cell holding a value where it is finite and above\n"
+    "zero in every layer; top= is the layer tops' elevation in metres on\n"
+    "the input's axes (jointvs topout=), and reftop= ref='s (default top=).\n"
+    "At each elevation of at= (metres) a cell takes the value of the layer\n"
+    "whose top is the deepest at or above the elevation, the top layer\n"
+    "where the surface lies below it. Over the cells both hold, per\n"
+    "elevation: the count; the Pearson correlation of the lateral anomaly,\n"
+    "ln of each value over the elevation's median; the median of the input\n"
+    "over ref=; the share of cells within tol= of a ratio of 1; and, with\n"
+    "sens= (a field of the input's axes, jointvs sensout=), the cells at or\n"
+    "above floor= (default the input's jointvs_sens_floor) and the\n"
+    "correlation over them, written only for more than 10 such cells.\n"
+    "Output: float, n1 = 7 (elevation m, cells, correlation, median ratio,\n"
+    "share within tol=, cells above the floor, correlation above it), n2 =\n"
+    "the elevations; nan where a statistic has too few cells. numpy only.\n";
+static const char *const usage_vsgate[] = {
+    "" GB_CLI_PREFIX "vsgate ref=b.rsf top=top.rsf [reftop=topb.rsf] [sens=sens.rsf floor=5] [at=900,500,0,-500,-1000,-1500,-2000,-3000] [tol=0.05] a.rsf table.rsf",
+    "" GB_CLI_PREFIX "vsgate ref=gate/vs.rsf top=run/top.rsf sens=run/sens.rsf run/vs.rsf gate_path.rsf",
+};
+static const gb_input inputs_vsgate[] = {
+    { "a.rsf", "one", "float",
+      "the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+};
+static const gb_example examples_vsgate[] = {
+    { "The volume compared against must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=1 > v.rsf; " GB_CLI_PREFIX "vsgate top=v.rsf v.rsf t.rsf",
+      "vsgate: ref= must be given", 1 },
+};
+static const char *const refs_vsgate[] = {
+    "Pearson, K., 1895, Note on regression and inheritance in the case of two parents: Proceedings of the Royal Society of London, 58, 240-242, doi:10.1098/rspl.1895.0041.",
+};
+
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
       "samples in the trace; must be given", NULL },
@@ -7068,6 +7125,12 @@ const gb_tool gb_tools[] = {
       inputs_velbody, NP(inputs_velbody),
       examples_velbody, NP(examples_velbody),
       NULL, 0, 0, gb_tool_velbody, NULL },
+    { "vsgate",     "Two shear-velocity volumes compared at elevations: the gates of a joint inversion.",
+      desc_vsgate, usage_vsgate, NP(usage_vsgate),
+      params_vsgate, NP(params_vsgate),
+      inputs_vsgate, NP(inputs_vsgate),
+      examples_vsgate, NP(examples_vsgate),
+      refs_vsgate, NP(refs_vsgate), 0, gb_tool_vsgate, NULL },
     { "wavelet",    "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),

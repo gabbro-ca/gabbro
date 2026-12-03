@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -102,6 +102,7 @@ _gb_params() {
     ttfield) echo "stations= air= r0= fine= boxh= boxup= boxdown= r0f= frac= order= step= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
     velbody) echo "op= x0= y0= rad= r1= r2= fac= amin= amax= coord= col=" ;;
+    vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
@@ -268,6 +269,7 @@ complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbttfield
 complete -o nospace -o filenames -F _gb_complete gbvelan
 complete -o nospace -o filenames -F _gb_complete gbvelbody
+complete -o nospace -o filenames -F _gb_complete gbvsgate
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle
 complete -o nospace -o filenames -F _gb_complete gbwindow

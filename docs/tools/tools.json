@@ -4362,6 +4362,43 @@
    "page": "velbody.md"
   },
   {
+   "name": "vsgate",
+   "binary": "gbvsgate",
+   "summary": "Two shear-velocity volumes compared at elevations: the gates of a joint inversion.",
+   "description": "The stability gates of a joint shear-velocity inversion\n(docs/specs/joint-vs-v1.md sect. 4): a volume against another made\nfrom other data, settings or path, cell by cell at fixed elevations,\nas the program's gates compared its runs. The input and ref= are\nfields on (layer, x, y) as jointvs writes them (Vs, Vp/Vs or any\npositive field), a cell holding a value where it is finite and above\nzero in every layer; top= is the layer tops' elevation in metres on\nthe input's axes (jointvs topout=), and reftop= ref='s (default top=).\nAt each elevation of at= (metres) a cell takes the value of the layer\nwhose top is the deepest at or above the elevation, the top layer\nwhere the surface lies below it. Over the cells both hold, per\nelevation: the count; the Pearson correlation of the lateral anomaly,\nln of each value over the elevation's median; the median of the input\nover ref=; the share of cells within tol= of a ratio of 1; and, with\nsens= (a field of the input's axes, jointvs sensout=), the cells at or\nabove floor= (default the input's jointvs_sens_floor) and the\ncorrelation over them, written only for more than 10 such cells.\nOutput: float, n1 = 7 (elevation m, cells, correlation, median ratio,\nshare within tol=, cells above the floor, correlation above it), n2 =\nthe elevations; nan where a statistic has too few cells. numpy only.\n",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "top",
+     "type": "string"
+    },
+    {
+     "name": "reftop",
+     "type": "string"
+    },
+    {
+     "name": "sens",
+     "type": "string"
+    },
+    {
+     "name": "floor",
+     "type": "float"
+    },
+    {
+     "name": "at",
+     "type": "string"
+    },
+    {
+     "name": "tol",
+     "type": "float"
+    }
+   ],
+   "page": "vsgate.md"
+  },
+  {
    "name": "wavelet",
    "binary": "gbwavelet",
    "summary": "Generate a Ricker or Ormsby wavelet trace.",

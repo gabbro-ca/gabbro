@@ -10590,6 +10590,74 @@ def test_jointvs(build, work):
         check('jointvs J11 refuses a Vp cube of another layer count', pr.returncode != 0 and 'layers' in pr.stderr, pr.stderr)
 
 
+## ---- vsgate: two volumes compared at elevations (docs/specs/joint-vs-v1.md sect. 4)
+
+def test_vsgate(build, work):
+    ## G1: the statistics against an explicit loop over the cells: 12 cells of
+    ## 4 layers of 300 m under surfaces from 900 to 1100 m, a second volume
+    ## the first with 10 per cent noise, one cell empty in it; at 1000 m some
+    ## surfaces lie below the elevation and their top layer is read
+    rng = np.random.default_rng(20261129)
+    nl, nx, ny = 4, 4, 3
+    zs  = rng.uniform(900.0, 1100.0, (ny, nx))
+    top = np.stack([zs - 300.0 * k for k in range(nl)], axis=-1)            # (y, x, layer)
+    va  = rng.uniform(800.0, 3000.0, (ny, nx, nl))
+    vb  = va * np.exp(0.1 * rng.standard_normal((ny, nx, nl)))
+    vb[1, 2] = 0.0
+    sn  = rng.uniform(0.0, 1.0, (ny, nx, nl))
+    ax  = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'), rsf.Axis(ny, 100, 0, 'y', 'm')]
+    for name, arr in (('a', va), ('b', vb), ('top', top), ('sens', sn)):
+        write_input(work / f'vg_{name}.rsf', arr.astype('=f4'), ax)
+    at  = [1000.0, 500.0, 0.0, -2000.0]
+    out = work / 'vg_t.rsf'
+    pr  = run(build, 'vsgate', f'ref={work / "vg_b.rsf"}', f'top={work / "vg_top.rsf"}', f'sens={work / "vg_sens.rsf"}',
+              'floor=0.3', 'at=' + ','.join('%g' % z for z in at), 'tol=0.1', work / 'vg_a.rsf', out=out)
+    check('vsgate G1 runs', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(-1, 7)
+        a32, b32, t32, s32 = (x.astype('=f4').astype('f8') for x in (va, vb, top, sn))
+        ref = []
+        for z in at:
+            ra, rb, rs = [], [], []
+            for iy in range(ny):
+                for ix in range(nx):
+                    if not (np.all(a32[iy, ix] > 0) and np.all(b32[iy, ix] > 0)):
+                        continue
+                    j = 0
+                    for k in range(nl):
+                        if t32[iy, ix, k] >= z:
+                            j = k
+                    ra.append(a32[iy, ix, j])
+                    rb.append(b32[iy, ix, j])
+                    rs.append(s32[iy, ix, j])
+            ra, rb, rs = np.array(ra), np.array(rb), np.array(rs)
+            la, lb = np.log(ra / np.median(ra)), np.log(rb / np.median(rb))
+            hi = rs >= 0.3
+            ref.append([z, len(ra), np.corrcoef(la, lb)[0, 1], np.median(ra / rb), np.mean(np.abs(ra / rb - 1) <= 0.1),
+                        hi.sum(), np.corrcoef(la[hi], lb[hi])[0, 1] if hi.sum() > 10 else np.nan])
+        ref = np.array(ref)
+        check('vsgate G1 every statistic as the explicit loop computes it',
+              np.allclose(got, ref, rtol=1e-12, atol=1e-12, equal_nan=True), f'{got} against {ref}')
+        check('vsgate G1 the empty cell left out', np.all(got[:, 1] == 11), f'{got[:, 1]}')
+    ## G2: a volume against itself: correlation 1, ratio 1, every cell within the band
+    pr = run(build, 'vsgate', f'ref={work / "vg_a.rsf"}', f'top={work / "vg_top.rsf"}', 'at=0', work / 'vg_a.rsf',
+             out=work / 'vg_s.rsf')
+    if pr.returncode == 0:
+        s = read_output(work / 'vg_s.rsf').ravel()
+        check('vsgate G2 a volume against itself', np.isclose(s[2], 1.0) and s[3] == 1.0 and s[4] == 1.0 and np.isnan(s[5]),
+              f'{s}')
+    else:
+        check('vsgate G2 runs', False, pr.stderr)
+    ## G3: refusals
+    write_input(work / 'vg_small.rsf', np.ones((2, 2, nl), '=f4'), [ax[0], rsf.Axis(2, 100, 0, None, None), rsf.Axis(2, 100, 0, None, None)])
+    for args, word, what in (([f'top={work / "vg_top.rsf"}'], 'ref=', 'no ref='),
+                             ([f'ref={work / "vg_small.rsf"}', f'top={work / "vg_top.rsf"}'], "input's axes", 'a ref= of other axes'),
+                             ([f'ref={work / "vg_b.rsf"}', f'top={work / "vg_top.rsf"}', f'sens={work / "vg_sens.rsf"}'], 'floor=',
+                              'sens= without floor= or the header key')):
+        pr = run(build, 'vsgate', *args, work / 'vg_a.rsf', out=work / 'vg_x.rsf')
+        check(f'vsgate G3 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+
+
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
 
 def dv_write(path, arr, axes, keys=None):
@@ -10979,6 +11047,7 @@ def main():
         test_recovery(build, work)
         test_rayleigh(build, work)
         test_jointvs(build, work)
+        test_vsgate(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)

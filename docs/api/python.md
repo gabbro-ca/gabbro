@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 08:37 MST
+Updated 2026-12-03 11:22 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -105,6 +105,10 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
       members: [run]
 
 ::: gabbro.passive.raytomo
+    options:
+      members: [run]
+
+::: gabbro.passive.vsgate
     options:
       members: [run]
 

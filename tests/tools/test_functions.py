@@ -203,6 +203,79 @@ def rewritten(name, res, path, work, store):
           f'{out.read_bytes()[:200]!r} vs {Path(path).read_bytes()[:200]!r}')
 
 
+def gates(build, work):
+    '''vsgate, a function from its first commit: two volumes on
+    (layer, x, y) in, the gates at elevations out as a table, against
+    its command line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import vsgate
+
+    rng = np.random.default_rng(20261203)
+    nl, nx, ny = 4, 6, 5
+    zs  = rng.uniform(900.0, 1100.0, (ny, nx))
+    top = np.stack([zs - 300.0 * k for k in range(nl)], axis=-1)
+    va  = rng.uniform(800.0, 3000.0, (ny, nx, nl))
+    vb  = va * np.exp(0.1 * rng.standard_normal((ny, nx, nl)))
+    vb[1, 2] = 0.0
+    gax = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'),
+           rsf.Axis(ny, 100, 0, 'y', 'm')]
+
+    def put(name, arr, axes=gax, keys=None):
+        with rsf.create(name, axes, dtype='float32', pack=True, keys=keys) as w:
+            w.array[:] = arr.astype('=f4')
+        return name
+
+    a     = put('vga.rsf', va, keys={'jointvs_sens_floor': '0.25'})
+    b     = put('vgb.rsf', vb)
+    tp    = put('vgtop.rsf', top)
+    tb    = put('vgtopb.rsf', top + rng.uniform(-20.0, 20.0, (ny, nx, 1)))
+    sn    = put('vgsens.rsf', rng.uniform(0.0, 1.0, (ny, nx, nl)))
+    sm    = put('vgsmall.rsf', np.ones((2, 2, nl)),
+                axes=[gax[0], rsf.Axis(2, 100, 0, 'x', 'm'), rsf.Axis(2, 100, 0, 'y', 'm')])
+    base  = dict(ref=b, top=tp)
+    bargs = [f'ref={b}', f'top={tp}']
+    full  = dict(reftop=tb, sens=sn, floor=0.3, at=[1000, 500, 0, -2000], tol=0.1)
+    calls = [
+        ('by the page\'s defaults', base, bargs),
+        ('with every option', dict(base, **full),
+         bargs + [f'reftop={tb}', f'sens={sn}', 'floor=0.3', 'at=1000,500,0,-2000', 'tol=0.1']),
+        ('the floor from the input\'s header', dict(base, sens=sn, at=[950, -100]),
+         bargs + [f'sens={sn}', 'at=950,-100']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'vg{i}.rsf'
+        p   = shell(build, 'vsgate', *argv, a, out)
+        check(f'vsgate {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('vsgate', vsgate.run, a, **kw)
+        same_as_file(f'vsgate {what}', res, out, rsf, np)
+        rewritten(f'vsgate {what}', res, out, work, store)
+        check(f'vsgate {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and len(heard) == len(kw.get('at', vsgate.AT))
+              and [f'vsgate: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    held = {k: held_copy(f, rsf, store, np) for k, f in (('ref', b), ('top', tp), ('reftop', tb),
+                                                        ('sens', sn))}
+    res, _, _ = hear('vsgate', vsgate.run, held_copy(a, rsf, store, np), **dict(full, **held))
+    same_as_file('vsgate from stores held in memory', res, 'vg1.rsf', rsf, np)
+    check('vsgate: the result carries its band and floor and says where it came from',
+          res.header == {'vsgate_tol': '0.1', 'vsgate_floor': '0.3'} and len(res.history) == 1
+          and res.history[0].startswith('# vsgate ') and 'ref:(memory) top:(memory)' in res.history[0]
+          and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    for what, inp, kw, argv in [
+            ('no ref', a, dict(top=tp), [f'top={tp}']),
+            ('a ref of other axes', a, dict(base, ref=sm), [f'ref={sm}', f'top={tp}']),
+            ('sens without a floor or the input\'s key', b, dict(ref=a, top=tp, sens=sn),
+             [f'ref={a}', f'top={tp}', f'sens={sn}']),
+            ('a band of zero', a, dict(base, tol=0), bargs + ['tol=0'])]:
+        got = refused(vsgate.run, inp, **kw)
+        p   = shell(build, 'vsgate', *argv, inp, 'vgbad.rsf')
+        check(f'vsgate refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'vsgate' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'vsgate: {got[1]}\n' and not Path('vgbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -581,6 +654,7 @@ def main():
               got is not None and got[0] == 'recovery' and got[2] == '' and p.returncode == 1
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    gates(build, work)
 
     location(build, work)
     source_location(build, work, rsf, store, np)
