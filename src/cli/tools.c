@@ -1237,14 +1237,16 @@ static const char desc_deco[] =
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
     "output sits on the input's own grid. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The autocorrelation, the solve and the\n"
+    "filter are double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_deco[] = {
     "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
 };
 static const gb_input inputs_deco[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deco[] = {

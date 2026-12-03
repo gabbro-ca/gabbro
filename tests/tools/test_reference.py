@@ -2971,6 +2971,35 @@ def test_deco(build, work):
         check(f'deco {" ".join(args)} matches the direct solve', ok,
               detail)
 
+    ## float64 (issue #195): the same cases on a double input of
+    ## values float32 cannot hold, written as native_double and held
+    ## to the direct solve in float64 at the double tolerance
+    a64  = np.stack([np.convolve(r, wav)[:80] for r in refl]) + 1e-9
+    src8 = work / 'dec_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(80, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, nf, gap, eps, ens in [
+        (['nf=6'],                          6,  1, 0.001, False),
+        (['nf=10', 'gap=3'],                10, 3, 0.001, False),
+        (['nf=8', 'ensemble=y'],            8,  1, 0.001, True),
+    ]:
+        out = work / 'dec_out64.rsf'
+        name = f'deco {" ".join(args)} on double'
+        p = run(build, 'deco', *args, src8, out=out)
+        check(f'{name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'{name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ref = deco_ref(a64, nf, gap, eps, ens)
+        got = read_output(out)
+        check(f'{name} matches the direct solve in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}'
+              if got.shape == ref.shape else f'shape {got.shape}')
+
 
 ## ---- nmo -----------------------------------------------------------
 ## the moveout against a numpy rendition of the same hyperbola, and
