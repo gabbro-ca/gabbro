@@ -1,0 +1,75 @@
+# the attribution record for the SPECFEM3D survey mode: where it came from, under what licence, and the two files carried.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+## this manifest is ours. the only upstream files carried are the
+## Apache-2.0 licence text and the NOTICE of sem3d_bridge, byte for
+## byte; the code that derives from it is a port, in the bridge
+## package (specfem3d_survey.py, with the survey suite and its fixture
+## maker), of its RSF command, its writer of the solver's input files
+## and its reader of the records onto this project's own RSF I/O, and
+## it carries the "derived from" Provenance form of CLEANROOM.md
+## sect. 3 pointing here. no other file of the package is vendored:
+## its two templates are SPECFEM3D's own files under GPL-3.0-or-later,
+## which its NOTICE says and its author asked not to carry.
+
+[upstream]
+name         = "sem3d_bridge"
+description  = "Ahmed M. Ahmed's SPECFEM3D survey helper: marine and land RSF models to SPECFEM3D Cartesian input files, the run, and the records back as RSF"
+url          = "no public repository: sent by its author to the maintainer as sem3d_bridge_2026-12-02.tgz on Slack, 2026-12-02 08:32 MST"
+commit       = "sem3d_bridge_2026-12-02.tgz, sha256 79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8 (the package's version 0.1.0, its fifth build), its MANIFEST.md5 verified 17 of 17"
+license      = "Apache-2.0"
+license_file = "LICENSE"
+copyright    = "2026 Ahmed Ahmed"
+author       = "Ahmed M. Ahmed"
+fetched      = "2026-12-02"
+by           = "aaronjgirard"
+modified     = true
+
+statement = """
+The author on Slack, 2026-12-02 08:32 MST, sending the tarball as "my
+SPECFEM3D helper, sfspecfem3d, ready for gabbro": "License.
+Apache-2.0, Copyright 2026 Ahmed Ahmed, the same as m8r_specfem2d.
+LICENSE and NOTICE are at the top of the package." On its files: "Two
+files in the package are not mine and are not Apache:
+bridge/templates/Par_file and bridge/templates/Mesh_Par_file are
+unmodified copies of SPECFEM3D's own sep_bathymetry example files
+(GPL-3.0-or-later). NOTICE says so. For gabbro, delete
+bridge/templates/ and do not carry them." and "No other SPECFEM3D text
+or code is in the package."
+"""
+
+why = """
+The maintainer ruled on 2026-12-02 at 09:40 MST (issue #194) that the
+package's RSF route joins the SPECFEM3D bridge as its survey mode
+(docs/specs/specfem3d-bridge-v1.md sect. 11, ADR 0075): marine and
+land models, bathy, topo with zref, Stacey faces with margins and the
+C-PML. The port keeps the package's behaviour (the input conventions,
+the box, the mesh and its surfaces, the element rows, the time step,
+the source and its time function, the station pairs on the sea floor,
+the resolution, aspect and sub-step limits, the records on its
+clocks) and drops what this project replaces or forbids: its own RSF
+reader and writer (bridge/rsf_io.py, not opened), its command and
+layouts for another wave code (bridge/sem3_bridge.py, not opened; the
+caewave readers, writers and comparison of bridge/sem3_io.py), DAS
+cables, the homogeneous solid of its array route, its build script,
+its run.sh, and its two templates, which are SPECFEM3D's own text:
+the user's own installation's Par_file and Mesh_Par_file are patched
+instead. docs/design/cwp-cteam-audit.md, the sem3d_bridge section,
+records the reading.
+"""
+
+[[file]]
+path   = "LICENSE"
+sha256 = "65d1653e4f6a9ac99089f66cc7289a46bfc27383ccb90ba30c14d3e639b267b8"
+
+[[file]]
+path   = "NOTICE"
+sha256 = "8957caf70d9b709abe35f9f05b09eb3e2e9df83bc70ee76eb71767fe695e8ece"

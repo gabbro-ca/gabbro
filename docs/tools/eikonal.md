@@ -88,8 +88,8 @@ sequence, a master's slab at a time, and their stations in parallel
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
 | `vmin=` | float | none | the slow edge of the window and of the slownesses kept, m/s; must be given |
 | `vmax=` | float | none | the fast edge of the window and of the slownesses kept, m/s; must be given |
-| `nx=` | int | none | cells along x; must be given |
-| `ny=` | int | none | cells along y; must be given |
+| `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
+| `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |
 | `dy=` | float | the box over ny-2 | cell height, metres |
 | `ox=` | float | one cell below the box | the left edge of cell 0, metres |

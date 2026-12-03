@@ -18,8 +18,9 @@ topography and noisy picks with outliers:
 
 - travel times: one level and two, three stations, every node of the
   stored fields compared after both are rounded to float32;
-- absolute locations from six starts, the start kept, the convergence,
-  and the systematic depth range;
+- absolute locations from five starts, the start kept, the
+  convergence, and the systematic depth range (six until #84: the
+  first, 2000 m deep, lay 650 m below this cube and is now refused);
 - the double difference from those positions.
 
 Not part of ci: it needs the source tree, which is not in this
@@ -140,7 +141,7 @@ def locations(build, tt_lib, loc_lib, r3, work):
     pk = dict(iev=iev, ista=ista, iph=iph, tt=tt, unc=unc)
 
     ## the source: reloc_multistart's absolute step, its choice, and the double difference
-    starts = [-2000.0, -1000.0, -500.0, 0.0, 500.0]
+    starts = [-1000.0, -500.0, 0.0, 500.0]
     P, R, C, U = [], [], [], []
     for zz in [np.full(ne, s) for s in starts] + [cat[:, 2]]:
         ab = loc_lib.locate_abs(M, pk, np.c_[cat[:, :2], zz], r3['loc'], n_ev=ne)
@@ -161,7 +162,7 @@ def locations(build, tt_lib, loc_lib, r3, work):
 
     ## the tools
     common = ['ttp=' + str(work / 'lttp.rsf'), 'tts=' + str(work / 'ltts.rsf'), 'ground=' + str(work / 'lvp.rsf')]
-    tool(build, 'hypoloc', *common, 'hypo=' + str(work / 'lcat.rsf'), 'zstarts=2000,1000,500,0,-500',
+    tool(build, 'hypoloc', *common, 'hypo=' + str(work / 'lcat.rsf'), 'zstarts=1000,500,0,-500',
          work / 'lpicks.rsf', work / 'labs.rsf')
     tool(build, 'ddreloc', *common, 'hypo=' + str(work / 'labs.rsf'), 'niter=20', work / 'lpicks.rsf', work / 'ldd.rsf')
     ha = np.asarray(rsf.open(work / 'labs.rsf').array, float).reshape(ne, 13)

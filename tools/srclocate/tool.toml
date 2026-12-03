@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -51,7 +52,7 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Float data only.
+files. Real data (float, double or int); complex is refused.
 """
 
 references = [
@@ -62,7 +63,7 @@ references = [
 [[input]]
 name   = "table.rsf"
 count  = "one"
-format = "float"
+format = "float, double or int"
 doc    = "the pairasym table, n1 = 9, n2 = pairs; named, never stdin"
 
 [[example]]
@@ -79,7 +80,7 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
+doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
 
 [[param]]
 name = "dx"
@@ -139,7 +140,7 @@ doc  = "the most pairs fitted; more are subsampled without replacement"
 name = "seed"
 type = "int"
 default = "1"
-doc  = "the seed of the subsample's generator"
+doc  = "the seed of the subsample's generator, zero or more; used only when a subset is drawn"
 
 [[param]]
 name = "sign"

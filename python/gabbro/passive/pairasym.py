@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -39,6 +40,7 @@ from . import corrpairs as cp
 PROG   = 'pairasym'
 FIELDS = ('master', 'receiver', 'distance', 'asymmetry', 'peak lag',
           'apparent velocity', 'snr', 'causal energy', 'acausal energy')
+EDGE   = 1e-9       # [samples] a window edge this near a sample is on it (D8)
 
 
 def fail(msg):
@@ -67,6 +69,32 @@ def geti(opt, name, default):
 
 ## ---- the numerics, a pure function the reference test repeats ----------
 
+def windows(r, lag, dt, vlo, vhi):
+    '''
+    The causal and acausal windows of sect. 3 item 3 as masks over the
+    lag samples, each the mirror of the other about the centre: the
+    sample, or the half sample, nearest zero lag.
+
+    Args:
+        r   (array): pair distances [npair], metres
+        lag (array): lags [n1], seconds
+        dt  (float): lag interval [s]
+        vlo (float): slow edge of the window [m/s]
+        vhi (float): fast edge of the window [m/s]
+
+    Returns:
+        tuple: causal, acausal (bool) [npair, n1]
+    '''
+    ## samples from the centre: whole or half numbers, exact, so that
+    ## -j is the mirror sample's and both masks see the same edges
+    j   = (np.arange(len(lag)) - 0.5 * np.rint(-2.0 * lag[0] / dt))[None, :]
+    klo = (r / (vhi * dt))[:, None] - EDGE
+    khi = (r / (vlo * dt))[:, None] + EDGE
+    wp  = (j >= klo) & (j <= khi)
+    wn  = (-j >= klo) & (-j <= khi)
+    return wp, wn
+
+
 def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     '''
     The measurements of sect. 3 items 3 and 4 for the pairs of one master.
@@ -84,28 +112,27 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
         nnoise (int):   fewest noise samples for a ratio
 
     Returns:
-        tuple: valid (bool), asym, tpk [s], vapp [m/s], snr, epos, eneg
+        tuple: npos, nneg (samples of the volume in the causal and in
+               the acausal window), asym, tpk [s], vapp [m/s], snr,
+               epos, eneg
     '''
     xb, env = cp.band_envelope(x, nfft, win)
     e2      = env ** 2
-    tlo     = (r / vhi)[:, None]
     thi     = (r / vlo)[:, None]
-    wp      = (lag[None, :] >= tlo) & (lag[None, :] <= thi)
-    wn      = (-lag[None, :] >= tlo) & (-lag[None, :] <= thi)
+    wp, wn  = windows(r, lag, dt, vlo, vhi)
     epos    = (e2 * wp).sum(1)
     eneg    = (e2 * wn).sum(1)
     both    = wp | wn
-    valid   = both.any(1)
     ipk     = np.where(both, env, -1.0).argmax(1)
     tpk     = lag[ipk]
     pk      = env[np.arange(len(r)), ipk]
     far     = np.abs(lag[None, :]) > thi + guard
     nfar    = far.sum(1)
     noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
-    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
-    asym    = (epos - eneg) / np.maximum(epos + eneg, 1e-30)
+    snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
+    asym    = cp.ratio(epos - eneg, epos + eneg)
     vapp    = r / np.maximum(np.abs(tpk), dt)
-    return valid, asym, tpk, vapp, snr, epos, eneg
+    return wp.sum(1), wn.sum(1), asym, tpk, vapp, snr, epos, eneg
 
 
 def main(argv):
@@ -149,6 +176,17 @@ def main(argv):
             nrec, n1      = data.shape[1], data.shape[2]
             xy            = cp.read_recs(opt['recs'], nrec, fail)
             im, ir, d     = cp.pair_list(xy, dmin, dmax)
+            ## a station that is not at a finite place has no distance to
+            ## measure: its pairs are dropped and counted (D15)
+            fin           = np.isfinite(xy).all(axis=1)
+            if not fin.all():
+                bad    = np.nonzero(~fin)[0]
+                i0, i1 = np.triu_indices(len(xy), 1)
+                print(f'{PROG}: {int((~(fin[i0] & fin[i1])).sum())} pair(s) of '
+                      f'station{"s" if len(bad) > 1 else ""} {", ".join(str(k) for k in bad)}, '
+                      f'whose coordinates are not finite, dropped', file=sys.stderr)
+                keep      = fin[im] & fin[ir]
+                im, ir, d = im[keep], ir[keep], d[keep]
             same          = d <= 0
             if same.any():
                 print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',
@@ -159,18 +197,23 @@ def main(argv):
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
             rows = []
             masters = np.unique(im)
             prog = cp.Progress(PROG, 'masters', len(masters), verb)
             prog.step(0)
             nempty = 0
+            ncut   = 0
             for k, m in enumerate(masters):
                 sel = np.nonzero(im == m)[0]
                 x   = np.array(data[m, ir[sel], :], dtype='=f8')
-                valid, asym, tpk, vapp, snr, epos, eneg = measure(
+                npos, nneg, asym, tpk, vapp, snr, epos, eneg = measure(
                     x, d[sel], lag, dt, win, nfft, vlo, vhi, guard, nnoise)
-                nempty += int((~valid).sum())
-                v = np.nonzero(valid)[0]
+                ## the windows are mirrors, so they hold the same lags of
+                ## the volume when they hold as many of its samples (D9)
+                nempty += int((npos + nneg == 0).sum())
+                ncut   += int((npos != nneg).sum())
+                v = np.nonzero((npos == nneg) & (npos > 0))[0]
                 rows.append(np.column_stack([
                     np.full(len(v), m, dtype='=f8'), ir[sel][v].astype('=f8'), d[sel][v],
                     asym[v], tpk[v], vapp[v], snr[v], epos[v], eneg[v]]))
@@ -179,6 +222,9 @@ def main(argv):
             if nempty:
                 print(f'{PROG}: {nempty} pair(s) whose window holds no lag of the '
                       f'volume dropped', file=sys.stderr)
+            if ncut:
+                print(f'{PROG}: {ncut} pair(s) whose two windows do not hold the same '
+                      f'lags of the volume dropped', file=sys.stderr)
             if len(tab) == 0:
                 fail('no pair to measure: check dmin=, dmax= and the window')
             line = cliargs.stamp(PROG, opt, files)
@@ -192,7 +238,7 @@ def main(argv):
                   f'with |asymmetry| >= 0.5, median apparent velocity '
                   f'{np.median(tab[:, 5]):.0f} m/s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

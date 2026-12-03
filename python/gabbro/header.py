@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -116,14 +117,14 @@ def decode(raw):
 
 def is_header(hdr):
     '''whether parsed bindings carry the structure a real header
-    cannot lack: an axis (any of n1..n9, as the reader opens it) and
-    esize or data_format, bound alongside in= (ADR 0026, the phase 3
-    gate's ruling). this is what keeps a text file that merely
-    mentions in= from being treated as a header, and it tightens on
-    structure only, never on the binary's state.'''
-    return (any(k in hdr for k in _AXES)
-            and ('esize' in hdr or 'data_format' in hdr)
-            and 'in' in hdr)
+    cannot lack: an axis (any of n1..n9, as the reader opens it)
+    bound alongside in= (ADR 0026). this is what keeps a text file
+    that merely mentions in= from being treated as a header, and it
+    tightens on structure only, never on the binary's state. esize
+    and data_format are not asked for: both readers take a header
+    with neither as native_float, so the engine follows its binary
+    too (ADR 0026, the amendment of 2026-12-02; issue #164).'''
+    return any(k in hdr for k in _AXES) and 'in' in hdr
 
 
 def in_value(text):

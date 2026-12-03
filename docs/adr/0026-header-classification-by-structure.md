@@ -7,7 +7,7 @@
 item 1, `docs/phase-4-handoff.md` sect. 4, `PLAN.md` sect. 6.4,
 ADR 0008 (the section "Reopened, 2026-09-25", finding 2.4)
 
-Updated 2026-10-12 00:40 MDT
+Updated 2026-12-02 09:54 MST
 
 Backfilled on 2026-09-26 from `docs/phase-3-review.md` sect. 8
 item 1 and `docs/phase-4-handoff.md` sect. 4 ("The size-equality
@@ -29,7 +29,8 @@ happened to bind `in=` for a header, an over-rebuild risk only.
 
 The heuristic stood for the gate, amended to tighten on structure:
 a candidate must bind `n1` and `esize` or `data_format` alongside
-`in=` (built in phase 4, adversarial scenarios a10 to a13).
+`in=` (built in phase 4, adversarial scenarios a10 to a13). Since the
+amendment of 2026-12-02 below, an axis and `in=` are enough.
 
 A size-equality gate, in which the binary's bytes must equal the
 product of the dimensions, was considered and rejected: a truncated
@@ -56,3 +57,18 @@ structure, never on binary state."
   classifies on any axis key `n1` to `n9` beside `esize` or
   `data_format`, as the C reader does, so a header with `n2` and no
   `n1` is a header in both (the 2026-10-10 review, P2).
+- Amended 2026-12-02 09:54 MST, on the maintainer's ruling of
+  2026-12-01 on issue #164 (Joseph Capriotti's outside review of that
+  day): the engine follows the readers. Both readers open a header
+  that binds an axis and neither `esize` nor `data_format`, reading
+  it as `native_float`, while the engine asked for one of the two
+  and so left such a header's binary out of the task key, where a
+  binary edited behind it read as up to date. An axis (`n1` to `n9`)
+  and `in=` are now enough for `is_header`, and no reader refuses
+  anything it reads. A text file that binds `in=` and no axis is
+  still a header to none of them. Scenario a37 holds the binary edit,
+  and `tests/flow/test_real_tool.py` holds the two readers and the
+  engine to one answer for the same files. A file that already bound
+  `esize` or `data_format` keys as before; a flow that reads a header
+  with neither rebuilds what reads it once, since its key now folds
+  the binary.

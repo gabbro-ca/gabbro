@@ -102,7 +102,7 @@ Two landing zones, per ADR 0014 and `passive-suite.md` sect. 3:
 
 The centerpiece is **one correlator, not a ladder.** The audit's
 target design (the maintainer's directive of 2026-09-14, "The
-xcorr line, continued"): component count $n \in \{1,3,4\}$
+xcorr line, continued"): component count $n \in \lbrace 1,3,4\rbrace$
 inferred from the number of inputs, $n^2$ outputs, optional
 per-pair rotation for $n \ge 3$, multi-GPU unconditional,
 Hermitian symmetry exploited only where it is exact (same-file

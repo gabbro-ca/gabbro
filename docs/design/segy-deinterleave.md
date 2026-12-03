@@ -2,14 +2,14 @@
 
 **Status:** requirement recorded 2026-09-25 18:10 MDT from the Petrobras 4C
 OBN stage run on wendian. No gabbro implementation yet; nothing below is a
-commitment to a tool name. Updated 2026-09-25 18:55 MDT.
+commitment to a tool name. Updated 2026-11-30 12:17 MST.
 
 ## The requirement
 
 gabbro needs to read an interleaved multicomponent continuous SEG-Y record
 **once** and write a cube whose axes are time, block, component:
 
-$$ n_1 = n_\mathrm{per} \, n_s, \qquad n_2 = n_\mathrm{pad} / n_\mathrm{per},
+$$ n_1 = n_\mathrm{per} \thinspace n_s, \qquad n_2 = n_\mathrm{pad} / n_\mathrm{per},
    \qquad n_3 = n_\mathrm{comp} $$
 
 with $n_s$ samples per trace, $n_\mathrm{per}$ windows per block and

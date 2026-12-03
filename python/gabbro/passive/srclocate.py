@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -100,7 +101,7 @@ def main(argv):
         out   = opt.get('out', opt.get('output'))
         if out is None and len(files) > 1:
             out = files.pop()
-        if len(files) != 1:
+        if len(files) != 1 or files[0] == '-':
             fail('one pairasym table, named: the input is read whole')
         if 'recs' not in opt:
             fail('recs= must be given')
@@ -118,6 +119,11 @@ def main(argv):
         nsub   = geti(opt, 'nsub', 40000)
         seed   = geti(opt, 'seed', 1)
         signs  = cp.signs_of(opt, fail)
+        ## a grid or a scan needs finite numbers; dmax= and the like may be inf (D17)
+        for name, val in (('dx', dx), ('dy', dy), ('margin', margin), ('vmin', vmin),
+                          ('vmax', vmax)):
+            if not np.isfinite(val):
+                fail(f'{name}={opt[name]} is not a finite number')
         if dx <= 0 or dy <= 0 or margin < 0:
             fail('need positive dx and dy and margin >= 0')
         if not (0 < vmin <= vmax) or nv < 1 or (nv > 1 and vmin == vmax):
@@ -129,21 +135,43 @@ def main(argv):
             fail('refx= and refy= go together')
 
         src = rsf.open(files[0])
+        cp.real_data(src, files[0], fail)
         if src.axes[0].n != 9:
             fail('the input must be a pairasym table, n1 = 9')
         tab = np.asarray(src.array, dtype='=f8').reshape(-1, 9)
+        if len(tab) == 0:
+            fail(f'{files[0]} holds no pair')
         xy  = cp.read_recs(opt['recs'], None, fail)
+        cp.finite_recs(xy, opt['recs'], fail)
+        ## an index that is not finite is refused before the cast, which
+        ## takes a NaN as the platform likes; then master and receiver
+        ## alike must name a station (D19)
+        sta = tab[:, :2]
+        k   = np.nonzero(~np.isfinite(sta).all(axis=1))[0]
+        if len(k):
+            fail(f'row {k[0]} of {files[0]} names master {sta[k[0], 0]:g} and receiver '
+                 f'{sta[k[0], 1]:g}, which are not both station indices')
         im  = tab[:, 0].astype(np.int64)
         ir  = tab[:, 1].astype(np.int64)
-        if im.min() < 0 or max(im.max(), ir.max()) >= len(xy):
-            fail(f'the table names stations beyond the {len(xy)} of recs=')
+        k   = np.nonzero((np.minimum(im, ir) < 0) | (np.maximum(im, ir) >= len(xy)))[0]
+        if len(k):
+            fail(f'the table names stations beyond the {len(xy)} of recs=: row {k[0]} has '
+                 f'master {sta[k[0], 0]:g} and receiver {sta[k[0], 1]:g}')
         r, asym, tpk, snr = tab[:, 2], tab[:, 3], tab[:, 4], tab[:, 6]
         one = (snr >= smin) & (np.abs(asym) >= amin)
         sel = np.nonzero(one)[0]
         if len(sel) == 0:
             fail(f'no one-sided pair (|asymmetry| >= {amin:g}, snr >= {smin:g}) '
                  f'among {len(tab)}: lower amin= or smin=')
-        if len(sel) > nsub:
+        ## a median over the pairs has no value at any node when a lag is NaN
+        k   = sel[np.isnan(tpk[sel])]
+        if len(k):
+            fail(f'the peak lag of row {k[0]} of {files[0]}, a one-sided pair, is not a number')
+        nside = len(sel)
+        if nside > nsub:
+            if seed < 0:
+                fail(f'seed={seed} is negative, where the draw of {nsub} pairs of {nside} '
+                     f'takes a seed of zero or more')
             sel = np.random.default_rng(seed).choice(sel, nsub, replace=False)
         xm, ym = xy[im[sel], 0], xy[im[sel], 1]
         xr, yr = xy[ir[sel], 0], xy[ir[sel], 1]
@@ -198,11 +226,13 @@ def main(argv):
                                              rsf.Axis(1, 1.0, 0.0, None, None)],
                             dtype='float32', history=line, pack=pack) as g:
                 g.array[:] = row
-        print(f'{PROG}: {len(sel)} one-sided pairs of {len(tab)}; best source at '
+        said = (f'{nside} one-sided pairs of {len(tab)}' if len(sel) == nside else
+                f'{len(sel)} pairs fitted of {nside} one-sided, of {len(tab)}')
+        print(f'{PROG}: {said}; best source at '
               f'({gx[ix]:g}, {gy[iy]:g}) m, {bvel:g} m/s, sign {int(bsign):+d}, median '
               f'|lag residual| {best[0]:.3g} s; diffuse model {res0:.3g} s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

@@ -1,0 +1,22 @@
+sem3d_bridge (sfspecfem3d), Copyright 2026 Ahmed Ahmed
+
+Written by Ahmed M. Ahmed, Center for Wave Phenomena, Colorado School of Mines.
+Licensed under the Apache License, Version 2.0 (the file LICENSE).
+
+This applies to every file of the package except the two below.
+
+bridge/templates/Par_file and bridge/templates/Mesh_Par_file are NOT part of
+this work and are NOT under the Apache License. They are unmodified copies of
+two input files of SPECFEM3D_Cartesian (EXAMPLES/applications/
+meshfem3D_examples/sep_bathymetry/DATA at commit 7e77ed7 of its devel branch,
+https://github.com/SPECFEM/specfem3d), (c) its authors (main historical authors Dimitri Komatitsch and Jeroen
+Tromp, CNRS and Princeton University, and many more; see SPECFEM3D's AUTHORS), distributed
+under the GNU General Public License, version 3 or later
+(bridge/templates/LICENSE-GPL-3.0.txt). The helper reads them as templates and
+patches their keys when it writes a deck; no SPECFEM3D program code is
+included or linked. To use the copies of your own SPECFEM3D installation
+instead, set SEM3_TEMPLATES to that DATA directory; the package then works
+with the directory bridge/templates removed.
+
+SPECFEM3D itself is not included: you install it separately, under its own
+license (GPL-3.0-or-later).

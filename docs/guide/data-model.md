@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-11-10 18:06 MST
+Updated 2026-12-03 00:15 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -37,7 +37,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 1.0.0 n1:4 n2:2 k1:2 mag:3
+# spike 0.1.0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -56,7 +56,7 @@ in="stdin"
 The keys, in the order a reader needs them:
 
 - `n1` to `n9` are the axis lengths; `d#` the sampling interval, `o#`
-  the origin, so sample $i$ of axis $k$ sits at $o_k + i\,d_k$;
+  the origin, so sample $i$ of axis $k$ sits at $o_k + i\thinspace d_k$;
   `label#` and `unit#` name it. A missing axis has length 1.
 - `data_format` names the element type and byte order; `esize` is the
   bytes per element, and must agree with it.
@@ -150,7 +150,9 @@ the samples went to scratch. The mirror path spells out where the
 header is: here `$GB_DATAPATH` followed by the header's absolute
 directory, because this ran outside the home directory; a header
 under the home directory maps to `$GB_DATAPATH/myhome/` and its path
-below home. The mapping runs backwards exactly, which is what lets
+below home; a top-level `myhome`, `myhome_` and so on outside the home
+takes one underscore more, so the two never meet. The mapping runs
+backwards exactly, which is what lets
 `gb orphans` find binaries whose header is gone:
 
 <!-- run -->
@@ -236,10 +238,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 1.0.0 n1:6
-# window 1.0.0 n1:4 < -
-# scale 1.0.0 dscale:2 < -
-['# spike 1.0.0 n1:6', '# window 1.0.0 n1:4 < -', '# scale 1.0.0 dscale:2 < -']
+# spike 0.1.0 n1:6
+# window 0.1.0 n1:4 < -
+# scale 0.1.0 dscale:2 < -
+['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 < -', '# scale 0.1.0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->

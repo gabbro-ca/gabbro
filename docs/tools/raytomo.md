@@ -16,8 +16,9 @@ per pair on axis 2, phase velocity in m/s, zero where a pair has
 no pick; pairs= is its pairout=, n1 = 6 (master, receiver, master
 x, y, receiver x, y in metres). The map is nx= by ny= cells of
 dx= by dy= metres from the edges ox=, oy= (defaults: the stations'
-bounding box with a one-cell margin), a station outside the grid
-refusing the run. Per frequency, every pair with a pick becomes a
+bounding box with a one-cell margin, so an nx= or ny= of 1 or 2
+needs its d or o given), a station outside the grid refusing the
+run. Per frequency, every pair with a pick becomes a
 straight ray between its stations with traveltime distance over
 velocity. A straight ray is also an infinitely thin one, which
 holds only where the Fresnel zone, about sqrt(lambda r / 2), is
@@ -79,8 +80,8 @@ named files. Float data only.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `pairs=` | string | `-` | the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given |
-| `nx=` | int | none | cells along x; must be given |
-| `ny=` | int | none | cells along y; must be given |
+| `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
+| `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |
 | `dy=` | float | the box over ny-2 | cell height, metres |
 | `ox=` | float | one cell below the box | the left edge of cell 0, metres |

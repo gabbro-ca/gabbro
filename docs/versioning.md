@@ -1,12 +1,14 @@
 # Versioning
 
-Updated 2026-11-09 13:22 MST
+Updated 2026-11-29 23:18 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
 follows Semantic Versioning 2.0.0 (<https://semver.org>): a version
 is MAJOR.MINOR.PATCH, and the public surface of sect. 2 changes only
-as sect. 3 allows. A 0.x release promises nothing.
+as sect. 3 allows. A 0.x release promises nothing; the first public
+release is 0.1.0, and sect. 8 says how a release before 1.0.0 is
+numbered and what 1.0.0 waits on.
 
 Ruled by the maintainer on 2026-11-06 (one version number, the core
 only, and the recommendations of the phase 10 plan); this page is the
@@ -178,3 +180,35 @@ Nothing on the public surface is removed without a release of warning.
 - **Platforms beyond ADR 0007's three** (`manylinux_2_28` x86-64 and
   aarch64, macOS arm64). Building elsewhere may work and is not
   promised; dropping one of the three needs a major.
+
+## 8. Before 1.0.0
+
+Ruled by the maintainer on 2026-11-29: the first public release is
+0.1.0, on 2026-12-01. On the day of the ruling 20 of the 88 tools
+were two weeks old, the first audit of one family of tools had found
+four that gave wrong numbers, and rulings were pending that change
+what a parameter means. Each of those, once 1.0.0 is out, is a major
+by sect. 3 and sect. 4.
+
+Until 1.0.0 nothing on this page is promised, and the number is kept
+informative all the same:
+
+- a change that sect. 3 or sect. 4 would call a major raises the
+  middle number (0.1.z to 0.2.0), and the release's entry in
+  `HISTORY.md` names it first;
+- anything else, a fix or an addition, raises the last number (0.1.0
+  to 0.1.1).
+
+The warning of sect. 6 is not owed before 1.0.0: a release that
+breaks something says so at the top of its notes.
+
+1.0.0 follows when five conditions are met (issue #99 keeps them):
+
+1. every tool family has been audited once, and every finding of a
+   wrong result is closed;
+2. the rulings that change a tool's behaviour are made, and what
+   they change is merged;
+3. three people outside the project have run a real workflow from a
+   public release, and what stopped them is fixed;
+4. two public releases in a row have needed no breaking change;
+5. the Kilauea workflow reruns end to end on a tagged release.

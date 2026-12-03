@@ -1,10 +1,14 @@
 # Install
 
-Updated 2026-11-11 21:27 MST
+Updated 2026-12-02 10:00 MST
 
-The tools build from a source checkout. The Python package alone
-also installs from PyPI, and a conda-forge package follows the first
-release there.
+`pip install gabbro` alone gives the Python package: the RSF readers
+and writers and the plots, not the tools. The tools, `gb` and a
+`gb<name>` link for each, build from a source checkout with `make`
+and install with `make install`, and a flow, which runs them, finds
+them on `PATH`. The two are installed apart, so take both from one
+release: a flow says so on stderr when the tools' version is not the
+package's. A conda-forge package follows the first PyPI release.
 
 ## What it needs
 
@@ -24,7 +28,16 @@ gb list | head                    # the tools, one per line
 ```
 
 There is one binary, `gb`; `gbwindow` and the rest are links to it.
-CMake works too (`cmake -B build && cmake --build build`).
+CMake works too, with the line the tests are built with:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+```
+
+With no build type given, a Makefile or Ninja build takes
+`RelWithDebInfo` and says so; that is the optimisation `make` builds
+with (`-O2 -g`).
 
 ## The Python package
 

@@ -8,7 +8,7 @@
 ADR 0014 to ADR 0016 (placement), ADR 0070 (phase 11),
 `docs/design/cwp-cteam-audit.md` (the `m8r_specfem2d/` section)
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-12-02 10:16 MST
 
 ## Context
 
@@ -74,3 +74,18 @@ out, SAC for MTUQ.
   here.
 - If the maintainer prefers `gabbro-wave`, the package moves whole:
   it imports nothing of the core but `gabbro.io`.
+
+## Note, 2026-12-02 10:16 MST: the survey mode
+
+The SPECFEM3D bridge gains a survey mode (`docs/specs/specfem3d-bridge-v1.md`
+sect. 11): one source, its wavelet and receivers over a marine or a
+land model, ported from Ahmed M. Ahmed's `sem3d_bridge` (Apache-2.0,
+its `LICENSE` and `NOTICE` in `third_party/sem3d_bridge/`) on the
+maintainer's ruling of 2026-12-02 (issue #194). It is one 3-D bridge,
+not two: the code is `python/gabbro/bridge/specfem3d_survey.py`, a
+file of its own for its provenance line, and its names are reached
+from `gabbro.bridge.specfem3d`. Decisions 1 to 3 hold for it as they
+stand: the solver runs from the user's installation through the same
+`Install`, `run_mesher` and `run_solver`, and the user's own
+`Par_file` and `Mesh_Par_file` are patched; the package's two
+SPECFEM3D templates are not carried.

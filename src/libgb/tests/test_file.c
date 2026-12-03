@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -21,6 +21,7 @@
 #include "gb/file.h"
 #include "gbtest.h"
 #include "hdr.h"
+#include "mirror.h"
 
 #define NX 7
 #define NY 5
@@ -603,6 +604,19 @@ static void check_errors(void)
             CHECK_INT(gb_history_stamp(f, "# a" GB_SEP, &e), -1);
             gb_error_clear(&e);
             CHECK_INT(gb_put_string(f, "note", "one line", &e), 0);
+            /* nor is a key anything but a key: one holding a newline
+             * would write a second binding, n2= here, into the
+             * header (outside review 2026-12-01). */
+            CHECK_INT(gb_put_string(f, "x\nn2", "9", &e), -1);
+            CHECK_INT(e.code, GB_E_USAGE);
+            CHECK(strstr(gb_error_msg(&e), "not a header key") != NULL);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_int(f, "foo n2", 7, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_int64(f, "a\"b", 7, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_float(f, "1x", 7.0, &e), -1);
+            gb_error_clear(&e);
             gb_discard(f);
             gb_close(f, &e);
         }
@@ -682,9 +696,11 @@ static void check_shape_wins(void)
 
 /* ---- where a named output's binary goes ------------------------------ */
 
-/* the mirror the writer must produce for a header at `path`: the
- * root, the user, home/<user> or the absolute directory, the name. an
- * independent statement of the rule, so a change to either side shows. */
+/* the mirror the writer must produce for a header at `path`. the
+ * root, the directory and the home are found here, by realpath and
+ * the passwd entry, so a writer that gathers them wrongly shows; the
+ * rule is gb_mirror_path's, which check_mirror_rule holds to its
+ * table, so the rule is stated once in C (ADR 0013). */
 static char *expect_mirror(const char *root, const char *path)
 {
     struct passwd *pw    = getpwuid(getuid());
@@ -692,7 +708,6 @@ static char *expect_mirror(const char *root, const char *path)
     char           dirbuf[1024];
     const char    *slash = strrchr(path, '/');
     char          *rdir, *rhome, *out;
-    size_t         hlen;
 
     if (pw == NULL || rroot == NULL) return NULL;
     if (slash == NULL) snprintf(dirbuf, sizeof dirbuf, ".");
@@ -700,15 +715,70 @@ static char *expect_mirror(const char *root, const char *path)
     rdir  = realpath(dirbuf, NULL);
     rhome = realpath(pw->pw_dir, NULL);
     if (rdir == NULL || rhome == NULL) return NULL;
-    out  = malloc(4096);
-    hlen = strlen(rhome);
-    if (strncmp(rdir, rhome, hlen) == 0 && (rdir[hlen] == '\0' || rdir[hlen] == '/'))
-        snprintf(out, 4096, "%s/myhome%s/%s@", rroot, rdir + hlen,
-                 slash ? slash + 1 : path);
-    else
-        snprintf(out, 4096, "%s%s/%s@", rroot, rdir, slash ? slash + 1 : path);
+    out = gb_mirror_path(rroot, strlen(rroot), rhome, rdir,
+                         slash ? slash + 1 : path);
     free(rroot); free(rdir); free(rhome);
     return out;
+}
+
+/* the mirror's rule on paths no machine need hold, with a home the
+ * test sets (ADR 0013 and its amendments of 2026-12-02 and 2026-12-03,
+ * issue #174): the root /dp, a header a.rsf. tests/flow/test_recovery.py
+ * holds the python writer to this same table, so C and python give one
+ * answer. a home of / holds only / itself, since a directory under the
+ * home has a slash after it; a home of "" stands for none (no passwd
+ * entry). */
+static const char *const mirror_rows[][3] = {
+    /* home         directory            the binary of a.rsf          */
+    { "/home/u",   "/home/u",           "/dp/myhome/a.rsf@"          },
+    { "/home/u",   "/home/u/x",         "/dp/myhome/x/a.rsf@"        },
+    { "/home/u",   "/home/u/myhome/x",  "/dp/myhome/myhome/x/a.rsf@" },
+    { "/home/u",   "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/home/u",   "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+    { "/home/u",   "/myhome_/x",        "/dp/myhome__/x/a.rsf@"      },
+    { "/home/u",   "/myhome__",         "/dp/myhome___/a.rsf@"       },
+    { "/home/u",   "/myhomework/x",     "/dp/myhomework/x/a.rsf@"    },
+    { "/home/u",   "/myhome_x/y",       "/dp/myhome_x/y/a.rsf@"      },
+    { "/home/u",   "/data/myhome/x",    "/dp/data/myhome/x/a.rsf@"   },
+    { "/home/u",   "/home/u2/x",        "/dp/home/u2/x/a.rsf@"       },
+    { "/home/u",   "/",                 "/dp/a.rsf@"                 },
+    { "/myhome/u", "/myhome/u/x",       "/dp/myhome/x/a.rsf@"        },
+    { "/myhome/u", "/myhome/v",         "/dp/myhome_/v/a.rsf@"       },
+    { "/myhome/u", "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/",                 "/dp/myhome/a.rsf@"          },
+    { "/",         "/x",                "/dp/x/a.rsf@"               },
+    { "/",         "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+    { "",          "/home/u/x",         "/dp/home/u/x/a.rsf@"        },
+    { "",          "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+};
+
+#define NMIRROR (sizeof mirror_rows / sizeof mirror_rows[0])
+
+/* every row maps where the table says, and no two directories under
+ * one home share a place: before the amendment $HOME/x and a real
+ * top-level /myhome/x both went to <root>/myhome/x. */
+static void check_mirror_rule(void)
+{
+    char  *got[NMIRROR];
+    size_t i, j;
+
+    for (i = 0; i < NMIRROR; i++) {
+        const char *home = mirror_rows[i][0][0] ? mirror_rows[i][0] : NULL;
+
+        got[i] = gb_mirror_path("/dp/", 3, home, mirror_rows[i][1], "a.rsf");
+        CHECK_NOT_NULL(got[i]);
+        if (got[i] != NULL) CHECK_STR(got[i], mirror_rows[i][2]);
+    }
+    for (i = 0; i < NMIRROR; i++)
+        for (j = i + 1; j < NMIRROR; j++)
+            if (got[i] != NULL && got[j] != NULL &&
+                strcmp(mirror_rows[i][0], mirror_rows[j][0]) == 0 &&
+                strcmp(got[i], got[j]) == 0)
+                GBT_LOG("%s and %s share the place %s", mirror_rows[i][1],
+                        mirror_rows[j][1], got[i]);
+    gbt_checks++;
+    for (i = 0; i < NMIRROR; i++) free(got[i]);
 }
 
 static void read_expect(const char *path, const char *in_expect,
@@ -1778,6 +1848,7 @@ int main(int argc, char **argv)
     check_seek_and_raw(src);
     check_shape_wins();
     check_errors();
+    check_mirror_rule();
     check_layouts(src);
     check_binary_size_guard(src);
     check_open_guards();
