@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated November 2026.
+## Updated December 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -193,7 +193,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -248,10 +248,10 @@ test: all
 ## its own line below, so a single suite can be rerun alone. the
 ## suites needing numpy (reference, golden, segy, plot, properties)
 ## say so and skip out loud when it is absent.
-check: test reference fixtures wrappers device examples properties crosscheck \
+check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite
+       exampleflows checkcite checkseam
 	@echo "check: every suite passed"
 
 asan:
@@ -329,13 +329,16 @@ segy:
 ## the SPECFEM3D and MTUQ bridges and the SAC format of
 ## docs/specs/specfem3d-bridge-v1.md and sac-v1.md, and the SPECFEM2D
 ## bridge of specfem2d-bridge-v1.md, against closed forms, hand-built
-## fixtures and a stored run, no program installed. needs numpy.
-## SPECFEM_BIN adds a real 3-D run, GB_SF3D_PARITY the parity case,
-## and SPECFEM2D_BIN with SPECFEM2D_DATA the real 2-D runs; without
-## them those legs say they are skipped.
+## fixtures and a stored run, no program installed, and the 3-D
+## bridge's survey mode (sect. 11) against stored surveys. needs numpy.
+## SPECFEM_BIN adds the real 3-D runs, GB_SF3D_PARITY the parity case,
+## GB_SEM3D_PARITY the survey mode's parity with its package, and
+## SPECFEM2D_BIN with SPECFEM2D_DATA the real 2-D runs; without them
+## those legs say they are skipped.
 bridge:
 	@$(PYTHON) -B tests/bridge/test_bridge.py
 	@$(PYTHON) -B tests/bridge/test_specfem2d.py
+	@$(PYTHON) -B tests/bridge/test_specfem3d_survey.py
 
 ## the interchange conventions of docs/specs/rsf-v1.md (epoch<i>,
 ## coord<i>) and the rsf files DASCore wrote (tests/io/dascore), read
@@ -377,6 +380,13 @@ reviews: tools
 wrappers: tools
 	@$(PYTHON) -B tests/tools/test_wrappers.py --build $(BUILD)
 
+## a python-backed tool as a function (ADR 0046, the amendment of
+## 2026-12-01): each converted tool's run() against its own command
+## line, byte for byte, and its refusals as ToolError. needs numpy;
+## skips out loud without.
+functions: tools
+	@$(PYTHON) -B tests/tools/test_functions.py --build $(BUILD)
+
 ## the device story's codegen gate: the [device] refusals fire and
 ## the shipped registry stays cpu-only in --describe. stdlib only.
 device: tools
@@ -407,6 +417,15 @@ checkdocs:
 checkcite:
 	@$(PYTHON) -B scripts/check_citations.py --self-test
 	@$(PYTHON) -B scripts/check_citations.py
+
+## a python-backed tool is a function first, and python never starts
+## python through a shim (ADR 0046, the amendment of 2026-12-01): the
+## engine's table against the launcher calls, run() against each
+## tool's page, nothing started as a subprocess; the self-test proves
+## each break is caught. stdlib only.
+checkseam:
+	@$(PYTHON) -B scripts/check_seam.py --self-test
+	@$(PYTHON) -B scripts/check_seam.py
 
 ## the manual as one searchable pdf, toc and index included, from the
 ## guides, the generated tool pages, and the specs (pet-peeves 21).

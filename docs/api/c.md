@@ -146,7 +146,9 @@ gb_file *gb_open_header(const char *path, gb_error *err);
  *   AUTO    split: header at path, binary mirrored under $GB_DATAPATH
  *           as <root>/myhome/<rest>/<name>@ for a header under the
  *           user's home and <root>/<real absolute dir>/<name>@
- *           elsewhere, invertibly; refused when GB_DATAPATH is unset
+ *           elsewhere (a first component myhome there taking an
+ *           underscore, ADR 0013), invertibly; refused when
+ *           GB_DATAPATH is unset
  *   PACKED  header and binary in the one file (pack=y)
  *   SPLIT   as AUTO, and a pipe is refused rather than packed (pack=n)
  *   BESIDE  <path>@ next to the header, relative in= (binary=beside)
@@ -315,10 +317,10 @@ The version: one number for the cli, the python package, and this library.
  * the three numbers to it and the cmake and python copies to both. a
  * program built against libgb compares these at compile time; within
  * a major, a later minor or patch is a drop-in replacement. */
-#define GB_VERSION_MAJOR 1
-#define GB_VERSION_MINOR 0
+#define GB_VERSION_MAJOR 0
+#define GB_VERSION_MINOR 1
 #define GB_VERSION_PATCH 0
-#define GB_VERSION       "1.0.0"
+#define GB_VERSION       "0.1.0"
 
 #endif
 ```

@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -21,7 +22,10 @@ the tree as it is, runs each one unchanged with the arguments its
 own README gives it, and fails if any exits nonzero. `make reviews`
 runs it; `make check` includes it. The outside review of 2026-10-15
 adds one script per engine finding it closed, under
-tests/reviews/2026-10-15/, run the same way.
+tests/reviews/2026-10-15/, run the same way. Each script runs with a
+temp root of its own inside this run's, and what a script that passes
+made is removed with it; a failing run leaves the run's folder and
+names it (#207).
 
 Left out, and why (the 2026-10-10 triage, on macOS 15 and the full
 test venv):
@@ -40,12 +44,6 @@ test venv):
         f20_hvsr_flat_combine.py
     need a package no extra installs
         numerics/n07_pickdisp_cycle_walk.py  (scipy)
-    not verified here, so not folded in blind
-        tools1/t10_whole_cube_memory.py  (RLIMIT_AS in a preexec_fn,
-                                          which macOS refuses)
-        tools2/u22_parity.py             (bash ${PIPESTATUS[-2]}, a
-                                          negative index bash 3.2
-                                          lacks)
     helpers, not findings
         tools1/common.py, mem_probe.py, omp_determinism.py, rsfw.py,
         sweep.py; tools2/codegen_scratch.py, contract_audit.py,
@@ -58,11 +56,19 @@ needs matplotlib, and one reads ci.yml with pyyaml; those skip out
 loud, as the zarr and plot suites do, where the module is absent. The whole suite skips out loud without
 numpy, as every other suite needing it does.
 
+Two scripts need what macOS does not do and are skipped out loud
+there: tools1/t10_whole_cube_memory.py sets RLIMIT_AS in a
+preexec_fn, which macOS refuses, and tools2/u22_parity.py reads
+${PIPESTATUS[-2]}, a negative index bash 3.2 lacks. Both ran green
+on rocky 9 (gcc 11.5, bash 5.1, python 3.9) on 2026-11-30 before
+they joined the list (issue 75), and run on every linux leg.
+
     tests/reviews/run_closed.py --build build-make [--only NAME]
 '''
 import argparse
 import importlib.util
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -80,7 +86,8 @@ TIMEOUT = 600           # [s] one script
 ## worktree root as the first positional argument (the engine
 ## scripts), and 'sh' runs the script with sh instead of python.
 ## needs names the optional python modules or commands a script
-## cannot run without; it is skipped out loud when one is absent.
+## cannot run without, or a thing of PROBE the machine must do; it is
+## skipped out loud when one is absent.
 ROOT_ONLY  = ('c02_docs_only_push_skips_codegen_check', 'c05_pip_into_runner_site', 'd01_cmake_install_no_links',
               'd04_cla_drafted_claim', 'd05_parity_marker_claim',
               'f10_su_endian_tie_list', 'f15_py_regex_quadratic',
@@ -141,6 +148,8 @@ CLOSED_0926 = (
     + [(f'tools2/{s}.py', 'build', ()) for s in TOOLS2]
     + [(f'tools2/{s}.py', 'root', ()) for s in TOOLS2_ROOT]
     + [(f'tools2/{s}.py', 'build', ('timeout',)) for s in TOOLS2_TIMEOUT]
+    + [('tools1/t10_whole_cube_memory.py', 'build', ('rlimit_as',)),
+       ('tools2/u22_parity.py',            'build', ('bash4.3',))]
 )
 
 ## the outside review of 2026-10-15: each script takes the worktree
@@ -164,14 +173,41 @@ def argv_for(script, form, build):
     return head + ['--build', str(build)]
 
 
+def cap_as():
+    b = 4 << 30
+    resource.setrlimit(resource.RLIMIT_AS, (b, b))
+
+
+def does(argv, **kw):
+    '''whether the command runs and exits 0 on this machine.'''
+    try:
+        return subprocess.run(argv, capture_output=True, **kw).returncode == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+## a need that is neither a module nor a command: what the machine
+## must do, tried once, and how its absence reads.
+PROBE = {
+    'rlimit_as': (lambda: does(['true'], preexec_fn=cap_as),
+                  'no RLIMIT_AS before exec on this system'),
+    'bash4.3':   (lambda: does(['bash', '-c', 'true | true; test "${PIPESTATUS[-2]}" = 0']),
+                  'bash older than 4.3'),
+}
+
+
 def missing(needs):
-    '''the modules and commands of needs that this machine lacks.'''
+    '''what this machine lacks of needs, each as a phrase.'''
     out = []
     for n in needs:
-        have = (shutil.which(n) is not None if n == 'timeout'
-                else importlib.util.find_spec(n) is not None)
+        if n in PROBE:
+            have, why = PROBE[n][0](), PROBE[n][1]
+        else:
+            have = (shutil.which(n) is not None if n == 'timeout'
+                    else importlib.util.find_spec(n) is not None)
+            why  = f'{n} not installed'
         if not have:
-            out.append(n)
+            out.append(why)
     return out
 
 
@@ -197,16 +233,21 @@ def main():
               'write their inputs with it: pip install numpy)')
         return 0
 
-    ## the scripts that replay ci steps read RUNNER_TEMP as the runner
-    ## sets it; outside a runner a fresh directory stands in for it.
-    env = dict(os.environ)
-    env.setdefault('RUNNER_TEMP', tempfile.mkdtemp(prefix='gb-runner-temp-'))
-
     todo = [c for c in CLOSED if args.only is None or args.only in c[0]]
     if not todo:
         print(f'no closed review script named like {args.only!r}',
               file=sys.stderr)
         return 1
+
+    ## each script runs with a temp root of its own inside this run's,
+    ## removed when the script passes; the run's is removed when none
+    ## failed and named when one did (#207). the scripts that replay ci
+    ## steps read RUNNER_TEMP as the runner sets it; outside a runner a
+    ## folder of this run's stands in for it.
+    top = Path(tempfile.mkdtemp(prefix='gb-reviews-'))
+    env = dict(os.environ)
+    if 'RUNNER_TEMP' not in env:
+        env['RUNNER_TEMP'] = tempfile.mkdtemp(prefix='runner-temp-', dir=top)
     width  = max(len(rel) for rel, _, _ in todo)
     failed = skipped = run = 0
     t0 = time.monotonic()
@@ -215,14 +256,15 @@ def main():
         lack   = missing(needs)
         if lack:
             skipped += 1
-            print(f'SKIP {rel:<{width}}  ({" and ".join(lack)} not installed)')
+            print(f'SKIP {rel:<{width}}  ({" and ".join(lack)})')
             continue
         run += 1
-        t1 = time.monotonic()
+        tmp = tempfile.mkdtemp(prefix=f'{script.stem}-', dir=top)
+        t1  = time.monotonic()
         try:
             p = subprocess.run(argv_for(script, form, build), cwd=ROOT,
-                               env=env, capture_output=True, text=True,
-                               timeout=TIMEOUT)
+                               env=dict(env, TMPDIR=tmp), capture_output=True,
+                               text=True, timeout=TIMEOUT)
             rc, out = p.returncode, p.stdout + p.stderr
         except subprocess.TimeoutExpired as exc:
             rc  = 124
@@ -231,12 +273,17 @@ def main():
         if rc != 0:
             failed += 1
             print(f'FAIL {rel:<{width}}  exit {rc} in {dt:5.1f} s\n{tail(out)}')
-        elif args.verbose:
+            continue
+        shutil.rmtree(tmp, ignore_errors=True)
+        if args.verbose:
             last = out.strip().splitlines()[-1][:100] if out.strip() else ''
             print(f'ok   {rel:<{width}}  {dt:5.1f} s  {last}')
     print(f'reviews: {run} closed scripts run, {failed} failed'
           + (f', {skipped} skipped' if skipped else '')
-          + f', {time.monotonic() - t0:.1f} s')
+          + f', {time.monotonic() - t0:.1f} s'
+          + (f'; left in {top}' if failed else ''))
+    if not failed:
+        shutil.rmtree(top, ignore_errors=True)
     return 1 if failed else 0
 
 

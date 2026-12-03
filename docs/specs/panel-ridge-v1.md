@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -55,10 +55,10 @@ This section pins one panel's ridge. Let $B_{k,i} \ge 0$ be the
 panel at bin $k$ and velocity $c_i$, $\tilde B_{k,i}$ its value over
 the bin's maximum, $m_k$ the bin's median, and $\ell_i = \ln c_i$.
 
-1. **The states** of bin $k$ are the interior local maxima ($B_{k,i}
-   \ge$ both neighbours, $B_{k,i} > 0$), at least `edge=` samples
-   from either end of the axis and inside `vmin=` to `vmax=` and $c >
-   0$, with $B_{k,i} \ge$ `cfac=` $m_k$, a prominence over the higher
+1. **The states** of bin $k$ are the interior local maxima ($B_{k,i} \ge$
+   both neighbours, $B_{k,i} > 0$), at least `edge=` samples
+   from either end of the axis and inside `vmin=` to `vmax=` and $c > 0$,
+   with $B_{k,i} \ge$ `cfac=` $m_k$, a prominence over the higher
    of the two flanking minima of at least `prom=` $B_{k,i}$, and a
    half-width at half height of at most `hwmax=` $c_i$. The
    half-width is half the velocity span over which the bin stays at
@@ -74,8 +74,8 @@ the bin's maximum, $m_k$ the bin's median, and $\ell_i = \ln c_i$.
    The seed scores zero. Each way, the path is walked back from the
    best-scoring state past the seed, when one scores above zero.
 4. **The ends.** Outward from the seed, a bin is good when the path
-   holds a state there with $B \ge \max(\text{bfac=}\, m_k,
-   \text{bmin=})$. More than `ngap=` bins in a row that are not good
+   holds a state there with $B \ge \max(\text{bfac=}\thinspace m_k, \text{bmin=})$.
+   More than `ngap=` bins in a row that are not good
    end the ridge after the last good bin; a shorter run is bridged.
 5. **The curve.** A bin on the path takes its state's velocity; a
    bridged bin off it takes the velocity interpolated in $\ln c$
@@ -97,7 +97,7 @@ the program does not do.
 
 A numpy evaluation of sect. 3 written from this spec
 (`tests/tools/test_reference.py`, `test_pickpanel_ridge`), on
-synthetic panels: a fundamental $700 + 600\,e^{-1.5 f}$ m/s of width
+synthetic panels: a fundamental $700 + 600\thinspace e^{-1.5 f}$ m/s of width
 8 percent with a mode 1.6 times faster above 1 Hz, weaker at the
 band's ends, and uniform noise of 0.02 to 0.17.
 
@@ -118,8 +118,8 @@ band's ends, and uniform noise of 0.02 to 0.17.
   `method=guided`, `ridge=3`, `dlmax=0`, an unknown method.
 
 By hand, the maintainer's `c4_ridge.py` was run for this spec on
-eight panels of the R1 kind: the same bins, the picks within $3
-\times 10^{-5}$ m/s (the output's binary32), `qout=` and `gapout=`
+eight panels of the R1 kind: the same bins, the picks within
+$3 \times 10^{-5}$ m/s (the output's binary32), `qout=` and `gapout=`
 exactly, `hwout=` within $10^{-13}$; and `ridge=2` against its
 `track_two`, the same.
 

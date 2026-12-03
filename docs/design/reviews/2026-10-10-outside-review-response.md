@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-20 19:35 MDT
+Updated 2026-12-02 23:40 MST
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -302,11 +302,29 @@ and pyproject name it.
 - `tests/reviews/2026-09-26/tools1/t10` and `tools2/u22` could not be
   verified on macOS (`RLIMIT_AS`, bash 3.2's `PIPESTATUS`); run them on
   a Linux leg and add them to `run_closed.py` if green.
+  *Done 2026-11-30 12:12 MST (issue #75): both exit 0 on Rocky 9 (a compute
+  node, gcc 11.5, bash 5.1.8), alone and through `run_closed.py`, which
+  now lists them and skips them out loud where the system cannot set
+  `RLIMIT_AS` before exec or bash is older than 4.3.*
 - The two review records of 2026-09-26 name `cache.rsf_binary` as the
   parser to share; it is now `gabbro.header`. The records stay as
   written.
 - A `--root` generation dates the sibling's generated headers from the
   core's files (pre-existing).
+  *Done 2026-12-02 22:56 MST, amended 2026-12-02 23:40 MST (issue
+  #202): `codegen.py --root` dates a sibling's generated files from the
+  sibling's own history, the first and the last of its commits touching
+  each, as `stamp_headers.py --root` dates its other files, so a file
+  written by `make gen` passes `make check` with no edit by hand where
+  the sibling is checked out with its whole history. A shallow checkout
+  (`actions/checkout` at its default depth of 1) has only part of it:
+  there the generated headers keep the months they state, `--check`
+  holds the rest of each file and says the months were not checked, and
+  a sibling's ci gives its own checkout `fetch-depth: 0` to have them
+  checked. A tree that is not the top of a git checkout of its own
+  keeps the months its headers state, as a source tarball does. The
+  self-test of `codegen.py` holds a sibling of one tool, its shallow
+  clone and its copy with no `.git` to this.*
 - Under `.[plot]` alone, `make check` skips two examples and two suites
   out loud and runs to the end; that is the intended behaviour, and
   the pages say which extras the full gate wants.

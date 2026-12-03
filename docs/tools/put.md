@@ -11,7 +11,9 @@ gbput n1=12 n2=1 d1=0.002 < in.rsf > out.rsf
 ```
 
   key=value     any header key; numbers stay numbers and
-                anything else is written as a string
+                anything else is written as a string. a key is
+                letters, digits and underscores, not starting
+                with a digit; any other name is refused
 
 The binary passes through untouched, so put can reshape
 and relabel but never resize: the n1..n9 that come out
@@ -43,6 +45,18 @@ prints:
 
 ```
 n1=3           d1=0.004       o1=0          label1="Time" unit1="s"
+```
+
+**A name that is not a key is refused: written, it would bind n2**
+
+```sh
+gbspike n1=6 | gbput '--foo n2=3'
+```
+
+refuses with:
+
+```
+put: a parameter name is letters, digits and underscores, not starting with a digit; this one would be read from a header as something else
 ```
 
 **A reshape that changes the element count is refused**

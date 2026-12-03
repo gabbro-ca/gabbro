@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,6 +25,7 @@ behind.
     tests/flow/test_pipeline.py --build build-make
 '''
 import argparse
+import atexit
 import json
 import os
 import shutil
@@ -33,15 +34,26 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'pipeline: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
-                         ProcExecutor, Task, ToolInfo, resolve)
+                         ProcExecutor, Task, ToolInfo, describe, resolve)
 
 fails  = []
 checks = 0
@@ -112,6 +124,12 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-pipeline-')
+        atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'pipeline: keeps the datapath {GB_DATAPATH_DIR}')
 
     build = Path(args.build).absolute()
     if not (build / 'gbspike').exists():
@@ -474,6 +492,90 @@ def main():
           not (hw / 'mid.rsf').exists() and
           not (hw / 'mid.rsf.prov.json').exists())
 
+    ## a stage whose stderr is not utf-8 (outside review 2026-12-01,
+    ## issue #165): the exit codes decide, not the decoding. a stage
+    ## that succeeded is recorded; one that failed leaves nothing and
+    ## is named; a plain task and --describe report the same way.
+    for rc in (0, 3):
+        ff = hw / f'ff{rc}.sh'
+        ff.write_text(f'#!/bin/sh\nprintf "\\377 odd\\n" >&2\ncat\n'
+                      f'exit {rc}\n')
+        ff.chmod(0o755)
+        uflow = Flow(workdir=hw / f'.gabbro-ff{rc}')
+        uflow.resolver = resolve
+        uflow.tool(ToolInfo(name=f'ff{rc}', tool_id=f'ff{rc}@1',
+                            binary=str(ff)))
+        uflow.run(str(hw / f'ff{rc}.rsf'),
+                  pipeline=[('spike', {'n1': 10}), (f'ff{rc}', {})])
+        try:
+            done, err = uflow.run(executor=ProcExecutor(uflow)), ''
+        except Exception as exc:                              # noqa: BLE001
+            done, err = 0, f'{type(exc).__name__}: {exc}'
+        if rc == 0:
+            check('a stage with non-utf-8 stderr that exits 0 is recorded',
+                  done == 1 and uflow.stale() == set()
+                  and attr(build, 'max', hw / 'ff0.rsf') == '1', err)
+        else:
+            check('a stage with non-utf-8 stderr that fails is named',
+                  err.startswith('ProcError') and
+                  'stage 2 (ff3) exited 3: � odd' in err, err)
+            check('a stage with non-utf-8 stderr that fails leaves nothing',
+                  not (hw / 'ff3.rsf').exists())
+    fx = hw / 'ffx.sh'
+    fx.write_text('#!/bin/sh\nprintf "\\377 odd\\n" >&2\nexit 3\n')
+    fx.chmod(0o755)
+    xflow = Flow(workdir=hw / '.gabbro-ffx')
+    xflow.tool(ToolInfo(name='ffx', tool_id='ffx@1', binary=str(fx)))
+    xflow.add(Task(name='ffx', tool='ffx', inputs=[],
+                   output=str(hw / 'ffx.rsf')))
+    for what, call in (('a plain task',
+                        lambda: xflow.run(executor=ProcExecutor(xflow))),
+                       ('--describe', lambda: describe(fx))):
+        try:
+            call()
+            err = 'no exception'
+        except Exception as exc:                              # noqa: BLE001
+            err = f'{type(exc).__name__}: {exc}'
+        check(f'{what} with non-utf-8 stderr that fails raises ProcError',
+              err.startswith('ProcError') and '� odd' in err, err)
+
+    ## a relative path holding = or starting with - (outside review
+    ## 2026-12-01, issue #166) reaches the tool with ./ in front, so
+    ## it reads a file and not key=value or an option: as a pipeline's
+    ## positional input, and as a plain task's input and output. a
+    ## plain relative path goes as it is [control].
+    ew = hw / 'eq'
+    for d in ('run=3', '--d', 'plain'):
+        (ew / d).mkdir(parents=True)
+    cwd = os.getcwd()
+    os.chdir(ew)
+    try:
+        for d in ('plain', 'run=3', '--d'):
+            eflow = Flow(workdir=ew / '.gabbro')
+            eflow.resolver = resolve
+            eflow.tool(resolve('cp'))
+            eflow.run(f'./{d}/sp.rsf', pipeline=[('spike', {'n1': 8})],
+                      name='sp')
+            eflow.run(f'{d}/sm.rsf', inputs=[f'./{d}/sp.rsf'],
+                      pipeline=[('smooth', {'rect1': 2})], name='sm')
+            eflow.add(Task(name='cp', tool='cp', inputs=[f'{d}/sp.rsf'],
+                           output=f'{d}/cp.rsf'))
+            if d == 'plain':
+                argv = ProcExecutor(eflow).argv(eflow.by_name['cp'])
+                check('a plain relative path goes to the tool as it is',
+                      argv[-3:] == ['plain/sp.rsf', 'plain/cp.rsf', 'pack=y'],
+                      str(argv))
+            try:
+                done, err = eflow.run(executor=ProcExecutor(eflow)), ''
+            except ProcError as exc:
+                done, err = 0, str(exc)
+            check(f'{d}/: a positional input and a named output are files',
+                  done == 3 and attr(build, 'mean', ew / d / 'sm.rsf') == '1'
+                  and attr(build, 'mean', ew / d / 'cp.rsf') == '1',
+                  f'ran {done}: {err}')
+    finally:
+        os.chdir(cwd)
+
     ## a multi-megabyte output through the loop, values intact.
     bflow = Flow(workdir=hw / '.gabbro-big')
     bflow.resolver = resolve
@@ -482,6 +584,29 @@ def main():
                         ('window', {'j1': 2})])
     done = bflow.run(executor=ProcExecutor(bflow))
     prov = json.loads((hw / 'big.rsf.prov.json').read_text())
+    ## the pipe widening is linux's fcntl, imported where it is used:
+    ## the engine imports, and the copy loop runs, where there is no
+    ## fcntl (outside review 2026-12-01, issue #168). the first
+    ## command is the issue's.
+    penv = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    p = subprocess.run([sys.executable, '-B', '-c',
+                        'import sys; sys.modules["fcntl"] = None; '
+                        'import gabbro.flow'],
+                       capture_output=True, text=True, env=penv)
+    check('the engine imports without fcntl', p.returncode == 0,
+          p.stderr.strip()[-200:])
+    p = subprocess.run([sys.executable, '-B', '-c',
+                        'import os, sys\nsys.modules["fcntl"] = None\n'
+                        'from gabbro.flow.proc import stream_digest\n'
+                        'r, w = os.pipe()\nos.write(w, b"abc")\nos.close(w)\n'
+                        'print(stream_digest(r, sys.argv[1])[0])\n',
+                        str(hw / 'nofcntl.bin')],
+                       capture_output=True, text=True, env=penv)
+    check('the copy loop runs without fcntl',
+          p.returncode == 0 and p.stdout.strip() == '3'
+          and (hw / 'nofcntl.bin').read_bytes() == b'abc',
+          p.stderr.strip()[-200:])
+
     check('a 16 MB output streams and verifies',
           done == 1 and attr(build, 'mean', hw / 'big.rsf') == '1'
           and prov['output_hash'] ==
@@ -489,8 +614,6 @@ def main():
           f'ran {done}')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -546,6 +547,22 @@ int gb_tool_eikonal(int argc, char **argv)
     for (m = 1; m < nrec; m++) {
         xmin = min_d(xmin, sx[m]); xmax = sx[m] > xmax ? sx[m] : xmax;
         ymin = min_d(ymin, sy[m]); ymax = sy[m] > ymax ? sy[m] : ymax;
+    }
+    /* the default grid is the stations' box with a one-cell margin on
+     * each side, three cells at least: one or two on an axis whose d
+     * and o are both left to it would leave stations outside, so they
+     * are asked for (issue #156). */
+    for (q = 0; q < 2; q++) {
+        const int n = q == 0 ? nx : ny;
+
+        if (n < 3 && !gbcli_has(&a, q == 0 ? "dx" : "dy") &&
+            !gbcli_has(&a, q == 0 ? "ox" : "oy")) {
+            fprintf(stderr, PROG ": n%c=%d is too few cells for the default grid, the "
+                    "stations' box with a one-cell margin on each side; give d%c= and o%c=\n",
+                    "xy"[q], n, "xy"[q], "xy"[q]);
+            rc = 1;
+            goto done;
+        }
     }
     dx = gbcli_has(&a, "dx") ? gbcli_float(&a, "dx", 0.0) : (xmax - xmin) / (nx > 2 ? nx - 2 : 1);
     dy = gbcli_has(&a, "dy") ? gbcli_float(&a, "dy", 0.0) : (ymax - ymin) / (ny > 2 ? ny - 2 : 1);

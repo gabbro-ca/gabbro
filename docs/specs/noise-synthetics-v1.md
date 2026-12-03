@@ -1,6 +1,6 @@
 # Synthetic noise wavefields and recovery tests: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 to bring the end-to-end synthetic noise
@@ -80,22 +80,22 @@ ratio was taken, the zone's cells), zones on axis 2, the input's axis
    centres, and $s_b$ beyond the map.
 2. **The grid.** Square, centred on $(x_c, y_c)$; interior half-width
    $W_0$ (`half=`); step
-   $h = \min(h_{\max},\ c_{\min}/(f\,\mathrm{ppw}))$; an absorbing
-   layer of thickness $L = \max(\mathrm{pmlwl}\,c_b/f,\ \mathrm{pmlmin}\,h)$;
+   $h = \min(h_{\max},\ c_{\min}/(f\thinspace\mathrm{ppw}))$; an absorbing
+   layer of thickness $L = \max(\mathrm{pmlwl}\thinspace c_b/f,\ \mathrm{pmlmin}\thinspace h)$;
    $n = \lceil 2(W_0 + L)/h \rceil + 1$ nodes a side. By default the
    centre is the middle of the stations' and sources' box and $W_0$
    reaches the farthest of them plus `margin=`.
 3. **The equation.** In the $e^{-i\omega t}$ convention,
    $\nabla\cdot\nabla u + k_h^2 u = -\delta$ with
-   $k_h^2 = 4\,(1 - J_0(k h))/h^2$ and $k = \omega s$: the five-point
+   $k_h^2 = 4\thinspace(1 - J_0(k h))/h^2$ and $k = \omega s$: the five-point
    stencil with its dispersion corrected on average over direction, so
    the free-space solution is $\tfrac{i}{4} H_0^{(1)}(k r)$.
 4. **The absorbing layer.** Coordinate stretching
    $\partial_x \to \partial_x / e_x$,
-   $e_x = 1 + i\,\sigma_0 (d/L)^2/\omega$,
-   $\sigma_0 = 1.5\,c_b \ln(1/R)/L$, $d$ the depth into the layer and
+   $e_x = 1 + i\thinspace\sigma_0 (d/L)^2/\omega$,
+   $\sigma_0 = 1.5\thinspace c_b \ln(1/R)/L$, $d$ the depth into the layer and
    $R$ = `rpml=`; the operator is
-   $\partial_x (e_y/e_x)\,\partial_x + \partial_y (e_x/e_y)\,\partial_y + e_x e_y k_h^2$,
+   $\partial_x (e_y/e_x)\thinspace\partial_x + \partial_y (e_x/e_y)\thinspace\partial_y + e_x e_y k_h^2$,
    complex symmetric, zero beyond the last nodes.
 5. **The solve.** One sparse LU per frequency (SuperLU through scipy,
    natural column order on the matrix permuted by a geometric nested
@@ -127,14 +127,14 @@ source $(x_{loc}, y_{loc}, 0)$ last, when asked for.
    at every power.
 2. **The cross-spectrum** at frequency index $k$, $G$ the stations by
    sources at that frequency and $D$ the powers:
-   $$S = \overline{G}\,D^{1/2}\,(I + E)\,D^{1/2}\,G^{T},$$
+   $$S = \overline{G}\thinspace D^{1/2}\thinspace(I + E)\thinspace D^{1/2}\thinspace G^{T},$$
    $E$ hermitian with zero diagonal, its upper triangle complex normal
    of variance $1/K$ drawn by `default_rng((seedph + seed, k))`,
    $K$ = `nstack=`; $E = 0$ when $K = 0$.
 3. **The coherency** $C_{mr} = S_{mr}/\sqrt{S_{mm} S_{rr} + 10^{-12}}$.
-4. **The lags** $\tau_j = -\tau_{\max} + j\,\Delta\tau$,
+4. **The lags** $\tau_j = -\tau_{\max} + j\thinspace\Delta\tau$,
    $j = 0 \ldots 2\tau_{\max}/\Delta\tau$, and
-   $$c_{mr}(\tau) = 2\,\Delta f\,\mathrm{Re}\sum_k w_k\, C_{mr}(f_k)\, e^{2\pi i f_k \tau},$$
+   $$c_{mr}(\tau) = 2\thinspace\Delta f\thinspace\mathrm{Re}\sum_k w_k\thinspace C_{mr}(f_k)\thinspace e^{2\pi i f_k \tau},$$
    $w$ a cosine ramp $\tfrac12(1 - \cos(\pi (i + \tfrac12)/n_t))$ over
    the first and last $n_t$ = `ntaper=` frequencies.
 5. **The sign.** A source at $\mathbf{s}$ puts the pair's energy at

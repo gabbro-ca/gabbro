@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -40,9 +40,9 @@ header becomes a stale result nobody is told about. file_digest()
 therefore resolves the sidecar and folds it in: the header in full,
 the binary through the same tiering as any input (PLAN sect. 6.4).
 Detection is conservative and structural: a small all-text file
-binding in= alongside n1 and esize or data_format, so an opaque
-binary input costs one bounded read and a coincidental in= in prose
-classifies nothing. Structure is the only gate; binary state never
+binding in= alongside an axis, as the readers ask of a header, so an
+opaque binary input costs one bounded read and a coincidental in= in
+prose classifies nothing. Structure is the only gate; binary state never
 declassifies a header (the phase 3 gate's size-equality ruling).
 '''
 import hashlib
@@ -95,10 +95,10 @@ def rsf_binary(path):
     ## a key binds only as the first token of a line, and a non-ascii
     ## byte in a unit or a label is a character, not a reason to leave
     ## the binary out of the key (review 2026-10-10, P1 and P2). the
-    ## structural test is is_header: an axis, esize or data_format,
-    ## and in=, so a coincidental in= in prose classifies nothing, and
-    ## binary state never declassifies a header (the phase 3 gate's
-    ## size-equality ruling).
+    ## structural test is is_header: an axis and in=, what the readers
+    ## ask of a header (issue #164), so a coincidental in= in prose
+    ## classifies nothing, and binary state never declassifies a
+    ## header (the phase 3 gate's size-equality ruling).
     hdr = parse_header(decode(head))
     if not is_header(hdr):
         return None

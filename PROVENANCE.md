@@ -1386,3 +1386,86 @@ have their line here too.
              maps on the eikonal grid in place of the station tables,
              the hole region an input, rsf outputs. No compiled
              program and no third-party code is involved.
+
+## The SPECFEM3D survey mode (2026-12-02)
+
+### python/gabbro/bridge/specfem3d_survey.py, python/gabbro/bridge/specfem3d.py (the names and one refusal), tests/bridge/test_specfem3d_survey.py, tests/bridge/data/make_sf3d_survey.py, third_party/sem3d_bridge/, docs/specs/specfem3d-bridge-v1.md (sect. 11)
+- source:    Ahmed M. Ahmed's `sem3d_bridge`, tarball
+             `sem3d_bridge_2026-12-02.tgz` (sha256
+             `79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`,
+             its `MANIFEST.md5` verified 17 of 17), Apache-2.0,
+             Copyright 2026 Ahmed Ahmed (its `LICENSE` and `NOTICE`),
+             its author's own code by his statement of 2026-12-02
+             08:32 MST (quoted in `third_party/sem3d_bridge/MANIFEST.toml`).
+             Read in full: `README.md`, `NOTICE`, `bridge/README.md`,
+             `bridge/sfspecfem3d.py`, `bridge/sem3_deck.py`,
+             `bridge/sem3_io.py`, `bridge/selftest.py`,
+             `example/make_model.py`, `example/run.sh`,
+             `example/from_arrays.py`, `build_specfem3d.sh`; the
+             2026-11-29 version (sha256
+             `6013c827aea187031f85c7cbaf7fab5ce107030db13b20972157b92527eddb33`)
+             was read the same way on 2026-12-01 for the port's plan.
+             Of `bridge/templates/Par_file` and `Mesh_Par_file`
+             (SPECFEM3D's own files, GPL-3.0-or-later by the package's
+             `NOTICE`) only the key lines, by a grep of the lines that
+             are not comments, to learn the key names. Never opened:
+             `bridge/rsf_io.py` (by `bridge/README.md` its author's
+             earlier RSF reader, verbatim from another of his
+             packages) and
+             `bridge/sem3_bridge.py` (another wave code's command).
+             The package was run as a black box in a scratch folder
+             outside this repository, with `DATAPATH`, `PYTHONPATH`,
+             `RSFROOT`, `RSFSRC`, `SPECFEM_BIN` and `SEM3_TEMPLATES`
+             unset: its self-test (46 of 46), its example, and its RSF
+             command on the five stored surveys, program output
+             (CLEANROOM.md sect. 2). Komatitsch and Tromp (1999) as
+             the spec cites it.
+- consulted: 2026-12-01 and 2026-12-02
+- by:        aaronjgirard, at whose word the port was made; the
+             derived files name Ahmed M. Ahmed as their writer, as the
+             maintainer ruled on 2026-12-02
+- what:      the RSF command's model reading (the axis rule, the
+             marine or land decision by the shear speed, one water
+             layer, the sea floor from `bathy` or the staircase, the
+             ground from `topo` and `zref`, the fill of water and air
+             samples), the writer (the element and the margins, the
+             C-PML's margins and its note, the MPI slices, the surface
+             grid held constant into the margins, the solver's own
+             bilinear sea floor and ground, the element rows, the
+             Courant step and the even sub-steps, the source's factor
+             and its integrated or resampled time function, the
+             sea-floor station pairs, the tomography cover,
+             `clean_until`, the keys set in the two parameter files,
+             the material and region rows), the reader (one file per
+             station and channel, binary or ASCII, the pair
+             extrapolation, `vz` flipped, the two clocks), and the
+             self-test's checks; ported onto `gabbro.io.rsf`,
+             `specfem3d.py`'s template patching, numbers and
+             tomography writer, and `specfem2d.py`'s readers and
+             wavelet resampling. Changed: every refusal collected in
+             one `Specfem3dError`; every input checked finite; the
+             axis rule, the clock, the aspect ratio, the default peak
+             frequency, constant water, `bathy` against the cube, and
+             a point outside the model, as the maintainer ruled
+             (the spec's sect. 11.9); the caller's templates in place
+             of the package's.
+- copied?:   yes, under Apache-2.0: the package's logic and its
+             messages, re-expressed on gabbro's I/O; its LICENSE and
+             NOTICE verbatim in `third_party/sem3d_bridge/`, named in
+             `NOTICE`. No SPECFEM3D text: the headers read
+             `Provenance: derived from sem3d_bridge (Ahmed M. Ahmed, sem3d_bridge_2026-12-02), Apache-2.0, see third_party/sem3d_bridge/MANIFEST.toml`.
+
+### tests/bridge/data/sf3d_survey_templates/, tests/bridge/data/sf3d_survey/
+- source:    `sf3d_survey_templates/` written for the suite from the
+             key names the survey mode sets (no installation's and no
+             package's template text); `sf3d_survey/` written by
+             `make_sf3d_survey.py` from runs of the package's RSF
+             command (above) on the suite's own inputs: the files it
+             wrote, its `Par_file` and `Mesh_Par_file` reduced to the
+             key lines it sets and its material and region rows (the
+             rest of those two files is SPECFEM3D's text and is not
+             kept), and numbers of its `deck.json`.
+- consulted: 2026-12-02
+- by:        aaronjgirard
+- what:      nothing external beyond the entry above.
+- copied?:   no.

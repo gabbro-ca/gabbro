@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -82,6 +82,14 @@ from pathlib import Path
 
 from .graph import ActionError
 from .proc import ProcError, ProcExecutor
+
+## the worker and the step are this interpreter run on -m, which puts
+## the working directory, the flow's own, first on sys.path: a gabbro/
+## or a numpy.py lying there would run on the compute node in place of
+## the real one. -P leaves the directory off (python 3.11, the
+## package's floor; an older interpreter has no such option and runs
+## as before), and load_flow puts the flow's directory back, last.
+_SAFE = ['-P'] if sys.version_info >= (3, 11) else []
 
 
 class SlurmError(RuntimeError):
@@ -561,7 +569,8 @@ class SlurmSubmitExecutor:
             ['#!/bin/sh'] + [f'#SBATCH {d}' for d in ds] +
             [f'export PYTHONPATH={shlex.quote(str(pydir))}'
              f'"${{PYTHONPATH:+:$PYTHONPATH}}"',
-             f'exec {shlex.quote(sys.executable)} -B -m gabbro.flow.slurm'
+             f'exec {shlex.quote(sys.executable)} '
+             f'{" ".join(["-B"] + _SAFE)} -m gabbro.flow.slurm'
              f' --worker --flow {shlex.quote(str(self.flowfile))}'
              f' --workdir '
              f'{shlex.quote(str(Path(self.flow.workdir).absolute()))}'
@@ -744,7 +753,8 @@ class SrunExecutor:
         env   = dict(os.environ)
         env['PYTHONPATH'] = str(pydir) + (
             ':' + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
-        argv += [sys.executable, '-B', '-m', 'gabbro.flow.slurm', '--step',
+        argv += [sys.executable, '-B', *_SAFE, '-m', 'gabbro.flow.slurm',
+                 '--step',
                  '--flow', str(self.flowfile), '--workdir', str(wd),
                  '--task', task.name, '--cpus', str(cpus)]
         p = subprocess.run(argv, capture_output=True, text=True, env=env)

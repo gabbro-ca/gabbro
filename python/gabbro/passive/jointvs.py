@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -44,7 +45,6 @@ import os
 import sys
 import tempfile
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -1544,9 +1544,7 @@ def main(argv):
             if name in (None, '-'):
                 if sys.stdin.isatty():
                     fail('no input: name a data table or pipe one in')
-                spool = Path(scratch) / 'stdin.rsf'
-                spool.write_bytes(sys.stdin.buffer.read())
-                name = spool
+                name = rsf.spool_stdin(scratch)
             data = read_table(name)
         clist = read_cells(opt['cells']) if opt.get('cells') else None
         st    = rsf.open(opt['start'])

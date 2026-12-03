@@ -353,6 +353,7 @@ static void tf_march(const tf_grid *g, tf_work *w, const double *spd, const unsi
                      const int lo[3], const int hi[3], int order)
 {
     const int64_t n = tf_size(g);
+    const double  hmax = g->h1 > g->h2 ? (g->h1 > g->h3 ? g->h1 : g->h3) : (g->h2 > g->h3 ? g->h2 : g->h3);
     int64_t       i;
     int           k, ii, jj, dim, j;
     int           blo[3], bhi[3];
@@ -395,6 +396,26 @@ static void tf_march(const tf_grid *g, tf_work *w, const double *spd, const unsi
                 if (ld[dim] == 0 || ld[dim] > d) ld[dim] = d;
             }
         if (!border) continue;
+        /* on an axis finer than the coarsest the crossing may lie past
+         * the neighbour: the first sign change along it, placed linearly
+         * in the cell that brackets it */
+        for (dim = 0; dim < 3; dim++) {
+            if (!(a.h[dim] < hmax)) continue;
+            for (j = -1; j < 2; j += 2) {
+                int64_t q = i, m;
+                double  d;
+                int     s;
+
+                for (s = 1; ; s++) {
+                    m = tf_nb(w, &a, i, dim, j * s);
+                    if (m < 0 || w->phi[i] * w->phi[m] < 0) break;
+                    q = m;
+                }
+                if (m < 0 || s == 1) continue;
+                d = a.h[dim] * (s - 1) + a.h[dim] * w->phi[q] / (w->phi[q] - w->phi[m]);
+                if (ld[dim] == 0 || ld[dim] > d) ld[dim] = d;
+            }
+        }
         for (dim = 0; dim < 3; dim++) if (ld[dim] > 0) dsum += 1 / (ld[dim] * ld[dim]);
         dist       = sqrt(1 / dsum);
         w->t[i]    = dist / spd[i];
@@ -596,6 +617,7 @@ static int64_t tf_fill_air(const tf_grid *g, double *t, const double *spd, const
         for (k = 0; k < n1; k++) if (gnd[base + k]) { top = k; break; }
         if (top < 0) {
             for (k = 0; k < n1; k++) t[base + k] = tmax;
+            nfill += n1;
             continue;
         }
         for (k = 0; k < top; k++)
