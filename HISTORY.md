@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1a70501c` (2026-12-03) test_repro: the census holds a file through a long rerun and a link by its target
 - `65c80add` (2026-12-03) adversarial: a40 holds an output hashed as it was written to a rewrite in its second
 - `7da9b54c` (2026-12-03) adr: the HFS+ misses of #221 are stated as seen, and the census's reads on such a filesystem
 - `8a5d28b0` (2026-12-03) ci: the repro suite and the tutorials run in the temp root whatever times it keeps
