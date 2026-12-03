@@ -14,11 +14,13 @@ where a split output's binary goes, and how to walk back from it.
 
 The mirror under GB_DATAPATH is invertible by construction (ADR 0013):
 a header under the user's home maps to <root>/myhome/<rest>/<name>@,
-anything else to <root>/<real absolute dir>/<name>@, and both steps
-undo exactly. That is what makes "where is my binary" a lookup and
-"what is orphaned" a walk rather than a guess. The C writer states the
-same rule in src/libgb/file.c (plan_mirror); this is the python side,
-shared by rsf.create and by gb orphans. Standard library only.
+anything else to <root>/<real absolute dir>/<name>@, a first component
+of myhome, alone or followed by underscores, taking one underscore
+more outside the home (issue #174), and both steps undo exactly. That
+is what makes "where is my binary" a lookup and "what is orphaned" a
+walk rather than a guess. The C writer states the same rule in
+src/libgb/file.c (gb_mirror_path); this is the python side, shared by
+rsf.create and by gb orphans. Standard library only.
 '''
 import os
 import pwd
@@ -41,6 +43,34 @@ def home():
     return Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
 
 
+def _tagged(part):
+    '''whether a first component is the home tag alone or followed by
+    underscores: outside the home it takes one underscore more.'''
+    return part.startswith(HOME_TAG) and not part[len(HOME_TAG):].strip('_')
+
+
+def place(hdir, hm):
+    '''where the mirror puts the resolved directory hdir, relative to
+    the root, with hm the resolved home or None: myhome and the rest
+    for a directory under the home, the directory's own parts for any
+    other (ADR 0013), except that outside the home a first part of
+    myhome, alone or followed by underscores, takes one underscore
+    more, so a real /myhome/x goes to myhome_/x and never meets
+    $HOME/x (issue #174, ADR 0013 amended 2026-12-02). the writer's
+    rule apart from the writer and the passwd entry; src/libgb/file.c
+    states it too (gb_mirror_path), and src/libgb/tests/test_file.c and
+    tests/flow/test_recovery.py hold the two to one table.'''
+    if hm is not None:
+        try:
+            return Path(HOME_TAG) / hdir.relative_to(hm)
+        except ValueError:
+            pass
+    parts = hdir.parts[1:]
+    if parts and _tagged(parts[0]):
+        parts = (parts[0] + '_',) + parts[1:]
+    return Path(*parts)
+
+
 def mirror(header, root):
     '''(binary path, note): where the binary of `header` goes under
     `root`, and a warning when the header itself sits under the root,
@@ -54,12 +84,8 @@ def mirror(header, root):
     hdr  = Path(header)
     hdir = hdr.resolve().parent
     note = WARNING if (hdir == root or root in hdir.parents) else None
-    hm   = home()
-    try:
-        sub = Path(HOME_TAG) / hdir.relative_to(hm)
-    except ValueError:
-        sub = Path(*hdir.parts[1:])
-    out = root / sub / (hdr.name + '@')
+    sub  = place(hdir, home())
+    out  = root / sub / (hdr.name + '@')
     ## made one by one and each held to being a directory and not a
     ## symbolic link, as the C writer does (mirror_dirs): the path
     ## mirrors a resolved one, so no link belongs in it, and one
@@ -88,7 +114,10 @@ def invert(binary, root):
     name = rel.name[:-1]
     if rel.parts[0] == HOME_TAG:
         return home() / Path(*rel.parts[1:-1]) / name
-    return Path('/') / Path(*rel.parts[:-1]) / name
+    parts = rel.parts[:-1]
+    if parts and _tagged(parts[0]):
+        parts = (parts[0][:-1],) + parts[1:]
+    return Path('/') / Path(*parts) / name
 
 
 def _read_in_value(header):

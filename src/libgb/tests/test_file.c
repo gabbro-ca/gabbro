@@ -21,6 +21,7 @@
 #include "gb/file.h"
 #include "gbtest.h"
 #include "hdr.h"
+#include "mirror.h"
 
 #define NX 7
 #define NY 5
@@ -722,6 +723,60 @@ static char *expect_mirror(const char *root, const char *path)
         snprintf(out, 4096, "%s%s/%s@", rroot, rdir, slash ? slash + 1 : path);
     free(rroot); free(rdir); free(rhome);
     return out;
+}
+
+/* the mirror's rule on paths no machine need hold, with a home the
+ * test sets (ADR 0013 and its amendment of 2026-12-02, issue #174):
+ * the root /dp, a header a.rsf. tests/flow/test_recovery.py holds the
+ * python writer to this same table, so C and python give one answer.
+ * a home of "" stands for none (no passwd entry). */
+static const char *const mirror_rows[][3] = {
+    /* home         directory            the binary of a.rsf          */
+    { "/home/u",   "/home/u",           "/dp/myhome/a.rsf@"          },
+    { "/home/u",   "/home/u/x",         "/dp/myhome/x/a.rsf@"        },
+    { "/home/u",   "/home/u/myhome/x",  "/dp/myhome/myhome/x/a.rsf@" },
+    { "/home/u",   "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/home/u",   "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+    { "/home/u",   "/myhome_/x",        "/dp/myhome__/x/a.rsf@"      },
+    { "/home/u",   "/myhome__",         "/dp/myhome___/a.rsf@"       },
+    { "/home/u",   "/myhomework/x",     "/dp/myhomework/x/a.rsf@"    },
+    { "/home/u",   "/myhome_x/y",       "/dp/myhome_x/y/a.rsf@"      },
+    { "/home/u",   "/data/myhome/x",    "/dp/data/myhome/x/a.rsf@"   },
+    { "/home/u",   "/home/u2/x",        "/dp/home/u2/x/a.rsf@"       },
+    { "/home/u",   "/",                 "/dp/a.rsf@"                 },
+    { "/myhome/u", "/myhome/u/x",       "/dp/myhome/x/a.rsf@"        },
+    { "/myhome/u", "/myhome/v",         "/dp/myhome_/v/a.rsf@"       },
+    { "/myhome/u", "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "",          "/home/u/x",         "/dp/home/u/x/a.rsf@"        },
+    { "",          "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+};
+
+#define NMIRROR (sizeof mirror_rows / sizeof mirror_rows[0])
+
+/* every row lands where the table says, and no two directories under
+ * one home share a place: before the amendment $HOME/x and a real
+ * top-level /myhome/x both went to <root>/myhome/x. */
+static void check_mirror_rule(void)
+{
+    char  *got[NMIRROR];
+    size_t i, j;
+
+    for (i = 0; i < NMIRROR; i++) {
+        const char *home = mirror_rows[i][0][0] ? mirror_rows[i][0] : NULL;
+
+        got[i] = gb_mirror_path("/dp/", 3, home, mirror_rows[i][1], "a.rsf");
+        CHECK_NOT_NULL(got[i]);
+        if (got[i] != NULL) CHECK_STR(got[i], mirror_rows[i][2]);
+    }
+    for (i = 0; i < NMIRROR; i++)
+        for (j = i + 1; j < NMIRROR; j++)
+            if (got[i] != NULL && got[j] != NULL &&
+                strcmp(mirror_rows[i][0], mirror_rows[j][0]) == 0 &&
+                strcmp(got[i], got[j]) == 0)
+                GBT_LOG("%s and %s share the place %s", mirror_rows[i][1],
+                        mirror_rows[j][1], got[i]);
+    gbt_checks++;
+    for (i = 0; i < NMIRROR; i++) free(got[i]);
 }
 
 static void read_expect(const char *path, const char *in_expect,
@@ -1791,6 +1846,7 @@ int main(int argc, char **argv)
     check_seek_and_raw(src);
     check_shape_wins();
     check_errors();
+    check_mirror_rule();
     check_layouts(src);
     check_binary_size_guard(src);
     check_open_guards();

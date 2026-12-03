@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-09-26 10:59 MDT
+Updated 2026-12-02 23:13 MST
 
 ## Context
 
@@ -49,7 +49,9 @@ engine), with one knob and one variable:
   recovery the reader already used for stdin.
 - **The mirror** under `GB_DATAPATH` is `<root>/myhome/<rest>/<name>@`
   for a header under the user's home and `<root>/<real absolute
-  dir>/<name>@` elsewhere. Home is the passwd entry; the header's
+  dir>/<name>@` elsewhere, where a first component `myhome` (alone or
+  followed by underscores) takes one underscore more (amended
+  2026-12-02, below). Home is the passwd entry; the header's
   directory is `realpath`'d; the root is created and resolved; `in=`
   records the absolute result. Names are the header's own plus `@`,
   never random. gabbro adds no user segment: the root is the user's
@@ -104,12 +106,13 @@ engine), with one knob and one variable:
   until scratch is purged; move it to another machine and `pack=y`
   or a re-run is the answer. The self-contained file is one option
   away by design.
-- `myhome` is a reserved first segment under the root. A header under
-  the user's home produces it, and so would a header under a real
-  top-level directory of that name (`/myhome/x.rsf`), whose mirror
-  the inverse would read back as `$HOME/x.rsf`: that one path is the
-  ambiguity, documented rather than prevented (the first review of
-  2026-09-25, sect. 5); no site with a `/myhome` is known.
+- `myhome` is a reserved first segment under the root, and only a
+  header under the user's home produces it. A header under a real
+  top-level directory of that name (`/myhome/x.rsf`) produced it too,
+  and the inverse read its mirror back as `$HOME/x.rsf`: that one path
+  was the ambiguity, documented rather than prevented (the first
+  review of 2026-09-25, sect. 5), until the amendment of 2026-12-02
+  below gave it `myhome_/x.rsf@`; no site with a `/myhome` is known.
 - Every test harness that writes a named output sets a scratch
   `GB_DATAPATH`; the synthetic corpus asks for `binary='beside'`
   because the golden texts pin `in="<name>@"`.
@@ -147,3 +150,26 @@ would go, and nothing is deleted: `--remove` alone is a dry run, and
 is refused. The plain report classifies as before, the mirror's
 view, and its closing line names the dry run; the header index is
 consulted before anything is removed.
+
+## Amendment, 2026-12-02 23:13 MST: a real top-level `/myhome` has a place of its own
+
+The mirror wrote a directory under the home as `<root>/myhome/<rest>`
+and any other as `<root><its absolute path>`, so `$HOME/x` and a real
+top-level `/myhome/x` met at `<root>/myhome/x`, and the inverse that
+`gb orphans` runs read the second's binaries as the first's (the
+outside review of 2026-12-01, issue #174). The consequence above
+documented that and did not prevent it. Now a directory outside the
+home whose first component is `myhome`, alone or followed by
+underscores, takes one underscore more there: `/myhome/x` mirrors to
+`<root>/myhome_/x`, `/myhome_/x` to `<root>/myhome__/x`, and so on, and
+the inverse takes the underscore off. The chain is the least a rule
+without collisions can move: whatever place `/myhome` takes is today
+the mirror of another directory outside the home, which then needs a
+place of its own, and each underscore gives the next one. Every other
+directory, the home and everything under it included, mirrors exactly
+where it did, so a binary written before this moves only when its
+header is in such a directory, and none is known.
+`src/libgb/file.c` (`gb_mirror_path`) and `python/gabbro/datapath.py`
+(`place`, `invert`) state the rule, and `src/libgb/tests/test_file.c`
+and `tests/flow/test_recovery.py` hold the two to one table of paths,
+with a home the test sets.
