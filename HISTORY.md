@@ -106,6 +106,7 @@ Newest entries appear at the top of each section.
 - `ea65d7eb` (2026-12-03) docs: the location spec counts the 59 runs of hypoloc and ddreloc that were compared
 - `326d2381` (2026-12-03) ddreloc: no event in the system leaves the grid of the fields, and one given off it is left out
 - `cf9bc81a` (2026-12-03) hypoloc: the ground limit is never under the last node of the fields
+- `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
