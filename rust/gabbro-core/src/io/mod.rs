@@ -8,6 +8,8 @@
 // Provenance: original work.
 
 pub mod any;
+pub mod arrow;
+pub mod block;
 pub mod datapath;
 pub mod format;
 pub mod grammar;
@@ -33,10 +35,18 @@ pub trait Sink {
     /// holds an xdr float as a native one).
     fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format>;
     fn write(&mut self, bytes: &[u8]) -> Result<()>;
+
+    /// Write a block of samples, in `fmt` (what `start` returned). A sink
+    /// that can keep the block's memory (an arrow stream) takes it whole;
+    /// the rest write its bytes.
+    fn write_block(&mut self, b: Block, fmt: Format) -> Result<()> {
+        self.write(&b.encode(fmt))
+    }
 }
 
 pub use format::{decode, encode, Format, Precision, Sample};
 pub use header::{is_reserved, Header};
 pub use any::{Reader, Writer};
+pub use block::Block;
 pub use read::Input;
 pub use write::{Layout, Output};

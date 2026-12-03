@@ -49,9 +49,9 @@ pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
 
 /// open(path) -> Cube
 ///
-/// An RSF file or a zarr store read by the core, as `gb` reads it: an
-/// RSF file's samples memory-mapped (read-only) where they lie, a store's
-/// read (and decompressed) into memory.
+/// An RSF file, a zarr store or an arrow stream (`.arrows`) read by the
+/// core, as `gb` reads it: an RSF file's samples memory-mapped (read-only)
+/// where they lie, the others' read into memory.
 #[pyfunction]
 pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
     let mut opened = Reader::open(Some(&path)).map_err(err)?;
@@ -59,12 +59,18 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;
     let dt = dtype_of(opened.format())?;
+    let fmt = opened.format();
     let inp = match &mut opened {
         Reader::Rsf(i) => i,
-        Reader::Zarr(z) => {
-            let n: usize = shape.iter().product::<usize>() * z.fmt.esize();
+        other => {
+            let n: usize = shape.iter().product::<usize>() * fmt.esize();
             let mut buf = vec![0u8; n];
-            py.detach(|| z.read(&mut buf)).map_err(err)?;
+            match other {
+                Reader::Zarr(z) => py.detach(|| z.read(&mut buf)),
+                Reader::Arrow(a) => py.detach(|| a.read(&mut buf)),
+                Reader::Rsf(_) => unreachable!("matched above"),
+            }
+            .map_err(err)?;
             let flat = np.call_method1("frombuffer", (pyo3::types::PyBytes::new(py, &buf), dt))?;
             return Cube::make(&flat.call_method1("reshape", (shape,))?, meta);
         }
@@ -84,7 +90,8 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf) -> PyResult<Cube> {
 }
 
 /// Write `data` with the header `meta` through the `gb` tools' writer
-/// (`Cube.write`): a zarr store, or RSF for a `.rsf` name. Neither has a
+/// (`Cube.write`): a zarr store, an arrow stream for a `.arrows` name, or
+/// RSF for a `.rsf` name. Neither has a
 /// double complex, so complex128 is narrowed to native_complex, each
 /// value rounded once, as `gb fft1` does.
 pub(crate) fn write_rsf(

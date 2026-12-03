@@ -63,6 +63,8 @@ def main():
     argv = sys.argv[1:]
     if argv and argv[0] in PORTED:
         tool = argv[0]
+        ## the C tools downstream read RSF on a pipe, not an arrow stream
+        os.environ['GB_STREAM'] = 'rsf'
         os.execv(RUST, [RUST, tool] + translate(tool, argv[1:]))
     os.execv(C, [C] + argv)
 

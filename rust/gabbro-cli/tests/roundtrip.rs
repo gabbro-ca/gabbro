@@ -140,9 +140,9 @@ fn redirected_stdin_reads_a_split_input() {
 }
 
 #[test]
-fn pipes_pack() {
+fn an_rsf_pipe_is_packed() {
     let dir = workdir("pipe");
-    let mut child = gb(&dir, &["transp"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut child = gb(&dir, &["transp"]).env("GB_STREAM", "rsf").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(&packed(&samples())).unwrap();
     let o = ok(child.wait_with_output().unwrap());
     fs::write(dir.join("out.rsf"), &o.stdout).unwrap();
@@ -382,4 +382,44 @@ fn transp_and_chain_read_and_write_stores() {
     assert_eq!(store_samples(&dir, "t.zarr"), transposed(&samples()));
     ok(gb(&dir, &["chain", "in.zarr", "c.zarr", "--", "transp", ":", "transp"]).output().unwrap());
     assert_eq!(store_samples(&dir, "c.zarr"), samples());
+}
+
+/// Run `gb args` with `input` on stdin; its stdout.
+fn piped(dir: &Path, args: &[&str], input: &[u8]) -> Vec<u8> {
+    let mut child = gb(dir, args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let input = input.to_vec();
+    let feed = std::thread::spawn(move || stdin.write_all(&input));
+    let o = ok(child.wait_with_output().unwrap());
+    feed.join().unwrap().unwrap();
+    o.stdout
+}
+
+#[test]
+fn a_pipe_is_an_arrow_stream_read_back_by_gb() {
+    let dir = workdir("arrow_pipe");
+    let stream = piped(&dir, &["transp"], &packed(&samples()));
+    assert_eq!(&stream[..4], &[0xff; 4], "an arrow stream starts with its continuation marker");
+    assert!(files_under(&dir.join("dp")).is_empty(), "a stream needs no binary under GB_DATAPATH");
+    // gb reads the stream on stdin and writes RSF when asked
+    let back = piped(&dir, &["transp", "--pack"], &stream);
+    fs::write(dir.join("back.rsf"), back).unwrap();
+    assert_eq!(read_rsf(&dir.join("back.rsf")).2, samples());
+}
+
+#[test]
+fn arrows_files_named_or_redirected_are_the_same_stream() {
+    let dir = workdir("arrow_files");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["window", "in.rsf", "named.arrows"]).output().unwrap());
+    let out = File::create(dir.join("redirected.arrows")).unwrap();
+    ok(gb(&dir, &["window", "in.rsf"]).stdout(out).output().unwrap());
+    assert_eq!(fs::read(dir.join("named.arrows")).unwrap(), fs::read(dir.join("redirected.arrows")).unwrap());
+    ok(gb(&dir, &["window", "--pack", "named.arrows", "back.rsf"]).output().unwrap());
+    assert_eq!(read_rsf(&dir.join("back.rsf")).2, samples());
+    // a stream has no layouts, and GB_STREAM takes only its two names
+    assert!(!gb(&dir, &["window", "--pack", "in.rsf", "p.arrows"]).output().unwrap().status.success());
+    assert!(!dir.join("p.arrows").exists());
+    let o = gb(&dir, &["window", "in.rsf"]).env("GB_STREAM", "hdf5").output().unwrap();
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("GB_STREAM"));
 }

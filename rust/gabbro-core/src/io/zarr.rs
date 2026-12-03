@@ -37,12 +37,12 @@ use crate::io::{Sink, Source};
 use crate::{bail, Error, Result};
 
 /// The attribute holding the header, and the spec version it follows.
-const ATTR: &str = "gabbro";
+pub(crate) const ATTR: &str = "gabbro";
 const STORE_VERSION: u64 = 1;
 
 /// Bytes a written chunk aims for: whole traces, cut along the slowest
 /// axis only.
-const CHUNK_BYTES: usize = 8 << 20;
+pub(crate) const CHUNK_BYTES: usize = 8 << 20;
 
 type Store = LocalStore;
 
@@ -149,7 +149,7 @@ fn data_type_of(fmt: Format) -> Result<(DataType, Format)> {
 }
 
 /// The `gabbro` attribute for a header.
-fn attribute(m: &Meta) -> Value {
+pub(crate) fn attribute(m: &Meta) -> Value {
     let axes: Vec<Value> = m
         .axes
         .iter()
@@ -173,7 +173,7 @@ fn attribute(m: &Meta) -> Value {
 /// The header a store's shape (storage order) and attribute say. A store
 /// without the attribute has unit axes; one whose attribute does not
 /// parse is refused by name.
-fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) -> Result<Meta> {
+pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) -> Result<Meta> {
     let counts: Vec<usize> = shape.iter().rev().map(|&n| n as usize).collect();
     let mut m = Meta::of_shape(&counts)?;
     let Some(a) = attrs.get(ATTR) else { return Ok(m) };

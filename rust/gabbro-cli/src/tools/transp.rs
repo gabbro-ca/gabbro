@@ -6,11 +6,11 @@
 // src/cli/gbutil.c.
 
 use clap::{ArgMatches, Command};
-use gabbro_core::io::any::{reads_store, writes_store};
+use gabbro_core::io::{Reader, Sink, Source, Writer};
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::kernels::transp::{parse_plane, transp_chunked, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Input, Result};
+use gabbro_core::{bail, Result};
 
 use crate::cli;
 
@@ -22,10 +22,10 @@ pub fn command() -> Command {
         .about("Swap two axes of a hypercube")
         .long_about(
             "The axes trade places whole: n, d, o, label, and unit move together. Naming an axis past the \
-             input's last treats it as length one, so --plane 13 on a 2-D file makes a 3-D one. A file input \
-             is memory-mapped and the output written in order, in pieces within --mem. A pipe is read one \
-             slab of the axes up to the higher swapped one at a time, and refused when that slab does not \
-             fit --mem.",
+             input's last treats it as length one, so --plane 13 on a 2-D file makes a 3-D one. An RSF file \
+             input is memory-mapped and the output written in order, in pieces within --mem. Anything else \
+             (a pipe, a zarr store, an arrow stream) is read in order, one slab of the axes up to the higher \
+             swapped one at a time, and refused when that slab does not fit --mem.",
         )
         .arg(cli::int("plane", "the two axes to swap, as two digits, e.g. 13 [default: 12]"))
         .arg(cli::float(
@@ -60,46 +60,57 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let budget = mem_budget(m)?;
 
     let (inputs, output) = cli::files(m, 1)?;
-    // a store in or out goes through the pipeline (the whole cube in
-    // memory); the out-of-core path below reads and writes RSF only
-    if inputs[0].as_deref().is_some_and(reads_store) || output.as_deref().is_some_and(writes_store) {
-        return cli::run_step("transp", m, step(m)?);
-    }
-    let mut inp = Input::open(inputs[0].as_deref())?;
-    // an axis named past the input's last is read from the header as C
-    // reads it (a stray d3= without n3= still counts), then swapped
-    let mut meta = inp.header.meta();
-    let have = meta.axes.len();
-    meta.axes.extend((have + 1..=pb).map(|i| inp.header.axis(i)));
-    let shape = meta.counts();
-    let esize = inp.header.esize();
-    if inp.header.size().unwrap_or(0) <= 0 || esize == 0 {
+    let mut inp = Reader::open(inputs[0].as_deref())?;
+    let (meta, fmt) = (inp.meta(), inp.format());
+    // an axis named past the input's last is read as the header gave it
+    // (a stray d3= without n3= still counts), or as a unit axis
+    let mut shape = meta.counts();
+    shape.extend((shape.len()..pb).map(|k| meta.beyond.get(k - meta.axes.len()).map_or(1, |a| a.n)));
+    let esize = fmt.esize();
+    if shape.iter().product::<usize>() == 0 || esize == 0 {
         bail!("the input holds nothing to move");
     }
 
-    // a pipe is moved one outer slab (every axis up to b) at a time, as C
-    // does when that fits; past the budget only a file will do
+    // an RSF file is mapped and read out of order; anything else (a pipe,
+    // a store, an arrow stream) is read in order, one outer slab (every
+    // axis up to b) at a time, which must fit the budget
+    let mapped = matches!(&inp, Reader::Rsf(i) if i.mapped().is_some());
     let plan = Plan::new(&shape, pa, pb);
     let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
-    if inp.mapped().is_none() && slab > budget as u128 {
-        bail!("the input does not fit mem= and a pipe cannot be read out of order; name a file");
+    if !mapped && slab > budget as u128 {
+        bail!("the input does not fit mem= and is read in order; name a file (an RSF file is mapped and read out of order)");
     }
-    // the output piece: within the budget (less the pipe's slab), capped
-    let room = if inp.mapped().is_some() { budget as u128 } else { budget as u128 - slab };
+    // the output piece: within the budget (less the slab), capped
+    let room = if mapped { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out = cli::create_output("transp", m, &inputs, output.as_deref())?;
-    out.header.set_format(inp.header.format);
-    out.header.set_meta(&transp_meta(&meta, pa, pb))?;
+    let mut out = Writer::create(output.as_deref(), cli::layout(m), &inp.files())?;
+    if let Some(note) = out.note() {
+        eprintln!("gb transp: {note}");
+    }
+    let mut out_meta = transp_meta(&meta, pa, pb);
+    out_meta.history.push(cli::stamp("transp", m, &inputs));
+    // the writer may take the samples in another byte order (a store or a
+    // stream holds xdr floats native); transp moves whole elements, so
+    // each piece is swapped on the way out
+    let swap = out.start(&out_meta, fmt)? != fmt;
+    let mut emit = |c: &[u8]| -> Result<()> {
+        if !swap {
+            return out.write(c);
+        }
+        let mut v = c.to_vec();
+        v.chunks_exact_mut(esize).for_each(<[u8]>::reverse);
+        out.write(&v)
+    };
 
     let sub = [plan.run, plan.na, plan.mid, plan.nb];
-    match inp.mapped() {
-        Some(src) => transp_chunked(src, esize, &shape, pa, pb, chunk, |c| out.write(c))?,
-        None => {
+    match &mut inp {
+        Reader::Rsf(i) if mapped => transp_chunked(i.mapped().unwrap_or_default(), esize, &shape, pa, pb, chunk, &mut emit)?,
+        _ => {
             let mut buf = vec![0u8; slab as usize];
             for _ in 0..plan.outer {
-                inp.read_exact(&mut buf)?;
-                transp_chunked(&buf, esize, &sub, 2, 4, chunk, |c| out.write(c))?;
+                inp.read(&mut buf)?;
+                transp_chunked(&buf, esize, &sub, 2, 4, chunk, &mut emit)?;
             }
         }
     }

@@ -99,6 +99,12 @@ impl Input {
     /// Open `path`, or stdin when None. The binary is located and, when
     /// it can be measured, held to the size the header declares.
     pub fn open(path: Option<&Path>) -> Result<Input> {
+        Self::open_after(path, Vec::new())
+    }
+
+    /// [`Input::open`] of a pipe whose first bytes, `head`, were already
+    /// read off it (to tell RSF from an arrow stream).
+    pub(crate) fn open_after(path: Option<&Path>, head: Vec<u8>) -> Result<Input> {
         let name = path.map(|p| p.display().to_string()).unwrap_or_else(|| "stdin".into());
         // a named file is opened and owned; stdin is borrowed through a
         // handle that never closes it
@@ -116,7 +122,7 @@ impl Input {
             }
         };
         let start = if seekable { (&mut &*file).stream_position()? } else { 0 };
-        let (text, rest) = slurp(&mut &*file)?;
+        let (text, rest) = slurp(&mut io::Cursor::new(head).chain(file))?;
         if let Some(nul) = text.iter().position(|&c| c == 0) {
             bail!("header holds a NUL byte at offset {nul}");
         }
