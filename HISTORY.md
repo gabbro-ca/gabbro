@@ -103,6 +103,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ba6ff851` (2026-12-03) specfem3d: a refusal of the time axes or the placement no longer hides the checks per layer
+- `d786ad93` (2026-12-03) specfem3d: a refused value leaves out only the checks per layer that read it
+- `5765deeb` (2026-12-02) specfem3d survey: check_survey refuses a dt that is not finite or not above zero
+- `37b8e6fb` (2026-12-02) specfem3d: a run value refuses only the runs that read it, and a refused value skips only the checks that read it
+- `91e6ee5f` (2026-12-02) specfem3d: a time step, a length or a count that cannot work is refused in a sentence naming it
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `386aa6e4` (2026-12-02) velbody, elevslice, noisesrc, store: the docstrings the site renders give each argument its own line and type, and each return its type, as the site's strict build asks
