@@ -10420,6 +10420,63 @@ def test_jointvs(build, work):
     pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'fegrow=2', 'fewin=0', tp,
              out=work / 'jv_b.rsf')
     check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
+    ## J9: the pick continued (polish=, D6) and a model continued (init=).
+    ## A ladder of one iteration a rung leaves its pick short of its
+    ## minimum; polish= carries it on at the pick's weights, init= from the
+    ## pick's checkpoint does the same, and a converged model given back by
+    ## its cubes stays where it is
+    ck9  = work / 'jv9_ckpt'
+    lad9 = ['jointvs', f'start={sp}', f'cells={cp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betas=1,10',
+            'alphak=100', 'fewin=2', 'ne=48', 'nprobe=0', 'quiet=y', 'mindisp=2']
+    o9   = {k: work / f'jv9_{k}.rsf' for k in ('pick', 'pol', 'init', 'again')}
+    k9   = {k: work / f'jv9_{k}_k.rsf' for k in ('init', 'again')}
+
+    def hdr9(o):
+        return rsf.RsfFile(o).header
+    pr = run(build, *lad9, 'niter=1', f'ckpt={ck9}', tp4, out=o9['pick'])
+    check('jointvs J9 the short ladder runs', pr.returncode == 0, pr.stderr)
+    pr = run(build, *lad9, 'niter=1', 'polish=30', tp4, out=o9['pol'])
+    check('jointvs J9 runs with polish=', pr.returncode == 0, pr.stderr)
+    if o9['pick'].exists() and o9['pol'].exists():
+        hp, hq = hdr9(o9['pick']), hdr9(o9['pol'])
+        bl, bv = hp['jointvs_beta_lat'], hp['jointvs_beta_ver']
+        check('jointvs J9 the polish keeps the pick\'s weights and names its iterations',
+              (hq['jointvs_beta_lat'], hq['jointvs_beta_ver']) == (bl, bv) and int(hq['jointvs_polish_iter']) >= 1
+              and hq['jointvs_pick_rms'] == hp['jointvs_rms'], f'{dict(hq)}')
+        check('jointvs J9 the polish lowers the objective and the rms of the pick',
+              float(hq['jointvs_cost']) < float(hp['jointvs_cost']) and float(hq['jointvs_rms']) <= float(hp['jointvs_rms']),
+              f'{hq["jointvs_cost"]} against {hp["jointvs_cost"]}')
+        check('jointvs J9 the rms of each data type in the header',
+              all('jointvs_rms_' + k in hq for k in ('rayleigh_phase', 'hvsr_peak', 'p_refraction')), f'{sorted(hq)}')
+        rung = ck9 / f'rung_{bl}_{bv}.rsf'
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'init={rung}',
+                 f'kappaout={k9["init"]}', tp4, out=o9['init'])
+        check('jointvs J9 runs with init= a rung of ckpt=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            a_pol, a_ini = read_output(o9['pol']), read_output(o9['init'])
+            check('jointvs J9 init= from the pick\'s rung reaches the polished pick within 0.1 per cent',
+                  np.allclose(a_ini, a_pol, rtol=1e-3), f'{np.abs(a_ini / a_pol - 1).max()}')
+            check('jointvs J9 init= is named in the header', hdr9(o9['init'])['jointvs_init'] == str(rung))
+            pr = run(build, *lad9, 'niter=5', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'init={o9["init"]}',
+                     f'initk={k9["init"]}', f'kappaout={k9["again"]}', tp4, out=o9['again'])
+            check('jointvs J9 runs with init= and initk= the cubes of a run', pr.returncode == 0, pr.stderr)
+            if pr.returncode == 0:
+                a_ag = read_output(o9['again'])
+                ## the cubes are float32: the start is the model rounded, whose objective may lie above by that rounding
+                check('jointvs J9 a converged model given back stays within 0.01 per cent, its objective within the float32 rounding',
+                      np.allclose(a_ag, a_ini, rtol=1e-4) and np.allclose(read_output(k9['again']), read_output(k9['init']), rtol=1e-4)
+                      and float(hdr9(o9['again'])['jointvs_cost']) <= float(hdr9(o9['init'])['jointvs_cost']) * (1 + 1e-6),
+                      f'{np.abs(a_ag / a_ini - 1).max()}')
+        ## refusals
+        for args, word, what in (([f'init={rung}'], 'betalat=', 'init= without fixed weights'),
+                                 (['betalat=1', 'betaver=10', f'init={o9["pick"]}'], 'initk=', 'a Vs cube without initk='),
+                                 (['betalat=1', 'betaver=10', 'polish=5'], 'polish=', 'polish= with fixed weights'),
+                                 (['polish=-1'], 'polish=', 'a negative polish=')):
+            pr = run(build, *lad9, *args, tp4, out=work / 'jv9_b.rsf')
+            check(f'jointvs J9 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
+        pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betalat=0', 'betaver=0.001',
+                 f'init={rung}', 'quiet=y', tp, out=work / 'jv9_b.rsf')
+        check('jointvs J9 refuses a rung of another cell count', pr.returncode != 0 and 'cells' in pr.stderr, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)

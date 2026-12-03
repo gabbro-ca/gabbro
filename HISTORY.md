@@ -316,6 +316,8 @@ Newest entries appear at the top of each section.
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
 - `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
+- `36194e0` (2026-11-29) joint-vs spec: the record's continuation stopped at 8617.0 as Gauss-Newton forms it
+- `db95442` (2026-11-29) jointvs: polish= and init=, the pick continued until the cost stops falling (D6)
 - `3736f6a` (2026-11-29) ttfield: the start looks past the neighbour along a finer axis
 - `c6b5840` (2026-11-29) hypoloc: L9 keeps the planted events and drops the recorded row
 - `14c4713` (2026-11-29) hypoloc: the one-sided vertical derivative is hypoloc's alone, ddreloc keeps the central difference
