@@ -103,8 +103,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3cf9457d` (2026-12-03) convolve: a lag of whole samples is on the grid however far, at a d1 no double holds and past 2^52
 - `e4bc10b1` (2026-12-03) mtuq: the summary's numbers are finite, each refusal or note names its value, a family that makes no header key is left out and said, and a complex array is named only when there is one
 - `f9510652` (2026-12-03) sac: a refusal names its value on one line, the computed e names b and delta, and the None exceptions are tested
+- `9d1b8153` (2026-12-03) fft3, ttfield, convolve: opt=y past the last good length is refused, mem= past 2^31 threads keeps them, and a lag past an int is on the grid
 - `422a545a` (2026-12-03) sac: a key given as None is taken as not given, and a value its word cannot hold is refused naming the key
 - `c1dc8669` (2026-12-03) mtuq: a delta_95 that does not read as numbers is refused, a summary value that is not a number is left out and said, and a complex sample is dropped and counted
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says

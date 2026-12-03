@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -12,6 +12,7 @@
  */
 /* the fft3 tool: the complex fourier transform along one axis, centred, and its inverse.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +32,9 @@
 
 enum { NORM_BACKWARD, NORM_ORTHO, NORM_FORWARD };
 
+/* the next length at or above n with no prime factor beyond 11. -1
+ * when no such length fits in an int, which is any n past 2146636800
+ * (issue #218, as fft1's since #174). */
 static int good_size(int n)
 {
     static const int primes[] = { 2, 3, 5, 7, 11 };
@@ -41,7 +45,8 @@ static int good_size(int n)
 
         for (p = 0; p < 5; p++)
             while (m % primes[p] == 0) m /= primes[p];
-        if (m == 1) return n;
+        if (m == 1)       return n;
+        if (n == INT_MAX) return -1;
         n++;
     }
 }
@@ -170,7 +175,18 @@ int gb_tool_fft3(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (opt) nfft = good_size(nfft);
+        if (opt) {
+            int good = good_size(nfft);
+
+            if (good < 0) {
+                fprintf(stderr, "fft3: opt=y finds no length at or above "
+                        "%d with no prime factor beyond 11 that an int "
+                        "holds\n", nfft);
+                rc = 1;
+                goto done;
+            }
+            nfft = good;
+        }
     } else {
         if (gbcli_has(&a, "n") || opt) {
             rc = fail_msg("n= and opt=y mean nothing on the inverse; the "
