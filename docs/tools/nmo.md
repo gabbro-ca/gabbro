@@ -26,15 +26,17 @@ corner that moveout would smear goes with it; str must be above
 1, and 0 (the default) mutes nothing. The time axis must start at
 or after zero, the offset axis must exist, and every velocity
 must be positive. The whole input is held in memory, and the
-output beside it. Float data only; run dd first for anything
-else.
+output beside it. Float or double data, the gather and vel=
+alike; run dd first for anything else. The moveout is double
+either way; the output is double when the gather or vel= is, and
+float, as it always was, when both are float.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
-| `vel=vrms.rsf` | one or none | float | rms velocity, one trace on the input's exact time axis; or give one v= |
+| `gather.rsf` | one | float or double | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `vel=vrms.rsf` | one or none | float or double | rms velocity, one trace on the input's exact time axis; or give one v= |
 
 ## Parameters
 

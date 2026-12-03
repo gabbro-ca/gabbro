@@ -3019,6 +3019,43 @@ def test_nmo(build, work):
         check('nmo reads the hyperbolic event at its closed form', ok,
               f'max diff {worst}')
 
+    ## float64 (issue #195): the gather and vel= are two data inputs,
+    ## so all four pairings of their types; either one double makes
+    ## the output double, held to numpy in float64 at a double
+    ## tolerance, and float with float stays native_float
+    a64   = fine64(rng, (n2, n1))
+    src8  = work / 'nmo_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    vp64  = vprof.astype('=f8') + 1e-5 * np.pi
+    vsrc8 = work / 'nmo_vel64.rsf'
+    write_double(vsrc8, vp64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    for name, dsrc, dat, vfile, vel, fmt in [
+        ('float gather, float vel=',   src,  arr, vsrc,  vprof, 'native_float'),
+        ('double gather, v=',          src8, a64, None,  np.full(n1, 2000.0),
+         'native_double'),
+        ('double gather, double vel=', src8, a64, vsrc8, vp64,  'native_double'),
+        ('double gather, float vel=',  src8, a64, vsrc,  vprof, 'native_double'),
+        ('float gather, double vel=',  src,  arr, vsrc8, vp64,  'native_double'),
+    ]:
+        out  = work / 'nmo_out64.rsf'
+        args = [f'vel={vfile}'] if vfile is not None else ['v=2000']
+        p = run(build, 'nmo', *args, 'str=1.5', dsrc, out=out)
+        check(f'nmo {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'nmo {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        if fmt == 'native_float':
+            continue
+        ref = nmo_ref(dat, t, x, vel.astype('=f8'), 1.5)
+        got = read_output(out)
+        check(f'nmo {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- inmo ----------------------------------------------------------
 ## the inverse moveout against a numpy rendition of the same grid

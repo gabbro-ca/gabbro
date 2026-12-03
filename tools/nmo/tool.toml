@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -35,8 +35,10 @@ corner that moveout would smear goes with it; str must be above
 1, and 0 (the default) mutes nothing. The time axis must start at
 or after zero, the offset axis must exist, and every velocity
 must be positive. The whole input is held in memory, and the
-output beside it. Float data only; run dd first for anything
-else.
+output beside it. Float or double data, the gather and vel=
+alike; run dd first for anything else. The moveout is double
+either way; the output is double when the gather or vel= is, and
+float, as it always was, when both are float.
 """
 
 references = [
@@ -48,13 +50,13 @@ references = [
 [[input]]
 name   = "gather.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named"
 
 [[input]]
 name   = "vel=vrms.rsf"
 count  = "one or none"
-format = "float"
+format = "float or double"
 doc    = "rms velocity, one trace on the input's exact time axis; or give one v="
 
 [[example]]
