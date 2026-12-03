@@ -2596,6 +2596,30 @@ def test_envelope(build, work):
             check(f'envelope hilbert n={n} matches imag(analytic)',
                   np.allclose(got, z.imag, rtol=1e-5, atol=1e-6))
 
+    ## float64 in, float64 out: the transform was double already, and
+    ## now so are the samples it reads and writes
+    for n in (64, 63):
+        a64  = fine64(rng, (4, n))
+        src8 = work / 'env_in64.rsf'
+        write_double(src8, a64, [
+            rsf.Axis(n, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(4, 0.1, 0.0, None, None)])
+        z = analytic(a64)
+        for args, ref in [([], np.abs(z)), (['hilbert=y'], z.imag)]:
+            out  = work / 'env_out64.rsf'
+            name = f'envelope {" ".join(args)} n={n} on double'
+            p = run(build, 'envelope', *args, src8, out=out)
+            check(f'{name} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            got = read_output(out)
+            check(f'{name} writes native_double',
+                  out_format(out) == 'native_double', out_format(out))
+            check(f'{name} matches numpy float64 to {DTOL:g}',
+                  got.dtype == np.float64 and got.shape == ref.shape and
+                  np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+                  f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- deco ----------------------------------------------------------
 ## the levinson recursion against a direct toeplitz solve with

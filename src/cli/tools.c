@@ -1874,13 +1874,15 @@ static const char desc_envelope[] =
     "in phase with no lag and no filter length to choose. The\n"
     "construction is the trace's own discrete transform, circular in\n"
     "time; taper first when edge wrap matters. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The transform is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_envelope[] = {
     "" GB_CLI_PREFIX "envelope in.rsf out.rsf",
     "" GB_CLI_PREFIX "envelope hilbert=y < in.rsf > quad.rsf",
 };
 static const gb_input inputs_envelope[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_envelope[] = {

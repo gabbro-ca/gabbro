@@ -1268,7 +1268,7 @@
    "name": "envelope",
    "binary": "gbenvelope",
    "summary": "The envelope of each trace, or its Hilbert quadrature.",
-   "description": "The analytic signal of each trace along axis 1 is built in the\nfrequency domain: the spectrum's positive frequencies are\ndoubled, the negative ones zeroed, the zero and Nyquist bins kept\nas they are, and the inverse transform gives x + i H(x). The\ndefault output is the envelope, |x + i H(x)|, the instantaneous\namplitude of Taner's complex trace analysis; hilbert=y writes the\nquadrature trace H(x) instead, the input rotated ninety degrees\nin phase with no lag and no filter length to choose. The\nconstruction is the trace's own discrete transform, circular in\ntime; taper first when edge wrap matters. The whole input is\nheld in memory. Float data only; run dd first for anything else.\n",
+   "description": "The analytic signal of each trace along axis 1 is built in the\nfrequency domain: the spectrum's positive frequencies are\ndoubled, the negative ones zeroed, the zero and Nyquist bins kept\nas they are, and the inverse transform gives x + i H(x). The\ndefault output is the envelope, |x + i H(x)|, the instantaneous\namplitude of Taner's complex trace analysis; hilbert=y writes the\nquadrature trace H(x) instead, the input rotated ninety degrees\nin phase with no lag and no filter length to choose. The\nconstruction is the trace's own discrete transform, circular in\ntime; taper first when edge wrap matters. The whole input is\nheld in memory. Float or double data; run dd first for anything\nelse. The transform is double either way, and the output keeps\nthe input's type: double in, double out.\n",
    "params": [
     {
      "name": "hilbert",
