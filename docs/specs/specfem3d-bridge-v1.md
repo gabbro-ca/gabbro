@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-02 23:51 MST
+Updated 2026-12-02 23:54 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -879,7 +879,16 @@ extent or not in its medium (a marine source not strictly between
 the sea surface and the solver's sea floor, a hydrophone not in the
 water, a land point above the ground or below the model, an
 explosion on the ground), a sea-floor pair not inside one element row,
-and a spectral peak of 0 Hz.
+and a spectral peak of 0 Hz. Called alone, `check_survey` also
+refuses a `dt` (the wavelet's sample interval, which `write_survey`
+takes from $d_1$ and refuses there) that is not finite or not above
+zero, and does not compute the spectral peak from it.
+Changed 2026-12-02 23:49 MST (issue #191): such a `dt` ended in an
+error of python's own (NaN or text that is no number in a
+`ValueError`, infinite in an `OverflowError`, `None` in a
+`TypeError`, 0 with no `fpeak` in a `ZeroDivisionError`), was refused
+as a spectral peak at 0 Hz when `fpeak` was not given, or passed, at 0
+and below with `fpeak` given, to a plan whose time step is 0 or below.
 
 **Resolution and cost, per layer**, as the 2-D bridge's sect. 4: with
 $h$ the element edge, $h_z^{\rm lo}$ and $h_z^{\rm hi}$ a layer's
@@ -967,7 +976,10 @@ clock=)` returns the same records as arrays.
 solver. It holds the package's own self-test checks of its RSF route,
 on gabbro's I/O; the refusals of sects. 11.3 and 11.5, each a
 one-thing-wrong copy of a good survey, with the controls that values
-at the edge of what works build; a value that is not finite in each
+at the edge of what works build; `check_survey` called alone with a
+`dt` that cannot work, refused by its one sentence with `fpeak` given
+and not, the wavelet's own interval, as a number and as text, the
+control; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
 together and no file written; the installation and a run through
 stand-in programs; the import from synthetic seismograms of a field
