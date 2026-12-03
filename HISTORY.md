@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `41b3ec35` (2026-12-03) agc: double in gives double out
 - `84760fb3` (2026-12-03) mutter: double in gives double out
 - `3bc73315` (2026-12-03) cut: a double input is zeroed and written as double
 - `74e3cd65` (2026-12-03) threshold: double in gives double out, held to the threshold as given
