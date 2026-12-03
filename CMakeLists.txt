@@ -40,7 +40,7 @@ string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 ## literal and pyproject.toml's are held equal to it by
 ## scripts/check_version.py in the policy gates, since neither cmake
 ## nor setuptools reads a C header on its own.
-project(${GB_NAME} VERSION 0.1.0 LANGUAGES C)
+project(${GB_NAME} VERSION 1.0.0 LANGUAGES C)
 
 ## a single-config generator given no build type compiles with no -O
 ## flag at all; take the type ci names, which is the Makefile's -O2 -g.
