@@ -30,7 +30,7 @@ authors:
 repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0
-version: 1.0.0
+version: 0.1.0
 keywords:
   - seismic
   - geophysics

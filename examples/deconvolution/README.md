@@ -1,6 +1,6 @@
 # Spiking deconvolution of a known wavelet
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-11-30 12:17 MST
 
 We convolve a white reflectivity with a ringing, minimum-phase
 wavelet and recover the reflectivity with `deco`'s spiking
@@ -27,7 +27,7 @@ The reflectivity $r$ is 2000 samples of seeded unit-variance white
 noise, from `spike mag=0` and `noise` in one pipeline. The wavelet is
 the impulse response of a damped resonance,
 $h_k = \rho^k \sin(\omega (k+1)) / \sin \omega$, with $\rho = 0.9$ and
-$\omega = 2 \pi \cdot 30\,\mathrm{Hz} \cdot \Delta t$, made by `math`
+$\omega = 2 \pi \cdot 30\thinspace\mathrm{Hz} \cdot \Delta t$, made by `math`
 over 120 samples; it starts with $h_0 = 1$, rings at 30 Hz, and is
 minimum phase, being the inverse of the two-tap filter
 $(1, -2 \rho \cos \omega, \rho^2)$. `convolve` makes the trace
@@ -54,7 +54,7 @@ ok   deconvolved against reflectivity: correlation 0.9969, at least 0.99
 ok   deconvolved rms: 0.9969 of the reflectivity's, within 2%
 ```
 
-The trace obeys $d_k = r_k + 2 \rho \cos \omega\, d_{k-1} - \rho^2 d_{k-2}$,
+The trace obeys $d_k = r_k + 2 \rho \cos \omega\thinspace d_{k-1} - \rho^2 d_{k-2}$,
 so the best prediction of $d_k$ from the past is the last two terms
 and its error is exactly $r_k$: spiking deconvolution of this trace
 should give back the reflectivity itself, not a scaled or shifted

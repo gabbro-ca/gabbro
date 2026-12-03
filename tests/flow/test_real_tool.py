@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,6 +30,7 @@ runs anywhere the tools do.
     tests/flow/test_real_tool.py --build build-make
 '''
 import argparse
+import atexit
 import json
 import os
 import re
@@ -40,14 +41,26 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'real_tool: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
-from gabbro.flow import Flow, ProcError, ProcExecutor, Task, describe  # noqa: E402
+from gabbro.flow import (Flow, FlowError, ProcError, ProcExecutor,  # noqa: E402
+                         Task, describe, find_tool)
 from gabbro.flow.graph import PYTHON_SEAM                     # noqa: E402
 
 fails = []
@@ -143,6 +156,195 @@ def seam_checks(work, build):
             os.environ['GB_PYTHONPATH'] = saved
 
 
+def seam_start_checks(work, build):
+    '''the engine starts a python-backed tool's module itself (ADR
+    0046, the amendment of 2026-12-01): the shim, whose one job is to
+    start python, is not run from a flow, which is python already.
+    the shim here is a stand-in that answers --describe and exits 99
+    for anything else, so a task that succeeds did not run it. the
+    bytes are the shell's, and the task key is what it was: the shim
+    and the package's source, so a flow built before the change is
+    not rebuilt by it.'''
+    env  = {**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR}
+    real = Path(build) / 'gbvelbody'
+    pars = {'fac': 0.5, 'op': 'scale', 'rad': 10, 'x0': 0, 'y0': 0}
+    p = subprocess.run([str(real)] + [f'{k}={v}' for k, v in sorted(pars.items())]
+                       + [str(work / 'seed.rsf'), str(work / 'vb_shell.rsf'), 'pack=y'],
+                       capture_output=True, env=env)
+    check('the python-backed tool runs from the shell', p.returncode == 0,
+          p.stderr.decode())
+    stub = work / 'stub' / 'gbvelbody'
+    stub.parent.mkdir()
+    stub.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then exec "{real}" '
+                    f'--describe; fi\necho "the shim was run" >&2\nexit 99\n')
+    stub.chmod(0o755)
+
+    def vflow(binary, params=pars, pipe=False):
+        f = Flow(workdir=work / '.vb', env=dict(os.environ))
+        f.tool(describe(binary))
+        if pipe:
+            f.run(str(work / 'vb_pipe.rsf'), inputs=[str(work / 'seed.rsf')],
+                  pipeline=[('velbody', dict(params))])
+        else:
+            f.add(Task(name='vb', tool='velbody', inputs=[str(work / 'seed.rsf')],
+                       output=str(work / 'vb_flow.rsf'), params=dict(params)))
+        return f
+
+    f = vflow(stub)
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except ProcError as exc:
+        done, err = 0, str(exc)
+    check('a flow of a python-backed tool does not run its shim', done == 1, err)
+    check('the engine\'s run writes the bytes the shell\'s does',
+          (work / 'vb_flow.rsf').exists()
+          and (work / 'vb_flow.rsf').read_bytes() == (work / 'vb_shell.rsf').read_bytes())
+    check('the task stays up to date', vflow(stub).stale() == set(),
+          str(vflow(stub).stale()))
+    stale = vflow(real).stale()
+    check('the shim is still in the task key, though it is not run',
+          stale == {'vb'} and 'tool changed' in vflow(real).why('vb'), str(stale))
+    f = vflow(stub, params={**pars, 'facc': 1})
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = ''
+    except ProcError as exc:
+        err = str(exc)
+    check('a name the tool does not declare is refused as its shim refused it',
+          "no option named 'facc'" in err and not (work / 'vb_flow.rsf').exists(), err)
+    f = vflow(stub, pipe=True)
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = ''
+    except ProcError as exc:
+        err = str(exc)
+    check('a pipeline stage is started the same way, and its own refusal comes back',
+          'velbody: the field is written to a named file' in err
+          and 'the shim was run' not in err, err)
+
+
+def header_class_checks(work, build):
+    '''the engine follows a binary into the task key where the readers
+    read one (ADR 0026, the amendment of 2026-12-02; issue #164): an
+    axis and in= are enough, since both readers take a header with
+    neither esize nor data_format as native_float, and a text file
+    that binds in= and no axis is a header to none of the three. the
+    full header is the [control].'''
+    from gabbro.flow.cache import Cache, rsf_binary
+    d = work / 'hdrclass'
+    d.mkdir()
+    (d / 'm.bin').write_bytes(struct.pack('<4f', 0, 1, 2, 3))
+    probe = ('import sys\nfrom gabbro.io import rsf\n'
+             'rsf.open(sys.argv[1]).array.sum()\n')
+    penv  = {**os.environ, 'PYTHONPATH': str(ROOT / 'python')}
+    for name, text, want in (
+            ('full.rsf', 'n1=4\nesize=4\ndata_format="native_float"\n'
+                         'in="m.bin"\n', True),
+            ('bare.rsf', 'n1=4 in="m.bin"\n', True),
+            ('n2.rsf',   'n2=4 in="m.bin"\n', True),
+            ('note.txt', 'in="m.bin"\nsome notes\n', False)):
+        (d / name).write_text(text)
+        c_reads  = subprocess.run([str(Path(build) / 'gbattr'), name], cwd=d,
+                                  capture_output=True).returncode == 0
+        py_reads = subprocess.run([sys.executable, '-B', '-c', probe, name],
+                                  cwd=d, capture_output=True,
+                                  env=penv).returncode == 0
+        follows  = rsf_binary(str(d / name)) is not None
+        check(f'{name}: the readers and the engine agree that it is '
+              f'{"" if want else "not "}a header',
+              c_reads == py_reads == follows == want,
+              f'C reader {c_reads}, python reader {py_reads}, '
+              f'engine {follows}')
+    ## the issue's case: the binary edited behind a header with
+    ## neither key moves the digest the task key is built from
+    c  = Cache(d / 'probe.db')
+    d1 = c.file_digest(str(d / 'bare.rsf'), verify='hash')
+    (d / 'm.bin').write_bytes(struct.pack('<4f', 100, 101, 102, 103))
+    d2 = c.file_digest(str(d / 'bare.rsf'), verify='hash')
+    check('a binary edited behind a header with neither esize nor '
+          'data_format moves its digest', d1 != d2, d1)
+    c.close()
+
+
+def missing_tool_checks(work, build):
+    '''a tool the engine cannot find, and tools of another version
+    (outside review 2026-12-01, issue #169). the messages say what a
+    new user can act on: the package runs the C tools and does not
+    carry them, make install builds them, and they go on PATH. a tool
+    whose --describe version is not the package's is said once on
+    stderr and run; the real tool says nothing [control], and nor does
+    a sibling's tool, which the package does not wrap and which keeps
+    its own version (ADR 0014).'''
+    f = Flow(workdir=work / '.miss')
+    try:
+        f.run(str(work / 'x.rsf'), pipeline=[('spike', {'n1': 4})])
+        err = 'no error'
+    except FlowError as exc:
+        err = str(exc)
+    check('a flow with no resolver says how to get and find the tools',
+          all(w in err for w in ('make install', 'PATH', 'resolver',
+                                 'gb run')), err)
+    try:
+        find_tool('nosuchtool')
+        err = 'no error'
+    except ProcError as exc:
+        err = str(exc)
+    check('a tool not found says how to build it and where it is looked for',
+          all(w in err for w in ('make install', 'PATH', 'GB_BIN')), err)
+    f = Flow(workdir=work / '.miss')
+    f.add(Task(name='unreg', tool='spike', inputs=[],
+               output=str(work / 'unreg.rsf'), params={'n1': 4}))
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = 'no error'
+    except ProcError as exc:
+        err = str(exc)
+    check('a task whose tool nobody registered says how to register it',
+          all(w in err for w in ('make install', 'PATH', 'find_tool')), err)
+
+    real = Path(build) / 'gbspike'
+    old  = work / 'old'
+    old.mkdir()
+    for name in ('gbspike', 'gbcp'):
+        stub = old / name
+        stub.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then '
+                        f'"{Path(build) / name}" --describe | /usr/bin/sed '
+                        f'\'s/"version":"[^"]*"/"version":"9.9.9"/\'; '
+                        f'exit 0; fi\nexit 99\n')
+        stub.chmod(0o755)
+    probe = ('import sys\nfrom gabbro.flow import describe\n'
+             'for b in sys.argv[1:]:\n    print(describe(b).tool_id)\n')
+    penv  = {**os.environ, 'PYTHONPATH': str(ROOT / 'python')}
+    p = subprocess.run([sys.executable, '-B', '-c', probe, str(real)],
+                       capture_output=True, text=True, env=penv)
+    check('a tool of the package\'s own version is described in silence',
+          p.returncode == 0 and p.stderr == '', p.stderr)
+    p = subprocess.run([sys.executable, '-B', '-c', probe,
+                        str(old / 'gbspike'), str(old / 'gbspike'),
+                        str(old / 'gbcp')],
+                       capture_output=True, text=True, env=penv)
+    lines = p.stderr.strip().splitlines()
+    check('tools of another version are described, and said once',
+          p.returncode == 0
+          and p.stdout.split() == ['spike@9.9.9', 'spike@9.9.9', 'cp@9.9.9']
+          and len(lines) == 1 and lines[0].startswith('warning:')
+          and '9.9.9' in lines[0], p.stderr or p.stdout)
+    ## a sibling's tool: the core's describe output under a name the
+    ## package has no wrapper for, at a version of its own
+    sib = old / 'gbsibtool'
+    sib.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then '
+                   f'"{real}" --describe | /usr/bin/sed -e '
+                   f'\'s/"version":"[^"]*"/"version":"0.0.0"/\' -e '
+                   f'\'s/"name":"spike"/"name":"sibtool"/\'; '
+                   f'exit 0; fi\nexit 99\n')
+    sib.chmod(0o755)
+    p = subprocess.run([sys.executable, '-B', '-c', probe, str(sib)],
+                       capture_output=True, text=True, env=penv)
+    check('a sibling\'s tool of its own version is described in silence',
+          p.returncode == 0 and p.stdout.split() == ['sibtool@0.0.0']
+          and p.stderr == '', p.stderr or p.stdout)
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -162,6 +364,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-realtool-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     if not (build / 'gbdd').exists():
@@ -281,10 +484,11 @@ def main():
           str(stale))
 
     seam_checks(work, build)
+    seam_start_checks(work, build)
+    header_class_checks(work, build)
+    missing_tool_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

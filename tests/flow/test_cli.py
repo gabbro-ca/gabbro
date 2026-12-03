@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,6 +25,7 @@ as cwd and an environment that never mentions the repo.
     tests/flow/test_cli.py --build build-make
 '''
 import argparse
+import atexit
 import importlib.util
 import json
 import os
@@ -37,9 +38,20 @@ import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'flow_cli: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 fails  = []
 checks = 0
@@ -568,6 +580,53 @@ def identity_boundary(gb, env, load_flow):
         shutil.rmtree(moved, ignore_errors=True)
 
 
+def nothing_planted_runs(gb, env):
+    '''a file lying beside a flow never stands in for the standard
+    library, for numpy or for the package (outside review 2026-12-01:
+    a gabbro/ or a numpy.py in the working directory was imported by
+    any flow verb). the launcher leaves the working directory off the
+    front of sys.path, and load_flow puts the flow's own directory
+    back, last, so the flow's helper beside it still imports.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-planted-'))
+    try:
+        (work / 'gabbro').mkdir()
+        (work / 'gabbro' / '__init__.py').write_text(
+            'print("PLANTED gabbro")\n')
+        (work / 'json.py').write_text('print("PLANTED json")\n')
+        (work / 'numpy.py').write_text('print("PLANTED numpy")\n')
+        (work / 'mine.py').write_text(
+            'def mk(inputs, output, params):\n'
+            '    open(output, "w").write("mine\\n")\n')
+        (work / 'flow.py').write_text(
+            'import json\n'
+            'from gabbro.flow import Task\n'
+            'from mine import mk\n\n'
+            'def build(f):\n'
+            '    f.add(Task(name="a", tool="py", inputs=[], '
+            'output="a.txt", action=mk))\n')
+        for verb in ('status', 'plan', 'run'):
+            p = subprocess.run([str(gb), verb], cwd=work, env=env,
+                               capture_output=True, text=True)
+            check(f'gb {verb} imports nothing planted beside the flow',
+                  p.returncode == 0 and 'PLANTED' not in p.stdout + p.stderr,
+                  f'exit {p.returncode}: {(p.stdout + p.stderr).strip()}')
+        check("the flow's own helper beside it still imports and runs",
+              (work / 'a.txt').exists()
+              and (work / 'a.txt').read_text() == 'mine\n')
+        ## and from another directory, with -f: the helper is found
+        ## beside the flow file, not in the directory gb was run in.
+        other = work / 'elsewhere'
+        other.mkdir()
+        p = subprocess.run([str(gb), 'plan', '-f', str(work / 'flow.py'),
+                            '--workdir', str(other / '.gabbro')],
+                           cwd=other, env=env, capture_output=True, text=True)
+        check('a flow named by -f from another directory finds its helper',
+              p.returncode == 0 and 'PLANTED' not in p.stdout + p.stderr,
+              f'exit {p.returncode}: {(p.stdout + p.stderr).strip()}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -576,6 +635,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowcli-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -1297,10 +1357,9 @@ def main():
     why_env(gb, env)
     stores_and_failures(gb, env)
     every_upstream(gb, env)
+    nothing_planted_runs(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

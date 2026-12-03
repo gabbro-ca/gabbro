@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -81,6 +81,8 @@ def main():
             print(f'  {c}')
     if auto and not failed:
         shutil.rmtree(root, ignore_errors=True)
+    elif auto:
+        print(f'adversarial: left in {root}')
     return 1 if failed else 0
 
 

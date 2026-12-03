@@ -93,6 +93,7 @@ def main(argv):
         ps  = np.where(act[:, None], dc['pos'], pos0)
         ts  = np.where(act, dc['tau'], tau0)
         row = np.stack([ps[:, 0], ps[:, 1], -ps[:, 2], ts, act, dc['n_dt']], -1)
+        hc.finite_rows(row)
         line = cliargs.stamp(PROG, opt, files)
         axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
         keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
@@ -102,7 +103,7 @@ def main(argv):
         print(f'{PROG}: {int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
               f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

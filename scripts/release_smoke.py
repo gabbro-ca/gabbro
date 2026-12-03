@@ -18,7 +18,7 @@ nothing else but what it declares, so the import finds the installed
 package and not the checkout. The package, its io and flow packages,
 and a file written and read back through the public API.
 
-    VENV/bin/python3 -I scripts/release_smoke.py 1.0.0
+    VENV/bin/python3 -I scripts/release_smoke.py 0.1.0
 '''
 import importlib
 import sys

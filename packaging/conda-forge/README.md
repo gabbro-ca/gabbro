@@ -15,7 +15,7 @@ it, as they are not in the wheel.
 1. After PyPI shows the version, put the sdist's sha256 in
    `sha256:`, in place of the zeros. The GitHub release's sums file
    carries the same number, or:
-   `curl -sL https://pypi.org/packages/source/g/gabbro/gabbro-1.0.0.tar.gz | shasum -a 256`.
+   `curl -sL https://pypi.org/packages/source/g/gabbro/gabbro-0.1.0.tar.gz | shasum -a 256`.
 2. Fork `conda-forge/staged-recipes`, copy `recipe.yaml` to
    `recipes/gabbro/recipe.yaml` on a branch, and open the pull
    request from the maintainer's account. Its linter and builds run

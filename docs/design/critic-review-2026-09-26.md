@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-10-13 08:22 MDT
+Updated 2026-11-30 12:17 MST
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -243,7 +243,7 @@ green on all four jobs, the card's included.*
 
 **The wa_dnr map re-derived (4.10).** The 64-window, 8-station
 synthetic of `make_synthetic.py --nt 3000 --nwin 64 --nsta 8`, whose
-curve is $c(f) = 800 + 1200\, e^{-f/2}$ m/s everywhere, ran through
+curve is $c(f) = 800 + 1200\thinspace e^{-f/2}$ m/s everywhere, ran through
 all 119 tasks with the pre-batch-2 builds (core f3f1fa7, passive
 c07e705) and again at the tag with the branch. The core's new `add`
 refusal stopped the fold (`sym9`: the reversal's lag axis starts at
@@ -342,7 +342,7 @@ Why the seeded picker finds nothing there is open.
   under both `sym=` settings and still fails on the unfixed tree
   (202d20d).
 - **f11 encoded the old normalization.** Its verdict is restated as
-  $0.7\, n_2/n_{\mathrm{live}}$, the scale `norm=y` now writes.
+  $0.7\thinspace n_2/n_{\mathrm{live}}$, the scale `norm=y` now writes.
 
 **2026-09-26, merge 80db8e5 (branch `fix-core-residue`).** Review
 4.11's S3 and the first review's sect. 5 IBM and PLAN 6.7 items:
@@ -539,7 +539,7 @@ One line each, with the recommendation; nothing here was acted on.
 - **`pickdisp`'s quality window.** Fixed at $\pm 4$ independent frequencies. Recommendation: keep it fixed.
 - **`sigmin=50` now refuses every column where a cycle is under 50 m/s.** Recommendation: keep the default; a flow with an accurate reference lowers it.
 - **Tier 2's early exit at 0.4 km/s RMS** is wider than a cycle on a long pair (n07's residue, 18.7 percent at 2 Hz on 10.5 km). Recommendation: scale it to half the local cycle jump.
-- **No gate compares the group arrival with the lag axis.** Recommendation: unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said.
+- **No gate compares the group arrival with the lag axis.** Recommendation: unpick a column whose arrival $r\thinspace \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said.
 - **`bandpass` and `filter` default to `pad=n`.** Recommendation: keep the default; flows set `pad=y` after `detrend`.
 - **`raytomo` defaults to `epsmode=fixed`, `rdamp=0`.** Recommendation: make `lcurve` the default now that the sweep reaches the corner.
 - **`hitsout=`'s $-(1 + \mathrm{rays})$ flag for a clamped cell.** Recommendation: keep it.
@@ -579,7 +579,7 @@ are recorded here as given, with what follows from each.
 | 15 | `pickdisp`'s quality window | keep it fixed | RULED; no change |
 | 16 | `sigmin=50` | keep the default; a flow with an accurate reference lowers it | RULED; no change |
 | 17 | tier 2's early exit at 0.4 km/s RMS | scale it to half the local cycle jump | RULED; LANDED (242fc89) |
-| 18 | no gate compares the group arrival with the lag axis | unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said | RULED; LANDED (ccf219b) |
+| 18 | no gate compares the group arrival with the lag axis | unpick a column whose arrival $r\thinspace \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said | RULED; LANDED (ccf219b) |
 | 19 | `bandpass` and `filter` default to `pad=n` | keep the default; flows set `pad=y` after `detrend` | RULED; no change |
 | 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED; LANDED (f9a55f2) |
 | 21 | `hitsout=`'s flag for a clamped cell | keep it | RULED; no change |
@@ -607,7 +607,7 @@ Each was measured on a scratch tree; sect. 9c records the rulings.
 | 36 | `raytomo`'s CGLS runs every solve to `niter=200` without reaching `tol=1e-8` | a default question: record the achieved residual per frequency, then revisit `niter=` | every one of the 736 solves hit the cap |
 | 37 | wa_dnr picks its reference above its own `pick.fmax`, where the panel is under its noise floor | window the ZZ panel to `pick.fmax` (5 Hz) before `pickpanel` | `pick.qmin` 0.2 of the panel maximum is 0.196, under $1/\sqrt{23} = 0.209$; the curve from 0.53 to 5 Hz does not change |
 | 38 | `offgather stackout=`'s sentence reads two ways once gaps are filled | say "summed over the receivers with a nonzero fold", as the code does | the hand-worked line checks the stack at `maxgap=0`, where both readings agree |
-| 39 | `two-station-v1.md` sect. 3b against `pickdisp` | the spec states what the code does, bar what the maintainer rules otherwise | the flat sweep's top is `ref_v[0]` in the code and $1.5\,v_{\mathrm{ref}}(f_{\min})$ in the spec; the 5 Hz cap on the flat references' span is not in the spec; "blended 0.35 toward the old" reads opposite to the code's 0.35 new and 0.65 old |
+| 39 | `two-station-v1.md` sect. 3b against `pickdisp` | the spec states what the code does, bar what the maintainer rules otherwise | the flat sweep's top is `ref_v[0]` in the code and $1.5\thinspace v_{\mathrm{ref}}(f_{\min})$ in the spec; the 5 Hz cap on the flat references' span is not in the spec; "blended 0.35 toward the old" reads opposite to the code's 0.35 new and 0.65 old |
 
 ### 9c. Rulings of 2026-09-27, recorded 10:18 MDT
 
@@ -619,4 +619,4 @@ Each was measured on a scratch tree; sect. 9c records the rulings.
 | 36 | as recommended; `niter=` revisited once the recorded residuals are read | RULED; LANDED (865bd9e): the map's header carries `raytomo_iters=` and `raytomo_relres=` per frequency, and stderr says how many solves stopped at `niter=`; on the same picks the final solve of all 46 frequencies did, with a relative residual of median 0.056, upper quartile 0.21, largest 13.5; the `niter=` default stays 200 |
 | 37 | as recommended | RULED; LANDED (gabbro-passive 555a738): the reference from 0.5 to 5 Hz is the same to the bit; `pickdisp` had read the reference above 5 Hz in places, so 2 of the 28 pairs change (one gains 4 picks, shared picks move at most 0.5 percent) and the map's medians move at most 0.6 m/s; `check.py`'s lines are unchanged |
 | 38 | as recommended | RULED; LANDED (f83f9dd): the description and `chain-tools-v1.md` sect. 4 item 6 say it; `test_offgather_hand` checks the stack at `maxgap=0` and `1` |
-| 39 | the spec states what the code does | RULED; LANDED (681fdf5): sect. 3b gives the flat references' span, the sweep's top $\max(\min(v_{\max}, 1.5\,v_{\mathrm{ref},0}), v_{\min} + 0.3)$, and the blend as 0.35 of the new median plus 0.65 of the old |
+| 39 | the spec states what the code does | RULED; LANDED (681fdf5): sect. 3b gives the flat references' span, the sweep's top $\max(\min(v_{\max}, 1.5\thinspace v_{\mathrm{ref},0}), v_{\min} + 0.3)$, and the blend as 0.35 of the new median plus 0.65 of the old |

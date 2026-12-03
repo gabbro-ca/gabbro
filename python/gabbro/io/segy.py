@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -381,26 +381,26 @@ def _encode_samples(data, fmt):
             raise SegyError(f'format {fmt} is an integer format and the '
                             f'data holds non-integers; write format=1 '
                             f'or format=5 instead')
+    ## the range test runs on the values as they are, as python
+    ## integers: an unsigned sample at or above 2^63 has no int64, and
+    ## a cast to int64 before the test wrapped it negative.
+    signed = kind[0] == 'i'
+    bits = 8 * esize
+    lo = -(1 << (bits - 1)) if signed else 0
+    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
+    if int(vals.min()) < lo or int(vals.max()) > hi:
+        raise SegyError(f'a sample is outside the {lo}..{hi} of '
+                        f'format {fmt}')
+    if kind == 'u8':
+        return vals.astype('>u8').tobytes()
     vals = vals.astype(np.int64)
     if kind in ('i3', 'u3'):
-        lo, hi = (-(1 << 23), (1 << 23) - 1) if kind == 'i3' \
-                 else (0, (1 << 24) - 1)
-        if (vals < lo).any() or (vals > hi).any():
-            raise SegyError(f'a sample is outside the {lo}..{hi} of '
-                            f'format {fmt}')
         u = np.where(vals < 0, vals + (1 << 24), vals)
         out = np.empty(vals.shape + (3,), dtype=np.uint8)
         out[..., 0] = (u >> 16) & 0xff
         out[..., 1] = (u >> 8) & 0xff
         out[..., 2] = u & 0xff
         return out.tobytes()
-    signed = kind[0] == 'i'
-    bits = 8 * esize
-    lo = -(1 << (bits - 1)) if signed else 0
-    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
-    if (vals < lo).any() or (vals > hi).any():
-        raise SegyError(f'a sample is outside the {lo}..{hi} of '
-                        f'format {fmt}')
     return vals.astype(f'>{kind}').tobytes()
 
 
@@ -516,9 +516,11 @@ class SegyFile:
 
     def _settle_revision(self):
         major, minor = self.reel['rmajor'], self.reel['rminor']
-        if major > 2 and minor <= 2:
+        if (major == 0 and minor in (1, 2)) or (major > 2 and minor <= 2):
             ## a rev 1 writer on a little-endian machine put the pair
-            ## in the wrong order; read it as it was meant.
+            ## in the wrong order; read it as it was meant. rev 1.0 is
+            ## then the bytes 0, 1 and rev 2.0 the bytes 0, 2, and no
+            ## revision 0.1 or 0.2 was published.
             major, minor = minor, major
         self.revision = (major, minor)
 
@@ -737,13 +739,42 @@ def _minimal_headers(ntraces, ns, hdt, delrt=0, tscal=0):
     return table
 
 
+def _derived_rows(table, ns, usec):
+    '''the ns and dt rows of a carried header table, derived as the
+    reel's hns and hdt are (spec, the three header kinds): a row that
+    states nothing (zero) or the value written is kept byte for byte,
+    and a row that states another value is set to the sample count of
+    the data and to the interval given, in microseconds, or to zero
+    when that does not fit the row's two bytes. with no interval
+    given (usec of zero) the dt rows are the only statement of one
+    and are left as they are. the caller's table is not changed.'''
+    table = np.asarray(table, dtype=np.int32)
+    if table.ndim != 2 or table.shape[1] != len(TRACE_ROWS):
+        return table
+    want = {'ns': ns if ns <= 0xffff else 0}
+    if usec:
+        whole = float(usec).is_integer() and 0 < usec <= 0xffff
+        want['dt'] = int(usec) if whole else 0
+    fresh = False
+    for name, val in want.items():
+        k = TRACE_NAMES[name] - 1
+        stale = (table[:, k] != 0) & (table[:, k] != val)
+        if stale.any():
+            if not fresh:
+                table, fresh = table.copy(), True
+            table[stale, k] = val
+    return table
+
+
 def write(path, data, headers=None, reel=None, text=None, xtext=None,
           fmt=None, ebcdic=True, binhdr=None):
     '''write one SEG-Y file, big-endian, rev 1 unless the reel fields
     say otherwise.
 
     data is (ntraces, ns), samples on the fast axis. headers is the
-    (ntraces, 92) int32 table, or None for the minimal table. reel
+    (ntraces, 92) int32 table, or None for the minimal table; its ns
+    and dt rows are derived from the data and the reel's interval
+    where they state another value (_derived_rows). reel
     holds named binary header fields to carry (structural ones are
     derived and win); binhdr is a carried 400-byte raw block whose
     rowless vendor bytes survive underneath the named fields. text
@@ -783,6 +814,10 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
 
     if headers is None:
         headers = _minimal_headers(ntraces, ns, hdt)
+    else:
+        rev2 = reel.get('rmajor', 1) >= 2
+        headers = _derived_rows(headers, ns,
+                                (reel.get('xhdt', 0) if rev2 else 0) or hdt)
     headers = np.asarray(headers, dtype=np.int32)
     hdr_bytes = _encode_trace_headers(headers, ntraces)
 

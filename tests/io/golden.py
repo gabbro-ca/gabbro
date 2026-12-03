@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,15 +41,28 @@ Each tool is run with the file on stdin from inside the corpus
 directory, which keeps every byte of the report path-independent.
 '''
 import argparse
+import atexit
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'golden: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -57,6 +70,9 @@ sys.path.insert(0, str(HERE))
 import synth                                                  # noqa: E402
 
 GOLDEN = HERE / 'golden'
+
+## the files that did not match their golden, or would not record
+fails = []
 
 
 def report(tool, path):
@@ -82,6 +98,7 @@ def main():
     args = ap.parse_args()
     if args.workdir is None:
         args.workdir = tempfile.mkdtemp(prefix='rsf-golden-')
+        atexit.register(tidy, args.workdir)
 
     ## absolute, because report() runs it from the corpus directory.
     ## absolute() rather than resolve(): gbin is a symlink onto the
@@ -101,6 +118,7 @@ def main():
             if rc != 0 or not out.strip():
                 print(f'refusing to record {name}: rc={rc}, '
                       f'{len(out)} bytes', file=sys.stderr)
+                fails.append(name)
                 return 1
             (GOLDEN / f'{name}.txt').write_bytes(out)
             print(f'recorded {name}')
@@ -112,14 +130,17 @@ def main():
         want_path = GOLDEN / f'{name}.txt'
         if not want_path.exists():
             print(f'MISSING {name}: no golden; run --record')
+            fails.append(name)
             continue
         want = want_path.read_bytes()
         rc, got = report(tool, Path(args.workdir) / name)
         if rc != 0:
             print(f'FAIL  {name}: exit {rc}')
+            fails.append(name)
             continue
         if got != want:
             print(f'DIFF  {name}')
+            fails.append(name)
             for x, y in zip(got.decode(errors='replace').splitlines(),
                             want.decode(errors='replace').splitlines()):
                 if x != y:

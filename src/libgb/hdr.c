@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -92,7 +92,7 @@ static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
         size_t kbeg;
         size_t kend;
         size_t vbeg;
-        char   key[256];
+        char   key[GB_HDR_KEY_MAX];
         size_t klen;
         int    rc;
 
@@ -156,6 +156,23 @@ static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
         }
     }
     return 0;
+}
+
+int gb_hdr_key_ok(const char *k)
+{
+    size_t i;
+
+    if (k == NULL || k[0] == '\0') return 0;
+    for (i = 0; k[i] != '\0'; i++) {
+        char c = k[i];
+
+        if (i >= GB_HDR_KEY_MAX - 1) return 0;
+        if (c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+            continue;
+        if (i > 0 && c >= '0' && c <= '9') continue;
+        return 0;
+    }
+    return 1;
 }
 
 int gb_hdr_value_ok(const char *v)

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,18 +32,31 @@ silent fork.
 
     scripts/codegen.py              regenerate in place
     scripts/codegen.py --check      verify committed files are current
+    scripts/codegen.py --root DIR   regenerate a sibling tree (ADR
+                                    0014), its headers dated from its
+                                    own git history, the whole of it (a
+                                    shallow checkout, or a tree that is
+                                    not the top of a checkout of its
+                                    own, keeps the months its headers
+                                    state); with --check, verify it
     scripts/codegen.py --self-test  --check in a copy that is no git
                                     checkout, as a source tarball is;
                                     the refusals a tool.toml earns by
-                                    name; one pass idempotent in a clone
+                                    name; one pass idempotent in a
+                                    clone; a sibling under --root dated
+                                    from its own history, and its
+                                    shallow clone and copy with no .git
+                                    keeping the months they state
 
 Tools are emitted in alphabetical order, and every list this script
 writes agrees by construction; scripts/check_build_lists.py keeps
 holding the result to the hand-maintained source lists around it.
 '''
 import argparse
+import datetime
 import json
 import keyword
+import os
 import re
 import shutil
 import subprocess
@@ -489,8 +502,8 @@ def param_rows(params, indent, choices=None):
     return rows
 
 
-def gen_tools_c(tools, universal):
-    out = [H.header(repo_root / 'src/cli/tools.c',
+def gen_tools_c(tools, universal, root):
+    out = [H.header(root / 'src/cli/tools.c',
                     'the tool registry: every tool, its parameters, its '
                     'manual, generated from the tool.toml files.',
                     extra=GENERATED_NOTE).rstrip('\n')]
@@ -609,8 +622,8 @@ def gen_tools_c(tools, universal):
     return '\n'.join(out) + '\n'
 
 
-def gen_decl_h(tools):
-    out = [H.header(repo_root / 'src/cli/tools_decl.h',
+def gen_decl_h(tools, root):
+    out = [H.header(root / 'src/cli/tools_decl.h',
                     'one prototype per tool, generated from the tool.toml '
                     'files.', extra=GENERATED_NOTE).rstrip('\n')]
     out.append('#ifndef GB_TOOLS_DECL_H')
@@ -625,17 +638,17 @@ def gen_decl_h(tools):
     return '\n'.join(out) + '\n'
 
 
-def gen_mk(tools):
+def gen_mk(tools, root):
     names = ' '.join(t['name'] for t in tools)
-    return (H.header(repo_root / 'src/cli/tools.mk',
+    return (H.header(root / 'src/cli/tools.mk',
                      'the tool list for make, generated from the tool.toml '
                      'files.', extra=GENERATED_NOTE)
             + f'TOOL_NAMES = {names}\n')
 
 
-def gen_cmake(tools):
+def gen_cmake(tools, root):
     names = ' '.join(t['name'] for t in tools)
-    return (H.header(repo_root / 'src/cli/tools.cmake',
+    return (H.header(root / 'src/cli/tools.cmake',
                      'the tool list for cmake, generated from the tool.toml '
                      'files.', extra=GENERATED_NOTE)
             + f'set(GB_TOOL_NAMES {names})\n')
@@ -847,18 +860,28 @@ def gen_python(tools, universal):
     out.append('Each function checks its keyword arguments against the')
     out.append("tool's declared parameters, by name and by type, and")
     out.append('returns the (name, params) pair the flow api and its')
-    out.append('pipelines consume: an int or float parameter refuses a')
-    out.append('value of another type (a bool is never a number), save')
-    out.append('that an int takes a string of digits and becomes an int,')
-    out.append('and a float takes a string that parses as one, passed on')
-    out.append('as given; a bool takes True, False or y/n and becomes y')
-    out.append('or n; a string parameter passes through as given. The')
-    out.append('universal options (input, output, out, pack, verbose,')
-    out.append('binary) are accepted by every function. Tools with open')
-    out.append('parameters (put, math) take extra keywords as-is.')
+    out.append("pipelines consume. A value is taken where the tool's own")
+    out.append('parser takes it as the flow sends it (src/libgb/fmt.c,')
+    out.append('src/cli/gbcli.c), so a wrong one is found as the flow is')
+    out.append('planned: an int or float parameter refuses a value of')
+    out.append("another type (a bool, python's or numpy's, is never a")
+    out.append("number); an int takes an integer, python's or numpy's,")
+    out.append('or a string of digits, within the 32-bit int the tools')
+    out.append('read, and becomes an int; a float takes a number or a')
+    out.append('string whose text the tools read whole as one (decimal')
+    out.append('or hexadecimal, inf or nan, finite in a double), passed')
+    out.append("on as given; a bool takes True or False, python's or")
+    out.append("numpy's, and becomes y or n, or takes one of the tools'")
+    out.append('spellings y, n, yes, no, true, false, 1, 0 in any case,')
+    out.append('passed on as given; a string parameter passes through as')
+    out.append('given. The universal options (input, output, out, pack,')
+    out.append('verbose, binary) are accepted by every function. Tools')
+    out.append('with open parameters (put, math) take extra keywords')
+    out.append('as-is.')
     out.append("\'\'\'")
     out.append('import numbers')
     out.append('import re')
+    out.append('import sys')
     out.append('')
     out.append('## the cli prefix from meta/project.toml: what a tool name')
     out.append('## becomes on disk (window -> the prefixed binary). the flow')
@@ -867,36 +890,82 @@ def gen_python(tools, universal):
     out.append(f"CLI_PREFIX = '{CLI_PREFIX}'")
     out.append('')
     out.append('')
+    ## the tools' own grammar, which _coerce holds a value to (issue
+    ## #167): gb_parse_int, gb_parse_double and parse_bool.
+    out.append("## the tools' own grammar (src/libgb/fmt.c, src/cli/gbcli.c):")
+    out.append('## an int is digits with an optional sign, within the 32-bit')
+    out.append('## int (the int returned drops a plus sign, which the tools')
+    out.append('## refuse as typed); a float is a token strtod reads whole in the C')
+    out.append('## locale, blanks other than a newline about it; a bool is')
+    out.append('## one of eight spellings, in any case.')
     out.append("_INT   = re.compile(r'[+-]?[0-9]+')")
+    out.append(r"_FLOAT = re.compile(r'[ \t\v\f\r]*[+-]?(?:'")
+    out.append(r"                    r'(?P<hex>0[xX](?:[0-9a-fA-F]+\.?[0-9a-fA-F]*"
+               r"|\.[0-9a-fA-F]+)'")
+    out.append(r"                    r'(?:[pP][+-]?[0-9]+)?)'")
+    out.append(r"                    r'|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'")
+    out.append(r"                    r'|(?P<word>(?i:inf(?:inity)?"
+               r"|nan(?:\([0-9A-Za-z_]*\))?)))'")
+    out.append(r"                    r'[ \t\v\f\r]*')")
     out.append("_BOOLS = {'y', 'n', 'yes', 'no', 'true', 'false', '1', '0'}")
+    out.append('_I32   = 1 << 31')
+    out.append('')
+    out.append('')
+    out.append('def _npbool(val):')
+    out.append("    '''numpy's bool, which can exist only once numpy is")
+    out.append('    loaded: the wrappers import nothing past the standard')
+    out.append("    library.'''")
+    out.append("    np = sys.modules.get('numpy')")
+    out.append('    return np is not None and isinstance(val, np.bool_)')
+    out.append('')
+    out.append('')
+    out.append('def _number(val):')
+    out.append("    '''whether the tools read str(val), the text a flow sends,")
+    out.append("    as a float: all of it, finite unless it spells inf or nan.'''")
+    out.append('    try:')
+    out.append('        text = str(val)')
+    out.append('    except ValueError:')
+    out.append('        return False')
+    out.append('    m = _FLOAT.fullmatch(text)')
+    out.append('    if m is None:')
+    out.append('        return False')
+    out.append("    if m['word']:")
+    out.append('        return True')
+    out.append(r"    text = text.strip(' \t\v\f\r')")
+    out.append('    try:')
+    out.append("        num = float.fromhex(text) if m['hex'] else float(text)")
+    out.append('    except (OverflowError, ValueError):')
+    out.append('        return False')
+    out.append("    return abs(num) != float('inf')")
     out.append('')
     out.append('')
     out.append('def _coerce(name, key, val, kind):')
     out.append("    if kind == 'bool':")
-    out.append('        if isinstance(val, bool):')
+    out.append('        if isinstance(val, bool) or _npbool(val):')
     out.append("            return 'y' if val else 'n'")
-    out.append('        if isinstance(val, str) and val in _BOOLS:')
+    out.append('        if isinstance(val, str) and val.isascii() and \\')
+    out.append('                val.lower() in _BOOLS:')
     out.append('            return val')
     out.append("        raise TypeError(f'{name}(): {key}= is a bool, not {val!r}')")
     out.append("    if kind not in ('int', 'float'):")
     out.append('        return val')
-    out.append('    if isinstance(val, bool):')
+    out.append('    if isinstance(val, bool) or _npbool(val):')
     out.append("        raise TypeError(f'{name}(): {key}= is {kind}, not a bool')")
     out.append("    if kind == 'int':")
-    out.append('        if isinstance(val, numbers.Integral):')
-    out.append('            return int(val)')
-    out.append('        if isinstance(val, str) and _INT.fullmatch(val):')
-    out.append('            return int(val)')
+    out.append('        if isinstance(val, numbers.Integral) or (')
+    out.append('                isinstance(val, str) and _INT.fullmatch(val)):')
+    out.append('            try:')
+    out.append('                num = int(val)')
+    out.append('            except ValueError:')
+    out.append('                num = _I32')
+    out.append('            if -_I32 <= num < _I32:')
+    out.append('                return num')
+    out.append("            raise TypeError(f'{name}(): {key}={val!r} is outside '")
+    out.append("                            f'the 32-bit int the tools read')")
     out.append("        raise TypeError(f'{name}(): {key}= is an int, not {val!r}')")
     out.append("    if kind == 'float':")
-    out.append('        if isinstance(val, numbers.Real):')
+    out.append('        if isinstance(val, (numbers.Real, str)) and _number(val):')
     out.append('            return val')
-    out.append('        if isinstance(val, str):')
-    out.append('            try:')
-    out.append('                float(val)')
-    out.append('                return val')
-    out.append('            except ValueError:')
-    out.append('                pass')
     out.append("        raise TypeError(f'{name}(): {key}= is a float, not {val!r}')")
     out.append('    return val')
     out.append('')
@@ -1027,8 +1096,11 @@ def self_test():
     then the refusals a tool.toml earns by name: a references key
     inside a [[param]] or [device], an unknown key, and a file that is
     not toml, each ending the run with the file named and no traceback.
-    last, in a fresh clone of this checkout, one pass of codegen after
+    then, in a fresh clone of this checkout, one pass of codegen after
     a tool.toml edit leaves --check green (the 2026-10-10 review, D1).
+    last, a sibling under --root dates its generated files from its
+    own history, and keeps the months they state where it has none or
+    only part of it (self_test_root).
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -1098,12 +1170,215 @@ def self_test():
         cases.append(('one pass in a fresh clone leaves --check green',
                       rc1 == 0 and rc2 == 0, out4 + out5))
     shutil.rmtree(clone, ignore_errors=True)
+    cases += self_test_root()
 
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:
             print(why.strip(), file=sys.stderr)
     return 0 if all(ok for _, ok, _ in cases) else 1
+
+
+## the one tool of the sibling that self_test_root makes
+SIB_TOML = '''\
+name    = "sibdemo"
+summary = "Copy a hypercube."
+usage   = ["{gb}sibdemo < in.rsf > out.rsf"]
+description = """
+Copies its input to its output, scaled.
+"""
+
+[[input]]
+name   = "in"
+count  = "one"
+format = "rsf"
+doc    = "the hypercube to copy"
+
+[[param]]
+name    = "scale"
+type    = "float"
+default = "1"
+doc     = "the factor every sample is multiplied by"
+
+[[example]]
+title  = "a copy"
+cmd    = "{gb}sibdemo < in.rsf > out.rsf"
+expect = ""
+'''
+
+
+def self_test_root():
+    '''--root on a sibling of one tool (ADR 0014, issue #202). its first
+    commit is dated February 2001, a month the core's history cannot
+    have, and a second commit of today holds a make gen at a pin move.
+    its generated files then carry the months of its own history, the
+    first and the last commit touching each, and --check passes on
+    them; a commit of another month to the core's own generated files
+    leaves it current; and one pass of codegen after a tool.toml edit
+    leaves --check green, with no edit by hand. then the sibling as
+    committed, cloned at depth 1 as ci checks it out: its history is
+    cut, so the headers keep the months they state, the run says so,
+    --check passes, and one pass after a tool.toml edit keeps the
+    written month and updates only the file it changes. last, the same
+    as files with no .git, which keep the months they state too; in
+    both, a stale file still fails [control]. the core is a fresh
+    clone of this checkout with the generator under test, so its
+    history can take a commit; each run is the sibling's make gen or
+    make check, from its root with --root .
+
+    Returns:
+        list: one (name, ok, why) per case
+    '''
+    core = Path(tempfile.mkdtemp(prefix='gb-codegen-core-'))
+    sib  = Path(tempfile.mkdtemp(prefix='gb-codegen-sibling-'))
+    cut  = Path(tempfile.mkdtemp(prefix='gb-codegen-shallow-'))
+    bare = Path(tempfile.mkdtemp(prefix='gb-codegen-nogit-'))
+    rels = ('src/cli/tools.c', 'src/cli/tools_decl.h', 'src/cli/tools.mk',
+            'src/cli/tools.cmake')
+    ## git as this test sets it up, whatever the caller's environment
+    ## says, and the month names in english
+    env  = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    env['LC_ALL'] = 'C'
+
+    def git(where, *args, date=None):
+        when = {'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date} if date else {}
+        p    = subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
+                               '-c', 'commit.gpgsign=false', *args], cwd=where,
+                              capture_output=True, text=True, env=env | when)
+        if p.returncode != 0:
+            raise RuntimeError(f'git {" ".join(args)}: {p.stderr.strip()}')
+        return p.stdout
+
+    def gen(*args, where=sib):
+        p = subprocess.run([sys.executable, '-B', str(core / 'scripts/codegen.py'),
+                            '--root', '.', *args], cwd=where, capture_output=True,
+                           text=True, env=env)
+        return p.returncode, p.stdout + p.stderr
+
+    def months(rel):
+        '''the months rel's header states, and those of the first and
+        the last of the sibling's own commits touching it.'''
+        log = git(sib, 'log', '--format=%ad', '--date=format:%B %Y', '--',
+                  rel).splitlines()
+        return H.stated_months(sib / rel), ((log[-1], log[0]) if log else None)
+
+    try:
+        git(repo_root, 'clone', '--quiet', '--shared', str(repo_root), str(core))
+        for rel in ('scripts/codegen.py', 'scripts/gbheader.py'):
+            shutil.copy2(repo_root / rel, core / rel)
+        (sib / 'tools/sibdemo').mkdir(parents=True)
+        (sib / 'tools/sibdemo/tool.toml').write_text(SIB_TOML)
+        git(sib, 'init', '-q')
+        for where in (sib, core):
+            git(where, 'config', 'user.name', 'Pat Sibling')
+            git(where, 'config', 'user.email', 'pat@example.org')
+        gen()
+        git(sib, 'add', '-A')
+        git(sib, 'commit', '-q', '-m', 'first', date='2001-02-15T12:00:00+0000')
+        gen()
+        git(sib, 'add', '-A')
+        git(sib, 'commit', '-q', '--allow-empty', '-m', 'make gen at a pin move')
+
+        rc, out = gen('--check')
+        got     = {rel: months(rel) for rel in rels}
+        cases   = [('--root: the generated files carry the months of the '
+                    "sibling's own history, and --check passes on them",
+                    rc == 0 and all(l is not None and s == l
+                                    and l[0] == 'February 2001'
+                                    for s, l in got.values()),
+                    out + repr(got))]
+
+        ## the core moves on: its own generated files take a commit of
+        ## another month, which the sibling's months must not follow
+        for rel in rels:
+            with open(core / rel, 'a') as fp:
+                fp.write('/* later */\n' if rel.endswith(('.c', '.h'))
+                         else '## later\n')
+        git(core, 'add', *rels)
+        git(core, 'commit', '-q', '-m', 'later', date='2001-06-15T12:00:00+0000')
+        rc, out = gen('--check')
+        cases.append(("--root: a commit of another month to the core's own "
+                      'generated files leaves the sibling current',
+                      rc == 0, out))
+
+        ## a tool.toml edit in the sibling, one make gen, make check
+        toml = sib / 'tools/sibdemo/tool.toml'
+        toml.write_text(toml.read_text().replace(
+            'summary = "Copy a hypercube."',
+            'summary = "Copy a hypercube, scaled."', 1))
+        rc1, out1 = gen()
+        rc2, out2 = gen('--check')
+        now       = datetime.date.today().strftime('%B %Y')
+        stated    = H.stated_months(sib / 'src/cli/tools.c')
+        cases.append(('--root: one pass after a tool.toml edit leaves '
+                      "--check green, the months still the sibling's",
+                      rc1 == 0 and 'wrote src/cli/tools.c' in out1
+                      and rc2 == 0 and stated == ('February 2001', now),
+                      out1 + out2 + repr(stated)))
+
+        ## the sibling as committed, at depth 1, as ci checks it out
+        ## (actions/checkout's default), and as files with no .git
+        git(sib, 'clone', '-q', '--depth', '1', f'file://{sib}', str(cut))
+        ## a clone keeps none of sib's config, and the caller's git may
+        ## have no identity of its own to commit with
+        git(cut, 'config', 'user.name', 'Pat Sibling')
+        git(cut, 'config', 'user.email', 'pat@example.org')
+        shutil.copytree(cut, bare, ignore=shutil.ignore_patterns('.git'),
+                        dirs_exist_ok=True)
+        rc, out = gen('--check', where=cut)
+        cases.append(('--root: a shallow clone keeps the months its headers '
+                      'state, says so, and --check passes',
+                      rc == 0 and 'shallow' in out, out))
+        mk = cut / 'src/cli/tools.mk'
+        mk.write_text(mk.read_text() + '\n')
+        rc, out = gen('--check', where=cut)
+        mk.write_text(mk.read_text()[:-1])
+        cases.append(('--root: a stale generated file in the shallow clone '
+                      'still fails --check', rc == 1
+                      and 'STALE src/cli/tools.mk' in out, out))
+
+        ## one make gen there after a tool.toml edit: the written month
+        ## is kept, and only the file it changes is updated this month.
+        ## the updated months are first set back to June 2001 by hand,
+        ## so that the move to this month shows
+        for rel in rels:
+            p = cut / rel
+            p.write_text(p.read_text().replace(f'Updated {now}.',
+                                               'Updated June 2001.', 1))
+        git(cut, 'commit', '-q', '-a', '-m', 'updated months set back')
+        toml = cut / 'tools/sibdemo/tool.toml'
+        toml.write_text(toml.read_text().replace(
+            'summary = "Copy a hypercube."',
+            'summary = "Copy a hypercube, scaled."', 1))
+        rc1, out1 = gen(where=cut)
+        rc2, out2 = gen('--check', where=cut)
+        stated    = {rel: H.stated_months(cut / rel) for rel in rels}
+        cases.append(('--root: one pass after a tool.toml edit in the '
+                      'shallow clone keeps the written month, the changed '
+                      'file updated this month',
+                      rc1 == 0 and rc2 == 0
+                      and stated['src/cli/tools.c'] == ('February 2001', now)
+                      and stated['src/cli/tools.mk'] == ('February 2001',
+                                                         'June 2001'),
+                      out1 + out2 + repr(stated)))
+
+        rc, out = gen('--check', where=bare)
+        cases.append(('--root: a copy of the sibling with no .git keeps '
+                      'the months its headers state, and --check passes',
+                      rc == 0, out))
+        mk = bare / 'src/cli/tools.mk'
+        mk.write_text(mk.read_text() + '\n')
+        rc, out = gen('--check', where=bare)
+        cases.append(('--root: a stale generated file in the copy with no '
+                      '.git still fails --check', rc == 1
+                      and 'STALE src/cli/tools.mk' in out, out))
+    except RuntimeError as exc:
+        cases = [('--root: the sibling and its core are set up', False,
+                  str(exc))]
+    finally:
+        for where in (core, sib, cut, bare):
+            shutil.rmtree(where, ignore_errors=True)
+    return cases
 
 
 def main():
@@ -1115,10 +1390,17 @@ def main():
                          'no .git, as a source tarball has')
     ap.add_argument('--root', default=None, metavar='DIR',
                     help='generate for a sibling tree (ADR 0014): its '
-                         'tools/ in, its src/cli and docs/tools out; '
-                         'the universal params and the cli prefix stay '
-                         "the core's, and python wrappers and "
-                         'completions are not generated there')
+                         'tools/ in, its src/cli and docs/tools out, the '
+                         'headers dated from its own git history, the '
+                         'whole of it: in a shallow checkout '
+                         '(actions/checkout at its default depth of 1) '
+                         'they keep the months they state, not checked, '
+                         'and the run says so; a tree that is not the '
+                         'top of a git checkout of its own keeps them as '
+                         'a source tarball does. the universal '
+                         "params and the cli prefix stay the core's, and "
+                         'python wrappers and completions are not '
+                         'generated there')
     ap.add_argument('--author', default=None, metavar='NAME',
                     help='the author a new generated file names; unset, '
                          'git config user.name. a file already written '
@@ -1130,6 +1412,19 @@ def main():
         H.set_author(args.author)
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
+    if args.root:
+        ## a sibling's generated files date from its own history, as
+        ## its other files do under stamp_headers.py --root (issue #202).
+        ## a shallow checkout has only part of it, so there each header
+        ## keeps the months it states, and the run says so
+        H.set_root(out_root)
+        if H.shallow():
+            H.keep_months()
+            print(f'codegen: {out_root} is a shallow git checkout, so the '
+                  'months its generated headers state are kept, not '
+                  'checked against its history; fetch the whole history '
+                  '(git fetch --unshallow, or fetch-depth: 0 for '
+                  'actions/checkout) to check them', file=sys.stderr)
     check_verbs(repo_root)
     tools     = load_tools(out_root)
     universal = load_universal()
@@ -1148,10 +1443,10 @@ def main():
     ## is rendered a second time, dated this month, so the written
     ## header is the one --check computes once the file is dirty.
     targets = {
-        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal),
-        'src/cli/tools_decl.h': lambda: gen_decl_h(tools),
-        'src/cli/tools.mk':     lambda: gen_mk(tools),
-        'src/cli/tools.cmake':  lambda: gen_cmake(tools),
+        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal, out_root),
+        'src/cli/tools_decl.h': lambda: gen_decl_h(tools, out_root),
+        'src/cli/tools.mk':     lambda: gen_mk(tools, out_root),
+        'src/cli/tools.cmake':  lambda: gen_cmake(tools, out_root),
         'docs/tools/index.md':  lambda: gen_docs_index(tools, searchable=not args.root,
                                                         root=out_root if args.root else None),
     }
@@ -1184,7 +1479,6 @@ def main():
             ## the write makes the file dirty, so date it as dirty now;
             ## the same month is what the check after it will compute.
             H.mark_changed(path)
-            H.mark_changed(repo_root / rel)
             want = gen()
             if have == want:
                 continue

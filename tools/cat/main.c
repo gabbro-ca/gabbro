@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,9 +16,18 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
 
 int gb_tool_cat(int argc, char **argv)
 {
@@ -33,6 +42,9 @@ int gb_tool_cat(int argc, char **argv)
     int            ascii;
     size_t         esize;
     int64_t        inner, outer, t, nsum;
+    int            o_in = 0, o_ax = 0, o_cnt = 0, d_in = 0;
+    double         o_val = 0.0, d_val = 0.0;
+    char           b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     int            rc = 0;
 
     gb_error_clear(&e);
@@ -92,9 +104,15 @@ int gb_tool_cat(int argc, char **argv)
         n[ax] = ax <= gb_ndim(in[0]) ? gb_axis_get(in[0], ax).n : 1;
 
     /* every input must agree everywhere but on the concatenated axis,
-     * checked before the output exists. */
+     * checked before the output exists. on an axis both inputs have,
+     * a sampling d that differs (through gb_snap, where the axis holds
+     * more than one sample) is refused, and an origin o that differs
+     * is joined and said once; on the joined axis a d that differs is
+     * said once (issue #152). */
     nsum = 0;
     for (i = 0; i < nin; i++) {
+        int o_diff = 0;
+
         if (gb_format_get(in[i]) != gb_format_get(in[0])) {
             fprintf(stderr,
                     "cat: input %d has a different data format; "
@@ -103,9 +121,18 @@ int gb_tool_cat(int argc, char **argv)
             goto done;
         }
         for (ax = 1; ax <= nd; ax++) {
-            int na = ax <= gb_ndim(in[i]) ? gb_axis_get(in[i], ax).n : 1;
+            int     na   = ax <= gb_ndim(in[i]) ? gb_axis_get(in[i], ax).n : 1;
+            int     both = ax <= gb_ndim(in[i]) && ax <= gb_ndim(in[0]);
+            gb_axis ai   = gb_axis_get(in[i], ax);
+            gb_axis a0   = gb_axis_get(in[0], ax);
+            int     dd   = both && ai.n > 1 && a0.n > 1 &&
+                           gb_snap(ai.d) != gb_snap(a0.d);
 
-            if (ax == axis) { nsum += na; continue; }
+            if (ax == axis) {
+                nsum += na;
+                if (dd && d_in == 0) { d_in = i + 1; d_val = ai.d; }
+                continue;
+            }
             if (na != n[ax]) {
                 fprintf(stderr,
                         "cat: input %d has n%d=%d, the first has %d\n",
@@ -113,7 +140,19 @@ int gb_tool_cat(int argc, char **argv)
                 rc = 1;
                 goto done;
             }
+            if (dd) {
+                fprintf(stderr,
+                        "cat: input %d has d%d=%s, the first has d%d=%s\n",
+                        i + 1, ax, num(b1, ai.d), ax, num(b2, a0.d));
+                rc = 1;
+                goto done;
+            }
+            if (both && gb_snap(ai.o) != gb_snap(a0.o)) {
+                if (o_in == 0) { o_in = i + 1; o_ax = ax; o_val = ai.o; }
+                o_diff = 1;
+            }
         }
+        o_cnt += o_diff;
     }
     if (nsum > INT_MAX) {
         fprintf(stderr, "cat: axis %d would hold %lld samples, past the "
@@ -121,6 +160,21 @@ int gb_tool_cat(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (o_in > 0) {
+        char more[64] = "";
+
+        if (o_cnt > 1)
+            snprintf(more, sizeof more, " (%d inputs differ from it)", o_cnt);
+        fprintf(stderr, "cat: input %d has o%d=%s, the first has o%d=%s; "
+                "the output keeps the first's origins%s\n", o_in, o_ax,
+                num(b1, o_val), o_ax, num(b2, gb_axis_get(in[0], o_ax).o),
+                more);
+    }
+    if (d_in > 0)
+        fprintf(stderr, "cat: input %d has d%d=%s on the joined axis, the "
+                "first has d%d=%s; the output keeps the first's\n", d_in,
+                axis, num(b1, d_val), axis,
+                num(b2, gb_axis_get(in[0], axis).d));
 
     out = gbcli_open_output(&a, -1, &e);
     if (out == NULL) { rc = gbcli_fail("cat", &e); goto done; }

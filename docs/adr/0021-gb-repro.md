@@ -1,8 +1,9 @@
 # ADR 0021: gb repro reruns a flow in a scratch tree and holds every output to its sidecar
 
-**Status:** proposed
+**Status:** accepted (the maintainer's ruling of 2026-11-30 12:22 MST)
 **Date:** 2026-09-26 08:16 MDT (proposed), 2026-09-26 08:30 MDT
-(revised: files a parameter names are copied, not linked)
+(revised: files a parameter names are copied, not linked),
+2026-11-30 12:22 MST (accepted)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6 and 6.7, ADR 0008 (stdlib only),
 ADR 0010 (the verbs and the reserved names), ADR 0013 (where a
@@ -11,7 +12,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-09-26 08:30 MDT
+Updated 2026-11-30 12:22 MST
 
 ## Context
 
