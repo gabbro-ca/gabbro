@@ -1,11 +1,11 @@
 # gabbro
 
-Updated 2026-12-03 14:31 MST
+Updated 2026-12-03 16:13 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** 1.0.0, the first public release: the C core and 88
+**Status:** 1.0.0, the first public release: the C core and 90
 tools, the Python package, the flow engine with its local and SLURM
 executors, the formats and plotting, and the passive-seismic sibling.
 `docs/versioning.md` says what a version number promises from here
