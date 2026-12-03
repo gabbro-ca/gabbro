@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e781ec2b` (2026-12-03) brand: the tagline says large continuous seismic datasets
 - `f67501ac` (2026-12-03) release: the first public release is 1.0.0, by the ruling of 2026-12-03
 - `ed1ecd62` (2026-12-03) release: the version is 1.0.0
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
