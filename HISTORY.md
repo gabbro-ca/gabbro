@@ -103,6 +103,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `aed3b4e7` (2026-12-03) datavec: its module constants are column-aligned at the equals sign, OUTPUTS among them
+- `85b7221e` (2026-12-03) test_functions: location() keeps one blank line between its sections, as the rest of the file does
+- `2304c291` (2026-12-03) adr 0046: hypoloc and datavec have side outputs, no longer called the first
+- `1759fe4f` (2026-12-03) adr 0046: datavec's textout as a string is a departure from rule 1 that waits on the maintainer's ruling
+- `581d8f79` (2026-12-03) check_seam: STARTED_WITH names datavec and ddreloc again; only NOT_YET loses them
+- `7eabc43e` (2026-12-03) datavec: run() is the tool as a function, the cells, the agreement and the text side outputs by name; main parses, runs and writes
+- `fd5f152d` (2026-12-03) ddreloc: run() is the tool as a function; main parses, runs and writes
+- `217dead4` (2026-12-03) hypoloc: run() is the tool as a function, the residuals a side output by name; main parses, runs and writes
 - `976f66cc` (2026-12-02) test_reference: the stdin case of #129 runs gb by its full path, so a relative --build works
 - `60236713` (2026-12-02) rsf: a volume redirected on stdin finds its binary by a relative in=, as when it is named
 - `d382b0e6` (2026-12-02) store: the temporary file of a large result is made where TMPDIR names, said where a node's /tmp is small

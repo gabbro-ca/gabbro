@@ -565,8 +565,215 @@ def main():
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
+    location(build, work)
+
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
+
+
+def location(build, work):
+    '''the location stream of issue #197: hypoloc and ddreloc on the
+    fields of their manuals' example, datavec on a planted grid of four
+    cells, each against its command line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import datavec, ddreloc, hypoloc
+
+    vel   = make(build, 'eq_vel.rsf', 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100',
+                 'result=1000')
+    sta   = make(build, 'eq_sta.rsf', 'spike', 'n1=3', 'n2=5', 'nsp=7', 'k1=1,2,1,2,1,2,2', 'k2=2,3,4,4,5,5,1',
+                 'mag=1000,1000,1000,1000,500,500,0')
+    p     = shell(build, 'ttfield', f'stations={sta}', vel, 'eq_ttp.rsf')
+    check('ttfield makes the fields of hypoloc and ddreloc', p.returncode == 0, p.stderr)
+    ttp   = 'eq_ttp.rsf'
+    picks = make(build, 'eq_picks.rsf', 'spike', 'n1=5', 'n2=10', 'nsp=33',
+                 'k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5',
+                 'k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10',
+                 'mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,'
+                 '1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05')
+    start = make(build, 'eq_start.rsf', 'spike', 'n1=3', 'n2=2', 'nsp=6', 'k1=1,2,3,1,2,3',
+                 'k2=1,1,1,2,2,2', 'mag=420,580,450,560,430,330')
+    absl  = make(build, 'eq_abs.rsf', 'spike', 'n1=4', 'n2=2', 'nsp=6', 'k1=1,2,3,1,2,3', 'k2=1,1,1,2,2,2',
+                 'mag=500,500,530,500,500,370')
+
+    ## ---- hypoloc: a side output, so a mapping out --------------------
+    base  = dict(ttp=ttp, ground=vel, hypo=start)
+    bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={start}']
+    calls = [
+        ('from the catalogue\'s starts', base, bargv, False),
+        ('from three starts, each pick\'s residual written', dict(base, zstarts=[200, 700]),
+         bargv + ['zstarts=200,700', 'residout=hlr1.rsf'], True),
+        ('with every constant given', dict(base, vpvs=1.75, maxiter=12, steptol=2, rwfrom=2, biweight=5,
+                                           madfloor=0.05, below=30, maxstep=300, h=40, tol=0.01,
+                                           zstarts=[300], catalog=False),
+         bargv + ['vpvs=1.75', 'maxiter=12', 'steptol=2', 'rwfrom=2', 'biweight=5', 'madfloor=0.05',
+                  'below=30', 'maxstep=300', 'h=40', 'tol=0.01', 'zstarts=300', 'catalog=n'], False),
+    ]
+    for i, (what, kw, argv, side) in enumerate(calls):
+        out = f'hl{i}.rsf'
+        p   = shell(build, 'hypoloc', *argv, picks, out)
+        check(f'hypoloc {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('hypoloc', hypoloc.run, picks, **kw)
+        check(f'hypoloc {what}: run() returns the locations, then each pick\'s residual, by name',
+              list(res) == ['out', 'residout'] and hypoloc.OUTPUTS == ('residout',), str(list(res)))
+        same_as_file(f'hypoloc {what}', res['out'], out, rsf, np)
+        rewritten(f'hypoloc {what}', res['out'], out, work, store)
+        if side:
+            same_as_file(f'hypoloc {what}, residout', res['residout'], f'hlr{i}.rsf', rsf, np)
+            rewritten(f'hypoloc {what}, residout', res['residout'], f'hlr{i}.rsf', work, store)
+        check(f'hypoloc {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'hypoloc: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('hypoloc', hypoloc.run, held_copy(picks, rsf, store, np),
+                     ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
+                     hypo=held_copy(start, rsf, store, np), zstarts=[200, 700])
+    same_as_file('hypoloc from stores held in memory', res['out'], 'hl1.rsf', rsf, np)
+    same_as_file('hypoloc from stores held in memory, residout', res['residout'], 'hlr1.rsf', rsf, np)
+    check('hypoloc: the result says where it came from',
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# hypoloc ')
+          and 'ttp:(memory)' in res['out'].history[0] and 'zstarts:200,700' in res['out'].history[0]
+          and res['out'].history[0].endswith('< (memory)')
+          and res['residout'].history == res['out'].history, str(res['out'].history))
+    res, _, _ = hear('hypoloc', hypoloc.run, rsf.open(picks), ttp=rsf.open(ttp), ground=rsf.open(vel),
+                     hypo=rsf.open(start))
+    same_as_file('hypoloc from opened files', res['out'], 'hl0.rsf', rsf, np)
+    for what, kw, argv in [
+            ('no start positions', dict(ttp=ttp, ground=vel), [f'ttp={ttp}', f'ground={vel}']),
+            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600'])]:
+        got = refused(hypoloc.run, picks, **kw)
+        p   = shell(build, 'hypoloc', *argv, picks, 'hlbad.rsf')
+        check(f'hypoloc refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'hypoloc' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- ddreloc: the absolute locations in, the relocations out -------
+    base  = dict(ttp=ttp, ground=vel, hypo=absl, minlnk=5, mindt=1)
+    bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={absl}', 'minlnk=5', 'mindt=1']
+    calls = [
+        ('the manual\'s pair', base, bargv),
+        ('with every constant given', dict(base, maxsep=1500, maxngh=3, niter=6, cut=0.4, iterc6=2, iterc4=4,
+                                           c6=5, c4=3, wcon=50, damp=0.02, densemax=4, madfloor=0.05,
+                                           below=30, maxstep=300, h=40, vpvs=1.7),
+         bargv + ['maxsep=1500', 'maxngh=3', 'niter=6', 'cut=0.4', 'iterc6=2', 'iterc4=4', 'c6=5', 'c4=3',
+                  'wcon=50', 'damp=0.02', 'densemax=4', 'madfloor=0.05', 'below=30', 'maxstep=300', 'h=40',
+                  'vpvs=1.7']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'dd{i}.rsf'
+        p   = shell(build, 'ddreloc', *argv, picks, out)
+        check(f'ddreloc {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('ddreloc', ddreloc.run, picks, **kw)
+        same_as_file(f'ddreloc {what}', res, out, rsf, np)
+        rewritten(f'ddreloc {what}', res, out, work, store)
+        check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
+              list(res.header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+              and res.header == {k: v for k, v in rsf.open(out).header.items() if k in res.header},
+              str(res.header))
+        check(f'ddreloc {what}: run() prints nothing and reports the command line\'s stderr line',
+              printed == '' and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    p = shell(build, 'ddreloc', *bargv, 'verbose=y', picks, 'ddv.rsf')
+    _, _, heard = hear('ddreloc', ddreloc.run, picks, **base, level=logging.DEBUG)
+    check('ddreloc: run() reports each iteration at DEBUG, the lines verbose=y prints',
+          len(heard) == 11 and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
+          f'{heard} vs {p.stderr!r}')
+    res, _, _ = hear('ddreloc', ddreloc.run, held_copy(picks, rsf, store, np),
+                     **dict(base, ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
+                            hypo=held_copy(absl, rsf, store, np)))
+    same_as_file('ddreloc from stores held in memory', res, 'dd0.rsf', rsf, np)
+    check('ddreloc: the result says where it came from',
+          len(res.history) == 1 and res.history[0].startswith('# ddreloc ')
+          and 'hypo:(memory)' in res.history[0] and 'minlnk:5' in res.history[0]
+          and res.history[0].endswith('< (memory)'), str(res.history))
+    for what, kw, argv in [
+            ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
+            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1'])]:
+        got = refused(ddreloc.run, picks, **kw)
+        p   = shell(build, 'ddreloc', *argv, picks, 'ddbad.rsf')
+        check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'ddreloc' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'ddreloc: {got[1]}\n' and not Path('ddbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+    ## ---- datavec: no input, every map named; three side outputs -------
+    def dv(name, arr, axes):
+        with rsf.create(name, axes, data_format='native_double', pack=True) as w:
+            w.array[:] = arr
+        return name
+
+    ax   = [rsf.Axis(4, 100.0, 50.0, 'x', 'm'), rsf.Axis(1, 100.0, 50.0, 'y', 'm'),
+            rsf.Axis(2, 0.5, 0.5, 'f', 'Hz')]
+    eik  = np.zeros((2, 1, 4))
+    eik[0, 0, :3] = 1000.0
+    eik[1, 0, :3] = 900.0
+    scat = np.full((2, 1, 4), 0.2)
+    scat[:, 0, 2] = 0.9
+    hits = np.full((2, 1, 4), 100.0)
+    hits[1, 0, 1] = 5.0
+    hits[:, 0, 3] = 0.0
+    tomo = np.zeros((2, 1, 4))
+    tomo[0, 0, :] = (1080.0, 1200.0, 0.0, 1100.0)
+    maps = dict(eik=dv('dv_eik.rsf', eik, ax), eikscat=dv('dv_scat.rsf', scat, ax),
+                eikhits=dv('dv_hits.rsf', hits, ax),
+                eikgroup=dv('dv_grp.rsf', np.where(eik > 0, 800.0, 0.0), ax), tomo=dv('dv_tomo.rsf', tomo, ax),
+                recs=dv('dv_recs.rsf', [[10.0, 50.0, 1000.0], [30.0, 50.0, 1010.0], [150.0, 50.0, 1100.0],
+                                        [250.0, 50.0, 1200.0]], [rsf.Axis(3), rsf.Axis(4)]),
+                hv=dv('dv_hv.rsf', [[2.0, 1.0], [8.0, 0.0], [np.nan, 0.0], [3.0, 0.0]], [rsf.Axis(2), rsf.Axis(4)]))
+    rows = dict(array=dv('dv_arr.rsf', [[0.3, 2500.0, 0.2, 0, 0, -1, 0.0], [1.5, 4400.0, 0.05, 4, 0, -1, 2000.0]],
+                         [rsf.Axis(7), rsf.Axis(2)]),
+                mode1=dv('dv_m1.rsf', [[1.2, 1500.0, 0.15, 0, 1, 0, 0, 0], [1.3, 1400.0, 0.15, 0, 1, 1, 0, 1]],
+                         [rsf.Axis(8), rsf.Axis(2)]),
+                lines=dv('dv_lines.rsf', [[0, 0, 0], [0, 2, 0], [1, 1, 0]], [rsf.Axis(3), rsf.Axis(3)]))
+    margv = [f'{k}={v}' for k, v in maps.items()]
+    calls = [
+        ('the agreement, the group and the H/V', dict(maps, tomoerr={0.5: 0.08}, group=[1.0]),
+         margv + ['tomoerr=0.5:0.08', 'group=1']),
+        ('one phase row, a band withheld', dict(maps, tomoerr={0.5: 0.08}, group=[1.0], onephase=True,
+                                                tomodrop=[0.5, 0.7]),
+         margv + ['tomoerr=0.5:0.08', 'group=1', 'onephase=y', 'tomodrop=0.5,0.7']),
+        ('the array and the grouped rows', dict(maps, **rows, tomoerr=[(0.5, 0.08)], psig=0.1, m1sig=0.15,
+                                                phase=[0.5], floorc=0.06, nmin=20, bandtol=0.01),
+         margv + [f'{k}={v}' for k, v in rows.items()]
+         + ['tomoerr=0.5:0.08', 'psig=0.1', 'm1sig=0.15', 'phase=0.5', 'floorc=0.06', 'nmin=20', 'bandtol=0.01']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out, cel, agr, txt = f'dv{i}.rsf', f'dvc{i}.rsf', f'dva{i}.rsf', f'dvt{i}.txt'
+        p   = shell(build, 'datavec', *argv, f'cellsout={cel}', f'agreeout={agr}', f'textout={txt}', out)
+        check(f'datavec {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('datavec', datavec.run, **kw)
+        check(f'datavec {what}: run() returns the table, then the cells, the agreement and the text, by name',
+              list(res) == ['out', 'cellsout', 'agreeout', 'textout']
+              and datavec.OUTPUTS == ('cellsout', 'agreeout', 'textout'), str(list(res)))
+        for name, path in (('out', out), ('cellsout', cel), ('agreeout', agr)):
+            same_as_file(f'datavec {what}, {name}', res[name], path, rsf, np)
+            rewritten(f'datavec {what}, {name}', res[name], path, work, store)
+        line = rsf.open(out).history[0]
+        check(f'datavec {what}: the text form under the command line\'s history line is its textout=, '
+              'byte for byte, and run()\'s own carries its own',
+              datavec.restamp(res['textout'], line) == Path(txt).read_text()
+              and res['textout'].splitlines()[1] == '## ' + res['out'].history[0].lstrip('# '),
+              f'{res["textout"][:300]!r}')
+        check(f'datavec {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'datavec: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('datavec', datavec.run, **{k: held_copy(v, rsf, store, np) for k, v in maps.items()},
+                     tomoerr={0.5: 0.08}, group=[1.0])
+    for name, path in (('out', 'dv0.rsf'), ('cellsout', 'dvc0.rsf'), ('agreeout', 'dva0.rsf')):
+        same_as_file(f'datavec from stores held in memory, {name}', res[name], path, rsf, np)
+    check('datavec: the result says where it came from',
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# datavec ')
+          and 'eik:(memory)' in res['out'].history[0] and 'group:1 tomoerr:0.5:0.08 ' in res['out'].history[0]
+          and res['agreeout'].history == res['cellsout'].history == res['out'].history, str(res['out'].history))
+    for what, kw, argv in [
+            ('no eikonal maps', dict(recs=maps['recs']), [f'recs={maps["recs"]}']),
+            ('an error floor of zero', dict(maps, floorc=0), margv + ['floorc=0'])]:
+        got = refused(datavec.run, **kw)
+        p   = shell(build, 'datavec', *argv, 'dvbad.rsf')
+        check(f'datavec refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'datavec' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'datavec: {got[1]}\n' and not Path('dvbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
 
 
 if __name__ == '__main__':
