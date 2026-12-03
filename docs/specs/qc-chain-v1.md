@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 03:48 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -194,11 +194,11 @@ trace of receiver $j$ and $n_2$ receivers:
    are read as counted from the top).
 7. The mask
 
-   $$m(t) = \left\lbrace\matrix{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\thinspace\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}\right.$$
+    $$m(t) = \left\lbrace\matrix{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\thinspace\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}\right.$$
 
-   and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
-   excess is flat over the ramp, a dead window for one), the ramp
-   collapses to a step at that value.
+    and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
+    excess is flat over the ramp, a dead window for one), the ramp
+    collapses to a step at that value.
 8. Output: $x_j(t)\thinspace m(t)$ for every trace of the window. The mask
    itself goes to `maskout=` when asked, float, `n1` = samples,
    `n2` = windows, one trace per window, so a QC panel can show

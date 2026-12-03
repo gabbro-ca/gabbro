@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-12-02 14:43 MST
+Updated 2026-12-03 03:48 MST
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -159,19 +159,19 @@ $t_k = r_k / c_k$:
    pairs with a pick enter $G$ and $d$: the report's bad-pick mask.
 4. **The solve**: CGLS on the augmented system
 
-   $$\left[\matrix{G \cr \rho D_x \cr \rho D_y \cr \mu I}\right] \delta s = \left[\matrix{d \cr 0 \cr 0 \cr 0}\right],$$
+    $$\left[\matrix{G \cr \rho D_x \cr \rho D_y \cr \mu I}\right] \delta s = \left[\matrix{d \cr 0 \cr 0 \cr 0}\right],$$
 
-   which is the least-squares problem whose normal equations
-   seislib solves with MINRES; CGLS is chosen because it never
-   forms $G^\top G$ and stops at `niter=` or when the relative
-   residual falls below `tol=`. $s = s_0 + \delta s$, $v = 1/s$,
-   clipped to `vmin=`, `vmax=` when given. A cell where
-   $s \le 0$ has no velocity: it is set to $s_0$, stderr says how
-   many such cells at which frequency, and `hitsout=` holds
-   $-(1 + \text{rays})$ there (added 2026-09-26, the first review's
-   3.3; it was set to $s_0$ silently). A cell no ray crosses
-   stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
-   under $\rho > 0$; `hitsout=` says which is which.
+    which is the least-squares problem whose normal equations
+    seislib solves with MINRES; CGLS is chosen because it never
+    forms $G^\top G$ and stops at `niter=` or when the relative
+    residual falls below `tol=`. $s = s_0 + \delta s$, $v = 1/s$,
+    clipped to `vmin=`, `vmax=` when given. A cell where
+    $s \le 0$ has no velocity: it is set to $s_0$, stderr says how
+    many such cells at which frequency, and `hitsout=` holds
+    $-(1 + \text{rays})$ there (added 2026-09-26, the first review's
+    3.3; it was set to $s_0$ silently). A cell no ray crosses
+    stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
+    under $\rho > 0$; `hitsout=` says which is which.
 5. **The weight per frequency** (the report's contribution):
    `epsmode=fixed` uses $\rho$ as given; `coverage` uses
    $\rho / \sqrt{n_{\mathrm{picked}} / n_{\mathrm{pairs}}}$;
