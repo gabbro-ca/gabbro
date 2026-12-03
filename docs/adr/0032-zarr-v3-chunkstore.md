@@ -119,14 +119,17 @@ branch beside its unchanged float path, as `clip` and `sort` have.
 `smooth` waits for #172, which waits for the trial of #188.
 `rayleigh`, `hypoloc` and `ddreloc` wait until the Kilauea drafts
 that change their modules (`rayleigh.py`, `hypocore.py`) are merged.
+The python tools of tranches 2 and 3 also follow the work of #197,
+which is rewriting their modules as functions a flow calls;
+converting one before that work is merged would conflict with it.
 No tool is ruled to stay float32 yet; a tool whose conversion finds a
 reason to (a float32 file format it writes, a table it must match)
 says so on its page, and that page closes its part of #195.
 
 The first pull request converts tranche 1, `math` (the example the
-issue gives) among it. A converted tool's page says it takes float or double;
-the others keep their "float data only" line until their own pull
-request.
+issue gives) among it. A converted tool's page says it takes float or
+double; the others keep their "float data only" line until their own
+pull request.
 
 Corrected on review of the first pull request:
 
@@ -137,5 +140,7 @@ Corrected on review of the first pull request:
   not 44; three read it already (issue #130).
 - 2026-12-03 04:43 MST: tranche 1 is named for what its tools do, not
   as streaming tools; seven of them hold the whole input.
-- 2026-12-03 04:44 MST: the first pull request converts all of tranche 1, not only
-  `math`.
+- 2026-12-03 04:44 MST: the first pull request converts all of
+  tranche 1, not only `math`.
+- 2026-12-03 04:44 MST: the python tools of tranches 2 and 3 follow
+  #197.
