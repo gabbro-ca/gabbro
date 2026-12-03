@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c3926ac1` (2026-12-03) quantile: takes native_double and writes it, ranked in double
 - `18ac926b` (2026-12-03) histogram: takes native_double and bins it in double; the counts stay int
 - `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
