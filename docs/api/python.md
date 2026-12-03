@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 03:56 MST
+Updated 2026-12-03 04:33 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -38,12 +38,9 @@ files needs only NumPy; the plotting functions need matplotlib.
 A python-backed tool is a function first (ADR 0046, the amendment of
 2026-12-01): `run()` takes the tool's inputs as paths or stores and
 its page's parameters as typed keyword arguments, returns the result
-as a `MemoryStore`, and refuses with `gabbro.ToolError`. Eight are
-converted so far; the others follow.
-
-A tool with named side outputs (`pickdisp`, `raytomo`) returns a
-mapping from output name to `MemoryStore`, `out` first, every output
-whether or not the command line would have written it.
+as a `MemoryStore` (a tool with side outputs, a mapping of output
+name to store, `out` first), and refuses with `gabbro.ToolError`.
+Eight are converted so far; the others follow.
 
 ::: gabbro
     options:
