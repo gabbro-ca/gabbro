@@ -2568,6 +2568,18 @@ def drift_case(build, work, tool, args, resp):
     return x, rms, lin, outs[0], outs[1]
 
 
+def peak_rss(build, tool, args, src, out):
+    '''run one tool and return its exit status and its peak resident
+    memory in bytes (ru_maxrss counts bytes on macOS, KiB on linux).'''
+    cmd = [str(Path(build) / 'gb'), tool] + list(args) + [str(src), str(out)]
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    p   = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+    _pid, status, ru = os.wait4(p.pid, 0)
+    rss = ru.ru_maxrss if sys.platform == 'darwin' else ru.ru_maxrss * 1024
+    return os.waitstatus_to_exitcode(status), rss
+
+
 def test_bandpass(build, work):
     rng = np.random.default_rng(20260917)
     arr = rng.standard_normal((4, 64)).astype('=f4')
@@ -2625,6 +2637,30 @@ def test_bandpass(build, work):
               got.dtype == np.float64 and got.shape == ref.shape and
               np.allclose(got, ref, rtol=DTOL, atol=DTOL),
               f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a float input's block of traces stays float, four bytes a
+    ## sample (float64-1 review A): the block is four traces a thread,
+    ## at least four, so the double run's peak memory exceeds the float
+    ## run's by at least 4 x 4 x n1 bytes, here held to half of it. a
+    ## float block held as double makes the two peaks equal
+    n1, n2 = 500_000, 8
+    big    = rng.standard_normal((n2, n1))
+    peaks  = []
+    for name, fmt in (('bp_mem32', 'native_float'),
+                      ('bp_mem64', 'native_double')):
+        src = work / f'{name}.rsf'
+        with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                   rsf.Axis(n2, 1.0, 0.0, None, None)],
+                        data_format=fmt) as w:
+            w.array[:] = big
+        rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
+                           work / f'{name}_out.rsf')
+        check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('bandpass holds a float input as float: its peak memory is '
+          'below the double run\'s by a float block',
+          peaks[1] - peaks[0] >= 0.5 * 4 * 4 * n1,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
     ## the first review's 3.4: the product is circular. a trace that
     ## drifts from 0 to 5 counts under the chain's flo=0.5, against the
