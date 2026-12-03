@@ -99,6 +99,11 @@ def main():
     if args.workdir is None:
         args.workdir = tempfile.mkdtemp(prefix='rsf-golden-')
         atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'golden: keeps the datapath {GB_DATAPATH_DIR}')
 
     ## absolute, because report() runs it from the corpus directory.
     ## absolute() rather than resolve(): gbin is a symlink onto the

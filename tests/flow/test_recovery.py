@@ -106,6 +106,11 @@ def main():
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowrecover-')
         atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'recovery: keeps the datapath {GB_DATAPATH_DIR}')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'

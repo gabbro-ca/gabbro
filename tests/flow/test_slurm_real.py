@@ -139,6 +139,11 @@ def main():
             else Path(tempfile.mkdtemp(prefix='gb-slurm-real-')))
     if not args.workdir:
         atexit.register(tidy, work)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'real_slurm: keeps the datapath {GB_DATAPATH_DIR}')
     part = os.environ.get('GB_SLURM_PARTITION') or None
     acct = os.environ.get('GB_SLURM_ACCOUNT') or None
     seed_dir(work, part, acct)

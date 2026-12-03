@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-02 23:12 MST
+Updated 2026-12-03 00:58 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -28,13 +28,18 @@ pytest tests: `pytest tests/flow` collects nothing by design, and the
 `conftest.py` here says so (one skipped module) rather than reporting
 an empty green run; `make check` runs every suite the project gates
 on, the flow suites through `make scenarios` to `make flowbench`.
-Every runner takes `--workdir`;
-without it each makes a fresh directory under the temp root (`TMPDIR`)
-and removes it when the suite passes, and a failing run leaves it for
-inspection and names it. The directory a suite's tools write their
-binaries to (`GB_DATAPATH`) is made and removed the same way, so a
-passing run leaves nothing under the temp root (issue #207,
-2026-12-02).
+Every runner in this folder but `bench.py`, `test_resources.py` and
+`test_slurm.py` takes `--workdir`, a directory the run keeps. Without
+it each makes a fresh directory under the temp root (`TMPDIR`), as
+`bench.py` always does, and removes it when the suite passes; when a
+check fails, the run leaves it for inspection and names it.
+`test_resources.py` and `test_slurm.py` make theirs the same way but
+remove it when they end, passed or failed. The directory the tools
+write their binaries to (`GB_DATAPATH`), where a suite makes one, is
+made under the temp root and goes the same way, so a passing run
+leaves nothing there; a run given `--workdir` keeps it too, since the
+outputs in the work directory read their binaries from it, and names
+it (issue #207, 2026-12-02 23:12 MST; amended 2026-12-03 00:58 MST).
 
 ## Layout
 
