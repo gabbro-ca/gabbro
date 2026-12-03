@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a0fb7fe6` (2026-12-03) python API: rsf.stdin_folder and rsf.spool_stdin are listed, their docstrings in the form the site renders
 - `8db83ea4` (2026-12-03) refrhead: run() is the tool as a function; main parses, runs and writes
 - `eb1d9c69` (2026-12-03) backproject: run() is the tool as a function; main parses, runs and writes
 - `039ecfa0` (2026-12-03) srclocate: run() is the tool as a function; main parses, runs and writes
