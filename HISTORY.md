@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c0a11db5` (2026-12-03) stack: the double declarations aligned and the rms branch within 79 columns
 - `a236c3f9` (2026-12-03) qc-chain spec: the winselect amendment says kept windows, wrapped to the page
 - `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
