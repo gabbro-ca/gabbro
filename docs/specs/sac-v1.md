@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-03 00:57 MST
+Updated 2026-12-03 10:54 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -45,12 +45,30 @@ are samples) given as text that `float` does not take, ended in
 python's `ValueError` or `OverflowError` from the conversion, naming
 no key; each is refused in the sentence of sect. 3. With no samples
 `depmin`, `depmax` and `depmen` are not computed, so not checked, and
-text `float` does not take still ends in python's `ValueError`, as for
-any float key the writer does not compute (corrected 2026-12-03 00:57
-MST). Sect. 3 said "`npts` agrees when it is
+text `float` does not take still ended in python's `ValueError`, as for
+any float key the writer did not compute (corrected 2026-12-03 00:57
+MST), until issue #216 (the next note). Sect. 3 said "`npts` agrees when it is
 equal", but the writer takes `npts` as `int` takes it, so 5.9 agrees
 with five samples; sect. 3 now says what the writer does, and nothing
 written before is refused.
+
+**Changed 2026-12-03 10:54 MST (issue #216): any other key given as `None`,
+or as a value its word cannot hold.** `b`, `evla`, `nzyear` or any
+other float or integer key the writer neither computes nor checks,
+given as `None`, ended in python's `TypeError`, and `delta` in
+numpy's; a text key given as `None`, `kstnm` among them, wrote the
+text `None`. Text `float` or `int` does not take, a NaN or an infinity
+for an integer word, a number beyond the range of its four-byte word
+and text that is not ASCII ended in python's `ValueError`,
+`OverflowError`, `struct.error` or `UnicodeEncodeError`, naming no
+key. Such a key given as `None` is now taken as not given, a text key
+left unset; `delta`, which has no default, given as `None` or as text
+`float` does not take, is refused as no positive sample interval;
+every other such value is refused in one sentence naming the key, no
+file written (sect. 3). Text that reads as a number is written as that
+number, as it always was, and `delta` given so, which numpy refused,
+is now taken as that number like every float key; no other file
+written before is refused or changed.
 
 ## 1. Scope
 
@@ -116,6 +134,22 @@ unset by the writer and ignored by the reader.
   nothing else (sect. 1). With no samples `depmin`, `depmax` and
   `depmen` are not computed, so not checked: they stay as given, like
   a key the writer does not compute, or unset.
+- **Other keys given as `None`, and values no word can hold.** A key
+  the writer neither computes nor checks, passed to `write` as `None`,
+  is taken as not given, as a computed value is: the file is the one
+  written without it, `b` 0, `iztype` 9 and the other words unset, so
+  `kstnm=None` leaves the station name unset, not the text `None`.
+  `nvhdr`, `iftype` and `leven`, which the writer checks, are refused
+  as `None` like any value but theirs, and `delta`, which has no
+  default, is refused as `None` like any value that is not a positive
+  number. A value its word cannot hold is refused in one sentence
+  naming the key, before a file is written: for a float word a value
+  `float` does not take or one beyond the range of a four-byte float;
+  for an integer word a value `int` does not take (a NaN, an infinity,
+  text such as `'5.0'`) or one beyond the range of a four-byte
+  integer; for a text field text that is not ASCII. Text that reads as
+  a number is written as that number, so `stla='19.5'` writes the file
+  `stla=19.5` writes.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -153,4 +187,13 @@ NaN, an infinity of either sign and text, `nvhdr` as a NaN, `iftype`
 as an infinity and `leven` as text refused in that sentence, no file
 left behind; `npts` as 5.0, 5.9 and a numpy integer 5 with five
 samples accepted, the file the same to the byte as without it; a
-header as read, of either version, written back.
+header as read, of either version, written back. Other keys: each
+float, integer and text key the writer neither computes nor checks,
+given as `None`, the file the same to the byte as without it, with the
+control that the station name written as the text `None` is another
+file; `delta` as `None` and as text, and a value no word can hold
+(text, a NaN, an infinity, a number beyond its four-byte word, text
+that is not ASCII, and text for `depmin` with no samples), refused in
+one sentence naming the key, no file left behind; text that reads as a
+number, and numbers at the edge of a word's range, written as those
+numbers, and `delta` as `'0.5'` the file `delta=0.5` writes.
