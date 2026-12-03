@@ -23,14 +23,14 @@ and the best node out as stores held in memory (ADR 0046, the
 amendment of 2026-12-01). main(argv) is its command line, which the C
 shim (tools/srclocate) execs after validating the call against the
 registry: it parses, calls run() and writes. The one-sided pairs of a
-pairasym table, those
-with a large enough asymmetry and signal-to-noise ratio, are fitted by
-a point source: at every grid node and every velocity of the scan the
-predicted lag of each pair is the difference of the source's distances
-to its master and receiver over the velocity, and the node's cost is
-the smallest median absolute difference between the predicted and the
-measured peak lags. The diffuse model, lag equal to distance over
-velocity, is fitted alongside for comparison. numpy only.
+pairasym table, those with a large enough asymmetry and
+signal-to-noise ratio, are fitted by a point source: at every grid
+node and every velocity of the scan the predicted lag of each pair is
+the difference of the source's distances to its master and receiver
+over the velocity, and the node's cost is the smallest median absolute
+difference between the predicted and the measured peak lags. The
+diffuse model, lag equal to distance over velocity, is fitted
+alongside for comparison. numpy only.
 
 run() reports the sign test and the summary on the logger at INFO,
 and its progress at DEBUG; the command line prints the first always,

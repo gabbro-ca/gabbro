@@ -22,14 +22,14 @@ run() is the tool: typed arguments in, the table out as a store held
 in memory (ADR 0046, the amendment of 2026-12-01). main(argv) is its
 command line, which the C shim (tools/pairasym) execs after
 validating the call against the registry: it parses, calls run() and
-writes. Per station pair the correlation is band
-passed, its envelope formed, and the envelope energy on each side of
-zero lag inside a velocity window compared; the largest envelope peak
-inside either window gives the peak lag and the apparent velocity,
-and its ratio to the rms of the band-passed trace beyond the window
-the signal-to-noise ratio. A diffuse field scatters the asymmetries
-about zero; a dominant source makes pairs one-sided, the sign
-following its direction. numpy only.
+writes. Per station pair the correlation is band passed, its envelope
+formed, and the envelope energy on each side of zero lag inside a
+velocity window compared; the largest envelope peak inside either
+window gives the peak lag and the apparent velocity, and its ratio to
+the rms of the band-passed trace beyond the window the
+signal-to-noise ratio. A diffuse field scatters the asymmetries about
+zero; a dominant source makes pairs one-sided, the sign following its
+direction. numpy only.
 
 run() reports the pairs it drops and the summary on the logger at
 INFO, and its progress at DEBUG; the command line prints the first

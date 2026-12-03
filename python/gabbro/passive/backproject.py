@@ -20,18 +20,17 @@
 the backproject tool: docs/specs/source-location-v1.md sect. 3 items
 1, 2, 4, 5 and 7.
 
-run() is the tool: typed arguments in, the maps and the table of
-their peaks out as stores held in memory (ADR 0046, the amendment of
+run() is the tool: typed arguments in, the maps and the table of their
+peaks out as stores held in memory (ADR 0046, the amendment of
 2026-12-01). main(argv) is its command line, which the C shim
 (tools/backproject) execs after validating the call against the
 registry: it parses, calls run() and writes. Every station pair whose
-band-passed
-envelope peak inside the velocity window stands above the noise is
-kept, its envelope divided by its rms inside the window; at every node
-of a source grid, every velocity and sign, the envelopes are read at
-the lag a source at the node would produce and averaged. The map peaks
-where the one-sided energy of many pairs agrees on one source. numpy
-only.
+band-passed envelope peak inside the velocity window stands above the
+noise is kept, its envelope divided by its rms inside the window; at
+every node of a source grid, every velocity and sign, the envelopes
+are read at the lag a source at the node would produce and averaged.
+The map peaks where the one-sided energy of many pairs agrees on one
+source. numpy only.
 
 run() reports the pairs it drops, the peak of each map and the
 summary on the logger at INFO, and its progress at DEBUG; the command

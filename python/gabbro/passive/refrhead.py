@@ -477,11 +477,11 @@ def run(gath, *, vwin=None, band=None, roff=None, tmin=0.5, tallow=1.5, side='po
     Raises:
         ToolError: the refusal the command line prints
     '''
-    log  = cliargs.notes(PROG)
-    gnam = cliargs.name_of(gath)
-    name = {k: None if v is None else cliargs.name_of(v)
-            for k, v in (('fold', fold), ('column', column), ('split', split),
-                         ('splitfold', splitfold))}
+    log   = cliargs.notes(PROG)
+    gnam  = cliargs.name_of(gath)
+    name  = {k: None if v is None else cliargs.name_of(v)
+             for k, v in (('fold', fold), ('column', column), ('split', split),
+                          ('splitfold', splitfold))}
     pairs = {}
     for key, val in (('vwin', vwin), ('band', band), ('roff', roff)):
         if val is None:
