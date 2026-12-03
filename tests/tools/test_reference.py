@@ -3382,7 +3382,7 @@ def test_pwd(build, work):
     write_double(dsrc8, dip64, axes)
     out = work / 'pwd_out64.rsf'
     for name, args, ref in [
-        ('double input, p=',        ['p=0.35', src8],
+        ('double input, p=',          ['p=0.35', src8],
          pwd_ref(d64, np.float64(0.35))),
         ('double input, double dip=', [f'dip={dsrc8}', src8],
          pwd_ref(d64, dip64)),
