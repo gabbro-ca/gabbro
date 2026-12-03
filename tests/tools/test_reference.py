@@ -3205,7 +3205,9 @@ def test_inmo(build, work):
 ## the semblance panel against a numpy rendition of the same scan,
 ## and the closed form: a gather built at one velocity peaks at it.
 
-def velan_ref(arr, t, x, vgrid, rect):
+def velan_ref(arr, t, x, vgrid, rect, direct=False):
+    '''the panel with its window sums as differences of prefix sums,
+    or, with direct=True, summed over each window's own terms.'''
     n1 = t.size
     out = np.zeros((vgrid.size, n1))
     for k, v in enumerate(vgrid):
@@ -3217,13 +3219,19 @@ def velan_ref(arr, t, x, vgrid, rect):
             s = np.where(th > t[-1], 0.0, s)
             stk += s
             nrg += s * s
-        pn = np.concatenate([[0.0], np.cumsum(stk ** 2)])
-        pd = np.concatenate([[0.0], np.cumsum(nrg)])
         i = np.arange(n1)
         lo = np.maximum(i - rect + 1, 0)
         hi = np.minimum(i + rect - 1, n1 - 1)
-        num = pn[hi + 1] - pn[lo]
-        den = arr.shape[0] * (pd[hi + 1] - pd[lo])
+        if direct:
+            num = np.array([np.sum(stk[a:b + 1] ** 2)
+                            for a, b in zip(lo, hi)])
+            den = arr.shape[0] * np.array([np.sum(nrg[a:b + 1])
+                                           for a, b in zip(lo, hi)])
+        else:
+            pn  = np.concatenate([[0.0], np.cumsum(stk ** 2)])
+            pd  = np.concatenate([[0.0], np.cumsum(nrg)])
+            num = pn[hi + 1] - pn[lo]
+            den = arr.shape[0] * (pd[hi + 1] - pd[lo])
         out[k] = np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
     return out
 
@@ -3297,6 +3305,44 @@ def test_velan(build, work):
               got.dtype == np.float64 and got.shape == ref.shape and
               np.allclose(got, ref, rtol=DTOL, atol=DTOL),
               f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a double gather decaying as 1/t^2 (review of issue #195): each
+    ## window is summed from its own terms, so a quiet window late in
+    ## the trace keeps double accuracy that a difference of prefix
+    ## sums over the whole trace loses. rect=1 is a window of one
+    ## sample, rect=4 blocks of 7 that do not divide 400, rect=300 a
+    ## window longer than the axis. held to 1e-12: at rect=1 nothing
+    ## averages the rounding of the moveout time, which leaves the
+    ## panel up to 1.3e-13 from numpy before any window sum.
+    tol  = 1e-12
+    nd   = 400
+    td   = d1 * np.arange(nd)
+    vg   = v0 + dv * np.arange(nv)
+    dec  = fine64(rng, (n2, nd)) / (td + 0.004) ** 2
+    src8 = work / 'vel_dec64.rsf'
+    write_double(src8, dec, [
+        rsf.Axis(nd, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    out = work / 'vel_dec64_out.rsf'
+    for r in (1, 4, 300):
+        p = run(build, 'velan', f'v0={v0}', f'dv={dv}', f'nv={nv}',
+                f'rect={r}', src8, out=out)
+        check(f'velan rect={r} on a decaying double gather runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = velan_ref(dec, td, x, vg, r, direct=True)
+        got = read_output(out)
+        check(f'velan rect={r} on a decaying double gather matches '
+              f'direct window sums to {tol:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=tol, atol=tol),
+              f'max diff {np.max(np.abs(got - ref))}')
+    pre = velan_ref(dec, td, x, vg, 4)
+    ref = velan_ref(dec, td, x, vg, 4, direct=True)
+    check('velan [control] prefix sums miss the decaying gather by more '
+          f'than {tol:g}', np.max(np.abs(pre - ref)) > 1e3 * tol,
+          f'max diff {np.max(np.abs(pre - ref))}')
 
 
 ## ---- dix -----------------------------------------------------------

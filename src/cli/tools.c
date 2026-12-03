@@ -5981,7 +5981,11 @@ static const char desc_velan[] =
     "gather. The whole gather is held in memory, and the panel beside\n"
     "it. Float or double data; run dd first for anything else. The\n"
     "stack, the energy and their sums are double either way, and the\n"
-    "panel keeps the gather's type: double in, double out.\n";
+    "panel keeps the gather's type: double in, double out. With a double\n"
+    "gather each window is summed from its own samples alone, so a quiet\n"
+    "window late in a decaying trace keeps double accuracy; a float\n"
+    "gather's window sums are differences of running sums over the whole\n"
+    "trace and lose accuracy there.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
