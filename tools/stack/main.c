@@ -90,15 +90,15 @@ int gb_tool_stack(int argc, char **argv)
 {
     gb_args     a;
     gb_error    e;
-    gb_file    *in  = NULL;
-    gb_file    *out = NULL;
-    float      *buf = NULL;
-    float      *all = NULL;     /* median: the na blocks of one outer index */
+    gb_file    *in   = NULL;
+    gb_file    *out  = NULL;
+    float      *buf  = NULL;
+    float      *all  = NULL;    /* median: the na blocks of one outer index */
     double     *dbuf = NULL;    /* a double input's buf and all */
     double     *dall = NULL;
-    double     *acc = NULL;
-    double     *tmp = NULL;
-    int64_t    *cnt = NULL;     /* count=live: the live samples, per position */
+    double     *acc  = NULL;
+    double     *tmp  = NULL;
+    int64_t    *cnt  = NULL;    /* count=live: the live samples, per position */
     const char *ops, *cnts;
     int         op, live, axis, nd, ax, na, k, dbl;
     int64_t     inner, outer, t, i;
@@ -273,9 +273,12 @@ int gb_tool_stack(int argc, char **argv)
             if (op == ST_MEDIAN)
                 v = median_at(dbl ? NULL : all + i, dbl ? dall + i : NULL,
                               na, inner, live, tmp);
-            else if ((op == ST_MEAN || op == ST_RMS) && n == 0.0) v = 0.0;
-            else if (op == ST_MEAN)                               v /= n;
-            else if (op == ST_RMS)                                v = sqrt(v / n);
+            else if ((op == ST_MEAN || op == ST_RMS) && n == 0.0)
+                v = 0.0;
+            else if (op == ST_MEAN)
+                v /= n;
+            else if (op == ST_RMS)
+                v = sqrt(v / n);
             if (dbl) dbuf[i] = v;
             else     buf[i]  = (float)v;
         }
