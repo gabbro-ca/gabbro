@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `923b7a74` (2026-12-03) backproject: a double volume gives double maps and peaks, stacked in double
 - `9edb275f` (2026-12-03) refrhead: a double gather or split= gives every output in double
 - `c161e2fd` (2026-12-03) raytomo: double curves give every output but hitsout= in double
 - `17e593bc` (2026-12-03) srclocate: a double table gives a double cost map, vout= and bestout=
