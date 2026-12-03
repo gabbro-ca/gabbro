@@ -29,20 +29,24 @@ SPECFEM3D or MTUQ installed.
   resolution, Courant, the absorbing layer, a template's missing key).
 - a value of the settings, the mesh or the frame that cannot work (a
   NaN, a time step, a length or a count of zero or below where it
-  cannot be, a number given as text where the deck computes with it),
-  and a station or a source position that is not finite, refused in
-  one sentence naming it, every one at once, no file written, each
-  check that does not read it still made; a value only the runs read
-  warns, and write_source refuses the runs that read it and writes
-  the others; values at the edge of what works, and text the bridge
-  has always taken, build.
+  cannot be, a number given as text where the deck computes with it,
+  a check limit given as NaN, a record, a sample interval or a moment
+  that overflows), an elevation or an axis of the topography or the
+  model that is not finite, and a station or a source position that
+  is not finite, refused in one sentence naming it, every one at
+  once, no file written, each check that does not read it still made;
+  a value only the runs read warns, and write_source refuses the runs
+  that read it and writes the others; write_source refuses a source
+  position the deck refuses; values at the edge of what works, and
+  text the bridge has always taken, build.
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
   the deck as given; numbers the bridge computes (the nodes of a grid
   at a decimal origin and spacing, a far corner, a depth, a moment)
   keep the decimals they always had; relief finer than a centimeter in
-  the topography is kept to single precision.
+  the topography is kept to single precision; a count or a zone given
+  as a whole float is written as its integer.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -466,7 +470,10 @@ def test_values(tmp):
     value, every one in one Specfem3dError, before any file is
     written, and a check that does not read it is still made; a value
     only the runs read warns, and write_source refuses the runs that
-    read it (issue #191).
+    read it (issue #191). The elevations and the axes of the
+    topography and the model, the check limits, and values that
+    overflow together are refused the same way, and write_source
+    refuses a source position the deck refuses (issue #220).
     '''
     import dataclasses as dc
     tpl  = HERE / 'data' / 'templates'
@@ -476,9 +483,10 @@ def test_values(tmp):
     inf  = float('inf')
     base = {'Settings': SET, 'Mesh': MESH, 'Frame': FRAME}
 
-    def deck(name, mesh=MESH, frame=FRAME, settings=SET, stations=None, positions=(), model=None):
+    def deck(name, mesh=MESH, frame=FRAME, settings=SET, stations=None, positions=(), model=None,
+             topo=None):
         m = model or small_model()
-        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], top, mesh, frame, settings,
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], topo or top, mesh, frame, settings,
                              stations_near() if stations is None else stations,
                              tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=positions)
 
@@ -637,6 +645,73 @@ def test_values(tmp):
     for i, (what, kw, needles) in enumerate(gates):
         refused(lambda kw=kw, i=i: deck(f'v_gate{i}', **kw), what, needles, tmp / f'v_gate{i}',
                 count=len(needles))
+    ## issue #220: an elevation of the topography and the origin or
+    ## spacing of an axis of the topography or the model that is not
+    ## finite, a check limit given as NaN, and two values that overflow
+    ## together, each refused in one sentence naming it before any file
+    ## or folder is made; a check that reads one is left out (the top
+    ## layer, a source's depth and the inner interfaces read the
+    ## elevations, a cover its axis, every layer the model's z axis, a
+    ## check per layer its limit) and every other check is made
+    tnan        = small_top()[0].copy()
+    tnan[2, 3]  = nan
+    elev        = 'the topography holds 1 elevation(s) [m] that are not finite, the first nan at x index 3'
+    m_z, m_x    = small_model(), small_model()
+    zaxes       = m_z['vp'][1][:2] + [(-4000.0, nan, 14)]
+    m_z         = {k: (a, zaxes) for k, (a, _) in m_z.items()}
+    m_x['vs']   = (m_x['vs'][0], [(nan, 1000.0, 9)] + m_x['vs'][1][1:])
+    zsay        = [f'the z axis of {k}, (o, d, n) = (-4000.0, nan, 14): its origin and spacing [m] '
+                   f'must be finite' for k in ('vp', 'vs', 'rho')]
+    for nm, v in (('vp', 1800.0), ('vs', 1000.0), ('rho', 2000.0)):
+        with rsf.create(tmp / f'v_rsf_{nm}.rsf', axes=[rsf.Axis(9, 1000.0, -4000.0), rsf.Axis(9, 1000.0, -4000.0),
+                                                       rsf.Axis(14, nan, -4000.0)], pack=True) as wr:
+            wr.array[:] = v
+    m_rsf = {nm: str(tmp / f'v_rsf_{nm}.rsf') for nm in ('vp', 'vs', 'rho')}
+    grids = (('[control] every elevation finite, a Courant number too high in the top layer',
+              {'settings': dc.replace(SET, **fast)}, cfl),
+             ('one elevation nan, a Courant number too high in the top layer',
+              {'topo': (tnan, top[1]), 'settings': dc.replace(SET, **fast)}, [elev]),
+             ('one elevation nan, too few points per wavelength in the bottom layer',
+              {'topo': (tnan, top[1]), 'settings': dc.replace(SET, fmax=1.5)},
+              [elev, 'layer 1 (-4000 to -1000 m): 2.67 GLL points per shortest S wavelength at 1.5 Hz']),
+             ('one elevation nan, a source position 1 km deep',
+              {'topo': (tnan, top[1]), 'positions': [position()]}, [elev]),
+             ('the spacing of the x axis of the topography nan, the block too wide in x',
+              {'topo': (top[0], [(-4000.0, nan, 5), top[1][1]]), 'mesh': dc.replace(MESH, **wide),
+               'stations': []},
+              ['the x axis of the topography, (o, d, n) = (-4000.0, nan, 5): its origin and spacing [m] '
+               'must be finite',
+               'the model spans x -4000.0 to 4000.0, y -4000.0 to 4000.0 m, short of the block']),
+             ('the spacing of the z axis of the model nan, a Courant number too high',
+              {'model': m_z, 'settings': dc.replace(SET, **fast)}, zsay),
+             ('the origin of the x axis of vs nan, a Courant number too high',
+              {'model': m_x, 'settings': dc.replace(SET, **fast)},
+              ['the x axis of vs, (o, d, n) = (nan, 1000.0, 9): its origin and spacing [m] must be finite']
+              + cfl),
+             ('the spacing of the z axis of vp.rsf, vs.rsf and rho.rsf nan', {'model': m_rsf}, zsay),
+             ('cfl_warn = nan, a Courant number too high',
+              {'settings': dc.replace(SET, cfl_warn=nan, **fast)}, ['Settings.cfl_warn = nan: '] + cfl),
+             ('cfl_refuse = nan, a Courant number too high',
+              {'settings': dc.replace(SET, cfl_refuse=nan, **fast)}, ['Settings.cfl_refuse = nan: ']),
+             ('ppw_warn = nan, too few points per wavelength',
+              {'settings': dc.replace(SET, ppw_warn=nan, fmax=5.0)}, ['Settings.ppw_warn = nan: '] + ppw),
+             ('ppw_refuse = nan, too few points per wavelength',
+              {'settings': dc.replace(SET, ppw_refuse=nan, fmax=5.0)}, ['Settings.ppw_refuse = nan: ']),
+             ("ppw_warn = '5.0' and cfl_refuse = None",
+              {'settings': dc.replace(SET, ppw_warn='5.0', cfl_refuse=None)},
+              ["Settings.ppw_warn = '5.0': ", 'Settings.cfl_refuse = None: ']),
+             ('t_rec = 1e300 s at dt = 1e-10 s', {'settings': dc.replace(SET, t_rec=1e300, dt=1e-10)},
+              ['Settings.t_rec = 1e+300: the record length [s] in steps of dt = 1e-10 s overflows']),
+             ('dt_sample = 1e300 s at dt = 1e-10 s', {'settings': dc.replace(SET, dt_sample=1e300, dt=1e-10)},
+              ['Settings.dt_sample = 1e+300: the output sample interval [s] in steps of dt = 1e-10 s '
+               'overflows']),
+             ('m0_unit = 1e302 N m', {'settings': dc.replace(SET, m0_unit=1e302)},
+              ['Settings.m0_unit = 1e+302: the unit moment [N m] in dyne cm (times 1e7)']),
+             ('m0_unit = -1e302 N m', {'settings': dc.replace(SET, m0_unit=-1e302)},
+              ['Settings.m0_unit = -1e+302: ']))
+    for i, (what, kw, needles) in enumerate(grids):
+        refused(lambda kw=kw, i=i: deck(f'v_grid{i}', **kw), what, needles, tmp / f'v_grid{i}',
+                count=len(needles))
     ## a station or a source position that is not finite is refused as
     ## such, not as one outside the block or above the surface
     s = stations_near()
@@ -661,6 +736,16 @@ def test_values(tmp):
     deck('v_lim', settings=dc.replace(SET, ppw_refuse=0.0, cfl_refuse=inf))
     check(files_of(tmp / 'v_lim') == files_of(tmp / 'v_base'),
           '[control] limits that pass built another deck')
+    ## an infinite limit can work (issue #220): limits that switch every
+    ## check of the table off build the base deck, and a moment of 1e308
+    ## dyne cm, the edge of the overflow, is written
+    built(lambda: deck('v_lim_inf', settings=dc.replace(SET, ppw_warn=-inf, ppw_refuse=-inf, cfl_warn=inf,
+                                                        cfl_refuse=inf)), '[control] infinite limits')
+    check(files_of(tmp / 'v_lim_inf') == files_of(tmp / 'v_base'),
+          '[control] infinite limits built another deck')
+    built(lambda: deck('v_m0_edge', settings=dc.replace(SET, m0_unit=1e301)), '[control] m0_unit = 1e301 N m')
+    check('Mrr:          1.000000e+308' in files_of(tmp / 'v_m0_edge').get('DATA/CMTSOLUTION', b'').decode(),
+          '[control] m0_unit = 1e301 N m: the stand-in CMTSOLUTION has not Mrr 1e308 dyne cm')
     deck('v_stacey', settings=dc.replace(SET, absorbing='stacey'))
     deck('v_stacey_nan', settings=dc.replace(SET, absorbing='stacey', pml_m=nan, pml_f0=nan))
     check(files_of(tmp / 'v_stacey_nan') == files_of(tmp / 'v_stacey'),
@@ -755,6 +840,7 @@ def test_values(tmp):
                     f'write_source of {src}, {what}', [f'{what}: '], d / 'runs' / f'r{k}_{src}')
     ## read by one kind of run only: that run is refused, the other written
     for key, v, src, other in (('m0_unit', 0.0, 'Mrr', 'Fz'), ('m0_unit', nan, 'Mrr', 'Fz'),
+                               ('m0_unit', 1e302, 'Mrr', 'Fz'),
                                ('f_unit', nan, 'Fz', 'Mrr'), ('f_unit', 0.0, 'Fz', 'Mrr'),
                                ('force_stf', 2.5, 'Fz', 'Mrr'), ('force_stf', None, 'Fz', 'Mrr')):
         k   += 1
@@ -775,6 +861,56 @@ def test_values(tmp):
              'Settings.force_stf = 2.5: ', f'source position r{k} at depth_km = nan: '],
             d / 'runs' / f'r{k}_Fz', count=5)
     edit()
+    ## write_source refuses a position the Placement rule refuses, as
+    ## write_deck does (issue #220), before it writes the run: outside the
+    ## block, in its absorbing layer at a side or at the bottom, and above
+    ## the surface, for the moment and the force runs alike
+    side   = 'lies outside the block or inside its absorbing layer'
+    places = (('north', {'lat': 19.60, 'lon': -155.27}, side),
+              ('edge',  {'lat': 19.4, 'lon': -155.31}, side),
+              ('above', {'depth_km': -0.5},
+               'at depth -0.5 km is above the surface or within the bottom absorbing layer'),
+              ('deep',  {'depth_km': 3.5},
+               'at depth 3.5 km is above the surface or within the bottom absorbing layer'))
+    for name, kw, say in places:
+        for src in ('Mrr', 'Fz'):
+            refused(lambda name=name, kw=kw, src=src: sf.write_source(d, dict(position(), name=name, **kw), src),
+                    f'write_source of {src} at {name}', [f'source position {name} {say}'],
+                    d / 'runs' / f'{name}_{src}')
+    ## the controls: write_deck refuses the same positions, and a source at
+    ## the surface and one just above the bottom absorbing layer are written
+    refused(lambda: deck('v_place', positions=[dict(position(), name=n, **kw) for n, kw, _ in places]),
+            '[control] write_deck given the same positions',
+            [f'source position {n} {say}' for n, _, say in places], tmp / 'v_place', count=len(places))
+    for name, z in (('surface', 0.0), ('low', 2.999)):
+        run = built(lambda name=name, z=z: sf.write_source(d, dict(position(), name=name, depth_km=z), 'Mrr'),
+                    f'[control] write_source at depth {z} km')
+        check(run is not None and (run / 'DATA' / 'CMTSOLUTION').exists(),
+              f'[control] write_source at depth {z} km: no run')
+    ## a bound that reads a refused value of deck.json is left out and the
+    ## other is made: a position far north is still refused along y when
+    ## e0 is refused, and is not when n0 is, which y reads
+    for key, more in (('e0', [side]), ('n0', [])):
+        k += 1
+        edit(frame={key: nan})
+        refused(lambda k=k: sf.write_source(d, dict(position(), name=f'r{k}', lat=19.60, lon=-155.27), 'Mrr'),
+                f'write_source far north, Frame.{key} = nan',
+                [f'Frame.{key} = nan: '] + [f'source position r{k} {m}' for m in more],
+                d / 'runs' / f'r{k}_Mrr', count=1 + len(more))
+    ## a deck.json whose checks record no topography (one written by hand)
+    ## leaves the depth out, and the rest is checked
+    man = json.loads(json.dumps(good))
+    del man['checks']
+    (d / 'deck.json').write_text(json.dumps(man))
+    k += 1
+    refused(lambda: sf.write_source(d, dict(position(), name=f'r{k}', lat=19.60, lon=-155.27), 'Mrr'),
+            'write_source far north, no checks in deck.json', [f'source position r{k} {side}'],
+            d / 'runs' / f'r{k}_Mrr')
+    run = built(lambda: sf.write_source(d, dict(position(), name='nochecks'), 'Mrr'),
+                '[control] write_source with no checks in deck.json')
+    check(run is not None and (run / 'DATA' / 'CMTSOLUTION').exists(),
+          '[control] write_source with no checks in deck.json: no run')
+    edit()
 
 
 def test_numbers(tmp):
@@ -784,9 +920,9 @@ def test_numbers(tmp):
     m   = small_model()
     top = small_top()
 
-    def deck(name, mesh=MESH, settings=SET, model=m, top=top):
+    def deck(name, mesh=MESH, settings=SET, model=m, top=top, frame=FRAME):
         d = tmp / name
-        sf.write_deck(d, model['vp'], model['vs'], model['rho'], top, mesh, FRAME, settings,
+        sf.write_deck(d, model['vp'], model['vs'], model['rho'], top, mesh, frame, settings,
                       stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file')
         return d
 
@@ -944,6 +1080,26 @@ def test_numbers(tmp):
     for name, tz in (('top_m', small_top()[0]), ('top_f4', t32)):
         check(topo(name, tz) == ''.join('%.2f\n' % v for v in tz.ravel()),
               f'[control] {name}: not the text two decimals give')
+    ## the integer keys (issue #220): a count or a zone given as a whole
+    ## float is written as its integer, so the deck of nex_x = 16.0 is the
+    ## deck of nex_x = 16, every file to the byte (deck.json records the
+    ## inputs as given, and the time)
+    def files_of(d):
+        return {str(f.relative_to(d)): f.read_bytes() for f in sorted(Path(d).rglob('*'))
+                if f.is_file() and f.name != 'deck.json'}
+    di = deck('num_int', mesh=dc.replace(MESH, nproc_x=2, nproc_y=2))
+    df = deck('num_float', mesh=dc.replace(MESH, nex_x=16.0, nex_y=np.float64(16.0), nproc_x=2.0,
+                                           nproc_y=np.float64(2.0), doublings=[4.0]),
+              frame=dc.replace(FRAME, zone=5.0))
+    mp = di / 'DATA/meshfem3D_files/Mesh_Par_file'
+    ## the control: the integers' deck holds the integers
+    check([val(mp, k) for k in ('NEX_XI', 'NEX_ETA', 'NPROC_XI', 'NPROC_ETA', 'NZ_DOUBLING_1',
+                                'UTM_PROJECTION_ZONE')] == [['16'], ['16'], ['2'], ['2'], ['4'], ['5']]
+          and val(di / 'DATA/Par_file', 'NPROC') == ['4'] and val(di / 'DATA/Par_file.force', 'NPROC') == ['4'],
+          f'[control] the integer keys of the integers\' deck: {mp.read_text()}')
+    a, b = files_of(df), files_of(di)
+    check(a == b, f'whole floats wrote another deck than the integers: '
+                  f'{sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p))}')
 
 
 ## ---------------------------------------------------------------- runs
