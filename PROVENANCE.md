@@ -7,6 +7,7 @@ Updated 2026-11-16 21:04 MST
 Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
+Updated 2026-12-02 21:44 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1386,3 +1387,44 @@ have their line here too.
              maps on the eikonal grid in place of the station tables,
              the hole region an input, rsf outputs. No compiled
              program and no third-party code is involved.
+
+## 2026-12-02: the SPECFEM2D bridge after the review of m8r_specfem2d pull request 8
+
+### python/gabbro/bridge/specfem2d.py, tests/bridge/test_specfem2d.py, docs/specs/specfem2d-bridge-v1.md, third_party/m8r_specfem2d/MANIFEST.toml
+- source:    Aaron Girard's review of m8r_specfem2d pull request 8
+             (CWP_CTEAM, his email to its author of 2026-12-02: the
+             default rows, the negative pad without a C-PML, the
+             fractional counts, the coordinates not checked for NaN,
+             the misshaped field, the sub-step refusal's layer and the
+             warning's cure), and the fixes its author made to the
+             package for it, CWP_CTEAM pull request 11 (merged into
+             its main on 2026-12-02): `m8r/sem_deck.py` and
+             `Mspecfem2d.py` as its branch held them, read
+             for the behaviour, Apache-2.0, its author's own code, as
+             for the port of 2026-11-16 above. No SPECFEM2D and no
+             Madagascar file was opened.
+- consulted: 2026-12-02
+- by:        Ahmed M. Ahmed, through an agentic session at his
+             instruction
+- what:      the default rows from each layer's largest thickness; pad
+             and pad_sem refused when negative, with or without a
+             C-PML; nt, rows and pml_elems refused when fractional, and
+             pml_elems written as an integer; the origin and sampling
+             of every axis whose coordinates are used checked finite
+             where it is read, and an (array, axes) pair's shape
+             checked before it is reshaped; the layer that binds DT
+             named by the sub-step refusal; the warning's cure (rows,
+             or hx) taken from the element's coarser side; a layer's
+             thickness checked on the mesher's own curve samples. The
+             tilt's frame said in words (bond_rotate, spec sect. 2);
+             its sign is unchanged.
+- copied?:   yes, under Apache-2.0, as for the port above: each fix's
+             logic in this module's code and style, a few of its lines
+             close to the package's own (the default rows from
+             thick_max; the thickness on the curve samples, a vstack
+             of the sea floor and the curves' differences; the
+             per-layer Courant steps, the layer that binds DT and the
+             dict that carries it to the report) and a few words of
+             its messages ("a negative pad crops the model", "binds").
+             Its LICENSE and NOTICE are already in
+             `third_party/m8r_specfem2d/`.

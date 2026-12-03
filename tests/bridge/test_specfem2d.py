@@ -406,6 +406,60 @@ def test_not_finite(tmp, base):
           '[control] a finite sample set through poke built another deck')
 
 
+def test_axes(tmp):
+    ## an axis whose origin or sampling is not finite is refused where
+    ## it is read, naming the input and the axis: the grid and the
+    ## curves' x are built from them (a NaN o1 in the interfaces
+    ## ended in a ValueError; one in vp's axes was refused as water with
+    ## vs not 0). Aaron Girard's review of pull request 8 of m8r_specfem2d
+    d = tmp / 'axes'
+    three_layer(d)
+    nan = float('nan')
+    for name, which, field in (('horizons', 0, 'o'), ('vp', 0, 'o'), ('vp', 1, 'd'), ('rec', 1, 'o')):
+        ctl = name == 'rec'                     # an index axis nothing reads: it builds
+        w = tmp / f'axes_{name}{which}{field}'
+        shutil.copytree(d, w)
+        a, ax, hdr = read(d / f'{name}.rsf')
+        ax = list(ax)
+        b  = ax[which]
+        ax[which] = rsf.Axis(b.n, nan if field == 'd' else b.d, nan if field == 'o' else b.o,
+                             b.label, b.unit)
+        write(w / f'{name}.rsf', a, ax, {'unit': hdr['unit']} if 'unit' in hdr else None,
+              dtype='float64')
+        if ctl:
+            check(deck_of(w)[0]['nx_el'] == 155, '[control] a NaN origin on the receiver index axis, '
+                  'which nothing reads, builds')
+            continue
+        refused(lambda w=w: deck_of(w), f'{name} axis {which + 1} {field} = nan',
+                f'axis {which + 1} has', 'must be finite')
+    ## an (array, axes) pair: 70 columns of values for an axis of 76
+    vp = np.full((NZ, NX), 1500.0)
+    vs, _, _ = read(d / 'vs.rsf')
+    rh, _, _ = read(d / 'rho.rsf')
+    gx = (0.0, DX, NX, 'x', 'm')
+    gz = (0.0, DZ, NZ, 'z', 'm')
+    refused(lambda: sf.read_model((vp[:, :70], (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)),
+                                  log=quiet),
+            'a misshaped (array, axes) pair', 'vp (array): shape (41, 70)', 'disagree')
+    ## the control: well-shaped pairs are read, with and without a
+    ## trailing n3 = 1 axis on the array and its axes
+    good = sf.read_model((vp, (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)), log=quiet)
+    g3   = (0.0, 1.0, 1)
+    thin = sf.read_model((vp[None], (gx, gz, g3)), (vs, (gx, gz, g3)), (rh, (gx, gz)), log=quiet)
+    check(good.vp.shape == (NZ, NX) and np.array_equal(thin.vp, good.vp)
+          and np.array_equal(thin.vs, vs), '[control] well-shaped (array, axes) pairs are read')
+    ## the same values transposed: the sizes agree, the shapes do not, and
+    ## reshaping them would scramble the model without a word
+    refused(lambda: sf.read_model((vp.T, (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)), log=quiet),
+            'a transposed (array, axes) pair', 'vp (array): shape (76, 41)', 'need (41, 76)')
+    ## the wavelet's time axis: a NaN o1 passed its check that o1 is 0
+    write(d / 'wavn.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, DTS, nan, 't', 's')])
+    refused(lambda: deck_of(d, out='wavn', sett=settings(nt=None, dt=None, fpeak=None),
+                            wav=d / 'wavn.rsf'),
+            'a wavelet with o1 = nan', 'wav (', 'axis 1 has o = nan')
+
+
 def test_settings(tmp, base):
     ## a Settings value that cannot work is refused in one sentence that
     ## names it, not by python's ZeroDivisionError or ValueError, and a
@@ -415,8 +469,8 @@ def test_settings(tmp, base):
     three_layer(d)
     cases = (('hx', (0.0, -20.0, nan, inf)), ('pad', (-400.0, nan, inf)),
              ('pad_sem', (-800.0, nan)), ('dt', (0.0, nan, inf)), ('fpeak', (0.0, nan, inf)),
-             ('nt', (1, nan, inf)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
-             ('pml_elems', (nan,)), ('rows', ([10, nan, 15],)))
+             ('nt', (1, nan, inf, 500.5)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
+             ('pml_elems', (nan, 10.5, -1)), ('rows', ([10, nan, 15], [10, 15.5, 15])))
     for name, vals in cases:
         for v in vals:
             refused(lambda name=name, v=v: deck_of(d, sett=settings(**{name: v})),
@@ -431,17 +485,26 @@ def test_settings(tmp, base):
             'a wavelet with d1 = 0', f'wav ({d}/wav0.rsf): d1 = 0')
     refused(lambda: deck_of(d, sett=settings(pad=nan, pml=False)), 'pad = nan under Stacey',
             'Settings.pad = nan: ')
+    ## a negative pad without a C-PML built a box inside the model, a
+    ## crop nobody asked for (Aaron Girard's review of pull request 8 of
+    ## m8r_specfem2d)
+    refused(lambda: deck_of(d, sett=settings(pad=-20.0, pml=False)), 'pad = -20 under Stacey',
+            'Settings.pad = -20.0: ', 'crops the model')
+    refused(lambda: deck_of(d, sett=settings(pad=0.0, pad_sem=-200.0, pml=False)),
+            'pad_sem = -200 under Stacey', 'Settings.pad_sem = -200.0: ')
     ## the controls: values that work are not refused. no pad at all
-    ## under Stacey, with a pml_elems it does not read, builds; a
-    ## negative pad there built a box inside the model before this
-    ## check and still does (only a C-PML refuses it); nt as a float,
-    ## zbot at the model's last depth and limits that never bind build
-    ## the deck of test_deck
+    ## under Stacey, with a pml_elems it does not read, builds; nt and
+    ## rows as whole floats, zbot at the model's last depth and limits
+    ## that never bind build the deck of test_deck
     deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=nan))
     check((d / 'stacey' / 'DATA' / 'Par_file').exists(), '[control] no pad under Stacey')
-    deck = deck_of(d, out='inside', sett=settings(pad=-20.0, pml=False))[0]
-    check((deck['xmin'], deck['xmax'], deck['nx_el']) == (40.0, 1460.0, 71),
-          f'[control] a negative pad under Stacey: box {deck["xmin"]} to {deck["xmax"]}')
+    ## a whole float pml_elems builds and is written as an integer (it
+    ## was written as 10.0 into a key the solver reads as an integer)
+    deck_of(d, out='pml10', sett=settings(pml_elems=10.0))
+    nel = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+           for ln in open(d / 'pml10' / 'DATA' / 'Par_file')
+           if ln.split('=', 1)[0].strip() == 'NELEM_PML_THICKNESS']
+    check(nel == ['10'], f'pml_elems = 10.0 written as {nel}')
     deck_of(d, out='same', sett=settings(nt=float(NT), zbot=(NZ - 1) * DZ, ppw_refuse=0.0,
                                          aspect_refuse=inf, msub_refuse=inf))
     check(data_files(d / 'same') == data_files(base / 'deck'),
@@ -485,6 +548,28 @@ def test_resolution(tmp):
     log = Log()
     deck_of(r, sett=sf.Settings(**kw, resolution=False), aniso=False, log=log)
     check(log.has('not refused'), 'the override did not say so')
+    ## a flat layer whose element is taller than wide is short of rows,
+    ## not of hx: three rows of 100 m in 300 m of water at hx 20
+    w   = tmp / 'r_rows'
+    log = Log()
+    deck_of(w, sett=sf.Settings(**dict(soft(w, 900.0, 10.0, 20.0), rows=[3, 2], ppw_refuse=0.0,
+                                       aspect_refuse=1e9)), aniso=False, log=log)
+    check(log.has('layer 0 (water): only 2.40 GLL points') and log.has('give the layer more rows or lower fpeak')
+          and not log.has('layer 0 (water): only 2.40 GLL points per minimum wavelength (vmin 1500 m/s, '
+                          'lambda_min 60 m at 25 Hz): dispersion at the Ricker\'s shoulder; refine hx'),
+          f'the cure for rows that are short: {log.lines}')
+    ## the control: elements as tall as wide, short of hx, say refine hx
+    w   = tmp / 'r_hx'
+    log = Log()
+    deck_of(w, sett=sf.Settings(**dict(soft(w, 600.0, 12.0, 20.0))), aniso=False, log=log)
+    check(log.has('refine hx or lower fpeak'), f'[control] the cure for hx: {log.lines}')
+    ## the sub-step refusal names the layer whose Courant step binds DT:
+    ## the solid (vp 1800 m/s) on the same 20 m elements as the water
+    s = tmp / 'r_msub'
+    refuses(lambda: deck_of(s, sett=sf.Settings(**dict(soft(s, 900.0, 10.0, 20.0), msub_refuse=1)),
+                            aniso=False),
+            'the sub-step refusal', 'layer 1 (iso) binds the step (Courant length 20 m, '
+            'min(hx, its shortest element), vmax 1800 m/s)')
     ## a degenerate element: a 0.1 m water layer on 5 m elements
     t  = tmp / 'r_thin'
     kw = soft(t, 900.0, 10.0, 5.0, water=0.1, dz=0.25, nz=401, nx=201, dx=5.0)
@@ -544,6 +629,17 @@ def test_relief(tmp):
     want = sf.COURANT * sf.GLL_GAP * 5.0 / 1500.0
     check(abs(deck['dt_suggested'] - want) < 1e-15,
           f'the Courant step {deck["dt_suggested"]} is not the 5 m elements\' {want}')
+    ## rows left out are about one per hx where each layer is thickest:
+    ## 30 rows of water, 20 m elements at the deep end and 2 m at the
+    ## shallow one. taken where it is thinnest they were 3 rows, and
+    ## that deck was refused as above (Aaron Girard's review of pull
+    ## request 8 of m8r_specfem2d)
+    log  = Log()
+    deck = deck_of(r, out='deck_auto', sett=sf.Settings(**kw), aniso=False, log=log)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(deck['rows'][0] == 30 and abs(wat['hz_max'] - 20.0) < 1e-9 and abs(wat['hz'] - 2.0) < 1e-9
+          and abs(wat['ppw'] - 12.0) < 1e-9,
+          f'the default rows under relief: {deck["rows"]}, {wat}')
     ## the control: the same rows over a flat sea floor at 60 m are 20 m
     ## elements at 12 points, one height, and build
     c    = tmp / 'relief_flat'
@@ -553,6 +649,28 @@ def test_relief(tmp):
     check(wat['hz'] == wat.get('hz_max') == 20.0 and abs(wat['ppw'] - 12.0) < 1e-9
           and abs(wat['aspect'] - 1.0) < 1e-9,
           f'[control] a flat sea floor under the same rows: {wat}')
+
+
+def test_curve_pinch(tmp):
+    ## the mesher's curves are sampled at 10 m on a 20 m grid: the
+    ## second horizon meets the sea floor at x = 610 m alone, between
+    ## two columns, where the grid's own check sees 10 m of layer. the
+    ## two solid layers are one material, so the grid agrees with any
+    ## second horizon and only the thickness can refuse
+    d = tmp / 'pinch'
+    three_layer(d)
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    for i, (nm, u) in enumerate((('vp', 'm/s'), ('vs', 'm/s'), ('rho', 'kg/m3'))):
+        write(d / f'{nm}.rsf', np.where(zz >= WATER, LAYERS[2][i], LAYERS[0][i]),
+              [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')], {'unit': u})
+    cx  = np.arange(2 * NX - 1) * (DX / 2)
+    mid = np.maximum(WATER, MID - (MID - WATER) * np.clip(1.0 - np.abs(cx - 610.0) / 300.0, 0.0, 1.0))
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), mid]),
+          [rsf.Axis(cx.size, DX / 2, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    refused(lambda: deck_of(d, sett=settings(rows=[10, 15, 15], resolution=False), aniso=False),
+            'a pinch-out between columns', 'layer 1', "samples of the mesher's curves",
+            'x = 610 m')
 
 
 def test_paths(tmp, base):
@@ -790,20 +908,25 @@ def test_example(tmp):
     and the time axis its spec records.'''
     sys.path.insert(0, str(HERE))
     import example_specfem2d as ex
-    deck = ex.main(tmp / 'example', PAR, SRC, run=False, log=quiet)
+    log   = Log()
+    deck  = ex.main(tmp / 'example', PAR, SRC, run=False, log=log)
     kinds = {int(k): v for k, v in deck['materials']['kinds'].items()}
-    check((deck['nx_el'], deck['nz_el'], deck['NSTEP'], deck['sample']) == (200, 67, 4000, 2),
+    check((deck['nx_el'], deck['nz_el'], deck['NSTEP'], deck['sample']) == (200, 75, 4000, 2)
+          and deck['rows'] == [17, 20, 18],
           f'the example deck {deck["nx_el"]} x {deck["nz_el"]}, NSTEP {deck["NSTEP"]}')
     check(kinds == {0: 'water', 1: 'aniso', 2: 'iso'} and deck['taper_bands'] == 8
           and deck['pml_elems'] == 20, f'the example\'s layers {kinds}')
-    ## the sediment's 16 rows span 310 m to 390 m of it: its tallest
-    ## elements, 24.375 m under the sea floor's crest, hold 4.92 points
-    ## of its 30 m wavelength, where its shortest alone gave 6 (#140)
+    ## the rows left out are sized where each layer is thickest: the
+    ## sediment's 20 rows span 310 m to 390 m of it, 15.5 m to 19.5 m
+    ## elements, so hx (20 m) is the coarser side and it holds 6 points
+    ## of its 30 m wavelength, with no warning. with rows taken where it
+    ## is thinnest (16) its tallest elements, 24.375 m, held 4.92 (#140)
     res = deck['resolution']
     sed = res['layers'][1]
-    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 24.375) < 1e-9 and res['ppw_min_layer'] == 1
-          and abs(sed['hz'] - 19.375) < 1e-9 and abs(sed.get('hz_max', 0.0) - 24.375) < 1e-9,
-          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}')
+    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 20.0) < 1e-9 and res['ppw_min_layer'] == 1
+          and abs(sed['hz'] - 15.5) < 1e-9 and abs(sed.get('hz_max', 0.0) - 19.5) < 1e-9
+          and not log.has('warning, resolution'),
+          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}: {log.lines}')
 
 
 ## ---------------------------------------------------------------- the real solver
@@ -885,8 +1008,10 @@ def main():
             test_refusals(tmp)
             test_not_finite(tmp, base)
             test_settings(tmp, base)
+            test_axes(tmp)
             test_resolution(tmp)
             test_relief(tmp)
+            test_curve_pinch(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)

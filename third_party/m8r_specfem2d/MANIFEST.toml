@@ -22,7 +22,7 @@
 name         = "m8r_specfem2d"
 description  = "Ahmed M. Ahmed's SPECFEM2D bridge: RSF models to a SPECFEM2D deck, the run, and the seismograms back as RSF"
 url          = "https://github.com/aaronjgirard/CWP_CTEAM/tree/826b28a/m8r_specfem2d"
-commit       = "826b28a (CWP_CTEAM main, 2026-11-16): the code as landed at dc49f6d and 6811150, the licence added at 173af88 (pull request 6, commit 9774ab6) and the NOTICE at 826b28a (pull request 7)"
+commit       = "826b28a (CWP_CTEAM main, 2026-11-16): the code as landed at dc49f6d and 6811150, the licence added at 173af88 (pull request 6, commit 9774ab6) and the NOTICE at 826b28a (pull request 7); the fixes of its review, pull request 11 (merged on 2026-12-02), ported on 2026-12-02, see PROVENANCE.md"
 license      = "Apache-2.0"
 license_file = "LICENSE"
 copyright    = "2026 Ahmed Ahmed"
