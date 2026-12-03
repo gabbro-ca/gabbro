@@ -2920,7 +2920,8 @@ static const gb_param params_jointvs[] = {
       "Levenberg-Marquardt retries, the damping 0.01 times the "
       "diagonal then ten times more each", NULL },
     { "niter",     "int",    "12",
-      "Gauss-Newton iterations per rung", NULL },
+      "Gauss-Newton iterations per rung (0 with init=: the model "
+      "evaluated, not moved)", NULL },
     { "tolstep",   "float",  "0.001",
       "stop when the largest step is below this, ln units", NULL },
     { "tolcost",   "float",  "0.002",
@@ -2992,9 +2993,22 @@ static const gb_param params_jointvs[] = {
       "iterations, tolcost= off (0: none; the ladder only)", NULL },
     { "init",      "string", NULL,
       "the model to start from, at betalat= and betaver=: a rung of "
-      "ckpt=, or a run's Vs cube (with initk=)", NULL },
+      "ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a "
+      "run's Vs cube (with initk=)", NULL },
     { "initk",     "string", NULL,
       "init= a Vs cube: its Vp/Vs cube, the same axes", NULL },
+    { "funcs",     "string", NULL,
+      "linear functionals of ln Vs: n1 = 4 (functional, cell, "
+      "elevation m, side +1 or -1), n2 = rows; each the mean over "
+      "its elevations of the plus cells' mean less the minus cells' "
+      "in the layer holding the elevation, a cell whose surface "
+      "lies below it left out", NULL },
+    { "funcout",   "string", NULL,
+      "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
+      "iterations, residual, elevations), n2 = functionals: the "
+      "value at the result and its exact posterior sigma, sqrt(w^T "
+      "A^-1 w) with A the normal operator at the result, one "
+      "conjugate-gradient solve each to cgtol=", NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
@@ -3042,9 +3056,10 @@ static const char desc_jointvs[] =
     "polish= carries the pick on at its weights for up to that many more\n"
     "iterations with tolcost= off, until the cost stops falling (the pick\n"
     "iterated to convergence, spec D6). init= starts from a model in place\n"
-    "of the start column, at betalat= and betaver=: a rung of ckpt= (n1 =\n"
-    "2 layers, n2 = the cells, in their order), or a run's Vs cube with\n"
-    "its Vp/Vs cube initk=.\n"
+    "of the start column, at betalat= and betaver=: a rung of ckpt=, or a\n"
+    "run's Vs cube with its Vp/Vs cube initk=; niter=0 evaluates it.\n"
+    "funcs= holds linear functionals of ln Vs; funcout= their values at the\n"
+    "result and exact posterior standard deviations (spec sect. 4).\n"
     "\n"
     "Output: Vs in m/s on (layer, x, y), zero where no cell carries data;\n"
     "topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=\n"

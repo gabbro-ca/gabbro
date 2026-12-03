@@ -104,6 +104,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
+- `52fabf2b` (2026-12-03) jointvs: the manual's description is under the 4095 characters a C99 string may hold
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
 - `927fb7fb` (2026-12-03) adr 0032: the python tools of the float64 order follow #197
@@ -315,6 +316,7 @@ Newest entries appear at the top of each section.
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
+- `c9c36d5` (2026-11-29) jointvs: funcs= and funcout=, linear functionals of ln Vs and their exact posterior; niter=0 evaluates a model
 - `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
 - `36194e0` (2026-11-29) joint-vs spec: the record's continuation stopped at 8617.0 as Gauss-Newton forms it
 - `db95442` (2026-11-29) jointvs: polish= and init=, the pick continued until the cost stops falling (D6)

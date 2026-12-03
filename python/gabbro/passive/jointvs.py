@@ -1160,6 +1160,101 @@ def read_init(opt, cells, clist):
     return np.c_[np.log(1e-3 * vs), np.log(kap)]
 
 
+def layer_at_elev(cells, z_m):
+    """the layer holding elevation z_m [m] in every cell, -1 where the cell's surface lies below it"""
+    out = np.full(len(cells), -1, int)
+    for i, c in enumerate(cells):
+        dep = c['z'] - 1e-3 * z_m                       # [km] depth below the cell's surface
+        if dep >= 0:
+            out[i] = int(np.searchsorted(layer_tops(c['th']), dep, side='right') - 1)
+    return out
+
+
+def read_funcs(path, ncl):
+    """
+    funcs= : n1 = 4 (functional, cell, elevation m, side), n2 = rows; cell
+    the row of cells=, side +1 for the set averaged and -1 for the set
+    subtracted. Returns {functional: {elevation: (plus cells, minus cells)}}.
+    """
+    f = rsf.open(path)
+    if f.axes[0].n != 4:
+        fail(f'funcs= must have n1 = 4 (functional, cell, elevation, side); it has {f.axes[0].n}')
+    tab = np.asarray(f.array, '=f8').reshape(-1, 4)
+    out = {}
+    for i, (k, c, z, s) in enumerate(tab):
+        if k < 0 or k != int(k) or c != int(c) or not (0 <= c < ncl) or s not in (1.0, -1.0) or not np.isfinite(z):
+            fail(f'funcs= row {i}: functional {k:g}, cell {c:g}, elevation {z:g}, side {s:g}: the functional a whole '
+                 f'number from 0, the cell a row of cells= (0 to {ncl - 1}), the side +1 or -1')
+        pm = out.setdefault(int(k), {}).setdefault(float(z), (set(), set()))
+        pm[0 if s > 0 else 1].add(int(c))
+    return out
+
+
+def func_weights(funcs, cells):
+    """
+    the weight vector of each functional on the stacked unknowns (cell,
+    then ln Vs, then ln Vp/Vs): at each elevation the mean ln Vs of the
+    plus cells holding it less that of the minus cells, in the layer
+    holding it; the functional the mean over its elevations, None (void)
+    where an elevation has no cell on a side.
+    """
+    nc, nl = len(cells), len(cells[0]['th'])
+    nu  = 2 * nl
+    pos = {c['id']: i for i, c in enumerate(cells)}
+    out = []
+    for k in range(max(funcs) + 1 if funcs else 0):
+        if k not in funcs:
+            out.append((None, 0))
+            continue
+        ws = []
+        for z, (plus, minus) in sorted(funcs[k].items()):
+            lay = layer_at_elev(cells, z)
+            ip  = np.array([pos[c] for c in plus if c in pos and lay[pos[c]] >= 0], int)
+            im  = np.array([pos[c] for c in minus if c in pos and lay[pos[c]] >= 0], int)
+            if len(ip) == 0 or len(im) == 0:
+                ws = None
+                break
+            w = np.zeros(nc * nu)
+            w[ip * nu + lay[ip]] += 1.0 / len(ip)
+            w[im * nu + lay[im]] -= 1.0 / len(im)
+            ws.append(w)
+        out.append((None, len(funcs[k])) if ws is None else (np.mean(ws, axis=0), len(ws)))
+    return out
+
+
+_F = {}
+
+
+def _func_solve(k):
+    """one solve A x = w_k by the conjugate gradients: x, iterations, relative residual"""
+    A, w, par = _F['A'], _F['W'][k], _F['par']
+    x, it, info = pcg(A, w, par)
+    return x, it, float(np.linalg.norm(A.mv(x) - w) / np.linalg.norm(w))
+
+
+def func_stats(A, W, par, nproc=1):
+    """
+    the posterior standard deviation of each functional w at the normal
+    operator A, sqrt(w^T A^-1 w), by one solve each: (sigma, iterations,
+    relative residual) per w, None for a void one.
+    """
+    live = [k for k, w in enumerate(W) if w is not None]
+    _F.update(A=A, W=W, par=par)
+    try:
+        if nproc > 1 and len(live) > 1:
+            import multiprocessing as mp
+            with mp.get_context('fork').Pool(min(nproc, len(live))) as pl:
+                sol = pl.map(_func_solve, live, chunksize=1)
+        else:
+            sol = [_func_solve(k) for k in live]
+    finally:
+        _F.clear()
+    out = [None] * len(W)
+    for k, (x, it, rr) in zip(live, sol):
+        out[k] = (float(np.sqrt(max(float(W[k] @ x), 0.0))), it, rr)
+    return out
+
+
 def write_rung(ckpt, q):
     '''one rung's model, ln Vs and ln(Vp/Vs) per cell, to the checkpoint directory'''
     os.makedirs(ckpt, exist_ok=True)
@@ -1259,8 +1354,8 @@ def par_from(opt):
         fail(f'halffloor={p["half_floor"]} is not none, above or max')
     p['dc'] = getf(opt, 'dc', sw.DEFAULTS['dc'])
     p['verbose'] = not getbool(opt, 'quiet', False)
-    if p['ne'] < 3 or p['niter'] < 1 or len(p['betas']) < 1 or p['n_deep'] < 0 or p['th_deep'] <= 0:
-        fail('need ne at least 3, niter at least 1, a ladder, ndeep not negative and thdeep positive')
+    if p['ne'] < 3 or p['niter'] < 0 or len(p['betas']) < 1 or p['n_deep'] < 0 or p['th_deep'] <= 0:
+        fail('need ne at least 3, niter not negative, a ladder, ndeep not negative and thdeep positive')
     if not (0 < p['vmin'] < p['vmax'] and 0 < p['kmin'] < p['kmax'] and p['kmin'] > np.sqrt(4.0 / 3.0)):
         fail('need 0 < vmin < vmax and sqrt(4/3) < kmin < kmax')
     if any(b < 0 for b in p['betas']):
@@ -1401,6 +1496,11 @@ def main(argv):
             fixed = (getf(opt, 'betalat', 0.0), getf(opt, 'betaver', 0.0))
             if min(fixed) < 0:
                 fail('betalat= and betaver= must not be negative')
+        if par['niter'] == 0 and not opt.get('init'):
+            fail('niter=0 evaluates the model init= names; without init= give niter at least 1')
+        funcs = read_funcs(opt['funcs'], len(clist) if clist is not None else 1) if opt.get('funcs') else None
+        if funcs is not None and clist is None:
+            fail('funcs= needs cells=')
         if par['n_polish'] > 0 and fixed is not None:
             fail('polish= continues the pick of a ladder; with betalat= and betaver= raise niter= instead')
         m_init = None
@@ -1451,6 +1551,28 @@ def main(argv):
             ck = dict(keys, jointvs_beta_lat=f'{comp["beta_lat"]:g}', jointvs_beta_ver=f'{comp["beta_ver"]:g}',
                       jointvs_rms=f'{comp["rms"]:.6g}', jointvs_n_iter=str(comp['n_iter']))
             write_cube(opt['compout'], cells, 1e3 * np.exp(comp['m'][:, :nl]), axes, line, ck, pack)
+        if funcs is not None:
+            t1 = time.time()
+            W  = func_weights(funcs, cells)
+            B  = np.array([J.T @ J for J in run['Jb']])
+            A  = Normal(B, res['ops'], run['beta_lat'] if len(cells) > 1 else 0.0, run['beta_ver'], run['U'])
+            st = func_stats(A, [w for w, _ in W], par, nproc)
+            mv = run['m'].ravel()
+            tab = np.full((len(W), 6), np.nan)
+            for k, ((w, nz), s) in enumerate(zip(W, st)):
+                tab[k, 5] = nz
+                if w is not None:
+                    v = float(w @ mv)
+                    tab[k, :5] = [v, s[0], v / s[0] if s[0] > 0 else np.nan, s[1], s[2]]
+                say('functional %d: %s' % (k, 'void (an elevation without cells on a side)' if w is None else
+                    'value %+.4f, sigma %.4f, value/sigma %+.2f (%d elevations, cg %d, residual %.1e)'
+                    % (tab[k, 0], tab[k, 1], tab[k, 2], nz, s[1], s[2])))
+            say('functionals: %d, %.0f s' % (len(W), time.time() - t1))
+            if opt.get('funcout'):
+                with rsf.create(opt['funcout'], [rsf.Axis(6, 1.0, 0.0, 'value, sigma, value/sigma, cg iterations, residual, elevations', None),
+                                                 rsf.Axis(len(W), 1.0, 0.0, 'functional', None)],
+                                dtype='float64', history=line, keys=keys, pack=pack) as g:
+                    g.array[:] = tab.astype('=f8')
         if par['n_probe'] > 0 and (opt.get('sdout') or opt.get('sdkout')):
             t1 = time.time()
             res['post'] = posterior(run, res['ops'], par, par['n_probe'])

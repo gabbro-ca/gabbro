@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-29 22:45 MST
+Updated 2026-11-29 22:54 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -218,6 +218,24 @@ stopped when no step lowered the objective, 8617.0 as Gauss-Newton
 forms it (8626.0 with every row without a prediction counted at
 `misssig=`); `init=` is that continuation as a tool option.
 
+**Functionals of the model and their exact posterior** (added 2026-11-29).
+`funcs=` (n1 = 4: functional, cell, elevation m, side) defines linear
+functionals of ln Vs: at each of a functional's elevations the mean
+ln Vs, in the layer holding the elevation, of its plus cells less that
+of its minus cells (a cell whose surface lies below the elevation left
+out of both), and the functional the mean over its elevations; void
+where an elevation has no cell on a side. `funcout=` writes for each
+its value $w^Tm$ at the result, its posterior standard deviation
+$\sqrt{w^TA^{-1}w}$ with $A$ the normal operator at the result and
+weights (the same $J^TJ$, smoothing, pull and $U^TU$ as the
+iterations), one preconditioned conjugate-gradient solve each to
+`cgtol=`, the ratio, the iterations, the residual and the number of
+elevations. With `niter=0` and `init=` the model is evaluated, not
+moved. This is the contrast test of the program's run5 registration
+(sect. 3.9, the D3 decision) with its regions left to the caller: the
+Kilauea flow writes the funcs table from its regions and applies the
+decision rule.
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -276,6 +294,14 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   the float32 rounding; the refusals (`init=` without fixed weights, a
   cube without `initk=`, `polish=` with fixed weights or negative, a
   rung of another cell count).
+  **J10** the functionals: $\sqrt{w^TA^{-1}w}$ by the conjugate
+  gradients against the dense inverse of a six-cell operator (to
+  $10^{-8}$), a void functional void; through the tool on four cells
+  whose Vs differ by up to 10 per cent, `niter=0` leaves the model as
+  given and the values are the contrasts of the cubes (to $10^{-6}$),
+  with positive sigmas, the elevations counted and a functional above
+  every surface void; the refusals (`niter=0` without `init=`, a side
+  other than $\pm 1$).
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head
