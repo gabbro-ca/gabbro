@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-12 20:30 MST
+Updated 2026-12-01 14:22 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -190,6 +190,21 @@ The independent reference test is a function in
 hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
 test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
 fails the build for a tool missing any of the above.
+
+A tool whose work is done by the python package (ADR 0046: a
+translation that should stay close to its source, or sparse linear
+algebra) is a function first (the ADR's amendment of 2026-12-01). Its
+module under `python/gabbro` has `run()`, which takes the tool's
+inputs as paths or stores and the page's parameters as typed keyword
+arguments, returns the result as a store held in memory, and refuses
+with `gabbro.ToolError`; `main(argv)` is the command line over it,
+and `tools/<name>/main.c` is one call of `gbcli_python_tool`. The
+module starts no program, and reports what the command line prints
+on stderr through `gabbro.cliargs.notes`.
+`python/gabbro/passive/velbody.py` is the pattern.
+`tests/tools/test_functions.py` holds `run()` to the command line
+byte for byte, and `scripts/check_seam.py` fails the build for a
+python-backed tool without `run()`.
 
 ## 4. PR checklist
 

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -116,6 +116,8 @@ def main():
     print('PASS' if ok else 'FAIL')
     if ok:
         shutil.rmtree(root, ignore_errors=True)
+    else:
+        print(f'bench: left in {root}')
     return 0 if ok else 1
 
 

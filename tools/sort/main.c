@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -17,6 +17,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -33,6 +34,19 @@ static int cmp_desc(const void *pa, const void *pb)
     return cmp_asc(pb, pa);
 }
 
+static int cmp_asc_d(const void *pa, const void *pb)
+{
+    double x = *(const double *)pa;
+    double y = *(const double *)pb;
+
+    return (x > y) - (x < y);
+}
+
+static int cmp_desc_d(const void *pa, const void *pb)
+{
+    return cmp_asc_d(pb, pa);
+}
+
 int gb_tool_sort(int argc, char **argv)
 {
     gb_args     a;
@@ -40,8 +54,9 @@ int gb_tool_sort(int argc, char **argv)
     gb_file    *in  = NULL;
     gb_file    *out = NULL;
     float      *buf = NULL;
+    double     *dbuf = NULL;    /* a double input's values */
     const char *order;
-    int         desc, absolute;
+    int         desc, absolute, dbl;
     int64_t     total, i;
     ssize_t     got;
     int         rc = 0;
@@ -81,27 +96,29 @@ int gb_tool_sort(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("sort", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "sort: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "sort: " GB_REAL_REFUSE "\n");
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof *buf) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof *dbuf : sizeof *buf)) {
         fprintf(stderr, "sort: the input holds nothing to sort\n");
         rc = 1;
         goto done;
     }
-    buf = malloc((size_t)total * sizeof *buf);
-    if (buf == NULL) {
+    if (dbl) dbuf = malloc((size_t)total * sizeof *dbuf);
+    else     buf  = malloc((size_t)total * sizeof *buf);
+    if (buf == NULL && dbuf == NULL) {
         fprintf(stderr, "sort: out of memory\n");
         rc = 1;
         goto done;
     }
-    got = gb_read_floats(in, buf, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, dbuf, (size_t)total, &e)
+              : gb_read_floats(in, buf, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("sort", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "sort: the input ended early\n");
@@ -109,9 +126,16 @@ int gb_tool_sort(int argc, char **argv)
         goto done;
     }
 
-    if (absolute)
-        for (i = 0; i < total; i++) buf[i] = fabsf(buf[i]);
-    qsort(buf, (size_t)total, sizeof *buf, desc ? cmp_desc : cmp_asc);
+    if (dbl) {
+        if (absolute)
+            for (i = 0; i < total; i++) dbuf[i] = fabs(dbuf[i]);
+        qsort(dbuf, (size_t)total, sizeof *dbuf,
+              desc ? cmp_desc_d : cmp_asc_d);
+    } else {
+        if (absolute)
+            for (i = 0; i < total; i++) buf[i] = fabsf(buf[i]);
+        qsort(buf, (size_t)total, sizeof *buf, desc ? cmp_desc : cmp_asc);
+    }
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("sort", &e); goto done; }
@@ -123,13 +147,15 @@ int gb_tool_sort(int argc, char **argv)
         rc = gbcli_fail("sort", &e);
         goto done;
     }
-    if (gb_write_floats(out, buf, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dbuf, (size_t)total, &e)
+             : gb_write_floats(out, buf, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("sort", &e);
         goto done;
     }
 
 done:
     free(buf);
+    free(dbuf);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("sort", &e);

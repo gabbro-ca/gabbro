@@ -52,9 +52,11 @@ in hypoloc. The equations are solved dense up to densemax= unknowns
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
 weight), one column per event; the header's ddreloc_rms= is the
 weighted rms of the differential times at the last iteration and
-ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.
-Runs in the python package (numpy only), the fields read as a memory
-map; the output is a named file. Float data only.
+ddreloc_pairs= the pairs. No value written is nan or inf: an event
+that ends at a depth that is not finite stops the run. verbose=y
+prints each iteration on stderr. Runs in the python package (numpy
+only), the fields read as a memory map; the output is a named file.
+Float data only.
 """
 
 references = [
@@ -82,18 +84,18 @@ refuses = true
 [[param]]
 name = "ttp"
 type = "string"
-doc  = "the P travel-time fields ttfield wrote; must be given"
+doc  = "the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event"
 
 [[param]]
 name = "tts"
 type = "string"
-doc  = "the S travel-time fields, the grid and stations of ttp="
+doc  = "the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp="
 
 [[param]]
 name = "vpvs"
 type = "float"
 default = "off"
-doc  = "S times as this times the P times, when there is no tts="
+doc  = "S times as this times the P times, when there is no tts=; positive and finite"
 
 [[param]]
 name = "ground"
@@ -193,7 +195,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m"
+doc     = "the least depth below the ground surface an event may take, m; finite"
 
 [[param]]
 name    = "maxstep"
@@ -205,13 +207,13 @@ doc     = "a longer step is shortened to this, m"
 name    = "h"
 type    = "float"
 default = "50"
-doc     = "the central-difference step of the travel-time gradient, m"
+doc     = "the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis"
 
 [[param]]
 name    = "air"
 type    = "float"
 default = "0"
-doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s"
+doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc"
 
 [[param]]
 name = "boot"

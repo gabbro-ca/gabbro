@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,22 +28,36 @@ or first-difference roughness and norm damping, CGLS on the
 augmented system, one inversion per frequency with the roughness
 weight fixed, scaled by coverage, or picked per frequency on an
 L-curve by the triangle corner. numpy only.
+
+run() is the tool: typed arguments in, the map and the five side
+outputs out as stores held in memory (ADR 0046, the amendment of
+2026-12-01). main(argv) is its command line, which the C shim
+(tools/raytomo) execs after validating the call against the
+registry: it parses, calls run() and writes the outputs the call
+names. run() reports each frequency it skips or corrects, the
+frequencies the iterations ran out on, and the count, on the logger
+gabbro.tool.raytomo; the command line prints those lines on stderr.
 '''
 import os
 import sys
 import tempfile
-from pathlib import Path
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 
-PROG = 'raytomo'
+PROG    = 'raytomo'
+OUTPUTS = ('slowout', 'hitsout', 'resout', 'epsout', 'lcurveout')
+## the numbers of a call, in the order the command line reads them
+NUMS    = ('nx', 'ny', 'rdamp', 'ndamp', 'niter', 'tol', 'minrays', 'epsmin', 'epsmax',
+           'neps', 'vmin', 'vmax', 'dx', 'dy', 'ox', 'oy')
+INTS    = ('nx', 'ny', 'niter', 'minrays', 'neps')
 
 
 def fail(msg):
-    raise rsf.RsfError(msg)
+    raise ToolError(PROG, msg)
 
 
 def parse_args(argv):
@@ -80,13 +94,12 @@ def stamp(opt, inputs):
 
 
 def _open_input(name, scratch):
+    '''the named file as given, or stdin spooled to a file in scratch.'''
     if name not in (None, '-'):
-        return rsf.open(name)
+        return name
     if sys.stdin.isatty():
         fail('no input: name an rsf file or pipe one in')
-    spool = Path(scratch) / 'stdin.rsf'
-    spool.write_bytes(sys.stdin.buffer.read())
-    return rsf.open(spool)
+    return rsf.spool_stdin(scratch)
 
 
 ## ---- the numerics, pure functions the reference test repeats ------------
@@ -343,7 +356,7 @@ def solve_frequency(jf, sh=None):
 
     Returns:
         dict of the frequency's map, hits, residuals, weight, L-curve,
-        iterations and relative residual, its stderr lines, and an
+        iterations and relative residual, the lines it reports, and an
         error that stops the tool, if any
     '''
     sh   = _shared if sh is None else sh
@@ -354,7 +367,7 @@ def solve_frequency(jf, sh=None):
     sel  = c > 0
     if sel.sum() < minrays:
         out['skipped'] = True
-        out['msgs'].append(f'{PROG}: frequency {sh["fo"] + jf * sh["fd"]:g} Hz has '
+        out['msgs'].append(f'frequency {sh["fo"] + jf * sh["fd"]:g} Hz has '
                            f'{int(sel.sum())} picked pairs, fewer than minrays={minrays}: zeros')
         return out
     vrefmode = sh['vrefmode']
@@ -397,7 +410,7 @@ def solve_frequency(jf, sh=None):
     if bad.any():
         nb = int(bad.sum())
         fq = float(f'{sh["fo"] + jf * sh["fd"]:.15g}')
-        out['msgs'].append(f'{PROG}: {nb} cell{"" if nb == 1 else "s"} at {rsf._fmt(fq)} Hz '
+        out['msgs'].append(f'{nb} cell{"" if nb == 1 else "s"} at {rsf._fmt(fq)} Hz '
                            'came out at a slowness of zero or below: set to the '
                            'reference 1/vref, marked -(1 + rays) in hitsout=')
     s = np.where(bad, s0, s)
@@ -428,18 +441,210 @@ def task_cpus():
 def solve_all(shared, nfreq):
     '''every frequency, in order, inline on one cpu or in a pool of
     worker processes on more; the frequencies are independent, so the
-    results do not depend on the count.'''
+    results do not depend on the count. the workers are forked, as
+    membrane's are: no new interpreter starts and the caller's script
+    is not imported again in each, so a caller need not guard its
+    top level.'''
     nproc = min(task_cpus(), nfreq)
     if nproc <= 1:
         return [solve_frequency(jf, shared) for jf in range(nfreq)]
     import concurrent.futures as cf
+    import multiprocessing as mp
     from gabbro.passive import raytomo as mod
-    with cf.ProcessPoolExecutor(max_workers=nproc, initializer=mod._init_worker,
-                                initargs=(shared,)) as pool:
+    with cf.ProcessPoolExecutor(max_workers=nproc, mp_context=mp.get_context('fork'),
+                                initializer=mod._init_worker, initargs=(shared,)) as pool:
         return list(pool.map(mod.solve_frequency, range(nfreq)))
 
 
 ## ---- the tool -------------------------------------------------------------
+
+def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None, vref='mean',
+        reg='laplacian', rdamp=0.0, epsmode='lcurve', corner='triangle', epsmin=100.0,
+        epsmax=1e7, neps=25, ndamp=0.0, niter=200, tol=1e-8, minrays=4, vmin=None, vmax=None):
+    '''
+    Straight-ray phase-velocity maps on a grid, one inversion per
+    frequency, with the slowness, the rays per cell, the residuals,
+    the weights and the L-curves beside them.
+
+    The frequencies are independent. On more than one cpu (the
+    environment's OMP_NUM_THREADS, else the cpus the process may use)
+    they are solved in a pool of that many worker processes, forked
+    from the caller, one at most per frequency; the result does not
+    depend on the count. OMP_NUM_THREADS=1 solves them in the caller.
+
+    Args:
+        cur     (str or Store): the phase-velocity curves from pickdisp: frequency on axis 1 [Hz], pairs on axis 2
+        pairs   (str or Store): the pair geometry pickdisp wrote: n1 = 6, n2 = pairs
+        nx      (int):          cells along x; 1 or 2 needs dx or ox
+        ny      (int):          cells along y; 1 or 2 needs dy or oy
+        dx      (float):        cell width [m]; the stations' box over nx - 2 when None
+        dy      (float):        cell height [m]; the stations' box over ny - 2 when None
+        ox      (float):        the left edge of cell 0 [m]; one cell below the box when None
+        oy      (float):        the bottom edge of cell 0 [m]; one cell below the box when None
+        vref    (str or float): the reference velocity: mean or median of each frequency's picks, or a velocity [m/s]
+        reg     (str):          laplacian or diff
+        rdamp   (float):        the roughness weight [m] under epsmode=fixed, the base weight under coverage
+        epsmode (str):          lcurve, fixed or coverage
+        corner  (str):          epsmode=lcurve: triangle or curvature
+        epsmin  (float):        epsmode=lcurve: the smallest weight swept [m]
+        epsmax  (float):        epsmode=lcurve: the largest weight swept [m]
+        neps    (int):          epsmode=lcurve: weights in the sweep, log-spaced
+        ndamp   (float):        the norm weight on the slowness perturbation [m]
+        niter   (int):          CGLS iterations at most
+        tol     (float):        CGLS stops when the relative residual falls below this
+        minrays (int):          a frequency with fewer picked pairs is written as zeros
+        vmin    (float):        a floor on the output velocity [m/s]; off when None
+        vmax    (float):        a ceiling on the output velocity [m/s]; off when None
+
+    Returns:
+        (dict): name to MemoryStore, float32 each, in this order: out, the velocity map (x on axis 1 [m], y on axis 2 [m], frequency on axis 3); slowout, the slowness map [s/m]; hitsout, the rays per cell; resout, the RMS traveltime residual per frequency, before and after; epsout, the roughness weight used per frequency; lcurveout, the L-curves (n1 = 2, n2 = neps, n3 = frequency)
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    log  = cliargs.notes(PROG)
+    call = dict(pairs=None if pairs is None else cliargs.name_of(pairs), nx=nx, ny=ny, dx=dx,
+                dy=dy, ox=ox, oy=oy, vref=vref, reg=reg, rdamp=rdamp, epsmode=epsmode,
+                corner=corner, epsmin=epsmin, epsmax=epsmax, neps=neps, ndamp=ndamp,
+                niter=niter, tol=tol, minrays=minrays, vmin=vmin, vmax=vmax)
+    if pairs is None:
+        fail('pairs= must be given, the pair geometry pickdisp wrote')
+    for name, val in (('nx', nx), ('ny', ny)):
+        if val is None:
+            fail(f'{name}= must be given')
+    nx, ny = int(nx), int(ny)
+    if nx < 1 or ny < 1:
+        fail('nx= and ny= must be at least 1')
+    rdamp   = float(rdamp)
+    ndamp   = float(ndamp)
+    niter   = int(niter)
+    tol     = float(tol)
+    minrays = int(minrays)
+    if rdamp < 0 or ndamp < 0 or niter < 1 or tol < 0 or minrays < 1:
+        fail('need rdamp and ndamp not negative, niter and minrays at least 1, tol not negative')
+    if reg not in ('laplacian', 'diff'):
+        fail(f'reg={reg} is not laplacian or diff')
+    ## the L-curve by default since its sweep reaches the corner
+    ## (tomography D6, ruled 2026-09-26; it was fixed)
+    if epsmode not in ('fixed', 'coverage', 'lcurve'):
+        fail(f'epsmode={epsmode} is not fixed, coverage, or lcurve')
+    if corner not in ('triangle', 'curvature'):
+        fail(f'corner={corner} is not triangle or curvature')
+    epsmin = float(epsmin)
+    epsmax = float(epsmax)
+    neps   = int(neps)
+    if epsmode == 'lcurve' and not (0 < epsmin < epsmax and neps >= 3):
+        fail('epsmode=lcurve needs 0 < epsmin < epsmax and neps at least 3')
+    vrefmode = vref
+    if vrefmode not in ('mean', 'median'):
+        try:
+            float(vrefmode)
+        except (TypeError, ValueError):
+            fail(f'vref={vrefmode} is not mean, median, or a velocity')
+    vmin = None if vmin is None else float(vmin)
+    vmax = None if vmax is None else float(vmax)
+
+    src = store.as_store(cur)
+    ax  = src.axes
+    if len(ax) < 2:
+        fail('the curves need frequency on axis 1 and pairs on axis 2')
+    nfreq, npair = ax[0].n, ax[1].n
+    curves = np.asarray(src.array, dtype='=f8').reshape(-1, nfreq)[:npair]   # (pairs, freq)
+    pf   = store.as_store(pairs)
+    geom = np.asarray(pf.array, dtype='=f8').reshape(-1, 6)
+    if geom.shape[0] != npair:
+        fail(f'pairs= holds {geom.shape[0]} pairs for {npair} curves')
+    xa, ya, xb, yb = geom[:, 2], geom[:, 3], geom[:, 4], geom[:, 5]
+    dist = np.hypot(xb - xa, yb - ya)
+    if np.any(dist <= 0):
+        fail('a pair has zero distance')
+    xs = np.concatenate([xa, xb])
+    ys = np.concatenate([ya, yb])
+    ## the default grid is the stations' box with a one-cell
+    ## margin on each side, three cells at least: one or two on
+    ## an axis whose d and o are both left to it are asked for
+    ## (issue #156)
+    for c, n, d, o in (('x', nx, dx, ox), ('y', ny, dy, oy)):
+        if n < 3 and d is None and o is None:
+            fail(f'n{c}={n} is too few cells for the default grid, the stations\' '
+                 f'box with a one-cell margin on each side; give d{c}= and o{c}=')
+    dx = (xs.max() - xs.min()) / max(nx - 2, 1) if dx is None else float(dx)
+    dy = (ys.max() - ys.min()) / max(ny - 2, 1) if dy is None else float(dy)
+    if not (dx > 0 and dy > 0):
+        fail('dx= and dy= must be positive (a one-cell grid needs them given)')
+    ox = xs.min() - dx if ox is None else float(ox)
+    oy = ys.min() - dy if oy is None else float(oy)
+    inside = (xs >= ox) & (xs <= ox + nx * dx) & (ys >= oy) & (ys <= oy + ny * dy)
+    if not inside.all():
+        fail(f'{int((~inside).sum())} station endpoints lie outside the grid; '
+             'widen nx=, ny=, ox=, oy=, dx=, dy=')
+    G = ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+
+    ncell   = nx * ny
+    vel     = np.zeros((nfreq, ncell))
+    slo     = np.zeros((nfreq, ncell))
+    hits    = np.zeros((nfreq, ncell))
+    res     = np.zeros((nfreq, 2))
+    epsused = np.zeros(nfreq)
+    lcurves = np.zeros((nfreq, neps, 2))
+    iters   = np.zeros(nfreq, dtype=int)
+    relres  = np.zeros(nfreq)
+    shared  = dict(G=G, curves=curves, dist=dist, nx=nx, ny=ny, npair=npair,
+                   minrays=minrays, vrefmode=vrefmode, epsmode=epsmode,
+                   rdamp=rdamp, ndamp=ndamp, niter=niter, tol=tol, reg=reg,
+                   epsmin=epsmin, epsmax=epsmax, neps=neps, corner=corner,
+                   vmin=vmin, vmax=vmax, fo=ax[0].o, fd=ax[0].d)
+    skipped = 0
+    for out_f in solve_all(shared, nfreq):
+        for msg in out_f['msgs']:
+            log.info(msg)
+        if out_f['error'] is not None:
+            fail(out_f['error'])
+        if out_f['skipped']:
+            skipped += 1
+            continue
+        jf = out_f['jf']
+        vel[jf]     = out_f['v']
+        slo[jf]     = 1.0 / out_f['v']
+        hits[jf]    = out_f['h']
+        res[jf]     = out_f['res']
+        epsused[jf] = out_f['eps']
+        if out_f['lc'] is not None:
+            lcurves[jf] = out_f['lc']
+        iters[jf]  = out_f['it']
+        relres[jf] = out_f['rel']
+    ncap = int(np.sum((iters >= niter) & (relres > tol)))
+    if ncap:
+        log.info(f'{ncap} of {nfreq - skipped} frequencies stopped at '
+                 f'niter={niter} before tol={tol:g}; the largest '
+                 f'relative residual left was {rsf._fmt(float(f"{relres.max():.3g}"))} '
+                 '(raytomo_relres= in the header)')
+    hist = [cliargs.stamp_call(PROG, call, [cur])]
+    fax  = rsf.Axis(nfreq, ax[0].d, ax[0].o, ax[0].label or 'Frequency', ax[0].unit or 'Hz')
+    xax  = rsf.Axis(nx, dx, ox + 0.5 * dx, 'x', 'm')
+    yax  = rsf.Axis(ny, dy, oy + 0.5 * dy, 'y', 'm')
+    conv = {'raytomo_iters':  ','.join(str(int(i)) for i in iters),
+            'raytomo_relres': ','.join(f'{r:.3g}' for r in relres)}
+    grid = [xax, yax, fax]
+    out  = {'out':       store.MemoryStore(vel.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                           header=conv, history=hist),
+            'slowout':   store.MemoryStore(slo.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                           history=hist),
+            'hitsout':   store.MemoryStore(hits.reshape(nfreq, ny, nx).astype('=f4'), grid,
+                                           history=hist),
+            'resout':    store.MemoryStore(res.T.astype('=f4'),
+                                           [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
+                                           history=hist),
+            'epsout':    store.MemoryStore(epsused.astype('=f4'), [fax], history=hist),
+            'lcurveout': store.MemoryStore(lcurves.astype('=f4'),
+                                           [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness',
+                                                     None),
+                                            rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
+                                           history=hist)}
+    log.info(f'{nfreq - skipped} frequencies inverted on {nx} by {ny} cells, '
+             f'{skipped} skipped')
+    return out
+
 
 def main(argv):
     try:
@@ -459,148 +664,21 @@ def main(argv):
         if out in (None, '-', ''):
             fail('the map is written to a named file: out=map.rsf or a second '
                  'positional; a pipe holds nothing seekable')
-        nx = geti(opt, 'nx')
-        ny = geti(opt, 'ny')
-        if nx < 1 or ny < 1:
-            fail('nx= and ny= must be at least 1')
-        rdamp = getf(opt, 'rdamp', 0.0)
-        ndamp = getf(opt, 'ndamp', 0.0)
-        niter = geti(opt, 'niter', 200)
-        tol = getf(opt, 'tol', 1e-8)
-        minrays = geti(opt, 'minrays', 4)
-        if rdamp < 0 or ndamp < 0 or niter < 1 or tol < 0 or minrays < 1:
-            fail('need rdamp and ndamp not negative, niter and minrays at least 1, tol not negative')
-        reg = opt.get('reg', 'laplacian')
-        if reg not in ('laplacian', 'diff'):
-            fail(f'reg={reg} is not laplacian or diff')
-        ## the L-curve by default since its sweep reaches the corner
-        ## (tomography D6, ruled 2026-09-26; it was fixed)
-        epsmode = opt.get('epsmode', 'lcurve')
-        if epsmode not in ('fixed', 'coverage', 'lcurve'):
-            fail(f'epsmode={epsmode} is not fixed, coverage, or lcurve')
-        corner = opt.get('corner', 'triangle')
-        if corner not in ('triangle', 'curvature'):
-            fail(f'corner={corner} is not triangle or curvature')
-        epsmin = getf(opt, 'epsmin', 1e2)
-        epsmax = getf(opt, 'epsmax', 1e7)
-        neps = geti(opt, 'neps', 25)
-        if epsmode == 'lcurve' and not (0 < epsmin < epsmax and neps >= 3):
-            fail('epsmode=lcurve needs 0 < epsmin < epsmax and neps at least 3')
-        vrefmode = opt.get('vref', 'mean')
-        if vrefmode not in ('mean', 'median'):
-            try:
-                float(vrefmode)
-            except ValueError:
-                fail(f'vref={vrefmode} is not mean, median, or a velocity')
-        vmin = getf(opt, 'vmin', 0.0) if 'vmin' in opt else None
-        vmax = getf(opt, 'vmax', 0.0) if 'vmax' in opt else None
-
+        kw = {name: opt[name] for name in ('pairs', 'vref', 'reg', 'epsmode', 'corner')
+              if name in opt}
+        kw.update({name: geti(opt, name) if name in INTS else getf(opt, name)
+                   for name in NUMS if name in opt})
         with tempfile.TemporaryDirectory(prefix='gb-raytomo-') as scratch:
             cur = _open_input(files[0] if files else None, scratch)
-            ax = cur.axes
-            if len(ax) < 2:
-                fail('the curves need frequency on axis 1 and pairs on axis 2')
-            nfreq, npair = ax[0].n, ax[1].n
-            curves = np.asarray(cur.array, dtype='=f8').reshape(-1, nfreq)[:npair]   # (pairs, freq)
-            pf = rsf.open(opt['pairs'])
-            geom = np.asarray(pf.array, dtype='=f8').reshape(-1, 6)
-            if geom.shape[0] != npair:
-                fail(f'pairs= holds {geom.shape[0]} pairs for {npair} curves')
-            xa, ya, xb, yb = geom[:, 2], geom[:, 3], geom[:, 4], geom[:, 5]
-            dist = np.hypot(xb - xa, yb - ya)
-            if np.any(dist <= 0):
-                fail('a pair has zero distance')
-            xs = np.concatenate([xa, xb])
-            ys = np.concatenate([ya, yb])
-            if 'dx' in opt:
-                dx = getf(opt, 'dx')
-            else:
-                dx = (xs.max() - xs.min()) / max(nx - 2, 1)
-            if 'dy' in opt:
-                dy = getf(opt, 'dy')
-            else:
-                dy = (ys.max() - ys.min()) / max(ny - 2, 1)
-            if not (dx > 0 and dy > 0):
-                fail('dx= and dy= must be positive (a one-cell grid needs them given)')
-            ox = getf(opt, 'ox', xs.min() - dx) if 'ox' in opt else xs.min() - dx
-            oy = getf(opt, 'oy', ys.min() - dy) if 'oy' in opt else ys.min() - dy
-            inside = (xs >= ox) & (xs <= ox + nx * dx) & (ys >= oy) & (ys <= oy + ny * dy)
-            if not inside.all():
-                fail(f'{int((~inside).sum())} station endpoints lie outside the grid; '
-                     'widen nx=, ny=, ox=, oy=, dx=, dy=')
-            G = ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
-
-            ncell = nx * ny
-            vel = np.zeros((nfreq, ncell))
-            slo = np.zeros((nfreq, ncell))
-            hits = np.zeros((nfreq, ncell))
-            res = np.zeros((nfreq, 2))
-            epsused = np.zeros(nfreq)
-            lcurves = np.zeros((nfreq, neps, 2))
-            iters = np.zeros(nfreq, dtype=int)
-            relres = np.zeros(nfreq)
-            shared = dict(G=G, curves=curves, dist=dist, nx=nx, ny=ny, npair=npair,
-                          minrays=minrays, vrefmode=vrefmode, epsmode=epsmode,
-                          rdamp=rdamp, ndamp=ndamp, niter=niter, tol=tol, reg=reg,
-                          epsmin=epsmin, epsmax=epsmax, neps=neps, corner=corner,
-                          vmin=vmin, vmax=vmax, fo=ax[0].o, fd=ax[0].d)
-            skipped = 0
-            for out_f in solve_all(shared, nfreq):
-                for msg in out_f['msgs']:
-                    print(msg, file=sys.stderr)
-                if out_f['error'] is not None:
-                    fail(out_f['error'])
-                if out_f['skipped']:
-                    skipped += 1
-                    continue
-                jf = out_f['jf']
-                vel[jf] = out_f['v']
-                slo[jf] = 1.0 / out_f['v']
-                hits[jf] = out_f['h']
-                res[jf] = out_f['res']
-                epsused[jf] = out_f['eps']
-                if out_f['lc'] is not None:
-                    lcurves[jf] = out_f['lc']
-                iters[jf] = out_f['it']
-                relres[jf] = out_f['rel']
-            ncap = int(np.sum((iters >= niter) & (relres > tol)))
-            if ncap:
-                print(f'{PROG}: {ncap} of {nfreq - skipped} frequencies stopped at '
-                      f'niter={niter} before tol={tol:g}; the largest '
-                      f'relative residual left was {rsf._fmt(float(f"{relres.max():.3g}"))} '
-                      '(raytomo_relres= in the header)', file=sys.stderr)
+            with cliargs.notes_on_stderr(PROG):
+                res = run(cur, **kw)
             line = stamp(opt, files)
-            fax = rsf.Axis(nfreq, ax[0].d, ax[0].o, ax[0].label or 'Frequency', ax[0].unit or 'Hz')
-            xax = rsf.Axis(nx, dx, ox + 0.5 * dx, 'x', 'm')
-            yax = rsf.Axis(ny, dy, oy + 0.5 * dy, 'y', 'm')
-            conv = {'raytomo_iters':  ','.join(str(int(i)) for i in iters),
-                    'raytomo_relres': ','.join(f'{r:.3g}' for r in relres)}
-            with rsf.create(out, [xax, yax, fax], dtype='float32', history=line,
-                            keys=conv, pack=pack) as g:
-                g.array[:] = vel.reshape(nfreq, ny, nx).astype('=f4')
-            if opt.get('slowout'):
-                with rsf.create(opt['slowout'], [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
-                    g.array[:] = slo.reshape(nfreq, ny, nx).astype('=f4')
-            if opt.get('hitsout'):
-                with rsf.create(opt['hitsout'], [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
-                    g.array[:] = hits.reshape(nfreq, ny, nx).astype('=f4')
-            if opt.get('resout'):
-                with rsf.create(opt['resout'], [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
-                                dtype='float32', history=line, pack=pack) as g:
-                    g.array[:] = res.T.astype('=f4')
-            if opt.get('epsout'):
-                with rsf.create(opt['epsout'], [fax], dtype='float32', history=line, pack=pack) as g:
-                    g.array[:] = epsused.astype('=f4')
-            if opt.get('lcurveout'):
-                with rsf.create(opt['lcurveout'],
-                                [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness', None),
-                                 rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
-                                dtype='float32', history=line, pack=pack) as g:
-                    g.array[:] = lcurves.astype('=f4')
-            print(f'{PROG}: {nfreq - skipped} frequencies inverted on {nx} by {ny} cells, '
-                  f'{skipped} skipped', file=sys.stderr)
+            store.write(out, res['out'], history=line, pack=pack)
+            for name in OUTPUTS:
+                if opt.get(name):
+                    store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

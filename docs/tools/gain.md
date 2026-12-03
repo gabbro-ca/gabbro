@@ -19,14 +19,15 @@ tpow gains the sample to zero rather than to inf or nan. A call
 with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so
 is an exponent that is nan or inf. The input streams through
 65536 samples at a time, beside one trace's factors, so it may
-be larger than memory. Float data only; run dd first for
-anything else.
+be larger than memory. Float or double data; run dd first for
+anything else. The arithmetic is double either way, and the
+output keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

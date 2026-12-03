@@ -8,7 +8,7 @@
 `docs/design/cwp-cteam-audit.md` ("Target design, the maintainer's
 directive of 2026-09-14"), ADR 0038, ADR 0045 (the memory addendum)
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-30 12:17 MST
 
 Backfilled on 2026-09-26 from `xcorr-v1.md` sect. 7, "The decision
 the audit left open: how requirements 4 and 5 coexist".
@@ -18,7 +18,7 @@ the audit left open: how requirements 4 and 5 coexist".
 The maintainer's target design for the correlator requires multi-GPU
 throughout, unconditionally (requirement 4), and Hermitian symmetry
 exploited wherever it is exact and only there (requirement 5). The
-involution $C_{ij}(A, B) = (-1)^{h}\,\overline{C_{ji}(B, A)}$ pairs
+involution $C_{ij}(A, B) = (-1)^{h}\thinspace\overline{C_{ji}(B, A)}$ pairs
 $(m, r)$ with $(r, m)$, and the tree's code demanded `ngpu=1` for its
 symmetry shortcut because masters partitioned across devices put a
 pair and its partner on different cards. The audit recorded two

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -31,9 +31,20 @@ before numpy.
 Run as a module, a tool has no manual page of its own, so --help
 and -h print the module's docstring and exit (review 2026-10-10,
 P15); the launcher renders the manual for `gb <tool> --help`.
+
+A python-backed tool is a function first (ADR 0046, the amendment of
+2026-12-01): run() does the work on typed arguments and main(argv) is
+the command line over it. Two things here serve that split. What a
+tool used to print on stderr, its function reports on notes(prog), a
+standard logger, and main wraps its call in notes_on_stderr(prog), so
+the command line prints the same lines and a python caller hears
+nothing it did not ask for. stamp_call() writes the history line of a
+call made from python, in the form stamp() writes for a command line.
 '''
+import contextlib
 import os
 import re
+import sys
 
 ## the options every tool honours (gabbro-tool-1.md); the bools among
 ## them never take the next token.
@@ -133,3 +144,70 @@ def stamp(prog, opt, inputs):
         parts.append('<')
         parts += [str(p) for p in inputs]
     return ' '.join(parts)
+
+
+def notes(prog):
+    '''the logger a tool's function reports on: the lines its
+    command line prints on stderr beside the result (a count, a
+    caution). a python caller attaches a handler to gabbro.tool.<prog>,
+    or to gabbro.tool for every tool, to hear them.'''
+    import logging
+    return logging.getLogger(f'{__package__}.tool.{prog}')
+
+
+@contextlib.contextmanager
+def notes_on_stderr(prog):
+    '''within the block, what the tool's function reports is printed
+    on stderr as "<prog>: <line>", the lines the command line always
+    printed. main(argv) wraps its call of run() in this.'''
+    import logging
+
+    class _Lines(logging.Handler):
+        def emit(self, record):
+            print(f'{prog}: {record.getMessage()}', file=sys.stderr)
+
+    log   = notes(prog)
+    lines = _Lines(level=logging.INFO)
+    was   = (log.level, log.propagate)
+    log.addHandler(lines)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    try:
+        yield log
+    finally:
+        log.removeHandler(lines)
+        log.setLevel(was[0])
+        log.propagate = was[1]
+
+
+def spell(val):
+    '''a typed value as a command line spells it: a bool as y or n,
+    a sequence joined by commas, a float by its shortest digits with
+    an integral one bare, anything else by str().'''
+    if isinstance(val, bool):
+        return 'y' if val else 'n'
+    if isinstance(val, (list, tuple)):
+        return ','.join(spell(v) for v in val)
+    if isinstance(val, float):
+        f = float(val)
+        if f == f and abs(f) < 1e16 and f == int(f):
+            return str(int(f))
+        return repr(f)
+    return str(val)
+
+
+def stamp_call(prog, values, inputs=()):
+    '''the history line of a tool called as a function: stamp() over
+    the typed arguments that were given (None is not given), in the
+    order of the mapping. an input is named by its path, a store by
+    the path it was read from, and one held in memory as (memory).'''
+    opt = {k: spell(v) for k, v in values.items() if v is not None}
+    return stamp(prog, opt, [name_of(i) for i in inputs])
+
+
+def name_of(src):
+    '''how a stamp names an input or a file-valued argument.'''
+    if isinstance(src, (str, os.PathLike)):
+        return str(src)
+    path = getattr(src, 'path', None)
+    return str(path) if path is not None else '(memory)'

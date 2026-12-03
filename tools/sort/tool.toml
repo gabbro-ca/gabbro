@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -21,14 +21,15 @@ usage = [
 description = """
 The whole file sorts as one sequence and refills the same
 shape, which is what picking a threshold or a quantile
-wants. Float data only; run dd first for anything else. The
-whole input is held in memory.
+wants. Float or double data, and the output keeps the input's
+type; run dd first for anything else. The whole input is held
+in memory.
 """
 
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]

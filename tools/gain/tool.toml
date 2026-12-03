@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,8 +28,9 @@ tpow gains the sample to zero rather than to inf or nan. A call
 with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so
 is an exponent that is nan or inf. The input streams through
 65536 samples at a time, beside one trace's factors, so it may
-be larger than memory. Float data only; run dd first for
-anything else.
+be larger than memory. Float or double data; run dd first for
+anything else. The arithmetic is double either way, and the
+output keeps the input's type: double in, double out.
 """
 
 references = [
@@ -39,7 +40,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named. run dd first for anything else"
 
 [[example]]

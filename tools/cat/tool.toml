@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -19,9 +19,15 @@ usage = [
 ]
 
 description = """
-Every other axis must agree across the inputs, and so must
-the data format; the output takes its header from the first
-input. A created axis gets d=1 and o=0. The standard input
+Every other axis must agree across the inputs in n and in its
+sampling d, and so must the data format. An origin o that
+differs there is joined and said in one line on stderr, so that
+windows cut from one trace at different start times join onto a
+new axis. An axis one input lacks is not compared, nor is d on
+an axis of one sample. The output takes its header from the
+first input: on the joined axis n is the sum and d and o are the
+first input's, and a d that differs there is said in one line.
+A created axis gets d=1 and o=0. The standard input
 joins only where a '-' names it. The output is the standard
 output or -o; positionals are all inputs. Each input streams
 block by block; nothing is held whole.
@@ -31,7 +37,7 @@ block by block; nothing is held whole.
 name   = "a.rsf b.rsf ..."
 count  = "one or more"
 format = "any, all one format"
-doc    = "the files to join; every axis but the one named must agree. stdin joins only where a - names it"
+doc    = "the files to join; every axis but the one named must agree in n and d. stdin joins only where a - names it"
 
 [[example]]
 title   = "Join two traces side by side on a new axis"

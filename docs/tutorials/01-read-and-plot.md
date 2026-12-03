@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-10-12 15:05 MDT
+Updated 2026-11-30 12:17 MST
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -41,7 +41,7 @@ $v = 2$ km/s arrives at offset $x$ at
 $$t(x) = \sqrt{t_0^2 + (x/v)^2},$$
 
 and we put a 20 Hz Ricker wavelet on that curve,
-$(1 - 2a)\,e^{-a}$ with $a = \left(\pi f (t - t(x))\right)^2$ and
+$(1 - 2a)\thinspace e^{-a}$ with $a = \left(\pi f (t - t(x))\right)^2$ and
 $f = 20$ Hz. `gbmath` evaluates an expression over the coordinates
 `x1` (time) and `x2` (offset); we ask for 500 samples at 4 ms and 48
 traces at 25 m:
