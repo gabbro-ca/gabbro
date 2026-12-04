@@ -7073,8 +7073,11 @@ SL_DOUBLE = {'pairasym', 'srclocate', 'backproject'}
 def test_srcloc_real_data(build, work):
     ## S17, real data only (#130): a complex volume, recs= or table is
     ## refused in one line that names the file, from a file or from
-    ## stdin; an int or double file holding the values of the float one
-    ## gives the float one's output, to the bit, as before
+    ## stdin; an int file holding the values of the float one gives the
+    ## float one's output, to the bit, as before. a double one gives it
+    ## in double (issue #195): to the bit once narrowed, and for
+    ## backproject, which stacks a double volume's envelopes in double,
+    ## to float32's rounding
     xy, rp, vp, tp = sl_point_case(work, 's17', 17)
     pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
     bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
