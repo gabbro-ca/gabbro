@@ -36,6 +36,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -394,6 +395,49 @@ def leaky(inputs, output, params):
 def build(f):
     f.add(Task(name='leaky', tool='py', inputs=[], output='leaky.txt',
                action=leaky))
+'''
+
+## a filesystem that keeps whole seconds, simulated on any: the action
+## gives each file it writes the whole second it wrote it in, as HFS+
+## does. the log no output or parameter names is rewritten at its own
+## size with that second in it; the side output a parameter names gets
+## its own bytes again.
+WHOLEFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def note(inputs, output, params):
+    sec = time.time_ns() // 10**9
+    log = Path('runs.txt')
+    n   = int(log.read_text().split()[1]) if log.exists() else 0
+    for path, text in (('runs.txt', f'run {n + 1} {sec}\\n'),
+                       (params['side'], 'side\\n'), (output, 'done\\n')):
+        Path(path).write_text(text)
+        os.utime(path, ns=(sec * 10**9, sec * 10**9))
+
+def build(f):
+    f.add(Task(name='note', tool='py', inputs=[], output='note.txt',
+               params={'side': 'side.txt'}, action=note))
+'''
+
+## an action that waits out two and a half seconds when the flow
+## directory holds slow.txt, so a rerun can outlast the two seconds in
+## which a whole-second time is one a later write could share.
+SLOWFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    if Path('slow.txt').exists():
+        time.sleep(2.5)
+    Path(output).write_text('done\\n')
+
+def build(f):
+    f.add(Task(name='slow', tool='py', inputs=[], output='slow_out.txt',
+               action=mk))
 '''
 
 
@@ -1007,6 +1051,116 @@ def main():
     r = kept(p.stdout)
     if r is not None:
         shutil.rmtree(r)
+
+    ## ---- a filesystem that keeps whole seconds (issue #221) ------------
+    ## the record's files are given the second gb repro then starts in,
+    ## and the rerun writes in it too, as a filesystem keeping whole
+    ## seconds would see a gb repro run in the second of gb run: the log
+    ## keeps size, time and inode and is told by its content, the side
+    ## output's copy keeps all of those and its bytes, and is told by
+    ## the time gb repro gave it. tried again in a fresh directory when
+    ## the rerun did not write in that second, which the case needs.
+    for k in range(3):
+        wd  = flowdir(f'whole{k}', WHOLEFLOW, seed=False)
+        ran = subprocess.run([str(gb), 'run'], cwd=wd, env=env,
+                             capture_output=True, text=True)
+        time.sleep(1.0 - time.time() % 1.0 + 0.01)
+        sec = time.time_ns() // 10**9
+        for n in ('runs.txt', 'side.txt'):
+            if (wd / n).exists():
+                os.utime(wd / n, ns=(sec * 10**9, sec * 10**9))
+        before = snapshot(wd)
+        p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
+                                capture_output=True, text=True)
+        moved  = changed(before, snapshot(wd))
+        r      = kept(p.stdout)
+        if r is not None:
+            shutil.rmtree(r)
+        log = (wd / 'runs.txt').read_text().split() if (
+            wd / 'runs.txt').exists() else []
+        if log[2:] == [str(sec)]:
+            break
+    check('whole: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] whole: the rerun rewrote the log in the second its '
+          'record was given', log[2:] == [str(sec)], f'{log} for {sec}')
+    when = (wd / 'runs.txt').stat().st_mtime_ns if log else None
+    check('[control] whole: the log keeps a whole-second time',
+          when is not None and when % 10**9 == 0, str(when))
+    check('whole: gb repro exits 1', p.returncode == 1,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    check('whole: the log rewritten at its size in its second is named',
+          'changed while the rerun ran: runs.txt' in p.stderr, p.stderr)
+    check('whole: that file and nothing else moved', moved == ['runs.txt'],
+          repr(moved))
+    note = [ln for ln in p.stdout.splitlines() if ln.startswith('side outputs:')]
+    check('whole: the side output written with its own bytes in its '
+          'second is named', len(note) == 1 and 'side.txt' in note[0],
+          p.stdout)
+
+    ## ---- a rerun longer than the two seconds (issue #221) --------------
+    ## a file whose time a later write could share when the rerun starts
+    ## is held by its content before the rerun and after it, however
+    ## long the rerun lasts: slow.txt is given the whole second gb repro
+    ## starts in, and the rerun waits out 2.5 s, so that time has
+    ## settled by the census after it. a census that held slow.txt by
+    ## its lstat alone after the rerun would compare its digest with
+    ## nothing and name it. the census before the rerun comes at least
+    ## 2.5 s before gb repro ends, so an end within 4.5 s of that second
+    ## puts it inside the two seconds; tried again in a fresh directory
+    ## when it did not, which the case needs.
+    for k in range(3):
+        slow = flowdir(f'slow{k}', SLOWFLOW, seed=False)
+        ran  = subprocess.run([str(gb), 'run'], cwd=slow, env=env,
+                              capture_output=True, text=True)
+        time.sleep(1.0 - time.time() % 1.0 + 0.01)
+        sec = time.time_ns() // 10**9 * 10**9
+        (slow / 'slow.txt').write_text('wait\n')
+        os.utime(slow / 'slow.txt', ns=(sec, sec))
+        before = snapshot(slow)
+        p      = subprocess.run([str(gb), 'repro'], cwd=slow, env=env,
+                                capture_output=True, text=True)
+        end    = time.time_ns() - sec
+        moved  = changed(before, snapshot(slow))
+        r      = kept(p.stdout)
+        if r is not None:
+            shutil.rmtree(r)
+        if end < 45 * 10**8:
+            break
+    check('slow: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] slow: the rerun waited out its 2.5 s',
+          end >= 25 * 10**8,
+          f'gb repro ended {end / 1e9:.2f} s after the time slow.txt was given')
+    check('[control] slow: the census before the rerun came within two '
+          'seconds of the time slow.txt was given', end < 45 * 10**8,
+          f'gb repro ended {end / 1e9:.2f} s after that time')
+    check('slow: gb repro exits 0', p.returncode == 0,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    check('slow: a file left alone through a rerun longer than two '
+          'seconds is not named',
+          'changed while the rerun ran' not in p.stderr, p.stderr)
+    check('slow: nothing under the flow directory moved', moved == [],
+          repr(moved))
+
+    ## ---- the census holds a link by its target (issue #221) ------------
+    ## a link retargeted to a name of the same length keeps its size, and
+    ## its inode where the filesystem gives the number back, so while its
+    ## time could be shared the census holds it by its target too. where
+    ## a new link gets a new inode (APFS, HFS+) no case run through gb
+    ## can tell the target was read, so the census is asked directly.
+    from gabbro.flow import repro as rp
+    cen = work / 'census'
+    cen.mkdir()
+    sec = time.time_ns() // 10**9 * 10**9
+    for name, when in (('fresh', sec), ('old', sec - 10 * 10**9)):
+        os.symlink('aaaa', cen / name)
+        os.utime(cen / name, ns=(when, when), follow_symlinks=False)
+    held = rp._census(str(cen), set())
+    check('census: a link whose time a later write could share is held '
+          'by its target', held.get(str(cen / 'fresh'), ())[3:] == ('aaaa',),
+          repr(held))
+    check('[control] census: a link whose time is settled is held by its '
+          'lstat alone', held.get(str(cen / 'old'), ())[3:] == (None,),
+          repr(held))
 
     print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

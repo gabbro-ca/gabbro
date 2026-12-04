@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-01 14:22 MST
+Updated 2026-12-03 14:56 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -295,6 +295,13 @@ each decision about what the project is, and Aaron Girard decides
 when they disagree (ADR 0071). A vulnerability is reported privately,
 as `SECURITY.md` says; the use of the name and the artwork is in
 `TRADEMARK.md`.
+
+`AUTHORS` lists the authors of the software paper, the list of
+`CITATION.cff`. A contributor joins both when the maintainers add
+them to `CITATION.cff` at a release (ADR 0067, addendum of
+2026-12-03). Every contributor is in the history of the repository
+and in the notes of the release their work reached, and keeps the
+copyright in what they wrote, licensed under Apache-2.0 (sect. 1).
 
 ## 6. Style
 

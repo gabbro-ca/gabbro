@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-03 03:48 MST.**
+**Updated 2026-12-03 14:26 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -117,7 +117,9 @@ citation hygiene plus one licensing constraint on the ANT work
    and the list has its own document:
    `docs/design/authorship-offers.md`**, the running record of
    who is owed what, on what it hinges, and where each offer
-   stands. Owed, on the adopted test: Daniel O'Connell (and
+   stands. Owed, on the adopted test: Daniel O'Connell (**offered
+   and accepted 2026-11-30**, the fourth author; noted here
+   2026-12-03 14:26 MST) (and
    whether the Garvey and others TLE authors join him), Cullen
    Young, Adesh Pandey, Madeleine Pels, Daniel Davis, Can Oren,
    Cameron Powell, and Ahmed Ahmed, whose offer was **sent and accepted 2026-09-25**, the first of the eight to close. Citation only, confirmed 2026-09-14: Sjoerd
@@ -774,7 +776,9 @@ Applied to the live cases:
   an offer to Claerbout, Thomson, Konno and Ohmachi, and everyone
   else it cites.
 - **Daniel O'Connell: offer**, unchanged. `hvsr/` carries a real
-  `Provenance:` line. Top row.
+  `Provenance:` line. Top row. (Offered and accepted 2026-11-30: he
+  is the fourth author, `docs/design/authorship-offers.md`. Noted
+  here 2026-12-03 14:26 MST.)
 - **The maintainer's own work** triggers nothing, being his.
 
 The test for the middle row is factual: **is that author's
@@ -944,7 +948,9 @@ costs nothing to comply with.
 2. The authorship offer to Daniel O'Connell (Harvard, MIT, LANL per
    the Zenodo record), and whether the Garvey and others authors
    join it. Relicensing consent is not needed, CC-BY already
-   grants it; the offer is still owed.
+   grants it; the offer is still owed. (Offered and accepted
+   2026-11-30: he is the fourth author,
+   `docs/design/authorship-offers.md`. Noted here 2026-12-03 14:26 MST.)
 3. Resolve the bracketed placeholder citation once the TLE paper is
    out.
 4. The verification anchor of `passive-suite.md` sect. 4 stands:

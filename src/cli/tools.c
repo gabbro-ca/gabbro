@@ -1011,7 +1011,8 @@ static const gb_param params_ddreloc[] = {
     { "hypo",     "string", NULL,
       "the absolute locations: float, n1 at least 4 (x, y, depth in "
       "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given", NULL },
+      "writes; must be given; an event off the grid of the fields "
+      "is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1049,7 +1050,9 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -1082,8 +1085,11 @@ static const char desc_ddreloc[] =
     "c6= normalised median absolute deviations (floored at madfloor=) until\n"
     "iterc4= and c4= from there. An event with fewer than mindt= rows of\n"
     "weight leaves the system and keeps its absolute position. Steps are\n"
-    "capped at maxstep= metres and kept below= metres under the ground, as\n"
-    "in hypoloc. The equations are solved dense up to densemax= unknowns\n"
+    "capped at maxstep= metres, cut at a face of the grid of the fields and\n"
+    "kept below= metres under the ground, as in hypoloc, so no event in the\n"
+    "system leaves the grid. An event that hypo= gives off the grid is left\n"
+    "out of the system and written as given, not relocated. The equations\n"
+    "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
@@ -2073,7 +2079,8 @@ static const char desc_fft3[] =
     "Nothing is padded unless asked. n= zero-pads the axis to that\n"
     "length first (it never cuts: run window for that), and opt=y\n"
     "rounds the length up to the next one whose prime factors are\n"
-    "2, 3, 5, 7, and 11. The forward transform records the origin,\n"
+    "2, 3, 5, 7, and 11; past 2146636800, the last such length an int\n"
+    "holds, it is refused. The forward transform records the origin,\n"
     "interval, label, unit, and shift it replaced as fft3_ax<axis>_\n"
     "keys in the header.\n"
     "\n"
@@ -2603,7 +2610,10 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit, and an event on it is held at the ground "
+      "and not converged; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -2656,7 +2666,8 @@ static const char desc_hypoloc[] =
     "over a column with no ground is halved up to five times and then not\n"
     "taken, a step that would raise\n"
     "the weighted misfit is halved up to five times, and no event rises\n"
-    "above the ground less below= metres. An event has converged when its\n"
+    "above the ground less below= metres, or the fields' last node if\n"
+    "higher. An event has converged when its\n"
     "full step is shorter than steptol= metres after the reweighting has\n"
     "begun; the run stops at maxiter= iterations. An event whose picks put\n"
     "it past a face of the grid is written on the face, not converged: its\n"
@@ -2920,7 +2931,8 @@ static const gb_param params_jointvs[] = {
       "Levenberg-Marquardt retries, the damping 0.01 times the "
       "diagonal then ten times more each", NULL },
     { "niter",     "int",    "12",
-      "Gauss-Newton iterations per rung", NULL },
+      "Gauss-Newton iterations per rung (0 with init=: the model "
+      "evaluated, not moved)", NULL },
     { "tolstep",   "float",  "0.001",
       "stop when the largest step is below this, ln units", NULL },
     { "tolcost",   "float",  "0.002",
@@ -2987,6 +2999,34 @@ static const gb_param params_jointvs[] = {
     { "ckpt",      "string", NULL,
       "a directory for every rung's model (ln Vs and ln Vp/Vs per "
       "cell), written as each rung ends", NULL },
+    { "polish",    "int",    "0",
+      "the pick carried on at its weights for up to this many more "
+      "iterations, tolcost= off (0: none; the ladder only)", NULL },
+    { "init",      "string", NULL,
+      "the model to start from, at betalat= and betaver=: a rung of "
+      "ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a "
+      "run's Vs cube (with initk=)", NULL },
+    { "initk",     "string", NULL,
+      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL },
+    { "funcs",     "string", NULL,
+      "linear functionals of ln Vs: n1 = 4 (functional, cell, "
+      "elevation m, side +1 or -1), n2 = rows; each the mean over "
+      "its elevations of the plus cells' mean less the minus cells' "
+      "in the layer holding the elevation, a cell whose surface "
+      "lies below it left out", NULL },
+    { "funcout",   "string", NULL,
+      "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
+      "iterations, residual, elevations), n2 = functionals: the "
+      "value at the result and its exact posterior sigma, sqrt(w^T "
+      "A^-1 w) with A the normal operator at the result, one "
+      "conjugate-gradient solve each to cgtol=", NULL },
+    { "vpfix",     "string", NULL,
+      "a Vp cube (m/s, the layout of init=) held fixed: the "
+      "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
+      "and betaver=, nprobe=0", NULL },
+    { "kfloor",    "float",  "kmin",
+      "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at "
+      "least Vp / kmax)", NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
@@ -3031,6 +3071,13 @@ static const char desc_jointvs[] =
     "smoothest rung within disctol= of the best rms, a pick at an end of\n"
     "the ladder keeping the incoming weight (flat=keep) or taking the\n"
     "L-curve corner. companion=y also inverts at the pick over compdiv=.\n"
+    "polish= carries the pick on at its weights for up to that many more\n"
+    "iterations with tolcost= off, until the cost stops falling (the pick\n"
+    "iterated to convergence, spec D6). init= starts from a model in place\n"
+    "of the start column, at betalat= and betaver=: a rung of ckpt=, or a\n"
+    "run's Vs cube with its Vp/Vs cube initk=; niter=0 evaluates it.\n"
+    "funcs= holds linear functionals of ln Vs; funcout= their values at the\n"
+    "result and exact posterior standard deviations (spec sect. 4).\n"
     "\n"
     "Output: Vs in m/s on (layer, x, y), zero where no cell carries data;\n"
     "topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=\n"
@@ -3039,13 +3086,15 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms and whether the\n"
-    "pick was selected; stderr the counts, every iteration, rung and pick,\n"
+    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "each data type), the objective, whether the pick was selected, and\n"
+    "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"
     "spread over the task's cpus with the same result at any count. Float\n"
     "data only.\n";
 static const char *const usage_jointvs[] = {
-    "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] table.rsf vs.rsf",
+    "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf",
+    "" GB_CLI_PREFIX "jointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
 };
 static const gb_input inputs_jointvs[] = {
@@ -6061,6 +6110,150 @@ static const gb_example examples_velbody[] = {
       "velbody: r2= must be given", 1 },
 };
 
+static const gb_param params_volgrid[] = {
+    { "top",     "string", NULL,
+      "jointvs's layer tops (topout=), elevation in metres, the "
+      "field's axes; must be given", NULL },
+    { "dem",     "string", NULL,
+      "the ground's elevation in metres on an x, y grid of the "
+      "field's frame; must be given", NULL },
+    { "x0",      "float",  NULL,
+      "the first grid node's x, metres; must be given", NULL },
+    { "y0",      "float",  NULL,
+      "the first grid node's y, metres; must be given", NULL },
+    { "dx",      "float",  NULL,
+      "the grid step in x and y, metres; must be given", NULL },
+    { "nx",      "int",    NULL,
+      "the grid's nodes in x; must be given", NULL },
+    { "ny",      "int",    NULL,
+      "the grid's nodes in y; must be given", NULL },
+    { "ztop",    "float",  "1300",
+      "the highest sample of elevation, metres", NULL },
+    { "zbot",    "float",  "-4000",
+      "the lowest sample of elevation, metres", NULL },
+    { "dz",      "float",  "25",    "the step of elevation, metres", NULL },
+    { "rbf",     "float",  "1",
+      "the thin-plate spline's smoothing", NULL },
+    { "sig",     "float",  "300",
+      "the gaussian after the spline, metres (0: none)", NULL },
+    { "maskr",   "float",  "600",
+      "a node farther than this from a cell is left empty, metres", NULL },
+    { "demsig",  "float",  "100",
+      "the gaussian of the DEM before it is read on the grid, "
+      "metres", NULL },
+    { "rawrbf",  "float",  "0.05",
+      "hang=cells: the smoothing of the spline of the cells' "
+      "surface less the DEM", NULL },
+    { "hang",    "string", "cells",
+      "cells: the DEM corrected to the cells' surfaces; dem: the "
+      "DEM itself", NULL },
+    { "log",     "bool",   "y",
+      "the spline of the natural log of the field (a positive "
+      "field)", NULL },
+    { "fillout", "string", NULL,
+      "where to write the fill class of the nodes: 1 a cell's node, "
+      "2 interpolated, 0 empty", NULL },
+    { "surfout", "string", NULL,
+      "where to write the ground the columns hang from, metres", NULL },
+};
+static const char desc_volgrid[] =
+    "The volumes of a joint shear-velocity inversion on a regular grid\n"
+    "(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\n"
+    "made for its maps, sections and block medians. The input is a field of\n"
+    "jointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\n"
+    "deviation), a cell holding it where it is finite and above zero; top=\n"
+    "is jointvs's layer tops (topout=), which give each cell's surface and\n"
+    "the layers' depths below it; dem= the ground's elevation in metres on\n"
+    "an x and y grid of the same frame (nodata= in its header, default\n"
+    "-9999, filled with the median). Each finite layer is carried onto the\n"
+    "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
+    "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
+    "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"
+    "The grid's columns hang from the ground: the DEM after a gaussian of\n"
+    "demsig= metres, plus with hang=cells the cells' surface less the DEM\n"
+    "there, carried by the spline at rawrbf= (so the columns hang where the\n"
+    "inversion hung its cells), with the median depths of the cells' layers\n"
+    "(the last finite layer reaching the bottom); each sample of elevation\n"
+    "from ztop= to zbot= at dz= takes the layer that holds it, empty above\n"
+    "the ground. Output: float, x and y on axes 1 and 2, elevation on axis\n"
+    "3 (descending), zero where empty; fillout= 1 on a cell's node, 2\n"
+    "interpolated, 0 empty; surfout= the ground the columns hang from.\n"
+    "numpy only.\n";
+static const char *const usage_volgrid[] = {
+    "" GB_CLI_PREFIX "volgrid top=top.rsf dem=dem.rsf x0=... y0=... dx=... nx=... ny=... [ztop=1300 zbot=-4000 dz=25] [rbf=1 sig=300 maskr=600] [hang=cells] [log=y] [fillout=f.rsf] [surfout=s.rsf] field.rsf vol.rsf",
+    "" GB_CLI_PREFIX "volgrid top=top.rsf dem=dem25.rsf x0=-6250 y0=-6850 dx=100 nx=135 ny=135 vs.rsf vs_vol.rsf",
+};
+static const gb_input inputs_volgrid[] = {
+    { "field.rsf", "one", "float",
+      "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+};
+static const gb_example examples_volgrid[] = {
+    { "The layer tops must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf; " GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
+      "volgrid: top= must be given", 1 },
+};
+static const char *const refs_volgrid[] = {
+    "Duchon, J., 1977, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, in Constructive Theory of Functions of Several Variables: Springer, 85-100, doi:10.1007/BFb0086566.",
+    "Wahba, G., 1990, Spline Models for Observational Data: SIAM, doi:10.1137/1.9781611970128.",
+};
+
+static const gb_param params_vsgate[] = {
+    { "ref",    "string", NULL,
+      "the volume compared against, the input's axes; must be given", NULL },
+    { "top",    "string", NULL,
+      "the input's layer tops, elevation in metres, the input's "
+      "axes (jointvs topout=); must be given", NULL },
+    { "reftop", "string", NULL,
+      "ref='s layer tops, the input's axes; default top=", NULL },
+    { "sens",   "string", NULL,
+      "the input's sensitivity, the input's axes (jointvs "
+      "sensout=): the cells at or above floor= counted and "
+      "correlated apart", NULL },
+    { "floor",  "float",  "the input's jointvs_sens_floor",
+      "the sensitivity floor of sens=", NULL },
+    { "at",     "string", "900,500,0,-500,-1000,-1500,-2000,-3000",
+      "the elevations compared, metres, separated by commas", NULL },
+    { "tol",    "float",  "0.05",
+      "the band about a ratio of 1", NULL },
+};
+static const char desc_vsgate[] =
+    "The stability gates of a joint shear-velocity inversion\n"
+    "(docs/specs/joint-vs-v1.md sect. 4): a volume against another made\n"
+    "from other data, settings or path, cell by cell at fixed elevations,\n"
+    "as the program's gates compared its runs. The input and ref= are\n"
+    "fields on (layer, x, y) as jointvs writes them (Vs, Vp/Vs or any\n"
+    "positive field), a cell holding a value where it is finite and above\n"
+    "zero in every layer; top= is the layer tops' elevation in metres on\n"
+    "the input's axes (jointvs topout=), and reftop= ref='s (default top=).\n"
+    "At each elevation of at= (metres) a cell takes the value of the layer\n"
+    "whose top is the deepest at or above the elevation, the top layer\n"
+    "where the surface lies below it. Over the cells both hold, per\n"
+    "elevation: the count; the Pearson correlation of the lateral anomaly,\n"
+    "ln of each value over the elevation's median; the median of the input\n"
+    "over ref=; the share of cells within tol= of a ratio of 1; and, with\n"
+    "sens= (a field of the input's axes, jointvs sensout=), the cells at or\n"
+    "above floor= (default the input's jointvs_sens_floor) and the\n"
+    "correlation over them, written only for more than 10 such cells.\n"
+    "Output: float, n1 = 7 (elevation m, cells, correlation, median ratio,\n"
+    "share within tol=, cells above the floor, correlation above it), n2 =\n"
+    "the elevations; nan where a statistic has too few cells. numpy only.\n";
+static const char *const usage_vsgate[] = {
+    "" GB_CLI_PREFIX "vsgate ref=b.rsf top=top.rsf [reftop=topb.rsf] [sens=sens.rsf floor=5] [at=900,500,0,-500,-1000,-1500,-2000,-3000] [tol=0.05] a.rsf table.rsf",
+    "" GB_CLI_PREFIX "vsgate ref=gate/vs.rsf top=run/top.rsf sens=run/sens.rsf run/vs.rsf gate_path.rsf",
+};
+static const gb_input inputs_vsgate[] = {
+    { "a.rsf", "one", "float",
+      "the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+};
+static const gb_example examples_vsgate[] = {
+    { "The volume compared against must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=1 > v.rsf; " GB_CLI_PREFIX "vsgate top=v.rsf v.rsf t.rsf",
+      "vsgate: ref= must be given", 1 },
+};
+static const char *const refs_vsgate[] = {
+    "Pearson, K., 1895, Note on regression and inheritance in the case of two parents: Proceedings of the Royal Society of London, 58, 240-242, doi:10.1098/rspl.1895.0041.",
+};
+
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
       "samples in the trace; must be given", NULL },
@@ -7030,6 +7223,18 @@ const gb_tool gb_tools[] = {
       inputs_velbody, NP(inputs_velbody),
       examples_velbody, NP(examples_velbody),
       NULL, 0, 0, gb_tool_velbody, NULL },
+    { "volgrid",    "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.",
+      desc_volgrid, usage_volgrid, NP(usage_volgrid),
+      params_volgrid, NP(params_volgrid),
+      inputs_volgrid, NP(inputs_volgrid),
+      examples_volgrid, NP(examples_volgrid),
+      refs_volgrid, NP(refs_volgrid), 0, gb_tool_volgrid, NULL },
+    { "vsgate",     "Two shear-velocity volumes compared at elevations: the gates of a joint inversion.",
+      desc_vsgate, usage_vsgate, NP(usage_vsgate),
+      params_vsgate, NP(params_vsgate),
+      inputs_vsgate, NP(inputs_vsgate),
+      examples_vsgate, NP(examples_vsgate),
+      refs_vsgate, NP(refs_vsgate), 0, gb_tool_vsgate, NULL },
     { "wavelet",    "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),
