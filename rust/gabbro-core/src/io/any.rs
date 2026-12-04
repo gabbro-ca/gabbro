@@ -1,6 +1,6 @@
 // an input or output that is RSF, a Zarr store or an Arrow stream, picked
-// by name (and, on the standard streams, by what arrives or GB_STREAM), so
-// a tool reads and writes them all the same way.
+// by name or by the caller (and, on the standard streams, by what arrives
+// or GB_STREAM), so a tool reads and writes them all the same way.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -38,6 +38,25 @@ fn is_stream_name(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "arrows" || e == "arrow")
 }
 
+/// What an output is written as, when the caller says so rather than
+/// leaving it to the output's name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Container {
+    Zarr,
+    Arrow,
+    Rsf,
+}
+
+impl Container {
+    fn what(self) -> &'static str {
+        match self {
+            Container::Zarr => "a zarr store",
+            Container::Arrow => "an arrow stream",
+            Container::Rsf => "RSF",
+        }
+    }
+}
+
 /// How a pipe on stdout is written: an arrow stream unless GB_STREAM=rsf
 /// (for the C tools downstream).
 fn pipes_rsf() -> Result<bool> {
@@ -48,21 +67,23 @@ fn pipes_rsf() -> Result<bool> {
     }
 }
 
-/// Whether an output (stdout for None) is written as RSF, by the rules
-/// of [`Writer::create`].
-fn writes_rsf(path: Option<&Path>, layout: Layout) -> Result<bool> {
-    Ok(match path {
-        Some(p) => !is_stream_name(p) && !writes_store(p),
-        None => {
-            pipes_rsf()?
-                || layout != Layout::Auto
-                || Handle::stdout()
-                    .ok()
-                    .as_ref()
-                    .and_then(|h| stream_path(Std::Out, h))
-                    .is_some_and(|r| r.extension().is_some_and(|e| e == "rsf"))
-        }
-    })
+/// Whether stdout is written as RSF when nobody named a format: an RSF
+/// layout asks for it, as does GB_STREAM=rsf or stdout redirected onto a
+/// `.rsf` file.
+fn stdout_rsf(layout: Layout) -> Result<bool> {
+    // RETIRE: the redirect guess (looking at the file stdout points to)
+    // exists for `gb x < in.rsf > out.rsf`, which is how the C tools are
+    // used. A container given outright (`--format rsf` on the command
+    // line) says the same without the guess, so drop it once the C tools
+    // are gone.
+    let redirected = || {
+        Handle::stdout()
+            .ok()
+            .as_ref()
+            .and_then(|h| stream_path(Std::Out, h))
+            .is_some_and(|r| r.extension().is_some_and(|e| e == "rsf"))
+    };
+    Ok(layout != Layout::Auto || pipes_rsf()? || redirected())
 }
 
 /// An opened input.
@@ -166,39 +187,52 @@ pub enum Writer {
 
 impl Writer {
     /// The output at `path` (stdout for None), refused when it would
-    /// overwrite one of `inputs`. A named output is a store, an arrow
-    /// stream (`.arrows`) or RSF (`.rsf`). Stdout is an arrow stream,
-    /// unless GB_STREAM=rsf, an RSF layout is asked for, or it is
-    /// redirected onto a `.rsf` file. Only RSF has layouts.
+    /// overwrite one of `inputs`, in the container its name gives: see
+    /// [`Writer::create_as`].
     pub fn create(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
-        let no_layout = |p: &Path, what: &str| -> Result<()> {
-            if layout != Layout::Auto {
-                bail!("{} is {what}, which has no packed or split layout; name it .rsf for one", p.display());
-            }
-            Ok(())
+        Self::create_as(path, None, layout, inputs)
+    }
+
+    /// The output at `path` (stdout for None) as `container`, refused when
+    /// it would overwrite one of `inputs`. Without a container, a named
+    /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
+    /// stdout is an arrow stream unless GB_STREAM=rsf, an RSF layout is
+    /// asked for, or it is redirected onto a `.rsf` file. Only RSF has
+    /// layouts, and a store can't go to stdout.
+    pub fn create_as(path: Option<&Path>, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+        let kind = match (container, path) {
+            (Some(c), _) => c,
+            (None, Some(p)) if is_stream_name(p) => Container::Arrow,
+            (None, Some(p)) if writes_store(p) => Container::Zarr,
+            (None, Some(_)) => Container::Rsf,
+            (None, None) if stdout_rsf(layout)? => Container::Rsf,
+            (None, None) => Container::Arrow,
         };
+        if layout != Layout::Auto && kind != Container::Rsf {
+            let what = kind.what();
+            match (container, path) {
+                (None, Some(p)) => bail!("{} is {what}, which has no packed or split layout; name it .rsf for one", p.display()),
+                _ => bail!("{what} has no packed or split layout; only RSF does"),
+            }
+        }
         let refuse_input = |p: &Path| -> Result<()> {
             if inputs.iter().any(|i| same_file::is_same_file(i, p).unwrap_or(false)) {
                 bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", p.display());
             }
             Ok(())
         };
-        match path {
-            Some(p) if is_stream_name(p) => {
-                no_layout(p, "an arrow stream")?;
+        match (kind, path) {
+            (Container::Rsf, _) => Ok(Writer::Rsf(Output::create_guarded(path, layout, inputs)?)),
+            (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
+            (Container::Zarr, None) => {
+                bail!("a zarr store is a directory, so it can't go to standard output; name the output")
+            }
+            (Container::Arrow, Some(p)) => {
                 refuse_input(p)?;
                 let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
                 Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f)), Some(p))))
             }
-            Some(p) if writes_store(p) => {
-                no_layout(p, "a zarr store")?;
-                Ok(Writer::Zarr(ZarrOut::create(p, inputs)?))
-            }
-            Some(_) => Ok(Writer::Rsf(Output::create_guarded(path, layout, inputs)?)),
-            None => {
-                if writes_rsf(None, layout)? {
-                    return Ok(Writer::Rsf(Output::create_guarded(None, layout, inputs)?));
-                }
+            (Container::Arrow, None) => {
                 if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
                     refuse_input(&r)?;
                 }

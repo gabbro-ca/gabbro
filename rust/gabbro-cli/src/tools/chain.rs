@@ -46,8 +46,8 @@ pub struct Args {
 const CHAIN_OPTIONS: &[(&str, &str)] = &[
     ("files", "the files are the chain's"),
     ("out", "--out is the chain's"),
-    ("pack", "--pack is the chain's"),
-    ("binary", "--binary is the chain's"),
+    ("format", "--format is the chain's"),
+    ("rsf_binary", "--rsf-binary is the chain's"),
     ("verbose", "--verbose is the chain's"),
     ("mem", "--mem is the chain's"),
 ];

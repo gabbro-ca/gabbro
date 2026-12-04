@@ -119,7 +119,7 @@ impl Output {
                 }
                 None => {
                     if layout == Layout::Split {
-                        bail!("pack=n: a pipe has no name to place a binary by; name the output, or drop pack=n");
+                        bail!("a pipe has no name to place a split binary by; name the output, or pack it");
                     }
                     (None, Binary::Packed, stream(io::stdout()))
                 }

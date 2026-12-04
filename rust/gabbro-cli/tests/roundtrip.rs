@@ -134,7 +134,7 @@ fn redirected_stdin_reads_a_split_input() {
     fs::write(dir.join("sub").join("in.rsf@"), bin).unwrap();
 
     let inp = File::open(dir.join("sub").join("in.rsf")).unwrap();
-    let o = ok(gb(&dir, &["transp", "--pack"]).stdin(inp).output().unwrap());
+    let o = ok(gb(&dir, &["transp", "--rsf-binary", "packed"]).stdin(inp).output().unwrap());
     fs::write(dir.join("out.rsf"), o.stdout).unwrap();
     assert_eq!(read_rsf(&dir.join("out.rsf")).2, transposed(&samples()));
 }
@@ -153,11 +153,11 @@ fn an_rsf_pipe_is_packed() {
 }
 
 #[test]
-fn pack_and_beside() {
+fn packed_and_beside() {
     let dir = workdir("layouts");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
-    ok(gb(&dir, &["transp", "--pack", "in.rsf", "a.rsf"]).output().unwrap());
-    ok(gb(&dir, &["transp", "--binary", "beside", "a.rsf", "b.rsf"]).output().unwrap());
+    ok(gb(&dir, &["transp", "--rsf-binary", "packed", "in.rsf", "a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["transp", "--rsf-binary", "beside", "a.rsf", "b.rsf"]).output().unwrap());
     let (_, bin_a, a) = read_rsf(&dir.join("a.rsf"));
     assert_eq!(bin_a, Path::new("stdin"));
     assert_eq!(a, transposed(&samples()));
@@ -242,7 +242,7 @@ fn an_empty_axis_1_gives_an_empty_output() {
     let mut v = b"n1=0\nn2=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
     v.extend_from_slice(SEP);
     fs::write(dir.join("e.rsf"), v).unwrap();
-    ok(gb(&dir, &["window", "--pack", "e.rsf", "w.rsf"]).output().unwrap());
+    ok(gb(&dir, &["window", "--rsf-binary", "packed", "e.rsf", "w.rsf"]).output().unwrap());
     let (hdr, _, data) = read_rsf(&dir.join("w.rsf"));
     assert!(data.is_empty() && hdr.contains("n1=0"), "{hdr}");
 }
@@ -255,8 +255,8 @@ fn chain_transp_reads_stray_axis_keys_as_gb_transp_does() {
     v.extend_from_slice(SEP);
     samples().iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
     fs::write(dir.join("s.rsf"), v).unwrap();
-    ok(gb(&dir, &["transp", "--plane", "13", "--pack", "s.rsf", "a.rsf"]).output().unwrap());
-    ok(gb(&dir, &["chain", "--pack", "s.rsf", "b.rsf", "--", "transp", "--plane", "13"]).output().unwrap());
+    ok(gb(&dir, &["transp", "--plane", "13", "--rsf-binary", "packed", "s.rsf", "a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["chain", "--rsf-binary", "packed", "s.rsf", "b.rsf", "--", "transp", "--plane", "13"]).output().unwrap());
     let keys = |p: &str| {
         let (hdr, _, data) = read_rsf(&dir.join(p));
         let mut k: Vec<String> = hdr.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).map(String::from).collect();
@@ -276,7 +276,7 @@ fn refuses_an_output_whose_binary_is_the_input() {
     let bin: Vec<u8> = samples().iter().flat_map(|x| x.to_ne_bytes()).collect();
     fs::write(dir.join("y.rsf@"), &bin).unwrap();
     fs::write(dir.join("x.rsf"), format!("n1={N1}\nn2={N2}\ndata_format=\"native_float\"\nin=\"y.rsf@\"\n")).unwrap();
-    let o = gb(&dir, &["window", "--binary", "beside", "x.rsf", "y.rsf"]).output().unwrap();
+    let o = gb(&dir, &["window", "--rsf-binary", "beside", "x.rsf", "y.rsf"]).output().unwrap();
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("also an input"));
     assert_eq!(fs::read(dir.join("y.rsf@")).unwrap(), bin);
@@ -287,7 +287,7 @@ fn chain_refuses_its_own_options_on_a_step() {
     let dir = workdir("chainopts");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     // --mem on smooth, which has one as a tool; the others on window
-    for step in [&["window", "--n", "1=3", "--pack"][..], &["window", "--binary", "beside"], &["window", "-v"], &["smooth", "--rect", "1=2", "--mem", "2"]] {
+    for step in [&["window", "--n", "1=3", "--rsf-binary", "packed"][..], &["window", "--format", "rsf"], &["window", "-v"], &["smooth", "--rect", "1=2", "--mem", "2"]] {
         let opt = step[step.len() - 1];
         let mut words = vec!["chain", "in.rsf", "out.rsf", "--"];
         words.extend(step);
@@ -305,11 +305,11 @@ fn chain_history_is_the_pipes() {
     let dir = workdir("history");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     let gbp = |args: &str| format!("{GB} {args}");
-    let pipe = format!("{} | {} | {} > piped.rsf", gbp("window --n 1=3 in.rsf"), gbp("smooth --rect 1=2"), gbp("transp --pack"));
+    let pipe = format!("{} | {} | {} > piped.rsf", gbp("window --n 1=3 in.rsf"), gbp("smooth --rect 1=2"), gbp("transp --rsf-binary packed"));
     let shell = if cfg!(windows) { ("cmd", "/C") } else { ("sh", "-c") };
     let o = Command::new(shell.0).arg(shell.1).arg(&pipe).current_dir(&dir).env("GB_DATAPATH", dir.join("dp")).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    ok(gb(&dir, &["chain", "--pack", "in.rsf", "chained.rsf", "--", "window", "--n", "1=3", ":", "smooth", "--rect", "1=2", ":", "transp"])
+    ok(gb(&dir, &["chain", "--rsf-binary", "packed", "in.rsf", "chained.rsf", "--", "window", "--n", "1=3", ":", "smooth", "--rect", "1=2", ":", "transp"])
         .output()
         .unwrap());
     let history = |p: &str| -> Vec<String> {
@@ -320,7 +320,7 @@ fn chain_history_is_the_pipes() {
 
 /// A store's samples, read back through gb as a packed RSF file.
 fn store_samples(dir: &Path, store: &str) -> Vec<f32> {
-    ok(gb(dir, &["window", "--pack", store, "back.rsf"]).output().unwrap());
+    ok(gb(dir, &["window", "--rsf-binary", "packed", store, "back.rsf"]).output().unwrap());
     read_rsf(&dir.join("back.rsf")).2
 }
 
@@ -358,7 +358,7 @@ fn a_store_missing_a_chunk_reads_the_fill_value() {
     let chunks = files_under(&dir.join("s.zarr").join("c"));
     assert_eq!(chunks.len(), 1);
     fs::remove_file(&chunks[0]).unwrap();
-    ok(gb(&dir, &["window", "s.zarr", "--pack", "t.rsf"]).output().unwrap());
+    ok(gb(&dir, &["window", "s.zarr", "--rsf-binary", "packed", "t.rsf"]).output().unwrap());
     assert_eq!(read_rsf(&dir.join("t.rsf")).2, vec![0.0; N1 * N2]);
 }
 
@@ -366,7 +366,7 @@ fn a_store_missing_a_chunk_reads_the_fill_value() {
 fn a_store_takes_no_layout_and_never_replaces_other_data() {
     let dir = workdir("store_refusals");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
-    let o = gb(&dir, &["window", "--pack", "in.rsf", "p.zarr"]).output().unwrap();
+    let o = gb(&dir, &["window", "--rsf-binary", "packed", "in.rsf", "p.zarr"]).output().unwrap();
     assert!(!o.status.success() && !dir.join("p.zarr").exists());
     fs::create_dir_all(dir.join("mine")).unwrap();
     fs::write(dir.join("mine").join("keep.txt"), b"keep").unwrap();
@@ -404,7 +404,7 @@ fn a_pipe_is_an_arrow_stream_read_back_by_gb() {
     assert_eq!(&stream[..4], &[0xff; 4], "an arrow stream starts with its continuation marker");
     assert!(files_under(&dir.join("dp")).is_empty(), "a stream needs no binary under GB_DATAPATH");
     // gb reads the stream on stdin and writes RSF when asked
-    let back = piped(&dir, &["transp", "--pack"], &stream);
+    let back = piped(&dir, &["transp", "--rsf-binary", "packed"], &stream);
     fs::write(dir.join("back.rsf"), back).unwrap();
     assert_eq!(read_rsf(&dir.join("back.rsf")).2, samples());
 }
@@ -417,10 +417,10 @@ fn arrows_files_named_or_redirected_are_the_same_stream() {
     let out = File::create(dir.join("redirected.arrows")).unwrap();
     ok(gb(&dir, &["window", "in.rsf"]).stdout(out).output().unwrap());
     assert_eq!(fs::read(dir.join("named.arrows")).unwrap(), fs::read(dir.join("redirected.arrows")).unwrap());
-    ok(gb(&dir, &["window", "--pack", "named.arrows", "back.rsf"]).output().unwrap());
+    ok(gb(&dir, &["window", "--rsf-binary", "packed", "named.arrows", "back.rsf"]).output().unwrap());
     assert_eq!(read_rsf(&dir.join("back.rsf")).2, samples());
     // a stream has no layouts, and GB_STREAM takes only its two names
-    assert!(!gb(&dir, &["window", "--pack", "in.rsf", "p.arrows"]).output().unwrap().status.success());
+    assert!(!gb(&dir, &["window", "--rsf-binary", "packed", "in.rsf", "p.arrows"]).output().unwrap().status.success());
     assert!(!dir.join("p.arrows").exists());
     let o = gb(&dir, &["window", "in.rsf"]).env("GB_STREAM", "hdf5").output().unwrap();
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("GB_STREAM"));
@@ -436,7 +436,74 @@ fn a_pipe_cut_before_its_end_marker_fails_downstream() {
     let mut a = fs::read(dir.join("a.arrows")).unwrap();
     a.truncate(a.len() - 8);
     fs::write(dir.join("cut.arrows"), &a).unwrap();
-    let o = gb(&dir, &["window", "--pack"]).stdin(File::open(dir.join("cut.arrows")).unwrap()).output().unwrap();
+    let o = gb(&dir, &["window", "--rsf-binary", "packed"]).stdin(File::open(dir.join("cut.arrows")).unwrap()).output().unwrap();
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("end marker"), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn a_dash_output_takes_the_format_it_is_given() {
+    let dir = workdir("dash_format");
+    let input = packed(&samples());
+    // rsf on a pipe without GB_STREAM, packed since a pipe has no name
+    let rsf = piped(&dir, &["transp", "-", "-", "--format", "rsf"], &input);
+    fs::write(dir.join("rsf.rsf"), &rsf).unwrap();
+    let (hdr, bin, data) = read_rsf(&dir.join("rsf.rsf"));
+    assert_eq!(bin, Path::new("stdin"), "a pipe should get a packed file:\n{hdr}");
+    assert_eq!(data, transposed(&samples()));
+    // arrow on a pipe even when GB_STREAM asks for rsf: the flag wins
+    let mut child = gb(&dir, &["transp", "-o", "-", "--format", "arrow"])
+        .env("GB_STREAM", "rsf")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&input).unwrap();
+    let arrow = ok(child.wait_with_output().unwrap()).stdout;
+    assert_eq!(&arrow[..4], &[0xff; 4], "--format arrow should beat GB_STREAM=rsf");
+    // a store is a directory, which stdout can't be
+    let o = gb(&dir, &["transp", "-", "-", "--format", "zarr"]).stdin(File::open(dir.join("rsf.rsf")).unwrap()).output().unwrap();
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("standard output"), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn format_beats_the_name_and_the_redirect() {
+    let dir = workdir("format_wins");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    // a name with no extension would be a store
+    ok(gb(&dir, &["window", "--format", "rsf", "in.rsf", "plain"]).output().unwrap());
+    assert!(dir.join("plain").is_file());
+    assert_eq!(read_rsf(&dir.join("plain")).2, samples());
+    ok(gb(&dir, &["window", "--format", "arrow", "in.rsf", "s.out"]).output().unwrap());
+    assert_eq!(&fs::read(dir.join("s.out")).unwrap()[..4], &[0xff; 4]);
+    ok(gb(&dir, &["window", "--format", "zarr", "in.rsf", "z.rsf"]).output().unwrap());
+    assert!(dir.join("z.rsf").join("zarr.json").is_file());
+    // stdout redirected onto a .rsf file is written as arrow when asked
+    let out = File::create(dir.join("r.rsf")).unwrap();
+    ok(gb(&dir, &["window", "--format", "arrow", "in.rsf"]).stdout(out).output().unwrap());
+    assert_eq!(&fs::read(dir.join("r.rsf")).unwrap()[..4], &[0xff; 4]);
+}
+
+#[test]
+fn rsf_binary_is_only_for_rsf() {
+    let dir = workdir("rsf_binary");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    // on a pipe it means rsf, as GB_STREAM=rsf would
+    let p = piped(&dir, &["transp", "--rsf-binary", "packed"], &packed(&samples()));
+    assert!(p.starts_with(b"n1=") || String::from_utf8_lossy(&p[..64.min(p.len())]).contains("n1="), "expected an rsf header");
+    // with a named rsf output it picks where the samples go
+    ok(gb(&dir, &["window", "--format", "rsf", "--rsf-binary", "beside", "in.rsf", "b"]).output().unwrap());
+    assert!(dir.join("b@").is_file());
+    // with another format it is refused, before anything is written
+    for (fmt, name) in [("zarr", "z.zarr"), ("arrow", "a.arrows")] {
+        let o = gb(&dir, &["window", "--format", fmt, "--rsf-binary", "packed", "in.rsf", name]).output().unwrap();
+        assert!(!o.status.success(), "--format {fmt} with --rsf-binary should be refused");
+        assert!(!dir.join(name).exists());
+    }
+    // the old flags are gone
+    assert!(!gb(&dir, &["window", "--pack", "in.rsf", "old.rsf"]).output().unwrap().status.success());
+    // datapath on a pipe is refused: a pipe has no name to place a binary by
+    let o = gb(&dir, &["transp", "--rsf-binary", "datapath"]).stdin(File::open(dir.join("in.rsf")).unwrap()).stdout(Stdio::piped()).output().unwrap();
+    assert!(!o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 }

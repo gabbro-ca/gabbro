@@ -41,11 +41,11 @@ def translate(tool, args):
         on = val.lower() in TRUE
         if key == 'pack':
             if on:
-                out.append('--pack')
+                out += ['--rsf-binary', 'packed']
         elif key == 'out':
             out += ['--out', val]
         elif key == 'binary':
-            out += ['--binary', val]
+            out += ['--rsf-binary', val]
         elif key == 'verbose':
             if on:
                 out.append('--verbose')

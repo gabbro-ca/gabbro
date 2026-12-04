@@ -52,7 +52,7 @@ pub trait Sink {
 
 pub use format::{decode, encode, Format, Precision, Sample};
 pub use header::{is_reserved, Header};
-pub use any::{Reader, Writer};
+pub use any::{Container, Reader, Writer};
 pub use block::Block;
 pub use read::Input;
 pub use write::{Layout, Output};

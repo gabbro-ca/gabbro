@@ -11,12 +11,34 @@ use std::path::{Path, PathBuf};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::fmt::fmt_double;
-use gabbro_core::io::{Reader, Writer};
+use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Error, Layout, Result, MAX_DIM, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
-const ROUTING: &[&str] = &["files", "out", "pack", "binary", "verbose"];
+const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "verbose"];
+
+/// What an output is written as (`--format`).
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutFormat {
+    /// a Zarr v3 store (a directory)
+    Zarr,
+    /// an Arrow IPC stream
+    Arrow,
+    /// an RSF header and its binary
+    Rsf,
+}
+
+/// Where an RSF output puts its samples (`--rsf-binary`).
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RsfBinary {
+    /// split under GB_DATAPATH, mirroring the header's directory
+    Datapath,
+    /// next to the header, as <name>@
+    Beside,
+    /// in the same file, after the header
+    Packed,
+}
 
 /// The options every tool takes (flattened into each tool's arguments).
 #[derive(clap::Args, Debug, Clone, Default)]
@@ -25,14 +47,17 @@ pub struct Common {
     #[arg(value_name = "FILE")]
     pub files: Vec<PathBuf>,
     /// write to this file instead of the last positional or stdout
-    #[arg(short, long, value_name = "FILE")]
+    #[arg(short, long, value_name = "FILE", help_heading = "Output")]
     pub out: Option<PathBuf>,
-    /// one self-contained file: header, then the binary inline
-    #[arg(long)]
-    pub pack: bool,
-    /// beside: put the binary next to the header as <name>@
-    #[arg(long, value_parser = ["beside"])]
-    pub binary: Option<String>,
+    /// the output's format, whatever its name says (the only way to pick
+    /// one for '-'). Without it: a store, unless the name ends in .rsf or
+    /// .arrows, and on stdout an arrow stream, or RSF with GB_STREAM=rsf
+    #[arg(long, value_enum, value_name = "FORMAT", help_heading = "Output")]
+    pub format: Option<OutFormat>,
+    /// where an RSF output's samples go (RSF only; on stdout it means RSF).
+    /// Without it: under GB_DATAPATH for a named output, packed on a pipe
+    #[arg(long, value_enum, value_name = "WHERE", help_heading = "Output")]
+    pub rsf_binary: Option<RsfBinary>,
     /// say more
     #[arg(short, long)]
     pub verbose: bool,
@@ -40,13 +65,26 @@ pub struct Common {
 
 impl Common {
     pub fn layout(&self) -> Layout {
-        if self.binary.is_some() {
-            Layout::Beside
-        } else if self.pack {
-            Layout::Packed
-        } else {
-            Layout::Auto
+        match self.rsf_binary {
+            None => Layout::Auto,
+            Some(RsfBinary::Datapath) => Layout::Split,
+            Some(RsfBinary::Beside) => Layout::Beside,
+            Some(RsfBinary::Packed) => Layout::Packed,
         }
+    }
+
+    /// The container `--format` names, if any.
+    pub fn container(&self) -> Option<Container> {
+        self.format.map(|f| match f {
+            OutFormat::Zarr => Container::Zarr,
+            OutFormat::Arrow => Container::Arrow,
+            OutFormat::Rsf => Container::Rsf,
+        })
+    }
+
+    /// The output `path` (stdout for None), as these options say.
+    pub fn writer(&self, path: Option<&Path>, inputs: &[PathBuf]) -> Result<Writer> {
+        Writer::create_as(path, self.container(), self.layout(), inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`
@@ -180,7 +218,7 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
     pipeline.header(&inp.meta(), inp.format())?;
-    let mut out = Writer::create(output.as_deref(), common.layout(), &inp.files())?;
+    let mut out = common.writer(output.as_deref(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb {tool}: {note}");
     }

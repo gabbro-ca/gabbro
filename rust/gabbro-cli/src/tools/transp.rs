@@ -7,7 +7,7 @@
 
 use clap::ArgMatches;
 use gabbro_core::fmt::fmt_double;
-use gabbro_core::io::{Reader, Sink, Source, Writer};
+use gabbro_core::io::{Reader, Sink, Source};
 use gabbro_core::kernels::transp::{parse_plane, transp_chunked, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
@@ -90,7 +90,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let room = if mapped { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out = Writer::create(output.as_deref(), a.common.layout(), &inp.files())?;
+    let mut out = a.common.writer(output.as_deref(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb transp: {note}");
     }
