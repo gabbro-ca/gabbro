@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-30 22:53 MST
+Updated 2026-12-03 20:16 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
@@ -254,8 +254,14 @@ within $\ln$`vmin=` to $\ln$`vmax=` (`kfloor=` defaults to `kmin=`;
 them. It runs at fixed weights (`betalat=`, `betaver=`), with `init=`
 or from the start column, and without probes or functionals (no
 $V_P/V_S$ unknown: the sd and sensitivity of the $V_P/V_S$ half are
-NaN). `kappaout=` is then $V_P/V_S$ = the given Vp over the result. The
-header names `jointvs_vpfix` and `jointvs_kfloor`.
+NaN, so `sdkout=` and `senskout=` hold zero in every cell and layer,
+the value a cube holds where no cell carries data). `kappaout=` is then
+$V_P/V_S$ = the given Vp over the result. The header names
+`jointvs_vpfix` and `jointvs_kfloor`. *Note 2026-12-03 20:16 MST:*
+`senskout=` under `vpfix=` ended in a python traceback after `out=`,
+`kappaout=` and `sdkout=` were written, because its sensitivity had no
+$V_P/V_S$ half; it is now padded as the posterior is, and holds zero
+(J11).
 
 **The gates: `vsgate`** (added 2026-11-29). The stability gates of the
 program (`c17_gates.py`, `run5_gates.py`) compare two volumes cell by

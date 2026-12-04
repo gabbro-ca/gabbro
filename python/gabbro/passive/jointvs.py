@@ -1714,7 +1714,7 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
         kfloor    (float):        with vpfix, the least Vp/Vs; kmin when None
 
     Returns:
-        (dict): name to store, in this order, each float32 but funcout: out, Vs [m/s] on (layer, x, y) with the run's keys (jointvs_beta_lat, jointvs_rms and the others); kappaout, Vp/Vs; sdout and sdkout, the posterior standard deviation of ln Vs and of ln Vp/Vs; sdbjout, the block-Jacobi standard deviation of ln Vs; sensout and senskout, the sensitivity of Vs and of Vp/Vs; topout, each layer top's elevation [m]; predout, the prediction and the residual of every row (n1 = 2); compout, the companion's Vs, when companion and a ladder; ladderout, the rungs (n1 = 6), with a ladder; funcout, float64, the functionals (n1 = 6), with funcs
+        (dict): name to store, in this order, each float32 but funcout: out, Vs [m/s] on (layer, x, y) with the run's keys (jointvs_beta_lat, jointvs_rms and the others); kappaout, Vp/Vs; sdout and sdkout, the posterior standard deviation of ln Vs and of ln Vp/Vs; sdbjout, the block-Jacobi standard deviation of ln Vs; sensout and senskout, the sensitivity of Vs and of Vp/Vs (sdkout and senskout zero under vpfix); topout, each layer top's elevation [m]; predout, the prediction and the residual of every row (n1 = 2); compout, the companion's Vs, when companion and a ladder; ladderout, the rungs (n1 = 6), with a ladder; funcout, float64, the functionals (n1 = 6), with funcs
 
     Raises:
         ToolError: the refusal the command line prints
@@ -1831,8 +1831,8 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
            'sdout':    cube(lambda: post_sd()[:, :nl]),
            'sdkout':   cube(lambda: post_sd()[:, nl:]),
            'sdbjout':  cube(lambda: inv['post']['sd_bj'][:, :nl]),
-           'sensout':  cube(lambda: sensitivity(pick)[:, :nl]),
-           'senskout': cube(lambda: sensitivity(pick)[:, nl:]),
+           'sensout':  cube(lambda: inv['sens'][:, :nl]),
+           'senskout': cube(lambda: inv['sens'][:, nl:]),
            'topout':   cube(lambda: np.array([1e3 * (c['z'] - layer_tops(c['th'])) for c in cl])),
            'predout':  Later(lambda: table_of(pred_table(pick, cl, inv['adata'], len(data['f'])),
                                               'prediction, residual', 'row', '=f4', keys, hist))}

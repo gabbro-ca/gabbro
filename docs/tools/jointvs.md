@@ -151,7 +151,7 @@ data only.
 | `sdkout=` | string | `-` | where to write the posterior standard deviation of ln Vp/Vs, the volume's axes |
 | `sdbjout=` | string | `-` | where to write the block-Jacobi standard deviation of ln Vs, the volume's axes |
 | `sensout=` | string | `-` | where to write the sensitivity of Vs, the volume's axes |
-| `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes |
+| `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own |
 | `topout=` | string | `-` | where to write each layer top's elevation, metres, the volume's axes |
 | `predout=` | string | `-` | where to write the prediction and the residual of every input row: n1 = 2, n2 = rows |
 | `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes |

@@ -10700,6 +10700,18 @@ def test_jointvs(build, work):
                 check('jointvs J11 every Vp/Vs at or above kfloor=, the tie kept',
                       kb.min() >= kf * (1 - 1e-6) and np.allclose(read_output(o11b).astype('f8') * kb, vp, rtol=1e-6),
                       f'{kb.min()} against {kf}')
+        ## under vpfix= Vp/Vs has no unknown of its own: senskout= is zero,
+        ## as sdkout= is, and the volume is the one written without them
+        o11s, so, sko, sdko = (work / f'jv11_{x}.rsf' for x in ('s', 'sens', 'sensk', 'sdk'))
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                 f'sensout={so}', f'senskout={sko}', f'sdkout={sdko}', tp4, out=o11s)
+        check('jointvs J11 runs with vpfix= and senskout=', pr.returncode == 0, pr.stderr[-300:])
+        if pr.returncode == 0 and o11.exists():
+            s, sk, sdk = read_output(so), read_output(sko), read_output(sdko)
+            check('jointvs J11 under vpfix= senskout= is zero in every cell and layer, as sdkout= is',
+                  sk.shape == s.shape == sdk.shape and not sk.any() and not sdk.any(), f'{sk.ravel()[:6]}')
+            check('jointvs J11 under vpfix= sensout= is positive [control] and the volume the same bytes as without it',
+                  (s > 0).any() and read_output(o11s).tobytes() == read_output(o11).tobytes(), f'{s.ravel()[:6]}')
         for args, word, what in (([f'vpfix={vpf}'], 'betalat=', 'vpfix= without fixed weights'),
                                  ([f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}', 'nprobe=4'], 'nprobe=0', 'vpfix= with probes'),
                                  ([f'betalat={bl}', f'betaver={bv}', f'vpfix={o9["init"]}', 'kfloor=9'], 'kfloor', 'kfloor= at or above kmax=')):

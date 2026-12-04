@@ -2983,7 +2983,9 @@ static const gb_param params_jointvs[] = {
     { "sensout",   "string", NULL,
       "where to write the sensitivity of Vs, the volume's axes", NULL },
     { "senskout",  "string", NULL,
-      "where to write the sensitivity of Vp/Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vp/Vs, the volume's axes; "
+      "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
+      "unknown of its own", NULL },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
       "volume's axes", NULL },
