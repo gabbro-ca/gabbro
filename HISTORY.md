@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `08334f11` (2026-12-03) adr 0032: what the second pull request converts, dip moved to tranche 3, ttfield and eikonal left for the next
 - `b96427b7` (2026-12-03) S17: the double branches test the type, with no constant that names every tool
 - `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
