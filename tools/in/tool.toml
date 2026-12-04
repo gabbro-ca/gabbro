@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,7 +23,10 @@ With no file arguments the header is read from stdin. A named
 input may also be a zarr chunkstore (a directory holding one
 converted cube; docs/specs/chunkstore-v1.md): the report then
 adds the chunk grid, the codecs, and the bytes actually stored,
-in the same layout, and --json carries the keys and the history.
+in the same layout. For either, --json also carries the free
+keys (any key that is not an axis or the storage, such as one
+set with put, each as its last binding) under "keys" and the
+history lines under "history".
 Describing a store needs a python3 with numpy and zarr on PATH;
 rsf files need nothing. Only the header is read; the binary is
 measured, never loaded.

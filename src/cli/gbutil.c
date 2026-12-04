@@ -25,7 +25,7 @@
 /* keys the destination handle derives for itself. copying them across
  * would either be ignored or, worse, point the new header at the old
  * file's binary. */
-static int is_own_key(const char *k)
+int gb_is_own_key(const char *k)
 {
     static const char *stems[] = { "n", "d", "o", "label", "unit" };
     size_t s;
@@ -60,7 +60,7 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
         const char *key = gb_key_at(in, k);
         const char *val;
 
-        if (is_own_key(key))                   continue;
+        if (gb_is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
         if (!gb_get_string(in, key, &val))     continue;
         if (gb_put_string(out, key, val, err) != 0) return -1;

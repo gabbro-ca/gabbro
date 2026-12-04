@@ -2725,7 +2725,10 @@ static const char desc_in[] =
     "input may also be a zarr chunkstore (a directory holding one\n"
     "converted cube; docs/specs/chunkstore-v1.md): the report then\n"
     "adds the chunk grid, the codecs, and the bytes actually stored,\n"
-    "in the same layout, and --json carries the keys and the history.\n"
+    "in the same layout. For either, --json also carries the free\n"
+    "keys (any key that is not an axis or the storage, such as one\n"
+    "set with put, each as its last binding) under \"keys\" and the\n"
+    "history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
     "measured, never loaded.\n";

@@ -386,6 +386,34 @@ def test_smooth(build, work):
     check('smooth F05 refuses repeat=0', p.returncode != 0)
 
 
+## ---- in ------------------------------------------------------------
+## gbin --json carries the free keys, each as its last binding, and the
+## history, under the names the store's report uses (issue #283).
+
+def test_in_keys(build, work):
+    a = work / 'in_keys.rsf'
+    b = work / 'in_keys2.rsf'
+    for cmd, dst in [(f'{build}/gbspike n1=10 n2=3 | {build}/gbput shot=7 note=field', a),
+                     (f'{build}/gbput shot=8 < {a}', b)]:
+        with open(dst, 'wb') as f:
+            subprocess.run(cmd + ' pack=y', shell=True, stdout=f, check=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    for src, shot, nhist in [(a, '7', 2), (b, '8', 3)]:
+        p = run(build, 'in', '--json', src)
+        try:
+            d = json.loads(p.stdout)
+        except ValueError:
+            d = {}
+        check(f'gbin --json of {src.name} carries shot={shot}, note and '
+              f'{nhist} history lines',
+              p.returncode == 0 and d.get('keys') == {'shot': shot, 'note': 'field'}
+              and len(d.get('history', [])) == nhist
+              and d['history'][-1].startswith('# put ')
+              and not set(d.get('keys', {})) & {'n1', 'd1', 'o1', 'in', 'esize',
+                                               'data_format'},
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
 
@@ -11163,6 +11191,7 @@ def main():
         test_window(build, work)
         test_segment(build, work)
         test_smooth(build, work)
+        test_in_keys(build, work)
         test_attr(build, work)
         test_cat(build, work)
         test_transp(build, work)

@@ -1724,7 +1724,7 @@
    "name": "in",
    "binary": "gbin",
    "summary": "Report the shape, format, and size of a file.",
-   "description": "With no file arguments the header is read from stdin. A named\ninput may also be a zarr chunkstore (a directory holding one\nconverted cube; docs/specs/chunkstore-v1.md): the report then\nadds the chunk grid, the codecs, and the bytes actually stored,\nin the same layout, and --json carries the keys and the history.\nDescribing a store needs a python3 with numpy and zarr on PATH;\nrsf files need nothing. Only the header is read; the binary is\nmeasured, never loaded.\n",
+   "description": "With no file arguments the header is read from stdin. A named\ninput may also be a zarr chunkstore (a directory holding one\nconverted cube; docs/specs/chunkstore-v1.md): the report then\nadds the chunk grid, the codecs, and the bytes actually stored,\nin the same layout. For either, --json also carries the free\nkeys (any key that is not an axis or the storage, such as one\nset with put, each as its last binding) under \"keys\" and the\nhistory lines under \"history\".\nDescribing a store needs a python3 with numpy and zarr on PATH;\nrsf files need nothing. Only the header is read; the binary is\nmeasured, never loaded.\n",
    "params": [
     {
      "name": "json",
