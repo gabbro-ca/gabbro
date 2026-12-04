@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-03 20:23 MST
+Updated 2026-12-03 21:24 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -172,3 +172,5 @@ modules are left to convert.
 **Converted 2026-12-03 18:10 MST (issue #197, the last batch):** `jointvs`, which returns `out` and its side outputs `kappaout`, `sdout`, `sdkout`, `sdbjout`, `sensout`, `senskout`, `topout`, `predout`, `compout` (with `companion`), `ladderout` (with a ladder) and `funcout` (with `funcs`) by name, each named in `OUTPUTS`. A side output is computed the first time it is read, so the functionals and the Hutchinson posterior cost a python caller nothing until then, and `main(argv)` writes the model before them, as the program always did. `ckpt=`, a directory of every rung's model written as the rungs end, stays an argument. Its pool of workers is forked, as `membrane`'s and `raytomo`'s are. No module is left to convert, and `scripts/check_seam.py`'s `NOT_YET` is empty.
 
 **Rule 4 reads pools, 2026-12-03 20:23 MST (issue #197):** a python-backed tool starts no other interpreter through a pool either. A `ProcessPoolExecutor` without `mp_context=` set to a fork context, or a `multiprocessing` `Pool` or `Process` that does not come from `get_context('fork')`, starts its workers by the platform's start method: spawn on macOS and forkserver on Linux from python 3.14, each a new interpreter that imports the caller's main module again, so an unguarded script that calls `run()` fails. `scripts/check_seam.py` now fails on either, and on any `get_context` or `set_start_method` of `'spawn'` or `'forkserver'`; it read only `subprocess` and the `os` start names before, which is how jointvs's pool passed it until the last batch forked it. `membrane`, `raytomo` and `jointvs` fork their workers and pass.
+
+**Rule 4 reads imported names, 2026-12-03 21:24 MST (issue #197):** the rule judges `get_context`, `set_start_method`, `Pool`, `Process` and `ProcessPoolExecutor` under whatever name a module imports them as (`from multiprocessing import Pool as Workers`), and the `Pool` of `multiprocessing.pool` as the module's, unless it is given `context=` a fork context. Before, it judged a call only by its literal name, so an aliased import passed it. Two reviews of the branch found the gap; no module of the package imports one under another name.

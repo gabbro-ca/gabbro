@@ -45,7 +45,9 @@ the tree to that:
    get_context('fork'), and no get_context or set_start_method names
    'spawn' or 'forkserver' (spawn is the default on macOS, forkserver
    on Linux from python 3.14; each imports the caller's main module
-   again);
+   again). Each name counts under whatever name the module imports
+   it as, and the Pool of multiprocessing.pool counts as the
+   module's, unless given context= a fork context;
 5. the lines the engine starts a module with (PY_BOOT of the
    package's flow/proc.py) are the launcher's (PY_BOOT of
    src/cli/gbutil.c), so the two ways in cannot drift apart.
@@ -98,6 +100,11 @@ EXEMPT = frozenset(('io.convert', 'plot.cli'))
 
 _CALL = re.compile(r'gbcli_python_tool\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*([01])\s*,')
 _STARTS = ('system', 'popen', 'posix_spawn', 'posix_spawnp', 'startfile')
+
+## what multiprocessing and concurrent.futures export that starts a
+## process or sets how one starts; a call of one is judged by this
+## name, whatever name the module imports it under
+_MP_NAMES = ('get_context', 'set_start_method', 'Pool', 'Process', 'ProcessPoolExecutor')
 
 
 def _literal(node):
@@ -172,19 +179,52 @@ def _starts_a_process(tree):
     return sorted(set(found))
 
 
-def _fork_context(node, forks):
-    '''whether an expression is get_context('fork'), or a name the
-    module binds to one.'''
-    if isinstance(node, ast.Name):
-        return node.id in forks
-    return (isinstance(node, ast.Call) and _called(node) == 'get_context'
-            and _method(node) == 'fork')
+def _bound(tree):
+    '''what a module binds of multiprocessing and concurrent.futures:
+    (the names of the multiprocessing module, the names of its pool
+    module, and each name imported from either, to its own name).'''
+    mods, pools, alias = set(), set(), {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == 'multiprocessing.pool' and a.asname:
+                    pools.add(a.asname)
+                elif a.name == 'multiprocessing' or (a.name.startswith('multiprocessing.')
+                                                     and not a.asname):
+                    mods.add(a.asname or 'multiprocessing')
+        elif (isinstance(node, ast.ImportFrom) and not node.level
+              and (node.module or '').split('.')[0] in ('multiprocessing', 'concurrent')):
+            for a in node.names:
+                if node.module == 'multiprocessing' and a.name == 'pool':
+                    pools.add(a.asname or a.name)
+                elif a.name in _MP_NAMES:
+                    alias[a.asname or a.name] = a.name
+    return mods, pools, alias
 
 
-def _called(node):
-    '''the name a call calls: f of f(...) or of x.f(...).'''
+def _what(node, seen):
+    '''what an expression is: 'fork' for a fork context, 'other' for
+    the multiprocessing module, its pool module or a context of another
+    start method, None for what the gate cannot place.'''
+    mods, pools, alias, forks, others = seen
+    if isinstance(node, ast.Call) and _called(node, alias) == 'get_context':
+        return 'fork' if _method(node) == 'fork' else 'other'
+    key = ast.unparse(node)
+    if key in forks:
+        return 'fork'
+    if key in mods | pools | others or (isinstance(node, ast.Attribute) and node.attr == 'pool'
+                                         and ast.unparse(node.value) in mods):
+        return 'other'
+    return None
+
+
+def _called(node, alias=None):
+    '''the name a call calls: f of f(...) or of x.f(...); a name
+    imported under another is read as its own.'''
     f = node.func
-    return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ''
+    if isinstance(f, ast.Name):
+        return (alias or {}).get(f.id, f.id)
+    return f.attr if isinstance(f, ast.Attribute) else ''
 
 
 def _method(node):
@@ -197,34 +237,31 @@ def _method(node):
 def _starts_an_interpreter(tree):
     '''the pools and processes a module builds that start a new
     interpreter, by what they are.'''
-    forks, others, mods, names = set(), set(), set(), set()
+    mods, pools, alias = _bound(tree)
+    forks, others = set(), set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            mods |= {a.asname or a.name for a in node.names if a.name == 'multiprocessing'}
-        elif isinstance(node, ast.ImportFrom) and (node.module or '').split('.')[0] == 'multiprocessing':
-            names |= {a.asname or a.name for a in node.names if a.name in ('Pool', 'Process')}
-        elif (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
-              and _called(node.value) == 'get_context'):
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                and _called(node.value, alias) == 'get_context'):
             tgt = {t.id for t in node.targets if isinstance(t, ast.Name)}
             (forks if _method(node.value) == 'fork' else others).update(tgt)
+    seen  = (mods, pools, alias, forks, others)
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        name = _called(node)
+        name = _called(node, alias)
         if name in ('get_context', 'set_start_method') and _method(node) in ('spawn', 'forkserver'):
             found.append(f"{name}('{_method(node)}')")
         elif name == 'ProcessPoolExecutor':
             ctx = [k.value for k in node.keywords if k.arg == 'mp_context']
-            if not (ctx and _fork_context(ctx[0], forks)):
+            if not (ctx and _what(ctx[0], seen) == 'fork'):
                 found.append('a ProcessPoolExecutor without mp_context= a fork context')
         elif name in ('Pool', 'Process'):
             f   = node.func
-            bad = (isinstance(f, ast.Name) and f.id in names) or (
-                isinstance(f, ast.Attribute) and not _fork_context(f.value, forks) and (
-                    (isinstance(f.value, ast.Name) and f.value.id in mods | others)
-                    or (isinstance(f.value, ast.Call) and _called(f.value) == 'get_context')))
-            if bad:
+            ctx = [k.value for k in node.keywords if k.arg == 'context']
+            bad = (f.id in alias if isinstance(f, ast.Name) else
+                   isinstance(f, ast.Attribute) and _what(f.value, seen) == 'other')
+            if bad and not (ctx and _what(ctx[0], seen) == 'fork'):
                 found.append(f'a multiprocessing {name} not from get_context(\'fork\')')
     return sorted(set(found))
 
@@ -457,6 +494,24 @@ def self_test():
          {f'{_PY}/passive/helper.py': 'from multiprocessing import Pool\n' + _POOL.format('Pool(2)')}, ny, 1),
         ('a multiprocessing Pool of a fork context',
          {f'{_PY}/passive/helper.py': _POOL.format("mp.get_context('fork').Pool(2)")}, ny, 0),
+        ('a multiprocessing Pool imported under another name',
+         {f'{_PY}/passive/helper.py': 'from multiprocessing import Pool as Workers\n'
+          + _POOL.format('Workers(2)')}, ny, 1),
+        ('a ProcessPoolExecutor imported under another name',
+         {f'{_PY}/passive/helper.py': 'from concurrent.futures import ProcessPoolExecutor as Ppe\n'
+          + _POOL.format('Ppe(2)')}, ny, 1),
+        ('a spawn context of get_context imported under another name',
+         {f'{_PY}/passive/helper.py': 'from multiprocessing import get_context as ctx_of\n'
+          + _POOL.format("ctx_of('spawn')")}, ny, 1),
+        ('a fork context of get_context imported under another name',
+         {f'{_PY}/passive/helper.py': 'from multiprocessing import get_context as ctx_of\n'
+          + _POOL.format("ctx_of('fork').Pool(2)")}, ny, 0),
+        ('the Pool of the pool module',
+         {f'{_PY}/passive/helper.py': 'from multiprocessing import pool\n'
+          + _POOL.format('pool.Pool(2)')}, ny, 1),
+        ('the Pool of the pool module given a fork context',
+         {f'{_PY}/passive/helper.py': 'from multiprocessing import pool\n'
+          + _POOL.format("pool.Pool(2, context=mp.get_context('fork'))")}, ny, 0),
         ('a multiprocessing Process of the default context',
          {f'{_PY}/passive/helper.py': _POOL.format('mp.Process(target=print)')}, ny, 1),
         ('a multiprocessing Process of a fork context by name',
