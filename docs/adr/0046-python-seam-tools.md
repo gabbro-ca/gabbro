@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-03 21:24 MST
+Updated 2026-12-03 21:27 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -174,3 +174,5 @@ modules are left to convert.
 **Rule 4 reads pools, 2026-12-03 20:23 MST (issue #197):** a python-backed tool starts no other interpreter through a pool either. A `ProcessPoolExecutor` without `mp_context=` set to a fork context, or a `multiprocessing` `Pool` or `Process` that does not come from `get_context('fork')`, starts its workers by the platform's start method: spawn on macOS and forkserver on Linux from python 3.14, each a new interpreter that imports the caller's main module again, so an unguarded script that calls `run()` fails. `scripts/check_seam.py` now fails on either, and on any `get_context` or `set_start_method` of `'spawn'` or `'forkserver'`; it read only `subprocess` and the `os` start names before, which is how jointvs's pool passed it until the last batch forked it. `membrane`, `raytomo` and `jointvs` fork their workers and pass.
 
 **Rule 4 reads imported names, 2026-12-03 21:24 MST (issue #197):** the rule judges `get_context`, `set_start_method`, `Pool`, `Process` and `ProcessPoolExecutor` under whatever name a module imports them as (`from multiprocessing import Pool as Workers`), and the `Pool` of `multiprocessing.pool` as the module's, unless it is given `context=` a fork context. Before, it judged a call only by its literal name, so an aliased import passed it. Two reviews of the branch found the gap; no module of the package imports one under another name.
+
+**Rule 4 reads the other forms the reviews found, 2026-12-03 21:27 MST (issue #197):** a `Manager` counts as a `Pool` does and a subclass of `Process` as a `Process`; a `SyncManager` or `BaseManager` needs `ctx=` a fork context, and a `ProcessPoolExecutor`'s context counts given by position as by `mp_context=`; a context bound by an annotated assignment or to an attribute (`self.ctx`) counts as one bound to a name, and a name bound to a fork context in one place and to another context in another is the other; `set_start_method` passes only with the literal `'fork'`. The thread pools of `multiprocessing.dummy` no longer count. The rule reads syntax, not scope, so a context made in another module, through `getattr` or through a context class, is still not placed. No module of the package uses any of these forms.
