@@ -10,7 +10,9 @@ gbspray axis=2 n=10 in.rsf out.rsf
 gbspray n=10 d=0.1 o=0 < in.rsf > out.rsf
 ```
 
-Every value is copied n times along the new axis. Works on
+Every value is copied n times along the new axis. The axes
+from axis= up move up by one, and epoch<i>, coord<i>, and the
+axis coord_<name>_axis names move with them. Works on
 any element type; the binary is moved by raw bytes, one block
 below the new axis at a time.
 

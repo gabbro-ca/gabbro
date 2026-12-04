@@ -20,6 +20,7 @@
 
 #include "fmt.h"
 #include "gbcli.h"
+#include "hdr.h"
 #include "gbutil.h"
 
 /* keys the destination handle derives for itself. copying them across
@@ -42,8 +43,61 @@ static int is_own_key(const char *k)
     return 0;
 }
 
+/* the free keys named for the axis they describe (rsf-v1.md,
+ * interchange conventions). */
+static const char *const bound_stems[] = { "epoch", "coord" };
+
+/* the axis a value names, 1..nto, or 0 when it names none of them. */
+static int axis_value(const char *val, int nto)
+{
+    int ax;
+
+    return (gb_parse_int(val, &ax) && ax >= 1 && ax <= nto) ? ax : 0;
+}
+
+/* where a free key goes when the axes move as to says: 0 to leave it
+ * behind, else 1 with *key and *val what the output binds, renamed
+ * into kbuf or renumbered into vbuf when it follows a moved axis. */
+static int moved_key(const gb_file *in, const int *to, int nto,
+                     const char **key, const char **val,
+                     char *kbuf, size_t kcap, char *vbuf, size_t vcap)
+{
+    const char *k = *key;
+    const char *v;
+    size_t      n = strlen(k);
+    size_t      s;
+    int         ax;
+
+    for (s = 0; s < sizeof bound_stems / sizeof bound_stems[0]; s++) {
+        size_t m = strlen(bound_stems[s]);
+
+        if (n != m + 1 || strncmp(k, bound_stems[s], m) != 0 ||
+            k[m] < '1' || k[m] > '9') continue;
+        ax = k[m] - '0';
+        if (ax > nto)          return 1;
+        if (to[ax - 1] == 0)   return 0;
+        snprintf(kbuf, kcap, "%s%d", bound_stems[s], to[ax - 1]);
+        *key = kbuf;
+        return 1;
+    }
+    if (strncmp(k, "coord_", 6) != 0 || n + 6 > kcap) return 1;
+    if (n > 11 && strcmp(k + n - 5, "_axis") == 0) {
+        ax = axis_value(*val, nto);
+        if (ax == 0)           return 1;
+        if (to[ax - 1] == 0)   return 0;
+        snprintf(vbuf, vcap, "%d", to[ax - 1]);
+        *val = vbuf;
+        return 1;
+    }
+    snprintf(kbuf, kcap, "%s_axis", k);
+    if (!gb_get_string(in, kbuf, &v)) return 1;
+    ax = axis_value(v, nto);
+    return ax == 0 || to[ax - 1] != 0;
+}
+
 static int copy_shape_and_keys(const gb_file *in, gb_file *out,
-                               const char *skip, gb_error *err)
+                               const char *skip, const int *to, int nto,
+                               gb_error *err)
 {
     int    nd   = gb_ndim(in);
     size_t slen = skip ? strlen(skip) : 0;
@@ -59,10 +113,15 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
     for (k = 0; k < gb_key_count(in); k++) {
         const char *key = gb_key_at(in, k);
         const char *val;
+        char        kbuf[GB_HDR_KEY_MAX + 8];
+        char        vbuf[16];
 
         if (is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
         if (!gb_get_string(in, key, &val))     continue;
+        if (to != NULL && !moved_key(in, to, nto, &key, &val, kbuf,
+                                     sizeof kbuf, vbuf, sizeof vbuf))
+            continue;
         if (gb_put_string(out, key, val, err) != 0) return -1;
     }
     return 0;
@@ -71,18 +130,25 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err)
 {
     if (gb_format_set(out, gb_format_get(in), err) != 0) return -1;
-    return copy_shape_and_keys(in, out, NULL, err);
+    return copy_shape_and_keys(in, out, NULL, NULL, 0, err);
 }
 
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err)
 {
-    return copy_shape_and_keys(in, out, NULL, err);
+    return copy_shape_and_keys(in, out, NULL, NULL, 0, err);
 }
 
 int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
                       gb_error *err)
 {
-    return copy_shape_and_keys(in, out, prefix, err);
+    return copy_shape_and_keys(in, out, prefix, NULL, 0, err);
+}
+
+int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
+                       int nto, const char *skip, gb_error *err)
+{
+    if (gb_format_set(out, gb_format_get(in), err) != 0) return -1;
+    return copy_shape_and_keys(in, out, skip, to, nto, err);
 }
 
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)

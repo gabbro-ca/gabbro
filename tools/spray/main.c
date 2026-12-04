@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -26,6 +26,7 @@ int gb_tool_spray(int argc, char **argv)
     gb_file       *out = NULL;
     unsigned char *blk = NULL;
     int            axis, n, nd, ax, k, ascii;
+    int            to[GB_MAX_DIM];
     size_t         esize;
     int64_t        inner, outer, t;
     ssize_t        got;
@@ -78,7 +79,10 @@ int gb_tool_spray(int argc, char **argv)
         rc = gbcli_fail("spray", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* the axes from axis= up move up by one, and the keys bound to
+     * them by number with them (issue #367). */
+    for (ax = 1; ax <= nd; ax++) to[ax - 1] = ax < axis ? ax : ax + 1;
+    if (gb_copy_meta_moved(in, out, to, nd, NULL, &e) != 0) {
         rc = gbcli_fail("spray", &e);
         goto done;
     }

@@ -5510,7 +5510,9 @@ static const gb_param params_spray[] = {
     { "unit",  "string", NULL, "unit of the new axis", NULL },
 };
 static const char desc_spray[] =
-    "Every value is copied n times along the new axis. Works on\n"
+    "Every value is copied n times along the new axis. The axes\n"
+    "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
+    "axis coord_<name>_axis names move with them. Works on\n"
     "any element type; the binary is moved by raw bytes, one block\n"
     "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
@@ -5845,8 +5847,10 @@ static const gb_param params_transp[] = {
 };
 static const char desc_transp[] =
     "The axes trade places whole: n, d, o, label, and unit move\n"
-    "together. The row names key1=, key2=, ... of a header table name\n"
-    "the rows of axis 1, so a swap that moves axis 1 drops them, and\n"
+    "together, and with them the keys bound to an axis by number:\n"
+    "epoch<i>, coord<i>, and the axis coord_<name>_axis names. The\n"
+    "row names key1=, key2=, ... of a header table name the rows of\n"
+    "axis 1, so a swap that moves axis 1 drops them, and\n"
     "one that leaves it in place keeps them. Naming an axis past the input's last treats it as\n"
     "length one, so plane=13 on a 2-D file makes a 3-D one. An\n"
     "input that fits mem= is read in one sequence, from a file or a\n"
@@ -6482,7 +6486,9 @@ static const char desc_window[] =
     "replaces f1, j1, n1, min1, and max1. A window of axis 1 by\n"
     "those renames the rows kept the same way. Where squeeze moves a\n"
     "single kept row behind the other axes, no key1..keym is written.\n"
-    "Other keys are kept as they were. A min or max on an axis whose\n"
+    "Where squeeze moves an axis, epoch<i>, coord<i>, and the axis\n"
+    "coord_<name>_axis names move with it. Other keys are kept as\n"
+    "they were. A min or max on an axis whose\n"
     "d is 0, or one that is not a number, is refused too. The input\n"
     "streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {

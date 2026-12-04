@@ -30,10 +30,12 @@ import atexit
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 
@@ -248,6 +250,55 @@ def test_window(build, work):
     check('window rows=year after a window f1=2 is refused: year is '
           'no longer a row', p.returncode != 0 and
           len(p.stderr.splitlines()) == 1, f'exit {p.returncode}: {p.stderr}')
+
+    ## squeeze moves the length-1 axes behind the others, and epoch<i>,
+    ## coord<i> and coord_<name>_axis move with their axes (issue
+    ## #367); squeeze=n moves nothing. a coordinate on an axis the
+    ## window shortens is left for the reader's length check.
+    e1, e3 = '2017-09-18T00:00:00Z', '2017-09-01T00:00:00Z'
+    keys = {'epoch1': e1, 'epoch3': e3,
+            'coord2': coord_file(work / 'win_c2.rsf', [0.0, 1.0, 3.0, 7.0]),
+            'coord_day': coord_file(work / 'win_cd.rsf', [0.0, 1.0, 2.0, 4.0,
+                                                          5.0]),
+            'coord_day_axis': '3'}
+    ksrc = work / 'win_keys.rsf'
+    with rsf.create(ksrc, axes=[rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+                                rsf.Axis(4, 2.0, 10.0, 'Station', None),
+                                rsf.Axis(5, 86400.0, 0.0, 'Day', 's')],
+                    data_format='native_float', keys=keys) as w:
+        w.array[:] = arr
+    want_in = bound_keys(rsf.RsfFile(ksrc).header)
+    for args, to, ref in [
+        (['f2=1', 'n2=1'], {2: 3, 3: 2},       arr[:, 1, :]),
+        (['f1=2', 'n1=1'], {1: 3, 2: 1, 3: 2}, arr[:, :, 2]),
+        (['f2=1', 'n2=1', 'squeeze=n'], {},    arr[:, 1:2, :]),
+        (['f3=1', 'n3=1'], {},                 arr[1, :, :]),
+    ]:
+        out = work / 'win_keys_out.rsf'
+        p = run(build, 'window', *args, ksrc, out=out)
+        if p.returncode != 0:
+            check(f'window {" ".join(args)} with epochs runs', False,
+                  p.stderr)
+            continue
+        got = bound_keys(rsf.RsfFile(out).header)
+        want = moved_keys(want_in, to)
+        tag = '[control] ' if not to else ''
+        check(f'{tag}window {" ".join(args)} moves epoch<i>, coord<i> and '
+              f'coord_<name>_axis with their axes',
+              got == want and np.array_equal(
+                  read_output(out).reshape(ref.shape), ref),
+              f'{got} vs {want}')
+    p = run(build, 'window', 'f1=2', 'n1=1', ksrc, out=out)
+    if p.returncode == 0:
+        seen, warned = read_quiet(out)
+        check('window f1=2 n1=1: the reader finds the epochs and the '
+              'coordinates on their new axes, without a warning',
+              not warned and seen[0] == (
+                  None, np.datetime64(e3.rstrip('Z'), 'ns'),
+                  np.datetime64(e1.rstrip('Z'), 'ns')) and
+              seen[1][0] == [0.0, 1.0, 3.0, 7.0] and
+              seen[2] == {'day': (2, [0.0, 1.0, 2.0, 4.0, 5.0])},
+              f'{seen}, {warned}')
 
 
 ## ---- segment -------------------------------------------------------
@@ -561,6 +612,46 @@ def row_names(hdr):
     return names
 
 
+## the free keys rsf-v1.md binds to an axis by number (issue #367).
+BOUND_RE = re.compile(r'(epoch|coord)[1-9]|coord_[A-Za-z0-9_]+_axis')
+
+
+def bound_keys(hdr):
+    '''the axis keys epoch<i>, coord<i> and coord_<name>_axis of a
+    header, name to unquoted value.'''
+    return {k: v.strip('"') for k, v in hdr.items() if BOUND_RE.fullmatch(k)}
+
+
+def moved_keys(keys, to):
+    '''keys as a tool that sends axis i to to[i] should write them.'''
+    out = {}
+    for k, v in keys.items():
+        if k.endswith('_axis'):
+            out[k] = str(to.get(int(v), int(v)))
+        else:
+            out[f'{k[:5]}{to.get(int(k[5:]), int(k[5:]))}'] = v
+    return out
+
+
+def coord_file(path, vals):
+    '''a native_double coordinate file of one axis.'''
+    with rsf.create(path, axes=[rsf.Axis(len(vals), 1.0, 0.0, None, None)],
+                    data_format='native_double') as w:
+        w.array[:] = vals
+    return str(path)
+
+
+def read_quiet(path):
+    '''epochs, coords and extra_coords of a file, and the warnings the
+    reader gave on the way.'''
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        f = rsf.RsfFile(path)
+        got = (f.epochs, [None if c is None else c.tolist() for c in f.coords],
+               {k: (a, v.tolist()) for k, (a, v) in f.extra_coords.items()})
+    return got, [str(w.message) for w in caught]
+
+
 def test_transp(build, work):
     rng = np.random.default_rng(20260830)
     arr = rng.standard_normal((3, 4, 5)).astype('=f4')
@@ -672,6 +763,91 @@ def test_transp(build, work):
               np.array_equal(got.reshape(ref.shape), ref),
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
+
+    ## epoch<i>, coord<i> and the axis coord_<name>_axis names follow
+    ## their axis (issue #367), in every format transp moves; a key on
+    ## an axis the plane leaves stays. both epochs are on axes in
+    ## seconds, where a key left behind reads without a warning.
+    e1, e2 = '2017-09-18T00:00:00Z', '2017-09-18T06:00:00.5Z'
+    keys = {'epoch1': e1, 'epoch2': e2,
+            'coord3': coord_file(work / 'tr_c3.rsf', [0.0, 1.5, 4.0]),
+            'coord_t': coord_file(work / 'tr_ct.rsf', [0.0, 60.0, 125.0, 180.0]),
+            'coord_t_axis': '2'}
+    eaxes = [rsf.Axis(5, 0.1, -0.2, 'Lag', 's'),
+             rsf.Axis(4, 60.0, 0.0, 'Time', 's'),
+             rsf.Axis(3, 1.0, 0.0, 'Station', None),
+             rsf.Axis(2, 1.0, 0.0, None, None)]
+    earr = rng.standard_normal((2, 3, 4, 5)).astype('=f4')
+    esrc = work / 'tr_ep_float.rsf'
+    with rsf.create(esrc, axes=eaxes, data_format='native_float',
+                    keys=keys) as w:
+        w.array[:] = earr
+    srcs = {'native_float': esrc}
+    for fmt in ('native_int', 'native_complex', 'native_uchar',
+                'native_double', 'native_short'):
+        srcs[fmt] = work / f'tr_ep_{fmt}.rsf'
+        with rsf.create(srcs[fmt], axes=eaxes, data_format=fmt,
+                        keys=keys) as w:
+            w.array[:] = (np.abs(earr) * 10).astype(w.array.dtype)
+    for form in ('xdr', 'ascii'):
+        srcs[f'{form}_float'] = work / f'tr_ep_{form}.rsf'
+        run(build, 'dd', f'form={form}', esrc, out=srcs[f'{form}_float'])
+    want_in = bound_keys(rsf.RsfFile(esrc).header)
+    for fmt, path in srcs.items():
+        check(f'[control] the {fmt} file for transp carries the axis keys',
+              bound_keys(rsf.RsfFile(path).header) == want_in,
+              f'{bound_keys(rsf.RsfFile(path).header)}')
+        for plane in (12, 23, 13, 34, 24, 15):
+            a, b = plane // 10, plane % 10
+            out = work / 'tr_ep_out.rsf'
+            p = run(build, 'transp', f'plane={plane}', path, out=out)
+            if p.returncode != 0:
+                check(f'transp plane={plane} {fmt} with epochs runs', False,
+                      p.stderr)
+                continue
+            want = moved_keys(want_in, {a: b, b: a})
+            got  = bound_keys(rsf.RsfFile(out).header)
+            ref  = np.array(rsf.RsfFile(path).array)
+            if b > ref.ndim:
+                ref = ref[(None,) * (b - ref.ndim)]
+            data = np.array(rsf.RsfFile(out).array)
+            check(f'transp plane={plane} {fmt} moves epoch<i>, coord<i> '
+                  f'and coord_<name>_axis with their axes',
+                  got == want and
+                  np.array_equal(data, np.swapaxes(ref, -a, -b)),
+                  f'{got} vs {want}')
+            seen, warned = read_quiet(out)
+            ep = [None] * max(4, b)
+            for i, t in ((1, e1), (2, e2)):
+                j = {a: b, b: a}.get(i, i)
+                ep[j - 1] = np.datetime64(t.rstrip('Z'), 'ns')
+            check(f'transp plane={plane} {fmt}: the reader finds every '
+                  f'epoch and coordinate on its axis, without a warning',
+                  not warned and list(seen[0]) == ep and
+                  seen[1][{a: b, b: a}.get(3, 3) - 1] == [0.0, 1.5, 4.0] and
+                  seen[2] == {'t': ({a: b, b: a}.get(2, 2),
+                                    [0.0, 60.0, 125.0, 180.0])},
+                  f'{seen}, {warned}')
+
+    ## a file without such keys: every free key comes out as it went
+    ## in, look-alikes of the axis keys included, names, values and
+    ## order, so the header is the one transp wrote before.
+    plain = {'epoch': 'x', 'epoch0': 'x', 'epoch10': 'x', 'coordx1': 'x',
+             'coord_': 'x', 'coord_y_axis': 'abc', 'coord_z_axis': '7',
+             'epochs1': 'x', 'starttime': '1505692800.5'}
+    psrc = work / 'tr_plain.rsf'
+    with rsf.create(psrc, axes=eaxes, data_format='native_float',
+                    keys=plain) as w:
+        w.array[:] = earr
+    out = work / 'tr_plain_out.rsf'
+    p = run(build, 'transp', 'plane=13', psrc, out=out)
+    free = [k for k in rsf.RsfFile(out).header if k in plain] \
+        if p.returncode == 0 else None
+    check('transp leaves every other free key as it was',
+          p.returncode == 0 and free == list(plain) and
+          all(rsf.RsfFile(out).header[k].strip('"') == v
+              for k, v in plain.items()),
+          f'exit {p.returncode}, {free}, {p.stderr}')
 
 
 ## ---- pad -----------------------------------------------------------
@@ -1032,6 +1208,34 @@ def test_structure2(build, work):
         check('spray equals numpy repeat',
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
+
+    ## the axes from axis= up move up by one, and epoch<i>, coord<i>
+    ## and coord_<name>_axis with them (issue #367).
+    e1 = '2017-09-18T00:00:00Z'
+    keys = {'epoch1': e1,
+            'coord2': coord_file(work / 's2_c2.rsf', [0.0, 1.0, 3.0, 7.0]),
+            'coord_lat': coord_file(work / 's2_cl.rsf', [4.0, 5.0, 6.0, 7.0]),
+            'coord_lat_axis': '2'}
+    ksrc = work / 's2_keys.rsf'
+    with rsf.create(ksrc, axes=axes, data_format='native_float',
+                    keys=keys) as w:
+        w.array[:] = arr
+    want_in = bound_keys(rsf.RsfFile(ksrc).header)
+    for axis, to in [(1, {1: 2, 2: 3}), (2, {2: 3}), (3, {})]:
+        p = run(build, 'spray', f'axis={axis}', 'n=3', ksrc, out=out)
+        if p.returncode != 0:
+            check(f'spray axis={axis} with epochs runs', False, p.stderr)
+            continue
+        seen, warned = read_quiet(out)
+        t1, c2 = to.get(1, 1), to.get(2, 2)
+        check(f'spray axis={axis} moves epoch<i>, coord<i> and '
+              f'coord_<name>_axis with their axes',
+              bound_keys(rsf.RsfFile(out).header) == moved_keys(want_in, to)
+              and not warned and
+              seen[0][t1 - 1] == np.datetime64(e1.rstrip('Z'), 'ns') and
+              seen[1][c2 - 1] == [0.0, 1.0, 3.0, 7.0] and
+              seen[2] == {'lat': (c2, [4.0, 5.0, 6.0, 7.0])},
+              f'{bound_keys(rsf.RsfFile(out).header)}, {seen}, {warned}')
 
     p = run(build, 'rotate', 'rot1=2', 'rot2=-1', src, out=out)
     check('rotate runs', p.returncode == 0, p.stderr)
