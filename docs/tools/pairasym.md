@@ -58,7 +58,7 @@ int); complex is refused.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |
 | `vlo=` | float | none | the slow edge of the window, m/s: the window ends at d/vlo; must be given |

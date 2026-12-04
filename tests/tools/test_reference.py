@@ -5745,13 +5745,36 @@ def test_pickdisp_kernel(build, work):
                 'vmin=800', 'vmax=2500', *args, srck, out=outk)
         check(f'pickdisp K5 refuses: {msg}', p.returncode != 0 and msg in p.stderr,
               p.stderr[-300:])
-    for blk, msg in (('ZR', 'block ZR reads with J1'), ('RT', 'block RT vanishes')):
+    for blk, msg in (('ZR', 'reads with J1'), ('RT', 'vanishes')):
         srcb, _ = pd_volume_kernel(work, 2048, dt, r, cf, 'j0', names=f'ZZ,{blk}',
                                    name='pd_vol_kb.rsf')
-        p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
-                'vmin=800', 'vmax=2500', f'block={blk}', srcb, out=outk)
-        check(f'pickdisp K5 refuses {blk}', p.returncode != 0 and msg in p.stderr,
-              p.stderr[-300:])
+        for sel, lbl in ((blk, blk), ('1', f'1 ({blk})')):
+            p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
+                    'vmin=800', 'vmax=2500', f'block={sel}', srcb, out=outk)
+            check(f'pickdisp K5 refuses {blk} given as block={sel}',
+                  p.returncode != 0 and f'block {lbl} {msg}' in p.stderr, p.stderr[-300:])
+
+    ## K6, issue #368: a block by index is held to the kernel of its name
+    ## in xcorr_blocks=, and a list a window of axis 4 left with more
+    ## names than blocks is refused; by name and by index with the right
+    ## kernel, and by index on a volume with no list, the same bytes
+    base6 = [f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7', 'vmin=800', 'vmax=2500',
+             'nv=341', 'tier=1']
+    p = run(build, 'pickdisp', *base6, 'block=1', srck, out=outk)
+    check('pickdisp K6 refuses block=1, RR in the list, under kernel=j0',
+          p.returncode == 1 and 'block 1 (RR) reads with kernel=dj1, not kernel=j0' in p.stderr,
+          p.stderr[-300:])
+    src1, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', name='pd_vol_k1.rsf')
+    outs = {}
+    for tag, sel, src in (('name', 'block=RR', srck), ('index', 'block=1', srck),
+                          ('nolist', 'block=0', src1)):
+        outs[tag] = work / f'pd_k6_{tag}.rsf'
+        p = run(build, 'pickdisp', *base6, sel, 'kernel=dj1', src, out=outs[tag])
+        check(f'pickdisp K6 kernel=dj1 {sel} runs ({tag})', p.returncode == 0, p.stderr[-300:])
+    same = all(o.exists() for o in outs.values()) and \
+        len({read_output(o).tobytes() for o in outs.values()}) == 1
+    check('pickdisp K6 RR by name, by index, and by index with no list: the same bytes', same)
+    stale_blocks(build, work, 'pd_k6', src1, 'pickdisp', *base6, out=outk)
 
 
 ## ---- raytomo ---------------------------------------------------------
@@ -6235,6 +6258,33 @@ def sl_recs(work, tag, xy):
     return p
 
 
+def stale_blocks(build, work, tag, vol, tool, *args, out=None):
+    '''
+    Issue #368: vol, a volume of one block, put as the blocks ZZ and RR
+    of a named volume and windowed on axis 4 to RR, as gbwindow leaves
+    it: two names over one block. The tool must refuse it in one line
+    naming the file and both counts, for the default block and for
+    block=RR.
+    '''
+    f   = rsf.RsfFile(vol)
+    v   = np.array(f.array)
+    two = work / f'{tag}_stale2.rsf'
+    with rsf.create(two, axes=list(f.axes[:3]) + [rsf.Axis(2, 1.0, 0.0, 'Block', None)],
+                    data_format='native_float', keys={'xcorr_blocks': 'ZZ,RR'}) as w:
+        w.array[:] = np.stack([v, v]).reshape(w.array.shape)
+    one = work / f'{tag}_stale1.rsf'
+    pw  = run(build, 'window', 'n4=1', 'f4=1', two, out=one)
+    msg = f'{one} names 2 blocks in xcorr_blocks= but holds 1 (n4=1)'
+    for blk in ([], ['block=RR']):
+        p     = run(build, tool, *args, *blk, one, out=out)
+        lines = p.stderr.strip().splitlines()
+        which = blk[0] if blk else 'the default block'
+        check(f'{tool} refuses a window of axis 4 that kept every name ({which}, issue #368)',
+              pw.returncode == 0 and p.returncode == 1 and len(lines) == 1 and
+              lines[0].startswith(f'{tool}: {msg}') and 'window of axis 4' in lines[0],
+              pw.stderr + p.stderr)
+
+
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
     '''every pair's wavelet at +d/v0 (sides='+'), or at both +-d/v0 (sides='+-'),
     the station swap filled as the time reverse.'''
@@ -6326,6 +6376,7 @@ def test_pairasym(build, work):
           and np.array_equal(read_output(o_a), read_output(o_b))
           and np.allclose(read_output(o_a).reshape(-1, 9), got, rtol=1e-6),
           pa.stderr + pb.stderr)
+    stale_blocks(build, work, 'sl_s3', vp, 'pairasym', f'recs={rp}', *band, out=out2)
     ## a volume whose masters are not every station refuses
     vpm = sl_volume(work, 's3m', vol[:2], o1, dt)
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
@@ -6508,6 +6559,9 @@ def test_backproject(build, work):
     check('backproject S6 runs', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return
+    stale_blocks(build, work, 'sl_s6', vp, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4',
+                 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500',
+                 out=work / 'sl_s6_refused.rsf')
     peaks = read_output(pk).reshape(-1, 6)
     row   = peaks[1]
     check('backproject S6 the map at the source velocity peaks at the source node',
@@ -8131,6 +8185,8 @@ def test_ftan(build, work):
     check('ftan F1 runs', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return
+    stale_blocks(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+                 'fmax=1', 'nf=1', *win, out=work / 'ft_f1_refused.rsf')
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -8595,6 +8651,8 @@ def test_eikonal(build, work):
             check(f'eikonal E1 {tag}: {k} equals the numpy evaluation of sect. 5',
                   np.allclose(g, ref[k], rtol=1e-4, atol=1e-4 if 'fast' in k else 1e-6),
                   f'{np.abs(g - ref[k]).max()}')
+    stale_blocks(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
+                 out=work / 'ek_e1_refused.rsf')
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',
@@ -9779,6 +9837,38 @@ def test_zerocross(build, work):
         check(f'zerocross Z9 refuses: {msg}', pb.returncode == 0 and p.returncode != 0 and
               msg in p.stderr, p.stderr)
     check('zerocross Z9 a refusal leaves nothing behind', not (work / 'zc_refused.rsf').exists())
+
+    ## Z10, issue #368: a block by index takes the kernel of its name in
+    ## xcorr_blocks=, as the name does, and a list a window of axis 4 left
+    ## with more names than blocks is refused; RR by name, by index, and
+    ## by index with kernel=dj1 on a volume with no list, the same bytes
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'block=1', named,
+            out=work / 'zc_refused.rsf')
+    check('zerocross Z10 refuses block=1, RT in the list',
+          p.returncode == 1 and 'block 1 (RT) has no diffuse-field kernel' in p.stderr, p.stderr)
+    v2  = read_output(paths2['vol'])
+    rr  = {'vol': work / 'zc_rr.rsf', 'recs': paths2['recs']}
+    write_input(rr['vol'], np.stack([v, v2]), [rsf.Axis(801, 0.05, -20.0, None, None),
+                                               rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(2, 1.0, 0.0, None, None)])
+    pn = run(build, 'put', 'xcorr_blocks=ZZ,RR', rr['vol'], out=work / 'zc_rr_named.rsf')
+    rr['vol'] = work / 'zc_rr_named.rsf'
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'block=1', 'kernel=j0', rr['vol'],
+            out=work / 'zc_refused.rsf')
+    check('zerocross Z10 refuses block=1, RR in the list, under kernel=j0',
+          pn.returncode == 0 and p.returncode == 1 and
+          'block 1 (RR) reads with kernel=dj1, not kernel=j0' in p.stderr, p.stderr)
+    got10 = {}
+    for tag, src, args in (('name', rr, ['block=RR']), ('index', rr, ['block=1']),
+                           ('nolist', paths2, ['block=0', 'kernel=dj1'])):
+        p, got10[tag] = zc_run(build, work, f'z10{tag}', src, *base, 'smin=0', *args)
+        check(f'zerocross Z10 {" ".join(args)} runs ({tag})', got10[tag] is not None, p.stderr)
+    check('zerocross Z10 RR by name, by index, and by index with no list: the same bytes, '
+          'Z5\'s', all(g is not None for g in got10.values()) and g5 is not None and
+          all(got10[t][k].tobytes() == g5[k].tobytes() for t in got10 for k in g5))
+    stale_blocks(build, work, 'zc_z10', paths2['vol'], 'zerocross', f'recs={paths["recs"]}',
+                 out=work / 'zc_refused.rsf')
 
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---

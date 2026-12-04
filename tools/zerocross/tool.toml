@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -85,6 +86,12 @@ cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=
 expect  = "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
 refuses = true
 
+[[example]]
+title   = "A window of axis 4 that kept every block name is refused"
+cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | {gb}put xcorr_blocks=ZZ,RR | {gb}window n4=1 f4=1 | {gb}zerocross recs=r.rsf"
+expect  = "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept"
+refuses = true
+
 [[param]]
 name = "recs"
 type = "string"
@@ -94,7 +101,7 @@ doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; mus
 name = "block"
 type = "string"
 default = "ZZ when the blocks are named, else 0"
-doc  = "the block, by its name in xcorr_blocks= or by index; RT, TR, ZT and TZ are refused, having no diffuse-field kernel"
+doc  = "the block, by its name in xcorr_blocks= or by index; a block given by index takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "kernel"
