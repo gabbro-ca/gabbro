@@ -525,7 +525,8 @@ def _downstream(flow, names):
 
 
 def cmd_cancel(flow, args):
-    from .slurm import SlurmError, base_of, cancel_jobs
+    from .slurm import LIVE_STATES, SlurmError, base_of, cancel_jobs, \
+        queue_state
     jobs = _jobs_of(flow)
     if not jobs:
         print('nothing submitted; no jobs to cancel')
@@ -542,12 +543,28 @@ def cmd_cancel(flow, args):
                 return 2
         ## a dependent of a cancelled job can never be satisfied, so
         ## it goes too: the reaping PLAN sect. 6.5 asks for.
-        ids = sorted({jobs[n] for n in _downstream(flow, names)
-                      if n in jobs})
+        mine = {jobs[n] for n in _downstream(flow, names) if n in jobs}
     else:
-        ## whole submissions: an array as one, but never a step's
-        ## allocation, which is the user's own session.
-        ids = sorted({j if '.' in j else base_of(j) for j in jobs.values()})
+        mine = set(jobs.values())
+    ## without targets, whole submissions: an array as one, but never
+    ## a step's allocation, which is the user's own session.
+    whole = {j: j if args.targets or '.' in j else base_of(j) for j in mine}
+    ## a job the queue no longer holds has ended and is not cancelled
+    ## (issue #236); one neither squeue nor sacct knows is left to
+    ## scancel, which says so itself.
+    try:
+        q = queue_state(mine)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    ended = {j for j in mine
+             if q.get(j, {}).get('state') not in (None, *LIVE_STATES)}
+    ids   = sorted({whole[j] for j in mine - ended})
+    gone  = sorted({whole[j] for j in ended} - set(ids))
+    if not ids:
+        print('nothing to cancel; every job has ended: ' + ' '.join(gone)
+              if gone else 'nothing to cancel')
+        return 0
     try:
         refused = cancel_jobs(ids)
     except SlurmError as exc:
@@ -557,6 +574,8 @@ def cmd_cancel(flow, args):
         print(f'scancel {jid}: {why}', file=sys.stderr)
     print(f'cancelled {len(ids) - len(refused)} job(s): '
           + ' '.join(j for j in ids if j not in dict(refused)))
+    if gone:
+        print('already ended, not cancelled: ' + ' '.join(gone))
     return 1 if refused else 0
 
 

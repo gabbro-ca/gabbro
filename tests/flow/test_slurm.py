@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -1192,8 +1192,26 @@ def body(root):
         (stub / 'sacct.fail').unlink()
         (stub / 'squeue.fail').unlink()
 
+        ## jobs that have all ended: nothing is cancelled, with or
+        ## without targets, and the count says so (issue #236).
+        (stub / 'squeue.out').write_text('')
+        (stub / 'sacct.out').write_text(
+            (stub / 'sacct.out').read_text()
+            + f'{lid}|COMPLETED|0:0|00:00:01||n1\n')
+        for argv in ((), ('--targets', 'w-1')):
+            rc, out = gb('cancel', *argv)
+            check(f'cancel{"".join(" " + a for a in argv)} of ended jobs cancels none',
+                  rc == 0 and not calls(stub, 'scancel') and
+                  out.startswith('nothing to cancel; every job has ended')
+                  and 'cancelled' not in out, out)
+
         ## cancel one element: its job and everything downstream of
-        ## it go, the unrelated loner stays.
+        ## it go, the unrelated loner stays. the element runs and the
+        ## two behind it wait, so the queue holds all three.
+        (stub / 'squeue.out').write_text(
+            f'{base}_1|RUNNING|0:10|n1\n'
+            f'{sid}|PENDING|0:00|(Dependency)\n'
+            f'{lid}|PENDING|0:00|(Priority)\n')
         rc, out = gb('cancel', '--targets', 'w-1')
         got = calls(stub, 'scancel')
         check('cancel --targets exits 0', rc == 0, out)
@@ -1210,6 +1228,16 @@ def body(root):
               sorted(got) == sorted([base, sid, lid]), repr(got))
         check('cancel says what it did',
               f'{len(got)} job(s)' in out, out)
+        ## one live job of three: one is counted, and the ended two
+        ## are named as such.
+        (stub / 'scancel.calls').unlink()
+        (stub / 'squeue.out').write_text(f'{lid}|PENDING|0:00|(Priority)\n')
+        rc, out = gb('cancel')
+        check('cancel counts only the jobs the queue held',
+              calls(stub, 'scancel') == [lid] and
+              f'cancelled 1 job(s): {lid}\n' in out and
+              f'already ended, not cancelled: {base} {sid}' in out,
+              repr(calls(stub, 'scancel')) + out)
 
         ## suggestions from the scraped peaks: the widest element
         ## sets the group's memory, the longest its time.

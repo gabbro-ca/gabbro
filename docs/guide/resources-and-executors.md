@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-12-03 22:37 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -420,7 +420,11 @@ no row at all and reads `unknown`, as tutorial 3 shows.
 an array as one id; on the cluster above, four recordings, the array
 of four that filtered them, and their mean printed `cancelled 6 job(s): 90 91 92 93 94
 95`. With `--targets`, it cancels those tasks' jobs and every job
-downstream of them, which could never start.
+downstream of them, which could never start. It asks the queue first
+and cancels only the jobs it still holds, pending, running and the
+like; a job that has ended is named on a line of its own, `already
+ended, not cancelled: ...`, and when every one has ended it prints
+`nothing to cancel; every job has ended: ...` and cancels nothing.
 
 **`gb resources suggest`** reads the sidecars and prints `sbatch`
 values per task, or per mapped group sized by its widest and longest
