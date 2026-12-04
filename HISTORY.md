@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ee2d5afb` (2026-12-04) grey, wiggle, graph: help, gb doc and the manual say pack= and binary= are ignored
 - `671a7604` (2026-12-03) cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
