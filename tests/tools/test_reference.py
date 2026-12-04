@@ -2426,6 +2426,47 @@ def test_correlate(build, work):
           and np.count_nonzero(got) == 1,
           f'exit {p.returncode}, {got}, {p.stderr}')
 
+    ## float64 (issue #195): the four pairings of float and double,
+    ## pairwise and one-against-many. two floats give float; a double
+    ## on either side gives native_double, the float one widened
+    ## exactly, held to numpy in float64 at the double tolerance
+    a64 = fine64(rng, (4, 30))
+    b64 = fine64(rng, (4, 30))
+    w64 = fine64(rng, 9)
+    write_double(work / 'cor_a64.rsf', a64, axes)
+    write_double(work / 'cor_b64.rsf', b64, axes)
+    write_double(work / 'cor_w64.rsf', w64,
+                 [rsf.Axis(9, 0.004, -0.016, 'Time', 's')])
+    for name, first, second, aa, other, maxlag, fmt in [
+        ('float and float', asrc, bsrc, arr, brr, 10, 'native_float'),
+        ('double and float', work / 'cor_a64.rsf', bsrc, a64, brr, 10,
+         'native_double'),
+        ('float and double', asrc, work / 'cor_b64.rsf', arr, b64, 10,
+         'native_double'),
+        ('double and double', work / 'cor_a64.rsf', work / 'cor_b64.rsf',
+         a64, b64, 10, 'native_double'),
+        ('double against a double trace', work / 'cor_a64.rsf',
+         work / 'cor_w64.rsf', a64, [w64] * 4, 8, 'native_double'),
+        ('float against a double trace', asrc, work / 'cor_w64.rsf', arr,
+         [w64] * 4, 8, 'native_double'),
+    ]:
+        out = work / 'cor_out64.rsf'
+        p = run(build, 'correlate', first, second, f'maxlag={maxlag}',
+                out=out)
+        check(f'correlate {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'correlate {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        ref = np.stack([corr(a, b, maxlag) for a, b in zip(aa, other)])
+        got = read_output(out)
+        tol = DTOL if fmt == 'native_double' else 1e-6
+        check(f'correlate {name} matches numpy float64 to {tol:g}',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=tol, atol=tol),
+              f'max diff {np.max(np.abs(got - ref))}'
+              if got.shape == ref.shape else f'shape {got.shape}')
+
 
 ## ---- histogram -----------------------------------------------------
 ## integer counts against numpy.histogram, exact: same edges, same
@@ -3140,6 +3181,35 @@ def test_deco(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'deco {" ".join(args)} matches the direct solve', ok,
               detail)
+
+    ## float64 (issue #195): the same cases on a double input of
+    ## values float32 cannot hold, written as native_double and held
+    ## to the direct solve in float64 at the double tolerance
+    a64  = np.stack([np.convolve(r, wav)[:80] for r in refl]) + 1e-9
+    src8 = work / 'dec_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(80, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, nf, gap, eps, ens in [
+        (['nf=6'],                          6,  1, 0.001, False),
+        (['nf=10', 'gap=3'],                10, 3, 0.001, False),
+        (['nf=8', 'ensemble=y'],            8,  1, 0.001, True),
+    ]:
+        out = work / 'dec_out64.rsf'
+        name = f'deco {" ".join(args)} on double'
+        p = run(build, 'deco', *args, src8, out=out)
+        check(f'{name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'{name} writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ref = deco_ref(a64, nf, gap, eps, ens)
+        got = read_output(out)
+        check(f'{name} matches the direct solve in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}'
+              if got.shape == ref.shape else f'shape {got.shape}')
 
 
 ## ---- nmo -----------------------------------------------------------
@@ -5058,6 +5128,35 @@ def test_psd(build, work):
               got.shape[1] == n // 2 + 1, repr(got.shape))
     p = run(build, 'psd', 'taper=tukey', src, out=out)
     check('psd refuses an unknown taper', p.returncode != 0)
+
+    ## float64 (issue #195): a double input's densities are written as
+    ## native_double, held to numpy's float64 construction at the
+    ## double tolerance, relative to each spectrum's peak, both tapers
+    for n in (4096, 4095):
+        x64  = fine64(rng, (3, n)) * 2.0
+        src8 = work / f'psd_noise64_{n}.rsf'
+        out8 = work / 'psd_out64.rsf'
+        write_double(src8, x64, [
+            rsf.Axis(n, d, 0.0, 'Time', 's'),
+            rsf.Axis(3, 1.0, 0.0, None, None)])
+        for hann in (True, False):
+            args = [] if hann else ['taper=none']
+            name = f'psd {"hann" if hann else "taper=none"} n={n} on double'
+            p = run(build, 'psd', *args, src8, out=out8)
+            check(f'{name} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            check(f'{name} writes native_double',
+                  out_format(out8) == 'native_double', out_format(out8))
+            got = read_output(out8)
+            ref, _w, _u = psd_ref(x64, d, hann)
+            check(f'{name} matches numpy float64 to {DTOL:g} of the peak',
+                  got.dtype == np.float64 and got.shape == ref.shape and
+                  np.allclose(got, ref, rtol=DTOL,
+                              atol=DTOL * ref.max(axis=1, keepdims=True)),
+                  f'max diff {np.abs(got - ref).max() / ref.max():.2e} '
+                  f'of the peak' if got.shape == ref.shape else
+                  f'shape {got.shape}')
 
 
 ## ---- the thread count ---------------------------------------------------
@@ -8342,9 +8441,11 @@ def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref, noise='both'):
 
 def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', amin=0.3,
                  smin=3.0, nwl=1.0, phi0=0.125, t0mute=2, stackr=800.0, stackwl=1.0,
-                 noise='both'):
+                 noise='both', f32=True):
     '''every output of sect. 4 for vol [master, receiver, lag]: the pairs, a dict of
-    [pair, band], and the cells measured in both gathers.'''
+    [pair, band], and the cells measured in both gathers. f32 reads the volume as
+    float32 and holds the first gather's ratio as one, as a float input does; a
+    double input (issue #195) keeps both whole.'''
     n, n1 = len(xy), vol.shape[-1]
     it0   = int(round(-o1 / dt))
     npos  = n1 - it0
@@ -8361,7 +8462,7 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', ami
     crs   = [float(np.interp(fk, ref[:, 0], ref[:, 1])) for fk in fks]
     for m in range(n):
         rr  = dist[m]
-        x   = vol[m].astype('=f4').astype('=f8')
+        x   = vol[m].astype('=f4').astype('=f8') if f32 else vol[m].astype('=f8')
         live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
         xp  = x[:, it0:] * w
         xn  = np.zeros_like(xp)
@@ -8436,7 +8537,7 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', ami
                 tp += np.floor((tref - tp) * fk + 0.5) / fk
                 if tp <= 0:
                     continue
-                snr = 0.5 * (float(np.float32(a[2])) + b[2])
+                snr = 0.5 * ((float(np.float32(a[2])) if f32 else a[2]) + b[2])
                 cnt = a[3] + b[3]
                 nboth += 1
             elif a is not None or b is not None:
@@ -8614,6 +8715,102 @@ def test_ftan(build, work):
         outs.append(g6['bytes'] if g6 is not None else None)
     check('ftan F3 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## float64 (issue #195): F3's volume as native_double, with recs= and
+    ## ref= double and with them float. the group velocity and the grids of
+    ## measurements are written as native_double and equal numpy's float64
+    ## evaluation of sect. 4, the first gather's ratio held whole, at the
+    ## double tolerance; nstkout=, a count, stays float, and pairout= is
+    ## native_double, the indices and recs='s coordinates exact
+    vp64 = work / 'ft_f6_64.rsf'
+    write_double(vp64, vol6, [rsf.Axis(n1, dt, o1, 'Lag', 's'),
+                              rsf.Axis(6, 1.0, 0.0, 'Receiver', None),
+                              rsf.Axis(6, 1.0, 0.0, 'Master', None)])
+    rp64 = work / 'ft_f6_recs64.rsf'
+    write_double(rp64, xy6, [rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    cv64 = curve.astype('=f8') + np.array([0.0, 1e-9])
+    cp64 = work / 'ft_f6_ref64.rsf'
+    write_double(cp64, cv64, [rsf.Axis(2, 1.0, 0.0, None, None),
+                              rsf.Axis(3, 1.0, 0.0, None, None)])
+    kinds = {k: 'native_double' for k in FT_KEYS}
+    kinds['nstk'] = 'native_float'
+    ij6   = np.array([(m, r) for m in range(6) for r in range(m + 1, 6)])
+
+    def ft_pairs(xyx):
+        '''pairout='s table: master, receiver, their x and y from recs=.'''
+        return np.column_stack([ij6, xyx[ij6[:, 0]], xyx[ij6[:, 1]]])
+
+    for tag, rpx, cpx, xyx, cvx, args, kw in (
+            ('double recs= and ref=, the stack', rp64, cp64, xy6, cv64,
+             ['stackr=1500', 'nwl=0.5'], dict(stackr=1500.0, nwl=0.5)),
+            ('double recs= and ref=, no stack', rp64, cp64, xy6, cv64,
+             ['stackr=0', 'nwl=0.5'], dict(stackr=0.0, nwl=0.5)),
+            ('float recs= and ref=, the stack', rp6, cp6,
+             xy6.astype('=f4').astype('=f8'), curve, ['stackr=1500', 'nwl=0.5'],
+             dict(stackr=1500.0, nwl=0.5))):
+        p6, g6 = ft_run(build, work, 'f6d', vp64, rpx, *band, f'ref={cpx}', *args)
+        check(f'ftan F3 on double, {tag}, runs', p6.returncode == 0, p6.stderr)
+        if p6.returncode != 0:
+            continue
+        fmts = {k: out_format(work / f'ft_f6d_{k}.rsf') for k in FT_KEYS + ('pairs',)}
+        check(f'ftan F3 on double, {tag}: the velocities, measurements and pairout= are '
+              'native_double, nstkout= native_float',
+              all(fmts[k] == kinds[k] for k in FT_KEYS) and fmts['pairs'] == 'native_double',
+              f'{fmts}')
+        check(f'ftan F3 on double, {tag}: pairout= holds the indices and recs=\'s '
+              'coordinates exactly',
+              g6['pairs'].dtype == np.float64 and np.array_equal(g6['pairs'], ft_pairs(xyx)),
+              f'{np.abs(g6["pairs"] - ft_pairs(xyx)).max()}')
+        _, ref, nboth = ft_reference(vol6, xyx, o1, dt, fks, 300.0, 3000.0, cvx, f32=False,
+                                     **kw)
+        meas = ref['nstk'] > 0
+        check(f'ftan F3 on double, {tag}: the pairs and bands measured are numpy\'s',
+              np.array_equal(g6['nstk'] > 0, meas) and meas.sum() >= 30
+              and f' {nboth} in both gathers' in p6.stderr,
+              f'{(g6["nstk"] > 0).sum()} against {meas.sum()}')
+        ## the ratio divides by an rms of some hundred samples, summed in
+        ## numpy's pairwise order and the tool's running one: 1e-12
+        for k in FT_KEYS:
+            tol = 1e-12 if k == 'snr' else DTOL
+            check(f'ftan F3 on double, {tag}: {k} equals numpy\'s float64 evaluation to '
+                  f'{tol:g}',
+                  g6[k].shape == ref[k].shape and np.allclose(g6[k], ref[k], rtol=tol,
+                                                              atol=DTOL),
+                  f'{np.abs(g6[k] - ref[k]).max() if g6[k].shape == ref[k].shape else g6[k].shape}')
+    ## recs= and ref= read either type: double, holding float32's values,
+    ## they give a float volume the bytes they give it as float
+    rq = work / 'ft_f6_recs64q.rsf'
+    cq = work / 'ft_f6_ref64q.rsf'
+    write_double(rq, xy6.astype('=f4'), [rsf.Axis(2, 1.0, 0.0, None, None),
+                                         rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    write_double(cq, curve, [rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(3, 1.0, 0.0, None, None)])
+    pq, gq = ft_run(build, work, 'f6q', vp6, rq, *band, f'ref={cq}', 'stackr=1500')
+    pr, gr = ft_run(build, work, 'f6r', vp6, rp6, *band, f'ref={cp6}', 'stackr=1500')
+    check('ftan recs= and ref= as double give a float volume the float bytes they give as '
+          'float', gq is not None and gr is not None and gq['bytes'] == gr['bytes']
+          and np.array_equal(gq['pairs'], gr['pairs'])
+          and out_format(work / 'ft_f6q_group.rsf') == 'native_float',
+          f'{pq.stderr} {pr.stderr}')
+    ## pairout= copies recs='s coordinates: a double recs= at UTM size,
+    ## which float32 would move by about 0.1 m, makes it native_double and
+    ## held whole beside a float volume's float velocities; float recs=
+    ## with a float volume keeps it float (the control)
+    xyu = xy6 + np.array([513555.1943337446, 4122159.823799085])
+    ru  = work / 'ft_f6_recsutm.rsf'
+    write_double(ru, xyu, [rsf.Axis(2, 1.0, 0.0, None, None),
+                           rsf.Axis(6, 1.0, 0.0, 'Receiver', None)])
+    pu, gu = ft_run(build, work, 'f6u', vp6, ru, *band, f'ref={cp6}', 'stackr=1500')
+    check('ftan pairout= of a float volume and a double recs= is native_double and holds the '
+          'coordinates whole, the group velocity native_float',
+          gu is not None and out_format(work / 'ft_f6u_pairs.rsf') == 'native_double'
+          and np.array_equal(gu['pairs'], ft_pairs(xyu))
+          and out_format(work / 'ft_f6u_group.rsf') == 'native_float',
+          pu.stderr if gu is None else f'{np.abs(gu["pairs"] - ft_pairs(xyu)).max()}')
+    check('ftan pairout= of a float volume and float recs= is native_float [control]',
+          gr is not None and out_format(work / 'ft_f6r_pairs.rsf') == 'native_float'
+          and np.array_equal(gr['pairs'], ft_pairs(xy6.astype('=f4').astype('=f8'))))
 
     ## F4, METHODS item 6: c = 1000 m/s, U = 700 m/s, 273 receivers on a
     ## 100 m grid 1 to 3 km from the source (21 by 13 here; the methods do

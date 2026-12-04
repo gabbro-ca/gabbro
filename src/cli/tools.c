@@ -624,16 +624,19 @@ static const char desc_correlate[] =
     "is in samples and is the longer length less one unless said,\n"
     "every lag at which the two lengths overlap; one past any overlap\n"
     "is refused. The intervals must match exactly. Both inputs are\n"
-    "held whole in memory, and the output beside them. Float data\n"
-    "only; run dd first for anything else.\n";
+    "held whole in memory, and the output beside them. Float or double\n"
+    "data; run dd first for anything else. The sums are double either\n"
+    "way; two float inputs give a float output, and a double input, or\n"
+    "one of each, gives a double output (native_double), the float one\n"
+    "widened exactly.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
-    { "a.rsf", "one", "float",
+    { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "b.rsf", "one", "float",
+    { "b.rsf", "one", "float or double",
       "one trace, or the first input's shape exactly; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {
@@ -1234,14 +1237,16 @@ static const char desc_deco[] =
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
     "output sits on the input's own grid. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The autocorrelation, the solve and the\n"
+    "filter are double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_deco[] = {
     "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
 };
 static const gb_input inputs_deco[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deco[] = {
@@ -2181,14 +2186,14 @@ static const char *const refs_filter[] = {
 
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL },
     { "ref",       "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, drops pairs shorter "
-      "than nwl= wavelengths and sets the stack's moveout and "
-      "radius; must be given", NULL },
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency; it chooses the phase cycle, drops "
+      "pairs shorter than nwl= wavelengths and sets the stack's "
+      "moveout and radius; must be given", NULL },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
       "or by index (default 0)", NULL },
@@ -2229,8 +2234,8 @@ static const gb_param params_ftan[] = {
       "the stack's neighbours keep half as many wavelengths from "
       "the master", NULL },
     { "phi0",      "float",  "0.125",
-      "the phase offset of the arrival in cycles; 1/8 is the "
-      "far-field pi/4", NULL },
+      "the phase offset of the arrival in cycles; the default 1/8 "
+      "is the far-field pi/4 (Lin and others 2008)", NULL },
     { "pad",       "int",    "4 n1",
       "the transform length, rounded up to a power of two; at least "
       "the lags from zero", NULL },
@@ -2274,11 +2279,12 @@ static const gb_param params_ftan[] = {
       "in cycles, 0 to 0.5: frequency by pair", NULL },
     { "nstkout",   "string", NULL,
       "where to write the traces stacked in each measurement, "
-      "summed over the two gathers: frequency by pair, zero where "
-      "not measured", NULL },
+      "summed over the two gathers: float whatever the input, "
+      "frequency by pair, zero where not measured", NULL },
     { "pairout",   "string", NULL,
-      "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+      "where to write the pair geometry: n1 = 6 (master, receiver, "
+      "master x, y, receiver x, y), n2 = pairs; double when the "
+      "volume or recs= is, float when both are", NULL },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2319,8 +2325,7 @@ static const char desc_ftan[] =
     "the window by 2 s, on both sides (noise=both) or after it\n"
     "(noise=after); the phase time is the group time less (the phase at\n"
     "the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The\n"
-    "default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others\n"
-    "2008). The two gathers' group times are averaged, and their phase\n"
+    "two gathers' group times are averaged, and their phase\n"
     "times as phases, then put on the cycle nearest d/c(f); a gather\n"
     "that measures nothing leaves the other's. A trace of zeros or with\n"
     "a sample that is not finite is no trace: it is not measured and\n"
@@ -2336,19 +2341,20 @@ static const char desc_ftan[] =
     "pair's trace in m's gather, for every pair and band. xcorr puts\n"
     "energy that reaches the master later at positive lag, so a source\n"
     "nearer the receiver makes the asymmetry positive. pairout= writes\n"
-    "n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's\n"
-    "pairs=. The volume is read once, a master at a time, with one\n"
-    "master's spectra in memory, about 32 n2 (pad + n1) bytes, and the\n"
-    "outputs, 44 bytes a pair and band; the receivers run in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. stderr says the\n"
-    "fraction measured, how much in both gathers, and the mean stack.\n"
-    "Float data only.\n";
+    "raytomo's pairs= (n1 = 6), double when the volume or recs= is. The\n"
+    "volume is read once, a master at a time, with one master's spectra\n"
+    "in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes\n"
+    "a pair and band (68 double); the receivers run in parallel (OpenMP)\n"
+    "with the same bytes at any thread count. stderr says the fraction\n"
+    "measured, how much in both gathers, and the mean stack. Float or\n"
+    "double: the velocities and measurements take the volume's type;\n"
+    "nstkout= stays float.\n";
 static const char *const usage_ftan[] = {
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf",
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf",
 };
 static const gb_input inputs_ftan[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_ftan[] = {
@@ -4393,13 +4399,15 @@ static const char desc_psd[] =
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
     "zero or less, or one that is not finite, is refused. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else. The\n"
+    "transform is double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
 };
 static const gb_input inputs_psd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_psd[] = {

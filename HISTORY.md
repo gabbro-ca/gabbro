@@ -104,19 +104,27 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `a6722a38` (2026-12-03) velan: the block tails are tlx and tly, names the clean-room gate passes
+- `dd8fe986` (2026-12-03) ftan-eikonal spec: sect. 2 says ftan reads recs= and ref= as float or double, eikonal as float
+- `30615fe5` (2026-12-03) ftan_core.h: the double wrapper nothing calls is dropped
+- `a3e3bbf6` (2026-12-03) ftan: a float recs= and ref= are held as float, as before, and a double one as double
+- `31e7e774` (2026-12-03) ftan: pairout= is double when the volume or recs= is, the coordinates as recs= holds them
 - `c0a11db5` (2026-12-03) stack: the double declarations aligned and the rms branch within 79 columns
 - `39f418d4` (2026-12-03) nmo, inmo: the pages say lying flat, arrives at and moves to
 - `b1291156` (2026-12-03) velan: a double gather's windows are summed from their own samples
 - `a236c3f9` (2026-12-03) qc-chain spec: the winselect amendment says kept windows, wrapped to the page
 - `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
+- `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
 - `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
 - `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
 - `68af0abb` (2026-12-03) velan: double in gives double out
 - `516e2ad7` (2026-12-03) inmo: double in gives double out, the gather or vel= alike
+- `86fc50aa` (2026-12-03) deco: double in gives double out, the solve double either way
 - `a382056e` (2026-12-03) nmo: double in gives double out, the gather or vel= alike
 - `c3926ac1` (2026-12-03) quantile: takes native_double and writes it, ranked in double
+- `3aefb6a6` (2026-12-03) psd: double in gives double out, the transform double either way
 - `18ac926b` (2026-12-03) histogram: takes native_double and bins it in double; the counts stay int
+- `94f3937a` (2026-12-03) correlate: double in gives double out, and a double on either side promotes the pair
 - `34afd307` (2026-12-03) dix: double in gives double out, both ways
 - `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
