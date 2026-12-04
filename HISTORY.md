@@ -106,6 +106,7 @@ Newest entries appear at the top of each section.
 - `de7fbac4` (2026-12-04) manuals: every example's command is a line per command, none over 80 characters
 - `0d5ed74d` (2026-12-04) cli: gb doc sets a multi-line example under its prompt
 - `39d7488b` (2026-12-04) manuals: no example sends its stderr to /dev/null
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `c5478b77` (2026-12-03) cli: an example that needs a python module says so in gb doc, on its page and in --describe
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
