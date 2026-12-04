@@ -26,7 +26,9 @@ multiplies every trace of the window, and maskout= writes it, one
 trace per window, so a panel can show what went. A quiet window
 loses its loudest pct= percent like any other; that is the
 published method. pct=0 and a window shorter than twice len= are
-refused. The input streams a window at a time: a file is read
+refused, and so is an input whose axis 2 is labelled Window, as
+segment writes it, since its windows lie where the receivers
+belong; transp plane=23 puts them last. The input streams a window at a time: a file is read
 twice, a block of traces each time, once for the stack and once
 for the mask, so only a few traces are in memory; a pipe, which
 cannot be read twice, holds one window whole in memory. Float
@@ -86,6 +88,18 @@ refuses with:
 
 ```
 eventmask: len=150 tapers 300 samples of a window of 8
+```
+
+**Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last**
+
+```sh
+gbspike n1=8 | gbsegment len=4 hop=2 | gbeventmask len=0
+```
+
+refuses with:
+
+```
+eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first
 ```
 
 ## References

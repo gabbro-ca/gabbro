@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,7 +41,9 @@ multiplies every trace of the window, and maskout= writes it, one
 trace per window, so a panel can show what went. A quiet window
 loses its loudest pct= percent like any other; that is the
 published method. pct=0 and a window shorter than twice len= are
-refused. The input streams a window at a time: a file is read
+refused, and so is an input whose axis 2 is labelled Window, as
+segment writes it, since its windows lie where the receivers
+belong; transp plane=23 puts them last. The input streams a window at a time: a file is read
 twice, a block of traces each time, once for the stack and once
 for the mask, so only a few traces are in memory; a pipe, which
 cannot be read twice, holds one window whole in memory. Float
@@ -74,6 +76,12 @@ expect  = "0:             0            0            0            0            0"
 title   = "The default taper needs a window of at least 300 samples"
 cmd     = "{gb}spike n1=8 k1=4 | {gb}eventmask"
 expect  = "eventmask: len=150 tapers 300 samples of a window of 8"
+refuses = true
+
+[[example]]
+title   = "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last"
+cmd     = "{gb}spike n1=8 | {gb}segment len=4 hop=2 | {gb}eventmask len=0"
+expect  = "eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first"
 refuses = true
 
 [[param]]

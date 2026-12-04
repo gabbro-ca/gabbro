@@ -1940,7 +1940,9 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. The input streams a window at a time: a file is read\n"
+    "refused, and so is an input whose axis 2 is labelled Window, as\n"
+    "segment writes it, since its windows lie where the receivers\n"
+    "belong; transp plane=23 puts them last. The input streams a window at a time: a file is read\n"
     "twice, a block of traces each time, once for the stack and once\n"
     "for the mask, so only a few traces are in memory; a pipe, which\n"
     "cannot be read twice, holds one window whole in memory. Float\n"
@@ -1963,6 +1965,9 @@ static const gb_example examples_eventmask[] = {
     { "The default taper needs a window of at least 300 samples",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask",
       "eventmask: len=150 tapers 300 samples of a window of 8", 1 },
+    { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "eventmask len=0",
+      "eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1 },
 };
 static const char *const refs_eventmask[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -6562,6 +6567,9 @@ static const char desc_winselect[] =
     "input order, before any refusal, so the diagnostic outlives a run\n"
     "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
     "more than one index is refused; put the windows on axis 3 first.\n"
+    "So is an input whose axis 2 is labelled Window, as segment writes\n"
+    "it, since its windows lie where the receivers belong; transp\n"
+    "plane=23 puts them on axis 3.\n"
     "A file input is read twice and never held whole, a few windows\n"
     "at a time in the ranking pass and one in the copying pass; a\n"
     "piped input is held whole within mem= and spilled to a scratch\n"
@@ -6587,6 +6595,9 @@ static const gb_example examples_winselect[] = {
     { "Keeping nothing is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
       "winselect: no window has rms at or below 0.5; the quietest is 1", 1 },
+    { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "winselect keep=50",
+      "winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1 },
 };
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
