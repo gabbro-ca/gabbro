@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9a580249` (2026-12-03) docs: the tool-writing page's last check holds in a tree with other changes
 - `5c1076b0` (2026-12-03) contributing: the declaration's placeholder shows on the rendered page
 - `d77387d5` (2026-12-03) docs: writing a tool of our own, and a reference for the calls it is written with
 - `adc15b07` (2026-12-03) docs: a user's make test carries no WERROR=1
