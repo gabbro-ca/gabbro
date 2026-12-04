@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cfb8df90` (2026-12-03) flow: an input the first tool of a pipeline does not read is refused (#232)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
