@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1a482254` (2026-12-03) guide: formats, what is read and written, and bringing in data of our own
 - `1bcb8ab4` (2026-12-03) docs: twenty-five sentences of the user pages reworded
 - `fc4d53b4` (2026-12-03) differences page: 8-byte floats convert to RSF, and a row for the scheduler
 - `8be98802` (2026-12-03) docs: a page for help, citing, what changed, and known limits
