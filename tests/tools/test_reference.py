@@ -413,6 +413,35 @@ def test_in_keys(build, work):
                                                'data_format'},
               f'exit {p.returncode}: {p.stdout} {p.stderr}')
 
+    ## the text report lists the same keys after the axes, one per
+    ## line, a number bare and a string quoted (ruling of 2026-12-04).
+    p     = run(build, 'in', a)
+    lines = p.stdout.splitlines()
+    last  = max((i for i, l in enumerate(lines) if l.startswith('    n2=')),
+                default=-1)
+    check('gbin of in_keys.rsf lists shot=7 and note="field" after the axes',
+          p.returncode == 0 and last > 0
+          and lines[last + 1:last + 3] == ['    shot=7', '    note="field"']
+          and lines[last + 3].lstrip('\t').endswith('bytes'),
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+    ## a key bound twice is reported once, at its last binding, the one
+    ## a reader takes.
+    c = work / 'in_keys3.rsf'
+    c.write_bytes(b'n1=4\nesize=4\ndata_format="native_float"\nshot=7\n'
+                  b'note="a"\nshot=8\nin="stdin"\n\x0c\x0c\x04' + bytes(16))
+    p    = run(build, 'in', c)
+    keys = [l for l in p.stdout.splitlines()
+            if l.startswith(('    shot=', '    note='))]
+    check('gbin reports a key bound twice once, at its last binding',
+          p.returncode == 0 and keys == ['    shot=8', '    note="a"'],
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+    p = run(build, 'in', '--json', c)
+    check('gbin --json reports a key bound twice at its last binding',
+          p.returncode == 0
+          and json.loads(p.stdout).get('keys') == {'shot': '8', 'note': 'a'},
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
 
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.

@@ -149,6 +149,19 @@ static void report_text(gb_file *f, const char *name)
         fputc('\n', stdout);
     }
 
+    /* the free keys after the axes, one per line, each as its last
+     * binding, the one a reader takes: a number bare, anything else
+     * quoted, as put writes them (issue #283). */
+    for (i = 0; i < gb_key_count(f); i++) {
+        const char *key = gb_key_at(f, i);
+        const char *val;
+        double      v;
+
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+        if (gb_parse_double(val, &v)) printf("    %s=%s\n", key, val);
+        else                          printf("    %s=\"%s\"\n", key, val);
+    }
+
     if (fmt == GB_ASCII_FLOAT || nelem > INT64_MAX / (int64_t)gb_esize(f)) {
         printf("\t%lld elements\n", (long long)nelem);
     } else {
