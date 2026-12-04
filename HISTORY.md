@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `08334f11` (2026-12-03) adr 0032: what the second pull request converts, dip moved to tranche 3, ttfield and eikonal left for the next
 - `b96427b7` (2026-12-03) S17: the double branches test the type, with no constant that names every tool
 - `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
 - `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics
