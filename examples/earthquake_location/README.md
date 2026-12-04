@@ -1,6 +1,6 @@
 # Earthquakes located in a 3D model with topography
 
-Updated 2026-11-30 12:43 MST
+Updated 2026-12-03 18:07 MST
 
 We locate a cluster of thirty earthquakes under a hill: the
 first-arrival travel times from every station to every node of a 3D
@@ -58,10 +58,44 @@ knows to rebuild a location when a field changes.
 `gb plan --tree` on a fresh copy:
 
 ```
-flow.py: no binary found for tool 'ttfield': looked for gbttfield in $GB_BIN and on PATH
+vp                            run  this task has not run before
+|-- vs                        run  upstream vp will rebuild
+|   `-- tts                   run  upstream vs and stations will rebuild
+|       |-- picks             run  upstream ttp, tts and truth will rebuild
+|       |   |-- hypoloc       run  upstream picks, ttp, tts, vp and catalogue will rebuild
+|       |   |   |-- ddreloc   run  upstream picks, ttp, tts, vp and hypoloc will rebuild
+|       |   |   |   `-- draw  run  upstream truth, hypoloc, ddreloc and stations will rebuild
+|       |   |   `-- draw      ...  shown above
+|       |   `-- ddreloc       ...  shown above
+|       |-- hypoloc           ...  shown above
+|       `-- ddreloc           ...  shown above
+|-- ttp                       run  upstream vp and stations will rebuild
+|   |-- picks                 ...  shown above
+|   |-- hypoloc               ...  shown above
+|   `-- ddreloc               ...  shown above
+|-- hypoloc                   ...  shown above
+`-- ddreloc                   ...  shown above
+stations                      run  this task has not run before
+|-- ttp                       ...  shown above
+|-- tts                       ...  shown above
+`-- draw                      ...  shown above
+truth                         run  this task has not run before
+|-- picks                     ...  shown above
+|-- catalogue                 run  upstream truth will rebuild
+|   `-- hypoloc               ...  shown above
+`-- draw                      ...  shown above
+11 of 11 task(s) would run
 ```
 
 ## What check.py asserts
+
+```
+ok   every event converges: 30 of 30
+ok   the starts agree on the depth for most events: median spread 0.40 m, at most 10
+ok   every event is relocated: 30 of 30
+ok   the double difference sharpens the cluster: median error about the centroid 60.8 m against 83.4 m, at most 0.75 of it
+ok   the centroid stays near the absolute one: moved 0.0 m, at most 50
+```
 
 - **Every event converges** from its kept start, and **the starts
   agree on the depth** for most events: the median spread of depth
