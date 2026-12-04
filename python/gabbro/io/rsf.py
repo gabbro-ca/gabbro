@@ -754,7 +754,7 @@ class RsfWriter:
             self.binary = self.path.with_name(self.path.name + '@')
             self.in_val = self.binary.name
             warnings.warn(f'{self.path}: binary=beside: the binary will '
-                          f'sit next to the header as a second file; a '
+                          f'be written next to the header as a second file; a '
                           f'packed file (pack=True) is one file and cannot '
                           f'be orphaned', RsfLayoutWarning, stacklevel=3)
         elif pack:

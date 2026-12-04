@@ -87,7 +87,7 @@ doc  = "ricker or ormsby"
 name = "freq"
 type = "float"
 default = "25"
-doc  = "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 d1)"
+doc  = "ricker peak frequency in Hz; must be below the Nyquist 1/(2 d1)"
 
 [[param]]
 name = "f"

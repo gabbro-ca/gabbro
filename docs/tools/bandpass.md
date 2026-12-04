@@ -31,7 +31,7 @@ zero-pads each trace to a fast length at least n plus the filter's
 effective length L and trims back, so the product is the linear
 convolution. L is the time the slowest corner's envelope,
 exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the
-magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real
+magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real
 axis), and at least n for an odd nlo=, whose |f|^n kink at zero
 frequency leaves a tail falling only as a power of t. The linear
 convolution of a trace that starts or ends away from zero still has
@@ -53,7 +53,7 @@ input's type: double in, double out.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `flo=` | float | none | low corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut below it; the response is 1/sqrt(2) there |
-| `fhi=` | float | none | high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must sit below the Nyquist 1/(2 d1) |
+| `fhi=` | float | none | high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must be below the Nyquist 1/(2 d1) |
 | `nlo=` | int | 4 | order of the low cut; steeper is closer to a wall |
 | `nhi=` | int | 4 | order of the high cut |
 | `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular |

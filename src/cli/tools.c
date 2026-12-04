@@ -276,7 +276,7 @@ static const gb_param params_bandpass[] = {
       "seconds): cut below it; the response is 1/sqrt(2) there", NULL },
     { "fhi", "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut above it; must sit below the Nyquist 1/(2 d1)", NULL },
+      "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL },
     { "nlo", "int",   "4",
       "order of the low cut; steeper is closer to a wall", NULL },
     { "nhi", "int",   "4",     "order of the high cut", NULL },
@@ -307,7 +307,7 @@ static const char desc_bandpass[] =
     "effective length L and trims back, so the product is the linear\n"
     "convolution. L is the time the slowest corner's envelope,\n"
     "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
-    "magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\n"
+    "magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\n"
     "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
     "frequency leaves a tail falling only as a power of t. The linear\n"
     "convolution of a trace that starts or ends away from zero still has\n"
@@ -577,8 +577,8 @@ static const gb_param params_convolve[] = {
 static const char desc_convolve[] =
     "Each trace of the first input is convolved with the one-trace\n"
     "second input: out(t) = sum over taps of flt(tau) in(t - tau).\n"
-    "The filter's own axis says where its taps sit: its o1 is the lag\n"
-    "of the first tap and must land on the data's grid (a multiple of\n"
+    "The filter's own axis says where its taps are: its o1 is the lag\n"
+    "of the first tap and must be on the data's grid (a multiple of\n"
     "the data's d1), so a filter made with o1=0 is causal and one\n"
     "centred with a negative o1 is zero phase. The output stays on the\n"
     "input's grid; what the sum needs outside the input is zero (the\n"
@@ -602,7 +602,7 @@ static const gb_example examples_convolve[] = {
       "0:             0            0            1            2            0", 0 },
     { "A filter off the data's grid is refused",
       "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
-      "convolve: the filter's o1=0.5 does not land on the data's grid of d1=1", 1 },
+      "convolve: the filter's o1=0.5 is not on the data's grid of d1=1", 1 },
 };
 static const char *const refs_convolve[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).",
@@ -6265,7 +6265,7 @@ static const gb_param params_wavelet[] = {
     { "type", "enum",   "ricker",
       "ricker or ormsby", "ricker,ormsby" },
     { "freq", "float",  "25",
-      "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 "
+      "ricker peak frequency in Hz; must be below the Nyquist 1/(2 "
       "d1)", NULL },
     { "f",    "string", "none",
       "ormsby corner frequencies f1,f2,f3,f4, comma-separated, "
@@ -6510,7 +6510,7 @@ static const gb_example examples_window[] = {
 static const gb_param params_winselect[] = {
     { "keep",    "float",  "60",
       "percentile of the window rms values that sets the level; "
-      "windows at or below it survive", NULL },
+      "windows at or below it are kept", NULL },
     { "thresh",  "float",  "none",
       "the level in amplitude units instead of a percentile; "
       "overrides keep=", NULL },
@@ -6574,7 +6574,7 @@ static const gb_input inputs_winselect[] = {
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {
-    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive",
+    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect keep=50 | " GB_CLI_PREFIX "disfil",
       "0:             1            1            2            2", 0 },
     { "An absolute level keeps only what is below it",

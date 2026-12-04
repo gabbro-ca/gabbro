@@ -50,7 +50,7 @@ file past it. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `keep=` | float | 60 | percentile of the window rms values that sets the level; windows at or below it survive |
+| `keep=` | float | 60 | percentile of the window rms values that sets the level; windows at or below it are kept |
 | `thresh=` | float | none | the level in amplitude units instead of a percentile; overrides keep= |
 | `stat=` | enum | rms | rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them |
 | `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
@@ -63,7 +63,7 @@ file past it. Float data only; run dd first for anything else.
 
 Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
 
-**Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive**
+**Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept**
 
 ```sh
 gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect keep=50 | gbdisfil

@@ -188,7 +188,7 @@ grep '^in=' beside.rsf
 
 <!-- expect -->
 ```text
-spike: binary=beside: the binary will sit next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
+spike: binary=beside: the binary will be written next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
 beside.rsf
 beside.rsf@
 in="beside.rsf@"

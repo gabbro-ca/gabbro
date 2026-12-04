@@ -746,7 +746,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
             r = float(np.hypot(*(xy[rr] - xy[m])))
             if r <= 0:
                 dropped += 1
-                log.info(f'pair {m} {rr} dropped: both stations sit at '
+                log.info(f'pair {m} {rr} dropped: both stations are at '
                          f'({rsf._fmt(float(xy[m][0]))}, {rsf._fmt(float(xy[m][1]))}), '
                          'a distance of zero')
                 continue

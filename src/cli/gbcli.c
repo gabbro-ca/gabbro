@@ -411,7 +411,7 @@ static int apply_layout(const gb_args *a, gb_error *err)
                                 "binary= takes 'beside' and nothing "
                                 "else; a packed file is pack=y");
         gb_layout_set(GB_LAYOUT_BESIDE);
-        fprintf(stderr, "%s: binary=beside: the binary will sit next "
+        fprintf(stderr, "%s: binary=beside: the binary will be written next "
                         "to the header as a second file; a packed "
                         "file (pack=y) is one file and cannot be "
                         "orphaned\n", a->prog);

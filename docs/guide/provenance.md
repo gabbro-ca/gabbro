@@ -274,7 +274,7 @@ gb plan
 <!-- output -->
 ```text
 submitted 2 job(s): raw=159 smooth=160
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ok    raw
 ok    smooth
 0 of 2 task(s) would run
