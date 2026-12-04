@@ -7065,11 +7065,6 @@ def sl_write_as(path, arr, axes, fmt):
     return path
 
 
-## the source-location tools that write double for a double volume or
-## table (issue #195)
-SL_DOUBLE = {'pairasym', 'srclocate', 'backproject'}
-
-
 def test_srcloc_real_data(build, work):
     ## S17, real data only (#130): a complex volume, recs= or table is
     ## refused in one line that names the file, from a file or from
@@ -7140,7 +7135,7 @@ def test_srcloc_real_data(build, work):
             ## a tool that writes double for double input (issue #195)
             ## gives the float output's values in double: narrowed, they
             ## are the float output to the bit
-            if fmt == 'native_double' and tool in SL_DOUBLE and tool != 'backproject':
+            if fmt == 'native_double' and tool != 'backproject':
                 check(f'{tool} S17 [control] a {tag} {what} give native_double whose narrowing is the '
                       'float output, to the bit',
                       p.returncode == 0 and out_format(outs[tool]) == 'native_double'
@@ -7150,7 +7145,7 @@ def test_srcloc_real_data(build, work):
             ## backproject holds a float volume's envelopes in float32
             ## and a double one's in double, so its double maps are the
             ## float ones to float32's rounding, not to the bit
-            if fmt == 'native_double' and tool in SL_DOUBLE:
+            if fmt == 'native_double':
                 got, ref = read_output(outs[tool]), read_output(out['ref'])
                 check(f'{tool} S17 [control] a {tag} {what} give native_double, the float output to '
                       'float32 rounding', p.returncode == 0 and out_format(outs[tool]) == 'native_double'
