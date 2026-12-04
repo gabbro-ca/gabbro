@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 19:07 MST
+Updated 2026-12-03 20:20 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -28,6 +28,11 @@ make                              # everything is built in build-make/
 export PATH="$PWD/build-make:$PATH"
 gb list | head                    # the tools, one per line
 ```
+
+The blocks of these pages carry a comment after many commands. The
+website's copy button leaves the comments out; a line pasted with its
+comment into zsh, the default shell of a Mac, fails unless `setopt
+interactivecomments` was given first.
 
 There is one binary, `gb`; `gbwindow` and the rest are links to it.
 CMake works too, with the line the tests are built with:
