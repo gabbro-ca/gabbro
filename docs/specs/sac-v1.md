@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-03 11:28 MST
+Updated 2026-12-03 21:42 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -74,6 +74,19 @@ changed. A NaN or an infinity for a float word the writer neither
 computes nor checks is written as given, as before: the issue leaves
 whether to refuse it to the maintainer (corrected 2026-12-03 11:28
 MST: "finite", `e` and this sentence added).
+
+**Changed 2026-12-03 21:42 MST (issue #216, ruled by the maintainer
+2026-12-03 21:26 MST): a NaN or an infinity for a float key the
+writer neither computes nor checks.** `b=nan` wrote a header whose
+`b` and `e` were NaN, and `stla=nan` one whose `stla` was NaN, in the
+footer of header version 7 as well. `b` given as a NaN or an
+infinity is now refused in one sentence naming it, before a file is
+written, since the time axis cannot work with it and `e` is computed
+from it. For every other float key the writer neither computes nor
+checks, a NaN or an infinity is written as SAC's unset value
+$-12345.0$, so the file is the one written without the key (sect. 3).
+A finite value is written as given, and no file written before from
+finite values changes.
 
 ## 1. Scope
 
@@ -161,10 +174,19 @@ unset by the writer and ignored by the reader.
   names `b`, `delta` and `npts` as well. The value given is named on
   one line, an array's repr joined, so the refusal stays one sentence.
   Text that reads as a number is written as that number, so
-  `stla='19.5'` writes the file `stla=19.5` writes. A NaN or an
-  infinity for a float word the writer neither computes nor checks,
-  `b` or `stla`, is written as given, and with `b` so `e` is the same:
-  issue #216 leaves whether to refuse it to the maintainer.
+  `stla='19.5'` writes the file `stla=19.5` writes.
+- **A NaN or an infinity for a float key.** `b` given as a NaN or an
+  infinity is refused in one sentence naming it, before a file is
+  written: the time axis cannot work with it, and `e` is computed
+  from it. For every other float key the writer neither computes nor
+  checks (`stla`, `evdp` or `baz`, and `depmin`, `depmax` and
+  `depmen` when there are no samples), a NaN or an infinity is
+  written as the unset value $-12345.0$, which is how SAC says a value
+  is not known, in the header and in the footer of header version 7;
+  the file is the one written without the key, and the reader omits
+  the value. A finite value is written as given. A computed value
+  given as a NaN agrees with no computation and is refused as above,
+  and `delta` given as one is no positive sample interval.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -217,3 +239,9 @@ name given as `None` or as text, refused naming the key, no file left
 behind; `e` beyond its word, from `b` and `delta` that fit theirs,
 refused naming `b` and `delta`; an array of two dimensions for
 `delta`, `b`, `stla` and `nzyear` refused in a sentence on one line.
+A NaN or an infinity of either sign for `b`, as a python float and as
+a numpy scalar, refused in one sentence naming it, no file left
+behind; a NaN or an infinity for each float key the writer neither
+computes nor checks, with five samples and with none, in header
+versions 6 and 7, the file the same to the byte as without the key,
+with the control that 19.25 is written as given and reads back.

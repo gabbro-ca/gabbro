@@ -24,7 +24,9 @@ SPECFEM3D or MTUQ installed.
   the writer does not check given as None is taken as not given (nvhdr,
   iftype and leven, which it checks, and a key it does not name are
   refused as None), and a value no header word can hold is refused
-  naming its key, on one line.
+  naming its key, on one line; a NaN or an infinity for b is refused,
+  and for any other float key the writer neither computes nor checks
+  is written unset.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -391,6 +393,49 @@ def test_sac(tmp):
         need = 'delta array(' if key == 'delta' else f'{key}=array('
         check(got.startswith(need) and '\n' not in got and not p.exists(),
               f'{key} as an array of shape {val.shape}: {got!r}')
+    ## a NaN or an infinity for b, from which the time axis and e are
+    ## computed, is refused naming it, no file left; for any other float
+    ## key the writer neither computes nor checks it is SAC's unset
+    ## value, so the file is the one written without the key, footer
+    ## and all (issue #216, ruled 2026-12-03 21:26 MST)
+    for i, val in enumerate((nan, inf, -inf, np.float32(nan), np.float64(-inf))):
+        p = tmp / f'bn{i}.sac'
+        try:
+            sac.write(p, y, delta=0.5, b=val)
+            got = 'written'
+        except sac.SacError as exc:
+            got = str(exc)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(got == f'b={val!r} is not a finite time of the first sample' and not p.exists(),
+              f'b={val!r}: {got}')
+    free = [k for k in sac.FLOATS if k not in ('delta', 'b', 'e', 'depmin', 'depmax', 'depmen')]
+    for n, nv in ((5, 6), (5, 7), (0, 6), (0, 7)):
+        z    = np.arange(n, dtype=np.float32)
+        ref  = tmp / f'unset{n}_{nv}.sac'
+        sac.write(ref, z, delta=0.5, b=1.0, nvhdr=nv)
+        keys = free + (['depmin', 'depmax', 'depmen'] if n == 0 else [])
+        got  = []
+        for key in keys:
+            for val in (nan, inf, -inf, np.float32(nan), np.float64(-inf)):
+                p = tmp / f'unset{n}_{nv}_{key}.sac'
+                try:
+                    sac.write(p, z, delta=0.5, b=1.0, nvhdr=nv, **{key: val})
+                    if p.read_bytes() != ref.read_bytes():
+                        got.append(f'{key}={val!r}: another file')
+                except Exception as exc:
+                    got.append(f'{key}={val!r}: {type(exc).__name__}: {exc}')
+        check(not got, f'{n} samples, version {nv}: a NaN or an infinity not written unset: {got}')
+        ## the control: a finite value is written as given, so the check
+        ## above can fail
+        got = []
+        for key in keys:
+            p = tmp / f'unset{n}_{nv}_{key}_ok.sac'
+            sac.write(p, z, delta=0.5, b=1.0, nvhdr=nv, **{key: 19.25})
+            hv = sac.read(p).header.get(key)
+            if hv != 19.25 or p.read_bytes() == ref.read_bytes():
+                got.append(f'{key} read back as {hv!r}')
+        check(not got, f'[control] {n} samples, version {nv}: 19.25 not written as given: {got}')
 
 
 ## ---------------------------------------------------------------- geodesy
