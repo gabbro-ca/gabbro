@@ -68,6 +68,25 @@ static const gb_tool alias_tool = {
     NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
 };
 
+/* an example written over several lines: a command per line, an
+ * argument list broken after a space, a value list broken mid-word. */
+static const gb_example doc_examples[] = {
+    { "several lines",
+      "gbspike n1=3 > a.rsf\n"
+      "gbspike n1=4 \\\n"
+      "    k1=1,\\\n"
+      "2,3 |\n"
+      "gbdisfil",
+      "0:   1", 0, NULL, NULL },
+};
+
+static const gb_tool doc_tool = {
+    "t", "a tool with a multi-line example that exists only in this test",
+    "a description\n", test_usage, 1,
+    alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
+    NULL, 0, doc_examples, 1, NULL, 0, 0, NULL, NULL
+};
+
 static void parse(gb_args *a, int argc, char **argv)
 {
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
@@ -842,6 +861,36 @@ int main(void)
         CHECK_NOT_NULL(strstr(out,
             "{\"name\":\"side\",\"type\":\"enum\",\"default\":null,"
             "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
+    }
+
+    /* gb doc sets each line of a multi-line example under the first,
+     * past the prompt, and a line that continues a word mid-word at
+     * the margin, so the text pasted runs as the example does. */
+    {
+        char  out[16384];
+        int   saved;
+        size_t n;
+        FILE *tmp = tmpfile();
+
+        CHECK_NOT_NULL(tmp);
+        fflush(stdout);
+        saved = dup(fileno(stdout));
+        dup2(fileno(tmp), fileno(stdout));
+        gbcli_doc(&doc_tool);
+        fflush(stdout);
+        dup2(saved, fileno(stdout));
+        close(saved);
+        fseek(tmp, 0, SEEK_SET);
+        n = fread(out, 1, sizeof out - 1, tmp);
+        out[n] = '\0';
+        fclose(tmp);
+        CHECK_NOT_NULL(strstr(out,
+            "\n    $ gbspike n1=3 > a.rsf\n"
+            "      gbspike n1=4 \\\n"
+            "          k1=1,\\\n"
+            "2,3 |\n"
+            "      gbdisfil\n"
+            "    prints:   0:   1\n"));
     }
 
     /* every registered tool resolves to its own row, in codegen's
