@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `68dce27e` (2026-12-03) docs: which digests a reader can expect to match, across processors and releases
 - `dfefbcbe` (2026-12-03) docs: the data-model guide's path example, and the scripts' python version
 - `0033e7d8` (2026-12-03) examples: shot_gather filters with pad=y, and its check holds the wrap (closes #264)
 - `c4d1b494` (2026-12-03) site: the copy button of a shell block leaves the comments out (part of #272)
