@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 21:24 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -126,7 +126,13 @@ out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb
   `elapsed_s`, and `host`, and on a cluster `slurm_job` and
   `max_rss_mb`, say where and when, are in no key, and are never
   compared by `gb repro`: a result made on a cluster reproduces on a
-  laptop.
+  laptop of the same kind of processor. Across kinds it may not, bit
+  for bit: a compiler for arm64 (an Apple-silicon Mac) fuses a
+  multiply and an add into one rounding where one for x86-64 (most
+  clusters) rounds twice, so the numerical tools can write outputs
+  that differ in their last bits, and `gb repro` then reports them as
+  differing. The difference is in the rounding, not in the method,
+  and the values agree to that.
 - **It describes the bytes beside it and nothing else.** A task that
   fails removes its output, its binary, and its sidecar together, and
   `gb clean` removes all three, so a sidecar never describes a result

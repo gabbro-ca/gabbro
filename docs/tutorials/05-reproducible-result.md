@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 21:24 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -165,6 +165,14 @@ host           vm
 ```
 <!-- expect: schema         gabbro.prov/1 -->
 <!-- expect: tool_id        window|bandpass -->
+
+The digests, the key and the times are those of the run this listing
+was pasted from, and ours differ. Every tool writes its name and
+version into the header's history line, so the digest of an RSF file
+changes with each release of the tools, and the digest of a file
+made on another kind of processor can differ in its last bits
+(`docs/guide/provenance.md`). The names and the parameters are the
+part to compare.
 <!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
 <!-- expect: engine_version 2 -->
 <!-- expect: 46 params -->
