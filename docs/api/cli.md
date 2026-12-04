@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-03 19:42 MST
+Updated 2026-12-03 19:59 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -595,10 +595,15 @@ help, and **`gbcli_doc`** is what `gb doc <tool>` prints.
 
 The two libgb headers that declare functions, `gb/error.h` and
 `gb/file.h`, carry `extern "C"` guards, and a C++ program that
-includes them builds against the checkout with
-`c++ -std=c++11 -I$CHECKOUT/src/libgb/include prog.cpp
-$CHECKOUT/build-make/libgb.a -lm`. The three headers of this page
-carry no such guard, and every tool in `tools/` is C.
+includes them builds against the checkout:
+
+```sh
+c++ -std=c++11 -I$CHECKOUT/src/libgb/include prog.cpp \
+    $CHECKOUT/build-make/libgb.a -lm
+```
+
+The three headers of this page carry no such guard, and every tool
+in `tools/` is C.
 
 ## What was not run
 

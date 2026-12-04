@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-03 19:42 MST
+Updated 2026-12-03 19:59 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -372,12 +372,13 @@ the first two lines, the same commands delete a tool for good.
 `codegen.py` dates the header of a file it rewrites with the current
 month, so its copies can differ from the committed ones in that line.
 On a branch with no other tool of ours in those lists, git gives the
-committed files back as they were:
+committed files back as they were, and nothing git reports names the
+tool any more:
 
 <!-- run -->
 ```sh
 git checkout -- src python completions docs/tools
-git status --short src python completions docs/tools tools | wc -l
+git status --short src python completions docs/tools tools | grep -c onset || true
 ```
 
 <!-- expect -->
