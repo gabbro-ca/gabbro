@@ -87,90 +87,89 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
 
 /// Swap axes `a` and `b` (1-based, RSF order, axis 1 fastest) of `src`,
 /// a cube of `esize`-byte elements with counts `shape`. The whole output
-/// is returned; see [`transp_chunked`] to stream it instead.
+/// is returned; see [`Plan::transpose_chunked`] to stream it instead.
 pub fn transp(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
     let mut out = vec![0u8; src.len()];
-    transp_into(src, &mut out, esize, shape, a, b);
+    Plan::new(shape, a, b).transpose_into(src, &mut out, esize);
     out
 }
 
-/// [`transp`] into `dst`, as long as `src`: for a caller that already
-/// holds the output buffer (a typed one, say, seen as bytes), so the
-/// cube is not copied again.
-pub fn transp_into(src: &[u8], dst: &mut [u8], esize: usize, shape: &[usize], a: usize, b: usize) {
-    assert_eq!(dst.len(), src.len(), "transp: the output must be as long as the input");
-    let plan = Plan::new(shape, a, b);
-    check(src, esize, &plan);
-    if !plan.is_empty() {
-        let u = plan.run * esize;
-        let span = Span { io: 0, ia: 0, nia: plan.na, im: 0, nim: plan.mid, ib: 0, nib: plan.nb };
-        for (io, d) in dst.chunks_mut(plan.na * plan.mid * plan.nb * u).enumerate() {
-            fill(src, u, &plan, Span { io, ..span }, d);
+impl Plan {
+    /// The swap of `src`, a cube of `esize`-byte elements, into `dst`, as
+    /// long as `src`: for a caller that already holds the output buffer (a
+    /// typed one, say, seen as bytes), so the cube is not copied again.
+    pub fn transpose_into(&self, src: &[u8], dst: &mut [u8], esize: usize) {
+        assert_eq!(dst.len(), src.len(), "transp: the output must be as long as the input");
+        check(src, esize, self);
+        if !self.is_empty() {
+            let u = self.run * esize;
+            let span = Span { io: 0, ia: 0, nia: self.na, im: 0, nim: self.mid, ib: 0, nib: self.nb };
+            for (io, d) in dst.chunks_mut(self.na * self.mid * self.nb * u).enumerate() {
+                fill(src, u, self, Span { io, ..span }, d);
+            }
         }
     }
-}
 
-/// As [`transp`], but the output goes to `sink` in order, in pieces of at
-/// most `chunk_bytes` (or one unit of `run * esize` bytes, when that is
-/// larger). Only one piece is held at a time, so a memory-mapped `src`
-/// lets the output of a cube larger than memory be written in bounded
-/// memory. The first error from `sink` stops the work and is returned.
-pub fn transp_chunked<E>(
-    src: &[u8],
-    esize: usize,
-    shape: &[usize],
-    a: usize,
-    b: usize,
-    chunk_bytes: usize,
-    mut sink: impl FnMut(&[u8]) -> Result<(), E>,
-) -> Result<(), E> {
-    let plan = Plan::new(shape, a, b);
-    check(src, esize, &plan);
-    if plan.is_empty() {
-        return Ok(());
-    }
-    let u = plan.run * esize;
-    let line = plan.nb * u; // one (io, ia, im): every ib
-    let slab = plan.mid * line; // one (io, ia): every im and ib
-    let chunk = chunk_bytes.max(u);
-    let mut buf = vec![0u8; chunk.min(src.len())];
-    let mut emit = |s: Span, buf: &mut Vec<u8>| -> Result<(), E> {
-        let bytes = s.nia * s.nim * s.nib * u;
-        let dst = &mut buf[..bytes];
-        fill(src, u, &plan, s, dst);
-        sink(dst)
-    };
-    for io in 0..plan.outer {
-        if slab <= chunk {
-            // whole slabs: a run of ia, every im and ib
-            let k = chunk / slab;
-            for ia in (0..plan.na).step_by(k) {
-                let nia = k.min(plan.na - ia);
-                emit(Span { io, ia, nia, im: 0, nim: plan.mid, ib: 0, nib: plan.nb }, &mut buf)?;
-            }
-        } else if line <= chunk {
-            // whole lines inside one slab: a run of im
-            let k = chunk / line;
-            for ia in 0..plan.na {
-                for im in (0..plan.mid).step_by(k) {
-                    let nim = k.min(plan.mid - im);
-                    emit(Span { io, ia, nia: 1, im, nim, ib: 0, nib: plan.nb }, &mut buf)?;
+    /// As [`Plan::transpose_into`], but the output goes to `sink` in order,
+    /// in pieces of at most `chunk_bytes` (or one unit of `run * esize`
+    /// bytes, when that is larger). Only one piece is held at a time, so a
+    /// memory-mapped `src` lets the output of a cube larger than memory be
+    /// written in bounded memory. The first error from `sink` stops the
+    /// work and is returned.
+    pub fn transpose_chunked<E>(
+        &self,
+        src: &[u8],
+        esize: usize,
+        chunk_bytes: usize,
+        mut sink: impl FnMut(&[u8]) -> Result<(), E>,
+    ) -> Result<(), E> {
+        check(src, esize, self);
+        if self.is_empty() {
+            return Ok(());
+        }
+        let u = self.run * esize;
+        let line = self.nb * u; // one (io, ia, im): every ib
+        let slab = self.mid * line; // one (io, ia): every im and ib
+        let chunk = chunk_bytes.max(u);
+        let mut buf = vec![0u8; chunk.min(src.len())];
+        let mut emit = |s: Span, buf: &mut Vec<u8>| -> Result<(), E> {
+            let bytes = s.nia * s.nim * s.nib * u;
+            let dst = &mut buf[..bytes];
+            fill(src, u, self, s, dst);
+            sink(dst)
+        };
+        for io in 0..self.outer {
+            if slab <= chunk {
+                // whole slabs: a run of ia, every im and ib
+                let k = chunk / slab;
+                for ia in (0..self.na).step_by(k) {
+                    let nia = k.min(self.na - ia);
+                    emit(Span { io, ia, nia, im: 0, nim: self.mid, ib: 0, nib: self.nb }, &mut buf)?;
                 }
-            }
-        } else {
-            // pieces of one line: a run of ib
-            let k = chunk / u;
-            for ia in 0..plan.na {
-                for im in 0..plan.mid {
-                    for ib in (0..plan.nb).step_by(k) {
-                        let nib = k.min(plan.nb - ib);
-                        emit(Span { io, ia, nia: 1, im, nim: 1, ib, nib }, &mut buf)?;
+            } else if line <= chunk {
+                // whole lines inside one slab: a run of im
+                let k = chunk / line;
+                for ia in 0..self.na {
+                    for im in (0..self.mid).step_by(k) {
+                        let nim = k.min(self.mid - im);
+                        emit(Span { io, ia, nia: 1, im, nim, ib: 0, nib: self.nb }, &mut buf)?;
+                    }
+                }
+            } else {
+                // pieces of one line: a run of ib
+                let k = chunk / u;
+                for ia in 0..self.na {
+                    for im in 0..self.mid {
+                        for ib in (0..self.nb).step_by(k) {
+                            let nib = k.min(self.nb - ib);
+                            emit(Span { io, ia, nia: 1, im, nim: 1, ib, nib }, &mut buf)?;
+                        }
                     }
                 }
             }
         }
+        Ok(())
     }
-    Ok(())
 }
 
 fn check(src: &[u8], esize: usize, plan: &Plan) {
@@ -382,7 +381,7 @@ mod tests {
                         assert_eq!(transp(&src, esize, shape, b, a), want);
                         for chunk in [1, 5, 64, 1000, 1 << 30] {
                             let mut got = Vec::new();
-                            transp_chunked(&src, esize, shape, a, b, chunk, |c| {
+                            Plan::new(shape, a, b).transpose_chunked(&src, esize, chunk, |c| {
                                 assert!(c.len() <= chunk.max(esize * Plan::new(shape, a, b).run));
                                 got.extend_from_slice(c);
                                 Ok::<(), ()>(())
@@ -405,7 +404,7 @@ mod tests {
                 let want = naive(&src, esize, shape, a, b);
                 assert_eq!(transp(&src, esize, shape, a, b), want, "{shape:?} {a}{b}");
                 let mut got = Vec::new();
-                transp_chunked(&src, esize, shape, a, b, 100_000, |c| {
+                Plan::new(shape, a, b).transpose_chunked(&src, esize, 100_000, |c| {
                     got.extend_from_slice(c);
                     Ok::<(), ()>(())
                 })
@@ -419,7 +418,7 @@ mod tests {
     fn sink_error_stops() {
         let src = data(64);
         let mut calls = 0;
-        let r = transp_chunked(&src, 1, &[8, 8], 1, 2, 8, |_| {
+        let r = Plan::new(&[8, 8], 1, 2).transpose_chunked(&src, 1, 8, |_| {
             calls += 1;
             Err("full")
         });

@@ -8,7 +8,7 @@
 use clap::ArgMatches;
 use gabbro_core::fmt::fmt_double;
 use gabbro_core::io::{Reader, Sink, Source};
-use gabbro_core::kernels::transp::{parse_plane, transp_chunked, transp_meta, Plan};
+use gabbro_core::kernels::transp::{parse_plane, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
@@ -111,12 +111,12 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let sub = [plan.run, plan.na, plan.mid, plan.nb];
     match &mut inp {
-        Reader::Rsf(i) if mapped => transp_chunked(i.mapped().unwrap_or_default(), esize, &shape, pa, pb, chunk, &mut emit)?,
+        Reader::Rsf(i) if mapped => plan.transpose_chunked(i.mapped().unwrap_or_default(), esize, chunk, &mut emit)?,
         _ => {
             let mut buf = vec![0u8; slab as usize];
             for _ in 0..plan.outer {
                 inp.read(&mut buf)?;
-                transp_chunked(&buf, esize, &sub, 2, 4, chunk, &mut emit)?;
+                Plan::new(&sub, 2, 4).transpose_chunked(&buf, esize, chunk, &mut emit)?;
             }
         }
     }

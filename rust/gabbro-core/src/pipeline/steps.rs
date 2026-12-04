@@ -14,7 +14,7 @@ use crate::io::format::{Format, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
-use crate::kernels::transp::{transp_into, transp_meta};
+use crate::kernels::transp::{transp_meta, Plan};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result, MAX_DIM};
@@ -375,7 +375,7 @@ impl WholeRun for TranspRun {
         // straight into a typed output, so the cube is held twice (in and
         // out), not three times
         let mut out = b.zeroed_like();
-        transp_into(b.bytes(), out.bytes_mut(), b.esize(), &self.counts, self.a, self.b);
+        Plan::new(&self.counts, self.a, self.b).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
     }
 }
