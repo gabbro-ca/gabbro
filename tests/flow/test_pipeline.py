@@ -281,6 +281,63 @@ def main():
     check('the named input is still an input of the task',
           str(work / 'idx.rsf') in fn.by_name['kept'].inputs)
 
+    ## an input the first tool does not read is refused at declaration
+    ## (issue #232). a pipeline's output is the redirect, so a tool
+    ## that reads one input and is handed a second by position takes
+    ## it for its output: before the refusal the run wrote the window
+    ## of raw1 over raw2 and nothing to the target.
+    raw1, raw2 = work / 'raw1.rsf', work / 'raw2.rsf'
+    fr = Flow(workdir=work / '.gabbro')
+    fr.resolver = resolve
+    fr.run(str(raw1), pipeline=[('spike', {'n1': 8, 'mag': 1})])
+    fr.run(str(raw2), pipeline=[('spike', {'n1': 8, 'mag': 5})])
+    fr.run(executor=ProcExecutor(fr))
+    before = raw2.read_bytes()
+
+    fx = Flow(workdir=work / '.gabbro')
+    fx.resolver = resolve
+    try:
+        fx.run(str(work / 'extra.rsf'), inputs=[str(raw1), str(raw2)],
+               pipeline=[('window', {'n1': 2})])
+        check('an input the first tool does not read raises at declaration',
+              False, 'no error')
+    except FlowError as exc:
+        check('an input the first tool does not read raises at declaration',
+              'reads one input by position' in str(exc), str(exc))
+        check('the refusal names the file that would be written over',
+              repr(str(raw2)) in str(exc), str(exc))
+    try:
+        fx.run(str(work / 'gen.rsf'), inputs=[str(raw2)],
+               pipeline=[('spike', {'n1': 4})])
+        check('an input handed to a generator raises at declaration',
+              False, 'no error')
+    except FlowError as exc:
+        check('an input handed to a generator raises at declaration',
+              'reads no input by position' in str(exc), str(exc))
+    check('the refused input keeps its bytes', raw2.read_bytes() == before)
+
+    ## what each kind of tool says it reads by position: one, none,
+    ## two, any number, and one beside a file a parameter names.
+    reads = {t: resolve(t).max_inputs
+             for t in ('window', 'spike', 'convolve', 'add', 'nmo', 'math')}
+    want  = {'window': 1, 'spike': 0, 'convolve': 2, 'add': None,
+             'nmo': 1, 'math': 1}
+    check('the positional inputs of a tool are read from --describe',
+          reads == want, f'{reads}')
+
+    ## a tool of several inputs still takes them all.
+    fy = Flow(workdir=work / '.gabbro')
+    fy.resolver = resolve
+    fy.run(str(work / 'sum.rsf'), inputs=[str(raw1), str(raw2)],
+           pipeline=[('add', {})])
+    try:
+        done = fy.run(executor=ProcExecutor(fy))
+        check('a tool of several inputs takes them all',
+              done == 1 and attr(build, 'max', work / 'sum.rsf') == '6',
+              f'ran {done}, max {attr(build, "max", work / "sum.rsf")}')
+    except (FlowError, ProcError) as exc:
+        check('a tool of several inputs takes them all', False, str(exc))
+
     ## a stage flooding stderr past the pipe buffer must not deadlock
     ## the pipe: stderr spools to files, never to pipes nobody is
     ## draining. re-invoked as a child so a regression fails instead

@@ -62,6 +62,7 @@ from pathlib import Path
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
+                    max_positional_inputs, positional_inputs,
                     seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
@@ -157,7 +158,8 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
-                    device=d.get('device'))
+                    device=d.get('device'),
+                    max_inputs=max_positional_inputs(d.get('inputs')))
 
 
 def detect_gpus():
@@ -483,20 +485,11 @@ class ProcExecutor:
 
     @staticmethod
     def positionals(inputs, params):
-        '''the inputs that go on the command line by position: the
-        first always, and after it every input except one a parameter
-        already names (winselect drop=, xcorr recs=), which the tool
-        reads through that parameter. listing such a file among the
-        inputs makes it a dependency and hashes it into the key
-        without also handing it to the tool a second time, where it
-        would land in the output slot. the first input is exempt so a
-        tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream. each is spelled by cli_path.'''
-        named = {os.path.normpath(str(v)) for v in params.values()
-                 if isinstance(v, str) and v}
-        ins = [str(p) for p in inputs]
-        return [cli_path(p) for p in ins[:1] + [
-            p for p in ins[1:] if os.path.normpath(p) not in named]]
+        '''the inputs that go on the command line by position
+        (graph.positional_inputs has the rule, which the plan-time
+        check of a pipeline's first tool shares), each spelled by
+        cli_path.'''
+        return [cli_path(p) for p in positional_inputs(inputs, params)]
 
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the

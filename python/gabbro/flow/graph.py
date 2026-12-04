@@ -84,6 +84,44 @@ def run_action(task):
         raise
 
 
+def positional_inputs(inputs, params):
+    '''the inputs of a task that reach its tool by position: the
+    first always, and after it every input except one a parameter
+    already names (winselect drop=, xcorr recs=), which the tool
+    reads through that parameter. listing such a file among the
+    inputs makes it a dependency and hashes it into the key without
+    also handing it to the tool a second time, where it would be in
+    the output slot. the first input is exempt so a tool reading its
+    data twice (math y=in.rsf over stdin in.rsf) keeps its stream.'''
+    named = {os.path.normpath(str(v)) for v in params.values()
+             if isinstance(v, str) and v}
+    ins = [str(p) for p in inputs]
+    return ins[:1] + [p for p in ins[1:]
+                      if os.path.normpath(p) not in named]
+
+
+def max_positional_inputs(inputs):
+    '''how many inputs a tool reads by position, from the inputs of
+    its --describe: None when that cannot be said (no declaration, or
+    a count with no upper end). an input whose name is key=file
+    (nmo's vel=vrms.rsf, math's name=file.rsf) is read through that
+    parameter and is not counted.'''
+    if not inputs:
+        return None
+    n = 0
+    for q in inputs:
+        if '=' in str(q.get('name', '')):
+            continue
+        count = q.get('count')
+        if count == 'none':
+            continue
+        if count in ('one', 'one or none'):
+            n += 1
+        else:
+            return None
+    return n
+
+
 @dataclass
 class ToolInfo:
     '''what the engine knows about a tool, ordinarily read from
@@ -97,6 +135,9 @@ class ToolInfo:
     layout:      bool  = False  # declares pack=; the engine may pass it
     device:      dict  = None   # --describe's device object: kinds and
                                 # cuda_built; None means cpu-only
+    max_inputs:  int   = None   # inputs read by position; None is no
+                                # limit known (a tool of several inputs,
+                                # a hand-built ToolInfo)
 
     def identity_hash(self, cache, verify='stat'):
         '''the binary's digest; None for a tool with no binary, or
@@ -909,6 +950,7 @@ class Flow:
             self._check_params(tool, self.tools[tool], params)
 
         tname = name or Path(target).stem
+        self._check_positionals(tname, stages, ins)
         if tname in self.by_name:
             raise FlowError(f'a task named {tname!r} already exists; '
                             f'pass name= to disambiguate')
@@ -917,6 +959,35 @@ class Flow:
                              inputs=ins, output=target,
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
+
+    def _check_positionals(self, tname, stages, ins):
+        '''plan-time refusal of an input the first tool of a pipeline
+        does not read (issue #232). a pipeline's output is the
+        redirect, so its first tool is given the task's inputs by
+        position and nothing after them: one more than the tool reads
+        is in its output slot, and the tool writes its result over
+        that file, a fetched one included, and nothing to the
+        target.'''
+        tool = stages[0][0]
+        most = self.tools[tool].max_inputs
+        if most is None:
+            return
+        named = {}
+        for _, ps in stages:
+            named.update(ps)
+        pos = positional_inputs(ins, named)
+        if len(pos) <= most:
+            return
+        reads = ('no input' if most == 0 else
+                 'one input' if most == 1 else f'{most} inputs')
+        extra = ', '.join(repr(p) for p in pos[most:])
+        raise FlowError(
+            f'task {tname}: {tool} reads {reads} by position and '
+            f'inputs= hands it {len(pos)}: {extra} would be taken as '
+            f'its output and written over. a file the tool reads '
+            f'through a parameter is named by that parameter and '
+            f'listed in inputs= as well; a file it does not read does '
+            f'not belong in inputs=')
 
     @staticmethod
     def _check_params(tool, info, params):
