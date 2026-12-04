@@ -1507,19 +1507,19 @@ def surface_waves(build, work, rsf, store, np):
     from gabbro.passive import jointvs
     omp = os.environ.get('OMP_NUM_THREADS')
     os.environ['OMP_NUM_THREADS'] = '1'
-    tab = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
-              [rsf.Axis(7), rsf.Axis(2)])
-    st  = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
-    rows = [[f, v, 0.05, 0, 0, c, 0] for c in range(4) for f, v in ((0.5, 2600 + 50 * c), (1, 2100 + 30 * c))]
-    tab4 = put('jv_t4.rsf', rows, [rsf.Axis(7), rsf.Axis(8)])
-    cl4  = put('jv_c4.rsf', [[c % 2, c // 2, 1000.0 * (c % 2), 1000.0 * (c // 2), 100.0 + 20 * c] for c in range(4)],
-               [rsf.Axis(5), rsf.Axis(4)])
-    cl2  = put('jv_c2.rsf', [[c, 0, 1000.0 * c, 0.0, 100.0] for c in range(2)], [rsf.Axis(5), rsf.Axis(2)])
-    fn4  = put('jv_f4.rsf', [[0, 0, 0, 1], [0, 1, 0, -1], [1, 2, -200, 1], [1, 3, -200, -1]],
-               [rsf.Axis(4), rsf.Axis(4)])
-    col  = dict(start=st, hang='fixed', th=(600, 600), ndeep=0)
+    tab   = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
+                [rsf.Axis(7), rsf.Axis(2)])
+    st    = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
+    rows  = [[f, v, 0.05, 0, 0, c, 0] for c in range(4) for f, v in ((0.5, 2600 + 50 * c), (1, 2100 + 30 * c))]
+    tab4  = put('jv_t4.rsf', rows, [rsf.Axis(7), rsf.Axis(8)])
+    cl4   = put('jv_c4.rsf', [[c % 2, c // 2, 1000.0 * (c % 2), 1000.0 * (c // 2), 100.0 + 20 * c] for c in range(4)],
+                [rsf.Axis(5), rsf.Axis(4)])
+    cl2   = put('jv_c2.rsf', [[c, 0, 1000.0 * c, 0.0, 100.0] for c in range(2)], [rsf.Axis(5), rsf.Axis(2)])
+    fn4   = put('jv_f4.rsf', [[0, 0, 0, 1], [0, 1, 0, -1], [1, 2, -200, 1], [1, 3, -200, -1]],
+                [rsf.Axis(4), rsf.Axis(4)])
+    col   = dict(start=st, hang='fixed', th=(600, 600), ndeep=0)
     cargs = [f'start={st}', 'hang=fixed', 'th=600,600', 'ndeep=0']
-    side = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout')
+    side  = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout')
     calls = [
         ('a ladder of two rungs, the companion and the Hutchinson posterior', tab,
          dict(col, betas=(1, 10), niter=2, nprobe=8, hutmaxit=50, companion=True),
