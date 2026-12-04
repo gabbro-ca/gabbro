@@ -24,12 +24,8 @@ xcorr_blocks= (default ZZ) or by index, with kernel= (ADR
 0072). recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
-velocity in m/s), n2 = points, and must be given. pickpanel on a
-dispersion panel of the virtual-shot gather picks one, but writes
-it on one axis, a velocity per frequency bin, which is refused
-here; make it pairs with
-`gbmath result=x1 < curve.rsf > freq.rsf` and
-`gbcat axis=2 freq.rsf curve.rsf | gbtransp > ref.rsf`. There is
+velocity in m/s), n2 = points, and must be given: pickpanel's
+one-axis curve is refused until made pairs (examples). There is
 no default on purpose. A two-station phase measurement is
 ambiguous by whole cycles and the reference is what chooses the
 branch, so a reference from the wrong setting does not fail
@@ -155,6 +151,18 @@ refuses with:
 
 ```
 pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values
+```
+
+**The same curve made into (frequency, velocity) pairs, which ref= takes**
+
+```sh
+gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf; gbmath result=x1 < curve.rsf > freq.rsf; gbcat axis=2 freq.rsf curve.rsf | gbtransp > ref.rsf; gbdisfil ref.rsf
+```
+
+prints:
+
+```
+0:             1          920         1.25          925          1.5
 ```
 
 **The reference curve must be given**

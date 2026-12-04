@@ -4008,12 +4008,8 @@ static const char desc_pickdisp[] =
     "0072). recs= is the station\n"
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
-    "velocity in m/s), n2 = points, and must be given. pickpanel on a\n"
-    "dispersion panel of the virtual-shot gather picks one, but writes\n"
-    "it on one axis, a velocity per frequency bin, which is refused\n"
-    "here; make it pairs with\n"
-    "`" GB_CLI_PREFIX "math result=x1 < curve.rsf > freq.rsf` and\n"
-    "`" GB_CLI_PREFIX "cat axis=2 freq.rsf curve.rsf | " GB_CLI_PREFIX "transp > ref.rsf`. There is\n"
+    "velocity in m/s), n2 = points, and must be given: pickpanel's\n"
+    "one-axis curve is refused until made pairs (examples). There is\n"
     "no default on purpose. A two-station phase measurement is\n"
     "ambiguous by whole cycles and the reference is what chooses the\n"
     "branch, so a reference from the wrong setting does not fail\n"
@@ -4083,6 +4079,9 @@ static const gb_example examples_pickdisp[] = {
     { "A curve of one axis, one velocity per frequency as pickpanel writes it, is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 out=curves.rsf",
       "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values", 1 },
+    { "The same curve made into (frequency, velocity) pairs, which ref= takes",
+      "" GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; " GB_CLI_PREFIX "math result=x1 < curve.rsf > freq.rsf; " GB_CLI_PREFIX "cat axis=2 freq.rsf curve.rsf | " GB_CLI_PREFIX "transp > ref.rsf; " GB_CLI_PREFIX "disfil ref.rsf",
+      "0:             1          920         1.25          925          1.5", 0 },
     { "The reference curve must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
       "pickdisp: ref= must be given", 1 },
