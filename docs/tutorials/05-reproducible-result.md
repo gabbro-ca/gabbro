@@ -1,25 +1,21 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-03 21:24 MST
+Updated 2026-12-03 21:51 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
-`gb repro` reruns the flow apart from the original and holds every
-output to its record. We watch it pass, break it on purpose in five
-ways and read what it says each time, and end with what it cannot
-prove and with what a reader needs to reproduce the result from a
-paper. It takes about forty-five minutes and needs nothing beyond
-tutorial 1's setup, with matplotlib for the figure as in tutorial 2.
+`gb repro` reruns the flow apart from the original and compares every
+output with its record. We watch it pass, break it on purpose in the
+two ways a researcher meets most, and end with what a reader needs to
+reproduce the result from a paper. It takes about thirty minutes
+and needs nothing beyond tutorial 1's setup, with matplotlib for the
+figure as in tutorial 2.
 
 The flow is tutorial 2's, changed in two ways a real result needs:
 the gather becomes recorded data that the flow reads rather than
 makes, and a python action measures one number from the filtered
-gather. We use it rather than one of the eleven flows under `examples/`
-because we wrote it line by line in tutorial 2 and its three tasks
-keep every report below short enough to read whole. Every block
-marked as run below is executed in ci by
-`tests/docs/run_tutorials.py`, and every output shown is pasted from
-a real run.
+gather. Every command on this page is run by the project's tests,
+and every output shown is pasted from a real run.
 
 ## Before we start
 
@@ -80,8 +76,9 @@ def build(f):
 `inputs=['gather.rsf']` names a file no task makes, which is what
 makes it a raw input: the engine digests it and records the digest,
 but no sidecar describes it. The `peak` task runs a python function
-rather than a tool, keyed by its code (`docs/guide/rebuild-model.md`,
-tasks backed by python callables).
+rather than a tool, keyed by its code
+(`docs/guide/python-cookbook.md`, A python function as a task in a
+flow, explains the form).
 
 ## Run it
 
@@ -121,9 +118,9 @@ gather are the result we will prove.
 
 ## Read the sidecar
 
-Every output has a sidecar, `<output>.prov.json`, and we read the one
-beside `filtered.rsf` once, field by field. It is plain JSON; we print
-its fields in the order that explains them:
+Every output has a sidecar, `<output>.prov.json`, the record `gb
+repro` compares a rerun with. It is plain JSON; we print the one
+beside `filtered.rsf`:
 
 <!-- run -->
 ```python
@@ -177,64 +174,17 @@ part to compare.
 <!-- expect: engine_version 2 -->
 <!-- expect: 46 params -->
 
-The fields fall into five groups. `docs/specs/gabbro-prov-1.md` is
-the normative table; this is what each group is for.
-
-- **What the record is.** `schema` names the format, `target` the
-  output, `task` the task that made it.
-- **What ran.** This is a pipeline task, so the flat tool fields defer
-  to `stages`: `tool` and `tool_id` join the stage names with `|`,
-  `tool_hash` is null, `params` is empty, and each stage carries its
-  own `tool_id`, `tool_hash`, and `params`. The parameters are the
-  canonical ones, every default filled in: we wrote `flo=5, fhi=30`,
-  and the record holds `nhi`, `nlo`, and `pad` as well, so that a
-  default changed later cannot change what the record means. The
-  window stage records all 46 of its parameters for the same reason.
-- **From what, and what came out.** `inputs` is each input by path and
-  digest, in task order; `output_hash` is the digest of the output.
-- **Under what.** `env` is the allowlisted environment (empty, since
-  the flow allows nothing), `engine_version` the engine's, and `key`
-  the digest of the six parts `docs/guide/rebuild-model.md` explains:
-  the tools, the parameters, the input digests, the environment, the
-  engine version, and the output path.
-- **When and where.** `started`, `elapsed_s`, and `host` describe the
-  run, not the result: they are in no key, and `gb repro` never
-  compares them.
-
-The digests are BLAKE2b at 128 bits over the bytes and nothing else,
-so we can check three of them with python's standard library and no
-part of the engine:
-
-<!-- run -->
-```python
-import hashlib
-import json
-import os
-import shutil
-
-
-def digest(path):
-    return hashlib.blake2b(open(path, 'rb').read(), digest_size=16).hexdigest()
-
-
-prov = json.load(open('filtered.rsf.prov.json'))
-gb   = os.path.realpath(shutil.which('gb'))
-print(digest(gb)             == prov['stages'][0]['tool_hash'])
-print(digest('gather.rsf')   == prov['inputs'][0]['hash'])
-print(digest('filtered.rsf') == prov['output_hash'])
-```
-
-<!-- expect -->
-```text
-True
-True
-True
-```
-
-`tool_hash` is the digest of the `gb` binary itself, since every tool
-is a name of it (tutorial 4), and the input and output digests are
-those of the whole files, since both are packed. A split file's digest
-is its header's and its binary's, joined with `+`.
+The record says what ran (each stage of the pipeline by name,
+version and the digest of the `gb` binary, with its parameters), from
+what (each input by path and digest), what came out (`output_hash`),
+and the `key` the engine computed from those. The parameters are the
+canonical ones, every default filled in: we wrote `flo=5, fhi=30`,
+and the record holds `nhi`, `nlo` and `pad` as well, so that a
+default changed later cannot change what the record means. `started`,
+`elapsed_s` and `host` describe the run, not the result, and `gb
+repro` never compares them. The guide reads every field and says why
+it is there (`docs/guide/provenance.md`, What the sidecar records,
+and why); `docs/specs/gabbro-prov-1.md` is the normative table.
 
 ## Walk the ancestry
 
@@ -260,28 +210,12 @@ gather.rsf          header history, no sidecar
 ```
 
 A lineage plans nothing, so its drawing carries no verdict, only
-where each row's record came from. `--boxy` and `--dot` draw the same
-graph as boxes and as graphviz.
-
-`gather.rsf` has no sidecar, since no task made it, so its row comes
-from the history lines in its header, which every tool writes
-(`docs/guide/data-model.md`):
-
-<!-- run -->
-```sh
-head -n 2 gather.rsf
-```
-
-<!-- expect -->
-```text
-# math 0.1.0 n1:500 d1:0.004 n2:48 d2:0.025 label2:Offset unit2:km result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)
-# noise 0.1.0 seed:1 var:0.04 < -
-```
-
-The history names the tools and their parameters, with no digest and
-no clock. That is less than a sidecar says, but it is inside the file
-and goes with it through any copy: here it is the whole command that made the
-gather.
+where each row's record came from. `gather.rsf` has no sidecar, since
+no task made it, so its row comes from the history lines in its
+header, which every tool writes (tutorial 2 showed them with `head`):
+they name the tools and their parameters, with no digest, and go with
+the file through any copy. `--boxy` and `--dot` draw the same graph
+as boxes and as graphviz.
 
 ## Prove it
 
@@ -311,117 +245,29 @@ exit 0
 <!-- expect: repro: 3 of 3 reproduced -->
 <!-- expect: exit 0 -->
 
-The scratch tree is a fresh directory under `.gabbro/`. It holds a
-link to every file of the flow directory except the work directory,
-the outputs, and their sidecars, so the rerun reads `flow.py` and `gather.rsf` through links,
-by the same relative paths the record names, and writes its own
-outputs beside them without touching ours. The rerun is `gb run`'s
-own, with a cache of its own in the scratch tree; then each output is
-judged, and `reproduced` means the fresh digest equals the recorded
-one, bit for bit. When every output reproduced, the scratch tree is
-removed and the exit is 0.
+The rerun happens in a scratch tree, a fresh directory under
+`.gabbro/` that links the flow file and the recording rather than
+copying them, so the rerun reads them in place, however large the
+data are, and writes its own outputs without touching ours.
+`reproduced` means the fresh digest equals the recorded one, bit for
+bit. When every output reproduced, the scratch tree is removed and
+the exit is 0; `gb repro --keep` keeps it to look inside. The guide
+describes the tree (`docs/guide/provenance.md`, The shadow tree).
 
-`--keep` keeps the scratch tree, so we can look inside:
-
-<!-- run -->
-```sh
-gb repro --keep
-```
-
-<!-- output -->
-```text
-repro: rerunning 3 task(s) in /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155013
-local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
-3 task(s) ran, 0 up to date
-reproduced    filtered
-reproduced    figure
-reproduced    peak
-repro: 3 of 3 reproduced
-scratch tree kept at /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155013
-```
-<!-- expect: repro: 3 of 3 reproduced -->
-<!-- expect: scratch tree kept at -->
-
-<!-- run -->
-```sh
-ls -AF .gabbro/repro-*/
-rm -rf .gabbro/repro-*
-```
-
-<!-- expect -->
-```text
-.gabbro/
-figure.png
-figure.png.prov.json
-filtered.rsf
-filtered.rsf.prov.json
-flow.py@
-gather.rsf@
-peak.txt
-peak.txt.prov.json
-```
-
-`@` marks a link: the flow file and the recording are ours, read in
-place, and never copied however large the data are. Everything else
-is the rerun's, fresh outputs and sidecars beside a work directory of
-its own. A kept tree is ours to remove, which the last line does.
-
-## Five ways it fails
+## Two ways it fails
 
 Each case below breaks one thing on purpose, reads the report, and
 puts the thing back. The exit says which kind of failure it is: 1
 when an output differs or has no record, 2 when `gb repro` refused to
 rerun at all and wrote nothing. When anything did not reproduce, the
 scratch tree is kept and its path printed, so the fresh outputs can be
-inspected beside the recorded ones.
-
-### A parameter changed
-
-We raise the bandpass's high corner in `flow.py` and ask before
-running anything:
-
-<!-- run -->
-```sh
-sed -i.bak 's/fhi=30/fhi=40/' flow.py
-gb repro || echo "exit $?"
-```
-
-<!-- output -->
-```text
-repro: rerunning 3 task(s) in /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155014
-local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
-3 task(s) ran, 0 up to date
-differs       filtered  the packed file differs; stage 2 (bandpass): param fhi changed (30 -> 40)
-differs       figure    the file differs; input filtered.rsf differs: upstream filtered differed first
-reproduced    peak      the bytes agree although the key moved: input filtered.rsf differs: upstream filtered differed first
-repro: 1 of 3 reproduced
-scratch tree kept at /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155014
-exit 1
-```
-<!-- expect: differs       filtered  the packed file differs; stage 2 (bandpass): param fhi changed (30 -> 40) -->
-<!-- expect: differs       figure    the file differs; input filtered.rsf differs: upstream filtered differed first -->
-<!-- expect: reproduced    peak      the bytes agree although the key moved: input filtered.rsf differs: upstream filtered differed first -->
-<!-- expect: repro: 1 of 3 reproduced -->
-<!-- expect: exit 1 -->
-
-The cause is named once, where it happened: the filter's output
-differs because one parameter of its second stage changed, named with
-both values. The figure differs because its input did, and its line
-points at the task that differed first rather than repeating the
-cause. The pick is the instructive
-line: its input moved, yet the time of the largest sample is 0.4 s at
-either corner, so its bytes agree and it reproduced. `gb repro` judges
-bytes; a moved key is a note, not a failure. `packed file` is the
-report's name for any output that is one file, a picture or a text
-file included.
-
-We put the parameter back and remove the kept tree:
-
-<!-- run -->
-```sh
-mv flow.py.bak flow.py
-rm -rf .gabbro/repro-*
-```
+inspected beside the recorded ones. The guide has the other verdicts
+and refusals (`docs/guide/provenance.md`, The verdicts and the exit,
+and Containment). One refusal is worth knowing before we meet it:
+every output must be below the flow directory, so a figure written
+straight into a paper's directory (`../paper/figure.png`) or by an
+absolute path is refused before anything runs, with exit 2. The copy
+into the paper's directory belongs after the flow.
 
 ### A raw input changed
 
@@ -476,9 +322,11 @@ peak reproduced filtered []
 The cause is named once, at `filtered`, the task that reads the
 recording, with the first twelve hex digits of the recorded and the
 present digest; every task below it names `filtered` as `upstream`.
-The digest proves the recording changed and cannot give it back, so
-we restore it from our copy, and the plan agrees it is the recorded
-one:
+The pick reproduced all the same: its input moved, yet the largest
+sample is still at 0.4 s, so its bytes agree, and `gb repro` judges
+bytes. The digest proves the recording changed and cannot give it
+back, so we restore it from our copy, and the plan agrees it is the
+recorded one:
 
 <!-- run -->
 ```sh
@@ -497,15 +345,17 @@ ok    peak
 
 ### A nondeterministic action
 
-A report that says when it was made is a common thing to write and a
-nondeterministic computation. We keep the flow aside and give the
-pick a timestamp; this is the whole of the new `flow.py`, in which the
-import of `datetime` and the two lines of the stamp are new:
+A report that says when it was made is common, and it is a
+nondeterministic computation. We keep the flow aside:
 
 <!-- run -->
 ```sh
 cp flow.py flow.py.bak
 ```
+
+Then we give the pick a timestamp, saving this as the new `flow.py`;
+the import of `datetime` and the two lines of the stamp are what
+changed:
 
 <!-- file: flow.py -->
 ```python
@@ -534,10 +384,10 @@ def build(f):
                output='peak.txt', action=pick))
 ```
 
-We run it, so the record holds the stamped report, and then hold it
-to that record. Two options serve here: a target, `peak`, reruns
-that task and everything upstream of it and nothing else, and
-`--into` names the scratch directory, which must be absent or empty:
+We run it, so the record holds the stamped report, and then compare
+a rerun with that record. Naming a task, `peak`, reruns that task and
+everything upstream of it and nothing else, and `--into` names the
+scratch directory, which must be absent or empty:
 
 <!-- run -->
 ```sh
@@ -594,141 +444,17 @@ local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 ```
 <!-- expect: 1 task(s) ran, 2 up to date -->
 
-### A sidecar lost
-
-A sidecar is lost most often in a copy that takes the data and leaves
-the `.prov.json` files behind. We remove the filter's:
-
-<!-- run -->
-```sh
-rm filtered.rsf.prov.json
-gb lineage --tree figure.png
-gb repro || echo "exit $?"
-```
-
-<!-- output -->
-```text
-gather.rsf          header history, no sidecar
-`-- filtered.rsf    header history, no sidecar
-    `-- figure.png  sidecar: task figure
-repro: rerunning 3 task(s) in /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155017
-local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
-3 task(s) ran, 0 up to date
-not recorded  filtered  no sidecar at filtered.rsf.prov.json
-reproduced    figure
-reproduced    peak
-repro: 2 of 3 reproduced
-scratch tree kept at /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155017
-exit 1
-```
-<!-- expect: `-- filtered.rsf    header history, no sidecar -->
-<!-- expect: not recorded  filtered  no sidecar at filtered.rsf.prov.json -->
-<!-- expect: reproduced    figure -->
-<!-- expect: repro: 2 of 3 reproduced -->
-<!-- expect: exit 1 -->
-
-`gb lineage` falls back on the header's history lines and still finds
-the recording, by the name `window` read (`< gather.rsf`), though with
-no digest to say the file of that name is the one it read. `gb repro`
-has nothing to hold the rerun of `filtered` to, so it says `not
-recorded` and fails. The figure and the pick still reproduced: each is
-held to its own sidecar, which records the digest of the
-`filtered.rsf` it read, and the rerun's matched it.
-
-`gb run` brings the sidecar back. An output whose sidecar is missing
-is a reason to rebuild, the safe direction, since the sidecar is the
-record that travels with the data; `gb why` says so, and the run makes
-the output and its sidecar again:
-
-<!-- run -->
-```sh
-rm -rf .gabbro/repro-*
-gb why filtered.rsf
-gb run
-ls filtered.rsf*
-```
-
-<!-- output -->
-```text
-filtered will rebuild because:
-  output filtered.rsf: its sidecar is missing
-local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
-1 task(s) ran, 2 up to date
-filtered.rsf
-filtered.rsf.prov.json
-```
-<!-- expect: output filtered.rsf: its sidecar is missing -->
-<!-- expect: 1 task(s) ran, 2 up to date -->
-<!-- expect: filtered.rsf.prov.json -->
-
-The filter's output came back byte for byte, so the figure and the
-pick were not rerun.
-
-### An output outside the flow directory
-
-A figure written straight into a paper's directory beside the flow is
-a natural thing to want, and a rerun of it could not be kept apart
-from the original. We point the figure there:
-
-<!-- run -->
-```sh
-sed -i.bak "s|'figure.png'|'../paper/figure.png'|g" flow.py
-gb repro || echo "exit $?"
-mv flow.py.bak flow.py
-```
-
-<!-- expect -->
-```text
-error: task figure writes ../paper/figure.png, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing
-exit 2
-```
-
-The refusal comes before any scratch tree exists. An absolute output
-path is refused the same way (one built from `__file__` is absolute),
-and so is a parameter that names a path inside the flow directory
-absolutely, which the rerun would read or write in place. The figure
-belongs below the flow directory, and a copy into the paper's
-directory belongs after the flow.
-
 ## What `gb repro` cannot prove
 
-A reproduction is a strong claim with edges, and ADR 0021 states
-them; in short:
-
-- **A file read without being declared.** A tool or action that opens
-  a file no `inputs=` names reads today's bytes through the scratch
-  tree's links, and no record says what the bytes were. A change to
-  it shows as a difference blamed on something else, or as
-  nondeterminism when nothing else moved. The cure is to list it
-  among the inputs.
-- **What a raw input used to be.** The sidecar held the recording's
-  digest, which proved it changed and could not give it back; we had a
-  copy. A raw input named by an absolute path outside the flow
-  directory is read in place, and one trusted by its stat
-  (`trust='stat'`, `docs/guide/rebuild-model.md`) and edited with its
-  size and modification time kept changes with nothing to say so.
-- **That a match will last.** One rerun that agrees shows the bytes can
-  be made again, not that they always will be. A race between threads,
-  or a read of memory never written, that comes out the same way twice
-  reads as reproduced. The clock above was caught because it changes
-  every run.
-- **A write it was not told about.** A write to a path a parameter
-  names goes to a copy inside the scratch tree; a write to a path
-  nothing names, one spelled out in an action's code, reaches the
-  original through its link. `gb repro` names every file of the flow
-  directory that changed while the rerun ran and exits 1, but it
-  cannot prevent the write. The same watch sees anything else writing
-  there while the rerun runs, `gb repro`'s own output included when it
-  is redirected into the flow directory, so a report belongs outside
-  it, as ours went to `../05-repro.json`.
-- **A side output.** A file a tool writes through a parameter has no
-  sidecar, so the rerun's copy is named in the report and held to
-  nothing; only what a downstream task makes of it is compared
-  (`docs/guide/provenance.md` shows one).
-- **What the key leaves out.** The environment beyond the allowlist,
-  the libraries the tools and the actions load, and the machine are in
-  no record, so a reproduction on the machine that made the record
-  proves less than one on another.
+A passing check has edges, and two matter from the first day. A file
+a tool or an action reads without its being named in `inputs=` is in
+no record, so a change to it shows as a difference blamed on
+something else, or as nondeterminism: every file a task reads belongs
+among its inputs. And the environment beyond what the flow allows,
+the libraries the tools load, and the machine are in no key, so a
+reproduction on the machine that made the record proves less than
+one on another. The guide has the whole list
+(`docs/guide/provenance.md`, What `gb repro` cannot prove).
 
 ## What makes the result citable
 
@@ -739,16 +465,13 @@ That takes three things:
 - **The flow file**, with any module of the flow's own that it
   imports: the whole description of the computation.
 - **The sidecar tree**, every `.prov.json` the run left: the record a
-  rerun is held to, with every tool by id and digest, every parameter
-  with its defaults, and every input and output by digest. There is
-  no lockfile beside it and no `gb lock`: the sidecar tree already
-  records what a lockfile would, and a second file would be a second
-  place for the two to disagree (ADR 0021).
-- **The exact core version** that built the tools. The sidecars pin
-  the build by digest, which proves a mismatch but cannot say which
-  source to build, and between releases `gb --version` prints the
-  last release's number for every build, so the version to cite is
-  the commit the tools were built from, by its tag where it has one:
+  rerun is compared with, with every tool by id and digest, every
+  parameter with its defaults, and every input and output by digest.
+- **The exact core version** that built the tools. The sidecars hold
+  the build's digest, which proves a mismatch but cannot say which
+  source to build. Between releases `gb --version` prints the last
+  release's number for every build, so the version to cite is the
+  commit the tools were built from, by its tag where it has one:
 
 <!-- run -->
 ```sh
@@ -770,7 +493,7 @@ The recording travels beside these, or is named where a reader can
 fetch it; the sidecars hold its digest, so the reader can check the
 bytes before rerunning anything. With the flow, the recording, and the
 sidecars in a fresh directory, and no outputs and no cache, `gb repro`
-reruns everything and holds it to the record:
+reruns everything and compares it with the record:
 
 <!-- run -->
 ```sh
@@ -809,10 +532,10 @@ agree, with a note on each tool task that its `tool_hash` moved
 ## Where next
 
 - `docs/guide/provenance.md` explains the sidecar, the history line,
-  `gb lineage`, and `gb repro`'s design in one place, with the cases
-  this tutorial did not reach: side outputs, split outputs, a write
-  through a link, and a run on a cluster.
-- `docs/specs/gabbro-prov-1.md` is the sidecar's normative table, and
-  ADR 0021 is the decision behind `gb repro`, its caveats included.
-- `examples/README.md` lists eleven flows that the ci gate holds to
-  `gb repro` after every change.
+  `gb lineage`, and `gb repro` in one place, with the cases this
+  tutorial did not reach: a changed parameter, a lost sidecar, side
+  outputs, split outputs, a write through a link, and a run on a
+  cluster.
+- `docs/specs/gabbro-prov-1.md` is the sidecar's normative table.
+- `examples/README.md` lists eleven flows that the project's tests
+  hold to `gb repro` after every change.

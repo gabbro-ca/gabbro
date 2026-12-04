@@ -1,22 +1,21 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 21:08 MST
+Updated 2026-12-03 21:43 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
 `tool.toml`, the one file every piece of its documentation and
 interface is generated from, then its C source, run the generator,
 build, run the examples the manual promises, pass the documentation
-gate, and hold the tool to an independent numpy reference. Axis
+check, and hold the tool to an independent numpy reference. Axis
 ordering appears here a second time, from the C side: the loop order
 that matches axis 1 varying fastest. It takes about forty-five minutes.
 
 The rules for a contribution are in `CONTRIBUTING.md` (sect. 3, how
-to add a tool) and `CLEANROOM.md`, and both bind; this tutorial walks
-through them once with a real tool. Every block marked as run below is
-executed in ci by `tests/docs/run_tutorials.py`, in a throwaway copy
-of the checkout so the real tree never gains the tool, and every
-output shown is pasted from a real run.
+to add a tool) and `CLEANROOM.md`; this tutorial follows them once
+with a real tool. Every command on this page is run by the project's
+tests, in a throwaway copy of the checkout so the real tree never
+gains the tool, and every output shown is pasted from a real run.
 
 <!-- session: tree-copy -->
 
@@ -300,15 +299,13 @@ stamped 2 of 2 files
 
 The stamp keeps our first line below the header as the file's banner.
 The attribution names us, the author of a new file, from git's
-`user.name` (or `--author`), in the form the maintainer's ruling of
-2026-09-04 gives every file (`scripts/gbheader.py`); a file that
-already has a header keeps its author. The months are not ours to
-choose: they come from git history, which is why `make headers` (the
+`user.name` (or `--author`); a file that already has a header keeps
+its author. The months come from git history, and `make headers` (the
 whole tree) and the pre-commit hook keep them true. The line that is
-ours to write is the last:
-`Provenance: original work.`, which the stamp writes for a new file
-and keeps as we leave it afterwards. For a tool derived from a paper
-we would add `Algorithm:` with the citation under it.
+ours to write is the last, `Provenance: original work.`, which the
+stamp writes for a new file and keeps as we leave it afterwards. For
+a tool derived from a paper we would add `Algorithm:` with the
+citation under it.
 
 ## Generate
 
@@ -339,10 +336,9 @@ ok: generated files are current (91 tools, 9 universal params).
 <!-- expect: wrote docs/tools/runsum.md -->
 <!-- expect: ok: generated files are current -->
 
-The generated files are committed with the tool, so the build stays
-a C compiler and make and nothing else; python is needed only to
-change an interface. `--check` is what ci runs, and it fails if a
-committed generated file differs from what the `tool.toml` files say.
+The generated files are committed with the tool, so building needs
+no python. `--check` fails if a committed generated file differs from
+what the `tool.toml` files say.
 
 ## Build
 
@@ -383,12 +379,12 @@ parameters:
 The manual is the `tool.toml`, rendered; we wrote none of it twice.
 `gbrunsum` is a link to the one `gb` binary, like every other tool.
 
-## Run the examples and the documentation gate
+## Run the examples and the documentation check
 
 `scripts/test_examples.py` runs each `[[example]]` in a fresh
 directory with the built tools first on `PATH` and requires its
-`expect` as a whole line of its output; `scripts/check_docs.py` is the
-coverage gate every tool must pass:
+`expect` as a whole line of its output; `scripts/check_docs.py`
+checks that every tool is documented in full:
 
 <!-- run -->
 ```sh
@@ -419,11 +415,9 @@ runsum: float data only; run dd first
 
 ## The test suite counts the tools
 
-`make test` holds the registry to itself: the C test finds every tool
-the registry lists, and nothing else, and the smoke test counts the
-lines of `gb list` against the tool list codegen wrote. Both counts
-come from the registry, so a new tool moves them with no edit, and
-the suite passes with ours in it:
+`make test` takes its counts of the tools from the registry codegen
+wrote, so a new tool needs no edit there, and the suite passes with
+ours in it:
 
 <!-- run -->
 ```sh
@@ -523,7 +517,7 @@ missing, that is the commit series `CONTRIBUTING.md` sect. 3
 describes, and its PR checklist (sign-off, headers, the declaration
 about prior exposure) applies from there.
 
-One thing to know before running the project's gate in this
+One thing to know before running the project's checks in this
 checkout: while `runsum` is in the tree, `make tutorials`, and so
 `make check`, fails at this tutorial's own generator block, which
 expects to add the tool and finds it there.
@@ -531,8 +525,9 @@ expects to add the tool and finds it there.
 tree again.
 
 - `docs/guide/writing-a-tool.md` goes on from here: a tool for our
-  own use without the gates, one kept outside the checkout, a second
-  input or output, and a tool whose work is done in python.
+  own use without the checks a merge asks for, one kept outside the
+  checkout, a second input or output, and a tool whose work is done
+  in python.
 - `docs/api/cli.md` lists the calls a tool is written with
   (`gbcli_parse`, `gbcli_int`, `gbcli_open_output`, `gb_copy_meta`
   and the rest), each as its header declares it.

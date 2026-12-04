@@ -1,6 +1,6 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-12-03 20:07 MST
+Updated 2026-12-03 21:43 MST
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
@@ -18,9 +18,9 @@ SConstruct".
 The flow is the reason to use the engine rather than a shell script:
 the engine records what every output was made from, so it reruns
 exactly the tasks whose inputs, parameters, or tools changed, and it
-can say which of those it was. Every block marked as run below is
-executed in ci by `tests/docs/run_tutorials.py`, and every output
-shown is pasted from a real run.
+can say which of those it was. Every command on this page is run by
+the project's tests, and every output shown is pasted from a real
+run.
 
 ## Before we start
 
@@ -34,8 +34,8 @@ mkdir -p ~/gb-tutorials/02 && cd ~/gb-tutorials/02
 ```
 
 The flow verbs (`gb plan`, `gb run`, and the rest) need only a stock
-`python3`; `gb` finds the python package beside itself (ADR 0010).
-The figure task at the end needs matplotlib, as tutorial 1 did.
+`python3`, since `gb` finds the python package beside itself. The
+figure task at the end needs matplotlib, as tutorial 1 did.
 
 ## Write the flow
 
@@ -79,8 +79,7 @@ Three things in it deserve a word.
   draws the edge between them.
 - The figure task runs `gbgrey`, which writes a picture file rather
   than a stream, so its stage names the target itself with `out=`
-  and the file name appears twice. That is how a picture tool fits a
-  pipeline today.
+  and the file name appears twice.
 
 The gather is the one from tutorial 1 with normally distributed noise
 of variance 0.04 added (`gbnoise` is seeded, and its seed is 0 when
@@ -111,9 +110,8 @@ gather          run  this task has not run before
 3 of 3 task(s) would run
 ```
 
-Every task has a reason. A task downstream of one that will rebuild
-is marked at plan time without being examined further, because its
-input does not yet exist in the form it will have.
+Every task has a reason. A task below one that will rebuild runs as
+well, and its reason names the task above it.
 
 ## Run
 
@@ -141,10 +139,9 @@ gather.rsf.prov.json
 <!-- expect: figure.png.prov.json -->
 <!-- expect: gather.rsf.prov.json -->
 
-The first line depends on the machine: the local pool's budget is the
-node's usable cpus less two, which the driver keeps for itself, and a
-task takes its `Resources.cpus` of it (one, unless the flow says
-otherwise). `docs/guide/resources-and-executors.md` has the rest.
+The first line depends on the machine: a local run uses every usable
+cpu but two, one per task unless the flow says otherwise, and `--jobs
+N` overrides that (`docs/guide/resources-and-executors.md`).
 
 Every output has a `.prov.json` sidecar beside it recording the key
 it was made under, the tools and parameters of every stage, and the
@@ -202,12 +199,11 @@ local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 <!-- expect: 0 of 3 task(s) would run -->
 <!-- expect: 0 task(s) ran, 3 up to date -->
 
-"Current" means more than "the file exists". For each task the engine
-computes a key from the tool binaries, the parameters with their
-defaults filled in, the digests of the inputs, and the output path
-(with the allowlisted environment and the engine version, six parts;
-`docs/guide/rebuild-model.md`), and the output must still hash to
-what that key produced.
+"Current" means more than "the file exists": the engine computes a
+key for each task from the tool binaries, the parameters with their
+defaults filled in, the digests of the inputs and the output path,
+and the output must still hash to what that key produced
+(`docs/guide/rebuild-model.md` has the whole key).
 
 ## Change a parameter, and ask why
 

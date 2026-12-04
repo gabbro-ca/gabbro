@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 20:20 MST
+Updated 2026-12-03 21:50 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -8,14 +8,15 @@ and writers and the plots, not the tools. The tools, `gb` and a
 and install with `make install`, and a flow, which runs them, finds
 them on `PATH`. The two are installed apart, so take both from one
 release: a flow says so on stderr when the tools' version is not the
-package's. A conda-forge package follows the first PyPI release.
+package's.
 
 ## What it needs
 
 | for | needs |
 |---|---|
 | the tools and `gb` | a C99 compiler and `make` |
-| flows and the Python package | Python 3.11 or newer, and NumPy |
+| the flow verbs (`gb plan`, `gb run`, ...) | any `python3` |
+| the Python package | Python 3.11 or newer, and NumPy |
 | figures | matplotlib (the `plot` extra) |
 | the chunked store | zarr 3 (the `zarr` extra) |
 
@@ -50,9 +51,8 @@ with (`-O2 -g`).
 ## The Python package
 
 Python 3.11 or newer, in a virtual environment of its own. This is
-the block [Getting started](getting-started.md) maintains; `.[plot]`
-is enough to run and draw, `.[test,zarr,plot]` is what `make check`
-needs:
+the block of [Getting started](getting-started.md#build); `.[plot]`
+is enough to run and draw:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
@@ -87,7 +87,7 @@ the sums of all three.
 
 ## Where the binaries go
 
-Set this once, to a directory of your own on scratch that holds
+Set this once, to a directory of our own on scratch that holds
 nothing else:
 
 ```sh
@@ -96,8 +96,8 @@ export GB_DATAPATH=/scratch/$USER/gabbro
 ```
 
 The tools make the directory the first time they write to it.
-[Getting started](getting-started.md) says why, and what to do when
-a binary goes missing.
+[Where binaries go](guide/setup-details.md#where-binaries-go) says
+which files use it, and what to do when a binary goes missing.
 
 ## Install it for every shell
 
@@ -107,8 +107,10 @@ make install PREFIX=$HOME/.local
 
 This places `gb` and its links in `$PREFIX/bin`, with the Python
 package where `gb` finds it on its own, the bash completion, and the
-C headers and library for a program of your own. `PATH` is then the
-whole environment.
+C headers and library for a program of our own. `PATH` is then the
+whole environment;
+[the setup in detail](guide/setup-details.md#installing-for-every-shell)
+lists the rest, the modulefile among it.
 
 ## The passive-seismic tools
 

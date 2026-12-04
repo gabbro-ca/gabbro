@@ -25,13 +25,10 @@ and records how every output was made.
 ## Why it is not Madagascar
 
 It reads and writes the same RSF files, so existing data carry over,
-but it shares no code with Madagascar. It is an independent
-implementation, written from published papers and from the file
-format as observed on real files, under the Apache 2.0 licence and
-with no dependency that would put it under a copyleft one. Flows are
-plain Python rather than SCons, and whether an output is rebuilt is
-decided by the content of everything it was made from, not by file
-times.
+but it shares no code with Madagascar: it is an independent
+implementation under the Apache 2.0 licence. Flows are plain Python
+rather than SCons, and whether an output is rebuilt is decided by the
+content of everything it was made from, not by file times.
 
 ## Show me code
 

@@ -151,6 +151,7 @@ nav:
     - guide/resources-and-executors.md
     - guide/provenance.md
     - guide/writing-a-tool.md
+    - guide/setup-details.md
   - Tools: tools/index.md
   - Examples: examples/index.md
   - API:

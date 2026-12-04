@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 21:48 MST
+Updated 2026-12-03 21:54 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -677,7 +677,7 @@ spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or
 
 `GB_DATAPATH` is a scratch directory of our own, set once in the
 shell's startup file, and `gb orphans` lists the binaries under it
-whose header is gone (`docs/getting-started.md`, "Where are my
+whose header is gone (`docs/guide/setup-details.md`, "Where are my
 binaries, and what is orphaned", and ADR 0013). A file that must
 travel, or outlive a scratch purge, is written with `pack=y`.
 
@@ -709,7 +709,7 @@ list saves the search:
 | sorting, windowing or binning traces by a header value (`sfheadersort`, `sfheaderwindow`, `sfintbin`) | no tool; one index in python, applied to the data and to the header table (`docs/guide/formats.md`) |
 | contours, dots, and several plots in one figure (`sfcontour`, `sfdots`, and the vplot programs) | matplotlib, through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
 | migration, and modelling with the wave equation | no tool in this package |
-| removing or renaming a file together with its binary (`sfrm`, `sfmv`) | a packed file is one file, so `rm` and `mv` are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by `gb orphans` (`docs/getting-started.md`) |
+| removing or renaming a file together with its binary (`sfrm`, `sfmv`) | a packed file is one file, so `rm` and `mv` are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by `gb orphans` (`docs/guide/setup-details.md`) |
 | reading miniSEED, HDF5 or a DAS format | not read; a reader of our own and `rsf.create` (`docs/guide/formats.md`) |
 
 **A plotting system, and a window.** We write no plot format of our

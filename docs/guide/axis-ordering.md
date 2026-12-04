@@ -1,14 +1,13 @@
 # Axis ordering
 
-Updated 2026-12-03 18:15 MST
+Updated 2026-12-03 21:45 MST
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
-bugs it causes, each with a snippet we ran. It is the third of three
-places the convention appears, after tutorial 1 (python) and tutorial
-4 (C), because a transposed index is the most common bug in this kind
-of code and the least visible: it runs, and it is wrong. The decision
-record for the convention is among the ADRs in `docs/adr/`.
+bugs it causes, each with a snippet we ran. A transposed index is the
+most common bug in this kind of code and the least visible: it runs,
+and it is wrong. The format's statement of the convention is in
+`docs/specs/rsf-v1.md`.
 
 ## The convention
 
@@ -346,11 +345,3 @@ cc -std=c99 -I"$CHECKOUT/src/libgb/include" wrong.c "$CHECKOUT/build-make/libgb.
 ```
 
 The fix is the formula, with the loop over $i_1$ innermost.
-
-## Where the convention is recorded
-
-- `docs/specs/rsf-v1.md` states it as part of the format ("Axis 1 is
-  fastest-varying (contiguous on disk)").
-- The docstring of `python/gabbro/io/rsf.py` and of the storage
-  interface (`python/gabbro/io/store.py`) state it for python.
-- Its decision record is among the ADRs in `docs/adr/`.

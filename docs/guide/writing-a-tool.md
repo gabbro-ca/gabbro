@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-03 19:59 MST
+Updated 2026-12-03 21:51 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -290,7 +290,7 @@ onset: frac=half is not a number
 
 What we did not do, and a tool for our own use does not need: the
 header stamp (`scripts/stamp_headers.py`), `codegen.py --check`, the
-documentation gate, `make test`, a reference test, the smoke lines.
+documentation check, `make test`, a reference test, the smoke lines.
 All of them are what a merge asks for, listed further down. One of
 them is worth keeping because it is one line, the run of the examples
 the manual prints:
@@ -696,7 +696,7 @@ This is the size of the step, one line each:
   numpy"). The suite runs whole: `--build` is its only option.
 - **The smoke lines.** A few lines that can be checked by hand, in
   `src/cli/tests/tools_smoke.sh` (sect. 3).
-- **The documentation gate.** `scripts/check_docs.py` (sect. 3).
+- **The documentation check.** `scripts/check_docs.py` (sect. 3).
 - **The gates, run before pushing.** `make test WERROR=1`,
   `make check`, the policy scripts and `reuse lint` (sect. 4).
   `make check` also runs `make checkcite` and `make checkseam`, which
