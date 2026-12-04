@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,27 +18,45 @@
 '''
 the hypoloc tool: docs/specs/earthquake-location-v1.md sect. 4.
 
-The C shim (tools/hypoloc) validates the call against the registry and
-execs this module. Every event is located at once by weighted
-Gauss-Newton on its P and S travel times in the fields ttfield wrote,
-its origin-time shift free, the weights reweighted by Tukey's biweight
-from the third iteration, each step capped, halved where the misfit
-grows, and kept below the ground and on the grid of the fields. With
-zstarts= it runs from several start depths and keeps per event the
-converged start of lowest median absolute residual; the depths of the
-starts that fit about as well bound a systematic depth error. numpy
-only.
+run() is the tool: typed arguments in, the locations and each pick's
+residual out as stores held in memory (ADR 0046, the amendment of
+2026-12-01). main(argv) is its command line, which the C shim
+(tools/hypoloc) execs after validating the call against the registry:
+it parses, calls run() and writes. Every event is located at once by
+weighted Gauss-Newton on its P and S travel times in the fields
+ttfield wrote, its origin-time shift free, the weights reweighted by
+Tukey's biweight from the third iteration, each step capped, halved
+where the misfit grows, and kept below the ground and on the grid of
+the fields. With zstarts= it runs from several start depths and keeps
+per event the converged start of lowest median absolute residual; the
+depths of the starts that fit about as well bound a systematic depth
+error. numpy only.
+
+The arithmetic (hypocore) opens its inputs by path, so run() hands it
+the path of an input given as a path or as an rsf file opened for
+reading, and writes an input held elsewhere (in memory, a chunk
+store) to a temporary folder of the call's own first; the refusals of
+the arithmetic are the tool's ToolError.
 '''
+import contextlib
+import os
 import sys
+import tempfile
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import hypocore as hc
 
-PROG  = 'hypoloc'
-NCOL  = 13
+PROG    = 'hypoloc'
+NCOL    = 13
+OUTPUTS = ('residout',)
+
+## the numbers of the command line, in the order it always read them
+NUMBERS = (('air', 'f'), ('maxiter', 'i'), ('steptol', 'f'), ('rwfrom', 'i'), ('biweight', 'f'),
+           ('below', 'f'), ('maxstep', 'f'), ('madfloor', 'f'), ('tol', 'f'))
 
 
 def getf(opt, name, default=None):
@@ -60,18 +79,66 @@ def geti(opt, name, default):
         hc.fail(f'{name}= takes an integer, not {opt[name]!r}')
 
 
-def loc_par(opt):
-    '''the absolute location's constants from the options, sect. 4'''
-    par = dict(max_iter=geti(opt, 'maxiter', 20), step_tol_m=getf(opt, 'steptol', 5.0),
-               rw_from=geti(opt, 'rwfrom', 3), biweight_c=getf(opt, 'biweight', 4.685),
-               below_m=getf(opt, 'below', 25.0), max_step_m=getf(opt, 'maxstep', 500.0),
-               mad_floor=getf(opt, 'madfloor', 0.1))
+def typed(opt, name, default=None):
+    '''the getf of open_model for run(): a typed value, the default when
+    it is not there'''
+    return opt.get(name, default)
+
+
+def loc_par(maxiter=20, steptol=5.0, rwfrom=3, biweight=4.685, below=25.0, maxstep=500.0,
+            madfloor=0.1):
+    '''the absolute location's constants, sect. 4'''
+    par = dict(max_iter=int(maxiter), step_tol_m=float(steptol), rw_from=int(rwfrom),
+               biweight_c=float(biweight), below_m=float(below), max_step_m=float(maxstep),
+               mad_floor=float(madfloor))
     if par['max_iter'] < 1 or par['rw_from'] < 1:
         hc.fail('need maxiter and rwfrom at least 1')
+    if not np.isfinite(par['below_m']):
+        hc.fail('below= must be finite')
     if not (par['step_tol_m'] > 0 and par['biweight_c'] > 0 and par['max_step_m'] > 0
             and par['mad_floor'] > 0):
         hc.fail('need steptol, biweight, maxstep and madfloor positive')
     return par
+
+
+@contextlib.contextmanager
+def refusals(prog):
+    '''within the block, a refusal of the arithmetic (hypocore.fail,
+    an rsf.RsfError) is the tool's ToolError, in the same words'''
+    try:
+        yield
+    except rsf.RsfError as e:
+        raise ToolError(prog, str(e)) from None
+
+
+def input_paths(stack, prog):
+    '''
+    The paths the arithmetic opens, for inputs given as paths or
+    stores: a path as it is, an rsf file opened for reading by the
+    path it was read from, and any other store written as one packed
+    rsf file to a temporary folder, made on first need and removed when
+    stack closes.
+
+    Args:
+        stack (contextlib.ExitStack): the call's
+        prog  (str):                  the tool, the folder's prefix
+
+    Returns:
+        (callable): path(src, name), None for a src of None
+    '''
+    tmp = []
+
+    def path(src, name):
+        if src is None or isinstance(src, (str, os.PathLike)):
+            return src
+        if isinstance(src, rsf.RsfFile) and rsf.open(src.path).binary_path == src.binary_path:
+            return str(src.path)
+        if not tmp:
+            tmp.append(stack.enter_context(tempfile.TemporaryDirectory(prefix=f'gb-{prog}-')))
+        out = os.path.join(tmp[0], f'{name}.rsf')
+        store.write(out, store.as_store(src), pack=True)
+        return out
+    return path
 
 
 def check_starts(model, tab, zs, cat):
@@ -113,6 +180,113 @@ def check_starts(model, tab, zs, cat):
                 f'and y = {tab[k, 1]:g} m')
 
 
+def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts=None,
+        catalog=True, tol=0.002, maxiter=20, steptol=5.0, rwfrom=3, biweight=4.685,
+        madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0):
+    '''
+    Absolute earthquake locations in 3D travel-time fields, from one
+    start or several.
+
+    Args:
+        picks    (str or Store): the picks: n1 = 5 (event, station, phase 0 P or 1 S, travel time [s], uncertainty [s]), n2 = picks
+        ttp      (str or Store): the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4
+        tts      (str or Store): the S travel-time fields, the grid and stations of ttp; none when None
+        vpvs     (float):        S times as this times the P times when there is no tts; off when None
+        ground   (str or Store): the velocity cube the fields were made from, for its ground surface
+        hypo     (str or Store): the start positions: n1 at least 3 (x, y, depth [m]), one column per event
+        zstarts  (list):         start depths [m]; none when None
+        catalog  (bool):         with zstarts, also start from hypo's own depths, the last start
+        tol      (float):        with zstarts, the misfit within which of the best a start bounds the depth range [s]
+        maxiter  (int):          Gauss-Newton iterations at most
+        steptol  (float):        an event has converged when its full step is shorter than this after the reweighting began [m]
+        rwfrom   (int):          the iteration from which the biweight reweights the picks
+        biweight (float):        the biweight's cutoff in normalised median absolute deviations
+        madfloor (float):        the floor on the normalised median absolute deviation of the weighted residuals
+        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it, and refused when deeper than the fields under every column
+        maxstep  (float):        a longer step is shortened to this [m]
+        h        (float):        the step of the travel-time gradient's differences [m]
+        air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
+
+    Returns:
+        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    log  = cliargs.notes(PROG)
+    call = dict(ttp=None if ttp is None else cliargs.name_of(ttp),
+                tts=None if tts is None else cliargs.name_of(tts), vpvs=vpvs,
+                ground=None if ground is None else cliargs.name_of(ground),
+                hypo=None if hypo is None else cliargs.name_of(hypo),
+                zstarts=None if zstarts is None else [float(z) for z in np.atleast_1d(zstarts)],
+                catalog=bool(catalog), tol=tol, maxiter=maxiter, steptol=steptol, rwfrom=rwfrom,
+                biweight=biweight, madfloor=madfloor, below=below, maxstep=maxstep, h=h, air=air)
+    with refusals(PROG), contextlib.ExitStack() as stack:
+        path = input_paths(stack, PROG)
+        if hypo is None:
+            hc.fail('hypo= must be given, the start positions')
+        air = float(air)
+        par = loc_par(maxiter, steptol, rwfrom, biweight, below, maxstep, madfloor)
+        tol = float(tol)
+        cat = bool(catalog)
+        zs  = [] if zstarts is None else list(call['zstarts'])
+        if not zs and not cat:
+            hc.fail('catalog=n needs zstarts=: there would be no start')
+        if not tol >= 0:
+            hc.fail('tol= must not be negative')
+
+        opt = {k: path(v, k) for k, v in (('ttp', ttp), ('tts', tts), ('ground', ground))
+               if v is not None}
+        if vpvs is not None:
+            opt['vpvs'] = float(vpvs)
+        opt['h'] = float(h)
+        model = hc.open_model(opt, typed, air)
+        ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
+        model.onesided = True
+        pk    = hc.read_picks(path(picks, 'picks'), model)
+        tab   = hc.read_table(path(hypo, 'hypo'), 3, 'hypo=')
+        n_ev  = len(tab)
+        if pk['iev'].max() >= n_ev:
+            hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
+        npk  = np.bincount(pk['iev'], minlength=n_ev)
+        if (npk < 4).any():
+            k = int(np.argmax(npk < 4))
+            hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
+                    'one for each unknown')
+        ## two stations give two distances and leave a circle, whatever the count of their picks
+        nst  = np.bincount(np.unique(pk['iev'] * model.fp.nsta + pk['ista']) // model.fp.nsta, minlength=n_ev)
+        if (nst < 3).any():
+            k = int(np.argmax(nst < 3))
+            hc.fail(f'event {k} has picks at {nst[k]} station{"" if nst[k] == 1 else "s"}: every event of hypo= needs '
+                    'three')
+        check_starts(model, tab, zs, cat)
+        xy     = tab[:, :2]
+        starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
+        res    = hc.locate_multi(model, pk, xy, starts, par, n_ev, tol)
+
+        p   = res['pos']
+        row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
+                        res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
+                        -res['z_hi'], -res['z_lo']], -1)
+        hc.finite_rows(row)
+    line = cliargs.stamp_call(PROG, call, [picks])
+    axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
+    keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
+    rng  = -res['z_lo'] - -res['z_hi']
+    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start'
+            f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
+            f'median misfit {np.median(res["misfit_s"]):.4f} s')
+    if res['void'].any():
+        msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
+    if len(starts) > 1:
+        msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
+    log.info(msg)
+    return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
+            'residout': store.MemoryStore(res['resid'].astype('=f4'),
+                                          [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+                                          history=[line])}
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__)
@@ -126,70 +300,25 @@ def main(argv):
             hc.fail('one picks table, named: the input is read whole')
         if out in (None, '-', ''):
             hc.fail('the locations are written to a named file: out=hypo.rsf or a second positional')
-        if 'hypo' not in opt:
-            hc.fail('hypo= must be given, the start positions')
-        air   = getf(opt, 'air', 0.0)
-        if not np.isfinite(air):
-            hc.fail('air= must be finite')
-        par   = loc_par(opt)
-        tol   = getf(opt, 'tol', 0.002)
-        cat   = opt.get('catalog', 'y').lower() in ('y', '1', 'true', 'yes')
-        zs    = []
+        kw = {k: opt[k] for k in ('ttp', 'tts', 'ground', 'hypo') if k in opt}
+        kw.update({k: (getf(opt, k) if how == 'f' else geti(opt, k, None))
+                   for k, how in NUMBERS if k in opt})
+        if 'catalog' in opt:
+            kw['catalog'] = opt['catalog'].lower() in ('y', '1', 'true', 'yes')
         if opt.get('zstarts'):
             try:
-                zs = [float(v) for v in opt['zstarts'].split(',')]
+                kw['zstarts'] = [float(v) for v in opt['zstarts'].split(',')]
             except ValueError:
                 hc.fail(f'zstarts= takes a comma list of depths, not {opt["zstarts"]!r}')
-        if not zs and not cat:
-            hc.fail('catalog=n needs zstarts=: there would be no start')
-        if not tol >= 0:
-            hc.fail('tol= must not be negative')
-
-        model = hc.open_model(opt, getf, air)
-        if not np.isfinite(model.top[4]).any():
-            hc.fail('every node of ground= is air: no velocity above air=')
-        ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
-        model.onesided = True
-        picks = hc.read_picks(files[0], model)
-        tab   = hc.read_table(opt['hypo'], 3, 'hypo=')
-        n_ev  = len(tab)
-        if picks['iev'].max() >= n_ev:
-            hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
-        npk  = np.bincount(picks['iev'], minlength=n_ev)
-        if (npk < 4).any():
-            k = int(np.argmax(npk < 4))
-            hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
-                    'one for each unknown')
-        check_starts(model, tab, zs, cat)
-        xy     = tab[:, :2]
-        starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
-        res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol)
-
-        p   = res['pos']
-        row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
-                        res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
-                        -res['z_hi'], -res['z_lo']], -1)
-        fin = np.isfinite(row).all(axis=1)
-        if not fin.all():
-            hc.fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
+        kw.update({k: getf(opt, k) for k in ('vpvs', 'h') if k in opt})
+        with cliargs.notes_on_stderr(PROG):
+            res = run(files[0], **kw)
         line = cliargs.stamp(PROG, opt, files)
-        axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
-        keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
-        with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
-            g.array[:] = row.astype('=f4')
+        store.write(out, res['out'], history=line, pack=pack)
         if opt.get('residout'):
-            with rsf.create(opt['residout'], [rsf.Axis(len(picks['tt']), 1.0, 0.0, 'Pick', None)],
-                            dtype='float32', history=line, pack=pack) as g:
-                g.array[:] = res['resid'].astype('=f4')
-        rng = -res['z_lo'] - -res['z_hi']
-        msg = (f'{PROG}: {n_ev} events, {len(picks["tt"])} picks, {len(starts)} start'
-               f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
-               f'median misfit {np.median(res["misfit_s"]):.4f} s')
-        if len(starts) > 1:
-            msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
-        print(msg, file=sys.stderr)
+            store.write(opt['residout'], res['residout'], history=line, pack=pack)
         return 0
-    except (OSError, rsf.RsfError) as e:
+    except (OSError, ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

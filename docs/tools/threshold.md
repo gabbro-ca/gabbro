@@ -17,13 +17,15 @@ threshold, out = sgn(x) (|x| - value), which is the estimator of
 Donoho's de-noising. value= must be given, finite, and not
 negative; value=0 changes nothing under either mode and is
 refused, and so is a nan or inf value. The whole input is held
-in memory. Float data only; run dd first for anything else.
+in memory. Float or double data; run dd first for anything
+else. The output keeps the input's type, and a double input is
+held to the threshold as given.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

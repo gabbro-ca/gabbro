@@ -1,0 +1,12 @@
+FORCE  001
+time shift:     0.0
+f0:             10
+latorUTM:       33.000000000
+longorUTM:      37.000000000
+depth:          -15.000000000
+source time function:            0
+factor force source:             2.306250000000e+09
+component dir vect source E:     0.d0
+component dir vect source N:     0.d0
+component dir vect source Z_UP:  1.d0
+./DATA/stf.txt

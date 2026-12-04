@@ -1,6 +1,6 @@
 # Synthetic noise wavefields and recovery tests: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 03:48 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 to bring the end-to-end synthetic noise
@@ -127,16 +127,20 @@ source $(x_{loc}, y_{loc}, 0)$ last, when asked for.
    at every power.
 2. **The cross-spectrum** at frequency index $k$, $G$ the stations by
    sources at that frequency and $D$ the powers:
-   $$S = \overline{G}\thinspace D^{1/2}\thinspace(I + E)\thinspace D^{1/2}\thinspace G^{T},$$
-   $E$ hermitian with zero diagonal, its upper triangle complex normal
-   of variance $1/K$ drawn by `default_rng((seedph + seed, k))`,
-   $K$ = `nstack=`; $E = 0$ when $K = 0$.
+
+    $$S = \overline{G}\thinspace D^{1/2}\thinspace(I + E)\thinspace D^{1/2}\thinspace G^{T},$$
+
+    $E$ hermitian with zero diagonal, its upper triangle complex normal
+    of variance $1/K$ drawn by `default_rng((seedph + seed, k))`,
+    $K$ = `nstack=`; $E = 0$ when $K = 0$.
 3. **The coherency** $C_{mr} = S_{mr}/\sqrt{S_{mm} S_{rr} + 10^{-12}}$.
 4. **The lags** $\tau_j = -\tau_{\max} + j\thinspace\Delta\tau$,
    $j = 0 \ldots 2\tau_{\max}/\Delta\tau$, and
-   $$c_{mr}(\tau) = 2\thinspace\Delta f\thinspace\mathrm{Re}\sum_k w_k\thinspace C_{mr}(f_k)\thinspace e^{2\pi i f_k \tau},$$
-   $w$ a cosine ramp $\tfrac12(1 - \cos(\pi (i + \tfrac12)/n_t))$ over
-   the first and last $n_t$ = `ntaper=` frequencies.
+
+    $$c_{mr}(\tau) = 2\thinspace\Delta f\thinspace\mathrm{Re}\sum_k w_k\thinspace C_{mr}(f_k)\thinspace e^{2\pi i f_k \tau},$$
+
+    $w$ a cosine ramp $\tfrac12(1 - \cos(\pi (i + \tfrac12)/n_t))$ over
+    the first and last $n_t$ = `ntaper=` frequencies.
 5. **The sign.** A source at $\mathbf{s}$ puts the pair's energy at
    $\tau = (|\mathbf{s} - \mathbf{x}_m| - |\mathbf{s} - \mathbf{x}_r|)/c$:
    energy that reaches the master later is at positive lag, `xcorr`'s
@@ -174,7 +178,9 @@ $z_s - z$, and zero when $z_s < z$.
 **`recovery`.** For a field $v$, zone $C$ (the held cells with
 $|\mathbf{x} - \mathbf{x}_z| \le r_z$) and ring $R$ (the held cells
 with $r_1 \le |\mathbf{x} - \mathbf{x}_r| \le r_2$), at each slice
+
 $$a_C(v) = \overline{\ln v}_C - \overline{\ln v}_R .$$
+
 The table holds $a_C(\mathrm{rec}) - a_C(\mathrm{rec0})$,
 $a_C(\mathrm{ref}) - a_C(\mathrm{ref0})$, and their ratio where the
 second is at least `amin=` in size. A field whose axis 3 differs from

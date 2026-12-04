@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-02 21:39 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -263,6 +263,22 @@ directory.
 This is strictly more permissive than the reference implementation: it
 reads files that the reference rejects, and reads no file differently.
 
+The python reader resolves a relative `in=` against the header's own
+directory, or against the directory its caller gives (`base=` of
+`rsf.open`). A python-backed tool reads stdin by writing it to a
+temporary file (`rsf.spool_stdin`) and gives the reader the directory
+of the file behind stdin, recovered the same two ways
+(`rsf.stdin_folder`), so a file redirected in reads as it reads when
+named. A relative `coord<i>` or `coord_<name>` path resolves against
+the same directory. The python reader takes no step 3: a binary that
+is not in that directory is not found, as for a named file, and a
+relative `in=` on a pipe, which has no directory, is refused in one
+line. A packed stream and an absolute `in=` read as before. Added
+2026-12-02 21:39 MST (issue #129): the python-backed tools looked for
+the binary of a redirected header in the temporary directory they had
+written it to, so `pairasym ... < c.rsf` failed where
+`pairasym ... c.rsf` read the file.
+
 ## Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
 
 The corpus contains no string value carrying a quote or a backslash.
@@ -287,7 +303,13 @@ stands. gabbro's rule follows from that.
   other value is written exactly as it is, in double quotes, and so
   reads the same in both readers. The quoter escapes a `"`, and a
   backslash before a backslash, a `"` or the closing quote; for the
-  values a tool takes, it escapes nothing.
+  values a tool takes, it escapes nothing. A writer refuses a key
+  that is not one under the grammar above (`gb_hdr_key_ok`, and the
+  python writer's own test), before anything is written: a letter or
+  an underscore, then letters, digits and underscores, under 256
+  characters. With a newline, a blank, a quote or an equals sign in
+  it, the line written would bind something else, another axis's
+  `n` among them.
 - **Reading.** Inside a quoted value, `\"` (or `\'` inside a
   single-quoted value) denotes the quote character, and `\\` one
   backslash; any other backslash is literal and both characters are
@@ -396,8 +418,10 @@ tool sees a header that describes no shape it could act on.
   names (`esize=8` with `native_float`, `esize=0`) is refused; a
   value that is not an integer is ignored. `ascii_float` has no width
   on disk and its `esize` is held to nothing. Whether one of the two
-  should instead win is the first review's pending ruling 4.9;
-  refusing is the side a raw copy needs (the 2026-09-26 review, 3.9).
+  should instead win was the first review's pending ruling 4.9.
+  **Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
+  stays.** It is the side a raw copy needs (the 2026-09-26 review,
+  3.9).
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
 - The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A
@@ -408,11 +432,31 @@ tool sees a header that describes no shape it could act on.
   declares, neither fewer nor more. An `ascii_float` body cannot be
   measured at open; the read that meets its end before the header's
   element count fails, so a copy never propagates a short body.
+- A shape with an axis of zero samples declares zero bytes, and both
+  readers read such a file as one of no samples, split with an empty
+  binary or packed; the python reader gives an empty array of the
+  shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
+  reader raised from its map of an empty binary.
 - The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
 - The python writer refuses `data_format="ascii_float"` by name; only
   the C tools write it.
+- The python writer writes in place, under the target's own names
+  from the first byte, as the C writer does. Where a reader of the
+  same process still reads the target (an open `rsf.open` reader of
+  it, or an array mapped from it), the reader keeps the bytes it
+  opened: the writer maps such a reader's binary if it has not yet,
+  unlinks the old file and makes the new one under the same name. A
+  file nothing in the process reads is emptied in place, as before.
+  Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
+  file under its reader, so rewriting a file from its own reader
+  wrote zeros.
+- The python writer writes an integer value of any integral type,
+  python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
+  is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue
+  #158): a numpy integer went through a double, and one past $2^{53}$
+  lost its last digits.
 
 ## Interchange conventions (gabbro convention, 2026-11-05)
 

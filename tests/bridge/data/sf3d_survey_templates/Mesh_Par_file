@@ -1,0 +1,35 @@
+# a stand-in mesher parameter file for the survey suite, written
+# for it: the key names the survey mode sets, with values it must
+# replace.
+
+LATITUDE_MIN                    = 0.0
+LATITUDE_MAX                    = 1.0
+LONGITUDE_MIN                   = 0.0
+LONGITUDE_MAX                   = 1.0
+DEPTH_BLOCK_KM                  = 1.0
+UTM_PROJECTION_ZONE             = 11
+SUPPRESS_UTM_PROJECTION         = .false.
+INTERFACES_FILE                 = none.dat
+NEX_XI                          = 8
+NEX_ETA                         = 8
+NPROC_XI                        = 2
+NPROC_ETA                       = 2
+USE_REGULAR_MESH                = .false.
+NDOUBLINGS                      = 1
+NZ_DOUBLING_1                   = 3
+LOCAL_PATH                      = ./y
+THICKNESS_OF_X_PML              = 7.5d0
+THICKNESS_OF_Y_PML              = 7.5d0
+THICKNESS_OF_Z_PML              = 7.5d0
+ADD_PML_AS_EXTRA_MESH_LAYERS    = .true.
+NMATERIALS                      = 2
+# material rows the survey mode replaces
+1 2000.0 3000.0 1500.0 0 0
+2 2500.0 4000.0 2200.0 0 0
+
+NREGIONS                        = 2
+# region rows the survey mode replaces
+1 8 1 8 1 4 1
+1 8 1 8 5 8 2
+
+TRAILING_KEY = 7

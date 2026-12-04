@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -187,6 +187,10 @@ static int64_t cgroup_limit(void)
     return lim;
 }
 
+/* megabytes, read with strtod: atof is undefined for a value past a
+ * double, strtod gives inf. 2^43 MB (2^63 bytes) and past, inf
+ * included, reads as no limit, as 0 and an unset variable do, so it
+ * never raises the budget; the cast is undefined there (issue #174). */
 static int64_t slurm_limit(void)
 {
     const char *node = getenv("SLURM_MEM_PER_NODE");
@@ -195,12 +199,13 @@ static int64_t slurm_limit(void)
     double      mb   = 0.0;
 
     if (node != NULL && node[0] != '\0') {
-        mb = atof(node);
+        mb = strtod(node, NULL);
     } else if (cpu != NULL && cpu[0] != '\0' &&
                ncpu != NULL && ncpu[0] != '\0') {
-        mb = atof(cpu) * atof(ncpu);
+        mb = strtod(cpu, NULL) * strtod(ncpu, NULL);
     }
-    return mb > 0.0 ? (int64_t)(mb * 1048576.0) : -1;
+    return (mb > 0.0 && mb < 8796093022208.0)
+               ? (int64_t)(mb * 1048576.0) : -1;
 }
 
 static int64_t physical_limit(void)
@@ -219,6 +224,7 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
 
     if (gbcli_has(a, "mem")) {
         double gb = gbcli_float(a, "mem", 0.0);
+        double bytes;
 
         if (!(gb > 0.0)) {
             char num[GB_NUM_MAX];
@@ -228,7 +234,10 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
                               ? gbcli_str(a, "mem", "") : num);
             return -1;
         }
-        return (int64_t)(gb * 1073741824.0);
+        /* 2^63 bytes and past (2^33 GB, inf) is no limit, the largest
+         * count: the cast is undefined there (issue #174). */
+        bytes = gb * 1073741824.0;
+        return bytes < 9223372036854775808.0 ? (int64_t)bytes : INT64_MAX;
     }
     lim = physical_limit();
     l   = cgroup_limit();
@@ -323,6 +332,26 @@ static void pkg_pythonpath(void)
     setenv("PYTHONPATH", merged, 1);
 }
 
+/* what the interpreter is handed in place of `-m <module>`: the same
+ * module run the same way (runpy is what -m calls), with the working
+ * directory taken off the front of sys.path first. under -m python
+ * puts that directory ahead of the standard library and of everything
+ * installed, so a directory named for the package or a numpy.py lying
+ * in a data directory was imported and run by any python-backed tool
+ * or flow verb used there.
+ * -c puts it there as the empty string, which one line removes on
+ * every python 3; -P and PYTHONSAFEPATH do the same from 3.11 only
+ * (an older interpreter dies on the option and ignores the variable),
+ * and the variable would also reach every program a flow starts. the
+ * flow cli puts the flow file's own directory back itself, last
+ * (load_flow), so a flow's helper modules still import. */
+static const char PY_BOOT[] =
+    "import sys\n"
+    "if sys.path and sys.path[0] == '':\n"
+    "    del sys.path[0]\n"
+    "import runpy\n"
+    "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n";
+
 int gbcli_exec_python(const char *tail, int argc, char **argv)
 {
     const char *py = getenv("GB_PYTHON");
@@ -333,17 +362,18 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
     if (py == NULL || py[0] == '\0') py = "python3";
     snprintf(module, sizeof module, "%s.%s", GB_NAME, tail);
 
-    pargs = malloc(((size_t)argc + 5) * sizeof *pargs);
+    pargs = malloc(((size_t)argc + 6) * sizeof *pargs);
     if (pargs == NULL) {
         fprintf(stderr, "%s: out of memory\n", GB_CLI_PREFIX);
         return 127;
     }
     pargs[0] = (char *)py;
     pargs[1] = (char *)"-B";
-    pargs[2] = (char *)"-m";
-    pargs[3] = module;
-    for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
-    pargs[4 + argc] = NULL;
+    pargs[2] = (char *)"-c";
+    pargs[3] = (char *)PY_BOOT;
+    pargs[4] = module;
+    for (i = 0; i < argc; i++) pargs[5 + i] = argv[i];
+    pargs[5 + argc] = NULL;
 
     /* the python side resolves tool names to binaries and stamps
      * histories; the launcher knows where its tools live, what they

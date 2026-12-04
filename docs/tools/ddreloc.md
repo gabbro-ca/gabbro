@@ -31,15 +31,20 @@ Tukey's biweight about the median weighted residual, with a cutoff of
 c6= normalised median absolute deviations (floored at madfloor=) until
 iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
-capped at maxstep= metres and kept below= metres under the ground, as
-in hypoloc. The equations are solved dense up to densemax= unknowns
+capped at maxstep= metres, cut at a face of the grid of the fields and
+kept below= metres under the ground, as in hypoloc, so no event in the
+system leaves the grid. An event that hypo= gives off the grid is left
+out of the system and written as given, not relocated. The equations
+are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
 weight), one column per event; the header's ddreloc_rms= is the
 weighted rms of the differential times at the last iteration and
-ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.
-Runs in the python package (numpy only), the fields read as a memory
-map; the output is a named file. Float data only.
+ddreloc_pairs= the pairs. No value written is nan or inf: an event
+that ends at a depth that is not finite stops the run. verbose=y
+prints each iteration on stderr. Runs in the python package (numpy
+only), the fields read as a memory map; the output is a named file.
+Float data only.
 
 ## Inputs
 
@@ -51,11 +56,11 @@ map; the output is a named file. Float data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote; must be given |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp= |
-| `vpvs=` | float | off | S times as this times the P times, when there is no tts= |
+| `ttp=` | string | `-` | the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
-| `hypo=` | string | `-` | the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given |
+| `hypo=` | string | `-` | the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields is left out and written as given |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |
 | `minlnk=` | int | 8 | the station-phase picks two events must share to be paired |
@@ -70,10 +75,10 @@ map; the output is a named file. Float data only.
 | `mindt=` | int | 8 | an event with fewer weighted rows leaves the system and keeps its absolute position |
 | `densemax=` | int | 6000 | unknowns (four an event) up to which the normal equations are solved dense; conjugate gradients above |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit; refused when deeper than the fields under every column |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the central-difference step of the travel-time gradient, m |
-| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
+| `h=` | float | 50 | the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis |
+| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |
 
 ## Examples
 

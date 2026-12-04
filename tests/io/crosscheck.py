@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -49,6 +49,7 @@ lives outside this tree.
     tests/io/crosscheck.py --rsf-io ~/CWP_CTEAM/m8r_specfem2d/m8r
 '''
 import argparse
+import atexit
 import importlib.util
 import json
 import math
@@ -63,9 +64,20 @@ import tracemalloc
 import warnings
 from pathlib import Path
 
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'crosscheck: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 ## where the tools put the binaries of named outputs during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -189,6 +201,73 @@ def failed_block_discarded(work):
             os.environ['GB_DATAPATH'] = was
 
 
+def create_onto_its_reader(work):
+    '''a write onto a file a reader of this process still reads leaves
+    the reader the bytes it opened (the outside review of 2026-12-01,
+    issue #157): the writer emptied its target in place, so a reader
+    opened on it read zeros where its values had been, and rewriting
+    a file from its own reader wrote zeros. packed or split, the
+    target is still written under its own name; a file nothing here
+    reads is still emptied in place, the same file as before.'''
+    from gabbro.io import store
+    here = work / 'inplace'
+    here.mkdir(exist_ok=True)
+
+    def vals(path):
+        return np.asarray(rsf.open(path).array).tolist()
+
+    def write(path, v, **kw):
+        with rsf.create(path, [len(v)], **kw) as w:
+            w.array[:] = v
+
+    for how, kw in (('packed', {'pack': True}), ('split', {})):
+        p = here / f'ip_{how}.rsf'
+        write(p, np.arange(1, 5), **kw)
+        f = rsf.open(p)
+        with rsf.create(p, f.axes, **kw) as w:
+            w.array[:] = np.asarray(f.array) * 2
+        check(f'a {how} file rewritten from its open reader holds what '
+              f'the reader read', vals(p) == [2, 4, 6, 8], str(vals(p)))
+        check(f'and the {how} reader still reads what it opened',
+              np.asarray(f.array).tolist() == [1, 2, 3, 4])
+        f.close()
+
+        g = rsf.open(p)
+        store.write(p, g, **kw)
+        check(f'a {how} file written from its own store keeps its values',
+              vals(p) == [2, 4, 6, 8], str(vals(p)))
+        g.close()
+
+        a = rsf.open(p).array
+        write(p, np.full(4, 5.0), **kw)
+        check(f'a map that outlives its {how} reader keeps its values',
+              np.asarray(a).tolist() == [2, 4, 6, 8]
+              and vals(p) == [5, 5, 5, 5], str(np.asarray(a)))
+        del a
+
+        on   = rsf.open(p).binary_path
+        ino  = os.stat(on).st_ino
+        write(p, np.full(4, 6.0), **kw)
+        check(f'[control] a {how} file nothing here reads is written in '
+              f'place, the same file', os.stat(on).st_ino == ino
+              and vals(p) == [6, 6, 6, 6], str(vals(p)))
+
+    ## a split file's header is read once, at open: a packed write over
+    ## a header whose binary lies elsewhere takes nothing the reader
+    ## still reads, and is written in place.
+    s = here / 'ip_beside.rsf'
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+        write(s, np.arange(1, 4), binary='beside')
+    k   = rsf.open(s)
+    ino = os.stat(s).st_ino
+    write(s, np.zeros(3), pack=True)
+    check('[control] a header whose binary is elsewhere is rewritten in '
+          'place', os.stat(s).st_ino == ino
+          and np.asarray(k.array).tolist() == [1, 2, 3] and vals(s) == [0] * 3)
+    k.close()
+
+
 def packed_open_reads_the_header(work):
     '''opening a packed file reads its header and not its binary
     (review 2026-10-08: an 800 MB file took 789 MB to open), and the
@@ -233,6 +312,153 @@ def array_protocol(work):
     except ValueError:
         check('copy=False refuses a conversion', True)
     f.close()
+
+
+def no_samples_read_empty(build, work):
+    '''a file whose axes hold no samples reads as an empty array of its
+    shape and type (the outside review of 2026-12-01, issue #159), as
+    the C tools read it: split with an empty binary, packed, and as a
+    tool writes one. the map raised "cannot mmap an empty file". a
+    binary holding bytes for no samples is still refused.'''
+    here = work / 'nosamples'
+    here.mkdir(exist_ok=True)
+    z = here / 'z.rsf'
+    z.write_bytes(b'n1=0 n2=3 esize=4 data_format="native_float" '
+                  b'in="z.bin"\n')
+    (here / 'z.bin').write_bytes(b'')
+    zc = here / 'zc.rsf'
+    zc.write_bytes(b'n1=4 n2=0 esize=8 data_format="native_complex" '
+                   b'in="stdin"\n\n' + rsf.SEPARATOR)
+    out = here / 'zw.rsf'
+    rc, _o, err = run(build, 'window', str(z), str(out), 'pack=y')
+    check('C reads a file of no samples and writes one', rc == 0, err.strip())
+    for path, shape, dtype in ((z, (3, 0), '=f4'), (zc, (0, 4), '=c8'),
+                               (out, (3, 0), '=f4')):
+        try:
+            a = rsf.open(path).array
+            got = (a.shape, a.dtype.str, a.size)
+        except Exception as exc:
+            got = f'{type(exc).__name__}: {exc}'
+        check(f'python reads {path.name} as an empty {shape} array',
+              got == (shape, np.dtype(dtype).str, 0), str(got))
+        rc, out_, err = run(build, 'in', '--json', str(path))
+        check(f'C reads {path.name} as no samples',
+              rc == 0 and json.loads(out_)['elements'] == 0, err.strip())
+    (here / 'z.bin').write_bytes(bytes(4))
+    try:
+        rsf.open(z).array
+        check('[control] a binary of 4 bytes for no samples is refused',
+              False, 'read')
+    except rsf.RsfError as exc:
+        check('[control] a binary of 4 bytes for no samples is refused',
+              'holds 4 bytes' in str(exc), str(exc))
+
+
+def stdin_relative_in(work):
+    '''a header read from stdin resolves a relative in= against the
+    folder of the file redirected in, as the C reader does (the second
+    audit, issue #129): the python-backed tools spooled stdin to a
+    temporary folder and looked for the binary there. stdin_folder
+    finds that folder, the reader takes it as base=, and spool_stdin
+    joins the two. a packed stream and an absolute in= read as before;
+    a pipe has no folder, and a relative in= on one is refused in one
+    line. the spool runs in a python of its own, from a folder that
+    does not hold the binary, so a binary found in the working folder
+    cannot pass it.'''
+    here = (work / 'stdin_in').resolve()
+    sub, away = here / 'sub', here / 'away'
+    sub.mkdir(parents=True)
+    away.mkdir()
+    vals = (np.arange(12, dtype='=f4') * 0.5).reshape(3, 4)
+    xs   = np.array([0.0, 10.0, 25.0, 45.0], dtype='=f4')
+    with rsf.create(sub / 'x.rsf', axes=[4], pack=True) as w:
+        w.array[:] = xs
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+        with rsf.create(sub / 'b.rsf', axes=[rsf.Axis(4, 1.0, 0.0, 'x', 'm'), 3],
+                        keys={'coord1': 'x.rsf'}, binary='beside') as w:
+            w.array[:] = vals
+    with rsf.create(sub / 'p.rsf', axes=[4, 3], pack=True) as w:
+        w.array[:] = vals
+    with rsf.create(sub / 's.rsf', axes=[4, 3]) as w:
+        w.array[:] = vals
+
+    def attempt(fn):
+        try:
+            return fn()
+        except Exception as exc:
+            return f'{type(exc).__name__}: {exc}'
+
+    ## the helper: the real folder of a file, nothing for a pipe or a
+    ## device
+    with open(sub / 'b.rsf', 'rb') as fh:
+        got = attempt(lambda: rsf.stdin_folder(fh.fileno()))
+    want = Path(os.path.realpath(sub))
+    check('stdin_folder of a file is its folder', got == want, f'{got} != {want}')
+    r, w_ = os.pipe()
+    got   = attempt(lambda: rsf.stdin_folder(r))
+    os.close(r)
+    os.close(w_)
+    check('stdin_folder of a pipe is None (a pipe only)', got is None, str(got))
+    fd  = os.open(os.devnull, os.O_RDONLY)
+    got = attempt(lambda: rsf.stdin_folder(fd))
+    os.close(fd)
+    check('stdin_folder of a device is None', got is None, str(got))
+
+    ## the reader: a header apart from its binary, as a spool is
+    hdr = away / 'h.rsf'
+    hdr.write_bytes((sub / 'b.rsf').read_bytes())
+    got = attempt(lambda: np.asarray(rsf.open(hdr, base=sub).array).tolist())
+    check('a header read with base= finds its relative in= there',
+          got == vals.tolist(), str(got))
+    got = attempt(lambda: rsf.open(hdr, base=sub).coords[0].tolist())
+    check('and its relative coord1= there', got == xs.tolist(), str(got))
+    got = attempt(lambda: rsf.open(hdr).array)
+    check('[control] without base= the header looks in its own folder, '
+          'which does not hold the binary',
+          isinstance(got, str) and 'No such file' in got, str(got)[:200])
+    got = attempt(lambda: str(rsf.open(sub / 'b.rsf').binary_path))
+    check('[control] a named header finds its binary beside it, as before',
+          got == str(sub / 'b.rsf@'), str(got))
+
+    ## the spool, in a python of its own with stdin redirected or piped
+    code = ('import tempfile\n'
+            'import numpy as np\n'
+            'from gabbro.io import rsf\n'
+            'with tempfile.TemporaryDirectory() as t:\n'
+            '    try:\n'
+            '        print(np.asarray(rsf.spool_stdin(t).array).tolist())\n'
+            '    except rsf.RsfError as e:\n'
+            '        print(f"RsfError: {e}")\n')
+    env = dict(os.environ, PYTHONPATH=str(HERE.parent.parent / 'python'))
+
+    def spooled(name, pipe):
+        src = sub / name
+        cmd = [sys.executable, '-B', '-c', code]
+        if pipe:
+            p = subprocess.run(cmd, input=src.read_bytes(), capture_output=True,
+                               cwd=away, env=env)
+        else:
+            with open(src, 'rb') as fh:
+                p = subprocess.run(cmd, stdin=fh, capture_output=True, cwd=away,
+                                   env=env)
+        said = p.stdout.decode(errors='replace').strip()
+        return said or p.stderr.decode(errors='replace').strip()[-300:]
+
+    want = str(vals.tolist())
+    got  = spooled('b.rsf', False)
+    check('spool_stdin reads a file redirected in whose in= is relative, '
+          'from another folder', got == want, got)
+    for name, how in (('p.rsf', 'a packed file'), ('s.rsf', 'a file whose in= is absolute')):
+        got = spooled(name, False)
+        check(f'[control] spool_stdin reads {how} redirected in', got == want, got)
+        got = spooled(name, True)
+        check(f'[control] spool_stdin reads {how} on a pipe (a pipe only)',
+              got == want, got)
+    got = spooled('b.rsf', True)
+    check('a relative in= on a pipe is refused in one line that names it '
+          '(a pipe only)', got.startswith('RsfError: stdin: in="b.rsf@" is '
+                                          'relative') and '\n' not in got, got)
 
 
 def c_writes_python_reads(build, work):
@@ -368,6 +594,121 @@ def quotes_and_one_line(build, work):
           '5" casing', err.strip())
 
 
+## ---- a key is a key, and a binary is never written through a link -------
+
+def keys_are_keys(build, work):
+    '''a key the reader would not bind as that one key is refused by
+    both writers before anything is written (outside review
+    2026-12-01): with a newline, a blank, a quote or a leading digit
+    in it the line binds something else, and put given the name
+    "x<newline>n2" with the value 9 wrote n2=9 into the header.'''
+    here = work / 'guards'
+    here.mkdir(exist_ok=True)
+    src = here / 'k_src.rsf'
+    with rsf.create(src, axes=[4], pack=True) as w:
+        w.array[:] = 0
+    for bad in ('x\nn2', 'foo n2', 'a"b', '1x'):
+        out = here / 'k_put.rsf'
+        rc, _o, err = run(build, 'put', f'--{bad}=9', '-i', str(src),
+                          '-o', str(out), 'pack=y')
+        check(f'put refuses the name {bad!r}, writing nothing',
+              rc != 0 and 'parameter name' in err and not out.exists(),
+              err.strip())
+        py = here / 'k_py.rsf'
+        try:
+            rsf.create(py, axes=[4], keys={bad: 9}, pack=True)
+            refused = False
+        except rsf.RsfError:
+            refused = True
+        check(f'python refuses the key {bad!r}, writing nothing',
+              refused and not py.exists())
+    out = here / 'k_kept.rsf'
+    rc, _o, err = run(build, 'put', '--note=kept', '-i', str(src),
+                      '-o', str(out), 'pack=y')
+    text = out.read_bytes().split(rsf.SEPARATOR)[0].decode() if rc == 0 else ''
+    check('put still writes a name that is a key',
+          rc == 0 and 'note="kept"' in text, err.strip() or text)
+
+
+def never_through_a_link(build, work):
+    '''a binary is created by its own name and never through a
+    symbolic link, by either writer (outside review 2026-12-01): the
+    mirror's path can be told in advance, so a link planted at it
+    under a root someone else can write to had its target
+    overwritten. the link is refused by name, what it points at is
+    untouched, no header is left, and the same holds for a link in
+    place of one of the mirror's directories.'''
+    from gabbro import datapath
+    here = (work / 'guards').resolve()
+    here.mkdir(exist_ok=True)
+    dp   = here / 'dp'
+    was  = os.environ.get('GB_DATAPATH')
+    os.environ['GB_DATAPATH'] = str(dp)
+
+    def write(who, hdr):
+        '''(refused, message) of one split write by C or by python.'''
+        if who == 'C':
+            p = subprocess.run([str(Path(build) / 'gbspike'), 'n1=4',
+                                f'out={hdr}'], capture_output=True,
+                               env={'GB_DATAPATH': str(dp),
+                                    'PATH': '/usr/bin:/bin'})
+            return p.returncode != 0, p.stderr.decode(errors='replace')
+        try:
+            with rsf.create(hdr, axes=[4]) as w:
+                w.array[:] = 1.0
+            return False, ''
+        except rsf.RsfError as exc:
+            return True, str(exc)
+
+    try:
+        for who in ('C', 'python'):
+            victim = here / f'victim_{who}.txt'
+            victim.write_text('precious\n')
+            hdr    = here / f'link_{who}.rsf'
+            binary, _note = datapath.mirror(hdr, dp)
+            binary.symlink_to(victim)
+            refused, msg = write(who, hdr)
+            check(f'{who}: a link planted at the binary is refused, by name',
+                  refused and 'is a symbolic link' in msg
+                  and str(binary) in msg, msg.strip())
+            check(f'{who}: what the link points at is untouched, and no '
+                  f'header is left',
+                  victim.read_text() == 'precious\n' and not hdr.exists()
+                  and binary.is_symlink())
+            binary.unlink()
+
+            sub  = here / f'sub_{who}'
+            away = here / f'away_{who}'
+            sub.mkdir()
+            away.mkdir()
+            mdir = datapath.mirror(sub / 'u.rsf', dp)[0].parent
+            mdir.rmdir()
+            mdir.symlink_to(away)
+            refused, msg = write(who, sub / 'u.rsf')
+            check(f'{who}: a link in place of a directory of the mirror is '
+                  f'refused',
+                  refused and 'under GB_DATAPATH is a symbolic link' in msg
+                  and not any(away.iterdir())
+                  and not (sub / 'u.rsf').exists(), msg.strip())
+            mdir.unlink()
+
+            ## and an ordinary split write is as it was, twice over:
+            ## the second finds the first's binary and replaces it.
+            hdr = here / f'plain_{who}.rsf'
+            first  = write(who, hdr)
+            second = write(who, hdr)
+            check(f'{who}: an ordinary split write, and a second over it, '
+                  f'are as before',
+                  not first[0] and not second[0]
+                  and float(np.asarray(rsf.open(hdr).array).sum()) == 4.0,
+                  first[1] + second[1])
+    finally:
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -453,6 +794,37 @@ def no_exponent_written(build, work):
             check(f'{key} above 2^53 reads back exactly',
                   same_num(float(c_toks.get(key, 'nan')), big[key]),
                   c_toks.get(key))
+
+
+def integers_digit_for_digit(work):
+    '''an integer is written as its digits whatever its integral type
+    (the outside review of 2026-12-01, issue #158): a numpy integer
+    went through a double, so a nanosecond epoch or a byte offset past
+    2^53 lost its last digits. a key and an axis value read back as
+    written; a python int, a float and a bool are written as before.'''
+    ints = {'k_i64': np.int64(12345678901234567),
+            'k_u64': np.uint64(2 ** 64 - 1),
+            'k_min': np.int64(-2 ** 63),
+            'k_260': np.int64(2 ** 60),
+            'k_i32': np.int32(-7)}
+    path = work / 'py_ints.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, 1.0, np.int64(2 ** 55 + 1))],
+                    keys=ints, pack=True) as w:
+        w.array[:] = 0.0
+    hdr = rsf.open(path).header
+    for k, v in ints.items():
+        check(f'a {type(v).__name__} {int(v)} is written digit for digit',
+              rsf._fmt(v) == str(int(v)) and hdr.get(k) == str(int(v)),
+              f'{rsf._fmt(v)}, read back {hdr.get(k)}')
+    check('an axis origin of a numpy integer past 2^53 is its digits',
+          _axis_tokens(path).get('o1') == str(2 ** 55 + 1),
+          str(_axis_tokens(path).get('o1')))
+    for v, want in ((12345678901234567, '12345678901234567'), (2.5, '2.5'),
+                    (1e23, '100000000000000000000000'), (-0.0, '-0'),
+                    (True, '1'), (np.bool_(False), '0'),
+                    (np.float64(0.1), '0.1')):
+        check(f'[control] {v!r} is written {want} as before',
+              rsf._fmt(v) == want, rsf._fmt(v))
 
 
 ## ---- direction 3: both read the same file -------------------------------
@@ -791,6 +1163,12 @@ def main():
     args = ap.parse_args()
     if args.workdir is None:
         args.workdir = tempfile.mkdtemp(prefix='rsf-crosscheck-')
+        atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'crosscheck: keeps the datapath {GB_DATAPATH_DIR}')
 
     if not (Path(args.build) / 'gbin').exists():
         print(f'no tools in {args.build}; run make first', file=sys.stderr)
@@ -805,14 +1183,21 @@ def main():
     c_writes_python_reads(args.build, work)
     zero_axis_refused(work)
     failed_block_discarded(work)
+    create_onto_its_reader(work)
     packed_open_reads_the_header(work)
     array_protocol(work)
+    no_samples_read_empty(args.build, work)
+    stdin_relative_in(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== quotes, backslashes and one line ==')
     quotes_and_one_line(args.build, work)
+    print('== a key is a key, and no binary through a link ==')
+    keys_are_keys(args.build, work)
+    never_through_a_link(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
+    integers_digit_for_digit(work)
     ## the synthetic corpus rides along so that the edge cases live in
     ## every ci run: the property suite found two drifts this file's
     ## own generated files could not show, and the corpus carries

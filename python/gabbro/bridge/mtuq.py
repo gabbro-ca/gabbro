@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -52,9 +53,11 @@ chain (m1_run.py scan and post, m1_refine.py) is such a driver.
     mtuq.import_posterior(par['out_dir'], 'x', 'lune.rsf')
 '''
 import json
+import math
 import os
 import shlex
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -72,9 +75,22 @@ class MtuqError(ValueError):
     '''an environment, a run par or an output this bridge refuses.'''
 
 
+def _stderr(msg):
+    print(f'[mtuq] {msg}', file=sys.stderr)
+
+
 def _keys(f):
     '''the free header keys of an RSF file, quotes stripped.'''
     return {k: str(v).strip('"') for k, v in f.header.items()}
+
+
+def _json(path, why):
+    '''the json of a file; one that does not read as json is refused,
+    naming the file, and why says what it should hold.'''
+    try:
+        return json.loads(Path(path).read_text())
+    except ValueError as exc:
+        raise MtuqError(f'{path} does not read as json ({exc}); {why}') from None
 
 
 ## ---------------------------------------------------------------- greens
@@ -83,6 +99,10 @@ def export_greens(gf_paths, out_dir, little=True):
     '''
     Write Green's function cubes in the SAC layout of an MTUQ client
     of SPECFEM3D seismograms, and update the index positions.json.
+    The source depth is written in evdp in km, the unit of the SAC
+    manual and the one MTUQ's SAC reader takes. An index that does
+    not read as a json object is refused, naming it, before anything
+    is written.
 
     Args:
         gf_paths (list): RSF cubes of gabbro.bridge.specfem3d.import_position
@@ -96,7 +116,10 @@ def export_greens(gf_paths, out_dir, little=True):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     idx_path = out / 'positions.json'
-    idx = json.loads(idx_path.read_text()) if idx_path.exists() else {}
+    why = 'export_greens writes it as the index of positions, a json object'
+    idx = _json(idx_path, why) if idx_path.exists() else {}
+    if not isinstance(idx, dict):
+        raise MtuqError(f'{idx_path} does not hold a json object; {why}')
     for p in gf_paths:
         f = rsf.open(p)
         with f:
@@ -210,6 +233,8 @@ class Driver:
         '''
         A run par: the template's keys with the overrides set; a path
         the driver resolves against its own folder is made absolute.
+        A template that does not read as a json object is refused,
+        naming it.
 
         Args:
             template  (str): the template par (json)
@@ -220,7 +245,11 @@ class Driver:
         Returns:
             dict: the run par written.
         '''
-        par = json.loads(Path(os.path.expanduser(str(template))).read_text())
+        tp  = Path(os.path.expanduser(str(template)))
+        why = 'write_par reads a template as a json object of par keys'
+        par = _json(tp, why)
+        if not isinstance(par, dict):
+            raise MtuqError(f'{tp} does not hold a json object; {why}')
         for k in ('run_name', 'out_dir', 'scratch_dir'):
             if k not in par and k not in overrides:
                 raise MtuqError(f'{template} has no {k} and none is given')
@@ -272,12 +301,99 @@ class Driver:
 
 ## ---------------------------------------------------------------- posterior
 
-def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
+def _number(v):
+    '''a value of the refine json as a finite number, or None: a json
+    number as given, text that reads as a number (as the text of an
+    array is read) as that number; a bool, null, an object, a list,
+    other text, NaN or an infinity is none.'''
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        return None
+    if isinstance(v, int):
+        return v
+    try:
+        x = float(v)
+    except ValueError:
+        return None
+    return x if math.isfinite(x) else None
+
+
+def _jtext(v, n=40):
+    '''a value of the refine json as the json writes it, cut to n
+    characters.'''
+    s = json.dumps(v)
+    return s if len(s) <= n else s[:n - 3] + '...'
+
+
+def _samples(z, key, path):
+    '''one array of the refine npz as float64 samples, and whether one
+    of them is complex with an imaginary part that is not zero; one
+    whose bytes are damaged in the zip, or that does not read as
+    numbers, is refused, naming the file and the array. A complex
+    sample is its real part when its imaginary part is zero, and NaN
+    otherwise, so it is dropped and counted as a sample that cannot be
+    placed.'''
+    ## the array is read to its end, where zipfile checks its CRC, before
+    ## numpy reads it: numpy reads only as far as the array's header says,
+    ## so a damaged header could fail in numpy's parser, or name a narrower
+    ## type and leave the rest, and its CRC, unread
+    name = key if key in z.zip.namelist() else key + '.npy'
+    try:
+        z.zip.read(name)
+    except Exception as exc:                                  # noqa: BLE001
+        raise MtuqError(f'{path}: {key} does not read from the npz, which is '
+                        f'damaged ({exc})') from None
+    try:
+        a  = np.asarray(z[key])
+        cx = False
+        if np.iscomplexobj(a):
+            bad = a.imag != 0
+            cx  = bool(bad.any())
+            a   = np.where(bad, np.nan, a.real)
+        return np.asarray(a, dtype=np.float64).ravel(), cx
+    except Exception as exc:                                  # noqa: BLE001
+        raise MtuqError(f'{path}: {key} does not read as numbers ({exc}); the refine '
+                        f'stage writes gamma, delta and logw as numbers') from None
+
+
+def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
     '''
     The refine stage's posterior on the lune as an RSF histogram:
     n1 = gamma (-30 to 30 deg), n2 = delta (-90 to 90 deg), the
     normalized importance weights summed per cell; the summary of
     refine_<run_name>.json in the header.
+
+    A sample that cannot be placed or weighted is dropped and
+    counted: a NaN gamma, delta or logw, a logw of +inf, a position
+    off the lune, or a complex value whose imaginary part is not zero
+    (an array whose imaginary parts are all zero is read as its real
+    parts). The weights are normalized over the samples kept, so the
+    cells sum to one; nsamples is the number kept and ndropped the
+    number dropped, said once through log when it is not zero. A logw
+    of -inf is a weight of zero and is kept.
+
+    The summary's values are written as finite numbers: delta_95,
+    best_depth_km, ess, the gamma, delta and mw of best_full, and the
+    Delta BIC of each family in dbic_at_zbest. A json number is
+    written as given and text that reads as a number (as the text of
+    an array is read) as that number; NaN and the infinities, which
+    python writes and reads as json, are no finite number. delta_95
+    is required (below). The rest are written when the json has them:
+    null is absent, and a value that is not a finite number, a
+    best_full or a dbic_at_zbest that is not a json object, or a
+    family whose name makes no header key (letters, digits and
+    underscores, a dot written p) is left out of the header and said
+    once through log, naming the file, the key and the value. fit_ok
+    is a flag, written 1 when the json's fit_ok is true by python's
+    truth and 0 otherwise, absent and null among them.
+
+    Refine output that breaks the driver contract is refused, naming
+    the file: a json or an npz that is missing, a json that does not
+    read as json or holds no delta_95 pair of finite numbers (naming
+    the value and its index), an npz that does not read as one (empty
+    or cut short among them), without gamma, delta or logw, with one
+    of them damaged in the zip or that does not read as numbers
+    (named), with arrays of different lengths, with no samples, or
+    with no sample of a weight above zero.
 
     Args:
         out_dir  (str): the run's out_dir
@@ -285,6 +401,7 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
         out      (str): the RSF file to write (packed)
         ngamma   (int): cells across gamma
         ndelta   (int): cells across delta
+        log      (fn) : where notes go
 
     Returns:
         dict: the header keys written.
@@ -296,24 +413,100 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
     for p in (js, nz):
         if not p.is_file():
             raise MtuqError(f'{p} is missing; the refine stage writes it')
-    res = json.loads(js.read_text())
-    with np.load(nz, allow_pickle=False) as z:
+    res = _json(js, 'the refine stage writes it as json')
+    d95 = res.get('delta_95') if isinstance(res, dict) else None
+    if not isinstance(d95, (list, tuple)) or len(d95) != 2:
+        raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
+                        f'of delta as a pair; the refine stage writes it')
+    for i, v in enumerate(d95):
+        if _number(v) is None:
+            raise MtuqError(f'{js}: delta_95[{i}] is {_jtext(v)}, not a finite number; '
+                            f'delta_95 is the 95 per cent interval of delta, a pair of '
+                            f'finite numbers')
+    d95 = [_number(v) for v in d95]
+    ## a file that does not open as an npz is refused whatever stops it,
+    ## without the reason: for a file that is no npz, numpy's message
+    ## advises loading it with pickles allowed (its refusal of an object
+    ## array is passed on, in _samples); a .npy opens as one array, which
+    ## is no npz either; a file the system will not open is python's
+    ## error, as the json's is
+    try:
+        z = np.load(nz, allow_pickle=False)
+    except OSError:
+        raise
+    except Exception:                                         # noqa: BLE001
+        z = None
+    if not isinstance(z, np.lib.npyio.NpzFile):
+        raise MtuqError(f'{nz} does not read as an npz; the refine stage writes '
+                        f'gamma, delta and logw in one')
+    with z:
         miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
         if miss:
             raise MtuqError(f'{nz} lacks {", ".join(miss)}')
-        g, dl, lw = (np.asarray(z[k], dtype=np.float64) for k in ('gamma', 'delta', 'logw'))
+        got = {k: _samples(z, k, nz) for k in ('gamma', 'delta', 'logw')}
+    g, dl, lw = (a for a, _ in got.values())
+    cplx      = [k for k, (_, cx) in got.items() if cx]
+    if not len(g) == len(dl) == len(lw):
+        raise MtuqError(f'{nz}: gamma, delta and logw hold {len(g)}, {len(dl)} '
+                        f'and {len(lw)} samples; a sample is one of each')
+    if not len(g):
+        raise MtuqError(f'{nz} holds no samples; the refine stage writes '
+                        f'the samples of the posterior')
+    ## a sample that cannot be placed or weighted is dropped and counted
+    n     = len(g)
+    keep  = (np.abs(g) <= 30.0) & (np.abs(dl) <= 90.0) & (lw < np.inf)
+    g, dl, lw = g[keep], dl[keep], lw[keep]
+    ndrop = n - len(lw)
+    ## a complex array is named among the reasons only when there is one
+    cx    = ' or '.join(cplx) if len(cplx) < 3 else 'gamma, delta or logw'
+    why   = ('a NaN gamma, delta or logw, a logw of +inf, '
+             + (f'a position off the lune, or a complex {cx} whose imaginary part is not zero'
+                if cplx else 'or a position off the lune'))
+    if not len(lw) or lw.max() == -np.inf:
+        raise MtuqError(f'{nz}: none of its {n} samples has a weight above '
+                        f'zero ({ndrop} dropped for {why}, {len(lw)} with a '
+                        f'logw of -inf)')
+    if ndrop:
+        log(f'{nz}: {ndrop} of {n} samples dropped ({why}); the weights are '
+            f'normalized over the {len(lw)} kept')
     w   = np.exp(lw - lw.max())
     w  /= w.sum()
     h, _, _ = np.histogram2d(dl, g, bins=[ndelta, ngamma], range=[[-90, 90], [-30, 30]], weights=w)
-    bf  = res.get('best_full', {})
-    keys = {'run_name': run_name, 'best_depth_km': res.get('best_depth_km'),
-            'delta_lo': res['delta_95'][0], 'delta_hi': res['delta_95'][1],
-            'ess': res.get('ess'), 'gamma_best': bf.get('gamma'), 'delta_best': bf.get('delta'),
-            'mw_best': bf.get('mw'), 'fit_ok': int(bool(res.get('fit_ok'))),
-            'nsamples': int(len(w)), 'source': js.name}
-    for fam, v in (res.get('dbic_at_zbest') or {}).items():
-        keys['dbic_' + fam.replace('.', 'p')] = v
+    ## the rest of the summary is written when the json has it: null is
+    ## absent, and what is not a finite number, not the json object it
+    ## should be, or a family that makes no header key, is left out and
+    ## said, since the histogram needs none
+    left = []
+
+    def num(v, what):
+        x = _number(v)
+        if x is None and v is not None:
+            left.append(f'{what} is {_jtext(v)}, not a finite number')
+        return x
+
+    def obj(k):
+        v = res.get(k)
+        if v is not None and not isinstance(v, dict):
+            left.append(f'{k} is {_jtext(v)}, not a json object')
+        return v if isinstance(v, dict) else {}
+
+    bf, db = obj('best_full'), obj('dbic_at_zbest')
+    keys = {'run_name': run_name, 'best_depth_km': num(res.get('best_depth_km'), 'best_depth_km'),
+            'delta_lo': d95[0], 'delta_hi': d95[1], 'ess': num(res.get('ess'), 'ess'),
+            'gamma_best': num(bf.get('gamma'), 'gamma of best_full'),
+            'delta_best': num(bf.get('delta'), 'delta of best_full'),
+            'mw_best': num(bf.get('mw'), 'mw of best_full'), 'fit_ok': int(bool(res.get('fit_ok'))),
+            'nsamples': int(len(w)), 'ndropped': int(ndrop), 'source': js.name}
+    for fam, v in db.items():
+        k = 'dbic_' + fam.replace('.', 'p')
+        if not rsf._KEY_NAME.fullmatch(k) or len(k) >= rsf.KEY_MAX:
+            left.append(f'the family {_jtext(fam)} of dbic_at_zbest, whose name makes no '
+                        f'header key (letters, digits and underscores, a dot written p)')
+            continue
+        keys[k] = num(v, f'{fam} of dbic_at_zbest')
     keys = {k: v for k, v in keys.items() if v is not None}
+    if left:
+        log(f'{js}: left out of the header: {"; ".join(left)}')
     axes = [rsf.Axis(ngamma, 60.0 / ngamma, -30.0 + 30.0 / ngamma, 'gamma', 'deg'),
             rsf.Axis(ndelta, 180.0 / ndelta, -90.0 + 90.0 / ndelta, 'delta', 'deg')]
     with rsf.create(out, axes=axes, keys=keys, pack=True) as wr:

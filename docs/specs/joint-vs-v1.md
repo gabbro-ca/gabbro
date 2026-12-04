@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-27 21:05 MST
+Updated 2026-12-03 16:16 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -54,7 +54,7 @@ P-SV wave, $u_x = U e^{i(kx - \omega t)}$, $u_z = iW e^{i(kx - \omega t)}$,
 $\sigma_{xz} = T e^{i(kx-\omega t)}$, $\sigma_{zz} = iN e^{i(kx-\omega t)}$,
 obeys the real system $dy/dz = A y$ (Aki and Richards 2002, ch. 7) with
 
-$$A = \begin{pmatrix} 0 & k & 1/\mu & 0 \\ -k\lambda/(\lambda+2\mu) & 0 & 0 & 1/(\lambda+2\mu) \\ k^2\zeta - \rho\omega^2 & 0 & 0 & k\lambda/(\lambda+2\mu) \\ 0 & -\rho\omega^2 & -k & 0 \end{pmatrix}, \qquad \zeta = \frac{4\mu(\lambda+\mu)}{\lambda+2\mu},$$
+$$A = \begin{pmatrix} 0 & k & 1/\mu & 0 \cr -k\lambda/(\lambda+2\mu) & 0 & 0 & 1/(\lambda+2\mu) \cr k^2\zeta - \rho\omega^2 & 0 & 0 & k\lambda/(\lambda+2\mu) \cr 0 & -\rho\omega^2 & -k & 0 \end{pmatrix}, \qquad \zeta = \frac{4\mu(\lambda+\mu)}{\lambda+2\mu},$$
 
 its stresses scaled by $\mu_0 k$ ($\mu_0$ the half space's rigidity) so
 that every entry is of the size of $k$. The eigenvalues are
@@ -142,7 +142,7 @@ layer.
 from each cell's surface and the last finite layer stretched to
 `zbottom=` under `hang=abs`; Gardner's density; the objective
 
-$$\Phi(m) = \|r(m)\|^2 + \beta_{\rm lat}\|L_{\rm lat} m\|^2 + \beta_{\rm ver}\|L_{\rm ver} m\|^2 + \sum \alpha_\kappa (\ln\kappa - \ln\kappa_0)^2,$$
+$$\Phi(m) = \Vert r(m)\Vert^2 + \beta_{\rm lat}\Vert L_{\rm lat} m\Vert^2 + \beta_{\rm ver}\Vert L_{\rm ver} m\Vert^2 + \sum \alpha_\kappa (\ln\kappa - \ln\kappa_0)^2,$$
 
 $r_i = (\ln d_i - \ln g_i(m))/\sigma_i$; the forward of each type as
 sect. 2 and the refraction datum the thickness-weighted mean Vs or Vp
@@ -153,7 +153,7 @@ low-rank term $U$; Gauss-Newton with the step projected off active
 bounds, capped, halved and retried with Levenberg-Marquardt damping;
 the normal equations by conjugate gradients with the inverse cell
 blocks (of $J^TJ$, the smoothing, the pull and $U_c^TU_c$, floored) as
-the preconditioner, stopped at $\|r\| < 10^{-6}\|b\|$ as SciPy's `cg`
+the preconditioner, stopped at $\Vert r\Vert < 10^{-6}\Vert b\Vert$ as SciPy's `cg`
 stops; the ladder (`alt` or `grid`, from the smoothest rung down, warm
 started), the discrepancy pick and its refusals; the companion; the
 block-Jacobi and Hutchinson posteriors (Rademacher probes from
@@ -173,7 +173,7 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   `max` keeps the half space no slower than the layer above it or than
   the column's fastest layer, in the forward and in the model.
 - the H/V peak is searched within $f_{\rm obs}/$`fewin=` to
-  $f_{\rm obs}\,$`fewin=`, as the program does, and the program takes an
+  $f_{\rm obs}\thinspace$`fewin=`, as the program does, and the program takes an
   end of that window as the peak when the largest $|U/W|$ sits there.
   `fegrow=` grows such a window by another `fewin=` on that side, at the
   grid's step and decided on column 0 so that every finite-difference
@@ -195,6 +195,106 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the cells go to worker processes in chunks in cell order, so a run
   writes the same bytes at any count (J4).
 
+**The continuation** (D6, amended 2026-11-29). `polish=N` carries the
+ladder's pick on at its own weights for up to $N$ more Gauss-Newton
+iterations with `tolcost=` off, so that it stops only when no step
+lowers the objective or the largest step falls below `tolstep=`: the
+pick iterated to convergence, in the same run. `init=` starts the
+fixed-weight inversion (`betalat=`, `betaver=`) from a model in place
+of the start column: a rung of `ckpt=` (n1 = $2n_l$ unknowns, ln Vs
+then ln Vp/Vs, n2 = the cells in the order this table and `cells=`
+give them; another count is refused), or a run's Vs cube (layer, x,
+y; m/s) with its Vp/Vs cube `initk=`, read at each cell. The start
+column is still given (`start=`) and still sets the layers. A cube is
+float32, so a model given back by its cubes starts from its rounding.
+The header names the polish (`jointvs_polish_iter`, `jointvs_pick_rms`)
+or the model (`jointvs_init`), and carries the objective at the
+result as Gauss-Newton last formed it (`jointvs_cost`) and the rms of
+each data type (`jointvs_rms_<type>`). The Kilauea record (Wendian job
+4078996, then 4095942) is the pick 3/30 continued from its checkpoint
+by the program's own Gauss-Newton through
+`kilauea-vs-2023/flows/vs_inversion/restart_eval.py`: 21 iterations,
+stopped when no step lowered the objective, 8617.0 as Gauss-Newton
+forms it (8626.0 with every row without a prediction counted at
+`misssig=`); `init=` is that continuation as a tool option.
+
+**Functionals of the model and their exact posterior** (added 2026-11-29).
+`funcs=` (n1 = 4: functional, cell, elevation m, side) defines linear
+functionals of ln Vs: at each of a functional's elevations the mean
+ln Vs, in the layer holding the elevation, of its plus cells less that
+of its minus cells (a cell whose surface lies below the elevation left
+out of both), and the functional the mean over its elevations; void
+where an elevation has no cell on a side. `funcout=` writes for each
+its value $w^Tm$ at the result, its posterior standard deviation
+$\sqrt{w^TA^{-1}w}$ with $A$ the normal operator at the result and
+weights (the same $J^TJ$, smoothing, pull and $U^TU$ as the
+iterations), one preconditioned conjugate-gradient solve each to
+`cgtol=`, the ratio, the iterations, the residual and the number of
+elevations. With `niter=0` and `init=` the model is evaluated, not
+moved. This is the contrast test of the program's run5 registration
+(sect. 3.9, the D3 decision) with its regions left to the caller: the
+Kilauea flow writes the funcs table from its regions and applies the
+decision rule.
+
+**Vp held fixed** (added 2026-11-30, for the Part II test of the Part I Vp:
+Aaron 2026-11-30, R8). `vpfix=` (a Vp cube, layer, x, y; m/s, read at
+each cell as `init=`'s cubes) holds Vp fixed in every cell and layer:
+the unknowns are $y = \ln V_S$ alone and $\ln\kappa = \ln V_P - y$, so
+the forward, the residuals, the masks and the array rows are those of
+the full model $[y, \ln V_P - y]$. What changes in the Gauss-Newton:
+the Jacobian is the derivative along that direction, the $V_S$ column
+less the $V_P/V_S$ column of the same layer (by the chain rule from
+the program's two finite-difference columns; the program's fixed-Vp
+stream took one forward difference along the direction, equal to
+first order, J11); the lateral and vertical smoothing act on the $V_S$
+field alone, with no $V_P/V_S$ pull; the bounds are per cell and layer,
+$\ln V_P - \ln\kappa_{\max} \le y \le \ln V_P - \ln$`kfloor=`
+within $\ln$`vmin=` to $\ln$`vmax=` (`kfloor=` defaults to `kmin=`;
+`kmin=` $\le$ `kfloor=` $<$ `kmax=`); the start column is clipped into
+them. It runs at fixed weights (`betalat=`, `betaver=`), with `init=`
+or from the start column, and without probes or functionals (no
+$V_P/V_S$ unknown: the sd and sensitivity of the $V_P/V_S$ half are
+NaN). `kappaout=` is then $V_P/V_S$ = the given Vp over the result. The
+header names `jointvs_vpfix` and `jointvs_kfloor`.
+
+**The gates: `vsgate`** (added 2026-11-29). The stability gates of the
+program (`c17_gates.py`, `run5_gates.py`) compare two volumes cell by
+cell at fixed elevations: a run against another made from other data
+(the shifted reference, the even and odd sources), other settings (the
+Vp/Vs weight, the companion, the rungs of the ladder) or another path
+(the start column). `vsgate` takes two fields on (layer, x, y) as
+`jointvs` writes them and the input's layer tops (`top=`, from
+`topout=`; `reftop=` for the other); at each elevation of `at=` a cell
+takes the value of the layer whose top is the deepest at or above it,
+the top layer where the surface lies below it (the program's
+clipping). Over the cells both hold: the count, the Pearson
+correlation of the lateral anomaly $\ln(v/\mathrm{median}_z v)$, the
+median ratio, the share within `tol=` of 1, and with `sens=` the
+cells at or above `floor=` (the input's `jointvs_sens_floor` by
+default) and their correlation, written only for more than ten cells,
+as the program writes it. One run per field: Vp/Vs is the same call
+on the `kappaout=` cubes.
+
+**The volumes: `volgrid`** (added 2026-11-29). The program's volumes
+(`c18_volumes.py`) carry a field of the cells onto a regular grid for
+the maps, sections and block medians: each finite layer by a
+thin-plate spline with smoothing (Duchon 1977; Wahba 1990), of the log
+for a positive field, then a gaussian, then a mask beyond a distance
+from the nearest cell; the grid's columns hang from the ground with
+the layers' depths, and each sample of elevation takes the layer that
+holds it. `volgrid` reads the field from `jointvs`'s cube (layer, x,
+y) and the cells' surfaces and layer depths from its `topout=` cube
+(the median depths of the finite layers above the last; the last
+reaches the bottom), and the ground from a DEM: smoothed by a gaussian
+of `demsig=`, and with `hang=cells` corrected by the spline (at
+`rawrbf=`, no gaussian, masked) of the cells' surface less the DEM, so
+the columns hang where the inversion hung its cells. The SciPy routines
+of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
+`map_coordinates` of order 1) are written in numpy to their documented
+definitions. A node exactly at `maskr=` from its nearest cell is
+inside, within 1e-6 m (the positions come from axes rounded in their
+last bits).
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -207,7 +307,7 @@ width, the intercept $t_{0,c}$ of the stack at $U = c$, the bootstrap
 errors (200 and 50 draws from `RandomState(seed)` in the program's
 order), the depth under a column by the intercept-time formula
 iterated to 1 m (`refractor_depth`), the shift gate and, with two half
-gathers, the split gate (the fixed-$c$ gates of the program).
+gathers, the split gate (the $\text{fixed-}c$ gates of the program).
 
 **Departures.** The band is the squared magnitude of the order-4
 Butterworth band applied in frequency, not SciPy's `sosfiltfilt`: the
@@ -217,14 +317,14 @@ transform, as SciPy's `hilbert`. Not ported: the gathers themselves
 (`c15_caldera.build_gathers`; `offgather` makes binned gathers and the
 in-line selection about a source is D5), the direct Rayleigh line and
 its crossover, the free-fit gates (the program's measurement handed on
-is the fixed-$c$ pair), the master-distance line across groups, and
+is the $\text{fixed-}c$ pair), the master-distance line across groups, and
 the figures.
 
 ## 6. Verification
 
 Reference tests in `tests/tools/test_reference.py`, run by `make check`:
 
-- **K1** a Poisson half space: $c = 0.919402\,V_s$ at every frequency
+- **K1** a Poisson half space: $c = 0.919402\thinspace V_s$ at every frequency
   (to $10^{-10}$ against the root of the Rayleigh function), group
   equal to phase, $|U/W| = 0.68125$. **K2** a layer over a half space
   tends to each one's Rayleigh velocity. **K3** mode 1 lies above
@@ -244,6 +344,55 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+  **J9** the continuation: a ladder of one iteration a rung leaves its
+  pick short (rms 1.45 on the four planted cells); `polish=` carries it
+  to the minimum at the pick's weights, lowering the objective;
+  `init=` from the pick's `ckpt=` rung reaches the polished model
+  within 0.1 per cent; a converged model given back by its cubes
+  (`init=`, `initk=`) stays within 0.01 per cent, its objective within
+  the float32 rounding; the refusals (`init=` without fixed weights, a
+  cube without `initk=`, `polish=` with fixed weights or negative, a
+  rung of another cell count).
+  **J10** the functionals: $\sqrt{w^TA^{-1}w}$ by the conjugate
+  gradients against the dense inverse of a six-cell operator (to
+  $10^{-8}$), a void functional void; through the tool on four cells
+  whose Vs differ by up to 10 per cent, `niter=0` leaves the model as
+  given and the values are the contrasts of the cubes (to $10^{-6}$),
+  with positive sigmas, the elevations counted and a functional above
+  every surface void; the refusals (`niter=0` without `init=`, a side
+  other than $\pm 1$).
+  **J11** Vp held fixed: on a four-layer column the tied column equals
+  the forward difference along the fixed-Vp direction within $10^{-3}$
+  of its scale; through the tool with the Vp of J9's converged model,
+  Vs times $V_P/V_S$ is that Vp in every cell and layer to the float32
+  rounding and the rms is within 5 per cent of that model's; with
+  `kfloor=` above every $V_P/V_S$ of the free fit, every $V_P/V_S$ is at
+  or above it and the tie holds; the refusals (`vpfix=` without fixed
+  weights or with probes, `kfloor=` at or above `kmax=`, a cube of
+  another layer count).
+- **G1** `vsgate` against an explicit loop over the cells (12 cells of
+  four 300 m layers under surfaces from 900 to 1100 m, a second volume
+  with 10 per cent noise and one empty cell, four elevations of which
+  1000 m lies above some surfaces): every statistic to $10^{-12}$, the
+  empty cell left out. **G2** a volume against itself: correlation 1,
+  ratio 1, every cell within the band. **G3** the refusals (no `ref=`,
+  a `ref=` of other axes, `sens=` without a floor).
+- **V1** the thin-plate spline passes through the data without
+  smoothing and holds a plane exactly with or without it. **V2** the
+  gaussian of an impulse is the normalised kernel truncated at four
+  sigma, a constant kept under both edge rules. **V3** SciPy as a black
+  box where it imports (never imported by the tool): the spline against
+  `RBFInterpolator` to $10^{-9}$, the gaussians against
+  `gaussian_filter` and the bilinear read against `map_coordinates` to
+  $10^{-13}$. **V4** the tool on nine cells of a plane in ln Vs: the
+  plane on the grid without smoothing, empty above the ground and
+  beyond `maskr=`, each elevation in the layer that holds it, the fill
+  classes. **V5** the refusal without `top=`. Parity with the program
+  on the model of record (`REV3/run5g/vol_g`, 135 by 135 by 213): the
+  same 2,045,111 samples hold a value in Vs, Vp/Vs, the Vs sensitivity
+  and the raw Vs; every value within $1.2 \times 10^{-7}$ relative (one
+  float32 rounding); the hanging ground within 0.25 mm; the fill
+  classes identical.
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head
@@ -365,9 +514,18 @@ methods, tested against disba as a black box").
   `tolcost=` and then one more uncapped iteration, or the path gate
   run on every full inversion, would make the pick's misfit a
   property of the weights rather than of the path.
+  *Ruled 2026-11-28 by the maintainer:* the record is the picked rung
+  iterated until the improvement stops. *Amended 2026-11-29:* the
+  continuation becomes `polish=` (in the run of the ladder) and `init=`
+  (from a rung or a run), sect. 4, J9. The Kilauea record was made by
+  the continuation of `restart_eval.py` in kilauea-vs-2023, which calls
+  the module's functions directly; `init=` from the checkpoint
+  `rung_3_30.rsf` of job 4078996 at 3/30 with `niter=40 tolcost=0` is
+  the same Gauss-Newton on the same inputs, and its parity with the
+  record is the check that the tool makes the record by itself.
 - **D7, an H/V peak at an end of the search window.** The program's
   rule takes the end as the peak, so the prediction is
-  $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\,$`fewin=` whatever the model, a
+  $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\thinspace$`fewin=` whatever the model, a
   residual of $\ln(\texttt{fewin})/\sigma$ with no derivative. In the
   floored rerun of run5 (Wendian job 3873964) 203 of the 991 H/V rows
   sat at the window's lower end, 52 per cent of the sum of squares

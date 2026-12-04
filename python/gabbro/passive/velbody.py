@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -13,8 +14,11 @@
 '''
 the velbody tool: docs/specs/noise-synthetics-v1.md sect. 6.
 
-The C shim (tools/velbody) validates the call against the registry
-and execs this module. A field on x, y and a third axis (layer,
+run() is the tool: typed arguments in, the edited field out as a
+store held in memory (ADR 0046, the amendment of 2026-12-01).
+main(argv) is its command line, which the C shim (tools/velbody)
+execs after validating the call against the registry: it parses, calls
+run() and writes. A field on x, y and a third axis (layer,
 elevation or frequency); a cell holds a value when it is finite and
 above zero, and no operation touches the others. op=null replaces
 every cell within rad= of (x0=, y0=), slice by slice along axis 3, by
@@ -28,12 +32,14 @@ import sys
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import simgrid as sg
 
-PROG = 'velbody'
-OPS  = ('null', 'scale', 'column')
+PROG   = 'velbody'
+OPS    = ('null', 'scale', 'column')
+FLOATS = ('x0', 'y0', 'rad', 'r1', 'r2', 'fac', 'amin', 'amax')
 
 
 ## ---- the numerics, pure functions the reference test repeats ----------
@@ -70,6 +76,85 @@ def op_column(v, col):
     return np.where(ok, np.asarray(col, float)[:, None, None], v)
 
 
+def run(v, *, op='null', x0=None, y0=None, rad=None, r1=None, r2=None,
+        fac=None, amin=None, amax=None, coord=None, col=None):
+    '''
+    A gridded velocity field edited inside a disk.
+
+    Args:
+        v     (str or Store): the field: x on axis 1, y on axis 2, a third axis
+        op    (str):          null, scale or column
+        x0    (float):        x of the centre of the disk [m]
+        y0    (float):        y of the centre of the disk [m]
+        rad   (float):        the radius of the disk [m]
+        r1    (float):        op=null, the inner radius of the ring the mean is taken on [m]; rad when None
+        r2    (float):        op=null, the outer radius of that ring [m]
+        fac   (float):        op=scale, the factor
+        amin  (float):        op=scale, the least coordinate touched; no limit when None
+        amax  (float):        op=scale, the greatest coordinate touched; no limit when None
+        coord (str or Store): op=scale, a volume holding the coordinate; axis 3's when None
+        col   (str or Store): op=column, the value of each slice
+
+    Returns:
+        (MemoryStore): the edited field, float32, on the field's three axes
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    fail = sg.refusal(PROG)
+    log  = cliargs.notes(PROG)
+    call = dict(op=op, x0=x0, y0=y0, rad=rad, r1=r1, r2=r2, fac=fac, amin=amin, amax=amax,
+                coord=None if coord is None else cliargs.name_of(coord),
+                col=None if col is None else cliargs.name_of(col))
+    if op not in OPS:
+        fail(f'op={op} is not one of {", ".join(OPS)}')
+    val, ax = sg.read_field(v, fail, 'the field')
+    n3 = ax[2].n
+    if op == 'column':
+        if col is None:
+            fail('op=column needs col=')
+        cval = np.asarray(store.as_store(col).array, dtype='=f8').ravel()
+        if len(cval) != n3:
+            fail(f'col= holds {len(cval)} values for the field\'s {n3} slices')
+        res, nsel = op_column(val, cval), int(sg.modelled(val).sum())
+    else:
+        x0  = float(sg.given(fail, 'x0', x0))
+        y0  = float(sg.given(fail, 'y0', y0))
+        rad = float(sg.given(fail, 'rad', rad))
+        if rad < 0:
+            fail('need rad >= 0')
+        r = radius(ax, x0, y0)
+        if op == 'null':
+            r1 = rad if r1 is None else float(r1)
+            r2 = float(sg.given(fail, 'r2', r2))
+            if not (0 <= r1 < r2):
+                fail('need 0 <= r1 < r2')
+            ring = ((r > r1) & (r <= r2))[None] & sg.modelled(val)
+            if not ring.any():
+                fail(f'no cell holds a value between {r1:g} and {r2:g} m '
+                     f'of ({x0:g}, {y0:g})')
+            res  = op_null(val, r, rad, r1, r2)
+            nsel = int(((r <= rad)[None] & sg.modelled(val)).sum())
+        else:
+            fac  = float(sg.given(fail, 'fac', fac))
+            amin = -np.inf if amin is None else float(amin)
+            amax = np.inf if amax is None else float(amax)
+            if fac <= 0 or amin > amax:
+                fail('need fac > 0 and amin <= amax')
+            if coord is not None:
+                cval, cax = sg.read_field(coord, fail, 'coord=')
+                if cval.shape != val.shape or not sg.same_plane(ax, cax):
+                    fail('coord= must have the field\'s axes')
+            else:
+                cval = np.broadcast_to(sg.centres(ax[2])[:, None, None], val.shape)
+            res  = op_scale(val, r, rad, fac, cval, amin, amax)
+            nsel = int((res != val).sum())
+    log.info(f'op={op}, {nsel} of {int(sg.modelled(val).sum())} cell values touched')
+    line = cliargs.stamp_call(PROG, call, [v])
+    return store.MemoryStore(res.astype('=f4').reshape(n3, ax[1].n, ax[0].n), ax,
+                             history=[line])
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
@@ -85,54 +170,13 @@ def main(argv):
         if out in (None, '-', ''):
             t.fail('the field is written to a named file: out=v.rsf or a second '
                    'positional')
-        op = t.choice('op', OPS, 'null')
-        v, ax = sg.read_field(files[0], t.fail, 'the field')
-        n3 = ax[2].n
-        if op == 'column':
-            if 'col' not in opt:
-                t.fail('op=column needs col=')
-            col = np.asarray(rsf.open(opt['col']).array, dtype='=f8').ravel()
-            if len(col) != n3:
-                t.fail(f'col= holds {len(col)} values for the field\'s {n3} slices')
-            res, nsel = op_column(v, col), int(sg.modelled(v).sum())
-        else:
-            x0, y0 = t.f('x0'), t.f('y0')
-            rad    = t.f('rad')
-            if rad < 0:
-                t.fail('need rad >= 0')
-            r = radius(ax, x0, y0)
-            if op == 'null':
-                r1 = t.f('r1', rad)
-                r2 = t.f('r2')
-                if not (0 <= r1 < r2):
-                    t.fail('need 0 <= r1 < r2')
-                ring = ((r > r1) & (r <= r2))[None] & sg.modelled(v)
-                if not ring.any():
-                    t.fail(f'no cell holds a value between {r1:g} and {r2:g} m '
-                           f'of ({x0:g}, {y0:g})')
-                res  = op_null(v, r, rad, r1, r2)
-                nsel = int(((r <= rad)[None] & sg.modelled(v)).sum())
-            else:
-                fac  = t.f('fac')
-                amin = t.f('amin', -np.inf)
-                amax = t.f('amax', np.inf)
-                if fac <= 0 or amin > amax:
-                    t.fail('need fac > 0 and amin <= amax')
-                if 'coord' in opt:
-                    coord, cax = sg.read_field(opt['coord'], t.fail, 'coord=')
-                    if coord.shape != v.shape or not sg.same_plane(ax, cax):
-                        t.fail('coord= must have the field\'s axes')
-                else:
-                    coord = np.broadcast_to(sg.centres(ax[2])[:, None, None], v.shape)
-                res  = op_scale(v, r, rad, fac, coord, amin, amax)
-                nsel = int((res != v).sum())
-        line = cliargs.stamp(PROG, opt, files)
-        with rsf.create(out, ax, dtype='float32', history=line, pack=pack) as g:
-            g.array[:] = res.astype('=f4').reshape(g.array.shape)
-        print(f'{PROG}: op={op}, {nsel} of {int(sg.modelled(v).sum())} cell values '
-              f'touched', file=sys.stderr)
+        kw = {name: opt[name] for name in ('op', 'coord', 'col') if name in opt}
+        kw.update({name: t.f(name) for name in FLOATS if name in opt})
+        with cliargs.notes_on_stderr(PROG):
+            res = run(files[0], **kw)
+        store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

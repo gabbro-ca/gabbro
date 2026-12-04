@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -81,6 +81,8 @@ path = [
     "tests/bridge/data/templates/*",
     "tests/bridge/data/sf2d_templates/*",
     "tests/bridge/data/sf2d_run/**",
+    "tests/bridge/data/sf3d_survey_templates/*",
+    "tests/bridge/data/sf3d_survey/*/*",
     "rust/Cargo.lock",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
@@ -111,6 +113,24 @@ SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
 path = "third_party/m8r_specfem2d/NOTICE"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
+
+## the SPECFEM3D bridge's survey mode is derived from sem3d_bridge,
+## whose author's Apache-2.0 notice travels beside our own; its NOTICE
+## is carried byte for byte (third_party/sem3d_bridge/MANIFEST.toml).
+[[annotations]]
+path = [
+    "python/gabbro/bridge/specfem3d_survey.py",
+    "tests/bridge/test_specfem3d_survey.py",
+    "tests/bridge/data/make_sf3d_survey.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "third_party/sem3d_bridge/NOTICE"
 SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
 SPDX-License-Identifier = "Apache-2.0"
 

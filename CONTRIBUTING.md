@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-12 20:30 MST
+Updated 2026-12-03 14:56 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -191,6 +191,21 @@ hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
 test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
 fails the build for a tool missing any of the above.
 
+A tool whose work is done by the python package (ADR 0046: a
+translation that should stay close to its source, or sparse linear
+algebra) is a function first (the ADR's amendment of 2026-12-01). Its
+module under `python/gabbro` has `run()`, which takes the tool's
+inputs as paths or stores and the page's parameters as typed keyword
+arguments, returns the result as a store held in memory, and refuses
+with `gabbro.ToolError`; `main(argv)` is the command line over it,
+and `tools/<name>/main.c` is one call of `gbcli_python_tool`. The
+module starts no program, and reports what the command line prints
+on stderr through `gabbro.cliargs.notes`.
+`python/gabbro/passive/velbody.py` is the pattern.
+`tests/tools/test_functions.py` holds `run()` to the command line
+byte for byte, and `scripts/check_seam.py` fails the build for a
+python-backed tool without `run()`.
+
 ## 4. PR checklist
 
 ci runs on four platforms: Ubuntu, Rocky Linux 9, RHEL 8 (glibc
@@ -280,6 +295,13 @@ each decision about what the project is, and Aaron Girard decides
 when they disagree (ADR 0071). A vulnerability is reported privately,
 as `SECURITY.md` says; the use of the name and the artwork is in
 `TRADEMARK.md`.
+
+`AUTHORS` lists the authors of the software paper, the list of
+`CITATION.cff`. A contributor joins both when the maintainers add
+them to `CITATION.cff` at a release (ADR 0067, addendum of
+2026-12-03). Every contributor is in the history of the repository
+and in the notes of the release their work reached, and keeps the
+copyright in what they wrote, licensed under Apache-2.0 (sect. 1).
 
 ## 6. Style
 
