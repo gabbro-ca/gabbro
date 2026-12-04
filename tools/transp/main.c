@@ -70,7 +70,7 @@ static int copy_meta(const gb_file *in, gb_file *out, int drop, gb_error *e)
             memcpy(d + (size_t)j * dstep, s + (size_t)j * (W), (W));      \
     }
 
-/* 1 for a piece that gather() moves as one load and one store. */
+/* 1 for a piece that a group of rows moves as one load and one store. */
 static int fixed_width(size_t w)
 {
     return w == 1 || w == 2 || w == 4 || w == 8 || w == 16;
@@ -78,16 +78,22 @@ static int fixed_width(size_t w)
 
 /* g rows of ncol pieces of w bytes each, out of a tile: piece c of
  * row j goes from src + c * sstep + j * w to dst + j * dstep + c * w.
- * the g pieces of one c lie together in the tile, so one pass over it
- * serves g rows, where a row gathered alone meets a new line of the
- * cache at every piece. the widths of fixed_width() move as a load
- * and a store each, the others through memcpy. */
+ * one row is the loop this tool always had, a memcpy per piece. in a
+ * group the g pieces of one c lie together in the tile, so one pass
+ * over it serves g rows, where a row gathered alone meets a new line
+ * of the cache at every piece, and the widths of fixed_width() move
+ * as a load and a store each. */
 static void gather(unsigned char *dst, size_t dstep,
                    const unsigned char *src, size_t sstep,
                    int64_t g, int64_t ncol, size_t w)
 {
     int64_t c, j;
 
+    if (g == 1) {
+        for (c = 0; c < ncol; c++)
+            memcpy(dst + (size_t)c * w, src + (size_t)c * sstep, w);
+        return;
+    }
     switch (w) {
     case 1:  PIECES(1)  break;
     case 2:  PIECES(2)  break;
@@ -116,7 +122,9 @@ static void gather(unsigned char *dst, size_t dstep,
  * where a piece (run elements) has one of the widths of fixed_width()
  * and the budget has room past the tile, the writes of up to GROUP
  * consecutive ia are gathered in one pass and then written, the same
- * writes in the same order. */
+ * writes in the same order. a group is at most a quarter of the ia
+ * of the tile, so what the tool holds grows by no more than a quarter
+ * of the tile, and never past the budget. */
 int gb_tool_transp(int argc, char **argv)
 {
     gb_args        a;
@@ -268,15 +276,15 @@ int gb_tool_transp(int argc, char **argv)
         }
     }
     /* the writes gathered at a time: those of g consecutive ia, every
-     * im of each, when the pieces are of a fixed width and the budget
-     * holds the tile and g * mid rows; one write, as it always was,
-     * otherwise. */
+     * im of each, when the pieces are of a fixed width, g is no more
+     * than a quarter of the ia of the tile, and the budget holds the
+     * tile and g * mid rows; one write, as it always was, otherwise. */
     w = (size_t)run * esize;
     g = 1;
-    if (fixed_width(w) && k > 1) {
+    if (fixed_width(w)) {
         const int64_t room = budget - k * kb * unit;
 
-        g = k < GROUP ? k : GROUP;
+        g = k / 4 < GROUP ? k / 4 : GROUP;
         if (g > room / (kb * unit)) g = room / (kb * unit);
         if (g < 2) g = 1;
     }

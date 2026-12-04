@@ -676,22 +676,23 @@ def test_transp(build, work):
     ## the pieces a swap moves and the writes it gathers (issue #173).
     ## a piece is the run of elements below the lower axis; where it is
     ## 1, 2, 4, 8 or 16 bytes and mem= has room past the input, the
-    ## writes of four slices of the lower axis are gathered in one pass,
-    ## with room for fewer, fewer, and with none, or a piece of another
-    ## width, one write at a time. every element size in each of those
-    ## cases equals numpy to the byte, on samples of every bit pattern.
+    ## writes of four slices of the lower axis (never more than a
+    ## quarter of them) are gathered in one pass, with room for fewer,
+    ## fewer, and with none, or a piece of another width, one write at
+    ## a time. every element size in each of those cases equals numpy
+    ## to the byte, on samples of every bit pattern.
     def bits(shape, fmt):
         dt = rsf.DTYPES[fmt]
         n  = int(np.prod(shape)) * dt.itemsize
         return np.frombuffer(rng.integers(0, 256, n, dtype=np.uint8).tobytes(),
                              dtype=dt).reshape(shape)
 
-    swaps = [(bits((3, 7, 10), fmt), fmt, plane)
+    swaps = [(bits((3, 7, 18), fmt), fmt, plane)
              for fmt in ('native_uchar', 'native_short', 'native_int',
                          'native_complex', 'native_double')
              for plane in (12, 13, 23)]
-    swaps.append((bits((4, 9, 2), 'native_double'), 'native_double', 23))
-    swaps.append((bits((4, 9, 3), 'native_float'),  'native_float',  23))
+    swaps.append((bits((4, 17, 2), 'native_double'), 'native_double', 23))
+    swaps.append((bits((4, 17, 3), 'native_float'),  'native_float',  23))
     for cube, fmt, plane in swaps:
         src = work / 'tr_bits.rsf'
         with rsf.create(src, data_format=fmt,
