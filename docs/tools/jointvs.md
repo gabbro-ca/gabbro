@@ -68,8 +68,8 @@ Hutchinson probes, written last, else block-Jacobi); sdbjout= the
 block-Jacobi one, biased low; sensout= and senskout= the column norm
 of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
 and residual of every row; ladderout= the rungs; ckpt= a directory of
-rung models. Each side output is made only when named. The header
-carries the weights, the rms (and the rms of
+rung models. Side outputs are made when named; see funcout=,
+compout=. The header carries the weights, the rms (and the rms of
 each data type), the objective, whether the pick was selected, and
 the polish or init= that made the model; stderr the counts, every iteration, rung and pick,
 and the H/V gate. Runs in the python package (numpy only), the cells
@@ -155,14 +155,14 @@ data only.
 | `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own |
 | `topout=` | string | `-` | where to write each layer top's elevation, metres, the volume's axes |
 | `predout=` | string | `-` | where to write the prediction and the residual of every input row: n1 = 2, n2 = rows |
-| `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes |
+| `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes; companion=y runs the companion whether or not this is named |
 | `ladderout=` | string | `-` | where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs |
 | `ckpt=` | string | `-` | a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends |
 | `polish=` | int | 0 | the pick carried on at its weights for up to this many more iterations, tolcost= off (0: none; the ladder only) |
 | `init=` | string | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a run's Vs cube (with initk=) |
 | `initk=` | string | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
 | `funcs=` | string | `-` | linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' in the layer holding the elevation, a cell whose surface lies below it left out |
-| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol= |
+| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol=; funcs= solves the functionals, and prints their lines, whether or not this is named |
 | `vpfix=` | string | `-` | a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0 |
 | `kfloor=` | float | kmin | with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at least Vp / kmax) |
 
