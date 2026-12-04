@@ -103,14 +103,21 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a6722a38` (2026-12-03) velan: the block tails are tlx and tly, names the clean-room gate passes
 - `c0a11db5` (2026-12-03) stack: the double declarations aligned and the rms branch within 79 columns
+- `39f418d4` (2026-12-03) nmo, inmo: the pages say lying flat, arrives at and moves to
+- `b1291156` (2026-12-03) velan: a double gather's windows are summed from their own samples
 - `a236c3f9` (2026-12-03) qc-chain spec: the winselect amendment says kept windows, wrapped to the page
 - `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
 - `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
 - `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
+- `68af0abb` (2026-12-03) velan: double in gives double out
+- `516e2ad7` (2026-12-03) inmo: double in gives double out, the gather or vel= alike
+- `a382056e` (2026-12-03) nmo: double in gives double out, the gather or vel= alike
 - `c3926ac1` (2026-12-03) quantile: takes native_double and writes it, ranked in double
 - `18ac926b` (2026-12-03) histogram: takes native_double and bins it in double; the counts stay int
+- `34afd307` (2026-12-03) dix: double in gives double out, both ways
 - `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not

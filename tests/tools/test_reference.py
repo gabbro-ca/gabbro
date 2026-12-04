@@ -3230,6 +3230,43 @@ def test_nmo(build, work):
         check('nmo reads the hyperbolic event at its closed form', ok,
               f'max diff {worst}')
 
+    ## float64 (issue #195): the gather and vel= are two data inputs,
+    ## so all four pairings of their types; either one double makes
+    ## the output double, held to numpy in float64 at a double
+    ## tolerance, and float with float stays native_float
+    a64   = fine64(rng, (n2, n1))
+    src8  = work / 'nmo_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    vp64  = vprof.astype('=f8') + 1e-5 * np.pi
+    vsrc8 = work / 'nmo_vel64.rsf'
+    write_double(vsrc8, vp64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    for name, dsrc, dat, vfile, vel, fmt in [
+        ('float gather, float vel=',   src,  arr, vsrc,  vprof, 'native_float'),
+        ('double gather, v=',          src8, a64, None,  np.full(n1, 2000.0),
+         'native_double'),
+        ('double gather, double vel=', src8, a64, vsrc8, vp64,  'native_double'),
+        ('double gather, float vel=',  src8, a64, vsrc,  vprof, 'native_double'),
+        ('float gather, double vel=',  src,  arr, vsrc8, vp64,  'native_double'),
+    ]:
+        out  = work / 'nmo_out64.rsf'
+        args = [f'vel={vfile}'] if vfile is not None else ['v=2000']
+        p = run(build, 'nmo', *args, 'str=1.5', dsrc, out=out)
+        check(f'nmo {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'nmo {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        if fmt == 'native_float':
+            continue
+        ref = nmo_ref(dat, t, x, vel.astype('=f8'), 1.5)
+        got = read_output(out)
+        check(f'nmo {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
 
 ## ---- inmo ----------------------------------------------------------
 ## the inverse moveout against a numpy rendition of the same grid
@@ -3308,12 +3345,80 @@ def test_inmo(build, work):
                           rtol=0.02, atol=0.02),
               f'max diff {np.max(np.abs(got[:, keep] - smooth[:, keep]))}')
 
+    ## float64 (issue #195): the gather and vel= are two data inputs,
+    ## so all four pairings of their types; either one double makes
+    ## the output double, held to numpy in float64 at a double
+    ## tolerance, and float with float stays native_float
+    a64   = fine64(rng, (n2, n1))
+    src8  = work / 'inm_in64.rsf'
+    write_double(src8, a64, axes)
+    vp64  = vprof.astype('=f8') + 1e-5 * np.pi
+    vsrc8 = work / 'inm_vel64.rsf'
+    write_double(vsrc8, vp64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    for name, dsrc, dat, vfile, vel, fmt in [
+        ('float gather, float vel=',   src,  arr, vsrc,  vprof, 'native_float'),
+        ('double gather, v=',          src8, a64, None,  np.full(n1, 2000.0),
+         'native_double'),
+        ('double gather, double vel=', src8, a64, vsrc8, vp64,  'native_double'),
+        ('double gather, float vel=',  src8, a64, vsrc,  vprof, 'native_double'),
+        ('float gather, double vel=',  src,  arr, vsrc8, vp64,  'native_double'),
+    ]:
+        out  = work / 'inm_out64.rsf'
+        args = [f'vel={vfile}'] if vfile is not None else ['v=2000']
+        p = run(build, 'inmo', *args, dsrc, out=out)
+        check(f'inmo {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'inmo {name} writes {fmt}', out_format(out) == fmt,
+              out_format(out))
+        if fmt == 'native_float':
+            continue
+        ref = inmo_ref(dat, t, x, vel.astype('=f8'))
+        got = read_output(out)
+        check(f'inmo {name} matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## nmo then inmo on a double gather: the page says the round trip
+    ## is close, not exact (both directions interpolate), so the
+    ## double check is the composition of the two numpy renditions in
+    ## float64, to a double tolerance, and the float one's closeness
+    s64  = np.tile(np.exp(-((t - 0.12) / 0.03) ** 2), (n2, 1))
+    s64 += fine64(rng, (n2, n1)) * 1e-6
+    ssrc = work / 'inm_smooth64.rsf'
+    write_double(ssrc, s64, axes)
+    mid  = work / 'inm_mid64.rsf'
+    back = work / 'inm_back64.rsf'
+    p = run(build, 'nmo', 'v=2000', ssrc, out=mid)
+    q = run(build, 'inmo', 'v=2000', mid, out=back)
+    check('nmo then inmo on double runs',
+          p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        got = read_output(back)
+        vc  = np.full(n1, 2000.0)
+        ref = inmo_ref(nmo_ref(s64, t, x, vc), t, x, vc)
+        lost = np.sqrt(t[-1] ** 2 + (x[-1] / 2000.0) ** 2) - t[-1]
+        keep = (t > x[-1] / 2000.0 + 0.01) & (t < t[-1] - lost)
+        check('nmo then inmo on double writes native_double',
+              out_format(back) == 'native_double', out_format(back))
+        check(f'nmo then inmo on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+        check('nmo then inmo returns the double gather closely',
+              np.allclose(got[:, keep], s64[:, keep],
+                          rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[:, keep] - s64[:, keep]))}')
+
 
 ## ---- velan ---------------------------------------------------------
 ## the semblance panel against a numpy rendition of the same scan,
 ## and the closed form: a gather built at one velocity peaks at it.
 
-def velan_ref(arr, t, x, vgrid, rect):
+def velan_ref(arr, t, x, vgrid, rect, direct=False):
+    '''the panel with its window sums as differences of prefix sums,
+    or, with direct=True, summed over each window's own terms.'''
     n1 = t.size
     out = np.zeros((vgrid.size, n1))
     for k, v in enumerate(vgrid):
@@ -3325,13 +3430,19 @@ def velan_ref(arr, t, x, vgrid, rect):
             s = np.where(th > t[-1], 0.0, s)
             stk += s
             nrg += s * s
-        pn = np.concatenate([[0.0], np.cumsum(stk ** 2)])
-        pd = np.concatenate([[0.0], np.cumsum(nrg)])
         i = np.arange(n1)
         lo = np.maximum(i - rect + 1, 0)
         hi = np.minimum(i + rect - 1, n1 - 1)
-        num = pn[hi + 1] - pn[lo]
-        den = arr.shape[0] * (pd[hi + 1] - pd[lo])
+        if direct:
+            num = np.array([np.sum(stk[a:b + 1] ** 2)
+                            for a, b in zip(lo, hi)])
+            den = arr.shape[0] * np.array([np.sum(nrg[a:b + 1])
+                                           for a, b in zip(lo, hi)])
+        else:
+            pn  = np.concatenate([[0.0], np.cumsum(stk ** 2)])
+            pd  = np.concatenate([[0.0], np.cumsum(nrg)])
+            num = pn[hi + 1] - pn[lo]
+            den = arr.shape[0] * (pd[hi + 1] - pd[lo])
         out[k] = np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
     return out
 
@@ -3384,6 +3495,66 @@ def test_velan(build, work):
         check('velan peaks at the velocity the event was built with',
               int(np.argmax(row)) == 4, f'panel row {row}')
 
+    ## float64 in, float64 out (issue #195): the stack, the energy and
+    ## their prefix sums were double already; now so are the samples
+    ## they read and the panel they fill
+    a64  = fine64(rng, (n2, n1))
+    src8 = work / 'vel_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    out = work / 'vel_out64.rsf'
+    p = run(build, 'velan', f'v0={v0}', f'dv={dv}', f'nv={nv}',
+            f'rect={rect}', src8, out=out)
+    check('velan on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = velan_ref(a64, t, x, v0 + dv * np.arange(nv), rect)
+        got = read_output(out)
+        check('velan on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'velan on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a double gather decaying as 1/t^2 (review of issue #195): each
+    ## window is summed from its own terms, so a quiet window late in
+    ## the trace keeps double accuracy that a difference of prefix
+    ## sums over the whole trace loses. rect=1 is a window of one
+    ## sample, rect=4 blocks of 7 that do not divide 400, rect=300 a
+    ## window longer than the axis. held to 1e-12: at rect=1 nothing
+    ## averages the rounding of the moveout time, which leaves the
+    ## panel up to 1.3e-13 from numpy before any window sum.
+    tol  = 1e-12
+    nd   = 400
+    td   = d1 * np.arange(nd)
+    vg   = v0 + dv * np.arange(nv)
+    dec  = fine64(rng, (n2, nd)) / (td + 0.004) ** 2
+    src8 = work / 'vel_dec64.rsf'
+    write_double(src8, dec, [
+        rsf.Axis(nd, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    out = work / 'vel_dec64_out.rsf'
+    for r in (1, 4, 300):
+        p = run(build, 'velan', f'v0={v0}', f'dv={dv}', f'nv={nv}',
+                f'rect={r}', src8, out=out)
+        check(f'velan rect={r} on a decaying double gather runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = velan_ref(dec, td, x, vg, r, direct=True)
+        got = read_output(out)
+        check(f'velan rect={r} on a decaying double gather matches '
+              f'direct window sums to {tol:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=tol, atol=tol),
+              f'max diff {np.max(np.abs(got - ref))}')
+    pre = velan_ref(dec, td, x, vg, 4)
+    ref = velan_ref(dec, td, x, vg, 4, direct=True)
+    check('velan [control] prefix sums miss the decaying gather by more '
+          f'than {tol:g}', np.max(np.abs(pre - ref)) > 1e3 * tol,
+          f'max diff {np.max(np.abs(pre - ref))}')
+
 
 ## ---- dix -----------------------------------------------------------
 ## both directions against their numpy one-liners on a smooth
@@ -3420,6 +3591,49 @@ def test_dix(build, work):
         check('dix round-trips the interval profile',
               np.allclose(got, vint, rtol=1e-4, atol=1e-2),
               f'max diff {np.max(np.abs(got - vint))}')
+
+    ## float64 in, float64 out (issue #195): both directions against
+    ## numpy in float64 on values float32 cannot hold, and the exact
+    ## round trip held to a double tolerance, not float's 1e-4
+    rng  = np.random.default_rng(20261203)
+    v64  = 1500.0 + 900.0 * t + 200.0 * np.sin(3 * t) + fine64(rng, n1)
+    w64  = np.cumsum(np.concatenate([[o1 * v64[0] ** 2],
+                                     v64[1:] ** 2 * d1]))
+    r64  = np.sqrt(w64 / t)
+    r64[0] = v64[0]
+    i64  = np.concatenate([[r64[0]], np.sqrt(
+        (t[1:] * r64[1:] ** 2 - t[:-1] * r64[:-1] ** 2) / d1)])
+    vsrc = work / 'dix_vint64.rsf'
+    write_double(vsrc, v64, [rsf.Axis(n1, d1, o1, 'Time', 's')])
+    mid  = work / 'dix_vrms64.rsf'
+    back = work / 'dix_back64.rsf'
+    p = run(build, 'dix', 'inv=y', vsrc, out=mid)
+    check('dix inv=y on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(mid)
+        check('dix inv=y on double writes native_double',
+              out_format(mid) == 'native_double', out_format(mid))
+        check(f'dix inv=y on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, r64, rtol=DTOL, atol=0.0),
+              f'max diff {np.max(np.abs(got - r64))}')
+    q = run(build, 'dix', mid, out=back)
+    check('dix on double runs', q.returncode == 0, q.stderr)
+    if q.returncode == 0:
+        got = read_output(back)
+        r_in = read_output(mid)
+        ref  = np.concatenate([[r_in[0]], np.sqrt(
+            (t[1:] * r_in[1:] ** 2 - t[:-1] * r_in[:-1] ** 2) / d1)])
+        check('dix on double writes native_double',
+              out_format(back) == 'native_double', out_format(back))
+        check(f'dix on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and
+              np.allclose(got, ref, rtol=DTOL, atol=0.0),
+              f'max diff {np.max(np.abs(got - ref))}')
+        check('dix round-trips the double profile to 1e-12',
+              np.allclose(got, v64, rtol=1e-12, atol=0.0) and
+              np.allclose(i64, v64, rtol=1e-12, atol=0.0),
+              f'max diff {np.max(np.abs(got - v64))}')
 
 
 ## ---- slant ---------------------------------------------------------

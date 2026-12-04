@@ -1560,13 +1560,15 @@ static const char desc_dix[] =
     "interval velocity negative is refused by name of the sample,\n"
     "never clamped into something that looks plausible. Each trace of\n"
     "a multi-trace input is treated on its own. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The arithmetic is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_dix[] = {
     "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
     "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
 };
 static const gb_input inputs_dix[] = {
-    { "vrms.rsf", "one", "float",
+    { "vrms.rsf", "one", "float or double",
       "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named" },
 };
 static const gb_example examples_dix[] = {
@@ -2751,7 +2753,7 @@ static const gb_param params_inmo[] = {
       "exact time axis", NULL },
 };
 static const char desc_inmo[] =
-    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "The inverse of nmo under the same velocity: an event lying flat\n"
     "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
     "For each output time the corrected time is found by inverting\n"
     "that map on the trace's own grid and the input is interpolated\n"
@@ -2762,20 +2764,23 @@ static const char desc_inmo[] =
     "at some offset cannot be inverted and is refused. nmo then inmo\n"
     "is close, not bit-exact: both directions interpolate. The time\n"
     "axis must start at or after zero. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data, the\n"
+    "gather and vel= alike; run dd first for anything else. The\n"
+    "inversion is double either way; the output is double when the\n"
+    "gather or vel= is, and float, as it always was, when both are\n"
+    "float.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
 };
 static const gb_input inputs_inmo[] = {
-    { "flat.rsf", "one", "float",
+    { "flat.rsf", "one", "float or double",
       "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {
-    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 arrives at t=5 on the x=4 trace",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
       "5:             1            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -3404,20 +3409,22 @@ static const char desc_nmo[] =
     "1, and 0 (the default) mutes nothing. The time axis must start at\n"
     "or after zero, the offset axis must exist, and every velocity\n"
     "must be positive. The whole input is held in memory, and the\n"
-    "output beside it. Float data only; run dd first for anything\n"
-    "else.\n";
+    "output beside it. Float or double data, the gather and vel=\n"
+    "alike; run dd first for anything else. The moveout is double\n"
+    "either way; the output is double when the gather or vel= is, and\n"
+    "float, as it always was, when both are float.\n";
 static const char *const usage_nmo[] = {
     "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
     "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
 };
 static const gb_input inputs_nmo[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_nmo[] = {
-    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
       "10:    0.47213596            1   0.34314576            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -5988,13 +5995,19 @@ static const char desc_velan[] =
     "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
     "or after zero, offset on axis 2; a third axis means one panel per\n"
     "gather. The whole gather is held in memory, and the panel beside\n"
-    "it. Float data only; run dd first for anything else.\n";
+    "it. Float or double data; run dd first for anything else. The\n"
+    "stack, the energy and their sums are double either way, and the\n"
+    "panel keeps the gather's type: double in, double out. With a double\n"
+    "gather each window is summed from its own samples alone, so a quiet\n"
+    "window late in a decaying trace keeps double accuracy; a float\n"
+    "gather's window sums are differences of running sums over the whole\n"
+    "trace and lose accuracy there.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
 };
 static const gb_input inputs_velan[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_velan[] = {

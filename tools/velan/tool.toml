@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,7 +30,13 @@ velocity axis and must all be given, positive; rect= is 5 unless
 said. The gather's grammar is nmo's: time on axis 1 starting at
 or after zero, offset on axis 2; a third axis means one panel per
 gather. The whole gather is held in memory, and the panel beside
-it. Float data only; run dd first for anything else.
+it. Float or double data; run dd first for anything else. The
+stack, the energy and their sums are double either way, and the
+panel keeps the gather's type: double in, double out. With a double
+gather each window is summed from its own samples alone, so a quiet
+window late in a decaying trace keeps double accuracy; a float
+gather's window sums are differences of running sums over the whole
+trace and lose accuracy there.
 """
 
 references = [
@@ -41,7 +47,7 @@ references = [
 [[input]]
 name   = "gather.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named"
 
 [[example]]
