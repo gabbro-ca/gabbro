@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 19:07 MST
+Updated 2026-12-03 19:08 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -105,6 +105,9 @@ which is safe to skip. Then, in order:
    any code that touches I/O, tool interfaces, or the flow engine.
 6. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
 7. `docs/adr/` for the decisions already made.
+
+Questions, bug reports, how to cite, and what gabbro does not do are
+in `docs/help.md`.
 
 ## Non-goals
 

@@ -11,7 +11,8 @@ hide:
 [Coming from Madagascar](migrating/from-madagascar.md) ·
 [Tutorials](tutorials/README.md) ·
 [Tools](tools/index.md) ·
-[Examples](../examples/README.md)
+[Examples](../examples/README.md) ·
+[Help](help.md)
 
 ## What it is
 

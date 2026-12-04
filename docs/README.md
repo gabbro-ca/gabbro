@@ -1,8 +1,8 @@
 # What to read, and what to skip
 
-Updated 2026-12-03 18:37 MST
+Updated 2026-12-03 19:08 MST
 
-The tree holds 305 Markdown files: this map, and 304 others in three
+The tree holds 306 Markdown files: this map, and 305 others in three
 piles, the pages a user reads, the pages a contributor reads, and the
 project's own record, which nobody needs to open to use or to change
 the software. The
@@ -10,7 +10,7 @@ counts are of tracked files on the date above; the website
 (`make site`) publishes the first pile and the two contributor
 policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 
-## For users (126 files)
+## For users (127 files)
 
 | what | where | files |
 |---|---|---|
@@ -23,6 +23,7 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 91 |
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 12 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
+| where to ask and report, how to cite, what changed, and known limits | [help.md](help.md) | 1 |
 
 ## For contributors (117 files)
 

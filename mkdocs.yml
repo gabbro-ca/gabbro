@@ -163,6 +163,7 @@ nav:
     - migrating/README.md
     - migrating/from-madagascar.md
     - m8r-differences.md
+  - Help and citing: help.md
   - Contributing:
     - contributing.md
     - clean-room.md
