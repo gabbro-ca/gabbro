@@ -284,13 +284,46 @@ def missing_tool_checks(work, build):
     check('a flow with no resolver says how to get and find the tools',
           all(w in err for w in ('make install', 'PATH', 'resolver',
                                  'gb run')), err)
+    ## three refusals, held apart (issue #242): a tool of the core
+    ## whose binary is not found is told how to build the core; a tool
+    ## of the passive sibling is told whose it is; a name that is no
+    ## tool is told where the names are. the search is emptied for the
+    ## first, since this suite has the tools built.
+    empty = work / 'no-tools'
+    empty.mkdir()
+    saved = {k: os.environ.get(k) for k in ('GB_BIN', 'PATH')}
+    os.environ['GB_BIN'] = str(empty)
+    os.environ['PATH']   = str(empty)
     try:
-        find_tool('nosuchtool')
-        err = 'no error'
-    except ProcError as exc:
-        err = str(exc)
-    check('a tool not found says how to build it and where it is looked for',
-          all(w in err for w in ('make install', 'PATH', 'GB_BIN')), err)
+        errs = {}
+        for name in ('spike', 'in', 'xcorr', 'nosuchtool'):
+            try:
+                find_tool(name)
+                errs[name] = 'no error'
+            except ProcError as exc:
+                errs[name] = str(exc)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    for name in ('spike', 'in'):
+        err = errs[name]
+        check(f'a core tool not found ({name}) says how to build it and '
+              f'where it is looked for',
+              all(w in err for w in ('make install', 'PATH', 'GB_BIN'))
+              and 'not a tool of the core' not in err, err)
+    err = errs['xcorr']
+    check('a tool of the passive sibling not found says whose it is',
+          all(w in err for w in ('not a tool of the core', 'gabbro-passive',
+                                 'docs/install.md', 'PATH'))
+          and 'make install' not in err, err)
+    err = errs['nosuchtool']
+    check('a name that is no tool says where the names are',
+          all(w in err for w in ('not a tool of the core', 'gb list',
+                                 'gb find'))
+          and 'make install' not in err, err)
     f = Flow(workdir=work / '.miss')
     f.add(Task(name='unreg', tool='spike', inputs=[],
                output=str(work / 'unreg.rsf'), params={'n1': 4}))
