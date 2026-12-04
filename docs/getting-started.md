@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 18:10 MST
+Updated 2026-12-03 18:13 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -306,9 +306,26 @@ feed the flow engine (`gabbro.flow`), which plans and runs tool
 graphs with content-addressed caching; `tests/flow/README.md` is its
 tour. The engine runs the C tools and the python package does not
 carry them: build them (Build, above), install them with `make
-install`, and put them on `PATH`. `gb run` finds them itself; a
-`Flow` made in a script of our own finds them once it is given
-`f.resolver = gabbro.flow.resolve`.
+install`, and put them on `PATH`. `gb run` finds them itself. A flow
+can also be made and run in a script of our own, with no flow file:
+
+```python
+import gabbro.flow
+from gabbro import tools
+
+f = gabbro.flow.Flow(workdir='.gabbro')         # where the cache is kept
+f.resolver = gabbro.flow.resolve                # find the tools on PATH
+f.run('smooth.rsf', pipeline=[tools.spike(n1=1000, n2=100, k1=500, mag=2),
+                              tools.smooth(rect1=3)])
+done = f.run(executor=gabbro.flow.ProcExecutor(f))   # 1 the first time, 0 the second
+```
+
+`Flow` needs its `workdir`, and the last line needs its executor:
+`f.run()` with no target brings the flow up to date, and
+`ProcExecutor` is what runs a tool. It runs tool tasks only. A flow
+that also has python actions, as most of the examples do, is run by
+`gb run`, which chooses per task; no public name does that from a
+script.
 
 ## A first flow
 
@@ -456,9 +473,11 @@ tool (per stage, for a pipeline), its parameters, input digests,
 and timings. The header itself
 carries a `# tool version params < inputs` history line per tool
 (see `docs/specs/rsf-v1.md`), deterministic and clock-free, so a
-bare `.rsf` that loses its sidecar still says how it was made. The cache lives in
-`.gabbro/` beside the flow file; `--verify hash` rehashes everything
-instead of trusting stat fingerprints.
+bare `.rsf` that loses its sidecar still says how it was made. The
+cache lives in `.gabbro/` in the directory `gb` is run from, where the
+outputs go too: `-f` names a flow file elsewhere and does not change
+directory, so run `gb` from the flow's own directory. `--verify hash`
+rehashes everything instead of trusting stat fingerprints.
 
 ## When something refuses
 
