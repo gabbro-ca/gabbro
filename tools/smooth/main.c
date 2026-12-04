@@ -72,6 +72,23 @@ static int64_t line_scratch(int n, int r)
     return h < 1 ? 0 : (n < seg ? n : seg) + 4 * h + 1;
 }
 
+/* a count of bytes as gigabytes for a message, at three significant
+ * digits and with no exponent at any size. up rounds it up, else
+ * down: the need printed, typed as mem=, is then enough. */
+static void fmt_gb(char *buf, size_t cap, double bytes, int up)
+{
+    const double gb  = bytes / 1073741824.0;
+    double       p   = 100.0;
+    int          dec = 2;
+    double       v;
+
+    while (dec > 0 && gb * p >= 1000.0) { p /= 10.0; dec--; }
+    while (dec < 12 && gb > 0.0 && gb * p < 100.0) { p *= 10.0; dec++; }
+    v = (double)(int64_t)(gb * p);
+    if (up && v < gb * p) v += 1.0;
+    snprintf(buf, cap, "%.*f", dec, v / p);
+}
+
 /* one triangle pass along the line that starts at base and steps by
  * stride, in place. the triangle of r is two boxes of r in a row over
  * the mirrored line, which repeats with period 2n: the whole periods
@@ -236,10 +253,13 @@ int gb_tool_smooth(int argc, char **argv)
     held = nscr * (int64_t)sizeof(double);
     if (held > budget ||
         total > (budget - held) / (int64_t)sizeof(float)) {
-        fprintf(stderr, "smooth: the input needs about %.3g GB, more than "
-                "the %.3g GB budget; raise mem=\n",
-                ((double)total * (double)sizeof(float) + (double)held) /
-                1073741824.0, (double)budget / 1073741824.0);
+        char need[32], have[32];
+
+        fmt_gb(need, sizeof need,
+               (double)total * (double)sizeof(float) + (double)held, 1);
+        fmt_gb(have, sizeof have, (double)budget, 0);
+        fprintf(stderr, "smooth: the input needs about %s GB, more than "
+                "the %s GB budget; raise mem=\n", need, have);
         rc = 1;
         goto done;
     }

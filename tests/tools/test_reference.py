@@ -466,6 +466,10 @@ def test_smooth(build, work):
           'to raise mem=',
           p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
           'raise mem=' in p.stderr and 'GB' in p.stderr, p.stderr)
+    check('the refusal gives the two sizes with no exponent (review U14), '
+          'the need rounded up: mem=1.32e-4 below is what it names',
+          '0.000132 GB' in p.stderr and '0.0000939 GB' in p.stderr and
+          'e-' not in p.stderr, p.stderr)
     check('the refusal left nothing behind', not outm.exists())
     p0 = run(build, 'smooth', 'rect1=3', srcw, out=out)
     p  = run(build, 'smooth', 'rect1=3', 'mem=1.32e-4', srcw, out=outm)
