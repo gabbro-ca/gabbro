@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `259d8870` (2026-12-03) docs: where the passive tools are, and how to build them beside the core
 - `8e46b303` (2026-12-03) tutorial 3: what a shared cluster adds that the page did not say
 - `84b97cda` (2026-12-03) examples: the index shows the gate's output for all eleven flows
 - `6efb4823` (2026-12-03) docs: getting started's flow no longer writes over the file made by hand
