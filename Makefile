@@ -527,8 +527,13 @@ tutorials: tools
 ## figures, and every tutorial that marks a figure, then mkdocs over
 ## docs/ in strict mode, into build-site/site.
 ## needs the python package's docs and plot extras; nothing else in the
-## build does. NO_MKDOCS_2_WARNING silences a banner, not a warning.
+## build does, so the first line says so before the minute of flows and
+## tutorials that comes ahead of mkdocs.
+## NO_MKDOCS_2_WARNING silences a banner, not a warning.
 site: tools
+	@$(PYTHON) -c 'import mkdocs, material, mkdocstrings' 2>/dev/null || { \
+	    echo 'make site: $(PYTHON) has no mkdocs, mkdocs-material or mkdocstrings: the site needs the docs and plot extras, $(PYTHON) -m pip install -e ".[plot,docs]"' >&2; \
+	    exit 1; }
 	@$(PYTHON) -B scripts/build_gallery.py --build $(BUILD)
 	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD) --figures build-site/figures
 	@NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build

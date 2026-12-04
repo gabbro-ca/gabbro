@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 18:03 MST
+Updated 2026-12-03 18:16 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -246,6 +246,14 @@ directory. ci's `coverage` workflow puts the same table in its
 summary and, once the repository is public, Codecov comments it on
 the pull request. It reports and never gates: a test that runs a new
 line is welcome, never required.
+
+**The website.** `make site` builds it into `build-site/site` from
+the pages under `docs/` and the examples, in strict mode: a page that
+does not build, or a link that does not resolve, fails it, and ci's
+"build and check the website" runs the same. It needs the package's
+`docs` and `plot` extras, which nothing else in the build does:
+`python3 -m pip install -e ".[plot,docs]"` in the venv. `make
+checksite` then runs the site's gates.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
