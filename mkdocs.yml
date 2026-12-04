@@ -15,6 +15,12 @@ site_name: project
 docs_dir:  docs
 site_dir:  build-site/site
 strict:    true
+## the address the site is served from. mkdocs writes 404.html, the one
+## page whose addresses start at the host, against its path, and mike
+## adds the version to it (/dev/, /latest/, /<version>/), so a 404 page
+## inside a version loads its own files (issue #276). it also gives the
+## sitemap its addresses and each page its canonical link.
+site_url:  https://docs.gabbro.ca/
 
 ## every kind of bad link is a warning, and strict makes a warning fail
 ## the build (PLAN.md sect. 7.6.5, a broken docs build breaks the build)
@@ -107,7 +113,11 @@ markdown_extensions:
   - pymdownx.superfences
   - pymdownx.snippets: {base_path: ["."], check_paths: true}
 
+## mike is named here, not only injected by `mike deploy`, so that
+## `make checksite` can build a version as mike does
+## (MIKE_DOCS_VERSION=dev) and hold its 404 page to its directory.
 plugins:
+  - mike
   - search
   - mkdocstrings:
       handlers:

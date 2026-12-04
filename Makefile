@@ -535,9 +535,14 @@ site: tools
 
 ## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and
 ## 9c): every page from a tracked file, every link resolving, the tool
-## index agreeing with --describe, and the brand swappable.
+## index agreeing with --describe, and the brand swappable. the site is
+## built a second time as mike builds the version dev, and its 404 page
+## held to /dev/, the directory that version is served from (#276).
 checksite: site
+	@$(PYTHON) -B scripts/check_site.py --self-test
 	@$(PYTHON) -B scripts/check_site.py --build $(BUILD)
+	@MIKE_DOCS_VERSION=dev NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build --quiet --site-dir build-site/version-dev
+	@$(PYTHON) -B scripts/check_site.py --site build-site/version-dev --base /dev/
 	@$(PYTHON) -B scripts/check_brand.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
