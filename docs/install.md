@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-02 10:00 MST
+Updated 2026-12-03 18:10 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -84,8 +84,10 @@ nothing else:
 
 ```sh
 export GB_DATAPATH=/scratch/$USER/gabbro
+# a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
+The tools make the directory the first time they write to it.
 [Getting started](getting-started.md) says why, and what to do when
 a binary goes missing.
 

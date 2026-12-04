@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 18:10 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -13,28 +13,32 @@ After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`
 A C99 compiler and make are the only requirements:
 
 ```sh
-make                            # everything lands in build-make/
-make test WERROR=1              # the suite that needs nothing else
-make check                      # the whole gate, python suites included
+make                            # everything is built in build-make/
+make test WERROR=1              # optional: the suite that needs nothing else
 export PATH="$PWD/build-make:$PATH"
 ```
 
-`make test` is the C and shell suite; `make check` is the gate the
-project is judged by, running it and then every python suite ci
-runs (the numpy reference suite, the wrappers, the examples, the
-format crosscheck, and the flow engine's suites), each also a
-target of its own. The python suites are plain runners that print
-a summary and exit nonzero on a failure; pytest collects nothing
-from them, by design. Those suites need the python package, which
-needs python 3.11 or newer, with its test, zarr, and plot extras, so
-install it first, in a venv. This is the one install block; the
-examples page and the tutorials point here:
+That is the build: `gb list` now names every tool. `make test` is the
+C and shell suite. The python package, which the flows and
+`import gabbro` use, needs python 3.11 or newer; install it in a
+venv. This is the one install block; the examples page and the
+tutorials point here:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate   # python 3.11 or newer
 python3 -m pip install --upgrade pip            # an old pip fails on the editable install
 python3 -m pip install -e ".[test,zarr,plot]"   # the package and its extras
 ```
+
+`make check` is the gate the project is judged by, and a contributor's
+step, not a user's: it runs `make test` and then every python suite ci
+runs (the numpy reference suite, the wrappers, the examples, the
+format crosscheck, and the flow engine's suites), each also a target
+of its own. It needs the venv above with its test, zarr, and plot
+extras, so it comes after that block, and it takes several minutes
+(`../CONTRIBUTING.md`, sect. 4). The python suites are plain runners
+that print a summary and exit nonzero on a failure; pytest collects
+nothing from them, by design.
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.
@@ -66,11 +70,16 @@ One setting completes the setup: where binaries go.
 
 ```sh
 export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own, gabbro's alone
+# a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
 `/scratch/$USER/gabbro` (or the site's spelling of a per-user
-scratch) is the preferred choice. A root shared between users, or
-Madagascar's `DATAPATH` root itself, puts other people's files and
+scratch) is the preferred choice on a cluster. A laptop has no
+`/scratch`, and a tool pointed there stops with `cannot create
+directory '/scratch'`; any directory of our own does instead, and
+`$HOME/gabbro-data` is the one these pages use. The tools make the
+directory the first time they write to it. A root shared between
+users, or Madagascar's `DATAPATH` root itself, puts other people's files and
 other tools' files in `gb orphans`' scan, under permissions we may
 not hold. Without `GB_DATAPATH`, a named output is refused until it
 is set or a packed file is asked for.
