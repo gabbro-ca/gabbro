@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4c627461` (2026-12-03) docs: a proposal to trim the user pages, as the maintainer asked
 - `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py
 - `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
 - `b0c87bf9` (2026-12-03) migrating: the guide quotes the shot-gather flow as it is now, with pad=True
