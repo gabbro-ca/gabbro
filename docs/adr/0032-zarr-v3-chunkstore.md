@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-03 04:44 MST
+Updated 2026-12-03 18:58 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -100,7 +100,7 @@ input in memory, as they did before.
 the read and the write.** The change is the read, the write and the
 buffers that carry samples between them. In C: `stack`, `histogram`,
 `quantile`, `correlate`, `psd`, `deco`, `dix`, `nmo`, `inmo`,
-`velan`, `dip`, `pwd`, `pwsmooth`, `winselect`, `ftan`, `eikonal`,
+`velan`, `pwd`, `pwsmooth`, `winselect`, `ftan`, `eikonal`,
 `ttfield`. In python, whose numpy work is float64 and which narrow
 when they write: `backproject`, `pairasym`, `raytomo`, `refrhead`,
 `srclocate`. These were placed from where their arithmetic happens
@@ -109,13 +109,16 @@ every line: a conversion reads its tool first, and a tool found to do
 float32 arithmetic on a buffer it has already narrowed moves to
 tranche 3.
 
-**Tranche 3: the rest.** `slant`, `beamsteer` and `dispersion` do
-float32 arithmetic on a buffer they have already narrowed: `slant`
-sums each line into its float output, `beamsteer` with stack=y sums
-its panels in float, and `dispersion` with fnorm=y divides its float
-panel by the float maximum of each frequency. Holding those buffers
-as double would change their float output, so each needs a double
-branch beside its unchanged float path, as `clip` and `sort` have.
+**Tranche 3: the rest.** `slant`, `beamsteer`, `dispersion` and
+`dip` do float32 arithmetic on a buffer they have already narrowed:
+`slant` sums each line into its float output, `beamsteer` with
+stack=y sums its panels in float, `dispersion` with fnorm=y divides
+its float panel by the float maximum of each frequency, and `dip`
+stores each pass's slope field as float and adds the next pass's step
+to the stored value. Holding those buffers as double would change
+their float output, so each needs a double branch beside its
+unchanged float path, as `clip` and `sort` have (`dip` has one since
+the second pull request).
 `smooth` waits for #172, which waits for the trial of #188.
 `rayleigh`, `hypoloc` and `ddreloc` wait until the Kilauea drafts
 that change their modules (`rayleigh.py`, `hypocore.py`) are merged.
@@ -144,3 +147,23 @@ Corrected on review of the first pull request:
   tranche 1, not only `math`.
 - 2026-12-03 04:44 MST: the python tools of tranches 2 and 3 follow
   #197.
+
+Corrected on review of the second pull request:
+
+- 2026-12-03 18:58 MST: the second pull request converts tranche 2
+  but for `eikonal` and `ttfield`: in C `stack`, `histogram`,
+  `quantile`, `correlate`, `psd`, `deco`, `dix`, `nmo`, `inmo`,
+  `velan`, `pwd`, `pwsmooth`, `winselect` and `ftan`, and in python
+  `backproject`, `pairasym`, `raytomo`, `refrhead` and `srclocate`.
+- 2026-12-03 18:58 MST: `dip` moves from tranche 2 to tranche 3,
+  since its float path stores each pass's slope field as float and
+  reads it back in the next pass, so holding the field as double moves
+  its float output. The second pull request converts it the tranche 3
+  way, with a double branch beside its unchanged float path.
+- 2026-12-03 18:58 MST: `ttfield` waited for the fixes of #227, which
+  held its file; they are merged now, and `ttfield` is left for the
+  next pull request.
+- 2026-12-03 18:58 MST: `eikonal` is left for the next pull request:
+  it forms its source spectrum through `tools/ftan/ftan_core.h`,
+  which reads a double trace (`ftan_src_spectrum_x`) only from this
+  pull request on.
