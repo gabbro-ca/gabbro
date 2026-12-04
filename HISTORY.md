@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `de7fbac4` (2026-12-04) manuals: every example's command is a line per command, none over 80 characters
 - `0d5ed74d` (2026-12-04) cli: gb doc sets a multi-line example under its prompt
 - `39d7488b` (2026-12-04) manuals: no example sends its stderr to /dev/null
 - `c5478b77` (2026-12-03) cli: an example that needs a python module says so in gb doc, on its page and in --describe
