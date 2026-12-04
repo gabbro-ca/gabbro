@@ -68,10 +68,10 @@ impl TraceRun for BandpassRun {
 pub enum Fft1 {
     /// Traces to half spectra, each trace zero-padded to `n1` (the
     /// input's length by default), rounded up to a fast length with `opt`.
-    Forward { n1: Option<i64>, opt: bool },
+    Forward { n1: Option<usize>, opt: bool },
     /// Half spectra back to traces of `n1` samples (by default the length
     /// the forward recorded).
-    Inverse { n1: Option<i64> },
+    Inverse { n1: Option<usize> },
 }
 
 struct Fft1Spec {
@@ -95,8 +95,8 @@ impl StepSpec for Fft1Spec {
             bail!("float or double data only; run dd first (--inv takes a complex spectrum back)");
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
-        let nin = ax1.n as i64;
-        if nin < 1 {
+        let nin = ax1.n;
+        if nin == 0 {
             bail!("the input has no axis 1 to transform");
         }
         if ax1.d.is_nan() || ax1.d <= 0.0 {
@@ -108,13 +108,13 @@ impl StepSpec for Fft1Spec {
                 if nfft < nin {
                     bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
                 }
-                if nfft > i32::MAX as i64 {
+                if nfft > i32::MAX as usize {
                     bail!("--n1 {nfft} is past the longest axis a header holds");
                 }
                 if opt {
-                    nfft = good_size(nfft as usize) as i64;
+                    nfft = good_size(nfft);
                 }
-                (nfft as usize, forward_meta(m, nfft as usize)?)
+                (nfft, forward_meta(m, nfft)?)
             }
             // the forward recorded the axis it replaced, so the round trip
             // gives back the typed values; a spectrum from elsewhere is derived
@@ -123,7 +123,7 @@ impl StepSpec for Fft1Spec {
         if m.counts().iter().skip(1).product::<usize>() < 1 {
             bail!("the input holds no traces");
         }
-        let run = Fft1Run { inverse, norm: self.norm, nin: nin as usize, plan: Fft1Plan::new(nfft) };
+        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         // double stays double: a double spectrum (which an RSF writer
         // narrows, having no double complex) and a double inverse
         let double = matches!(fmt, Format::NativeDouble | Format::NativeDoubleComplex);

@@ -15,9 +15,9 @@ const COORD_EPS: f64 = 1e-9;
 /// counts from the end. An explicit `f` or `n` wins over `min`/`max`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AxisSel {
-    pub f: Option<i64>,
-    pub j: Option<i64>,
-    pub n: Option<i64>,
+    pub f: Option<isize>,
+    pub j: Option<usize>,
+    pub n: Option<usize>,
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
@@ -36,7 +36,7 @@ pub struct Win {
     pub n: usize,
 }
 
-fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<i64> {
+fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<isize> {
     if a.d == 0.0 {
         bail!("{key}{ax}= on axis {ax}, whose d{ax}=0 gives no coordinate to select by; use f{ax}= and n{ax}=");
     }
@@ -48,60 +48,67 @@ fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<i64> 
         bail!("{key}{ax}={c} cannot be placed on axis {ax}");
     }
     let t = if up { (t - COORD_EPS).ceil() } else { (t + COORD_EPS).floor() };
-    Ok(t.clamp(i32::MIN as f64, i32::MAX as f64) as i64)
+    Ok(t.clamp(i32::MIN as f64, i32::MAX as f64) as isize)
 }
 
 /// Settle the window on axis `ax` (1-based) of an input axis `a`.
 pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
-    let n_in = a.n as i64;
-    let mut last = n_in - 1;
+    let n_in = a.n;
+    // the last index, signed since an empty axis has none (a header's
+    // count fits an int, so the cast is exact)
+    let last = n_in as isize - 1;
     let j = s.j.unwrap_or(1);
-    if j < 1 {
-        bail!("j{ax}={j} must be positive");
+    if j == 0 {
+        bail!("j{ax}=0 must be positive");
     }
     let (lo_key, lo, hi_key, hi) = if a.d >= 0.0 {
         ("min", s.min, "max", s.max)
     } else {
         ("max", s.max, "min", s.min)
     };
-    let mut f = 0i64;
+    let mut f = 0usize;
     if let Some(given) = s.f {
-        f = if given < 0 { given + n_in } else { given };
-        if f < 0 || f >= n_in {
-            bail!("f{ax}={given} outside the axis of {n_in}");
-        }
+        // a negative first index counts from the end
+        let at = if given < 0 { n_in.checked_sub(given.unsigned_abs()) } else { Some(given.unsigned_abs()) };
+        f = match at {
+            Some(i) if i < n_in => i,
+            _ => bail!("f{ax}={given} outside the axis of {n_in}"),
+        };
     } else if let Some(c) = lo {
         let i = coord_index(ax, lo_key, c, a, true)?;
         if i > last {
             bail!("{lo_key}{ax} selects nothing on axis {ax}");
         }
-        f = f.max(i);
+        f = i.max(0).unsigned_abs();
     }
     let n = if let Some(n) = s.n {
-        if n < 1 {
-            bail!("n{ax}={n} must be positive");
+        if n == 0 {
+            bail!("n{ax}=0 must be positive");
         }
-        if f + (n - 1) * j > last {
+        // the last index kept, f + (n - 1) j, without wrapping
+        let end = (n - 1).checked_mul(j).and_then(|k| k.checked_add(f));
+        if !end.is_some_and(|e| e < n_in) {
             bail!("n{ax}={n} wants more than the axis holds");
         }
         n
     } else {
+        let mut last = last;
         if let Some(c) = hi {
             let i = coord_index(ax, hi_key, c, a, false)?;
-            if i < f {
+            if i < f as isize {
                 bail!("{hi_key}{ax} selects nothing on axis {ax}");
             }
             last = last.min(i);
         }
         // an empty axis keeps nothing (the C tool's truncating division
         // made this 1 and invented samples)
-        if last < f {
+        if last < f as isize {
             0
         } else {
-            (last - f) / j + 1
+            (last.unsigned_abs() - f) / j + 1
         }
     };
-    Ok(Win { f: f as usize, j: j as usize, n: n as usize })
+    Ok(Win { f, j, n })
 }
 
 /// The windows and output header of `gb window` on `m`: `sels` per axis
@@ -231,6 +238,18 @@ mod tests {
         let empty = Axis::new(0, 1.0, 0.0);
         let w = axis_window(1, &empty, &AxisSel { j: Some(2), ..Default::default() }).unwrap();
         assert_eq!(w.n, 0);
+    }
+
+    #[test]
+    fn counts_too_big_to_index_are_refused_not_wrapped() {
+        let a = Axis::new(10, 1.0, 0.0);
+        // (n - 1) j would wrap a usize, and f past either end is outside
+        assert!(axis_window(1, &a, &AxisSel { n: Some(usize::MAX), j: Some(2), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { n: Some(2), j: Some(usize::MAX), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { f: Some(isize::MIN), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { f: Some(-11), ..Default::default() }).is_err());
+        assert_eq!(axis_window(1, &a, &AxisSel { f: Some(-10), ..Default::default() }).unwrap().f, 0);
+        assert!(axis_window(1, &a, &AxisSel { j: Some(0), ..Default::default() }).is_err());
     }
 
     #[test]

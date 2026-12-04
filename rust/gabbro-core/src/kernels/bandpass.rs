@@ -42,9 +42,9 @@ pub struct Bandpass {
     /// High corner, in cycles per axis-1 unit: cut above it.
     pub fhi: Option<f64>,
     /// Order of the low cut, at least 1 (the C default is 4).
-    pub nlo: u32,
+    pub nlo: usize,
     /// Order of the high cut, at least 1 (the C default is 4).
-    pub nhi: u32,
+    pub nhi: usize,
     /// Zero-pad for the linear convolution instead of the circular one.
     pub pad: bool,
 }

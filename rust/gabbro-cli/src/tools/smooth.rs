@@ -22,11 +22,11 @@ use crate::cli;
 )]
 pub struct Args {
     /// triangle half-width plus one on an axis, in samples; 1 (the default) leaves the axis alone
-    #[arg(long, value_name = "AXIS=R", value_parser = cli::axis_value::<i64>)]
-    pub rect: Vec<(usize, i64)>,
+    #[arg(long, value_name = "AXIS=R", value_parser = cli::axis_value::<usize>)]
+    pub rect: Vec<(usize, usize)>,
     /// apply the whole smoothing this many times [default: 1]
-    #[arg(long)]
-    pub repeat: Option<i64>,
+    #[arg(long, value_parser = cli::count(1))]
+    pub repeat: Option<usize>,
     /// gigabytes to hold when smoothing along a slower axis needs the whole input [default: 70 percent of the
     /// tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
@@ -37,12 +37,11 @@ pub struct Args {
 
 /// An int parameter the C tool holds in an int: positive and at most
 /// i32::MAX.
-fn positive(key: &str, v: Option<i64>) -> Result<Option<usize>> {
+fn positive(key: &str, v: Option<usize>) -> Result<Option<usize>> {
     match v {
-        None => Ok(None),
-        Some(v) if v > i32::MAX as i64 => bail!("{key}={v} is not an integer (or is out of range)"),
-        Some(v) if v < 1 => bail!("{key}={v} must be positive"),
-        Some(v) => Ok(Some(v as usize)),
+        Some(v) if v > i32::MAX as usize => bail!("{key}={v} is not an integer (or is out of range)"),
+        Some(0) => bail!("{key}=0 must be positive"),
+        v => Ok(v),
     }
 }
 

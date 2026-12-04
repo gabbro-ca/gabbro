@@ -43,8 +43,8 @@ pub struct Args {
     pub norm: Norm,
     /// forward: zero-pad each trace to this length; inverse: the real length to restore when the header
     /// does not say
-    #[arg(long)]
-    pub n1: Option<i64>,
+    #[arg(long, value_parser = cli::count(1))]
+    pub n1: Option<usize>,
     /// forward: round the length up to the next one whose prime factors are 2, 3, 5, 7, 11
     #[arg(long)]
     pub opt: bool,

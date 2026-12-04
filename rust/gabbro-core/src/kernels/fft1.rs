@@ -46,7 +46,7 @@ pub const KEY_UNIT: &str = "fft1_unit1";
 /// come from elsewhere.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Replaced {
-    pub n: Option<i64>,
+    pub n: Option<usize>,
     pub o: Option<f64>,
     pub d: Option<f64>,
     pub label: Option<String>,
@@ -72,7 +72,7 @@ pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
         },
     };
     let rec = Replaced {
-        n: Some(nfft as i64),
+        n: Some(nfft),
         o: Some(ax1.o),
         d: Some(ax1.d),
         label: ax1.label.clone(),
@@ -83,17 +83,16 @@ pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
 
 /// The real length an inverse of `nc` bins restores: `n1` when given,
 /// else the recorded one, else 2 (nc - 1).
-pub fn inverse_len(nc: usize, n1: Option<i64>, rec: &Replaced) -> Result<usize> {
-    let nc = nc as i64;
-    let nfft = n1.or(rec.n).unwrap_or(2 * (nc - 1));
-    if nfft < 1 || nfft > i32::MAX as i64 || nfft / 2 + 1 != nc {
+pub fn inverse_len(nc: usize, n1: Option<usize>, rec: &Replaced) -> Result<usize> {
+    let even = 2 * nc.saturating_sub(1);
+    let nfft = n1.or(rec.n).unwrap_or(even);
+    if nfft == 0 || nfft > i32::MAX as usize || nfft / 2 + 1 != nc {
         bail!(
-            "a real length of {nfft} does not match a half spectrum of {nc} bins ({} or {} would)",
-            2 * (nc - 1),
-            2 * nc - 1
+            "a real length of {nfft} does not match a half spectrum of {nc} bins ({even} or {} would)",
+            (2 * nc).saturating_sub(1)
         );
     }
-    Ok(nfft as usize)
+    Ok(nfft)
 }
 
 /// Axis 1 after the inverse of a spectrum axis `ax1` to `nfft` samples:
@@ -119,7 +118,7 @@ pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
 /// What a forward transform recorded in `m`, when it made it.
 pub fn recorded(m: &Meta) -> Replaced {
     Replaced {
-        n: m.get(KEY_N).and_then(parse_int64),
+        n: m.get(KEY_N).and_then(parse_int64).and_then(|n| usize::try_from(n).ok()),
         o: m.get(KEY_O).and_then(parse_double),
         d: m.get(KEY_D).and_then(parse_double),
         label: m.get(KEY_LABEL).map(str::to_string),
@@ -150,7 +149,7 @@ pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
 /// The real length and header of the inverse of the spectrum `m`: `n1`
 /// when given, else what the forward recorded; the recorded axis comes
 /// back and the `fft1_` keys go.
-pub fn inverse_meta(m: &Meta, n1: Option<i64>) -> Result<(usize, Meta)> {
+pub fn inverse_meta(m: &Meta, n1: Option<usize>) -> Result<(usize, Meta)> {
     let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
     let rec = recorded(m);
     let nfft = inverse_len(ax1.n, n1, &rec)?;

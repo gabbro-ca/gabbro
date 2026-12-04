@@ -24,14 +24,14 @@ use crate::cli;
 )]
 pub struct Args {
     /// samples to keep on an axis
-    #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<i64>)]
-    pub n: Vec<(usize, i64)>,
+    #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<usize>)]
+    pub n: Vec<(usize, usize)>,
     /// first sample on an axis, 0-based; negative counts from the end
-    #[arg(long, value_name = "AXIS=F", value_parser = cli::axis_value::<i64>)]
-    pub f: Vec<(usize, i64)>,
+    #[arg(long, value_name = "AXIS=F", value_parser = cli::axis_value::<isize>)]
+    pub f: Vec<(usize, isize)>,
     /// stride on an axis
-    #[arg(long, value_name = "AXIS=J", value_parser = cli::axis_value::<i64>)]
-    pub j: Vec<(usize, i64)>,
+    #[arg(long, value_name = "AXIS=J", value_parser = cli::axis_value::<usize>)]
+    pub j: Vec<(usize, usize)>,
     /// smallest coordinate to keep on an axis
     #[arg(long, value_name = "AXIS=X", value_parser = cli::axis_value::<f64>)]
     pub min: Vec<(usize, f64)>,

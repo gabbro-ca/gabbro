@@ -31,7 +31,7 @@ fn fmac(acc: f64, w: f64, x: f64) -> f64 {
 /// (-1 maps to 0, n maps to n-1); the mirrored line repeats with
 /// period 2n, so any index lands in one step.
 #[inline(always)]
-fn reflect(i: i64, n: i64) -> usize {
+fn reflect(i: isize, n: isize) -> usize {
     let p = 2 * n;
     let m = i.rem_euclid(p);
     (if m < n { m } else { p - 1 - m }) as usize
@@ -45,7 +45,7 @@ fn reflect(i: i64, n: i64) -> usize {
 fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
     let span = wk.len();
     let half = span / 2; // r - 1
-    let ni = n as i64;
+    let ni = n as isize;
     dst.par_chunks_mut(n).zip(src.par_chunks(n)).with_min_len((1 << 14) / n.max(1) + 1).for_each(|(d, s)| {
         // the lags summed in ascending order, as the C tool sums them
         let sum = |acc: f64, (&w, x): (&f64, f64)| fmac(acc, w, x);
@@ -56,7 +56,7 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
             *out = T::of_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum));
         }
         for i in (0..a).chain(b..n) {
-            let lags = (i as i64 - half as i64..).map(|j| s[reflect(j, ni)].as_());
+            let lags = (i as isize - half as isize..).map(|j| s[reflect(j, ni)].as_());
             d[i] = T::of_f64(wk.iter().zip(lags).fold(0.0, sum));
         }
     });
@@ -67,12 +67,12 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
 /// sample t % n of block t / n; its samples are independent, so each
 /// keeps its own accumulator and sums the lags in the C tool's order.
 fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: &[f64]) {
-    let half = (wk.len() / 2) as i64; // r - 1
-    let ni = n as i64;
+    let half = (wk.len() / 2) as isize; // r - 1
+    let ni = n as isize;
     let rows_per_task = (1 << 14) / (stride * wk.len()).max(1) + 1;
     dst.par_chunks_mut(stride).enumerate().with_min_len(rows_per_task).for_each(|(t, d)| {
         let block = (t / n) * stride * n;
-        let i = (t % n) as i64;
+        let i = (t % n) as isize;
         let mut acc = [0.0f64; TILE];
         for (j0, out) in (0..stride).step_by(TILE).zip(d.chunks_mut(TILE)) {
             let acc = &mut acc[..out.len()];

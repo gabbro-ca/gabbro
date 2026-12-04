@@ -34,11 +34,11 @@ pub struct Args {
     #[arg(long)]
     pub fhi: Option<f64>,
     /// order of the low cut; steeper is closer to a wall [default: 4]
-    #[arg(long)]
-    pub nlo: Option<i64>,
+    #[arg(long, value_parser = cli::count(1))]
+    pub nlo: Option<usize>,
     /// order of the high cut [default: 4]
-    #[arg(long)]
-    pub nhi: Option<i64>,
+    #[arg(long, value_parser = cli::count(1))]
+    pub nhi: Option<usize>,
     /// zero-pad each trace past the filter's effective length and trim back: the linear convolution
     #[arg(long)]
     pub pad: bool,
@@ -46,13 +46,11 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-fn order(v: Option<i64>) -> Result<u32> {
+fn order(v: Option<usize>) -> Result<usize> {
     match v {
         None => Ok(4),
-        Some(v) => match u32::try_from(v) {
-            Ok(v) if v >= 1 && v <= i32::MAX as u32 => Ok(v),
-            _ => bail!("--nlo and --nhi are orders; at least 1"),
-        },
+        Some(v) if (1..=i32::MAX as usize).contains(&v) => Ok(v),
+        Some(_) => bail!("--nlo and --nhi are orders; at least 1"),
     }
 }
 
