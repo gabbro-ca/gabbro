@@ -55,6 +55,7 @@ THIRD_READER ?=
 WERROR       ?=
 PREFIX       ?= /usr/local
 DESTDIR      ?=
+TMP_HOURS    ?= 24
 
 WARN     = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes
 OPT     ?= -O2 -g
@@ -194,7 +195,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -243,6 +244,18 @@ test: all
 	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools $(PROJ_NAME) || rc=1; \
 	if [ $$rc -eq 0 ]; then echo "all tests passed"; else echo "FAILURES"; fi; \
 	exit $$rc
+
+## before each python suite, the folders older runs left under the
+## temp root (a failed run's, or one stopped by a signal) once
+## nothing in them has changed for TMP_HOURS (#389).
+SUITES = reference fixtures wrappers functions device examples properties crosscheck \
+         golden plot segy bridge interchange reviews scenarios realtool adversarial \
+         flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench \
+         tutorials exampleflows
+$(SUITES): sweeptmp
+
+sweeptmp:
+	@$(PYTHON) -B scripts/sweep_tmp.py --hours $(TMP_HOURS)
 
 ## the gate the release is judged by, in one word: the C tests, then
 ## every python suite ci runs, the flow suites last. each target is
