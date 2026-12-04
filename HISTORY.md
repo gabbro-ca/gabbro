@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3de1809c` (2026-12-03) docs: a laptop's data directory, and make check after the venv it needs
 - `680f1ced` (2026-12-03) examples: seven pages show the graph gb plan --tree prints today
 - `d5b43d31` (2026-12-03) examples: earthquake_location's page shows its graph and its check output
 - `2f860dc7` (2026-12-03) docs: the pages count 90 tools and eleven examples, as the tree does
