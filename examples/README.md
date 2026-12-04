@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-11-16 20:46 MST
+Updated 2026-12-03 18:52 MST
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -40,8 +40,7 @@ From a source checkout, after `make`:
 python3 -m venv .venv                           # a python of its own (3.11 or newer),
 . .venv/bin/activate                            # used from here on
 python3 -m pip install --upgrade pip            # an old pip fails on the editable install
-python3 -m pip install -e ".[test,zarr,plot]"   # the package, numpy and matplotlib;
-                                                # test and zarr are what make check needs
+python3 -m pip install -e ".[plot]"             # the package, numpy and matplotlib
 export PATH=$PWD/build-make:$PATH               # gb and the tools
 export PYTHONPATH=$PWD/python                   # the package, for check.py: replace,
                                                 # do not append, any existing PYTHONPATH
