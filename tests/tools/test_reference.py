@@ -7185,6 +7185,21 @@ def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
     return p, z
 
 
+def eq_relief(work, tag, n=41, d=50.0, nair=2, lo=12, hi=29, drop=500.0):
+    """the cube of eq_located_setup with relief: 3000 m/s under a ground
+    at depth 0, but at depth drop in the columns lo to hi - 1 of x and
+    of y, air above it. the fields reach less far under the ground
+    there than elsewhere."""
+    z = -nair * d + d * np.arange(n)
+    v = np.broadcast_to(np.where(z >= 0, 3000.0, 0.0), (n, n, n)).astype('=f4').copy()
+    v[lo:hi, lo:hi, z < drop] = 0.0
+    p = work / f'eq_{tag}.rsf'
+    write_input(p, v, [rsf.Axis(n, d, float(z[0]), 'Depth', 'm'),
+                       rsf.Axis(n, d, 0.0, 'x', 'm'),
+                       rsf.Axis(n, d, 0.0, 'y', 'm')])
+    return p
+
+
 def eq_table(work, tag, rows):
     p = work / f'eq_{tag}.rsf'
     rows = np.asarray(rows, dtype='=f8')
@@ -7648,6 +7663,31 @@ def test_hypoloc(build, work):
             out=work / 'eq_x.rsf')
     check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
 
+    ## L23: a below= deeper than the fields (#122). the ground is at depth
+    ## 0 and the last node 1900 m deep: the ground limit of below=5000 was
+    ## 3100 m under that node, and every event was written there. under
+    ## every column such a below= is refused; one on the grid is the limit
+    ## as before; and under some columns only, a ground 500 m deeper over
+    ## the events than elsewhere, it is taken and the limit there is the
+    ## last node
+    for arg in ('below=5000', 'below=1901'):
+        ok, said = refused([f'hypo={hypo}', arg, picks], f'below= is {arg[6:]} m, deeper than the fields under every '
+                           'column: their last node is 1900 m under the ground at most')
+        check(f'hypoloc L23 {arg}, deeper than the fields under every column, is refused in one line', ok, said)
+    for tag, gnd, arg, deep in (('[control] ', cube, 'below=1500', 1500.0),
+                                ('under a ground 500 m deeper over the events ', eq_relief(work, 'relief'), 'below=1700', 1900.0)):
+        out = work / 'eq_deep.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={gnd}', f'hypo={hypo}', arg, picks, out=out)
+        check(f'hypoloc L23 {tag}runs with {arg}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            check(f'hypoloc L23 {tag}with {arg} every event is written {deep:g} m deep, on the grid of the fields',
+                  bool((h[:, 2] == deep).all()), f'{h[:, 2]}')
+            check(f'hypoloc L23 {tag}with {arg} every event is held at the ground, none is marked converged, and numpy '
+                  f'warned of nothing',
+                  bool((h[:, 9] == 1).all() and (h[:, 8] == 0).all()) and '; converged 0,' in p.stderr
+                  and 'RuntimeWarning' not in p.stderr, f'{h[:, 8:10]} {p.stderr}')
+
     ## L19: picks at fewer than three stations (#117). P and S at two
     ## stations are four picks and leave a circle; the picks of event 0 of
     ## L3 again, then those of two of its stations, then of one, twice
@@ -7752,6 +7792,88 @@ def test_ddreloc(build, work):
     p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={hypo}', 'mindt=4', picks, out=out)
     check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
           p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+
+    ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
+    ## the depth at 1900 m. an event of hypo= off the grid took part with
+    ## times read at the face and drew every event of L5 some 500 m off:
+    ## it is left out, written as given, and the other four, whose start
+    ## errors have zero mean, come back as the five of L5 do
+    rest   = [0, 1, 2, 4]
+    off4   = off.copy()
+    off4[rest] -= off4[rest].mean(0)
+    for tag, name, col, val in (('', 'below the last depth node', 2, 1990.0), ('', 'past the last x node', 0, 2090.0),
+                                ('', 'before the first y node', 1, -60.0), ('[control] ', 'on the grid', 2, 700.0 + off4[3, 2])):
+        s = np.c_[np.array(events) + off4, np.zeros(len(events))]
+        s[3, col] = val
+        out = work / 'eq_dd_off.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "ddoff", s)}',
+                'mindt=4', 'niter=12', picks, out=out)
+        check(f'ddreloc L24 {tag}runs with event 3 of hypo= {name}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        h   = read_output(out).reshape(len(events), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        if tag:
+            check('ddreloc L24 [control] with every event of hypo= on the grid, every event is relocated',
+                  bool((h[:, 4] == 1).all()) and '5 of 5 events relocated' in p.stderr, f'{h[:, 4]} {p.stderr}')
+            continue
+        check(f'ddreloc L24 an event of hypo= {name} is not relocated: written as given, with no row of weight, and counted',
+              bool((h[:, 4] == (1, 1, 1, 0, 1)).all() and h[3, 5] == 0 and np.array_equal(h[3, :4], s[3].astype('=f4')))
+              and '4 of 5 events relocated' in p.stderr, f'{h} {p.stderr}')
+        check(f'ddreloc L24 with an event of hypo= {name} the other four are within 1 m of their planted hypocentres',
+              bool(err[rest].max() < 1.0), f'{err}')
+    s = np.c_[np.array(events) + off, np.zeros(len(events))]
+    s[:, 2] = 1990.0
+    out = work / 'eq_dd_alloff.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "ddalloff", s)}',
+            'mindt=4', picks, out=out)
+    check('ddreloc L24 with every event of hypo= off the grid the run is refused in one line, and nothing is written',
+          p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+          and '5 of the 5 events of hypo= are off the grid of ttp=, and no pair is left without one' in p.stderr, p.stderr)
+    ## an event whose picks put it 100 m past a face, read from the fields
+    ## of a cube four nodes larger on that axis, from a start on the grid:
+    ## it was written off the grid as relocated, 378 m past the x face and
+    ## 369 m below the bottom
+    for name, kw, col, face, far in (('past the x face',  dict(n2=45), 0, 2000.0, (2100.0, 1100.0,  600.0)),
+                                     ('below the bottom', dict(n1=45), 2, 1900.0, (1100.0, 1100.0, 2000.0))):
+        big, _ = eq_cube(work, 'ddbig', lambda h: 3000.0 + 0.0 * h, **kw)
+        ttb    = work / 'eq_ddttb.rsf'
+        p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', big, out=ttb)
+        check(f'ddreloc L24 the fields of the larger cube run, for an event {name}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        near = [list(e) for e in events[:4]] + [list(far)]
+        for e in near[:4]:
+            e[col] = face - 100.0 + (e[col] - events[0][col])
+        s    = np.clip(np.array(near) + off, [0.0, 0.0, 25.0], [2000.0, 2000.0, 1900.0])
+        pp   = eq_table(work, 'ddpastpicks', eq_picks(read_output(ttb).astype('=f8'), zax, near, tau))
+        out  = work / 'eq_dd_past.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}',
+                f'hypo={eq_table(work, "ddpast", np.c_[s, np.zeros(len(near))])}', 'mindt=4', 'niter=12', pp, out=out)
+        check(f'ddreloc L24 runs for an event whose picks put it {name}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(len(near), 6).astype('=f8')
+            check(f'ddreloc L24 an event whose picks put it {name} is written on the face, relocated, and no event is off '
+                  f'the grid',
+                  bool(h[4, col] == face and (h[:, 4] == 1).all() and (h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all()
+                       and (h[:, 2] <= 1900).all()), f'{h[:, :5]}')
+    ## a below= deeper than the fields (#122): refused under every column,
+    ## and under some columns only the limit is their last node
+    for arg in ('below=5000', 'below=1901'):
+        out = work / 'eq_dd_deep.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', arg, picks, out=out)
+        check(f'ddreloc L24 {arg}, deeper than the fields under every column, is refused in one line, and nothing is written',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and f'below= is {arg[6:]} m, deeper than the fields under every column: their last node is 1900 m under the '
+              'ground at most' in p.stderr, p.stderr)
+    out = work / 'eq_dd_relief.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={eq_relief(work, "ddrelief")}', f'hypo={hypo}', 'mindt=4',
+            'below=1700', picks, out=out)
+    check('ddreloc L24 runs with below=1700 under a ground 500 m deeper over the cluster', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        check('ddreloc L24 with below=1700, too deep under the cluster only, every event is written 1900 m deep, on the last '
+              'node of the fields', bool((h[:, 2] == 1900.0).all()), f'{h[:, 2]}')
 
     ## L17: fields that hold a nan or an inf (#118). a block of them about
     ## the cluster, in every field and in one of the eight: the rows that
