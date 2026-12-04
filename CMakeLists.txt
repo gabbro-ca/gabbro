@@ -109,10 +109,17 @@ install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
 install(FILES completions/${GB_CLI_PREFIX}.bash
         DESTINATION share/bash-completion/completions
         RENAME ${GB_CLI_PREFIX})
-set(PREFIX  ${CMAKE_INSTALL_PREFIX})
+## the prefix goes in when the install runs, not when cmake configures:
+## `cmake --install build --prefix X` names X only then, and a prefix
+## written at configure time put /usr/local/bin on PATH for an install
+## under X (issue 300). DESTDIR stays out of the line, as in make's.
+set(PREFIX  @PREFIX@)
 set(VERSION ${PROJECT_VERSION})
 set(NAME    ${GB_NAME})
-configure_file(meta/modulefile.in ${CMAKE_BINARY_DIR}/modulefile @ONLY)
+configure_file(meta/modulefile.in ${CMAKE_BINARY_DIR}/modulefile.in @ONLY)
+install(CODE "file(READ \"${CMAKE_BINARY_DIR}/modulefile.in\" gb_mod)
+    string(REPLACE @PREFIX@ \"\${CMAKE_INSTALL_PREFIX}\" gb_mod \"\${gb_mod}\")
+    file(WRITE \"${CMAKE_BINARY_DIR}/modulefile\" \"\${gb_mod}\")")
 install(FILES ${CMAKE_BINARY_DIR}/modulefile
         DESTINATION share/modulefiles/${GB_NAME}
         RENAME ${PROJECT_VERSION})

@@ -41,6 +41,10 @@
 ##                                 the libgb headers and archive, and
 ##                                 the licence texts (the same tree
 ##                                 cmake --install lays down)
+##     make uninstall PREFIX=<dir> what make install placed there, and
+##                                 nothing else
+##     make checkinstall           install into a scratch prefix over a
+##                                 stale link, then uninstall it
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
@@ -194,11 +198,23 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+## a link in directory $(1) that points at the launcher and names no
+## tool of the list $(2) is stale (a tool removed or renamed since it
+## was made): take it away. a link that points anywhere else is
+## another tree's and is left alone. `make uninstall` passes an empty
+## list, so every link of the launcher goes.
+PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
+    [ -L "$$l" ] && [ "$$(readlink "$$l")" = "$(CLI_PREFIX)" ] || continue; \
+    n=$${l\#\#*/$(CLI_PREFIX)}; \
+    case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
+done
+
+.PHONY: all test check asan coverage ompcheck corpus tools install uninstall checkinstallcrosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
 tools: $(CLI_BIN) $(CLI_LINK)
+	@$(call PRUNE_LINKS,$(BUILD),$(TOOL_NAMES))
 
 $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 	@mkdir -p $(dir $@)
@@ -252,7 +268,7 @@ test: all
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam
+       exampleflows checkcite checkseam checkinstall
 	@echo "check: every suite passed"
 
 asan:
@@ -557,6 +573,7 @@ install: tools
 	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR) $(INCDIR) $(LIBDIR) $(DOCDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)
 	@for t in $(TOOL_NAMES); do ln -sf $(CLI_PREFIX) $(BINDIR)/$(CLI_PREFIX)$$t; done
+	@$(call PRUNE_LINKS,$(BINDIR),$(TOOL_NAMES))
 	@rm -rf $(PYDIR)/$(PROJ_NAME)
 	@cp -R python/$(PROJ_NAME) $(PYDIR)/
 	@find $(PYDIR) -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -573,6 +590,36 @@ install: tools
 	@echo "installed $(PROJ_NAME) $(VERSION) under $(PREFIX)"
 	@echo "  PATH:   $(PREFIX)/bin"
 	@echo "  module: module use $(PREFIX)/share/modulefiles && module load $(PROJ_NAME)"
+
+## what install placed, named from the same lists install uses, and
+## nothing else: the launcher and each link that points at it, the
+## python package, the completion file, this version's modulefile,
+## the headers, the archive and the licence texts. a directory goes
+## only when it is one of ours and empty, so bin, lib and share stay,
+## as does another version's modulefile.
+uninstall:
+	rm -f $(BINDIR)/$(CLI_PREFIX)
+	@$(call PRUNE_LINKS,$(BINDIR),)
+	rm -rf $(PYDIR)/$(PROJ_NAME)
+	rm -f $(COMPDIR)/$(CLI_PREFIX) $(MODDIR)/$(VERSION) $(LIBDIR)/$(notdir $(LIB))
+	rm -f $(addprefix $(INCDIR)/,$(notdir $(wildcard src/libgb/include/gb/*.h)))
+	rm -f $(DOCDIR)/LICENSE $(DOCDIR)/NOTICE
+	@for d in third_party/*/; do \
+	    n=$$(basename $$d); \
+	    for f in $$d/LICENSE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
+	    rmdir $(DOCDIR)/third_party/$$n 2>/dev/null; \
+	done; \
+	for d in $(DOCDIR)/third_party $(DOCDIR) $(INCDIR) $(MODDIR) $(PYDIR) $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME); do \
+	    rmdir $$d 2>/dev/null; \
+	done; \
+	echo "uninstalled $(PROJ_NAME) $(VERSION) from $(PREFIX)"
+
+## make install into a scratch prefix over a stale link of the launcher
+## and beside another tree's link, then make uninstall: the stale link
+## goes, the other stays, and nothing of ours is left (issues 267, 310).
+## make only; no cmake, nothing installed outside the scratch prefix.
+checkinstall: tools
+	@$(PYTHON) -B tests/install/test_install.py --build $(BUILD)
 
 clean:
 	rm -rf $(BUILD) $(BUILD)-asan $(BUILD)-cov
