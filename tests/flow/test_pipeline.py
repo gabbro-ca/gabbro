@@ -149,6 +149,28 @@ def main():
           flow.by_name['sm'].inputs == [str(work / 'wind.rsf')],
           str(flow.by_name['sm'].inputs))
 
+    ## f.add takes the Task f.run returned as f.run does, edge and all,
+    ## and refuses what is neither a path nor a Task (issue #291).
+    tdir  = Path(tempfile.mkdtemp(prefix='gb-taskin-'))
+    tflow = build_flow(tdir)
+    tflow.add(Task(name='copy', tool='py', inputs=[tflow.by_name['wind']],
+                   output=str(tdir / 'copy.rsf'),
+                   action=lambda i, o, p: None))
+    reasons = {t.name: r for t, _, r in tflow.plan()}
+    check('Task(inputs=[task]) is the task output, with the edge',
+          tflow.by_name['copy'].inputs == [str(tdir / 'wind.rsf')]
+          and reasons['copy'] == 'upstream wind will rebuild',
+          f'{tflow.by_name["copy"].inputs} {reasons["copy"]}')
+    try:
+        tflow.add(Task(name='odd', tool='py', inputs=[3], output='odd.txt'))
+        got = None
+    except FlowError as exc:
+        got = str(exc)
+    check('an input neither a path nor a Task is refused, named',
+          got == 'task odd: input 3 is neither a path nor a Task; inputs '
+                 'are paths, or the Task f.run returned', str(got))
+    shutil.rmtree(tdir, ignore_errors=True)
+
     done = flow.run(executor=ProcExecutor(flow))
     check('both pipeline nodes run', done == 2, f'ran {done}')
     check('the values survive the pipe',

@@ -730,8 +730,21 @@ class Flow:
         `./work/a.txt` and `work/a.txt` are one file. one task per
         name too: a second task under a taken name would shadow the
         first in the registry and drop it from the plan without a
-        word (outside review 2026-10-15, M2).'''
-        task.inputs = [normpath(i) for i in task.inputs]
+        word (outside review 2026-10-15, M2). an input may be the
+        Task that produces it, taken as its output with the edge, as
+        f.run takes it (issue #291); anything that is neither a path
+        nor a Task is refused, naming it, rather than spelled into a
+        file name.'''
+        ins = []
+        for i in task.inputs:
+            if isinstance(i, Task):
+                i = i.output
+            elif not isinstance(i, (str, os.PathLike)):
+                raise FlowError(f'task {task.name}: input {i!r} is neither '
+                                f'a path nor a Task; inputs are paths, or '
+                                f'the Task f.run returned')
+            ins.append(normpath(i))
+        task.inputs = ins
         task.output = normpath(task.output)
         other = self.by_name.get(task.name)
         if other is not None:
