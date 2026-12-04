@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 18:03 MST
+Updated 2026-12-03 19:07 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -427,7 +427,9 @@ flow.py.bak
 ### The passive chain, the larger case
 
 The passive chain is the ambient-noise processing of the sibling
-package, `gabbro-passive`, written as one flow:
+package, `gabbro-passive`
+(<https://github.com/gabbro-ca/gabbro-passive>; `docs/install.md`
+says how to build it beside the core), written as one flow:
 `examples/wa_dnr/flow.py` in that repository. It is larger on every
 count: 119 tasks, raw inputs brought in from outside the flow, a
 fan-out over components, bands, and blocks, pipelines of three stages,

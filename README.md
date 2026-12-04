@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 18:37 MST
+Updated 2026-12-03 19:07 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -45,6 +45,11 @@ export PATH="$PWD/build-make:$PATH"
 gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
     gbsmooth rect1=3 | gbattr
 ```
+
+The passive-seismic tools with a GPU backend (`gbxcorr`, `gbhvsr`,
+`gbellipticity`, `gbarraybeam`) are in a package of their own,
+`gabbro-passive`; `docs/install.md` says where it is and how to build
+it beside this one.
 
 A picture is one more stage: end the pipe in `gbgrey out=first.png`
 in place of `gbattr`, with a `python3` that has numpy and matplotlib
