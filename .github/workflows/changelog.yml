@@ -26,7 +26,7 @@ jobs:
   changelog:
     name: the description has its changelog
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","pool"]') || 'ubuntu-latest' }}
     steps:
       ## TMPDIR is the runner's temporary folder, as in ci.yml (#207)
       - name: TMPDIR is the runner's temporary folder
