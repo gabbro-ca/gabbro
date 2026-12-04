@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-03 22:39 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -204,7 +204,8 @@ on stderr through `gabbro.cliargs.notes`.
 `python/gabbro/passive/velbody.py` is the pattern.
 `tests/tools/test_functions.py` holds `run()` to the command line
 byte for byte, and `scripts/check_seam.py` fails the build for a
-python-backed tool without `run()`.
+python-backed tool without `run()`, and for a `run()` that
+`tests/tools/test_functions.py` never imports and takes.
 
 ## 4. PR checklist
 
