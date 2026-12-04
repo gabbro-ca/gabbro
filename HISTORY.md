@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
 - `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
