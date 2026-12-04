@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d5b43d31` (2026-12-03) examples: earthquake_location's page shows its graph and its check output
 - `2f860dc7` (2026-12-03) docs: the pages count 90 tools and eleven examples, as the tree does
 - `73cafc1c` (2026-12-03) docs: the reading map holds each row once and counts the tree as it is
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
