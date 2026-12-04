@@ -134,10 +134,28 @@ pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_o
         wins[0] = Win { f: r[0], j: 1, n: r.len() };
     }
     let mut axes = window_axes(&m.axes, &wins);
+    // the names key1..keyN belong to the rows of axis 1: a window of axis
+    // 1 (or a gather by name) names the kept rows key1..keym in output
+    // order, and where squeeze moves a single kept row behind the other
+    // axes, axis 1 holds no rows and no name is written
+    let moved = squeeze_ones && axes[0].n == 1 && axes[1..].iter().any(|a| a.n != 1);
+    let w = &wins[0];
+    let cut = rows.is_some() || w.f != 0 || w.j != 1 || w.n != m.axes[0].n;
+    let mut meta = Meta { axes: Vec::new(), ..m.clone() };
+    if (rows.is_some() || m.has_row_names()) && (cut || moved) {
+        let kept: Vec<usize> = match rows {
+            _ if moved => Vec::new(),
+            Some(r) => r.to_vec(),
+            None => (0..w.n).map(|k| w.f + k * w.j).collect(),
+        };
+        let names: Vec<_> = kept.iter().map(|r| m.get(&format!("key{}", r + 1)).map(String::from)).collect();
+        meta.rename_rows(&names);
+    }
     if squeeze_ones {
         axes = squeeze(axes);
     }
-    Ok((wins, Meta { axes, ..m.clone() }))
+    meta.axes = axes;
+    Ok((wins, meta))
 }
 
 /// The samples a window keeps from one trace of `unit`-wide elements,

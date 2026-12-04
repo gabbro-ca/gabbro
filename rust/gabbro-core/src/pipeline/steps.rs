@@ -12,7 +12,7 @@ use num_complex::Complex;
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::format::{Format, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
-use crate::kernels::fft1::{forward_meta, good_size, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
@@ -112,7 +112,7 @@ impl StepSpec for Fft1Spec {
                     bail!("--n1 {nfft} is past the longest axis a header holds");
                 }
                 if opt {
-                    nfft = good_size(nfft);
+                    nfft = opt_len(nfft)?;
                 }
                 (nfft, forward_meta(m, nfft)?)
             }
@@ -206,13 +206,7 @@ impl StepSpec for WindowSpec {
                 Some(names.iter().map(row).collect::<Result<_>>()?)
             }
         };
-        let (wins, mut meta) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
-        if let Some(names) = &self.names {
-            meta.remove_prefix("key");
-            for (i, name) in names.iter().enumerate() {
-                meta.set_str(&format!("key{}", i + 1), name)?;
-            }
-        }
+        let (wins, meta) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
         let run = WindowRun { nin: m.counts(), wins, rows };
         Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
     }

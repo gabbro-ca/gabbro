@@ -40,6 +40,8 @@ GB_C="$PWD/build-make/gb" python3 tests/tools/test_reference.py --build /tmp/mix
 
 The reference suite passes on both machines tested: 1111 checks, 0 failed (the 5 skips are optional Python dependencies and OpenMP, none in the ported tools). That is on macOS arm64 (Apple M5 Pro, Apple clang) and on Linux x86-64 (i9-14900K, gcc 15 with OpenMP).
 
+After merging main in early December (where `window` and `transp` learned the row names of a header table, `bandpass` took double, and `fft1` refuses lengths an int can't hold), it gives 1530 checks with 1 failed on the Mac. The failure is `bandpass holds a float input as float`, which compares the peak memory of a float and a double run and expects the double one to be larger by a block of traces. That holds for C, which keeps four traces a thread whatever the type. The Rust pipeline sizes a block in bytes (8 MB), so a float block holds twice the traces and the two peaks come out the same. The float samples still stay float there, so I think the check is right about C and doesn't apply to the port.
+
 Byte parity against the C tools, on packed outputs (header and binary):
 
 - `window` and `transp` move bytes without arithmetic, so their output is identical in every case tested (386 parity cases for `transp`, element sizes 1 to 16).

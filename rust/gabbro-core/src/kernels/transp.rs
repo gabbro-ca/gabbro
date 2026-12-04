@@ -75,8 +75,13 @@ pub fn parse_plane(plane: usize) -> crate::Result<(usize, usize)> {
 /// The header after swapping axes `a` and `b` (1-based): they trade
 /// places whole. An axis past the last is a unit one, with whatever stray
 /// keys the input header gave it (`Meta::beyond`), as `gb transp` reads it.
+/// The row names `key1..keyN` go when the swap moves axis 1, whose rows
+/// they name.
 pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     let mut out = m.clone();
+    if a.min(b) == 1 && m.has_row_names() {
+        out.rename_rows(&[]);
+    }
     let nd = out.axes.len();
     let pad = (nd..a.max(b)).map(|k| m.beyond.get(k - nd).cloned().unwrap_or_default());
     out.axes.extend(pad.collect::<Vec<_>>());
