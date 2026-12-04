@@ -3634,7 +3634,7 @@
    "name": "segment",
    "binary": "gbsegment",
    "summary": "Cut axis 1 into overlapping segments on a new axis 2.",
-   "description": "Every trace of axis 1 is cut into segments of len= samples\nstarting every hop= samples, as many as fit whole, and the\nsegments become a new axis 2 with the axes above shifted up by\none. The segment's own time axis starts at zero; the segment axis\ncarries the start times, o2 the input's origin and d2 hop= times\nd1, labelled Window. A disjoint cut (hop= equal to len=) is what\nput achieves by relabelling; an overlapping one duplicates\nsamples, so the output is larger than the input and this tool\nwrites it, one trace in and its segments out, from a file or a\npipe. The last samples that do not fill a segment are dropped.\nAny element type passes through unchanged.\n",
+   "description": "Every trace of axis 1 is cut into segments of len= samples\nstarting every hop= samples, as many as fit whole, and the\nsegments become a new axis 2 with the axes above shifted up by\none. The segment's own time axis starts at zero; the segment axis\ncarries the start times, o2 the input's origin and d2 hop= times\nd1, labelled Window. The input's epoch1, the absolute time of its\naxis 1, moves with it to epoch2 and an epoch of a higher axis\nmoves up by one, so axis 1 carries none. A disjoint cut (hop= equal to len=) is what\nput achieves by relabelling; an overlapping one duplicates\nsamples, so the output is larger than the input and this tool\nwrites it, one trace in and its segments out, from a file or a\npipe. The last samples that do not fill a segment are dropped.\nAny element type passes through unchanged.\n",
    "params": [
     {
      "name": "len",

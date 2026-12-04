@@ -15,7 +15,9 @@ starting every hop= samples, as many as fit whole, and the
 segments become a new axis 2 with the axes above shifted up by
 one. The segment's own time axis starts at zero; the segment axis
 carries the start times, o2 the input's origin and d2 hop= times
-d1, labelled Window. A disjoint cut (hop= equal to len=) is what
+d1, labelled Window. The input's epoch1, the absolute time of its
+axis 1, moves with it to epoch2 and an epoch of a higher axis
+moves up by one, so axis 1 carries none. A disjoint cut (hop= equal to len=) is what
 put achieves by relabelling; an overlapping one duplicates
 samples, so the output is larger than the input and this tool
 writes it, one trace in and its segments out, from a file or a
