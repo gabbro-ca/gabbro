@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
 - `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
 - `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
