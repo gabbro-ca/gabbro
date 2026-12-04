@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-03 20:16 MST
+Updated 2026-12-03 20:20 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
@@ -189,6 +189,18 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the outputs are cubes on (layer, x, y) and a prediction table in the
   input's row order, in place of the npz and text files; the H/V gate
   and the counts go to stderr. Each rung's model goes to `ckpt=`.
+- a side output is computed only when its parameter names a file
+  (`run()` makes it when it is first read): the Hutchinson posterior
+  for `sdout=` or `sdkout=`, the block-Jacobi posterior for `sdbjout=`
+  (and for `sdout=` and `sdkout=` at `nprobe=0`), the sensitivity for
+  `sensout=` or `senskout=`. `funcs=` alone asks for the functionals,
+  whose lines on stderr answer it, and `companion=y` for the companion.
+  *Note 2026-12-03 20:20 MST:* until then the command line also made
+  the block-Jacobi posterior and the sensitivity when no output named
+  them, and printed the posterior's line on singular cell blocks before
+  the inversion's; that line now comes only with an output that needs
+  it, after the inversion's line. The bytes of every named output are
+  unchanged.
 - the invert_joint form of a refraction row (`refraction_vs` with the
   depth in the frequency column) is not read: the table has a depth
   column.

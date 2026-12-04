@@ -1550,6 +1550,41 @@ def surface_waves(build, work, rsf, store, np):
               f'{printed!r} {heard} vs {p.stderr!r}')
     check('jointvs [control]: the Hutchinson posterior moves sdout off the block-Jacobi estimate',
           Path('jv0_sdout.rsf').read_bytes() != Path('jv0_sdbjout.rsf').read_bytes())
+    ## a side output is made only when it is asked for: a default call
+    ## (nprobe=256) prints no posterior line and writes the volume a call
+    ## with sdout= writes; run() makes no posterior and no sensitivity
+    ## until one of their outputs is read
+    dargs = cargs + ['betas=1,10', 'niter=2']
+    p     = shell(build, 'jointvs', *dargs, tab, 'jvd0.rsf')
+    q     = shell(build, 'jointvs', *dargs, 'sdout=jvd1_sd.rsf', tab, 'jvd1.rsf')
+    if p.returncode == 0 and q.returncode == 0:
+        a, b = rsf.open('jvd0.rsf'), rsf.open('jvd1.rsf')
+        check('jointvs: a default call prints no posterior line and writes the volume of a call with sdout=',
+              'posterior' not in p.stderr and np.asarray(a.array).tobytes() == np.asarray(b.array).tobytes()
+              and dict(a.header) == dict(b.header), p.stderr)
+        check('jointvs [control]: the call with sdout= prints the Hutchinson posterior\'s line, 256 probes',
+              'posterior: Hutchinson, 256 probes' in q.stderr, q.stderr)
+    else:
+        check('jointvs: the default call and the call with sdout= run', False, p.stderr + q.stderr)
+    made = {'posterior': [], 'sensitivity': []}
+    real = {n: getattr(jointvs, n) for n in made}
+    for n in made:
+        setattr(jointvs, n, lambda *a, n=n: made[n].append(a[-1] if n == 'posterior' else 1) or real[n](*a))
+    try:
+        res, _, heard = by_tool('jointvs', jointvs.run, tab, **dict(col, betas=(1, 10), niter=2))
+        if res is not None:
+            res['out'].array
+            first = {n: list(v) for n, v in made.items()}
+            res['sdbjout'].array
+            res['sensout'].array
+            res['senskout'].array
+            check('jointvs: run() makes no posterior and no sensitivity for out, then each once when its outputs '
+                  'are read, the block-Jacobi one alone',
+                  first == {'posterior': [], 'sensitivity': []} and made == {'posterior': [0], 'sensitivity': [1]}
+                  and not any('posterior' in x for x in heard), f'{first} {made} {heard}')
+    finally:
+        for n in made:
+            setattr(jointvs, n, real[n])
     res, _, _ = by_tool('jointvs', jointvs.run, held_copy(tab, rsf, store, np),
                         **dict(calls[0][2], start=held_copy(st, rsf, store, np)))
     if res is not None:

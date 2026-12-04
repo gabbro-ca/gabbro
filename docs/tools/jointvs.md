@@ -68,7 +68,8 @@ Hutchinson probes, written last, else block-Jacobi); sdbjout= the
 block-Jacobi one, biased low; sensout= and senskout= the column norm
 of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
 and residual of every row; ladderout= the rungs; ckpt= a directory of
-rung models. The header carries the weights, the rms (and the rms of
+rung models. Each side output is made only when named. The header
+carries the weights, the rms (and the rms of
 each data type), the objective, whether the pick was selected, and
 the polish or init= that made the model; stderr the counts, every iteration, rung and pick,
 and the H/V gate. Runs in the python package (numpy only), the cells
@@ -138,7 +139,7 @@ data only.
 | `cgtol=` | float | 1e-6 | the conjugate gradients stop at this residual relative to the right-hand side |
 | `cgmaxit=` | int | 10000 | their iteration limit |
 | `pcfloor=` | float | 1e-6 | the floor on each preconditioner block, relative to its largest diagonal |
-| `nprobe=` | int | 256 | Hutchinson probes for sdout= and sdkout=; 0 writes the block-Jacobi estimate there |
+| `nprobe=` | int | 256 | Hutchinson probes for sdout= and sdkout=, run only when one of them is named; 0 writes the block-Jacobi estimate there |
 | `hutmaxit=` | int | 2000 | conjugate-gradient iterations per probe |
 | `seed=` | int | 11 | the probes' generator seed |
 | `sensanom=` | float | 0.2 | the sensitivity floor is its inverse, written to the header |

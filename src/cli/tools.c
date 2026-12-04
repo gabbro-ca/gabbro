@@ -2952,8 +2952,8 @@ static const gb_param params_jointvs[] = {
       "the floor on each preconditioner block, relative to its "
       "largest diagonal", NULL },
     { "nprobe",    "int",    "256",
-      "Hutchinson probes for sdout= and sdkout=; 0 writes the "
-      "block-Jacobi estimate there", NULL },
+      "Hutchinson probes for sdout= and sdkout=, run only when one "
+      "of them is named; 0 writes the block-Jacobi estimate there", NULL },
     { "hutmaxit",  "int",    "2000",
       "conjugate-gradient iterations per probe", NULL },
     { "seed",      "int",    "11",
@@ -3088,7 +3088,8 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "rung models. Each side output is made only when named. The header\n"
+    "carries the weights, the rms (and the rms of\n"
     "each data type), the objective, whether the pick was selected, and\n"
     "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"

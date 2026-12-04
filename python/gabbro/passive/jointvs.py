@@ -1092,6 +1092,11 @@ def sensitivity(run):
     return np.sqrt(s)
 
 
+def tied_pad(run, a):
+    '''a per-unknown array (nc, nu), its Vp/Vs half NaN under vpfix=, where it has no unknown of its own'''
+    return np.c_[a, np.full_like(a, np.nan)] if run['tied'] else a
+
+
 def hvsr_gate(cells, pred):
     '''
     the predicted against the measured H/V peak per cell, as lines for
@@ -1141,10 +1146,12 @@ def start_model(cells, vs0, par):
     return np.tile(np.r_[np.log(vs0), np.full(nl, np.log(par['kappa0']))], (len(cells), 1))
 
 
-def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False, m_init=None, lnvp=None):
+def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False, m_init=None, lnvp=None,
+           diag=True):
     '''
     the inversion: the operators, the ladder (or one fixed pair), the
-    companion, the block-Jacobi posterior and the sensitivity.
+    companion, and with diag the block-Jacobi posterior and the
+    sensitivity.
 
     Args:
         data  (dict) : the table
@@ -1159,9 +1166,12 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
                         start column (init=), or None
         lnvp  (array): ln Vp [km/s] (nc, nl) held fixed (vpfix=, with
                        fixed weights), or None
+        diag  (bool) : also the block-Jacobi posterior and the
+                       sensitivity; run() makes them when first read
 
     Returns:
-        dict: run, lad, comp (or None), post, sens, m0, ops, cells, adata
+        dict: run, lad, comp (or None), post, sens (each None without
+        diag), m0, ops, cells, adata
     '''
     ops    = operators(cells, par)
     nl     = len(cells[0]['th'])
@@ -1208,13 +1218,8 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
                     ', '.join('%s %.2f' % kv for kv in comp['per'].items())))
     finally:
         pool.close()
-    post = posterior(run, run['ops'], par, 0)
-    sens = sensitivity(run)
-    if run['tied']:
-        ## the Vp/Vs half has no unknown of its own under vpfix=
-        pad  = lambda a: np.c_[a, np.full_like(a, np.nan)]
-        post = {k: pad(v) for k, v in post.items()}
-        sens = pad(sens)
+    post = {k: tied_pad(run, v) for k, v in posterior(run, run['ops'], par, 0).items()} if diag else None
+    sens = tied_pad(run, sensitivity(run)) if diag else None
     return dict(run=run, lad=lad, comp=comp, post=post, sens=sens, m0=m0, ops=run['ops'], cells=cells, adata=adata)
 
 
@@ -1640,7 +1645,9 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
     processes forked from the caller; the result does not depend on
     the count. Every side output is computed the first time it is
     read: sdout and sdkout run the Hutchinson posterior then when
-    nprobe is above 0, and funcout solves the functionals then.
+    nprobe is above 0 (the block-Jacobi one at 0), sdbjout the
+    block-Jacobi posterior, sensout and senskout the sensitivity, and
+    funcout solves the functionals then.
 
     Args:
         table     (str or Store): the data: n1 = 7 (frequency [Hz], value, sigma, type, mode, cell, depth [m]), n2 = rows
@@ -1780,7 +1787,7 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
     t0    = time.time()
     inv   = invert(data, cl, par, vs0, nproc=nproc, fixed=fixed, ckpt=ckpt,
                    companion=getbool({'companion': cliargs.spell(companion)}, 'companion', False),
-                   m_init=m_init, lnvp=lnvp)
+                   m_init=m_init, lnvp=lnvp, diag=False)
     pick  = inv['run']
     nl    = len(cl[0]['th'])
     say(hvsr_gate(cl, pick['pred']))
@@ -1811,15 +1818,26 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
            ', '.join('%s %.3f' % kv for kv in pick['per'].items())))
 
     ## the side outputs, each made when first read; the Hutchinson
-    ## posterior once for sdout and sdkout both
+    ## posterior once for sdout and sdkout both, the block-Jacobi one
+    ## and the sensitivity once each
     held = {}
+
+    def bj():
+        if 'bj' not in held:
+            held['bj'] = {k: tied_pad(pick, v) for k, v in posterior(pick, inv['ops'], par, 0).items()}
+        return held['bj']
+
+    def sens():
+        if 'sens' not in held:
+            held['sens'] = tied_pad(pick, sensitivity(pick))
+        return held['sens']
 
     def post_sd():
         if par['n_probe'] > 0 and 'post' not in held:
             t1 = time.time()
             held['post'] = posterior(pick, inv['ops'], par, par['n_probe'])
             say('posterior: Hutchinson, %d probes, %.0f s' % (par['n_probe'], time.time() - t1))
-        post = held.get('post', inv['post'])
+        post = held['post'] if 'post' in held else bj()
         return post['sd_hut'] if np.isfinite(post['sd_hut']).any() else post['sd_bj']
 
     def cube(arr):
@@ -1830,9 +1848,9 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
            'kappaout': cube(lambda: np.exp(m[:, nl:])),
            'sdout':    cube(lambda: post_sd()[:, :nl]),
            'sdkout':   cube(lambda: post_sd()[:, nl:]),
-           'sdbjout':  cube(lambda: inv['post']['sd_bj'][:, :nl]),
-           'sensout':  cube(lambda: inv['sens'][:, :nl]),
-           'senskout': cube(lambda: inv['sens'][:, nl:]),
+           'sdbjout':  cube(lambda: bj()['sd_bj'][:, :nl]),
+           'sensout':  cube(lambda: sens()[:, :nl]),
+           'senskout': cube(lambda: sens()[:, nl:]),
            'topout':   cube(lambda: np.array([1e3 * (c['z'] - layer_tops(c['th'])) for c in cl])),
            'predout':  Later(lambda: table_of(pred_table(pick, cl, inv['adata'], len(data['f'])),
                                               'prediction, residual', 'row', '=f4', keys, hist))}
@@ -1903,7 +1921,9 @@ def main(argv):
             def put(key, path):
                 store.write(path, res[key], history=line, pack=pack)
             ## the model first, then the slow diagnostics (the program's
-            ## lesson); the Hutchinson posterior last
+            ## lesson); the Hutchinson posterior last. a side output is
+            ## made only when its parameter names a file, as run() makes
+            ## it only when read
             late = ('sdout', 'sdkout') if kw.get('nprobe', PAR['n_probe']) > 0 else ()
             if opt.get('ladderout') and 'ladderout' in res:
                 put('ladderout', opt['ladderout'])
@@ -1914,7 +1934,8 @@ def main(argv):
             if opt.get('compout') and 'compout' in res:
                 put('compout', opt['compout'])
             if 'funcout' in res:
-                ## the functionals are reported whether or not funcout= names a file
+                ## funcs= asks for the functionals, and their lines on
+                ## stderr answer it whether or not funcout= names a file
                 if opt.get('funcout'):
                     put('funcout', opt['funcout'])
                 else:
