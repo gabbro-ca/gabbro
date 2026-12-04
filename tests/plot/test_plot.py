@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,6 +24,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -183,6 +184,28 @@ def main():
         rc, err = run('graph', str(cube), str(tmp / 'p.pdf'))
         check(rc == 0 and (tmp / 'p.pdf').exists(),
               'positional output did not land')
+
+        ## a picture drawn twice is the same bytes in every format, a
+        ## second apart or more: a pdf and an svg carry no date, and
+        ## an svg's ids are not salted at random. gb repro compares a
+        ## figure byte for byte, so one that differed on every run was
+        ## reported as not reproduced.
+        first = {}
+        for suffix in ('png', 'pdf', 'svg'):
+            out = tmp / f'twice.{suffix}'
+            rc, err = run('grey', str(cube), f'out={out}', 'title=t')
+            first[suffix] = out.read_bytes() if rc == 0 else None
+        time.sleep(1.1)
+        for suffix in ('png', 'pdf', 'svg'):
+            out = tmp / f'twice.{suffix}'
+            rc, err = run('grey', str(cube), f'out={out}', 'title=t')
+            check(rc == 0 and first[suffix] is not None
+                  and out.read_bytes() == first[suffix],
+                  f'cli {suffix}: two writes a second apart differ')
+        check(b'CreationDate' not in first['pdf'],
+              'the pdf carries a creation date')
+        check(b'<dc:date>' not in first['svg'],
+              'the svg carries a date')
 
         rc, err = run('grey', str(cube))
         check(rc == 1 and 'picture file is the product' in err,
