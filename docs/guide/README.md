@@ -1,6 +1,6 @@
 # Guide
 
-Updated 2026-12-03 19:31 MST
+Updated 2026-12-03 19:45 MST
 
 The guide explains how the pieces work and why, one topic per page,
 for a reader who has done the tutorials (`docs/tutorials/`) or does
@@ -18,6 +18,7 @@ each tool in `docs/tools/`, generated from its `tool.toml`.
 | [rebuild-model.md](rebuild-model.md) | when a task runs, the six parts of the task key, the verification tiers, python actions, what `gb why` says for each kind of change, and what the engine does not track |
 | [resources-and-executors.md](resources-and-executors.md) | `Resources`, the local budget and the thread count, the run lock, SLURM submit-and-exit and arrays, srun steps, `gb status`, `gb cancel`, `gb resources suggest`, and their limits |
 | [provenance.md](provenance.md) | what the sidecar records and why, the history line when the sidecar is lost, `gb lineage`, `gb status` amending the record, and `gb repro`: the shadow tree, containment, the verdicts and the exit, side and split outputs, the watch on the flow directory, and what it cannot prove |
+| [writing-a-tool.md](writing-a-tool.md) | after tutorial 4: a tool for our own use in two files and two commands, taking it out of the tree again, a tool kept outside the checkout with `codegen.py --root`, a second input or output, a python-backed tool, what a merge asks for on top, and where the clean-room rule is |
 
 Every page here marks the blocks it runs, and
 `tests/docs/run_tutorials.py` runs them with the tutorials (`make

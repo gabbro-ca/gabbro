@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 18:16 MST
+Updated 2026-12-03 19:45 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -189,7 +189,13 @@ The independent reference test is a function in
 `tests/tools/test_reference.py` (analytic or numpy), with a few
 hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
 test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
-fails the build for a tool missing any of the above.
+fails the build for a tool missing any of the above. A tool also has
+its own line in `PROVENANCE.md`, in name order, which
+`scripts/check_citations.py` (`make checkcite`) holds to the tool's
+header and its `references`; the line of `tools/clip/` is the form
+for original work that cites no published method.
+`docs/guide/writing-a-tool.md` walks a second tool after tutorial 4,
+and `docs/api/cli.md` lists the calls of `gbcli.h` and `gbutil.h`.
 
 A tool whose work is done by the python package (ADR 0046: a
 translation that should stay close to its source, or sparse linear
@@ -214,7 +220,7 @@ these are the maintainer's self-hosted machines; once it is public
 they are GitHub's runners, with Rocky 9 and RHEL 8 as containers. The
 header comment of `.github/workflows/ci.yml` names each and what it
 carries.
-Before pushing, run locally what ci will: `make -j"$(nproc)"` and
+Before pushing, run locally what ci will: `make -j4` and
 `make test WERROR=1` (the quick gate), `make check` (every suite,
 about seven minutes), and the policy scripts ci runs first
 (`scripts/check_provenance.py`, `scripts/check_third_party.py`,
@@ -222,6 +228,7 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/check_hardcoded_name.py`, `scripts/check_version.py`,
 `scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
+`scripts/check_citations.py`, `scripts/check_seam.py`,
 `scripts/stamp_headers.py --check`, and `reuse lint` from a venv). New C compiles with
 `-Werror=sign-conversion` on the cmake legs, which the Makefile does
 not always apply.

@@ -150,11 +150,13 @@ nav:
     - guide/rebuild-model.md
     - guide/resources-and-executors.md
     - guide/provenance.md
+    - guide/writing-a-tool.md
   - Tools: tools/index.md
   - Examples: examples/index.md
   - API:
     - Python: api/python.md
     - C: api/c.md
+    - The tool layer: api/cli.md
   - Specs:
     - specs/rsf-v1.md
     - specs/gabbro-tool-1.md

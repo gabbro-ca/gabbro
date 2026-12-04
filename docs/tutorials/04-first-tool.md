@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 19:45 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -329,6 +329,7 @@ wrote src/cli/tools.cmake
 wrote docs/tools/index.md
 wrote python/gabbro/tools/__init__.py
 wrote completions/gb.bash
+wrote docs/tools/tools.json
 wrote docs/tools/runsum.md
 ok: generated files are current (91 tools, 9 universal params).
 ```
@@ -513,9 +514,25 @@ The tool is two files we wrote, `tools/runsum/tool.toml` and
 `tools/runsum/main.c`, and the files `codegen.py` regenerated. With
 the reference test added to
 `tests/tools/test_reference.py` and a few hand-checkable lines in
-`src/cli/tests/tools_smoke.sh`, that is the commit series
-`CONTRIBUTING.md` sect. 3 describes, and its PR checklist (sign-off,
-headers, the declaration about prior exposure) applies from there.
+`src/cli/tests/tools_smoke.sh`, and the tool's own line in
+`PROVENANCE.md`, which `make checkcite` asks for and names when it is
+missing, that is the commit series `CONTRIBUTING.md` sect. 3
+describes, and its PR checklist (sign-off, headers, the declaration
+about prior exposure) applies from there.
+
+One thing to know before running the project's gate in this
+checkout: while `runsum` is in the tree, `make tutorials`, and so
+`make check`, fails at this tutorial's own generator block, which
+expects to add the tool and finds it there.
+`docs/guide/writing-a-tool.md` shows how to take a tool out of the
+tree again.
+
+- `docs/guide/writing-a-tool.md` goes on from here: a tool for our
+  own use without the gates, one kept outside the checkout, a second
+  input or output, and a tool whose work is done in python.
+- `docs/api/cli.md` lists the calls a tool is written with
+  (`gbcli_parse`, `gbcli_int`, `gbcli_open_output`, `gb_copy_meta`
+  and the rest), each as its header declares it.
 
 - `docs/guide/axis-ordering.md` has the convention from all three
   sides again, with the bugs each side invites.
