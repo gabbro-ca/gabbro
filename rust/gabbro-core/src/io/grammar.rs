@@ -15,6 +15,8 @@ use crate::{bail, Result};
 pub const SEP: &[u8] = b"\x0c\x0c\x04";
 /// The longest header a reader accepts.
 pub const HDR_MAX: usize = 1 << 20;
+/// A key this long or longer is prose, not a key (rsf-v1).
+const KEY_MAX: usize = 256;
 
 /// The bindings of a header: iteration is in first-assignment order,
 /// while each value follows last-assignment-wins.
@@ -82,6 +84,12 @@ fn is_key_char(c: u8) -> bool {
 }
 fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
+}
+
+/// C-locale whitespace, which ends a bare value: Rust's ASCII whitespace
+/// leaves out the vertical tab.
+fn is_space(c: u8) -> bool {
+    c.is_ascii_whitespace() || c == b'\x0b'
 }
 
 /// What a line of header text is.
@@ -223,7 +231,7 @@ fn parse_line(d: &mut Dict, s: &[u8]) -> Result<()> {
         if i >= len {
             break;
         }
-        if kend - kbeg >= 256 {
+        if kend - kbeg >= KEY_MAX {
             i = kend;
             continue;
         }
@@ -241,7 +249,7 @@ fn parse_line(d: &mut Dict, s: &[u8]) -> Result<()> {
             }
         }
         let vbeg = i;
-        while i < len && !s[i].is_ascii_whitespace() && s[i] != 0x0b {
+        while i < len && !is_space(s[i]) {
             i += 1;
         }
         if i > vbeg {
