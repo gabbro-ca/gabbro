@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-03 18:03 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -14,7 +14,7 @@ paper. It takes about twenty minutes and needs nothing beyond tutorial
 The flow is tutorial 2's, changed in two ways a real result needs:
 the gather becomes recorded data that the flow reads rather than
 makes, and a python action measures one number from the filtered
-gather. We use it rather than one of the ten flows under `examples/`
+gather. We use it rather than one of the eleven flows under `examples/`
 because we wrote it line by line in tutorial 2 and its three tasks
 keep every report below short enough to read whole. Every block
 marked as run below is executed in ci by
@@ -806,5 +806,5 @@ agree, with a note on each tool task that its `tool_hash` moved
   through a link, and a run on a cluster.
 - `docs/specs/gabbro-prov-1.md` is the sidecar's normative table, and
   ADR 0021 is the decision behind `gb repro`, its caveats included.
-- `examples/README.md` lists ten flows that the ci gate holds to
+- `examples/README.md` lists eleven flows that the ci gate holds to
   `gb repro` after every change.

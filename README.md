@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-01 11:40 MST
+Updated 2026-12-03 18:03 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -84,7 +84,7 @@ which is safe to skip. Then, in order:
 
 1. `docs/getting-started.md` to use the software.
 2. `docs/tutorials/README.md`, five tutorials meant to be followed in
-   order, and `examples/README.md`, ten flows that each hold their
+   order, and `examples/README.md`, eleven flows that each hold their
    outputs to a known answer; `examples/shot_gather` makes a gather,
    windows it, filters it, and plots it.
 3. `docs/guide/README.md` for the data model, axis ordering, the

@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 18:03 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -114,22 +114,47 @@ call, we read the tool's manual and its entry in
 | `sfwavelet` | [`gbwavelet`](../tools/wavelet.md) |
 | `sfwindow` | [`gbwindow`](../tools/window.md) |
 
-Fifteen tools here have no counterpart claimed in this guide:
+Thirty-eight tools here have no counterpart claimed in this guide,
+which with the fifty-two above makes the 90 that `gb list` prints on
+the date above:
+[`gbbackproject`](../tools/backproject.md),
 [`gbbeamsteer`](../tools/beamsteer.md),
 [`gbconvert`](../tools/convert.md),
+[`gbdatavec`](../tools/datavec.md),
+[`gbddreloc`](../tools/ddreloc.md),
 [`gbdeburst`](../tools/deburst.md),
 [`gbdetrend`](../tools/detrend.md),
 [`gbdispersion`](../tools/dispersion.md),
+[`gbeikonal`](../tools/eikonal.md),
+[`gbelevslice`](../tools/elevslice.md),
 [`gbeventmask`](../tools/eventmask.md),
+[`gbftan`](../tools/ftan.md),
 [`gbgraph`](../tools/graph.md),
 [`gbgrey`](../tools/grey.md),
+[`gbhypoloc`](../tools/hypoloc.md),
+[`gbjointvs`](../tools/jointvs.md),
+[`gbmembrane`](../tools/membrane.md),
+[`gbnoisecorr`](../tools/noisecorr.md),
+[`gbnoisesrc`](../tools/noisesrc.md),
 [`gboffgather`](../tools/offgather.md),
+[`gbpairasym`](../tools/pairasym.md),
 [`gbpickdisp`](../tools/pickdisp.md),
+[`gbpickheatmap`](../tools/pickheatmap.md),
 [`gbpickpanel`](../tools/pickpanel.md),
 [`gbpsd`](../tools/psd.md),
+[`gbrayleigh`](../tools/rayleigh.md),
 [`gbraytomo`](../tools/raytomo.md),
-[`gbwiggle`](../tools/wiggle.md), and
-[`gbwinselect`](../tools/winselect.md). The differences page has
+[`gbrecovery`](../tools/recovery.md),
+[`gbrefrhead`](../tools/refrhead.md),
+[`gbsegment`](../tools/segment.md),
+[`gbsrclocate`](../tools/srclocate.md),
+[`gbttfield`](../tools/ttfield.md),
+[`gbvelbody`](../tools/velbody.md),
+[`gbvolgrid`](../tools/volgrid.md),
+[`gbvsgate`](../tools/vsgate.md),
+[`gbwiggle`](../tools/wiggle.md),
+[`gbwinselect`](../tools/winselect.md), and
+[`gbzerocross`](../tools/zerocross.md). The differences page has
 entries for `convert`, `grey`, `wiggle`, and `graph`.
 
 Where a program there has no row, we look for our tool by the job
@@ -654,7 +679,7 @@ made.
 
 **A counterpart for every program.** Coverage one for one is not a
 goal (`PLAN.md` sect. 2.3): we aim at about 120 tools, the core
-registry holds 67 today, and a program with no row in the table above
+registry holds 90 on the date above, and a program with no row in the table above
 has no counterpart claimed here. What we have instead is a way to fill
 a gap: a python function as a task in a flow, as the passive chain
 does four times, and a new tool from a `tool.toml` and a C source

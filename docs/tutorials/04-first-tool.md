@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:03 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -35,10 +35,12 @@ gb list | wc -l
 
 <!-- output -->
 ```text
-67
+90
 ```
 
-That is the number of tools before ours.
+That is the number of tools before ours. Yours is larger if tools
+have been added since this page was written, and each count below is
+then larger by as much.
 
 ## Provenance first
 
@@ -328,7 +330,7 @@ wrote docs/tools/index.md
 wrote python/gabbro/tools/__init__.py
 wrote completions/gb.bash
 wrote docs/tools/runsum.md
-ok: generated files are current (68 tools, 9 universal params).
+ok: generated files are current (91 tools, 9 universal params).
 ```
 <!-- expect: wrote docs/tools/runsum.md -->
 <!-- expect: ok: generated files are current -->
@@ -393,7 +395,7 @@ python3 scripts/check_docs.py
 <!-- output -->
 ```text
 examples: 2 run, 0 failed
-ok: 68 tools documented: summary, description, usage, inputs, examples, every parameter.
+ok: 91 tools documented: summary, description, usage, inputs, examples, every parameter.
 ```
 <!-- expect: examples: 2 run, 0 failed -->
 <!-- expect: tools documented: summary, description, usage, inputs, examples, every parameter. -->
