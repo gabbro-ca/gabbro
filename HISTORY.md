@@ -104,6 +104,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `7c2b2786` (2026-12-03) gb doc and gb find take a tool's name as gb list prints it (#251)
+- `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
+- `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
