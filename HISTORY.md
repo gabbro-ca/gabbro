@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b836b79e` (2026-12-04) flow: the engine starts a python-backed tool with the launcher's new bootstrap and names the tool in GB_TOOL
 - `e42ef99f` (2026-12-03) launcher: a python-backed tool refuses an old python, a missing package and a missing file in one line, never a traceback
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
