@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-03 22:29 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -653,6 +653,17 @@ except FlowError as exc:
 ```text
 the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
 ```
+
+An action is held to what a tool is held to. One that raises stops
+the run with one line naming the task and the exception, and the
+engine removes what it left at `output`. One that returns without
+writing `output` stops the run with one line too,
+`error: task <name>: its action returned without writing its output
+<output>`, and nothing is recorded for it. One that changes the
+working directory is put back and refused in one line, its output
+removed: the engine names its files relative to that directory, the
+run lock among them, and in a pool the directory is that of every
+task running beside it.
 
 ## What the engine does not track
 

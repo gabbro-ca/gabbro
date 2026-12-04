@@ -63,25 +63,48 @@ class ActionError(RuntimeError):
     '''a python action raised: the task's name, the exception's type
     and its message in one sentence, the way a failed tool is
     reported, so the cli prints a line and not a traceback (review
-    2026-09-26, E28). the original is the cause.'''
+    2026-09-26, E28). the original is the cause. a sentence of the
+    engine's own (an action that wrote no output) is passed as text.'''
 
     def __init__(self, task, exc):
-        super().__init__(f'task {task}: {type(exc).__name__}: {exc}')
+        what = exc if isinstance(exc, str) else \
+            f'{type(exc).__name__}: {exc}'
+        super().__init__(f'task {task}: {what}')
         self.task = task
 
 
 def run_action(task):
     '''call a task's action in-process; what it raises is named, and
     what it left at its output is removed as a failed tool's is
-    (review 2026-10-08), since a partial file would read as data.'''
+    (review 2026-10-08), since a partial file would read as data.
+    an action that changed the working directory is put back and
+    refused (issue #279): the engine names its files relative to that
+    directory, the run lock among them, and in a pool the directory
+    is every task's. an action that returned without writing its
+    output is refused in one sentence (issue #280), as a tool that
+    exits 0 and writes nothing is.'''
+    from .proc import ProcExecutor
+    here = os.getcwd()
     try:
         task.action(task.inputs, task.output, task.params)
     except BaseException as exc:
-        from .proc import ProcExecutor
+        if os.getcwd() != here:
+            os.chdir(here)
         ProcExecutor._discard(task.output)
         if isinstance(exc, Exception):
             raise ActionError(task.name, exc) from exc
         raise
+    went = os.getcwd()
+    if went != here:
+        os.chdir(here)
+        ProcExecutor._discard(task.output)
+        raise ActionError(task.name, f'its action changed the working '
+                                     f'directory (to {went}); the engine '
+                                     f'put it back and removed the output. '
+                                     f'an action must not change directory')
+    if not os.path.lexists(task.output):
+        raise ActionError(task.name, f'its action returned without writing '
+                                     f'its output {task.output}')
 
 
 @dataclass
