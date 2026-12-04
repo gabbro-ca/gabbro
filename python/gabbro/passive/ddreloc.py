@@ -30,7 +30,9 @@ together by damped least squares on those differences through the
 travel-time fields, four weighted rows tying the mean change of the
 events in the system to zero, the weights cut and then reweighted by
 Tukey's biweight. An event left with too few differences keeps its
-absolute position. numpy only.
+absolute position. No event in the system leaves the grid of the
+fields, and an event that hypo= gives off the grid is left out and
+written as given. numpy only.
 
 run() reports each iteration on the logger at DEBUG and the summary
 at INFO; the command line prints the first with verbose=y, and the
@@ -89,7 +91,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         mindt    (int):          an event with fewer weighted rows leaves the system and keeps its absolute position
         densemax (int):          unknowns (four an event) up to which the normal equations are solved dense
         madfloor (float):        the floor on the normalised median absolute deviation of the weighted residuals
-        below    (float):        the least depth below the ground surface an event may take [m]
+        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it, and refused when deeper than the fields under every column
         maxstep  (float):        a longer step is shortened to this [m]
         h        (float):        the central-difference step of the travel-time gradient [m]
         air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
@@ -173,8 +175,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
             'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(pairs['n_pairs'])}
     if boot is not None:
         keys['ddreloc_boot'] = str(boot)
+    n_off = int(dc['off'].sum())
+    gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
-             f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s')
+             f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
     return store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])
 
 
