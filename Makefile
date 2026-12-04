@@ -540,7 +540,9 @@ site: tools
 
 ## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and
 ## 9c): every page from a tracked file, every link resolving, the tool
-## index agreeing with --describe, and the brand swappable.
+## index agreeing with --describe, every display formula within its
+## column at a phone's width and a desktop's (headless chrome, skipped
+## out loud without one), and the brand swappable.
 checksite: site
 	@$(PYTHON) -B scripts/check_site.py --build $(BUILD)
 	@$(PYTHON) -B scripts/check_brand.py
