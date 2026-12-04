@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `611be926` (2026-12-03) adr 0008: the maintainer ruled that it stands, the engine keeping its own core, with the finding of #221 fixed
 - `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
 - `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
