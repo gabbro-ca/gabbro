@@ -673,6 +673,49 @@ def test_transp(build, work):
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
 
+    ## the pieces a swap moves and the writes it gathers (issue #173).
+    ## a piece is the run of elements below the lower axis; where it is
+    ## 1, 2, 4, 8 or 16 bytes and mem= has room past the input, the
+    ## writes of four slices of the lower axis are gathered in one pass,
+    ## with room for fewer, fewer, and with none, or a piece of another
+    ## width, one write at a time. every element size in each of those
+    ## cases equals numpy to the byte, on samples of every bit pattern.
+    def bits(shape, fmt):
+        dt = rsf.DTYPES[fmt]
+        n  = int(np.prod(shape)) * dt.itemsize
+        return np.frombuffer(rng.integers(0, 256, n, dtype=np.uint8).tobytes(),
+                             dtype=dt).reshape(shape)
+
+    swaps = [(bits((3, 7, 10), fmt), fmt, plane)
+             for fmt in ('native_uchar', 'native_short', 'native_int',
+                         'native_complex', 'native_double')
+             for plane in (12, 13, 23)]
+    swaps.append((bits((4, 9, 2), 'native_double'), 'native_double', 23))
+    swaps.append((bits((4, 9, 3), 'native_float'),  'native_float',  23))
+    for cube, fmt, plane in swaps:
+        src = work / 'tr_bits.rsf'
+        with rsf.create(src, data_format=fmt,
+                        axes=[rsf.Axis(n, 1.0, 0.0, None, None)
+                              for n in cube.shape[::-1]]) as w:
+            w.array[:] = cube
+        a, b  = plane // 10, plane % 10
+        dims  = cube.shape[::-1]
+        piece = int(np.prod(dims[:a - 1])) * cube.dtype.itemsize
+        row   = piece * int(np.prod(dims[a:b - 1])) * dims[b - 1]
+        whole = row * dims[a - 1]
+        ref   = np.ascontiguousarray(np.swapaxes(cube, -a, -b))
+        for room, mem in [('for a group',    []),
+                          ('for two slices', [f'mem={(whole + 2 * row + 1) / 2 ** 30!r}']),
+                          ('for none',       [f'mem={(whole + 1) / 2 ** 30!r}'])]:
+            out = work / 'tr_bits_out.rsf'
+            p = run(build, 'transp', f'plane={plane}', *mem, src, out=out)
+            got = read_output(out) if p.returncode == 0 else None
+            check(f'transp plane={plane} of {fmt}, pieces of {piece} bytes, '
+                  f'room {room}, equals numpy swapaxes to the byte',
+                  got is not None and got.shape == ref.shape and
+                  got.tobytes() == ref.tobytes(),
+                  f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- pad -----------------------------------------------------------
 
