@@ -1,6 +1,6 @@
 # Axis ordering
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:15 MST
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
@@ -245,8 +245,8 @@ reach for: header axis $k$ is numpy axis $-k$.
 **Numpy's shape handed to the writer.** `rsf.create` takes the axes in
 header order and hands back an array in numpy order. Handing it the
 numpy shape declares the axes backwards; for a cube that is not
-symmetric the assignment is refused, but the file is already on disk,
-the size the (wrong) header declares, full of zeros:
+symmetric the assignment is refused, and the writer takes back the
+file it had begun:
 
 <!-- run -->
 ```python
