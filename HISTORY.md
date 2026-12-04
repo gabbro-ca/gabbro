@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2e7473bc` (2026-12-03) corrpairs: out_type judges a store without a dtype by its array, so raytomo and refrhead run on it as before
 - `8257e40c` (2026-12-03) refrhead: a float gather's warnings name the base's lines, as before
 - `bbee6f80` (2026-12-03) backproject: a float volume's warnings name the base's lines, as before
 - `4584a0e1` (2026-12-03) srclocate: a float table's warnings name the base's lines, as before
