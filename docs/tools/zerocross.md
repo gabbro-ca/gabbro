@@ -12,9 +12,10 @@ gbzerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=
 
 The zero-crossing candidates of the 2023 Kilauea chain
 (docs/specs/crossing-heatmap-v1.md sect. 9), ported from the
-maintainer's Mbessel_disp.c, for pickheatmap. The input is what
-xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3
-(every station a master), blocks on axis 4, block= by the name in
+maintainer's own unpublished program for that chain (the program,
+below), for pickheatmap. The input is what xcorr writes: lag on
+axis 1, receivers on axis 2, masters on axis 3 (every station a
+master), blocks on axis 4, block= by the name in
 xcorr_blocks= (default ZZ) or by index; recs= is the station
 coordinates (n1 = 2, x and y in metres). Every pair between dmin= and
 dmax= metres is taken in the program's order, master i3 and the

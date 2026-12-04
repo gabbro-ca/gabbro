@@ -37,9 +37,10 @@ no Algorithm: line in the log at all. Per tool, this gate holds:
     4. that line's "its tool.toml cites ..." names the toml's
        references by first author and year, no more and no fewer,
        or says "no reference" when the toml has none;
-    5. every document a manual names (a name ending in .md in a string
-       of the tool.toml, which gb doc and the tool's page print) is a
-       file the repository tracks, so a reader can follow the pointer.
+    5. every document or C source a manual names (a name ending in .md,
+       .c or .h in a string of the tool.toml, which gb doc and the
+       tool's page print) is a file the repository tracks, so a reader
+       can follow the pointer.
 
     scripts/check_citations.py [--root DIR]
     scripts/check_citations.py --self-test   the gate fails each case it should
@@ -78,8 +79,8 @@ UNPUBLISHED = re.compile(r"unpublished|a maintainer's program|the maintainers' p
 ## a tool.toml reference: its authors, then the year
 REF = re.compile(r'^(?P<auth>.*?),\s*(?P<year>\d{4})[a-z]?,')
 
-## a document named in a manual: a path or a bare name ending in .md
-DOC_NAME = re.compile(r'(?<![\w./-])([\w./-]*\w\.md)(?![\w/-])')
+## a file named in a manual: a path or a bare name ending in .md, .c or .h
+DOC_NAME = re.compile(r'(?<![\w./-])([\w./-]*\w\.(?:md|c|h))(?![\w/-])')
 
 BULLET = re.compile(r'^- `tools/(?P<name>[^/`]+)/`: (?P<body>.*)$', re.M)
 
@@ -314,8 +315,9 @@ LOG = '''# Provenance log
 
 
 def self_test():
-    '''the tree as written passes, each of seven breaks fails by name,
-    and an unpublished source and a document the tree holds pass.
+    '''the tree as written passes, each of eight breaks fails by name,
+    and an unpublished source and a document and a C file the tree
+    holds pass.
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -360,6 +362,12 @@ def self_test():
         ('a manual naming a document the tree holds passes',
          run(toml=TOOL_TOML + 'description = "the rule (PROVENANCE.md)"\n'),
          None),
+        ('a manual naming a C file the tree does not hold fails, by name',
+         run(toml=TOOL_TOML + 'description = "ported from the maintainer\'s Mfoo_disp.c"\n'),
+         'names Mfoo_disp.c'),
+        ('a manual naming a C file the tree holds passes',
+         run(toml=TOOL_TOML + 'description = "as tools/foo/main.c writes it"\n'),
+         None),
         ('a toml reference out of form fails',
          run(toml=TOOL_TOML.replace('"Someone, A., and Other, B., 1999,', '"Someone and Other (1999)')),
          'does not read'),
@@ -391,7 +399,7 @@ def main():
             print(f'FAIL {f}')
         return 1
     print(f'ok: {n} tools cite the same sources in header, tool.toml and '
-          f'PROVENANCE.md, and every document their manuals name is tracked.')
+          f'PROVENANCE.md, and every file their manuals name is tracked.')
     return 0
 
 

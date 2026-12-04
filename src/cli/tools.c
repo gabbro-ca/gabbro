@@ -4098,9 +4098,9 @@ static const gb_param params_pickheatmap[] = {
       "given", NULL },
     { "curves",   "string", NULL,
       "the diagonal-offset curves the reference is seeded from, as "
-      "the maintainer's Mbessel_disp.c writes out=: complex (f in "
-      "Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = "
-      "pairs; this or ref= must be given", NULL },
+      "zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 "
+      "= the dots' branches, n2 = offsets, n3 = pairs; this or ref= "
+      "must be given", NULL },
     { "ref",      "string", NULL,
       "a reference curve: float, frequency on axis 1; n2 = 1 the "
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
@@ -4180,8 +4180,8 @@ static const gb_param params_pickheatmap[] = {
       "under spacing=zeros, whose zeros the branches are: j0 for "
       "ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the "
       "program that made the dots matched them; when not given, the "
-      "dots' own kernel= key decides, as Mbessel_disp.c writes it, "
-      "and j0 without one", "j0,dj1,j1" },
+      "dots' own kernel= key decides, as zerocross writes it, and "
+      "j0 without one", "j0,dj1,j1" },
     { "pairout",  "string", NULL,
       "where to write the pair table: float, n1 = 6 (master, "
       "receiver, master x, y, receiver x, y in metres), n2 = pairs; "
@@ -4198,13 +4198,13 @@ static const gb_param params_pickheatmap[] = {
 static const char desc_pickheatmap[] =
     "The heatmap picker of the 2023 Kilauea chain\n"
     "(docs/specs/crossing-heatmap-v1.md), ported from the maintainer's\n"
-    "Mheatmap_dispersion.c. The input is the dots of zero-crossing\n"
-    "picking: per pair, every zero crossing of the cross-spectrum matched\n"
-    "to every zero of the kernel, each a candidate on one branch. It is\n"
-    "complex, frequency in Hz as the real part and phase velocity in m/s\n"
+    "own unpublished program for that chain (the program, below). The\n"
+    "input is the dots of zero-crossing picking: per pair, every zero\n"
+    "crossing of the cross-spectrum matched to every zero of the kernel,\n"
+    "each a candidate on one branch. It is complex, frequency in Hz as the real part and phase velocity in m/s\n"
     "as the imaginary part, crossings on axis 1, branches on axis 2\n"
     "(branch b is the kernel's zero b + 1), pairs on axis 3, zero where\n"
-    "there is no dot: what the maintainer's Mbessel_disp.c writes as dots=.\n"
+    "there is no dot: what zerocross writes.\n"
     "pairs= is the pair table, n1 = 6 as ftan's pairout= (master,\n"
     "receiver, their x and y in metres), or n1 = 3 as the program's\n"
     "pairs= (indices i2 and i3, separation in km), recs= then giving the\n"
@@ -6667,9 +6667,10 @@ static const gb_param params_zerocross[] = {
 static const char desc_zerocross[] =
     "The zero-crossing candidates of the 2023 Kilauea chain\n"
     "(docs/specs/crossing-heatmap-v1.md sect. 9), ported from the\n"
-    "maintainer's Mbessel_disp.c, for pickheatmap. The input is what\n"
-    "xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3\n"
-    "(every station a master), blocks on axis 4, block= by the name in\n"
+    "maintainer's own unpublished program for that chain (the program,\n"
+    "below), for pickheatmap. The input is what xcorr writes: lag on\n"
+    "axis 1, receivers on axis 2, masters on axis 3 (every station a\n"
+    "master), blocks on axis 4, block= by the name in\n"
     "xcorr_blocks= (default ZZ) or by index; recs= is the station\n"
     "coordinates (n1 = 2, x and y in metres). Every pair between dmin= and\n"
     "dmax= metres is taken in the program's order, master i3 and the\n"
