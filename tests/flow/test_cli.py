@@ -426,6 +426,86 @@ def stores_and_failures(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## a slow python action and a slow tool, the tool a script that waits
+## and writes its output, the last of its arguments without an =.
+INTFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task, ToolInfo
+
+def slow(inputs, output, params):
+    time.sleep(params['s'])
+    Path(output).write_text('written to the end')
+
+def build(f):
+    f.tool(ToolInfo(name='slowtool',
+                    binary=os.path.abspath('slowtool.sh')))
+    f.add(Task(name='act', tool='py', inputs=[], output='act.txt',
+               params={'s': %(s)d}, action=slow))
+    f.add(Task(name='tool', tool='slowtool', inputs=[], output='tool.txt'))
+'''
+
+SLOWTOOL = '''#!/bin/sh
+sleep 30
+for a; do case "$a" in *=*) ;; *) out=$a ;; esac; done
+echo written > "$out"
+'''
+
+
+def interrupts(gb, env):
+    '''an interrupt of gb run (issue #238), sent to its process group
+    as a terminal's Ctrl-C is: no traceback, a line that says it was
+    interrupted and what was running, the status of an interrupt, and
+    no output left without its sidecar, at one task at a time and in
+    a pool, where an action that was running finishes and is recorded,
+    and a second interrupt stops the wait and removes its output.'''
+    import signal
+    import time
+    work = Path(tempfile.mkdtemp(prefix='gb-int-'))
+    try:
+        (work / 'slowtool.sh').write_text(SLOWTOOL)
+        (work / 'slowtool.sh').chmod(0o755)
+        for jobs, s, sigs in (('2', 3, (1.5,)), ('2', 30, (1.5, 2.0)),
+                              ('1', 30, (1.5,))):
+            (work / 'flow.py').write_text(INTFLOW % {'s': s})
+            shutil.rmtree(work / '.gabbro', ignore_errors=True)
+            t0 = time.monotonic()
+            p  = subprocess.Popen([str(gb), 'run', '--jobs', jobs], cwd=work,
+                                  env=env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True,
+                                  start_new_session=True)
+            for at in sigs:
+                time.sleep(max(0.0, t0 + at - time.monotonic()))
+                os.killpg(p.pid, signal.SIGINT)
+            try:
+                out, err = p.communicate(timeout=60)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                out, err = p.communicate()
+            took = time.monotonic() - t0
+            how  = f'--jobs {jobs}, {len(sigs)} interrupt(s)'
+            check(f'an interrupted run says so in lines, {how}',
+                  p.returncode == 130 and 'Traceback' not in err
+                  and 'interrupted while' in err and took < 20,
+                  f'exit {p.returncode} after {took:.1f} s: {err}')
+            bare = [o for o in ('act.txt', 'tool.txt')
+                    if (work / o).exists()
+                    != (work / f'{o}.prov.json').exists()]
+            check(f'and leaves no output without its sidecar, {how}',
+                  not bare and not (work / '.gabbro' / 'run.lock').exists(),
+                  ' '.join(bare))
+            if s == 3:
+                check('an action running in the pool finishes and is '
+                      'recorded', (work / 'act.txt.prov.json').exists()
+                      and not (work / 'tool.txt').exists(), err)
+            for o in ('act.txt', 'tool.txt'):
+                for f in (work / o, work / f'{o}.prov.json'):
+                    f.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a flow of its own, kept in a subdirectory of another's.
 NESTFLOW = '''\
 from pathlib import Path
@@ -1358,6 +1438,7 @@ def main():
     stores_and_failures(gb, env)
     every_upstream(gb, env)
     nothing_planted_runs(gb, env)
+    interrupts(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

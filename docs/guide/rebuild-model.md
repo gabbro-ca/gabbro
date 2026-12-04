@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-03 22:45 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -30,6 +30,17 @@ input does not yet have the content it will have. At run time the
 engine decides again after each upstream task finishes, so a producer
 that rebuilds to byte-identical output spares its consumers (an
 example below shows it).
+
+A run can be interrupted at any time, with Ctrl-C or a SIGINT to its
+process group, and `gb run` again continues from where it stopped:
+every task that finished is recorded, and no output is left without
+its record. A tool that was running takes the interrupt and its
+output is removed. A python action cannot be stopped in the middle
+of a pool, so the run says which tasks it waits for and records each
+as it finishes; a second interrupt ends the wait and removes their
+outputs. One task at a time, the action takes the interrupt where it
+is and its output is removed. The run says in a line or two that it
+was interrupted and what was running, and exits with status 130.
 
 ## The task key
 

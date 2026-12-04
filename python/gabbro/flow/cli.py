@@ -36,6 +36,7 @@ import linecache
 import os
 import shutil
 import sys
+import threading
 from pathlib import Path
 
 from . import lineage, repro, viz
@@ -974,6 +975,33 @@ def main(argv=None):
         ## unreadable action): a sentence, not a traceback.
         print(f'error: {exc}', file=sys.stderr)
         return 1
+    except KeyboardInterrupt as exc:
+        return _interrupted(exc, args.verb)
+
+
+def _interrupted(exc, verb):
+    '''an interrupt from the keyboard, said in a line or two (issue
+    #238), with the status of an interrupt. the run lock is released
+    by now. a python action still running in a thread of the pool
+    cannot be stopped, and the interpreter would wait for it at exit:
+    its output is removed already, so the process then ends at once.'''
+    run  = getattr(exc, 'running', None)
+    gone = getattr(exc, 'abandoned', [])
+    head = 'interrupted'
+    if run:
+        head += f' while {" ".join(run)} ran'
+    print(head, file=sys.stderr)
+    if verb == 'run':
+        what = 'what finished is recorded'
+        if gone:
+            what += (f'; the output of {" ".join(gone)}, which did not '
+                     f'finish, is removed')
+        print(f'{what}. gb run continues from here', file=sys.stderr)
+    if threading.active_count() > 1:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(130)
+    return 130
 
 
 if __name__ == '__main__':
