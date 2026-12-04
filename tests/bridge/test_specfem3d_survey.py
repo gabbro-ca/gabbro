@@ -27,7 +27,9 @@ one; gabbro's own checks follow them:
   reason; a value that is not finite in any input, naming the file
   and the place; a SurveySettings value that cannot work, naming it,
   with the controls that values at the edge of what works build;
-  several refusals raised together and no file written.
+  several refusals raised together and no file written, a check limit
+  that is NaN or not a number among them, which leaves out its own
+  check alone.
 - land, under a flat ground and under topography; the C-PML.
 - the import from synthetic seismograms of a field linear in x, y and
   depth: both clocks, the pairs extrapolated exactly, vz flipped.
@@ -607,6 +609,31 @@ def test_settings(tmp, base):
            msub_warn=10 ** 400)
     check(files_of(d / 'lims') == files_of(base / 'deck'),
           '[control] infinite limits built another survey')
+    ## a refused limit is read by its own check alone, so it stops no
+    ## other: each limit given as NaN, None or text is refused beside a
+    ## hydrophone outside the model, and beside the under-resolved
+    ## survey's refusal by another limit, every reason in one error and
+    ## no file written, as check_deck refuses one of its four (issue
+    ## #220, ruled 2026-12-03 21:26 MST)
+    limits = ('ppw_warn', 'ppw_refuse', 'aspect_warn', 'aspect_refuse', 'msub_warn', 'msub_refuse')
+    do     = tmp / 'sett_out'
+    fo     = marine(do, hyd=[(300.0, 87.0, 30.0)])
+    out    = 'receiver 0 at (300, 87) m is outside the model'
+    low    = 'GLL points per minimum wavelength (vmin'
+    for name in limits:
+        for v in (nan, None, '5.0'):
+            refused(lambda name=name, v=v: survey(do, fo, hsem=20.0, margin=40.0, **{name: v}),
+                    f'SurveySettings {name} = {v!r} beside a hydrophone outside the model',
+                    f'SurveySettings.{name} = {v!r}: ', out)
+        if name != 'ppw_refuse':
+            refused(lambda name=name: survey(d, fs, out='nan_low', hsem=20.0, margin=40.0, rows=[1, 10],
+                                             **{name: nan}),
+                    f'the under-resolved survey at {name} = nan', f'SurveySettings.{name} = nan: ', low)
+    refused(lambda: survey(do, fo, hsem=20.0, margin=40.0, **dict.fromkeys(limits, nan)),
+            'the six limits nan beside a hydrophone outside the model',
+            *(f'SurveySettings.{name} = nan: ' for name in limits), out)
+    check(not (do / 'deck').exists() and not (d / 'nan_low').exists(),
+          'a survey refused for a limit beside another reason wrote a file')
     D = survey(d, fs, out='np', hsem=20.0, margin=40.0, nproc=(2, 3))
     check(D['mesh']['nex'] % 2 == 0 and D['mesh']['ney'] % 3 == 0,
           f'each MPI slice holds whole elements: {D["mesh"]["nex"]} x {D["mesh"]["ney"]}')

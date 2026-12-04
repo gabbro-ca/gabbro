@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 16:12 MST
+Updated 2026-12-03 21:46 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -1103,7 +1103,11 @@ as in sect. 4: the inputs' own refusals first (each input read and
 checked, the others still read), then the model's, the settings', the
 geometry's, the resolution's and the points'. A check that cannot be
 made because an earlier one failed (the resolution of a box whose
-element does not divide the model) is not made.
+element does not divide the model) is not made. A check limit that
+is refused (below) is read by its own check alone: that check is left
+out and every other check of `check_survey` is made, so the limit is
+refused with every other reason, as `check_deck` refuses one of its
+four (sect. 4).
 
 Refusals, beyond those of sect. 11.3: a `SurveySettings` value that
 cannot work, naming it (`hsem`, `fpeak` or `courant` not finite or
@@ -1166,6 +1170,21 @@ has it, a NaN limit is refused, since it can never work. An infinite
 limit, or an integer one too large for a double, builds as before,
 and the files of every survey of `tests/bridge/test_specfem3d_survey.py`
 are the same to the byte.
+
+Changed 2026-12-03 21:46 MST (issue #220, ruled by the maintainer
+2026-12-03 21:26 MST): the ruling on #213 applies to the survey mode,
+so a NaN in any of the six limits is refused in one sentence naming
+it, before any file is written, as the earthquake mode refuses one of
+its four.
+A refused limit was raised with the settings' other refusals, before
+the geometry, so a survey whose `ppw_warn` was NaN and whose
+hydrophone was outside the model, or which was under-resolved past
+`ppw_refuse`, was refused naming the limit alone. It is now refused
+with every other reason: only the check that reads the limit is left
+out, as in sect. 4, and a limit given as `None` or as text, which
+that check could not compare, is left out the same way. An infinite
+limit builds as before, and a survey that builds is the same to the
+byte.
 
 **Notes**, in the log and in `deck.json`'s warnings, not refusals: a
 wavelet not decayed at its last sample (over 2 per cent of its peak:
@@ -1243,7 +1262,10 @@ at the edge of what works build; `check_survey` called alone with a
 and not, the wavelet's own interval, as a number and as text, the
 control; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
-together and no file written; the installation and a run through
+together and no file written, each check limit given as NaN, `None`
+or text among them, beside a hydrophone outside the model and beside
+the refusal of another limit's check, every reason named; the
+installation and a run through
 stand-in programs; the import from synthetic seismograms of a field
 linear in $x$, $y$ and depth, both clocks, the pairs extrapolated
 exactly, `vz` flipped, each with its control; and the input files of
