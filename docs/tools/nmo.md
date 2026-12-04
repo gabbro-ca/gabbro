@@ -46,7 +46,7 @@ else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3**
 

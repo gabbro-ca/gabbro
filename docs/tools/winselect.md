@@ -61,7 +61,7 @@ file past it. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive**
 

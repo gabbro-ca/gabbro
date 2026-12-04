@@ -93,7 +93,7 @@ Any other key is accepted; the text above says what they mean here.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Generate a ramp from the coordinate**
 

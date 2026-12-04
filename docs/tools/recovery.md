@@ -60,7 +60,7 @@ cell is 0. stderr counts the ratios left out. numpy only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9**
 

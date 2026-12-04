@@ -60,7 +60,7 @@ input's type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A cosine exactly at the high corner drops to 1/sqrt(2)**
 

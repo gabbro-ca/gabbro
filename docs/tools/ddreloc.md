@@ -82,7 +82,7 @@ Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre**
 

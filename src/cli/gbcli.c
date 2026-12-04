@@ -1244,7 +1244,8 @@ void gbcli_doc(const gb_tool *tool)
     usage_body(stdout, tool);
     usage_tail(stdout, tool);
     if (tool->nexamples > 0) {
-        printf("\nexamples (each one runs in ci and prints what it says):\n");
+        printf("\nexamples (each one runs in ci with GB_DATAPATH set, and "
+               "prints what it says):\n");
         for (i = 0; i < tool->nexamples; i++) {
             const gb_example *e = &tool->examples[i];
 

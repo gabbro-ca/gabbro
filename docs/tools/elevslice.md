@@ -42,7 +42,7 @@ float; a named file. numpy only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s**
 

@@ -77,7 +77,7 @@ int); complex is refused.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there**
 
