@@ -143,6 +143,7 @@ nav:
   - Guide:
     - guide/README.md
     - guide/looking-at-data.md
+    - guide/formats.md
     - guide/data-model.md
     - guide/axis-ordering.md
     - guide/rebuild-model.md

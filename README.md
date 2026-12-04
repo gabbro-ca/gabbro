@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 19:08 MST
+Updated 2026-12-03 19:28 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -97,8 +97,9 @@ which is safe to skip. Then, in order:
    order, and `examples/README.md`, eleven flows that each hold their
    outputs to a known answer; `examples/shot_gather` makes a gather,
    windows it, filters it, and plots it.
-3. `docs/guide/README.md` for looking at data, the data model, axis
-   ordering, the rebuild model, resources and executors, and provenance; coming
+3. `docs/guide/README.md` for looking at data, formats and bringing
+   in data of our own, the data model, axis ordering, the rebuild
+   model, resources and executors, and provenance; coming
    from Madagascar, `docs/migrating/from-madagascar.md`.
 4. `PLAN.md` for the complete design, legal reasoning, and roadmap.
 5. `CLEANROOM.md` for the binding contribution rules. Read before writing

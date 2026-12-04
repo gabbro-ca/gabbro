@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 19:28 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -121,7 +121,9 @@ origins `o#=`, labels, and a `data_format`. The samples themselves
 are the binary, and the header's `in=` says where it is: inline
 after the header (`in="stdin"`, a packed file), or a separate file
 named `<name>@`. A reader follows `in=` and nothing else, so every
-layout below reads back with gabbro and with Madagascar alike.
+layout below reads back with gabbro and with Madagascar alike. Data
+of our own in another format (SEG-Y, SU, SAC, or one gabbro does not
+read) comes in by the routes of `guide/formats.md`.
 
 Where a writer puts the binary is one rule, shared by every tool,
 by `rsf.create` in python, and by the flow engine:

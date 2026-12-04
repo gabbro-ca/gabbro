@@ -1,6 +1,6 @@
 # Guide
 
-Updated 2026-12-03 18:37 MST
+Updated 2026-12-03 19:28 MST
 
 The guide explains how the pieces work and why, one topic per page,
 for a reader who has done the tutorials (`docs/tutorials/`) or does
@@ -11,6 +11,7 @@ each tool in `docs/tools/`, generated from its `tool.toml`.
 | page | what it covers |
 |---|---|
 | [looking-at-data.md](looking-at-data.md) | a picture from the shell with `gbgrey`, `gbwiggle` and `gbgraph`, what they take and what they leave out, and `gabbro.plot` for panels, overlays, a colour bar with limits we choose, and frames of a cube on one scale |
+| [formats.md](formats.md) | which formats are read and written, and with what (RSF, SEG-Y, SU, zarr, SAC), and which are not (miniSEED, HDF5, DAS, SEG-D); SEG-Y with its header table by hand and in a flow; offsets on axis 2 after a SEG-Y read; SAC from python; a reader of our own and `rsf.create` |
 | [data-model.md](data-model.md) | the header and the binary, element types, packed and split layouts and `GB_DATAPATH`, history lines, the provenance sidecar, `gabbro.io.rsf` |
 | [axis-ordering.md](axis-ordering.md) | axis 1 fastest, seen from the header, from C, and from numpy, and the bugs each side invites |
 | [rebuild-model.md](rebuild-model.md) | when a task runs, the six parts of the task key, the verification tiers, python actions, what `gb why` says for each kind of change, and what the engine does not track |

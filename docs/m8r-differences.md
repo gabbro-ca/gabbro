@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 19:28 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -309,7 +309,9 @@ verified black-box during development.
   is no guessing from extensions and no reading a format the call
   did not name; the pairs join rsf with segy, su, and zarr, and
   segy with zarr. The conversion rules are normative in
-  `docs/specs/segy-v1.md` and `docs/specs/chunkstore-v1.md`.
+  `docs/specs/segy-v1.md` and `docs/specs/chunkstore-v1.md`, and
+  `docs/guide/formats.md` walks a read with its header table, says
+  what is not read, and what to do then.
 - **`hdr=` is demanded when reading traces**: the counterpart's
   `tfile=` is optional and the headers quietly vanish without it;
   here dropping them is spelled `hdr=none`. The table is 92 rows to
