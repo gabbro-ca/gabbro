@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
