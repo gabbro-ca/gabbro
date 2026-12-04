@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 19:23 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -342,8 +342,10 @@ verified black-box during development.
 - **The chunked store has no counterpart**: `to=zarr` carries one
   cube with its axes, keys, and history into a Zarr v3 array
   (chunked, compressed, object-store-ready), and the SEG-Y sample
-  formats RSF cannot hold (8-byte floats, wide integers) convert
-  there losslessly instead of being refused outright.
+  formats RSF cannot hold (the 8-byte integers) convert there
+  losslessly instead of being refused outright. An 8-byte float is
+  no longer among them: it converts to RSF as `native_double`, exact
+  both ways (`docs/specs/segy-v1.md`).
 
 ## The flow engine replaces SConstruct
 
@@ -356,6 +358,7 @@ fit; what replaces it is a python API, not an SCons dialect
 | a build file with magic globals | `flow.py` defining `build(f)`, importable and testable |
 | a build rule whose command is a pipe of two programs | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
 | `scons` | `gb run` (`--jobs N` for `scons -jN`) |
+| a build run inside a batch script, or spread over the nodes of a cluster | `gb run --executor slurm` submits one job per task, each waiting on its producers, and exits; `gb run --executor srun` runs the tasks as steps of the allocation it is started in (`docs/tutorials/03-same-flow-on-slurm.md`, `docs/guide/resources-and-executors.md`) |
 | `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
