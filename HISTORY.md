@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `84b97cda` (2026-12-03) examples: the index shows the gate's output for all eleven flows
 - `6efb4823` (2026-12-03) docs: getting started's flow no longer writes over the file made by hand
 - `7acc2acb` (2026-12-03) guide: looking at data, a page for the first question after the first pipeline
 - `2f5b0bcb` (2026-12-03) site: links are blue on the light scheme, and the dark palette stays off paper
