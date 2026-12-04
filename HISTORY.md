@@ -104,6 +104,11 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
+- `e0be93e5` (2026-12-03) attestation: the Kilauea sources include the prototype read for gabbro-passive's array-beam example
+- `0f388b8c` (2026-12-03) surface-wave spec: D6 and D7 are ruled, both for 1.1
+- `c4313807` (2026-12-03) provenance: zerocross's source was licensed again by its author, and the attestation names the Kilauea sources
+- `0405468f` (2026-12-03) authors: a contributor joins AUTHORS when added to CITATION.cff at a release
+- `7dbd436e` (2026-12-03) adr 0069: accepted, with each author's consent in place of the institutional licence
 - `9ad7caa8` (2026-12-03) Merge fix-221 into fixes-round-5: the stat tier and gb repro see a rewrite in place at the same size in the same second on a filesystem that keeps whole seconds (#221); HISTORY kept newest first
 - `2acf6c51` (2026-12-03) Merge fix-220 into fixes-round-5: specfem3d refuses a NaN grid or limit and an overflow, writes a whole float as an integer, and write_source refuses a source the Placement rule refuses (#220); the bridge spec keeps the later Updated line; HISTORY kept newest first
 - `e51db920` (2026-12-03) Merge fix-219 into fixes-round-5: datapath.home has no home where the C writer has none, so rsf.create, the python-backed tools and gb orphans go on for a uid with no passwd entry or an empty home (#219); HISTORY kept newest first

@@ -1,6 +1,6 @@
 # Maintainer attestation: Madagascar exposure, self-authored programs, ownership
 
-Updated 2026-10-20 22:04 MDT
+Updated 2026-12-03 14:56 MST
 
 **Status: signed by Aaron Girard, 2026-09-25 20:40 MDT.** Drafted by the agent
 from the maintainer's rulings of 2026-09-25 in response to the
@@ -92,3 +92,54 @@ parameters the deliverable ran it with, and the audit rules the
 program C (`docs/design/cwp-cteam-audit.md`, the section of
 2026-10-20 13:27 MDT and its amendment of 2026-10-20 22:04 MDT).
 The text above is left as it was signed.
+
+## Addendum 2026-12-03 14:56 MST: the Kilauea sources
+
+An outside review of 2026-12-01 (issue #185) asked that a port of the
+maintainer's own earlier program say so, and for a statement of
+authorship of the Kilauea sources that a user downstream can rely on.
+The maintainer ruled on 2026-12-03: the header of such a port keeps
+`Provenance: original work.`, with the program named on its
+`Algorithm:` line as now, and this addendum is the statement.
+
+The sources are every program that `PROVENANCE.md`, here and in
+gabbro-passive, records as the maintainer's own in his repository
+`github.com/aaronjgirard/Kilauea_ambient` or in his MTUQ project
+folder, each entry with what was read, when, and the tool it became.
+The audit holds the reading record of those read up to 2026-11-16, in
+its sections "The Kilauea_ambient programs, 2026-11-15" and "The
+r3_reloc programs, 2026-11-16" (`docs/design/cwp-cteam-audit.md`).
+Among them:
+
+- `SRCTEST/src_asym.py`, `src_locate.py`, `backproject.py`
+  (`pairasym`, `srclocate`, `backproject`);
+- `NEW_CODES/Mftan_disp.c`, `Meikonal_ant.c`, `ftan_core.h`,
+  `METHODS.md` (`ftan`, `eikonal`);
+- `DELIVERABLES/src/Mheatmap_dispersion.c` (`pickheatmap`);
+- `DELIVERABLES/src/Mbessel_disp.c` (`zerocross`);
+- `REV1/c4_disp/c4_ridge.py` (`pickpanel method=ridge`);
+- `REV2/c17_joint/invert_volume.py` and `REV2/c9_invert/invert_joint.py`
+  (`jointvs`), `REV2/c15_refr/c15_headwave.py` and `c15_caldera.py`
+  (`refrhead`), `REV2/c16_agree/c16_agree.py` and
+  `REV3/run5/code/run5_freeze.py` (`datavec`);
+- the scripts of `REV3/r3_e2e/code/` (`membrane`, `noisesrc` and the
+  other tools of that row of the audit);
+- the location code of `REV3/r3_reloc/code/` and of the MTUQ project
+  folder (`ttfield`, `hypoloc`, `ddreloc` and the other tools of that
+  section of the audit);
+- the scripts of `REV2/c25_srcmovie/`, read for the example
+  `examples/kilauea_beams` of gabbro-passive (that repository's
+  `PROVENANCE.md`).
+
+His statements on record, each in the audit under its date: "Mbessel_disp.c
+and Mheatmap_dispersion.c are mine" (2026-11-15); "Yes, relicense.", of
+`Mbessel_disp.c`, whose header carried "License: GNU GPL v2 (Madagascar
+standard)" (2026-11-17); the D1 scripts of `REV3/r3_e2e/code/` named
+as his own code (2026-11-16); and, on what the repositories going
+public hold, "only mine and ahmeds and dan's" (2026-12-03, ADR 0067).
+
+On those statements each of the sources above is the maintainer's
+own work, and he licenses what gabbro took from them under
+Apache-2.0. The pull request that adds this addendum is merged on
+his word after he has read it, which is his signature to it. The
+text above is left as it was signed.
