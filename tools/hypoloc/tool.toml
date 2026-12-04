@@ -59,7 +59,8 @@ step is cut at a face of the grid of the fields, a step that would end
 over a column with no ground is halved up to five times and then not
 taken, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
-above the ground less below= metres. An event has converged when its
+above the ground less below= metres, or the fields' last node if
+higher. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
 begun; the run stops at maxiter= iterations. An event whose picks put
 it past a face of the grid is written on the face, not converged: its
@@ -189,7 +190,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m; finite"
+doc     = "the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit, and an event on it is held at the ground and not converged; refused when deeper than the fields under every column"
 
 [[param]]
 name    = "maxstep"

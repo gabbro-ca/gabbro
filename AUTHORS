@@ -1,4 +1,10 @@
-The gabbro authors: the holders of the copyright that every source
-header, NOTICE, and REUSE.toml state as "The gabbro authors" (ADR 0067).
+The gabbro authors: the people that every source header, NOTICE, and
+REUSE.toml name as "The gabbro authors". They are the authors of the
+software paper, the list of CITATION.cff (ADR 0067, addendum of
+2026-12-01). A contributor who is not listed here keeps the copyright
+in what they wrote and licenses it under Apache-2.0 (ADR 0024).
 
 Aaron Girard <aaron.j.girard@gmail.com>
+Jeffrey Shragge
+Ahmed M. Ahmed
+Daniel R. H. O'Connell

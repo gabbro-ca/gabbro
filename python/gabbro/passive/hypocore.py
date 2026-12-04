@@ -398,7 +398,7 @@ def edge_cut(lo, hi, pos, dm):
     Args:
         lo, hi (array): (3,) the box [m]
         pos    (array): (n_ev, 3) positions [m], inside the box
-        dm     (array): (n_ev, 4) steps, the first three [m]; changed in place
+        dm     (array): (n_ev, 3 or 4) steps, the first three [m]; changed in place
 
     Returns:
         array: (n_ev,) the share of each step to take, 0 to 1
@@ -416,13 +416,52 @@ def edge_cut(lo, hi, pos, dm):
     return fr
 
 
+def ground_limit(model, x, y, below):
+    '''
+    The ground limit of the columns at positions: the ground top less
+    below, or the last node of the fields where that would be under it.
+    The fields hold no time past their last node, so the limit never
+    moves an event off the grid.
+
+    Args:
+        model (Model): travel times, with the ground top
+        x, y  (array): positions [m]
+        below (float): the least depth below the ground top [m]
+
+    Returns:
+        array: elevations [m]; -inf over a column with no ground
+    '''
+    zl = model.z_top(x, y) - below
+    return np.where(np.isfinite(zl), np.maximum(zl, model.fp.box()[0][2]), zl)
+
+
+def below_fits(model, below):
+    '''
+    Refuse a below that puts the ground limit under the last node of
+    the fields in every column: no event could be placed (D16). One
+    that is too deep under some columns only is taken, and the limit
+    there is the last node (ground_limit).
+
+    Args:
+        model (Model): travel times, with the ground top
+        below (float): the least depth below the ground top [m]
+    '''
+    zt    = model.top[4]
+    reach = float(zt[np.isfinite(zt)].max() - model.fp.box()[0][2])
+    if below > reach:
+        fail(f'below= is {below:g} m, deeper than the fields under every column: their last node is {reach:g} m '
+             'under the ground at most')
+
+
 def locate_abs(model, picks, x0, par, n_ev, mult=None):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
     from iteration rw_from, a step cap, step halving where the misfit
     grows, and the ground rule. No event leaves the grid of the fields
-    or the columns that hold ground.
+    or the columns that hold ground: the ground limit is never under
+    the last node of the fields, and a below_m that would put it there
+    in every column is refused.
 
     Args:
         model (Model): travel times
@@ -435,6 +474,7 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
     Returns:
         dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
+    below_fits(model, par['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     m       = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     use     = m > 0
@@ -446,7 +486,7 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
     active  = np.ones(n_ev, bool)
     conv    = np.zeros(n_ev, bool)
     ## a start above the ground limit is put on it
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
     hi0 = pos[:, 2] > zt0
     pos[hi0, 2] = zt0[hi0]
     blo, bhi = model.fp.box()
@@ -496,7 +536,7 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
             off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
         dm[off] = 0.0
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
+        zl = ground_limit(model, pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1], par['below_m'])
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
         fr = np.where(up, np.clip((zl - pos[:, 2]) / np.where(dm[:, 2] > 0, dm[:, 2], 1.0), 0.0, 1.0), 1.0)
         ## an event already on the limit keeps its horizontal and time step, the vertical part removed
@@ -518,7 +558,7 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
         pos += dm[:, :3]
         tau += dm[:, 3]
         np.clip(pos, blo, bhi, out=pos)
-        zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+        zt = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
         hi = pos[:, 2] > zt
         pos[hi, 2] = zt[hi]
         n_it[active] = it
@@ -536,7 +576,7 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
     n_used = np.bincount(iev, (wf > 0).astype(float), n_ev).astype(int)
     rms = np.sqrt(num / np.maximum(den, 1e-30))
     ## held at the ground: the solution is on the ground limit of its column
-    clamped = pos[:, 2] >= model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    clamped = pos[:, 2] >= ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
     ## an event that starts or ends beside a column with no ground is not marked converged: nothing else of it changes
     void |= model.beside(pos[:, 0], pos[:, 1])
     conv &= ~void
@@ -727,15 +767,23 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
     the mean change of the active events at zero, the reweighting
-    schedule, and the step cap and ground rule of the absolute locations.
+    schedule, and the step cap, the rule of the faces and the ground
+    rule of the absolute locations: a step is cut at a face of the
+    grid of the fields, and no event in the system leaves the grid.
+    An event given off the grid is out of the system from the start,
+    its rows without weight: it is not active and is not moved. A
+    below_m under the last node of the fields in every column is
+    refused, as in locate_abs.
     With mult (the multiplicity of each pick, a bootstrap replicate) a
     row of picks a and b stands for its m_a m_b copies: it weighs
     sqrt(m_a m_b) more and counts m_a m_b times in the median and the
     deviation of the reweighting, 0 dropping it.
 
     Returns:
-        dict: pos, tau, active, n_dt, rms_dt, history, resid, w
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
+              (n_ev,) whether each event was given off the grid
     '''
+    below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     n_ev = len(pos0)
     ka, kb = pairs['ka'], pairs['kb']
@@ -743,12 +791,26 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     dt_obs = tt[ka] - tt[kb]
     m   = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
-    wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
-    cnt = (m[ka] * m[kb]).astype(np.int64)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-    hi0 = pos[:, 2] > zt0
+    ## an event given off the grid of the fields, its x or y past a face or its depth below the last node by more than
+    ## the rounding of a float table, is out of the system: its rows carry no weight and it is left where it was given
+    blo, bhi = model.fp.box()
+    eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
+    off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
+                | (pos[:, 2] < blo[2] - eps[2]))
+    ong      = ~off
+    w0[off[ei] | off[ej]] = 0.0
+    if off.any() and not (w0 > 0).any():
+        fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
+             'nothing to relocate')
+    ## the reweighting's scale and counts, from the weights left once the events off the grid are out
+    wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
+    cnt = np.where(w0 > 0, m[ka] * m[kb], 0.0).astype(np.int64)
+    ## the others are held to the grid, and a start above the ground limit is put on it
+    pos[ong] = np.clip(pos[ong], blo, bhi)
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+    hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
     hist = []
     rw   = np.ones(len(ka))
@@ -804,8 +866,12 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        ## the step is shortened along its direction where it would leave the grid of the fields
+        fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
+        dx   *= fe[:, None]
+        dtau *= fe
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1]) - par_loc['below_m']
+        zl = ground_limit(model, pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1], par_loc['below_m'])
         hi = (pos[:, 2] + dx[:, 2] > zl) & (dx[:, 2] > 0)
         fr = np.where(hi, np.clip((zl - pos[:, 2]) / np.where(dx[:, 2] > 0, dx[:, 2], 1.0), 0.0, 1.0), 1.0)
         on = hi & (fr < 1e-6)
@@ -815,8 +881,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         dtau *= fr
         pos += dx
         tau += dtau
-        zt  = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-        hi2 = pos[:, 2] > zt
+        pos[ong] = np.clip(pos[ong], blo, bhi)
+        zt  = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+        hi2 = ong & (pos[:, 2] > zt)
         pos[hi2, 2] = zt[hi2]
         hi |= hi2
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
@@ -829,4 +896,4 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w)
+                history=hist, resid=r, w=w, off=off)
