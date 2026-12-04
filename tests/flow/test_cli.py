@@ -1081,6 +1081,26 @@ def main():
     check('suggest has a wall time but no peak rss to suggest from',
           '00:05:00' in p.stdout and '-' in p.stdout, p.stdout)
 
+    ## a stale row of a flow that never submitted gives the plan's
+    ## reason, in the table and in --json alike (issue #244).
+    def stale_detail(task):
+        p = rrun('status', '--json')
+        row = next(r for r in json.loads(p.stdout) if r['task'] == task)
+        return row['state'], row['detail'], rrun('status').stdout
+    rrun('clean')
+    st, det, out = stale_detail('convert')
+    check('after gb clean a stale row says the output is missing',
+          (st, det) == ('stale', 'output ints.rsf is missing')
+          and 'output ints.rsf is missing' in out
+          and 'not submitted' not in out, f'{st} {det}: {out}')
+    rrun('run')
+    (rdir / 'flow.py').write_text(FLOWFILE % {'dd_type': 'bogus'})
+    rrun('run', expect=1)
+    st, det, out = stale_detail('convert')
+    check('after a refused run a stale row says what changed',
+          (st, det) == ('stale', 'param type changed (int -> bogus)')
+          and 'upstream convert will rebuild' in out, f'{st} {det}: {out}')
+
     ## pet-peeve 15: one gb run at a time per flow. a lock file in
     ## the workdir names the holder; a second run or a clean is
     ## refused, a plan is not. a lock whose pid is dead on this host
