@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 19:33 MST
+Updated 2026-12-03 20:07 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -385,6 +385,11 @@ The targets are `wind.rsf` and `sm.rsf`, names nothing above used, on
 purpose: `gb run` writes each target whether or not a file of that
 name is already there, and `gb clean` then removes it, so a target
 should never take the name of a file we made by hand.
+
+Coming from a build file, each habit (the dry run, the clean, one
+rule per shot, a rule with two targets, forcing a rebuild) is beside
+what replaces it in the table of `m8r-differences.md`, "The flow
+engine replaces SConstruct".
 
 Tool names resolve to the binaries beside `gb` on their own; the
 `gabbro.tools` wrappers typo-check keywords as we write them, and

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 19:28 MST
+Updated 2026-12-03 20:07 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -368,6 +368,15 @@ fit; what replaces it is a python API, not an SCons dialect
 | MD5 of every file, every run (the SCons signature model) | stat-tiered BLAKE2 content digests in `.gabbro/cache.db`, computed only when the stat fingerprint misses; `--verify hash` rehashes everything |
 | a rule that fetches raw data | `f.fetch(...)`: raw data ingested trusted, hashed once and never rehashed until `--verify=hash` (built in phase 4 with `f.map`) |
 | a result figure, drawn by vplot | `f.result(...)` collects targets (phase 4); pictures come from `gbgrey`/`gbwiggle`/`gbgraph` writing png, pdf, or svg (phase 6). vplot stays dead |
+| one rule per shot, made in a loop | `f.map(...)`: one task per element, each with its own key and output, and one job array under SLURM (`docs/tutorials/03-same-flow-on-slurm.md`) |
+| a rule whose command is a python function of our own | `f.add(Task(..., tool='py', action=fn))` (`docs/guide/python-cookbook.md`) |
+| a rule with two targets | a task has one output. A second file is written through the parameter that names it (`gbconvert hdr=`, `gbwinselect keepout=`), and a later task that reads it lists it and the first task's output (`docs/guide/formats.md`, "The same read inside a flow") |
+| one target brought up to date and nothing else | no counterpart: `gb run` brings the whole flow up to date, and takes no target. `gb plan` says which tasks that is, and `gb why <target>` what one target waits for |
+| a rebuild forced whatever the signatures say | no flag: a task runs when something it was made from has changed. To make one output again, `gb clean --targets out.rsf` and then `gb run`, which runs that task and what depends on it |
+| a parameter given on the command line of the build | no counterpart: the numbers are in the flow file, which the examples keep in one dictionary at its top. Editing one runs again exactly the tasks that use it, and `gb why` names it |
+| the commands printed as they run | `gb run` prints none. Every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
+| the message of a command that failed | the run stops with one line that names the task, the stage, and what the tool said; under SLURM each job's output is in `.gabbro/logs/<task>/` |
+| several plots composed into one figure, side by side or one over another | one python function drawing on matplotlib axes (`docs/guide/looking-at-data.md`); there are no movies |
 
 *Amended 2026-09-26 10:44 MDT: the left column names the other package's
 constructs in words and quotes none of its build-file syntax, the
