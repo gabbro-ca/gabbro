@@ -75,6 +75,8 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 
 **A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)**
 
+Needs scipy (pip install scipy, or the sim extra: pip install gabbro[sim]).
+
 ```sh
 gbspike n1=2 n2=1 > recs.rsf; gbspike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; gbmath n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | gbput n3=1 o3=1 > c.rsf; gbmembrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && gbdd type=float < g.rsf | gbmath result='floor(1000*input+0.5)' | gbdisfil
 ```

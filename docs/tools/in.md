@@ -49,6 +49,8 @@ n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
 
 **A chunkstore answers the same question in the same shape**
 
+Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
+
 ```sh
 gbspike n1=6 n2=4 pack=y > c.rsf && gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && gbin c.zarr
 ```

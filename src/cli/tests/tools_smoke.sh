@@ -1610,6 +1610,17 @@ check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
 check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
+# an example that needs an optional python module says so wherever it
+# is shown, with the extra that brings it (issue #258).
+check "doc shows what an example needs" "1" \
+    "$("$GB" doc noisecorr | grep -c '^    needs: scipy (pip install scipy, or the sim extra: pip install '"$NAME"'\[sim\])$')"
+check "describe carries what an example needs" "1" \
+    "$("$GB"membrane --describe | grep -c '"expect":"[^"]*","refuses":false,"needs":\["scipy"\]')"
+check "describe carries an empty needs" "1" \
+    "$("$GB"cp --describe | grep -c '"refuses":false,"needs":\[\]')"
+check "the tool page shows what an example needs" "1" \
+    "$(grep -c '^Needs scipy (pip install scipy, or the sim extra: ' \
+        "$(dirname "$0")/../../../docs/tools/noisecorr.md")"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
 check "find reaches parameter names" "3" \

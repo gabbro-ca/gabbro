@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-09-26 11:20 MDT
+Updated 2026-12-03 22:32 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -20,7 +20,7 @@ remove or retype one, without bumping the version.
   "inputs":      [{"name": "in.rsf", "count": "one", "format": "any",
                    "doc": "the data, any element type; stdin when no file is named"}],
   "examples":    [{"title": "...", "cmd": "gbspike ... | gbin",
-                   "expect": "n1=3 ...", "refuses": false}],
+                   "expect": "n1=3 ...", "refuses": false, "needs": []}],
   "references":  [],
   "params":      [{"name": "n1", "type": "int", "default": "all that remain",
                    "doc": "samples to keep on axis 1"}],
@@ -45,6 +45,10 @@ remove or retype one, without bumping the version.
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or
   in its stderr with a nonzero exit when `refuses` is true.
+  `needs` lists the optional python modules the example needs (a
+  `needs = [...]` in its `tool.toml`); the runner skips the example
+  out loud where one is absent, and `gb doc` and the manual page
+  print it above the command with how to install it.
 - `params[].type` is one of `int`, `float`, `string`, `bool`, `enum`;
   `default` is text, `null` when the default is derived from the
   input.
