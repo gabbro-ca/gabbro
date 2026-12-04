@@ -103,6 +103,15 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b96427b7` (2026-12-03) S17: the double branches test the type, with no constant that names every tool
+- `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
+- `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics
+- `46c26047` (2026-12-03) source-location spec: bestout= and peakout= are double for double input
+- `0293ec65` (2026-12-03) backproject: the page says peakout= is double for a double volume
+- `2e7473bc` (2026-12-03) corrpairs: out_type judges a store without a dtype by its array, so raytomo and refrhead run on it as before
+- `8257e40c` (2026-12-03) refrhead: a float gather's warnings name the base's lines, as before
+- `bbee6f80` (2026-12-03) backproject: a float volume's warnings name the base's lines, as before
+- `4584a0e1` (2026-12-03) srclocate: a float table's warnings name the base's lines, as before
 - `a6722a38` (2026-12-03) velan: the block tails are tlx and tly, names the clean-room gate passes
 - `dd8fe986` (2026-12-03) ftan-eikonal spec: sect. 2 says ftan reads recs= and ref= as float or double, eikonal as float
 - `30615fe5` (2026-12-03) ftan_core.h: the double wrapper nothing calls is dropped
@@ -115,7 +124,12 @@ Newest entries appear at the top of each section.
 - `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
 - `92d28fa1` (2026-12-03) test_reference: the rows of pwd's double cases are aligned by column
+- `923b7a74` (2026-12-03) backproject: a double volume gives double maps and peaks, stacked in double
+- `9edb275f` (2026-12-03) refrhead: a double gather or split= gives every output in double
+- `c161e2fd` (2026-12-03) raytomo: double curves give every output but hitsout= in double
 - `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
+- `17e593bc` (2026-12-03) srclocate: a double table gives a double cost map, vout= and bestout=
+- `bc0f445b` (2026-12-03) pairasym: a double volume gives a double table, computed in double throughout
 - `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
 - `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
 - `e4d459e5` (2026-12-03) pwsmooth: a double input or dip= field is smoothed in double and written as double

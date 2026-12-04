@@ -211,8 +211,9 @@ static const gb_param params_backproject[] = {
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
     { "peakout", "string", NULL,
-      "where to write each map's peak: float, n1 = 6 (velocity, "
-      "sign, x, y, peak, peak over the map's median), n2 = maps", NULL },
+      "where to write each map's peak: float, double for a double "
+      "volume, n1 = 6 (velocity, sign, x, y, peak, peak over the "
+      "map's median), n2 = maps", NULL },
 };
 static const char desc_backproject[] =
     "Locating a noise source by stacking the correlations themselves\n"
@@ -245,10 +246,13 @@ static const char desc_backproject[] =
     "normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\n"
     "peak, peak over the map's median) per map, and stderr says each and\n"
     "which is sharpest. Runs in the python package (numpy only); the\n"
-    "kept envelopes are held whole, pairs times lags in float32, and the\n"
-    "stack visits every node once per map, with a progress line on a\n"
-    "terminal; the outputs are named files. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "kept envelopes are held whole, pairs times lags in float32 (float64\n"
+    "for a double volume), and the stack visits every node once per map,\n"
+    "with a progress line on a terminal; the outputs are named files.\n"
+    "Real data (float, double or int); complex is refused. A double\n"
+    "volume gives the maps and peakout= as double (native_double),\n"
+    "computed in double throughout; any other gives float, as before.\n"
+    "recs= is a table and vels= a parameter: neither decides the type.\n";
 static const char *const usage_backproject[] = {
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
@@ -3824,7 +3828,10 @@ static const char desc_pairasym[] =
     "median asymmetry and apparent velocity. Runs in the python package\n"
     "(numpy only), a master at a time, with a progress line on a\n"
     "terminal; the output is a named file. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "int); complex is refused. A double volume gives a double table\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_pairasym[] = {
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
@@ -4716,8 +4723,8 @@ static const char *const refs_rayleigh[] = {
 
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
-      "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
-      "must be given", NULL },
+      "the pair geometry pickdisp wrote: float or double, n1 = 6, "
+      "n2 = pairs; must be given", NULL },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
       "or ox= is given, since the default grid takes three", NULL },
@@ -4840,13 +4847,14 @@ static const char desc_raytomo[] =
     "are inverted by as many worker processes as the task's cpus\n"
     "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
     "the ray operator, with the same bytes at any count. The outputs are\n"
-    "named files. Float data only.\n";
+    "named files. Float or double curves; double curves give every\n"
+    "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {
-    { "curves.rsf", "one", "float",
+    { "curves.rsf", "one", "float or double",
       "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_raytomo[] = {
@@ -5037,12 +5045,15 @@ static const char desc_refrhead[] =
     "refraction; zero for a value that does not exist. stackout= writes\n"
     "S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\n"
     "frequency). stderr says the measurement and why a depth is missing.\n"
-    "Runs in the python package (numpy only). Float data only.\n";
+    "Runs in the python package (numpy only). Float or double: a double\n"
+    "gather or split= gives every output as double (native_double),\n"
+    "computed in double throughout; fold=, splitfold= and column= are\n"
+    "tables and do not decide the type.\n";
 static const char *const usage_refrhead[] = {
     "" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
 };
 static const gb_input inputs_refrhead[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_refrhead[] = {
@@ -5553,8 +5564,9 @@ static const gb_param params_srclocate[] = {
       "where to write each node's best velocity times its sign, the "
       "map's axes", NULL },
     { "bestout", "string", NULL,
-      "where to write the best fit: float, n1 = 8 (x, y, velocity, "
-      "sign, cost, diffuse cost, reference cost, pairs fitted)", NULL },
+      "where to write the best fit: float, double for a double "
+      "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
+      "reference cost, pairs fitted)", NULL },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -5585,7 +5597,11 @@ static const char desc_srclocate[] =
     "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
     "fitted). Runs in the python package (numpy only), a row of nodes at\n"
     "a time, with a progress line on a terminal; the outputs are named\n"
-    "files. Real data (float, double or int); complex is refused.\n";
+    "files. Real data (float, double or int); complex is refused. A\n"
+    "double table gives the cost map, vout= and bestout= as double\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_srclocate[] = {
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",

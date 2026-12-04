@@ -87,7 +87,8 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 """
 
 references = [
@@ -101,7 +102,7 @@ references = [
 [[input]]
 name   = "curves.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named"
 
 [[example]]
@@ -118,7 +119,7 @@ refuses = true
 [[param]]
 name = "pairs"
 type = "string"
-doc  = "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given"
+doc  = "the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given"
 
 [[param]]
 name = "nx"

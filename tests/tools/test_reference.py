@@ -6693,6 +6693,42 @@ def test_raytomo(build, work):
         check('raytomo R2 residuals fall to nothing',
               res.shape == (2, 1) and res[1, 0] < 1e-6 * res[0, 0], repr(res))
 
+    ## R8, double through (issue #195): the curves of R2 as native_double,
+    ## values float32 cannot hold, give a double map equal to the model in
+    ## float64; every output but hitsout=, which counts, is double, and
+    ## pairs= is a table of the geometry that does not decide the type
+    grid = [f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed',
+            'niter=2000']
+    cpd  = work / 'rt_r8_curves.rsf'
+    write_double(cpd, c[:, None], [rsf.Axis(1, 1.0, 1.0, 'Frequency', 'Hz'),
+                                   rsf.Axis(len(c), 1.0, 0.0, 'Pair', None)])
+    o8   = work / 'rt_r8_map.rsf'
+    side = {n: work / f'rt_r8_{n}.rsf' for n in ('slowout', 'hitsout', 'resout', 'epsout')}
+    p    = run(build, 'raytomo', f'pairs={pp}', *grid, 'tol=1e-15', *[f'{n}={f}' for n, f in side.items()],
+               cpd, out=o8)
+    check('raytomo R8 nine in ten of the curves or more hold values float32 cannot',
+          np.count_nonzero(c != c.astype('=f4')) >= 0.9 * len(c), f'{np.count_nonzero(c != c.astype("=f4"))} of {len(c)}')
+    fmts = {n: out_format(f) for n, f in [('out', o8)] + list(side.items()) if f.exists()}
+    check('raytomo R8 double curves write every output native_double but hitsout=, which stays native_float',
+          p.returncode == 0 and fmts == {'out': 'native_double', 'slowout': 'native_double',
+                                         'hitsout': 'native_float', 'resout': 'native_double',
+                                         'epsout': 'native_double'}, p.stderr + str(fmts))
+    if p.returncode == 0:
+        got = read_output(o8).reshape(-1)
+        check('raytomo R8 the double map recovers the model in float64 to 1e-12 in every cell',
+              np.allclose(got, vtrue.ravel(), rtol=1e-12, atol=0),
+              f'max rel {np.abs(got / vtrue.ravel() - 1).max()}')
+        check('raytomo R8 slowout= is the reciprocal of the double map, exactly',
+              np.array_equal(read_output(side['slowout']).reshape(-1), 1.0 / got))
+    ppd  = work / 'rt_r8_pairs.rsf'
+    write_double(ppd, np.column_stack([np.zeros(len(xa)), np.arange(len(xa)) + 1, xa, ya, xb, yb]),
+                 [rsf.Axis(6, 1.0, 0.0, None, None), rsf.Axis(len(xa), 1.0, 0.0, 'Pair', None)])
+    o8c  = work / 'rt_r8_ctl.rsf'
+    p    = run(build, 'raytomo', f'pairs={ppd}', *grid, 'tol=1e-13', cp, out=o8c)
+    check('raytomo R8 [control] float curves with a double pairs= write native_float, the R2 map to the bit',
+          p.returncode == 0 and out_format(o8c) == 'native_float'
+          and np.array_equal(read_output(o8c), read_output(out)), p.stderr)
+
     ## R3: the checkerboard
     nx, ny, dx, dy, ox, oy = 20, 16, 100.0, 100.0, 0.0, 0.0
     xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 14)
@@ -7162,6 +7198,31 @@ def test_pairasym(build, work):
           g is not None and g.shape == (3, 9) and ref.shape == (3, 9) and 'dropped' not in p.stderr
           and np.allclose(g, ref, rtol=1e-5, atol=1e-6), f'{p.stderr} {g}')
 
+    ## S22, double through (issue #195): the volume of S1, whose values
+    ## float32 cannot hold, written as native_double, gives a double
+    ## table equal to the numpy evaluation in float64; recs= is a table
+    ## of the stations and does not decide the type
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(3, 1.0, 0.0, 'Master', None)]
+    vpd = work / 'sl_s22_vol.rsf'
+    write_double(vpd, vol, vax)
+    o22 = work / 'sl_s22_tab.rsf'
+    p   = run(build, 'pairasym', f'recs={rp}', *band, vpd, out=o22)
+    g   = read_output(o22).reshape(-1, 9) if p.returncode == 0 else None
+    ref = sl_asym_ref(vol, xy, o1, dt, 1.0, 4.0, 500.0, 2000.0)
+    check('pairasym S22 the volume holds values float32 cannot', bool(np.all(vol[0, 1] != vol[0, 1].astype('=f4'))))
+    check('pairasym S22 a double volume writes native_double',
+          p.returncode == 0 and out_format(o22) == 'native_double', p.stderr + (out_format(o22) if o22.exists() else ''))
+    check('pairasym S22 the double table equals the numpy evaluation of sect. 3 in float64 to 1e-12',
+          g is not None and g.shape == ref.shape and np.allclose(g, ref, rtol=1e-12, atol=0),
+          f'{np.abs(g - ref).max(axis=0) if g is not None and g.shape == ref.shape else g}')
+    rpd = work / 'sl_s22_recs.rsf'
+    write_double(rpd, xy, [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, 'Receiver', None)])
+    p   = run(build, 'pairasym', f'recs={rpd}', *band, vp, out=o22)
+    check('pairasym S22 [control] a float volume with a double recs= writes native_float, the S1 table to the bit',
+          p.returncode == 0 and out_format(o22) == 'native_float'
+          and np.array_equal(read_output(o22).reshape(-1, 9), got), p.stderr)
+
 
 def sl_stations(seed, n, span):
     rng = np.random.default_rng(seed)
@@ -7236,6 +7297,7 @@ def test_srclocate(build, work):
     if p.returncode != 0:
         return
     got = read_output(cost).reshape(len(gy), len(gx))
+    got5 = got
     xm, ym, xr, yr = xy[im[sel], 0], xy[im[sel], 1], xy[ir[sel], 0], xy[ir[sel], 1]
     ref = np.empty_like(got, dtype='=f8')
     for iy, y0 in enumerate(gy):
@@ -7251,6 +7313,48 @@ def test_srclocate(build, work):
     p = run(build, 'srclocate', f'recs={rp}', *scan, 'amin=0.95', tq, cost)
     check('srclocate refuses when no pair is one-sided',
           p.returncode != 0 and 'no one-sided pair' in p.stderr, p.stderr)
+
+    ## S23, double through (issue #195): a double table whose lags
+    ## float32 cannot hold, with the stations as a double recs=, gives
+    ## double maps and a double best node, the cost map equal to the
+    ## brute force in float64; recs= is a table of the stations and does
+    ## not decide the type
+    rpd = work / 'sl_s23_recs.rsf'
+    rax = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(xy), 1.0, 0.0, 'Receiver', None)]
+    write_double(rpd, xy, rax)
+    t64 = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / v0
+    t64 = t64 + 0.05 * np.random.default_rng(23).standard_normal(len(t64))
+    d64 = np.hypot(xy[ir, 0] - xy[im, 0], xy[ir, 1] - xy[im, 1])
+    tab = np.column_stack([im, ir, d64, 0.9 * np.where(t64 >= 0, 1.0, -1.0), t64,
+                           d64 / np.maximum(np.abs(t64), 0.01), np.full(len(im), 10.0),
+                           np.ones(len(im)), np.ones(len(im))])
+    td  = work / 'sl_s23_tab.rsf'
+    write_double(td, tab, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(len(im), 1.0, 0.0, 'Pair', None)])
+    c23, v23, b23 = work / 'sl_s23_cost.rsf', work / 'sl_s23_v.rsf', work / 'sl_s23_best.rsf'
+    p = run(build, 'srclocate', f'recs={rpd}', *scan, f'vout={v23}', f'bestout={b23}', td, c23)
+    check('srclocate S23 the table holds lags float32 cannot', bool(np.all(t64 != t64.astype('=f4'))))
+    check('srclocate S23 a double table writes the cost map, vout= and bestout= as native_double',
+          p.returncode == 0 and all(out_format(f) == 'native_double' for f in (c23, v23, b23)),
+          p.stderr + ' '.join(out_format(f) for f in (c23, v23, b23) if f.exists()))
+    if p.returncode == 0:
+        got = read_output(c23).reshape(len(gy), len(gx))
+        ref = np.empty((len(gy), len(gx)))
+        xm, ym, xr, yr = xy[im, 0], xy[im, 1], xy[ir, 0], xy[ir, 1]
+        for iy, y0 in enumerate(gy):
+            for ix, x0 in enumerate(gx):
+                dd = np.hypot(x0 - xm, y0 - ym) - np.hypot(x0 - xr, y0 - yr)
+                ref[iy, ix] = min(np.median(np.abs(t64 - dd / v)) for v in vels)
+        check('srclocate S23 the double cost map equals the brute force of sect. 3 item 6 in float64 to 1e-12',
+              np.allclose(got, ref, rtol=1e-12, atol=0), f'{np.abs(got / ref - 1).max()}')
+        b = read_output(b23).reshape(-1)
+        check('srclocate S23 the best residual is the least of the brute force to 1e-12',
+              abs(b[4] / ref.min() - 1) < 1e-12, f'{b[4]} against {ref.min()}')
+    ## the float stations of S5 in a double recs=: the S5 map, float
+    write_double(rpd, xy.astype('=f4'), rax)
+    p = run(build, 'srclocate', f'recs={rpd}', *scan, f'nsub={nsub}', 'seed=3', tq, c23)
+    check('srclocate S23 [control] a float table with a double recs= writes native_float, the S5 map to the bit',
+          p.returncode == 0 and out_format(c23) == 'native_float'
+          and np.array_equal(read_output(c23).reshape(len(gy), len(gx)), got5), p.stderr)
 
 
 def test_backproject(build, work):
@@ -7345,6 +7449,57 @@ def test_backproject(build, work):
     check('backproject S11 with every station at one point there is no pair, said in a line',
           p.returncode != 0 and '28 pair(s) of stations at one point dropped' in p.stderr
           and 'backproject: no pair to stack' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+
+    ## S24, double through (issue #195): the volume of S6, whose values
+    ## float32 cannot hold, as native_double and its stations as a double
+    ## recs=, gives double maps and peaks, the maps equal to the numpy
+    ## evaluation of sect. 3 item 7 in float64; the envelopes are held in
+    ## double for a double volume and in float32 for a float one, as
+    ## before. recs= is a table and vels= a parameter: neither decides
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    rax = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)]
+    vpd, rpd = work / 'sl_s24_vol.rsf', work / 'sl_s24_recs.rsf'
+    write_double(vpd, vol, vax)
+    write_double(rpd, xy, rax)
+    o24, k24 = work / 'sl_s24_maps.rsf', work / 'sl_s24_peaks.rsf'
+    bpa = ['flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500']
+    p = run(build, 'backproject', f'recs={rpd}', *bpa, f'peakout={k24}', vpd, out=o24)
+    check('backproject S24 the volume holds values float32 cannot', bool(np.all(vol[0, 1] != vol[0, 1].astype('=f4'))))
+    check('backproject S24 a double volume writes the maps and peakout= as native_double',
+          p.returncode == 0 and out_format(o24) == 'native_double' and out_format(k24) == 'native_double',
+          p.stderr + ' '.join(out_format(f) for f in (o24, k24) if f.exists()))
+    envs, pm, pr = [], [], []
+    for m in range(n):
+        for r in range(m + 1, n):
+            d = float(np.hypot(*(xy[r] - xy[m])))
+            u, e = sl_band_env(vol[m, r], dt, 1.0, 4.0, 0.1)
+            inw = np.abs(lag) <= d / 300.0
+            far = np.abs(lag) > d / 300.0 + 2.0
+            snr = e[inw].max() / np.sqrt(np.mean(u[far] ** 2)) if far.sum() >= 10 else 0.0
+            if snr >= 3.0:
+                envs.append(e / np.sqrt(np.mean(e[inw] ** 2)))
+                pm.append(m)
+                pr.append(r)
+    envs, pm, pr = np.array(envs), np.array(pm), np.array(pr)
+    ref = np.zeros((len(vels), len(gy), len(gx)))
+    for iy, y0 in enumerate(gy):
+        for ix, x0 in enumerate(gx):
+            dd = np.hypot(x0 - xy[pm, 0], y0 - xy[pm, 1]) - np.hypot(x0 - xy[pr, 0], y0 - xy[pr, 1])
+            for j, v in enumerate(vels):
+                k  = np.rint((dd / v - o1) / dt).astype(int)
+                ok = (k >= 0) & (k < n1)
+                ref[j, iy, ix] = envs[np.nonzero(ok)[0], k[ok]].sum() / len(pm)
+    if p.returncode == 0:
+        g24 = read_output(o24).reshape(len(vels), len(gy), len(gx))
+        check('backproject S24 the double maps equal the numpy evaluation of sect. 3 item 7 in float64 to 1e-12',
+              np.allclose(g24, ref, rtol=1e-12, atol=1e-300), f'{np.abs(g24 - ref).max()}')
+    ## the float stations of S6 in a double recs=: the S6 maps, float
+    write_double(rpd, xy.astype('=f4'), rax)
+    p = run(build, 'backproject', f'recs={rpd}', *bpa, vp, out=o24)
+    check('backproject S24 [control] a float volume with a double recs= writes native_float, the S6 maps to the bit',
+          p.returncode == 0 and out_format(o24) == 'native_float'
+          and np.array_equal(read_output(o24).reshape(got.shape), got), p.stderr)
 
 
 def test_srcloc_scale(build, work):
@@ -7682,8 +7837,11 @@ def sl_write_as(path, arr, axes, fmt):
 def test_srcloc_real_data(build, work):
     ## S17, real data only (#130): a complex volume, recs= or table is
     ## refused in one line that names the file, from a file or from
-    ## stdin; an int or double file holding the values of the float one
-    ## gives the float one's output, to the bit, as before
+    ## stdin; an int file holding the values of the float one gives the
+    ## float one's output, to the bit, as before. a double one gives it
+    ## in double (issue #195): to the bit once narrowed, and for
+    ## backproject, which stacks a double volume's envelopes in double,
+    ## to float32's rounding
     xy, rp, vp, tp = sl_point_case(work, 's17', 17)
     pa   = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
     bp   = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=1000']
@@ -7743,6 +7901,26 @@ def test_srcloc_real_data(build, work):
                 p   = go(rp, vp2, tp, out['ref'])
                 files = (rr, sl_write_as(work / f'sl_s17_vol_{tag}.rsf', vr, vax, fmt), tp)
             p = go(*files, outs[tool])
+            ## a tool that writes double for double input (issue #195)
+            ## gives the float output's values in double: narrowed, they
+            ## are the float output to the bit
+            if fmt == 'native_double' and tool != 'backproject':
+                check(f'{tool} S17 [control] a {tag} {what} give native_double whose narrowing is the '
+                      'float output, to the bit',
+                      p.returncode == 0 and out_format(outs[tool]) == 'native_double'
+                      and np.array_equal(read_output(outs[tool]).astype('=f4'), read_output(out['ref'])),
+                      p.stderr[-400:])
+                continue
+            ## backproject holds a float volume's envelopes in float32
+            ## and a double one's in double, so its double maps are the
+            ## float ones to float32's rounding, not to the bit
+            if fmt == 'native_double':
+                got, ref = read_output(outs[tool]), read_output(out['ref'])
+                check(f'{tool} S17 [control] a {tag} {what} give native_double, the float output to '
+                      'float32 rounding', p.returncode == 0 and out_format(outs[tool]) == 'native_double'
+                      and np.allclose(got, ref, rtol=1e-6, atol=1e-6 * np.abs(ref).max()),
+                      p.stderr[-400:])
+                continue
             check(f'{tool} S17 [control] a {tag} {what} give the float output, to the bit',
                   p.returncode == 0 and np.array_equal(read_output(outs[tool]), read_output(out['ref'])),
                   p.stderr[-400:])
@@ -11575,6 +11753,74 @@ def test_refrhead(build, work):
                             [(ga, np.full(len(off), 5.0)), (gb, np.full(len(off), 5.0))])
     check('refrhead H6 two halves of one head wave pass the split gate, and the whole is a refraction',
           vals['gate_split'] == 1 and vals['refraction'] == 1, f'{vals}')
+
+    ## H7, double through (issue #195): a gather whose values float32
+    ## cannot hold, written as native_double, gives the measurement,
+    ## stackout= and beamout= as double, each the module's evaluation of
+    ## sect. 5 in float64 on the same samples, to the bit. split= is a
+    ## second gather, a data input: a float gather with a double split=
+    ## is promoted to double, and so is the reverse; fold=, splitfold=
+    ## and column= are tables
+    g7, l7, o7 = rh_gather(4430.0, 1.0, noise=0.1, seed=7)
+    ax7  = [rsf.Axis(len(l7), 0.02, l7[0], 'lag', 's'), rsf.Axis(len(o7), 50.0, 0.0, 'offset', 'm')]
+    lag7 = l7[0] + 0.02 * np.arange(len(l7))
+    gd7  = work / 'rh_h7.rsf'
+    write_double(gd7, g7, ax7)
+    a7   = ['vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,7000', 'tmin=0.3', 'nboot=20', 'nbootc=5', 'nc=301']
+    out7 = {n: work / f'rh_h7_{n}.rsf' for n in ('out', 'stackout', 'beamout')}
+    p    = run(build, 'refrhead', *a7, f'stackout={out7["stackout"]}', f'beamout={out7["beamout"]}', gd7,
+               out=out7['out'])
+    check('refrhead H7 the gather holds values float32 cannot', bool(np.all(g7 != g7.astype('=f4'))))
+    check('refrhead H7 a double gather writes the measurement, stackout= and beamout= as native_double',
+          p.returncode == 0 and all(out_format(f) == 'native_double' for f in out7.values()),
+          p.stderr[-300:] + str([out_format(f) for f in out7.values() if f.exists()]))
+    par7 = dict(rh.PAR, nboot=20, nboot_c=5, nc=301, min_fold=3.0)
+    fd7  = np.full(len(o7), 3.0)
+    v7, m7, _ = rh.measure(g7, lag7, o7, fd7, 'pos', par7, (1.2, 1.9), (3000.0, 8000.0),
+                           (3000.0, 7000.0), 0.3, None)
+    row7 = np.array([v7[k] for k in rh.FIELDS], float)
+    if p.returncode == 0:
+        check('refrhead H7 the double measurement, moveout stack and slant stack are sect. 5 in float64, to the bit',
+              np.array_equal(read_output(out7['out']), np.where(np.isfinite(row7), row7, 0.0))
+              and np.array_equal(read_output(out7['stackout']), m7['S'])
+              and np.array_equal(read_output(out7['beamout']), m7['B']),
+              f'{read_output(out7["out"])} against {row7}')
+    ## a check apart from the module's numerics: the stack's traces have
+    ## unit peaks, the slant stack is phase only and the fields are
+    ## times, velocities and stack values, so the gather times 1e100,
+    ## which float32 holds as inf, gives the gather's own outputs
+    ge7  = work / 'rh_h7_e100.rsf'
+    write_double(ge7, g7 * 1e100, ax7)
+    oe7  = {n: work / f'rh_h7_e100_{n}.rsf' for n in ('out', 'stackout', 'beamout')}
+    q    = run(build, 'refrhead', *a7, f'stackout={oe7["stackout"]}', f'beamout={oe7["beamout"]}', ge7,
+               out=oe7['out'])
+    if p.returncode == 0 and q.returncode == 0:
+        rel = [float(np.abs(read_output(oe7[n]) - read_output(out7[n])).max() / np.abs(read_output(out7[n])).max())
+               for n in out7]
+        check('refrhead H7 the double gather times 1e100 gives its measurement, moveout stack and slant stack, '
+              'finite, to 1e-12 of their largest values',
+              all(np.isfinite(read_output(oe7[n])).all() for n in oe7) and max(rel) < 1e-12, f'{rel}')
+    else:
+        check('refrhead H7 the double gather times 1e100 runs', False, q.stderr[-300:])
+    ga7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=8)
+    gb7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=9)
+    sp7  = np.stack([ga7, gb7])
+    for tag, gtype, stype in (('a float gather with a double split=', 'f4', 'f8'),
+                              ('a double gather with a float split=', 'f8', 'f4')):
+        gp7, ss7 = work / f'rh_h7_g{gtype}.rsf', work / f'rh_h7_s{stype}.rsf'
+        (write_double if gtype == 'f8' else write_input)(gp7, g7 if gtype == 'f8' else g7.astype('=f4'), ax7)
+        (write_double if stype == 'f8' else write_input)(ss7, sp7 if stype == 'f8' else sp7.astype('=f4'),
+                                                         ax7 + [rsf.Axis(2, 1.0, 0.0, 'half', None)])
+        om7 = work / f'rh_h7_m{gtype}.rsf'
+        p   = run(build, 'refrhead', *a7, f'split={ss7}', gp7, out=om7)
+        gm  = g7 if gtype == 'f8' else g7.astype('=f4').astype('=f8')
+        sm  = sp7 if stype == 'f8' else sp7.astype('=f4').astype('=f8')
+        vm, _, _ = rh.measure(gm, lag7, o7, fd7, 'pos', par7, (1.2, 1.9), (3000.0, 8000.0),
+                              (3000.0, 7000.0), 0.3, None, [(sm[0], fd7), (sm[1], fd7)])
+        rm  = np.array([vm[k] for k in rh.FIELDS], float)
+        check(f'refrhead H7 {tag} is promoted: native_double, sect. 5 in float64 on those samples, to the bit',
+              p.returncode == 0 and out_format(om7) == 'native_double'
+              and np.array_equal(read_output(om7), np.where(np.isfinite(rm), rm, 0.0)), p.stderr[-300:])
 
 
 def main():

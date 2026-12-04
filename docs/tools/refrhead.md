@@ -58,13 +58,16 @@ fit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,
 refraction; zero for a value that does not exist. stackout= writes
 S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =
 frequency). stderr says the measurement and why a depth is missing.
-Runs in the python package (numpy only). Float data only.
+Runs in the python package (numpy only). Float or double: a double
+gather or split= gives every output as double (native_double),
+computed in double throughout; fold=, splitfold= and column= are
+tables and do not decide the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
 
 ## Parameters
 
