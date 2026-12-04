@@ -1,6 +1,6 @@
 // an input or output that is RSF, a Zarr store or an Arrow stream, picked
-// by name or by the caller (and, on the standard streams, by what arrives
-// or GB_STREAM), so a tool reads and writes them all the same way.
+// by name or by the caller (and on stdin by what arrives), so a tool reads
+// and writes them all the same way.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -57,20 +57,9 @@ impl Container {
     }
 }
 
-/// How a pipe on stdout is written: an arrow stream unless GB_STREAM=rsf
-/// (for the C tools downstream).
-fn pipes_rsf() -> Result<bool> {
-    match std::env::var("GB_STREAM").as_deref() {
-        Ok("rsf") => Ok(true),
-        Ok("arrow") | Ok("") | Err(_) => Ok(false),
-        Ok(v) => bail!("GB_STREAM={v}: rsf or arrow"),
-    }
-}
-
-/// Whether stdout is written as RSF when nobody named a format: an RSF
-/// layout asks for it, as does GB_STREAM=rsf or stdout redirected onto a
-/// `.rsf` file.
-fn stdout_rsf(layout: Layout) -> Result<bool> {
+/// Whether stdout is written as RSF when nobody named a container: an
+/// RSF layout asks for it, as does stdout redirected onto a `.rsf` file.
+fn stdout_rsf(layout: Layout) -> bool {
     // RETIRE: the redirect guess (looking at the file stdout points to)
     // exists for `gb x < in.rsf > out.rsf`, which is how the C tools are
     // used. A container given outright (`--format rsf` on the command
@@ -83,7 +72,7 @@ fn stdout_rsf(layout: Layout) -> Result<bool> {
             .and_then(|h| stream_path(Std::Out, h))
             .is_some_and(|r| r.extension().is_some_and(|e| e == "rsf"))
     };
-    Ok(layout != Layout::Auto || pipes_rsf()? || redirected())
+    layout != Layout::Auto || redirected()
 }
 
 /// An opened input.
@@ -196,8 +185,8 @@ impl Writer {
     /// The output at `path` (stdout for None) as `container`, refused when
     /// it would overwrite one of `inputs`. Without a container, a named
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
-    /// stdout is an arrow stream unless GB_STREAM=rsf, an RSF layout is
-    /// asked for, or it is redirected onto a `.rsf` file. Only RSF has
+    /// stdout is an arrow stream unless an RSF layout is asked for or it
+    /// is redirected onto a `.rsf` file. Only RSF has
     /// layouts, and a store can't go to stdout.
     pub fn create_as(path: Option<&Path>, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
         let kind = match (container, path) {
@@ -205,7 +194,7 @@ impl Writer {
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
             (None, Some(p)) if writes_store(p) => Container::Zarr,
             (None, Some(_)) => Container::Rsf,
-            (None, None) if stdout_rsf(layout)? => Container::Rsf,
+            (None, None) if stdout_rsf(layout) => Container::Rsf,
             (None, None) => Container::Arrow,
         };
         if layout != Layout::Auto && kind != Container::Rsf {

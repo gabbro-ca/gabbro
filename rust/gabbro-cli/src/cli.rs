@@ -51,7 +51,7 @@ pub struct Common {
     pub out: Option<PathBuf>,
     /// the output's format, whatever its name says (the only way to pick
     /// one for '-'). Without it: a store, unless the name ends in .rsf or
-    /// .arrows, and on stdout an arrow stream, or RSF with GB_STREAM=rsf
+    /// .arrows, and on stdout an arrow stream
     #[arg(long, value_enum, value_name = "FORMAT", help_heading = "Output")]
     pub format: Option<OutFormat>,
     /// where an RSF output's samples go (RSF only; on stdout it means RSF).

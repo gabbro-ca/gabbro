@@ -142,7 +142,7 @@ fn redirected_stdin_reads_a_split_input() {
 #[test]
 fn an_rsf_pipe_is_packed() {
     let dir = workdir("pipe");
-    let mut child = gb(&dir, &["transp"]).env("GB_STREAM", "rsf").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut child = gb(&dir, &["transp", "--format", "rsf"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(&packed(&samples())).unwrap();
     let o = ok(child.wait_with_output().unwrap());
     fs::write(dir.join("out.rsf"), &o.stdout).unwrap();
@@ -419,11 +419,9 @@ fn arrows_files_named_or_redirected_are_the_same_stream() {
     assert_eq!(fs::read(dir.join("named.arrows")).unwrap(), fs::read(dir.join("redirected.arrows")).unwrap());
     ok(gb(&dir, &["window", "--rsf-binary", "packed", "named.arrows", "back.rsf"]).output().unwrap());
     assert_eq!(read_rsf(&dir.join("back.rsf")).2, samples());
-    // a stream has no layouts, and GB_STREAM takes only its two names
+    // a stream has no layouts
     assert!(!gb(&dir, &["window", "--rsf-binary", "packed", "in.rsf", "p.arrows"]).output().unwrap().status.success());
     assert!(!dir.join("p.arrows").exists());
-    let o = gb(&dir, &["window", "in.rsf"]).env("GB_STREAM", "hdf5").output().unwrap();
-    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("GB_STREAM"));
 }
 
 #[test]
@@ -445,23 +443,15 @@ fn a_pipe_cut_before_its_end_marker_fails_downstream() {
 fn a_dash_output_takes_the_format_it_is_given() {
     let dir = workdir("dash_format");
     let input = packed(&samples());
-    // rsf on a pipe without GB_STREAM, packed since a pipe has no name
+    // rsf on a pipe, packed since a pipe has no name
     let rsf = piped(&dir, &["transp", "-", "-", "--format", "rsf"], &input);
     fs::write(dir.join("rsf.rsf"), &rsf).unwrap();
     let (hdr, bin, data) = read_rsf(&dir.join("rsf.rsf"));
     assert_eq!(bin, Path::new("stdin"), "a pipe should get a packed file:\n{hdr}");
     assert_eq!(data, transposed(&samples()));
-    // arrow on a pipe even when GB_STREAM asks for rsf: the flag wins
-    let mut child = gb(&dir, &["transp", "-o", "-", "--format", "arrow"])
-        .env("GB_STREAM", "rsf")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.take().unwrap().write_all(&input).unwrap();
-    let arrow = ok(child.wait_with_output().unwrap()).stdout;
-    assert_eq!(&arrow[..4], &[0xff; 4], "--format arrow should beat GB_STREAM=rsf");
+    // arrow, also given outright, and through -o
+    let arrow = piped(&dir, &["transp", "-o", "-", "--format", "arrow"], &input);
+    assert_eq!(&arrow[..4], &[0xff; 4]);
     // a store is a directory, which stdout can't be
     let o = gb(&dir, &["transp", "-", "-", "--format", "zarr"]).stdin(File::open(dir.join("rsf.rsf")).unwrap()).output().unwrap();
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("standard output"), "{}", String::from_utf8_lossy(&o.stderr));
@@ -489,7 +479,7 @@ fn format_beats_the_name_and_the_redirect() {
 fn rsf_binary_is_only_for_rsf() {
     let dir = workdir("rsf_binary");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
-    // on a pipe it means rsf, as GB_STREAM=rsf would
+    // on a pipe it means rsf
     let p = piped(&dir, &["transp", "--rsf-binary", "packed"], &packed(&samples()));
     assert!(p.starts_with(b"n1=") || String::from_utf8_lossy(&p[..64.min(p.len())]).contains("n1="), "expected an rsf header");
     // with a named rsf output it picks where the samples go
@@ -506,4 +496,43 @@ fn rsf_binary_is_only_for_rsf() {
     // datapath on a pipe is refused: a pipe has no name to place a binary by
     let o = gb(&dir, &["transp", "--rsf-binary", "datapath"]).stdin(File::open(dir.join("in.rsf")).unwrap()).stdout(Stdio::piped()).output().unwrap();
     assert!(!o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn the_environment_does_not_pick_a_pipes_format() {
+    // GB_STREAM is gone: a pipe is an arrow stream unless the command says
+    let dir = workdir("no_gb_stream");
+    let mut child = gb(&dir, &["transp"]).env("GB_STREAM", "rsf").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&packed(&samples())).unwrap();
+    let o = ok(child.wait_with_output().unwrap());
+    assert_eq!(&o.stdout[..4], &[0xff; 4]);
+}
+
+/// A python to run the compat shim with, if there is one.
+fn python() -> Option<&'static str> {
+    ["python3", "python"].into_iter().find(|p| Command::new(p).arg("--version").output().is_ok_and(|o| o.status.success()))
+}
+
+#[test]
+fn the_compat_shim_writes_rsf_whatever_the_name() {
+    // the C tools write RSF to any name and any pipe, so the shim in front
+    // of the rust gb has to as well
+    let Some(py) = python() else {
+        eprintln!("no python, skipping the compat shim");
+        return;
+    };
+    let shim = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("compat").join("gb");
+    let dir = workdir("compat_rsf");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let shim_cmd = |args: &[&str]| {
+        let mut c = Command::new(py);
+        c.arg(&shim).args(args).current_dir(&dir).env("GB_RUST", GB).env("GB_DATAPATH", dir.join("dp"));
+        c
+    };
+    ok(shim_cmd(&["window", "in.rsf", "out=plain", "pack=y"]).output().unwrap());
+    assert!(dir.join("plain").is_file(), "out=plain should be an RSF file, not a store");
+    assert_eq!(read_rsf(&dir.join("plain")).2, samples());
+    let o = ok(shim_cmd(&["transp"]).stdin(File::open(dir.join("in.rsf")).unwrap()).stdout(Stdio::piped()).output().unwrap());
+    fs::write(dir.join("piped.rsf"), &o.stdout).unwrap();
+    assert_eq!(read_rsf(&dir.join("piped.rsf")).2, transposed(&samples()));
 }
