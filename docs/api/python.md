@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-03 18:00 MST
+Updated 2026-12-03 18:10 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -40,8 +40,9 @@ A python-backed tool is a function first (ADR 0046, the amendment of
 its page's parameters as typed keyword arguments, returns the result
 as a `MemoryStore` (a tool with side outputs, a mapping of output
 name to store, `out` first), and refuses with `gabbro.ToolError`.
-Eighteen are converted so far; the other follows. A text output is a
-store too: `datavec` returns its `textout` as a store of the text's
+Nineteen are converted: every python-backed tool but `convert` and
+the plot tools, which are exempt (ADR 0046). A text output is a store
+too: `datavec` returns its `textout` as a store of the text's
 bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro
@@ -117,6 +118,10 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
       members: [run]
 
 ::: gabbro.passive.rayleigh
+    options:
+      members: [run]
+
+::: gabbro.passive.jointvs
     options:
       members: [run]
 

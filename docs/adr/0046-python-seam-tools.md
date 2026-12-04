@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-03 18:00 MST
+Updated 2026-12-03 18:10 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -168,3 +168,5 @@ modules are left to convert.
 **Converted 2026-12-03 04:00 MST:** `pairasym`, `srclocate`, `backproject` and `refrhead`, with `corrpairs`, the helper the first three share. A tool with side outputs (`srclocate`, `backproject`, `refrhead`) returns them by name with `out` first and lists them in `OUTPUTS`; what its command line printed after writing its result, its function reports as a closing note, which the command line still prints once the result is written.
 
 **Converted 2026-12-03 18:00 MST (issue #197, the last batch):** `rayleigh`, which returns its curves as one store with the keys `rayleigh_kind` and `rayleigh_unit`; one module, `jointvs`, is left to convert.
+
+**Converted 2026-12-03 18:10 MST (issue #197, the last batch):** `jointvs`, which returns `out` and its side outputs `kappaout`, `sdout`, `sdkout`, `sdbjout`, `sensout`, `senskout`, `topout`, `predout`, `compout` (with `companion`), `ladderout` (with a ladder) and `funcout` (with `funcs`) by name, each named in `OUTPUTS`. A side output is computed the first time it is read, so the functionals and the Hutchinson posterior cost a python caller nothing until then, and `main(argv)` writes the model before them, as the program always did. `ckpt=`, a directory of every rung's model written as the rungs end, stays an argument. Its pool of workers is forked, as `membrane`'s and `raytomo`'s are. No module is left to convert, and `scripts/check_seam.py`'s `NOT_YET` is empty.

@@ -1503,6 +1503,100 @@ def surface_waves(build, work, rsf, store, np):
     parameters_first(build, 'rayleigh', rayleigh.run, m3, dict(mode=-1, fmin=1, fmax=2, nf=3),
                      ['mode=-1', 'fmin=1', 'fmax=2', 'nf=3'], ['fmin=1', 'fmax=2', 'nf=3'])
 
+    ## ---- jointvs: a table in, a volume and its side outputs out --------
+    from gabbro.passive import jointvs
+    omp = os.environ.get('OMP_NUM_THREADS')
+    os.environ['OMP_NUM_THREADS'] = '1'
+    tab = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
+              [rsf.Axis(7), rsf.Axis(2)])
+    st  = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
+    rows = [[f, v, 0.05, 0, 0, c, 0] for c in range(4) for f, v in ((0.5, 2600 + 50 * c), (1, 2100 + 30 * c))]
+    tab4 = put('jv_t4.rsf', rows, [rsf.Axis(7), rsf.Axis(8)])
+    cl4  = put('jv_c4.rsf', [[c % 2, c // 2, 1000.0 * (c % 2), 1000.0 * (c // 2), 100.0 + 20 * c] for c in range(4)],
+               [rsf.Axis(5), rsf.Axis(4)])
+    cl2  = put('jv_c2.rsf', [[c, 0, 1000.0 * c, 0.0, 100.0] for c in range(2)], [rsf.Axis(5), rsf.Axis(2)])
+    fn4  = put('jv_f4.rsf', [[0, 0, 0, 1], [0, 1, 0, -1], [1, 2, -200, 1], [1, 3, -200, -1]],
+               [rsf.Axis(4), rsf.Axis(4)])
+    col  = dict(start=st, hang='fixed', th=(600, 600), ndeep=0)
+    cargs = [f'start={st}', 'hang=fixed', 'th=600,600', 'ndeep=0']
+    side = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout')
+    calls = [
+        ('a ladder of two rungs, the companion and the Hutchinson posterior', tab,
+         dict(col, betas=(1, 10), niter=2, nprobe=8, hutmaxit=50, companion=True),
+         cargs + ['betas=1,10', 'niter=2', 'nprobe=8', 'hutmaxit=50', 'companion=y'],
+         ('out',) + side + ('compout', 'ladderout')),
+        ('four cells at fixed weights with two functionals', tab4,
+         dict(col, cells=cl4, betalat=1, betaver=3, niter=2, nprobe=0, funcs=fn4, quiet=True),
+         cargs + [f'cells={cl4}', 'betalat=1', 'betaver=3', 'niter=2', 'nprobe=0', f'funcs={fn4}', 'quiet=y'],
+         ('out',) + side + ('funcout',)),
+    ]
+
+    def every(src, **kw):
+        res = jointvs.run(src, **kw)
+        for v in res.values():
+            v.array
+        return res
+    for i, (what, src, kw, argv, outs) in enumerate(calls):
+        paths = [f'jv{i}.rsf'] + [f'jv{i}_{n}.rsf' for n in outs[1:]]
+        p     = shell(build, 'jointvs', *argv, *[f'{n}={f}' for n, f in zip(outs[1:], paths[1:])], src, paths[0])
+        check(f'jointvs {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('jointvs', every, src, **kw)
+        if res is None:
+            continue
+        held_out(f'jointvs {what}', res, outs, paths, work, rsf, store, np)
+        check(f'jointvs {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('jointvs [control]: the Hutchinson posterior moves sdout off the block-Jacobi estimate',
+          Path('jv0_sdout.rsf').read_bytes() != Path('jv0_sdbjout.rsf').read_bytes())
+    res, _, _ = by_tool('jointvs', jointvs.run, held_copy(tab, rsf, store, np),
+                        **dict(calls[0][2], start=held_copy(st, rsf, store, np)))
+    if res is not None:
+        for n in ('out', 'sdout', 'ladderout'):
+            same_as_file(f'jointvs from stores held in memory, {n}', res[n], f'jv0{"" if n == "out" else "_" + n}.rsf',
+                         rsf, np)
+        check('jointvs: the volume carries the run\'s keys and says where it came from',
+              set(res['out'].header) == {k for k in rsf.open('jv0.rsf').header if k.startswith('jointvs_')}
+              and res['out'].header['jointvs_beta_ver'] == '1'
+              and len(res['out'].history) == 1 and res['out'].history[0].startswith('# jointvs ')
+              and 'start:(memory) th:600,600' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    for what, kw, argv in [
+            ('a call without start=', dict(hang='fixed'), ['hang=fixed']),
+            ('a single column under hang=abs without zsurf=', dict(col, hang='abs'), cargs[:1] + cargs[2:]),
+            ('a negative rung of the ladder', dict(col, betas=(1, -1)), cargs + ['betas=1,-1']),
+            ('a row of a cell cells= does not hold', dict(col, cells=cl2), None)]:
+        src = tab4 if argv is None else tab
+        got = refused(jointvs.run, src, **kw)
+        p   = shell(build, 'jointvs', *(argv or cargs + [f'cells={cl2}']), src, 'jvbad.rsf')
+        check(f'jointvs refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'jointvs' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'jointvs: {got[1]}\n' and not Path('jvbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'jointvs', jointvs.run, tab, dict(col, polish=-1), cargs + ['polish=-1'], cargs)
+    ## run() from a script that does not guard its top level, on two
+    ## workers: the pool forks them, so the script is not imported again
+    Path('jvpool.py').write_text(
+        'import sys\n'
+        f'sys.path.insert(0, {str(HERE.parent.parent / "python")!r})\n'
+        'from gabbro.io import store\n'
+        'from gabbro.passive import jointvs\n'
+        f'res = jointvs.run({tab4!r}, start={st!r}, cells={cl4!r}, hang="fixed", th=(600, 600), ndeep=0,\n'
+        '                  betalat=1, betaver=3, niter=2, nprobe=0, quiet=True)\n'
+        'store.write("jvpool.rsf", res["out"], pack=True)\n'
+        'print(jointvs.task_cpus())\n')
+    p = subprocess.run([sys.executable, '-B', 'jvpool.py'], capture_output=True, text=True,
+                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+    check('jointvs.run() on a pool of two from an unguarded script runs, printing nothing else',
+          p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
+          f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
+    if Path('jvpool.rsf').exists():
+        same_as_file('jointvs on a pool of two', rsf.open('jvpool.rsf'), 'jv1.rsf', rsf, np)
+    if omp is None:
+        del os.environ['OMP_NUM_THREADS']
+    else:
+        os.environ['OMP_NUM_THREADS'] = omp
+
 
 if __name__ == '__main__':
     sys.exit(main())

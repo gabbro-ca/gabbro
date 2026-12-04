@@ -82,9 +82,7 @@ STARTED_WITH = frozenset((
 
 ## the modules still to convert. take a name off when its module
 ## gains run(); the gate fails until you do.
-NOT_YET = {
-    'passive.jointvs',
-}
+NOT_YET = set()
 
 ## the modules whose work is not one store, so they keep main(argv)
 ## alone (ruled 2026-12-02, issue #197): convert writes formats other
