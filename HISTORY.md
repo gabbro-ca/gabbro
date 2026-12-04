@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
