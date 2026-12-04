@@ -66,11 +66,24 @@ fail=0
 checks=0
 skips=0
 
+# a stage of a check's pipe that refuses prints on a stderr the check
+# does not redirect, while the exit status the check holds may still
+# match (issue #312). so the script's stderr goes to a file, its own
+# lines to fd 3, and a check after which the file is not empty fails,
+# naming what was printed.
+exec 3>&2 2>> "$WORK/stray.err"
+
 check() {
     # check <name> <expected> <actual>
     checks=$((checks + 1))
     if [ "$2" != "$3" ]; then
-        printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3" >&2
+        printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3" >&3
+        fail=$((fail + 1))
+    fi
+    if [ -s "$WORK/stray.err" ]; then
+        printf 'FAIL %s\n  a stage printed on a stderr no check reads:\n' "$1" >&3
+        sed 's/^/    /' "$WORK/stray.err" >&3
+        : > "$WORK/stray.err"
         fail=$((fail + 1))
     fi
 }
@@ -422,14 +435,14 @@ if [ -n "$PY" ]; then
 check "a flow verb imports nothing lying in the working directory" "0 1" \
     "$(cd "$WORK/planted" && "$GB" status > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'no flow file at flow.py' "$WORK/planted.out")"
 else
-    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&2
+    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&3
     skips=$((skips + 1))
 fi
 if [ -n "$PYNP" ]; then
 check "a python-backed tool imports nothing lying in the working directory" "0 1" \
     "$(cd "$WORK/planted" && "$GB"spike n1=4 n2=2 | "$GB"raytomo > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'raytomo: pairs= must be given' "$WORK/planted.out")"
 else
-    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&3
     skips=$((skips + 1))
 fi
 # an output that is the file on standard input (the 2026-10-10 review,
@@ -485,7 +498,7 @@ if [ "$(id -u)" -ne 0 ]; then
 check "a header that cannot be created leaves no empty mirror directory" "1 absent" \
     "$("$GB"window n1=2 out="$WORK/ro_dir/x.rsf" < "$WORK/a.rsf" >/dev/null 2>&1; echo $?) $(find "$GB_DATAPATH" -type d -name ro_dir | grep -q . && echo present || echo absent)"
 else
-    printf 'tools_smoke: skipping 1 check (root writes through a read-only directory)\n' >&2
+    printf 'tools_smoke: skipping 1 check (root writes through a read-only directory)\n' >&3
     skips=$((skips + 1))
 fi
 chmod 700 "$WORK/ro_dir"
@@ -2665,8 +2678,9 @@ check "dispersion aligns the moveout at c = 1" \
     "$("$GB"spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | "$GB"disfil)"
 check "dispersion refuses a missing nv=" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 > /dev/null 2>&1; echo $?)"
-check "dispersion refuses two traces at one offset" "1" \
-    "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"put d2=0 > "$WORK/disp_same.rsf"
+refuses "dispersion refuses two traces at one offset" "dispersion: traces 0 and 1" \
+    "$WORK/disp_same.rsf" dispersion vmin=1 vmax=2 nv=2
 # a two-sided lag gather puts its time axis before zero, and the
 # transform would read the acausal lags as arrivals (the first
 # review's 3.10); the refusal names the window that fixes it.
@@ -2748,7 +2762,7 @@ check "pickdisp refuses RR read with the vertical kernel" \
     "pickdisp: block RR reads with kernel=dj1, not kernel=j0" \
     "$("$GB"spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | "$GB"put xcorr_blocks=ZZ,RR | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 block=RR out="$WORK/pd_curves.rsf" 2>&1 >/dev/null)"
 else
-    printf 'tools_smoke: skipping 5 pickdisp checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 5 pickdisp checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 5))
 fi
 
@@ -2765,7 +2779,7 @@ check "raytomo refuses a missing grid" "1" \
 check "raytomo refuses a station outside the grid" "1" \
     "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=1 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 3))
 fi
 # ---- pairasym, srclocate, backproject ------------------------------
@@ -2792,7 +2806,7 @@ check "backproject peaks at station 0 for 1000 m/s" \
 check "backproject refuses missing velocities" "1" \
     "$("$GB"spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | "$GB"backproject recs="$WORK/sl_recs.rsf" flo=0.5 fhi=4 vlo=500 dx=500 out="$WORK/bp_maps.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 5))
 fi
 
@@ -2823,7 +2837,7 @@ check "ddreloc brings two events back to their depths" \
     "   0:           500          400" \
     "$("$GB"ddreloc ttp="$WORK/eq_tt.rsf" ground="$WORK/eq_vel.rsf" hypo="$WORK/eq_ddstart.rsf" minlnk=5 mindt=1 "$WORK/eq_ddpicks.rsf" "$WORK/eq_dd.rsf" 2>/dev/null && "$GB"window n1=1 f1=2 < "$WORK/eq_dd.rsf" | "$GB"math result="floor(input+0.5)" | "$GB"disfil)"
 else
-    printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 3))
 fi
 # the stations run as many at once as mem= allows. four stations on a
@@ -2866,7 +2880,7 @@ check "elevslice reads the layer at each elevation" \
 check "recovery refuses a missing reference" "1" \
     "$("$GB"recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 "$WORK/vb_v.rsf" "$WORK/rc_t.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 4 noise-synthetics checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 4 noise-synthetics checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 4))
 fi
 
@@ -2942,7 +2956,7 @@ check "rayleigh gives a Poisson half space 0.9194 of its Vs" \
 check "rayleigh refuses Vp at or below 2/sqrt(3) Vs" "1" \
     "$("$GB"spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,2000,2000 | "$GB"rayleigh fmin=1 fmax=1 nf=1 out="$WORK/ray_c.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 rayleigh checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 rayleigh checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2957,7 +2971,7 @@ check "jointvs inverts one column and names its weights" 'jointvs_beta_ver="1"' 
 check "jointvs refuses a table without a start column" "1" \
     "$("$GB"jointvs "$WORK/jv_t.rsf" "$WORK/jv_vs.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 jointvs checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 jointvs checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2974,7 +2988,7 @@ check "datavec writes one eikonal row for one station" 'datavec_rows="1"' \
 check "datavec refuses a call without eik=" "1" \
     "$("$GB"datavec recs="$WORK/dv_r.rsf" "$WORK/dv_t.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 datavec checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 datavec checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2987,14 +3001,14 @@ check "refrhead measures a head wave's phase velocity" "   0:          4440" \
 check "refrhead refuses a gather without a velocity window" "1" \
     "$("$GB"math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | "$GB"refrhead band=1.2,1.9 roff=3000,8000 out="$WORK/rh.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
-        "$checks" "$fail" "$skips" >&2
+        "$checks" "$fail" "$skips" >&3
 else
-    printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2
+    printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&3
 fi
 [ "$fail" -eq 0 ]
