@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 18:03 MST
+Updated 2026-12-03 18:37 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -46,6 +46,11 @@ gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
     gbsmooth rect1=3 | gbattr
 ```
 
+A picture is one more stage: end the pipe in `gbgrey out=first.png`
+in place of `gbattr`, with a `python3` that has numpy and matplotlib
+on `PATH`, and open the file. `docs/guide/looking-at-data.md` has the
+rest.
+
 `gb list` names every tool; `gb doc <tool>` prints its manual
 (usage, what it reads, parameters, worked examples), `gb find
 <pattern>` searches all of them, and every tool answers `--help`.
@@ -87,8 +92,8 @@ which is safe to skip. Then, in order:
    order, and `examples/README.md`, eleven flows that each hold their
    outputs to a known answer; `examples/shot_gather` makes a gather,
    windows it, filters it, and plots it.
-3. `docs/guide/README.md` for the data model, axis ordering, the
-   rebuild model, resources and executors, and provenance; coming
+3. `docs/guide/README.md` for looking at data, the data model, axis
+   ordering, the rebuild model, resources and executors, and provenance; coming
    from Madagascar, `docs/migrating/from-madagascar.md`.
 4. `PLAN.md` for the complete design, legal reasoning, and roadmap.
 5. `CLEANROOM.md` for the binding contribution rules. Read before writing

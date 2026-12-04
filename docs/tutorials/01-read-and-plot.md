@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-12-03 18:11 MST
+Updated 2026-12-03 18:37 MST
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -230,6 +230,9 @@ gather-tool.png
 
 - `docs/tutorials/02-first-flow.md` makes the same gather, filters
   it, and draws it as a flow that rebuilds only what changed.
+- `docs/guide/looking-at-data.md` has the rest of the pictures:
+  wiggles, curves and spectra from the shell, panels and overlays, a
+  colour bar, and frames of a cube on one scale.
 - `docs/guide/axis-ordering.md` has the convention from all three
   sides (the header, C, python) and the bugs it causes.
 - `docs/guide/data-model.md` explains the header, the two layouts,

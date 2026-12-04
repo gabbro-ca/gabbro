@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 18:19 MST
+Updated 2026-12-03 18:37 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -182,7 +182,16 @@ gbin spikes.rsf                 # describe: shape, sampling, size
 gbwindow f1=300 n1=400 j2=2 < spikes.rsf | gbsmooth rect1=3 > smooth.rsf
 gbattr smooth.rsf               # statistics over the values
 gbdisfil count=10 smooth.rsf    # the first ten values, as text
+gbgrey out=smooth.png < smooth.rsf    # a picture of it
 ```
+
+The last line draws the file. Every picture here is a file, written
+as a png, pdf or svg by `gbgrey`, `gbwiggle` or `gbgraph`, and no tool
+opens a window: we look at it with `open smooth.png` on a Mac or
+`xdg-open smooth.png` on Linux. The three tools need the python of
+the install block above, for numpy and matplotlib.
+`guide/looking-at-data.md` has the rest: wiggles, curves and spectra,
+panels, overlays and a colour bar.
 
 Every value that pipeline reports has a closed form; the derivation
 is in `tests/tools/test_reference.py` under `test_pipeline`.

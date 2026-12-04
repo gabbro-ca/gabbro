@@ -1,8 +1,8 @@
 # What to read, and what to skip
 
-Updated 2026-12-03 17:59 MST
+Updated 2026-12-03 18:37 MST
 
-The tree holds 304 Markdown files: this map, and 303 others in three
+The tree holds 305 Markdown files: this map, and 304 others in three
 piles, the pages a user reads, the pages a contributor reads, and the
 project's own record, which nobody needs to open to use or to change
 the software. The
@@ -10,7 +10,7 @@ counts are of tracked files on the date above; the website
 (`make site`) publishes the first pile and the two contributor
 policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 
-## For users (125 files)
+## For users (126 files)
 
 | what | where | files |
 |---|---|---|
@@ -18,7 +18,7 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | getting started: the build, the file format and where binaries go, the grammar, a first flow | [getting-started.md](getting-started.md) | 1 |
 | where the tools differ from their Madagascar counterparts, for anyone porting a pipeline | [m8r-differences.md](m8r-differences.md) | 1 |
 | the tutorials, five pages followed in order, and their index | [tutorials/](tutorials/README.md) | 6 |
-| the guide, one topic per page: the data model, axis ordering, the rebuild model, resources and executors, provenance | [guide/](guide/README.md) | 6 |
+| the guide, one topic per page: looking at data, the data model, axis ordering, the rebuild model, resources and executors, provenance | [guide/](guide/README.md) | 7 |
 | migrating from another package | [migrating/](migrating/README.md) | 2 |
 | the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 91 |
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 12 |
