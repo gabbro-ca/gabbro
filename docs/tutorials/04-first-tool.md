@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 18:03 MST
+Updated 2026-12-03 18:11 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -9,7 +9,7 @@ interface is generated from, then its C source, run the generator,
 build, run the examples the manual promises, pass the documentation
 gate, and hold the tool to an independent numpy reference. Axis
 ordering appears here a second time, from the C side: the loop order
-that matches axis 1 varying fastest. It takes about thirty minutes.
+that matches axis 1 varying fastest. It takes about forty-five minutes.
 
 The rules for a contribution are in `CONTRIBUTING.md` (sect. 3, how
 to add a tool) and `CLEANROOM.md`, and both bind; this tutorial walks

@@ -1,6 +1,6 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-10-12 00:02 MDT
+Updated 2026-12-03 18:11 MST
 
 In this tutorial we take the `flow.py` as tutorial 2 left it and run
 it, unchanged, on a SLURM cluster: we submit it and let the driver
@@ -9,7 +9,8 @@ did. Then we
 fan a pipeline out over several inputs with `f.map`, which becomes one
 job array, throttle it, cancel part of it, and resume. Last, we run
 the same flow again as `srun` steps inside an allocation. It takes
-about twenty minutes on an idle cluster.
+about forty-five minutes on an idle cluster, and longer where a job
+waits in the queue.
 
 **Where the output shown here came from.** Every output below was
 pasted from a run against a real SLURM 23.11.4 cluster of one node (4

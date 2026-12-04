@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-03 18:03 MST
+Updated 2026-12-03 18:11 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -8,8 +8,8 @@ beside it, trace it back to the data it came from, and then prove it:
 output to its record. We watch it pass, break it on purpose in five
 ways and read what it says each time, and end with what it cannot
 prove and with what a reader needs to reproduce the result from a
-paper. It takes about twenty minutes and needs nothing beyond tutorial
-1's setup, with matplotlib for the figure as in tutorial 2.
+paper. It takes about forty-five minutes and needs nothing beyond
+tutorial 1's setup, with matplotlib for the figure as in tutorial 2.
 
 The flow is tutorial 2's, changed in two ways a real result needs:
 the gather becomes recorded data that the flow reads rather than

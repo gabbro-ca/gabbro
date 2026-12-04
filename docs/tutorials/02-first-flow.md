@@ -1,13 +1,13 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-03 18:11 MST
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
 engine then brings up to date and keeps up to date. We plan it, run
 it, see that a second run does nothing, change one parameter and ask
 the engine why it wants to rebuild, and clean up. It takes about
-fifteen minutes and needs nothing beyond tutorial 1's setup.
+twenty minutes and needs nothing beyond tutorial 1's setup.
 
 The flow is the reason to use the engine rather than a shell script:
 the engine records what every output was made from, so it reruns

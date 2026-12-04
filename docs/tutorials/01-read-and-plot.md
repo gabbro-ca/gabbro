@@ -1,11 +1,11 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:11 MST
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
 its axes, and draw it with `gabbro.plot` into a PNG file. It takes
-about ten minutes. The one idea to take away is the axis order: the
+about fifteen minutes. The one idea to take away is the axis order: the
 header counts axes from the fastest-varying one, numpy counts them
 from the slowest, and every index we write in python follows from
 that.
