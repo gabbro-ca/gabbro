@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `67923488` (2026-12-03) math: the expression runs a step at a time over a block of samples
 - `566084b3` (2026-12-03) transp: the writes of four slices are gathered in one pass where the pieces are small
 - `73963005` (2026-12-03) datavec: run() returns textout as a store of the text's bytes, as ADR 0046 rule 1 says
 - `2649b143` (2026-12-03) test_recovery: the mirror check places the header's binary by the rule, under the home or not
