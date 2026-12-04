@@ -1561,6 +1561,12 @@ def surface_waves(build, work, rsf, store, np):
               and len(res['out'].history) == 1 and res['out'].history[0].startswith('# jointvs ')
               and 'start:(memory) th:600,600' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+        kap = res['kappaout']
+        arr = np.asarray(kap)
+        check('jointvs: a side output not yet read answers numpy, indexing, ndim and size as out does',
+              arr.dtype == np.float32 and arr.tobytes() == np.asarray(rsf.open('jv0_kappaout.rsf').array).tobytes()
+              and kap.ndim == res['out'].ndim == 3 and kap.size == arr.size and np.array_equal(kap[0], arr[0])
+              and repr(kap) == repr(store.MemoryStore(arr, kap.axes)), f'{arr.dtype} {arr.shape} {kap!r}')
     ## a negative zero reaches the numerics as the command line reads it:
     ## zsurf=-0 tops the column at -0 m, and betas=-0,10 names a rung -0
     def top_signed(path):

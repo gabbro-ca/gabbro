@@ -1528,7 +1528,9 @@ class Later(store.Store):
     a side output computed the first time it is read: make() returns
     the store, held from then on. run() returns the side outputs so,
     and the command line reads only those it writes, as it always
-    computed only those.
+    computed only those. it answers what a MemoryStore answers (ndim,
+    size, indexing, numpy) from the store it holds; its repr makes
+    nothing.
     '''
 
     path = None
@@ -1549,6 +1551,17 @@ class Later(store.Store):
     history   = property(lambda self: self._store().history)
     array     = property(lambda self: self._store().array)
     dtype     = property(lambda self: self._store().dtype)
+    ndim      = property(lambda self: self._store().ndim)
+    size      = property(lambda self: self._store().size)
+
+    def __getitem__(self, key):
+        return self._store()[key]
+
+    def __array__(self, dtype=None, copy=None):
+        return self._store().__array__(dtype=dtype, copy=copy)
+
+    def __repr__(self):
+        return repr(self._held) if self._held is not None else '<Later, made when first read>'
 
 
 def cube_of(cells, arr, axes, keys, hist, fill=0.0):
