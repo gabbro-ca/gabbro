@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-12-03 19:00 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -403,8 +403,11 @@ tasks the second.
 queue says; only for the rest does it read `squeue` (for our user) and
 `sacct` (for the history), giving `running`, `pending` (with SLURM's
 reason), `failed` (with the exit and the log directory), `unverified`
-(SLURM says completed, but no verified result exists, which is a
-rebuild), `unknown` (neither the queue nor the accounting knows it),
+(SLURM says completed, but no verified result exists: the output is
+missing or is not the one the job recorded, and the task runs again
+at the next `gb run`; on an NFS home a result asked for in the first
+seconds after its job ends reads this way too, tutorial 3),
+`unknown` (neither the queue nor the accounting knows it),
 or `stale` (never submitted). Where the site keeps accounting it also
 writes each finished job's peak memory into its sidecar as
 `max_rss_mb`, and `--json` prints the rows as data. It reads the

@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 18:52 MST
+Updated 2026-12-03 19:00 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -29,6 +29,11 @@ python3 -m venv .venv && . .venv/bin/activate   # python 3.11 or newer
 python3 -m pip install --upgrade pip            # an old pip fails on the editable install
 python3 -m pip install -e ".[plot]"             # the package, numpy and matplotlib
 ```
+
+Where the system's `python3` is older than 3.11, as it is on Rocky 9
+(3.9), the last line fails; make the venv with a newer one by name,
+`python3.11 -m venv .venv`, or after loading the site's python
+module.
 
 `make check` is the gate the project is judged by, and a contributor's
 step, not a user's: it runs `make test` and then every python suite ci
