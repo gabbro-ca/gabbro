@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 21:44 MST
+Updated 2026-12-03 21:48 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -422,7 +422,10 @@ fit; what replaces it is a python API, not an SCons dialect
 
 *Amended 2026-09-26 10:44 MDT: the left column names the other package's
 constructs in words and quotes none of its build-file syntax, the
-rule the migration guide keeps (the maintainer, 2026-09-26).*
+rule the migration guide keeps (the maintainer, 2026-09-26).
+Amended again 2026-12-03 by the maintainer: a page may show a build
+file beside its `flow.py`, written for the page and copied from no
+file of the other package; `migrating/sconstruct-to-flow.md` does.*
 
 A pipeline string there is a `pipeline=[...]` list here, still one
 DAG node, still one shell pipe, intermediates still never on disk.

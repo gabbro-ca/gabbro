@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 21:44 MST
+Updated 2026-12-03 21:48 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -189,10 +189,11 @@ This section shows how a project's processing moves. There, a
 project's processing lives in a build file; here it lives in
 `flow.py`, a python module that defines one function, `build(f)`. The
 engine imports the module and calls `build` with a flow object, and
-we declare tasks on that object (ADR 0010). We show the move from our
-side only, on two flows of our own: the shot gather example of this
-repository, run step by step, and the passive chain of the sibling
-package, the larger case.
+we declare tasks on that object (ADR 0010). Here we show the move on
+two flows of our own: the shot gather example of this repository, run
+step by step, and the passive chain of the sibling package, the larger
+case. [From an SConstruct to a flow.py](sconstruct-to-flow.md) shows a
+small project written both ways, line by line.
 
 ### The shot gather example
 

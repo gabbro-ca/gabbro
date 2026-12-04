@@ -166,6 +166,7 @@ nav:
   - Migrating:
     - migrating/README.md
     - migrating/from-madagascar.md
+    - migrating/sconstruct-to-flow.md
     - m8r-differences.md
   - Help and citing: help.md
   - Contributing:
