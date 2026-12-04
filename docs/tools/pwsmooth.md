@@ -49,7 +49,9 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A ramp at its own dip passes through unchanged**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbpwsmooth p=0.5 rect=2 | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbpwsmooth p=0.5 rect=2 |
+gbdisfil
 ```
 
 prints:

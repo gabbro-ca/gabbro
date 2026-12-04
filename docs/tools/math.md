@@ -110,7 +110,10 @@ prints:
 **Bind a second file to a name**
 
 ```sh
-gbspike n1=3 mag=5 > y.rsf; gbspike n1=3 | gbmath y=y.rsf result="input+y" | gbdisfil
+gbspike n1=3 mag=5 > y.rsf
+gbspike n1=3 |
+gbmath y=y.rsf result="input+y" |
+gbdisfil
 ```
 
 prints:

@@ -47,7 +47,10 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **The ramp 0 1 2 3 in two bins of two**
 
 ```sh
-gbspike n1=4 d1=1 o1=0 | gbgain tpow=1 | gbhistogram n1=2 min=0 max=4 | gbdisfil
+gbspike n1=4 d1=1 o1=0 |
+gbgain tpow=1 |
+gbhistogram n1=2 min=0 max=4 |
+gbdisfil
 ```
 
 prints:

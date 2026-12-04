@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -59,7 +59,10 @@ doc    = "rms velocity, one trace on the input's exact time axis; or give one v=
 
 [[example]]
 title   = "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3"
-cmd     = "{gb}spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | {gb}nmo v=1 | {gb}disfil"
+cmd     = '''
+{gb}spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |
+{gb}nmo v=1 |
+{gb}disfil'''
 expect  = "10:    0.47213596            1   0.34314576            0            0"
 
 [[example]]

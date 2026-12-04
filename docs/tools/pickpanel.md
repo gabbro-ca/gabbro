@@ -95,7 +95,9 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A ridge at velocity 2 on every frequency picks 2 everywhere**
 
 ```sh
-gbmath n1=3 n2=4 d1=1 d2=1 o2=1 result="exp(-(x2-2)^2)" | gbpickpanel | gbdisfil
+gbmath n1=3 n2=4 d1=1 d2=1 o2=1 result="exp(-(x2-2)^2)" |
+gbpickpanel |
+gbdisfil
 ```
 
 prints:
@@ -107,7 +109,9 @@ prints:
 **The tracked ridge of the same kind of panel picks 2 everywhere**
 
 ```sh
-gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | gbpickpanel method=ridge | gbdisfil
+gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" |
+gbpickpanel method=ridge |
+gbdisfil
 ```
 
 prints:
@@ -119,7 +123,8 @@ prints:
 **A parameter of the other method is refused**
 
 ```sh
-gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | gbpickpanel method=ridge corr=0.1
+gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" |
+gbpickpanel method=ridge corr=0.1
 ```
 
 refuses with:

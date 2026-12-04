@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -88,7 +89,9 @@ refuses = true
 
 [[example]]
 title   = "One reference: curves= or ref=, not both"
-cmd     = "{gb}spike n1=4 | {gb}pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf"
+cmd     = '''
+{gb}spike n1=4 |
+{gb}pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf'''
 expect  = "pickheatmap: give curves= or ref=, not both"
 refuses = true
 

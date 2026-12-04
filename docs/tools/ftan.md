@@ -122,7 +122,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | gbbandpass fhi=8 | gbftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout=phase.rsf out=group.rsf && gbdisfil phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
+gbbandpass fhi=8 |
+gbftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \
+    phi0=0 phaseout=phase.rsf out=group.rsf &&
+gbdisfil phase.rsf
 ```
 
 prints:
@@ -134,7 +140,9 @@ prints:
 **The reference must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf
 ```
 
 refuses with:
@@ -146,7 +154,9 @@ ftan: ref= must be given
 **The band must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf
 ```
 
 refuses with:

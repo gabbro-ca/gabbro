@@ -140,7 +140,12 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf && gbdisfil map.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \
+    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -152,7 +157,10 @@ prints:
 **The reference must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \
+    out=phase.rsf
 ```
 
 refuses with:
@@ -164,7 +172,9 @@ eikonal: ref= must be given
 **The grid must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
 ```
 
 refuses with:

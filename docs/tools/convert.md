@@ -66,7 +66,10 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A cube goes to SEG-Y (IEEE floats, the default) and comes back exact**
 
 ```sh
-gbspike n1=4 n2=3 mag=2.5 pack=y > line.rsf && gbconvert from=rsf to=segy line.rsf line.sgy && gbconvert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && gbdisfil < back.rsf
+gbspike n1=4 n2=3 mag=2.5 pack=y > line.rsf &&
+gbconvert from=rsf to=segy line.rsf line.sgy &&
+gbconvert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y &&
+gbdisfil < back.rsf
 ```
 
 prints:
@@ -78,7 +81,11 @@ prints:
 **SU is the same traces with no reel header, native endian**
 
 ```sh
-gbspike n1=4 n2=3 mag=1.5 pack=y > s.rsf && gbconvert from=rsf to=su s.rsf s.su && gbconvert from=su to=rsf s.su sb.rsf hdr=none pack=y && gbdisfil < sb.rsf | head -1
+gbspike n1=4 n2=3 mag=1.5 pack=y > s.rsf &&
+gbconvert from=rsf to=su s.rsf s.su &&
+gbconvert from=su to=rsf s.su sb.rsf hdr=none pack=y &&
+gbdisfil < sb.rsf |
+head -1
 ```
 
 prints:
@@ -92,7 +99,11 @@ prints:
 Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
 
 ```sh
-gbspike n1=6 n2=2 mag=3 pack=y > z.rsf && gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y && gbdisfil < zb.rsf | head -1
+gbspike n1=6 n2=2 mag=3 pack=y > z.rsf &&
+gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&
+gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y &&
+gbdisfil < zb.rsf |
+head -1
 ```
 
 prints:
@@ -104,7 +115,9 @@ prints:
 **Dropping trace headers is a choice, not an accident**
 
 ```sh
-gbspike n1=4 n2=3 pack=y > line2.rsf && gbconvert from=rsf to=segy line2.rsf line2.sgy && gbconvert from=segy to=rsf line2.sgy back2.rsf
+gbspike n1=4 n2=3 pack=y > line2.rsf &&
+gbconvert from=rsf to=segy line2.rsf line2.sgy &&
+gbconvert from=segy to=rsf line2.sgy back2.rsf
 ```
 
 refuses with:

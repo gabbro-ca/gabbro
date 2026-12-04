@@ -118,7 +118,8 @@ pickheatmap: pairs= must be given
 **One reference: curves= or ref=, not both**
 
 ```sh
-gbspike n1=4 | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
+gbspike n1=4 |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
 ```
 
 refuses with:

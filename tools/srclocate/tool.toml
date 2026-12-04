@@ -68,12 +68,23 @@ doc    = "the pairasym table, n1 = 9, n2 = pairs; named, never stdin"
 
 [[example]]
 title   = "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; {gb}srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf && {gb}window n1=5 < best.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \
+    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \
+    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf
+{gb}srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \
+    bestout=best.rsf table.rsf cost.rsf &&
+{gb}window n1=5 < best.rsf |
+{gb}disfil'''
 expect  = "0:             0            0         1000            1            0"
 
 [[example]]
 title   = "The grid step must be said"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=1 > table.rsf; {gb}srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=9 n2=1 > table.rsf
+{gb}srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf'''
 expect  = "srclocate: dx= must be given"
 refuses = true
 

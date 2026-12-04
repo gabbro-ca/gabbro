@@ -41,7 +41,10 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Hard keeps the survivors whole, soft shrinks them**
 
 ```sh
-gbspike n1=4 d1=1 o1=0 | gbgain tpow=1 | gbthreshold value=2 mode=soft | gbdisfil
+gbspike n1=4 d1=1 o1=0 |
+gbgain tpow=1 |
+gbthreshold value=2 mode=soft |
+gbdisfil
 ```
 
 prints:

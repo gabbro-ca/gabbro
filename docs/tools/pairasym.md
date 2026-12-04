@@ -76,7 +76,12 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | gbpairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf && gbwindow f1=4 n1=2 < table.rsf | gbdisfil
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 |
+gbpairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 \
+    out=table.rsf &&
+gbwindow f1=4 n1=2 < table.rsf |
+gbdisfil
 ```
 
 prints:
@@ -88,7 +93,9 @@ prints:
 **The band must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | gbpairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 |
+gbpairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf
 ```
 
 refuses with:

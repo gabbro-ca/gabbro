@@ -66,7 +66,9 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect keep=50 | gbdisfil
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect keep=50 |
+gbdisfil
 ```
 
 prints:
@@ -78,7 +80,9 @@ prints:
 **An absolute level keeps only what sits below it**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect thresh=1.5 | gbin
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect thresh=1.5 |
+gbin
 ```
 
 prints:
@@ -90,7 +94,9 @@ n3=1           d3=0.1         o3=0          label3="Distance" unit3="km"
 **stat=stalta judges each window against its neighbours**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect stat=stalta lta=3 thresh=1 | gbin
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect stat=stalta lta=3 thresh=1 |
+gbin
 ```
 
 prints:

@@ -132,7 +132,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A pulse one second out at one kilometre: one pair kept, its geometry written**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | gbbandpass fhi=8 | gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf && gbdisfil pairs.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+gbbandpass fhi=8 |
+gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 \
+    out=curves.rsf pairout=pairs.rsf &&
+gbdisfil pairs.rsf
 ```
 
 prints:
@@ -144,7 +150,9 @@ prints:
 **The reference curve must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | gbpickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |
+gbpickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000
 ```
 
 refuses with:

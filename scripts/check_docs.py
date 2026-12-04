@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,7 +17,9 @@ Every tool.toml must carry a summary, a description, at least one
 usage line, at least one [[input]] block (a generator declares one
 with count "none"), at least one [[example]] whose expect is a line
 of at least eight characters (a shorter one is a digit or a key
-name that any output contains), and a doc of more than one word on
+name that any output contains) and whose cmd has no line over 80
+characters (a command per line, a long list broken with a
+backslash), and a doc of more than one word on
 every [[param]]; a description or a doc that names the reference
 package, or that hardcodes the cli prefix before a tool name instead
 of {gb}, fails too. codegen refuses most of this as well; this gate
@@ -49,6 +51,7 @@ with open(repo_root / 'meta/project.toml', 'rb') as _fp:
 reference = re.compile(r'\b(?:madagascar|m8r)\b', re.IGNORECASE)
 
 EXPECT_MIN = 8          # [chars] the shortest expect that names a line
+CMD_WIDTH  = 80         # [chars] the longest line of an example's cmd
 
 fails = []
 
@@ -104,6 +107,12 @@ def check_tree(root):
                 fail(where, f'example {e.get("title")!r} expects {want!r}, '
                             f'shorter than {EXPECT_MIN} characters; expect '
                             f'the whole line the tool prints')
+            for line in str(e.get('cmd', '')).split('\n'):
+                if len(line) > CMD_WIDTH:
+                    fail(where, f'example {e.get("title")!r} has a cmd line '
+                                f'of {len(line)} characters, over '
+                                f'{CMD_WIDTH}; write a command per line and '
+                                f'break a long list with a backslash')
         for p in t.get('param', []):
             doc = str(p.get('doc', '')).strip()
             if not doc:
@@ -149,10 +158,12 @@ MAIN_C = '''/* the foo tool.
 
 def self_test():
     '''a tool whose main.c names an Algorithm: fails without references
-    and passes with them; one whose main.c names none passes without.
+    and passes with them; one whose main.c names none passes without;
+    an example cmd with a line over 80 characters fails, and the same
+    command over several lines passes.
 
     Returns:
-        0 when all three hold, 1 otherwise
+        0 when all five hold, 1 otherwise
     '''
     work = Path(tempfile.mkdtemp(prefix='gb-check-docs-'))
     tool = work / 'tools/foo'
@@ -172,12 +183,21 @@ def self_test():
     (tool / 'tool.toml').write_text(TOOL_TOML)
     (tool / 'main.c').write_text(MAIN_C.replace(' * Algorithm:  Someone (1999), Some Journal, 1, 1-2.\n', ''))
     no_algo = run()
+    long_cmd = '{gb}foo ' + ' '.join(f'k{i}=1' for i in range(20))
+    (tool / 'tool.toml').write_text(TOOL_TOML.replace('"{gb}foo"', f'"{long_cmd}"'))
+    one_line = run()
+    split = long_cmd[:40] + ' \\\n    ' + long_cmd[41:]
+    (tool / 'tool.toml').write_text(TOOL_TOML.replace('"{gb}foo"', f"'''\n{split}'''"))
+    two_lines = run()
     fails.clear()
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an Algorithm: line without references fails, by name',
               any('no references' in f for f in without), without),
              ('the same tool with references passes', not with_refs, with_refs),
-             ('a tool with no Algorithm: line needs none', not no_algo, no_algo)]
+             ('a tool with no Algorithm: line needs none', not no_algo, no_algo),
+             ('an example cmd line over 80 characters fails, by name',
+              any('cmd line of' in f for f in one_line), one_line),
+             ('the same cmd over two lines passes', not two_lines, two_lines)]
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:

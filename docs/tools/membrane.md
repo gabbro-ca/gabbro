@@ -78,7 +78,14 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 Needs scipy (pip install scipy, or the sim extra: pip install gabbro[sim]).
 
 ```sh
-gbspike n1=2 n2=1 > recs.rsf; gbspike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; gbmath n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | gbput n3=1 o3=1 > c.rsf; gbmembrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf && gbdd type=float < g.rsf | gbmath result='floor(1000*input+0.5)' | gbdisfil
+gbspike n1=2 n2=1 > recs.rsf
+gbspike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf
+gbmath n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 |
+gbput n3=1 o3=1 > c.rsf
+gbmembrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf &&
+gbdd type=float < g.rsf |
+gbmath result='floor(1000*input+0.5)' |
+gbdisfil
 ```
 
 prints:
@@ -90,7 +97,9 @@ prints:
 **The stations must be said**
 
 ```sh
-gbmath n1=3 n2=3 result=1000 | gbput n3=1 o3=1 > c.rsf; gbmembrane srcs=c.rsf c.rsf g.rsf
+gbmath n1=3 n2=3 result=1000 |
+gbput n3=1 o3=1 > c.rsf
+gbmembrane srcs=c.rsf c.rsf g.rsf
 ```
 
 refuses with:

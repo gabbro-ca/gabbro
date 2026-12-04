@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -62,7 +63,9 @@ doc    = "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs write
 
 [[example]]
 title   = "The layer tops must be given"
-cmd     = "{gb}spike n1=2 n2=3 n3=3 > v.rsf; {gb}volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 n3=3 > v.rsf
+{gb}volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf'''
 expect  = "volgrid: top= must be given"
 refuses = true
 

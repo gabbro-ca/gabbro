@@ -80,7 +80,9 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity 0.9194 Vs at any frequency**
 
 ```sh
-gbspike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | gbrayleigh fmin=1 fmax=1 nf=1 out=c.rsf && gbdisfil c.rsf
+gbspike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 |
+gbrayleigh fmin=1 fmax=1 nf=1 out=c.rsf &&
+gbdisfil c.rsf
 ```
 
 prints:

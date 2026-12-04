@@ -50,12 +50,17 @@ doc    = "the base field: x and y on axes 1 and 2 in metres, any third axis; nam
 
 [[example]]
 title   = "A 15 per cent slow cell at the centre of a uniform 1000 m/s field"
-cmd     = "{gb}math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; {gb}velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf && {gb}disfil < w.rsf"
+cmd     = '''
+{gb}math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf
+{gb}velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf &&
+{gb}disfil < w.rsf'''
 expect  = "0:          1000         1000         1000         1000          850"
 
 [[example]]
 title   = "A null needs the ring's outer radius"
-cmd     = "{gb}math n1=3 n2=3 result=1000 > v.rsf; {gb}velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf"
+cmd     = '''
+{gb}math n1=3 n2=3 result=1000 > v.rsf
+{gb}velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf'''
 expect  = "velbody: r2= must be given"
 refuses = true
 

@@ -55,7 +55,9 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **The mask itself: one everywhere but at the spike**
 
 ```sh
-gbspike n1=8 k1=4 | gbeventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null && gbdisfil m.rsf
+gbspike n1=8 k1=4 |
+gbeventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null &&
+gbdisfil m.rsf
 ```
 
 prints:
