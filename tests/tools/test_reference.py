@@ -1009,6 +1009,52 @@ def test_stack(build, work):
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
 
+    ## float64 in, float64 out (issue #195): the accumulators were
+    ## double already, and now so are the samples read and written.
+    ## min, max and median only move values, so they are held exact;
+    ## a dead trace and a muted stretch exercise count=live
+    a64 = fine64(rng, (3, 4, 5))
+    a64[1, 2, :]  = 0.0
+    a64[0, 1, :2] = 0.0
+    src8 = work / 'stk_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    m64 = np.ma.masked_equal(a64, 0.0)
+    for args, ref, exact in [
+        ([],                       np.mean(a64, axis=1, keepdims=True), False),
+        (['op=sum'],               np.sum(a64, axis=1, keepdims=True), False),
+        (['op=rms'],               np.sqrt(np.mean(a64 * a64, axis=1, keepdims=True)), False),
+        (['op=prod'],              np.prod(a64, axis=1, keepdims=True), False),
+        (['op=min'],               np.min(a64, axis=1, keepdims=True), True),
+        (['op=max', 'axis=3'],     np.max(a64, axis=0, keepdims=True), True),
+        (['op=median'],            np.median(a64, axis=1, keepdims=True), True),
+        (['op=median', 'axis=1'],  np.median(a64, axis=2, keepdims=True), True),
+        (['count=live'],           m64.mean(axis=1, keepdims=True).filled(0.0), False),
+        (['op=median', 'count=live'],
+         np.ma.median(m64, axis=1, keepdims=True).filled(0.0), True),
+    ]:
+        out = work / 'stk_out64.rsf'
+        p = run(build, 'stack', *args, src8, out=out)
+        label = ' '.join(args) or 'mean'
+        check(f'stack {label} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'stack {label} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ok = got.dtype == np.float64 and got.shape == ref.shape and (
+            np.array_equal(got, ref) if exact else
+            np.allclose(got, ref, rtol=DTOL, atol=DTOL))
+        check(f'stack {label} on double matches numpy float64 '
+              f'{"exactly" if exact else f"to {DTOL:g}"}', ok,
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    out = work / 'stk_out32.rsf'
+    p = run(build, 'stack', 'op=median', work / 'stk_in.rsf', out=out)
+    check('stack [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 
@@ -2439,6 +2485,77 @@ def test_histogram(build, work):
         check('histogram says how many nan it dropped',
               '2 nan values dropped' in p.stderr, p.stderr)
 
+    ## float64 in (issue #195): values a billionth apart about 1, which
+    ## float32 rounds to one constant, binned at their own precision.
+    ## the counts stay int, and the axis carries the double edges
+    a64 = 1.0 + rng.uniform(0.0, 1e-9, (6, 200))
+    a64[2, 9] = np.nan
+    src8 = work / 'hst_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(200, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(6, 0.1, 0.0, None, None)])
+    fin = a64[np.isfinite(a64)]
+    for args, nbin, lo, hi in [
+        (['n1=25'], 25, float(fin.min()), float(fin.max())),
+        (['n1=10', 'min=1.0000000002', 'max=1.0000000008'], 10,
+         1.0000000002, 1.0000000008),
+    ]:
+        out = work / 'hst_out64.rsf'
+        p = run(build, 'histogram', *args, src8, out=out)
+        check(f'histogram {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref, _ = np.histogram(fin, bins=nbin, range=(lo, hi))
+        got = read_output(out)
+        check(f'histogram {" ".join(args)} on double equals '
+              f'numpy.histogram in float64',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'{got} vs {ref}')
+        check(f'histogram {" ".join(args)} on double still writes int '
+              f'counts', out_format(out) == 'native_int', out_format(out))
+        f = rsf.RsfFile(out)
+        w = (hi - lo) / nbin
+        check(f'histogram {" ".join(args)} on double marks the bin '
+              f'centres to {DTOL:g}',
+              np.isclose(f.axes[0].d, w, rtol=1e-12, atol=0) and
+              np.isclose(f.axes[0].o, lo + w / 2, rtol=DTOL, atol=0),
+              repr(f.axes[0]))
+
+    ## a narrow double range far from zero (review of #195): values
+    ## within 1e-8 of a million, where fifteen significant figures of
+    ## the first centre would move it by whole bins. the axis is held
+    ## to a millionth of a bin, and every value in range is counted
+    a6 = 1e6 + rng.uniform(0.0, 1e-8, (5, 1000))
+    src6 = work / 'hst_in6.rsf'
+    write_double(src6, a6, [
+        rsf.Axis(1000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, nbin, lo, hi in [
+        (['n1=25'], 25, float(a6.min()), float(a6.max())),
+        (['n1=7', 'min=1000000.000000002', 'max=1000000.000000009'], 7,
+         1000000.000000002, 1000000.000000009),
+    ]:
+        out = work / 'hst_out6.rsf'
+        p = run(build, 'histogram', *args, src6, out=out)
+        check(f'histogram {" ".join(args)} on a narrow double range runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        nin = int(np.sum((a6 >= lo) & (a6 <= hi)))
+        check(f'histogram {" ".join(args)} on a narrow double range '
+              f'counts every value in range',
+              got.shape == (nbin,) and int(got.sum()) == nin,
+              f'{got.sum()} vs {nin}')
+        f = rsf.RsfFile(out)
+        w = (hi - lo) / nbin
+        check(f'histogram {" ".join(args)} on a narrow double range '
+              f'keeps its centres on the bins',
+              abs(f.axes[0].o - (lo + w / 2)) <= 1e-6 * w and
+              abs(f.axes[0].d - w) <= 1e-12 * w,
+              f'{f.axes[0]!r}; centre {lo + w / 2!r}, width {w!r}')
+
 
 ## ---- quantile ------------------------------------------------------
 ## the sorted reads against numpy.percentile's default linear
@@ -2503,6 +2620,100 @@ def test_quantile(build, work):
               f'finite values', ok, f'{got} vs {ref}')
         check(f'quantile {" ".join(args)} says how many it left out',
               '3 nan or inf values left out' in p.stderr, p.stderr)
+
+    ## float64 in, float64 out (issue #195): held, sorted and
+    ## interpolated in double. pct=0 and pct=100 only pick a value and
+    ## are held exact; a nan and an inf are left out as for float
+    a64 = fine64(rng, (5, 300))
+    a64[1, 4] = np.nan
+    a64[3, 8] = -np.inf
+    src8 = work / 'qnt_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(300, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    fin = a64[np.isfinite(a64)]
+    for args, pcts, use_abs, exact in [
+        (['pct=0,100'],               [0.0, 100.0],         False, True),
+        (['pct=5,50,95,99.5'],        [5, 50, 95, 99.5],    False, False),
+        (['pct=1,99', 'abs=y'],       [1.0, 99.0],          True,  False),
+    ]:
+        out = work / 'qnt_out64.rsf'
+        p = run(build, 'quantile', *args, src8, out=out)
+        check(f'quantile {" ".join(args)} on double runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.percentile(np.abs(fin) if use_abs else fin, pcts)
+        got = read_output(out)
+        check(f'quantile {" ".join(args)} on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        ok = got.dtype == np.float64 and got.shape == ref.shape and (
+            np.array_equal(got, ref) if exact else
+            np.allclose(got, ref, rtol=DTOL, atol=DTOL))
+        check(f'quantile {" ".join(args)} on double matches '
+              f'numpy.percentile in float64 '
+              f'{"exactly" if exact else f"to {DTOL:g}"}', ok,
+              f'{got} vs {ref}')
+        check(f'quantile {" ".join(args)} on double says how many it '
+              f'left out', '2 nan or inf values left out' in p.stderr,
+              p.stderr)
+
+    ## ties in double (review of #195): between two equal order
+    ## statistics the percentile is the tied value itself, never an
+    ## ulp past it, and it does not go down as pct goes up; numpy's
+    ## form of the interpolation gives numpy.percentile to the bit
+    pq = np.linspace(0.0, 100.0, 125)
+    for name, vals, pcts in [
+        ('a run of ties', np.array([0.1, 0.1, 0.1, 0.2, 0.3]), pq),
+        ('a constant', np.full(7, 0.1), np.array([7.347, 33.3, 61.9])),
+        ('ties among fine values',
+         np.repeat(fine64(rng, 6), [3, 1, 4, 2, 5, 1]), pq),
+    ]:
+        src9 = work / 'qnt_tie64.rsf'
+        write_double(src9, vals, [rsf.Axis(vals.size, 1.0, 0.0, None, None)])
+        out = work / 'qnt_tie_out64.rsf'
+        p = run(build, 'quantile',
+                'pct=' + ','.join(repr(float(x)) for x in pcts), src9,
+                out=out)
+        check(f'quantile on {name} in double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        ref = np.percentile(vals, pcts)
+        check(f'quantile on {name} in double equals numpy.percentile '
+              f'exactly', got.shape == ref.shape and np.array_equal(got, ref),
+              f'{[float(x) for x in got[got != ref][:3]]} vs '
+              f'{[float(x) for x in ref[got != ref][:3]]}')
+        check(f'quantile on {name} in double stays within the data and '
+              f'never goes down',
+              bool(np.all((got >= vals.min()) & (got <= vals.max()))) and
+              bool(np.all(np.diff(got) >= 0)), f'{got.tolist()}')
+
+    ## two order statistics further apart than the largest double:
+    ## numpy's b - a overflows (numpy.percentile gives nan and inf
+    ## here), so the tool weighs the two ends, (1 - f) a + f b, and
+    ## every percentile is finite
+    vals = np.array([-1e308, 1e308])
+    pcts = np.array([0.0, 10.0, 50.0, 90.0, 100.0])
+    srcv = work / 'qnt_span64.rsf'
+    write_double(srcv, vals, [rsf.Axis(2, 1.0, 0.0, None, None)])
+    out = work / 'qnt_span_out64.rsf'
+    p = run(build, 'quantile', 'pct=0,10,50,90,100', srcv, out=out)
+    check('quantile on a span past the largest double runs',
+          p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f   = pcts / 100.0
+        ref = (1.0 - f) * vals[0] + f * vals[1]
+        got = read_output(out)
+        check('quantile on a span past the largest double weighs the two '
+              'ends, every value finite',
+              bool(np.all(np.isfinite(got))) and
+              np.allclose(got, ref, rtol=DTOL, atol=0), f'{got.tolist()}')
+    out = work / 'qnt_out32.rsf'
+    p = run(build, 'quantile', 'pct=50', src, out=out)
+    check('quantile [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
 
 
 ## ---- bandpass ------------------------------------------------------
@@ -3915,6 +4126,81 @@ def test_winselect(build, work):
     p = run(build, 'winselect', f'drop={dropf}', src, out=out)
     check('winselect refuses a drop= index outside the axis',
           p.returncode != 0)
+
+    ## float64 in, float64 out (issue #195): seven windows whose rms
+    ## differ by parts in 1e10, which float32 cannot tell apart, ranked
+    ## at their own precision. the kept windows only move, so they are
+    ## held bit for bit; rmsout= is a statistic of the samples and is
+    ## double too; keepout= holds indices and stays int. a file is read
+    ## twice, a pipe held whole, and a pipe past mem= spilled: the same
+    ## windows from each
+    want64 = 1.0 + 1e-10 * np.array([4.0, 1.0, 3.0, 6.0, 3.5, 2.0, 5.0])
+    a64 = np.empty((len(want64), n2, n1))
+    for k, r in enumerate(want64):
+        g = rng.standard_normal((n2, n1))
+        a64[k] = g * r / np.sqrt(np.mean(g ** 2))
+    ax64 = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+            rsf.Axis(len(want64), 0.2, 10.0, 'Window', 's')]
+    src8 = work / 'ws_in64.rsf'
+    write_double(src8, a64, ax64)
+    pk8 = work / 'ws_in64_packed.rsf'
+    with rsf.create(pk8, axes=ax64, data_format='native_double',
+                    pack=True) as w:
+        w.array[:] = a64
+    rms8  = np.sqrt(np.mean(a64 ** 2, axis=(1, 2)))
+    lvl8  = np.percentile(rms8, 50.0)
+    idx8  = np.nonzero(rms8 <= lvl8)[0]
+    check('winselect double fixture: the rms order is not float32\'s',
+          len(idx8) == 4 and
+          len(np.unique(rms8.astype('=f4'))) < len(rms8),
+          f'{rms8} level {lvl8}')
+    out8, kout8, rout8 = (work / 'ws_out64.rsf', work / 'ws_idx64.rsf',
+                          work / 'ws_rms64.rsf')
+    p = run(build, 'winselect', 'keep=50', f'keepout={kout8}',
+            f'rmsout={rout8}', src8, out=out8)
+    check('winselect on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out8)
+        check('winselect on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check('winselect on double keeps the windows numpy names, '
+              'bit for bit', got.dtype == np.float64 and
+              np.array_equal(got, a64[idx8]), f'{idx8}')
+        check('winselect on double: keepout= is int and names them',
+              out_format(kout8) == 'native_int' and
+              np.array_equal(read_output(kout8), idx8),
+              f'{out_format(kout8)} {read_output(kout8)} vs {idx8}')
+        check(f'winselect on double: rmsout= is native_double and '
+              f'matches numpy float64 to {DTOL:g}',
+              out_format(rout8) == 'native_double' and
+              np.allclose(read_output(rout8), rms8, rtol=DTOL, atol=0),
+              f'{out_format(rout8)} {read_output(rout8) - rms8}')
+    for name, extra in (('a pipe', []), ('a pipe past mem=', ['mem=1e-7'])):
+        pout = work / 'ws_pipe64.rsf'
+        cmd  = (f'cat {pk8} | {build / "gb"} winselect keep=50 '
+                f'{" ".join(extra)} > {pout}')
+        p = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+        check(f'winselect on double from {name} keeps the same windows, '
+              f'bit for bit', p.returncode == 0 and
+              out_format(pout) == 'native_double' and
+              np.array_equal(read_output(pout), a64[idx8]), p.stderr)
+    ratio8 = np.array([rms8[w] / rms8[max(0, w - 1):w + 2].mean()
+                       for w in range(len(rms8))])
+    p = run(build, 'winselect', 'stat=stalta', 'lta=3', 'keep=100',
+            f'rmsout={rout8}', src8, out=out8)
+    check(f'winselect stat=stalta on double: rmsout= is the ratio in '
+          f'float64 to {DTOL:g}',
+          p.returncode == 0 and out_format(rout8) == 'native_double' and
+          np.allclose(read_output(rout8), ratio8, rtol=DTOL, atol=0),
+          p.stderr)
+    out = work / 'ws_out32.rsf'
+    p = run(build, 'winselect', 'keep=50', f'rmsout={rout}', src, out=out)
+    check('winselect [control] a float input still writes native_float, '
+          'and so does rmsout=',
+          p.returncode == 0 and out_format(out) == 'native_float' and
+          out_format(rout) == 'native_float', p.stderr)
 
 
 def detrend_extend(v, h):

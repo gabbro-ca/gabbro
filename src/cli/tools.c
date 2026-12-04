@@ -2536,14 +2536,21 @@ static const char desc_histogram[] =
     "with min at or above max is refused, and so is a nan or inf min=\n"
     "or max=, a range too wide for its width to be finite, and a\n"
     "constant input with no explicit range, whose bins would all be\n"
-    "one point. The whole input is held in memory. Float data only;\n"
-    "run dd first for anything else.\n";
+    "one point. The whole input is held in memory, in its own type.\n"
+    "Float or double data; run dd first for anything else. A double\n"
+    "input is binned at its own precision, with the extremes and the\n"
+    "bin edges taken in double; the counts are int whatever the\n"
+    "input's type, since a count is not a value of the data. The\n"
+    "bin centres and width on the output's axis are in the input's\n"
+    "unit: a float input's are written in the header to fifteen\n"
+    "significant figures, a double input's at full double precision,\n"
+    "so the centres of a narrow double range stay on its bins.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
 };
 static const gb_input inputs_histogram[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened into the count" },
 };
 static const gb_example examples_histogram[] = {
@@ -4553,7 +4560,12 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A value\n"
+    "value per requested percentile on a bare index axis, in the\n"
+    "input's type: float for a float input, and double\n"
+    "(native_double) for a double one, which is held, sorted and\n"
+    "interpolated in double, in numpy's form (from the lower value\n"
+    "below the midpoint, from the upper one above it), so a run of\n"
+    "tied values gives the tied value exactly. A value\n"
     "that is nan or inf is not an order statistic: every such value\n"
     "is left out before the sort, how many were left out is said on\n"
     "stderr, and the percentiles are those of the finite values.\n"
@@ -4562,14 +4574,16 @@ static const char desc_quantile[] =
     "level of nan is no level at all, where the finite statistics\n"
     "with the count are what that flow needs. A percentile outside 0\n"
     "to 100 (nan included) is refused, and so is an input with no\n"
-    "finite value. The whole input is held in memory and sorted in\n"
-    "place. Float data only; run dd first for anything else.\n";
+    "finite value. The whole input is held in memory, in its own\n"
+    "type, and sorted in place. Float or double data; run dd first\n"
+    "for anything else. pct= is a parameter, not a data input: its\n"
+    "numbers are read in double for either type of input.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
 };
 static const gb_input inputs_quantile[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened" },
 };
 static const gb_example examples_quantile[] = {
@@ -5584,12 +5598,14 @@ static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "The row names key1=, key2=, ... of a header table name the rows\n"
     "of axis 1, so a stack along axis 1 drops them, and a stack along\n"
-    "another axis keeps them. Arithmetic runs in double. Float data only; run dd first\n"
+    "another axis keeps them. Arithmetic runs in double. Float or\n"
+    "double data, and the output keeps the input's type, so a double\n"
+    "input is stacked and written at its own precision; run dd first\n"
     "for anything else. The input streams one block below the\n"
     "stacked axis at a time; nothing is held whole, except under\n"
     "op=median, which holds the blocks along the stacked axis at\n"
-    "once (for axis=2, the whole gather at each position above it)\n"
-    "to sort the values of each sample; an even count takes the mean\n"
+    "once (for axis=2, the whole gather at each position above it),\n"
+    "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
     "nan, wherever it falls.\n"
@@ -5612,7 +5628,7 @@ static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_stack[] = {
@@ -6336,7 +6352,8 @@ static const gb_param params_winselect[] = {
       "n1 = survivors", NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
-      "ratio, in input order: float, n1 = windows", NULL },
+      "ratio, in input order: the input's type, float or double, n1 "
+      "= windows", NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
       "are spilled to a scratch file under GB_DATAPATH and the "
@@ -6372,13 +6389,21 @@ static const char desc_winselect[] =
     "A file input is read twice and never held whole, a few windows\n"
     "at a time in the ranking pass and one in the copying pass; a\n"
     "piped input is held whole within mem= and spilled to a scratch\n"
-    "file past it. Float data only; run dd first for anything else.\n";
+    "file past it. Float or double data; run dd first for anything\n"
+    "else. Each sample is held, spilled and copied in the input's own\n"
+    "type, so mem= counts four bytes a sample for float and eight for\n"
+    "double, and the kept windows are written in the input's type.\n"
+    "rmsout= is a statistic of the samples, an rms in the data's unit\n"
+    "or a ratio of two, so it follows the input's type too: float for\n"
+    "a float input, double (native_double) for a double one. keepout=\n"
+    "holds window indices and is int for either, and drop= is an int\n"
+    "file of indices for either.\n";
 static const char *const usage_winselect[] = {
     "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {
