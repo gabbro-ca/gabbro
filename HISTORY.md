@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bbee6f80` (2026-12-03) backproject: a float volume's warnings name the base's lines, as before
 - `4584a0e1` (2026-12-03) srclocate: a float table's warnings name the base's lines, as before
 - `923b7a74` (2026-12-03) backproject: a double volume gives double maps and peaks, stacked in double
 - `9edb275f` (2026-12-03) refrhead: a double gather or split= gives every output in double
