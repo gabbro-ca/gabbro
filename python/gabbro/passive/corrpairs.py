@@ -400,6 +400,8 @@ def notes_on_stderr(prog, verbose):
 def out_type(*srcs):
     '''the type a tool writes its samples in (issue #195): float64 when
     any of its data inputs holds double, float32 otherwise, as before.
-    a table (recs=, a fold, a column) is not passed: it does not decide.'''
-    dts = [np.dtype(s.dtype) for s in srcs]
+    a table (recs=, a fold, a column) is not passed: it does not decide.
+    a store that answers only the Store interface, which has no dtype,
+    is judged by its array's.'''
+    dts = [np.dtype(s.dtype) if hasattr(s, 'dtype') else np.asarray(s.array).dtype for s in srcs]
     return '=f8' if any(d.kind == 'f' and d.itemsize == 8 for d in dts) else '=f4'

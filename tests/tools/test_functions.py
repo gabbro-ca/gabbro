@@ -754,6 +754,27 @@ def main():
               all(r64[n].dtype == (np.float32 if n == 'hitsout' else np.float64) for n in names)
               and all(rsf.open(outs[n]).data_format == ('native_float' if n == 'hitsout' else 'native_double')
                       for n in names), str([r64[n].dtype for n in names]))
+    ## a store that answers only the Store interface, which has no dtype
+    ## (issue #195): run() takes the type from its array, as it ran before
+
+    class Plain(store.Store):
+        def __init__(self, path):
+            f = rsf.open(path)
+            self._a, self._ax = np.asarray(f.array).copy(), tuple(f.axes)
+        axes      = property(lambda self: self._ax)
+        shape     = property(lambda self: self._a.shape)
+        rsf_shape = property(lambda self: tuple(a.n for a in self._ax))
+        header    = property(lambda self: {})
+        history   = property(lambda self: [])
+        array     = property(lambda self: self._a)
+    try:
+        res, _, _ = hear('raytomo', raytomo.run, Plain(cv), **dict(grid, pairs=Plain(pp)))
+    except AttributeError as exc:
+        res = None
+        check('raytomo on stores of the bare Store interface: run() runs', False, repr(exc))
+    if res is not None:
+        for n in names:
+            same_as_file(f'raytomo on stores of the bare Store interface, {n}', res[n], f'rt0_{n}.rsf', rsf, np)
     ## run() from a script that does not guard its top level, on two
     ## workers: the pool forks them, so the script is not imported again
     Path('rtpool.py').write_text(
@@ -1321,6 +1342,26 @@ def refraction(build, work, rsf, store, np):
               'native_double', all(r.dtype == np.float64 for r in r64.values())
               and all(rsf.open(f).data_format == 'native_double' for f in outs),
               str([r.dtype for r in r64.values()]))
+    ## a store that answers only the Store interface, which has no dtype
+    ## (issue #195): run() takes the type from its array, as it ran before
+
+    class Plain(store.Store):
+        def __init__(self, path):
+            f = rsf.open(path)
+            self._a, self._ax = np.asarray(f.array).copy(), tuple(f.axes)
+        axes      = property(lambda self: self._ax)
+        shape     = property(lambda self: self._a.shape)
+        rsf_shape = property(lambda self: tuple(a.n for a in self._ax))
+        header    = property(lambda self: {})
+        history   = property(lambda self: [])
+        array     = property(lambda self: self._a)
+    try:
+        res, _, _ = by_tool('refrhead', refrhead.run, Plain('rh.rsf'), **fit)
+    except AttributeError as exc:
+        res = None
+        check('refrhead on a store of the bare Store interface: run() runs', False, repr(exc))
+    if res is not None:
+        same_as_file('refrhead on a store of the bare Store interface', res['out'], 'rh0.rsf', rsf, np)
     for what, kw, argv in [
             ('a band upside down', dict(fit, band=(1.9, 1.2)), fargs[:1] + ['band=1.9,1.2'] + fargs[2:]),
             ('a single bootstrap draw', dict(fit, nboot=1), fargs[:4] + ['nboot=1'] + fargs[5:])]:
