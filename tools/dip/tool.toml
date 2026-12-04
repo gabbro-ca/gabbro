@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,11 +24,18 @@ sample: starting from p0=, each Gauss-Newton pass linearizes the
 destruction residual in the slope, averages the update over a
 rect1= by rect2= box (clipped at the edges, agc's convention; a
 box wider than its axis is refused, as agc refuses it),
-steps by at most one sample per trace per pass, and repeats
-niter= times; the result is clipped to |p| <= pmax=. The output
+steps by at most one sample per trace, clips to |p| <= pmax=,
+and then averages the slope field itself over a triangle of the
+same half-widths, weights rect-|lag|, renormalized where the
+panel edge clips it; niter= sets the passes. The estimate is a
+smooth field and the passes converge: on clean data the loop
+settles within a few passes and more passes leave it where it
+is; on noisy data it settles more slowly, toward a fixed point
+of its own, and does not spread with every pass. With
+rect1=1 rect2=1 nothing is averaged. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
-ramp one pass lands the exact answer. The last trace of a panel
+ramp one pass gives the exact answer. The last trace of a panel
 has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
@@ -66,13 +73,13 @@ refuses = true
 name = "rect1"
 type = "int"
 default = "5"
-doc  = "update-smoothing half-width plus one on the time axis"
+doc  = "smoothing half-width plus one on the time axis, of the update's box and the slope's triangle"
 
 [[param]]
 name = "rect2"
 type = "int"
 default = "1"
-doc  = "update-smoothing half-width plus one across traces"
+doc  = "smoothing half-width plus one across traces, of the update's box and the slope's triangle"
 
 [[param]]
 name = "niter"

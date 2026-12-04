@@ -1348,9 +1348,11 @@ static const char *const refs_detrend[] = {
 
 static const gb_param params_dip[] = {
     { "rect1", "int",   "5",
-      "update-smoothing half-width plus one on the time axis", NULL },
+      "smoothing half-width plus one on the time axis, of the "
+      "update's box and the slope's triangle", NULL },
     { "rect2", "int",   "1",
-      "update-smoothing half-width plus one across traces", NULL },
+      "smoothing half-width plus one across traces, of the update's "
+      "box and the slope's triangle", NULL },
     { "niter", "int",   "5", "Gauss-Newton passes", NULL },
     { "p0",    "float", "0",
       "starting slope, in time samples per trace", NULL },
@@ -1364,11 +1366,18 @@ static const char desc_dip[] =
     "destruction residual in the slope, averages the update over a\n"
     "rect1= by rect2= box (clipped at the edges, agc's convention; a\n"
     "box wider than its axis is refused, as agc refuses it),\n"
-    "steps by at most one sample per trace per pass, and repeats\n"
-    "niter= times; the result is clipped to |p| <= pmax=. The output\n"
+    "steps by at most one sample per trace, clips to |p| <= pmax=,\n"
+    "and then averages the slope field itself over a triangle of the\n"
+    "same half-widths, weights rect-|lag|, renormalized where the\n"
+    "panel edge clips it; niter= sets the passes. The estimate is a\n"
+    "smooth field and the passes converge: on clean data the loop\n"
+    "settles within a few passes and more passes leave it where it\n"
+    "is; on noisy data it settles more slowly, toward a fixed point\n"
+    "of its own, and does not spread with every pass. With\n"
+    "rect1=1 rect2=1 nothing is averaged. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
     "which is what pwd and pwsmooth read; on a clean constant-dip\n"
-    "ramp one pass lands the exact answer. The last trace of a panel\n"
+    "ramp one pass gives the exact answer. The last trace of a panel\n"
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"

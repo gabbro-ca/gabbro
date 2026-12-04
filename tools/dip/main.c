@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -78,6 +78,55 @@ static void box2(double *v, int n1, int w, int r1, int r2, double *pfx)
             box_line(v, line, n1, w, r2, pfx);
 }
 
+/* one line of clipped triangle sums, weights r-|k| over lags
+ * -(r-1)..r-1, the samples off the line dropped: the r boxes of r
+ * samples ending at i..i+r-1, summed, by two prefix sums. */
+static void tri_line(double *v, int64_t base, int64_t stride, int n,
+                     int r, double *pfx, double *cum)
+{
+    int64_t i, m;
+
+    pfx[0] = 0.0;
+    for (i = 0; i < n; i++)
+        pfx[i + 1] = pfx[i] + v[base + i * stride];
+    cum[0] = 0.0;
+    for (m = 0; m < (int64_t)n + r - 1; m++) {
+        int64_t hi = m < n - 1 ? m : n - 1;
+        int64_t lo = m - r + 1 > 0 ? m - r + 1 : 0;
+
+        cum[m + 1] = cum[m] + (pfx[hi + 1] - pfx[lo]);
+    }
+    for (i = 0; i < n; i++)
+        v[base + i * stride] = cum[i + r] - cum[i];
+}
+
+/* triangle-smooth an n1 x w panel in place over rect1 x rect2. */
+static void tri2(double *v, int n1, int w, int r1, int r2, double *pfx,
+                 double *cum)
+{
+    int64_t line;
+
+    if (r1 > 1)
+        for (line = 0; line < w; line++)
+            tri_line(v, line * n1, 1, n1, r1, pfx, cum);
+    if (r2 > 1)
+        for (line = 0; line < n1; line++)
+            tri_line(v, line, n1, w, r2, pfx, cum);
+}
+
+/* the weight tri_line gives a constant at i of a line of n: r^2 less
+ * the lags off either end. */
+static double tri_wsum(int64_t i, int64_t n, int r)
+{
+    int64_t a = (int64_t)r - 1 - i;
+    int64_t b = i + r - n;
+    double  s = (double)r * (double)r;
+
+    if (a > 0) s -= 0.5 * (double)a * (double)(a + 1);
+    if (b > 0) s -= 0.5 * (double)b * (double)(b + 1);
+    return s;
+}
+
 int gb_tool_dip(int argc, char **argv)
 {
     gb_args   a;
@@ -89,6 +138,7 @@ int gb_tool_dip(int argc, char **argv)
     double   *num  = NULL;
     double   *den  = NULL;
     double   *pfx  = NULL;
+    double   *cum  = NULL;
     gb_axis   ax1, ax2;
     double    p0, pmax;
     int       rect1, rect2, niter, n1, n2, w, i, j, it;
@@ -196,8 +246,9 @@ int gb_tool_dip(int argc, char **argv)
     num   = malloc((size_t)n1 * (size_t)w * sizeof *num);
     den   = malloc((size_t)n1 * (size_t)w * sizeof *den);
     pfx   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * sizeof *pfx);
+    cum   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * 2 * sizeof *cum);
     if (data == NULL || sfld == NULL || num == NULL || den == NULL ||
-        pfx == NULL) {
+        pfx == NULL || cum == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -264,9 +315,17 @@ int gb_tool_dip(int argc, char **argv)
                     s = (double)sp[j * n1 + i] + ds;
                     if (s >  pmax) s =  pmax;
                     if (s < -pmax) s = -pmax;
-                    sp[j * n1 + i] = (float)s;
+                    num[j * n1 + i] = s;
                 }
             }
+            /* the slope field itself, averaged over a triangle of the
+             * same half-widths: no wavelength of its error is answered
+             * with the opposite sign, so the passes converge. */
+            tri2(num, n1, w, rect1, rect2, pfx, cum);
+            for (j = 0; j < w; j++)
+                for (i = 0; i < n1; i++)
+                    sp[j * n1 + i] = (float)(num[j * n1 + i] /
+                        (tri_wsum(i, n1, rect1) * tri_wsum(j, w, rect2)));
         }
         /* the last trace has no residual of its own. */
         for (i = 0; i < n1; i++)
@@ -294,6 +353,7 @@ done:
     free(num);
     free(den);
     free(pfx);
+    free(cum);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("dip", &e);

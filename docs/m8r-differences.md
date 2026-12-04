@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 21:29 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -170,10 +170,18 @@ verified black-box during development.
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update
   is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
   edges, stepped by at most one sample per trace per pass, clipped
-  to `pmax=`, and started at `p0=`, which must sit inside the cap;
-  the output is grid slope, samples per trace, exactly what `pwd`
-  and `pwsmooth` read. The iteration is deterministic and an
-  independent numpy rendition reproduces it.
+  to `pmax=`, and the slope field itself is then averaged over a
+  triangle of the same half-widths, so the estimate is a smooth
+  field and the passes converge: on clean data more passes leave
+  it where it is. The loop starts at `p0=`, which must lie inside
+  the cap; the output is grid slope, samples per trace, exactly
+  what `pwd` and `pwsmooth` read. The iteration is deterministic
+  and an independent numpy rendition reproduces it.
+  *Amended 2026-12-03 21:29 MST (issue #250): the slope field is
+  averaged each pass. Before, only the update was averaged, over a
+  box, whose response is negative at some wavelengths; the error
+  at those wavelengths grew by about 1.2 a pass, and on a clean
+  plane wave the estimate was at the cap by 50 passes.*
 
 - **`pwsmooth` walks the dip pwd's way**: a step from trace j to
   j+1 adds trace j's slope at the walked position, the step back
