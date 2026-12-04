@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-12-03 19:28 MST
+Updated 2026-12-03 19:31 MST
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -233,6 +233,9 @@ gather-tool.png
 - `docs/guide/looking-at-data.md` has the rest of the pictures:
   wiggles, curves and spectra from the shell, panels and overlays, a
   colour bar, and frames of a cube on one scale.
+- `docs/guide/python-cookbook.md` has recipes for the python
+  package: writing a file with its axes, a python function as a task
+  of a flow, a C tool on an array in memory, a notebook.
 - `docs/guide/formats.md` brings in data of our own: SEG-Y with its
   trace headers, SAC, and a reader of our own for the rest.
 - `docs/guide/axis-ordering.md` has the convention from all three

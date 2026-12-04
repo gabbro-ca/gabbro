@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 19:28 MST
+Updated 2026-12-03 19:31 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -359,7 +359,8 @@ done = f.run(executor=gabbro.flow.ProcExecutor(f))   # 1 the first time, 0 the s
 `ProcExecutor` is what runs a tool. It runs tool tasks only. A flow
 that also has python actions, as most of the examples do, is run by
 `gb run`, which chooses per task; no public name does that from a
-script.
+script. `guide/python-cookbook.md` has the recipes: files, a python
+function as a task, a tool on an array in memory, a notebook.
 
 ## A first flow
 
@@ -403,7 +404,9 @@ never to order two tasks. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
-remains for tasks no tool covers. A flow imports its own helper
+remains for tasks no tool covers, and `guide/python-cookbook.md`
+says what such a function receives, what it must write, and what
+makes the engine run it again. A flow imports its own helper
 modules from the directory of the flow file, which `gb` puts last on
 python's path: after the standard library and everything installed,
 so a file lying in a data directory (`numpy.py`, a `gabbro/` folder)

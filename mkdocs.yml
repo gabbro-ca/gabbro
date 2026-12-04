@@ -146,6 +146,7 @@ nav:
     - guide/formats.md
     - guide/data-model.md
     - guide/axis-ordering.md
+    - guide/python-cookbook.md
     - guide/rebuild-model.md
     - guide/resources-and-executors.md
     - guide/provenance.md
