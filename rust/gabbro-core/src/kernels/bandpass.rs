@@ -200,7 +200,7 @@ impl BandpassPlan {
         self.inv.process_with_scratch(&mut w.c, &mut w.x, &mut w.s).expect("inverse transform");
         let scale = 1.0 / self.nfft as f64;
         for (v, &x) in t.iter_mut().zip(&w.x[..n1]) {
-            *v = T::from_f64(x * scale).unwrap();
+            *v = T::of_f64(x * scale);
         }
     }
 

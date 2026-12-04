@@ -295,7 +295,7 @@ impl Fft1Plan {
                     .process_with_scratch(&mut w.real, &mut w.spec, &mut w.work)
                     .expect("buffers sized by the plan");
                 for (o, c) in dst.iter_mut().zip(&w.spec) {
-                    *o = Complex::new(T::from_f64(c.re * s).unwrap(), T::from_f64(c.im * s).unwrap());
+                    *o = Complex::new(T::of_f64(c.re * s), T::of_f64(c.im * s));
                 }
             },
         );
@@ -324,7 +324,7 @@ impl Fft1Plan {
                     .process_with_scratch(&mut w.spec, &mut w.real, &mut w.work)
                     .expect("buffers sized by the plan, edge bins real");
                 for (o, &h) in dst.iter_mut().zip(&w.real) {
-                    *o = T::from_f64(h * s).unwrap();
+                    *o = T::of_f64(h * s);
                 }
             },
         );

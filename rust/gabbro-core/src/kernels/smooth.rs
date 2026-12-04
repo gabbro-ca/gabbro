@@ -53,11 +53,11 @@ fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
         // one window per interior sample; the zip stops at the shorter side
         debug_assert_eq!(s.len().saturating_sub(span - 1).min(b - a), b - a, "smooth: interior windows short");
         for (out, win) in d[a..b].iter_mut().zip(s.windows(span)) {
-            *out = T::from_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum)).unwrap();
+            *out = T::of_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum));
         }
         for i in (0..a).chain(b..n) {
             let lags = (i as i64 - half as i64..).map(|j| s[reflect(j, ni)].as_());
-            d[i] = T::from_f64(wk.iter().zip(lags).fold(0.0, sum)).unwrap();
+            d[i] = T::of_f64(wk.iter().zip(lags).fold(0.0, sum));
         }
     });
 }
@@ -84,7 +84,7 @@ fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: 
                 }
             }
             for (o, &a) in out.iter_mut().zip(acc.iter()) {
-                *o = T::from_f64(a).unwrap();
+                *o = T::of_f64(a);
             }
         }
     });
