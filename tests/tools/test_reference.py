@@ -19,7 +19,12 @@ tools with in-test arithmetic, but only at sizes a reader can redo
 by hand, and this one covers them at sizes only a second
 implementation can check.
 
-    python3 -B tests/tools/test_reference.py --build build-make
+    python3 -B tests/tools/test_reference.py --build build-make [--only NAME ...]
+    python3 -B tests/tools/test_reference.py --build build-make --self-test
+
+--only runs the test functions of the tools named and no others, while
+a tool's test is being written: a name picks test_<name> and every
+test_<name>_<more>, and a name that picks none is refused.
 
 Comparisons follow PLAN sect. 5.5: exact where the tool moves values
 without arithmetic (spike, window), rtol 1e-6 where float32
@@ -11143,9 +11148,65 @@ def test_refrhead(build, work):
           vals['gate_split'] == 1 and vals['refraction'] == 1, f'{vals}')
 
 
+def select(only):
+    '''
+    Keep the test functions --only names and make the rest do nothing,
+    so the calls of main() stay one line each. A name picks test_<name>
+    and every test_<name>_<more>: `srclocate` picks its test, `srcloc`
+    the source locator's other twelve.
+
+    Args:
+        only (list): the names given
+
+    Returns:
+        (list): the names that pick no function, refused by the caller
+    '''
+    known = [n[5:] for n, f in globals().items()
+             if n.startswith('test_') and callable(f)]
+    hit   = lambda o, n: n == o or n.startswith(o + '_')
+    bad   = [o for o in only if not any(hit(o, n) for n in known)]
+    for n in known:
+        f = globals()['test_' + n]
+        if any(hit(o, n) for o in only):
+            def run(build, work, f=f):
+                ran.append(f.__name__)
+                return f(build, work)
+            globals()['test_' + n] = run
+        else:
+            globals()['test_' + n] = lambda build, work: None
+    return bad
+
+
+ran = []
+
+
+def self_test(build):
+    '''--only on a name that has functions runs them alone and says how
+    many; on a name that has none it is refused (issue 309).'''
+    me   = [sys.executable, '-B', __file__, '--build', str(build), '--only']
+    good = subprocess.run(me + ['spike'], capture_output=True, text=True)
+    bad  = subprocess.run(me + ['nosuchtool'], capture_output=True, text=True)
+    cases = [
+        ('--only spike runs test_spike alone',
+         good.returncode == 0
+         and 'ran 1 test function for --only spike: test_spike\n' in good.stderr),
+        ('--only nosuchtool is refused, naming it',
+         bad.returncode == 2 and "no test function for 'nosuchtool'" in bad.stderr),
+    ]
+    for name, ok in cases:
+        print(f'{"ok  " if ok else "FAIL"} {name}', file=sys.stderr)
+    return 0 if all(ok for _, ok in cases) else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--only', nargs='+', metavar='NAME',
+                    help='run only test_NAME and test_NAME_* (a tool\'s name, '
+                         'or a test function\'s without test_)')
+    ap.add_argument('--self-test', action='store_true',
+                    help='check --only itself, with one name that has a '
+                         'function and one that has none')
     args = ap.parse_args()
 
     build = Path(args.build)
@@ -11153,6 +11214,15 @@ def main():
         print(f'test_reference: no gb under {build}; build first',
               file=sys.stderr)
         return 2
+    if args.self_test:
+        return self_test(build)
+    if args.only:
+        bad = select(args.only)
+        if bad:
+            for o in bad:
+                print(f"test_reference: no test function for '{o}' "
+                      f'(test_{o} or test_{o}_*)', file=sys.stderr)
+            return 2
 
     ## the headers the datapath's binaries belong to: removed at exit,
     ## or kept and named with it when a check failed (#207)
@@ -11257,6 +11327,9 @@ def main():
         test_ddreloc(build, work)
         test_pipeline(build, work)
 
+    if args.only:
+        print(f'test_reference: ran {len(ran)} test function{"s" * (len(ran) != 1)} '
+              f'for --only {" ".join(args.only)}: {", ".join(ran)}', file=sys.stderr)
     print(f'test_reference: {checks} checks, {fails} failed, '
           f'{skips} skipped', file=sys.stderr)
     return 1 if fails else 0

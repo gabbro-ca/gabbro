@@ -361,8 +361,10 @@ golden: tools
 	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
 
 ## every compute tool against an independent numpy reference, the
-## tool exit criterion of PLAN sect. 5.5. needs numpy.
+## tool exit criterion of PLAN sect. 5.5. needs numpy. --self-test
+## first holds --only, which runs one tool's functions (issue 309).
 reference: tools
+	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD) --self-test
 	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD)
 
 ## the review's independent fixtures (2026-09-26 review sect. 4.9): each
