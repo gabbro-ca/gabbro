@@ -23,10 +23,9 @@ pub struct Kv {
 /// the history lines of a hypercube: its header without the format and
 /// where the samples are.
 ///
-/// A key keeps whether it is written quoted, so a tool that goes through
-/// `Meta` writes the same header bytes as one that edits the header
-/// directly: inherited keys are quoted (as `Header::copy_meta` writes
-/// them), and numbers a tool sets are not.
+/// A key keeps whether it is written quoted, so a tool writes the same
+/// header bytes as the C tools: inherited keys are quoted, and numbers a
+/// tool sets are not.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Meta {
     pub axes: Vec<Axis>,

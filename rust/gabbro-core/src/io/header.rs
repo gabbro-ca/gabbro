@@ -10,7 +10,7 @@
 
 
 use crate::axis::{Axis, MAX_DIM};
-use crate::fmt::{fmt_double, parse_double, parse_int, parse_int64};
+use crate::fmt::{fmt_double, parse_double, parse_int};
 use crate::io::format::Format;
 use crate::io::grammar::{self, Dict};
 use crate::meta::{Kv, Meta};
@@ -93,11 +93,6 @@ impl Header {
         (1..=self.ndim()).map(|i| self.axis(i)).collect()
     }
 
-    /// The counts n1..n_ndim, axis 1 first.
-    pub fn shape(&self) -> Vec<usize> {
-        self.axes().iter().map(|a| a.n).collect()
-    }
-
     /// Elements in the file, or None when the product overflows.
     pub fn size(&self) -> Option<i64> {
         self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
@@ -107,19 +102,7 @@ impl Header {
         self.format.esize()
     }
 
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.dict.get(key)
-    }
-
-    pub fn get_float(&self, key: &str) -> Option<f64> {
-        self.dict.get(key).and_then(parse_double)
-    }
-
-    pub fn get_int(&self, key: &str) -> Option<i64> {
-        self.dict.get(key).and_then(parse_int64)
-    }
-
-    pub fn set_axis(&mut self, i: usize, ax: &Axis) -> Result<()> {
+    fn set_axis(&mut self, i: usize, ax: &Axis) -> Result<()> {
         if !(1..=MAX_DIM).contains(&i) {
             bail!("axis {i} outside 1..{MAX_DIM}");
         }
@@ -148,7 +131,7 @@ impl Header {
     }
 
     /// Drop axis `i` and every axis key above it.
-    pub fn truncate_axes(&mut self, nd: usize) {
+    fn truncate_axes(&mut self, nd: usize) {
         for i in nd + 1..=MAX_DIM {
             for stem in AXIS_KEYS {
                 self.dict.remove(&format!("{stem}{i}"));
@@ -162,36 +145,11 @@ impl Header {
         self.dict.set("esize", &f.esize().to_string(), false);
     }
 
-    pub fn put_string(&mut self, key: &str, val: &str) -> Result<()> {
+    fn put_string(&mut self, key: &str, val: &str) -> Result<()> {
         if !grammar::value_ok(val) {
             bail!("the value of '{key}' holds a newline or the binary separator");
         }
         self.dict.set(key, val, true);
-        Ok(())
-    }
-
-    pub fn put_float(&mut self, key: &str, val: f64) {
-        self.dict.set(key, &fmt_double(val), false);
-    }
-
-    pub fn put_int(&mut self, key: &str, val: i64) {
-        self.dict.set(key, &val.to_string(), false);
-    }
-
-    /// Copy the shape, the history, and the free keys of `from`, with
-    /// its format; keys starting with `skip` are left behind.
-    pub fn copy_meta(&mut self, from: &Header, skip: Option<&str>) -> Result<()> {
-        self.set_format(from.format);
-        for (i, ax) in from.axes().iter().enumerate() {
-            self.set_axis(i + 1, ax)?;
-        }
-        self.history.extend(from.history.iter().cloned());
-        for kv in from.dict.iter() {
-            if is_reserved(&kv.key) || skip.map(|p| kv.key.starts_with(p)).unwrap_or(false) {
-                continue;
-            }
-            self.put_string(&kv.key, &kv.val)?;
-        }
         Ok(())
     }
 
