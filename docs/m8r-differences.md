@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 20:07 MST
+Updated 2026-12-03 21:44 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -182,6 +182,48 @@ verified black-box during development.
   edge clips it, so a constant stays constant and a plane wave at
   its own dip passes through unchanged. The slope grammar is
   `pwd`'s exactly.
+
+## Parameters with another name
+
+The parameters of the reference programs that a ported call meets under
+another name here, or not at all. Checked on 2026-12-03 against the
+`--help` of the Madagascar 4.2 programs (names and defaults only; the
+read is logged in `PROVENANCE.md`). A parameter that has the same name
+on both sides is left out, unless its meaning differs.
+
+| program | there | here |
+|---|---|---|
+| `bandpass` | `nplo=`, `nphi=` (default 6 each) | `nlo=`, `nhi=` (default 4 each) |
+| `bandpass` | `phase=y`, minimum phase | none: the filter is zero phase |
+| `nmo`, `inmo` | `velocity=` a file | `vel=` a file, or `v=` one velocity |
+| `nmo`, `inmo` | `half=y` (the default): axis 2 is half offset | none: axis 2 is the full offset |
+| `nmo`, `inmo` | `offset=` a file of offsets | none: offsets come from axis 2 (issue 285) |
+| `mutter` | `slope0=` | `slope=`, or `v0=` as a velocity |
+| `mutter` | `tp=`, `slopep=` (the end of the taper) | `tlen=`, the taper's length in time |
+| `mutter` | `half=`, `hyper=`, `offset=` | none |
+| `headermath` | `output=` the expression | `expr=`; `output=` here names the output file, as on every tool |
+| `headermath` | `key=`, `segy=` | none: the output is one value per trace |
+| `math` | `output=` the expression, `type=complex` | `result=` (or `expr=`); real data only |
+| `dd` | `format=`, `line=` (text output) | `form=ascii`, and `gbdisfil number=` for the layout |
+| `dd` | `ibm=y` | none: `gbconvert` reads and writes IBM floats |
+| `disfil` | `col=` | `number=` |
+| `envelope` | `hilb=y` | `hilbert=y`; there is no `phase=` |
+| `fft1` | `sym=y`, symmetric scaling | `norm=ortho` |
+| `slant` | `adj=y` makes the tau-p panel | the default makes it; `inv=y` goes back to offset |
+| `sort` | `ascmode=y` | `order=asc` |
+| `histogram` | `o1=`, `d1=` of the bins | `min=`, `max=` and `n1=` |
+| `quantile` | `pclip=` one percentage | `pct=`, a list of percentages |
+| `scale`, `threshold` | `pclip=` | none: read the value with `gbquantile` and pass it |
+| `grey`, `wiggle`, `graph` | `pclip=99` | `clip=0.99`, a fraction |
+| `grey`, `wiggle` | `clip=` an amplitude | none: `clip=` here is the fraction above |
+| `grey`, `graph` | `color=` | `cmap=`, a matplotlib name (`grey` only) |
+| `grey`, `wiggle`, `graph` | `scalebar=`, `allpos=`, `bias=`, `minval=`, `maxval=`, `transp=`, `yreverse=`, `xreverse=`, `title=` and the rest of the frame | `title=` alone; the rest is matplotlib through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
+| `add` | `abs=`, `log=`, `sqrt=`, `exp=` | none: `gbmath` |
+| `cat` | `order=`, `space=` | none |
+| `spike` | `l#=`, `p#=` (plane spikes) | none: `gbmath` |
+| `window` | `d#=` | none: `j#=` |
+| `dix` | `rect#=`, `niter=`, `weight=` | none: the inversion is direct |
+| `pwsmooth` | `ns=` | `rect=` |
 
 ## Strictness the reference lacks
 

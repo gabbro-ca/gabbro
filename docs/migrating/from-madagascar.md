@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 21:25 MST
+Updated 2026-12-03 21:44 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -68,19 +68,19 @@ call, we read the tool's manual and its entry in
 | `sfcat` | [`gbcat`](../tools/cat.md) |
 | `sfclip` | [`gbclip`](../tools/clip.md) |
 | `sfconvolve` | [`gbconvolve`](../tools/convolve.md) |
-| `sfcorrelate` | [`gbcorrelate`](../tools/correlate.md) |
+| `sfcorrelate` (not in Madagascar 4.2; see below) | [`gbcorrelate`](../tools/correlate.md) |
 | `sfcp` | [`gbcp`](../tools/cp.md) |
 | `sfcut` | [`gbcut`](../tools/cut.md) |
 | `sfdd` | [`gbdd`](../tools/dd.md) |
-| `sfdeco` | [`gbdeco`](../tools/deco.md) |
+| `sfdeco` (not in Madagascar 4.2; see below) | [`gbdeco`](../tools/deco.md) |
 | `sfdip` | [`gbdip`](../tools/dip.md) |
 | `sfdisfil` | [`gbdisfil`](../tools/disfil.md) |
 | `sfdix` | [`gbdix`](../tools/dix.md) |
 | `sfenvelope` | [`gbenvelope`](../tools/envelope.md) |
 | `sffft1` | [`gbfft1`](../tools/fft1.md) |
 | `sffft3` | [`gbfft3`](../tools/fft3.md) |
-| `sffilter` | [`gbfilter`](../tools/filter.md) |
-| `sfgain` | [`gbgain`](../tools/gain.md) |
+| `sffilter` (not in Madagascar 4.2; see below) | [`gbfilter`](../tools/filter.md) |
+| `sfgain` (not in Madagascar 4.2; see below) | [`gbgain`](../tools/gain.md) |
 | `sfheadermath` | [`gbheadermath`](../tools/headermath.md) |
 | `sfhistogram` | [`gbhistogram`](../tools/histogram.md) |
 | `sfin` | [`gbin`](../tools/in.md) |
@@ -111,8 +111,14 @@ call, we read the tool's manual and its entry in
 | `sfthreshold` | [`gbthreshold`](../tools/threshold.md) |
 | `sftransp` | [`gbtransp`](../tools/transp.md) |
 | `sfvelan` | [`gbvelan`](../tools/velan.md) |
-| `sfwavelet` | [`gbwavelet`](../tools/wavelet.md) |
+| `sfwavelet` (not in Madagascar 4.2; see below) | [`gbwavelet`](../tools/wavelet.md) |
 | `sfwindow` | [`gbwindow`](../tools/window.md) |
+
+Five names of the table, `sfcorrelate`, `sfdeco`, `sffilter`,
+`sfgain` and `sfwavelet`, are not programs of the Madagascar 4.2
+we checked the table against on 2026-12-03: they come from this
+project's plan, and an installation of another version may or may
+not have them. The tools they point to stand on their own manuals.
 
 Thirty-eight tools here have no counterpart claimed in this guide,
 which with the fifty-two above makes the 90 that `gb list` prints on
@@ -695,14 +701,14 @@ list saves the search:
 
 | the job | here |
 |---|---|
-| the value of one header key, for a script | `gbin --json` gives the axes and `gbattr want=max` one statistic of the samples; a key of our own is read in python, `rsf.open('f.rsf').header['key']` |
-| the real part, the imaginary part or the magnitude of complex data, or complex data made from two real files | `gbmath` takes real data only (`math: float or double data only`); in python the array is complex and numpy does the rest (`docs/guide/python-cookbook.md`) |
-| a derivative or a running integral along an axis | no tool; numpy in a python task |
-| picking a curve from a panel, such as the velocity of the largest semblance at each time | no general tool: `examples/velocity_analysis` picks in a python function, and `gbpickpanel` and `gbpickdisp` pick dispersion panels |
-| sorting, windowing or binning traces by a header value | no tool; one index in python, applied to the data and to the header table (`docs/guide/formats.md`) |
-| contours, dots, and several plots in one figure | matplotlib, through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
+| the value of one header key, for a script (`sfget`) | `gbin --json` gives the axes and `gbattr want=max` one statistic of the samples; a key of our own is read in python, `rsf.open('f.rsf').header['key']` |
+| the real part, the imaginary part or the magnitude of complex data, or complex data made from two real files (`sfreal`, `sfimag`, `sfcabs`, `sfcmplx`) | `gbmath` takes real data only (`math: float or double data only`); in python the array is complex and numpy does the rest (`docs/guide/python-cookbook.md`) |
+| a derivative or a running integral along an axis (`sfderiv`, `sfcausint`) | no tool; numpy in a python task |
+| picking a curve from a panel, such as the velocity of the largest semblance at each time (`sfpick`) | no general tool: `examples/velocity_analysis` picks in a python function, and `gbpickpanel` and `gbpickdisp` pick dispersion panels |
+| sorting, windowing or binning traces by a header value (`sfheadersort`, `sfheaderwindow`, `sfintbin`) | no tool; one index in python, applied to the data and to the header table (`docs/guide/formats.md`) |
+| contours, dots, and several plots in one figure (`sfcontour`, `sfdots`, and the vplot programs) | matplotlib, through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
 | migration, and modelling with the wave equation | no tool in this package |
-| removing or renaming a file together with its binary | a packed file is one file, so `rm` and `mv` are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by `gb orphans` (`docs/getting-started.md`) |
+| removing or renaming a file together with its binary (`sfrm`, `sfmv`) | a packed file is one file, so `rm` and `mv` are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by `gb orphans` (`docs/getting-started.md`) |
 | reading miniSEED, HDF5 or a DAS format | not read; a reader of our own and `rsf.create` (`docs/guide/formats.md`) |
 
 **A plotting system, and a window.** We write no plot format of our
