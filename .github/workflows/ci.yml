@@ -33,7 +33,13 @@ concurrency:
 ## arm64 mac, wendian (rocky 9, label rocky9, an hpc login node with
 ## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
 ## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
-## 2.28 and gcc 8.5). the day the repository is public, every job
+## 2.28 and gcc 8.5). the jobs that need no machine of their own run
+## on the label pool, which agirard-gpu and the two instances on gpu2
+## (ubuntu 24.04, a shared workstation without root, label pool only)
+## carry (the maintainer's word of 2026-12-03, when the queue on
+## agirard-gpu alone ran to hours); the slurm job and the ubuntu24
+## leg of c-core stay on agirard-gpu, which holds the one-node slurm
+## cluster and gh. the day the repository is public, every job
 ## moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
@@ -102,7 +108,7 @@ jobs:
   ## by hand what it only reports (CONTRIBUTING.md sect. 4).
   lint:
     name: lint
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'
@@ -125,7 +131,7 @@ jobs:
 
   policy-gates:
     name: policy gates
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'
@@ -701,7 +707,7 @@ jobs:
   ## flow engine and its verbs, and every tutorial and guide page.
   python-floor:
     name: python 3.11 (the floor)
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'
@@ -772,7 +778,7 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'
@@ -1004,7 +1010,7 @@ jobs:
   ## linux-only, so this job never moves to the mac.
   sanitizers:
     name: asan + ubsan
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'
@@ -1037,7 +1043,7 @@ jobs:
   ## scripts/check_commits.py, which first proves it can fail.
   dco:
     name: DCO sign-off, and no AI assistant credited
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
       - name: TMPDIR is the runner's temporary folder
         if: runner.environment == 'self-hosted'

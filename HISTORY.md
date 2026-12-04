@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `935e1de9` (2026-12-03) python: gabbro.tools says that in and from= take a trailing underscore
 - `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py
 - `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
