@@ -720,6 +720,81 @@ def test_reverse(build, work):
               f'shape {got.shape} vs {ref.shape}')
 
 
+## ---- derived origins -----------------------------------------------
+## window, pad and reverse derive an origin as o + k d. what a tool
+## does not change is written as it was read, to the last digit (issue
+## #294), and an origin that cancels is the decimal it names, not the
+## residue of the operands' rounding: exactly zero where the samples
+## cross zero (issue #268), on a build that fuses k d into the sum as
+## on one that does not.
+
+def test_derived_origins(build, work):
+    def axes(path):
+        return rsf.RsfFile(path).axes
+
+    ## a d1 of seventeen digits, as a float widened to a double is, and
+    ## an o1 of seventeen digits as typed
+    d17, o17 = 0.009999999776482582, 0.30000000000000004
+    src = work / 'org_in.rsf'
+    write_input(src, np.zeros((3, 50), dtype='=f4'), [
+        rsf.Axis(50, d17, o17, 'Time', 's'),
+        rsf.Axis(3, 0.1, o17, None, None)])
+    for tool, args, kept in [('window', ['n2=2'], 'axis 1'),
+                             ('window', ['f2=0', 'j1=1'], 'axes 1 and 2'),
+                             ('pad', ['end2=2'], 'axes 1 and 2'),
+                             ('reverse', ['which=2'], 'axis 1')]:
+        out = work / 'org_out.rsf'
+        p   = run(build, tool, *args, src, out=out)
+        got = axes(out) if p.returncode == 0 else None
+        ok  = got is not None and got[0].d == d17 and got[0].o == o17
+        if kept == 'axes 1 and 2':
+            ok = ok and got[1].d == 0.1 and got[1].o == o17
+        check(f'{tool} {" ".join(args)} writes the d and the o of {kept}, '
+              'which it does not change, as it read them (issue #294)', ok,
+              f'exit {p.returncode}: {p.stderr}' if got is None else
+              f'{[(a.d, a.o) for a in got]}')
+
+    ## an axis from a negative origin through zero, cut at zero: o1 is 0
+    for o1, d1 in [(-2.0, 0.01), (-0.8, 0.004), (-0.4, 0.002), (-0.2, 0.001)]:
+        spk = work / 'org_spk.rsf'
+        out = work / 'org_out.rsf'
+        run(build, 'spike', 'n1=401', f'd1={d1!r}', f'o1={o1!r}', out=spk)
+        p   = run(build, 'window', 'min1=0', spk, out=out)
+        got = axes(out)[0].o if p.returncode == 0 else None
+        check(f'window min1=0 on o1={o1!r} d1={d1!r} writes o1 as exactly 0 '
+              '(issue #268)',
+              got == 0.0 and not np.signbit(got), f'o1={got!r} {p.stderr}')
+
+    spk = work / 'org_spk.rsf'
+    out = work / 'org_out.rsf'
+    for tool, made, args, want in [
+            ('pad', ['n1=201', 'd1=0.01', 'o1=2'], ['beg1=200'], 0.0),
+            ('reverse', ['n1=201', 'd1=0.01', 'o1=-2'], ['which=1'], 0.0),
+            ('window', ['n1=401', 'd1=0.01', 'o1=-2'], ['f1=201'], 0.01),
+            ('window', ['n1=401', 'd1=0.004', 'o1=-0.8'], ['f1=205'], 0.02),
+            ('window', ['n1=401', 'd1=0.01', 'o1=-2'], ['f1=1'], -1.99)]:
+        run(build, 'spike', *made, out=spk)
+        p   = run(build, tool, *args, spk, out=out)
+        got = axes(out)[0].o if p.returncode == 0 else None
+        tag = '[control] ' if args == ['f1=1'] else ''
+        check(f'{tag}{tool} {" ".join(args)} on {" ".join(made[1:])} writes '
+              f'o1={want!r} exactly (issue #268)',
+              got == want and not np.signbit(got) if want == 0.0 else got == want,
+              f'o1={got!r} {p.stderr}')
+
+    ## the two-sided lag gather cut at zero, as gb doc dispersion says
+    ## to, is taken by dispersion
+    lag = work / 'org_lag.rsf'
+    cut = work / 'org_cut.rsf'
+    out = work / 'org_disp.rsf'
+    run(build, 'spike', 'n1=401', 'n2=4', 'd1=0.004', 'o1=-0.8', 'd2=0.1',
+        'o2=0.1', 'k1=230', out=lag)
+    run(build, 'window', 'min1=0', lag, out=cut)
+    p = run(build, 'dispersion', 'vmin=0.2', 'vmax=2', 'nv=4', cut, out=out)
+    check('a lag gather cut by window min1=0 is taken by dispersion '
+          '(issue #268)', p.returncode == 0, p.stderr)
+
+
 ## ---- put -----------------------------------------------------------
 
 def test_put(build, work):
@@ -11168,6 +11243,7 @@ def main():
         test_transp(build, work)
         test_pad(build, work)
         test_reverse(build, work)
+        test_derived_origins(build, work)
         test_put(build, work)
         test_scale(build, work)
         test_add(build, work)
