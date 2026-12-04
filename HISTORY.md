@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c04f84a1` (2026-12-03) pickdisp: the conversion of pickpanel's curve is an example, so the description fits C99's 4095
 - `e682c12c` (2026-12-03) pickdisp: D14 amended for ref= alone, S15 updated, and the manual says how pickpanel's curve becomes a ref=
 - `ef9fb88e` (2026-12-03) pickdisp: a ref= of one axis is refused in ftan's words, not read as pairs
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
