@@ -5294,6 +5294,32 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
+    ## a ref= of one axis is refused in ftan's words, whatever its count:
+    ## the curve pickpanel writes (one velocity per frequency bin) with
+    ## velocities rising was read as (velocity, velocity) points (issue
+    ## #271). n1 = 2 with a trailing axis of one is still a curve.
+    for vals, what in [(np.linspace(920.0, 1010.0, 20), 'twenty rising'),
+                       (np.linspace(1010.0, 920.0, 20), 'twenty falling'),
+                       (np.linspace(920.0, 1010.0, 19), 'nineteen')]:
+        ref1 = work / 'pd_ref_one.rsf'
+        write_input(ref1, vals.astype('=f4'),
+                    [rsf.Axis(len(vals), 0.25, 1.0, 'Frequency', 'Hz')])
+        p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref1}', 'fmin=2',
+                'fmax=7', 'vmin=800', 'vmax=2500', src, out=out)
+        check(f'pickdisp T4 refuses a ref= of one axis ({what} values) in one '
+              'line, as ftan does (issue #271)',
+              p.returncode != 0 and len(p.stderr.strip().splitlines()) == 1 and
+              'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+              f'n2 >= 2 points; ref={ref1} has one axis of {len(vals)} values'
+              in p.stderr, p.stderr[-300:])
+    ref3d = work / 'pd_ref_3d.rsf'
+    write_input(ref3d, np.column_stack([[1.0, 8.0], [c0, c0]]).astype('=f4')[None],
+                [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, 'Point', None),
+                 rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref3d}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
+    check('[control] pickdisp T4 takes n1 = 2 with a trailing axis of one as ref=',
+          p.returncode == 0, p.stderr[-300:])
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
     ## nothing for tier 1, while minlam2=1 lets the fallback in, on

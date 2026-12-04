@@ -715,7 +715,20 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     xy = cp.as_pairs(store.as_store(recs), 'recs', cliargs.name_of(recs), fail)
     if xy.shape[0] != n2:
         fail(f'recs= holds {xy.shape[0]} stations for {n2} receivers')
-    rc = cp.as_pairs(store.as_store(ref), 'ref', cliargs.name_of(ref), fail)
+    ## ref= is a curve of pairs and nothing else (issue #271): one axis
+    ## of an even count, which as_pairs takes as pairs for recs=, is
+    ## refused here, as ftan refuses it. the curve gbpickpanel writes,
+    ## one velocity per frequency bin, would otherwise be read as
+    ## (velocity, velocity) points without a word.
+    reff = store.as_store(ref)
+    shp  = list(reff.rsf_shape)
+    while len(shp) > 1 and shp[-1] == 1:
+        shp.pop()
+    if len(shp) < 2 or shp[0] != 2:
+        got = (f'one axis of {shp[0]} values' if len(shp) < 2 else f'n1={shp[0]}')
+        fail(f'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+             f'n2 >= 2 points; ref={cliargs.name_of(ref)} has {got}')
+    rc = cp.as_pairs(reff, 'ref', cliargs.name_of(ref), fail)
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
     if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
         fail('ref= needs at least two points with increasing frequency')

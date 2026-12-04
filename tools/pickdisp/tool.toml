@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -121,6 +121,12 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 title   = "A pulse one second out at one kilometre: one pair kept, its geometry written"
 cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | {gb}bandpass fhi=8 | {gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && {gb}disfil pairs.rsf"
 expect  = "0:             0            1            0            0         1000"
+
+[[example]]
+title   = "A curve of one axis, one velocity per frequency as pickpanel writes it, is refused"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; {gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | {gb}pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000"
+expect  = "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values"
+refuses = true
 
 [[example]]
 title   = "The reference curve must be given"

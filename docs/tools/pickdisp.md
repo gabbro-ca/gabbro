@@ -141,6 +141,18 @@ prints:
 0:             0            1            0            0         1000
 ```
 
+**A curve of one axis, one velocity per frequency as pickpanel writes it, is refused**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf; gbspike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | gbpickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000
+```
+
+refuses with:
+
+```
+pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values
+```
+
 **The reference curve must be given**
 
 ```sh
