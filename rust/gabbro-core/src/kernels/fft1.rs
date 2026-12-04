@@ -21,7 +21,7 @@
 //! samples are widened, transformed, multiplied by the scale of
 //! [`scale`], and only then narrowed to `T`. For `T = f32` this is the
 //! C tool's arithmetic, step for step. The sign is the negative exponent
-//! forward, X[f] = sum_t x[t] exp(-2 pi i f t / n), as numpy.fft.
+//! forward, `X[f] = sum_t x[t] exp(-2 pi i f t / n)`, as numpy.fft.
 
 use std::sync::Arc;
 

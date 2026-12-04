@@ -12,10 +12,10 @@
 //! would write (fft1 of float64 gives native_complex, rounded once), so a
 //! pipeline writes the same samples as the chain of tools it replaces.
 //!
-//! Steps that work on whole traces ([`TraceStep`]: bandpass, fft1, window,
+//! Steps that work on whole traces ([`TraceRun`]: bandpass, fft1, window,
 //! smooth along axis 1) are fused: a block of traces is read once, passed
 //! through each of them, and written, so no intermediate ever exists
-//! whole. A step that needs the whole cube ([`WholeStep`]: transp, smooth
+//! whole. A step that needs the whole cube ([`WholeRun`]: transp, smooth
 //! along a slow axis) is a barrier: what comes before it is collected in
 //! memory (within the memory budget), and streaming resumes after it.
 
