@@ -1,9 +1,11 @@
 # ADR 0069: `CWP_CTEAM` is read by a reader team that writes no code and reimplemented by a writer team that reads no tree
 
-**Status:** proposed, for the maintainer's acceptance. Ruled in
-principle 2026-10-30 ("make sure any agents or people who read that
-code do not write anything"); what acceptance adopts is the protocol
-text in the Decision below and the `CLEANROOM.md` amendment it names.
+**Status:** accepted 2026-12-03, in part: the two-role protocol of the
+Decision and the `CLEANROOM.md` amendment as written; the
+institutional licence not adopted, each author's consent in its place
+(the note under the date line). Proposed 2026-10-30 and ruled in
+principle the same day ("make sure any agents or people who read that
+code do not write anything").
 **Date:** 2026-10-30
 **Deciders:** aaronjgirard
 **Related:** `CLEANROOM.md` sect. 1, 2 and 5; `PLAN.md` sect. 1, 3 and
@@ -12,7 +14,20 @@ permitted source), ADR 0035 (file-by-file porting after audit),
 ADR 0036 (authorship offers), ADR 0070 (phase 11 opens);
 `docs/design/cwp-cteam-audit.md`; `docs/design/maintainer-attestation.md`
 
-Updated 2026-12-01 14:14 MST
+Updated 2026-12-03 14:56 MST
+
+*Accepted 2026-12-03 14:56 MST, the maintainer's ruling of 2026-12-03 on
+issue #65. Adopted as written: the two roles of the Decision, the
+reviewer, the scope, and the `CLEANROOM.md` amendment, which is
+applied with this acceptance. Not adopted: the paragraph
+"Institutional licence" of the Decision, and with it part 2 of the
+Context and the paragraph "On (2)". Original work of another author
+in the `CWP_CTEAM` tree crosses only with that author's consent on
+record, as ADR 0035 has it, and the consortium's 90 days are not
+relied on. Where the Consequences say "under CWP's licence", read
+"with its author's consent on record". The maintainer ruled the same
+day that code of other authors comes in after the first public
+release (ADR 0067, addendum of 2026-12-03).*
 
 ## Context
 
@@ -33,7 +48,8 @@ The maintainer's position of 2026-10-30 has three parts.
    capabilities with no Madagascar information in the writing, then a
    second team, which has not seen the tree, to write the code. "Is
    that not a clean room?"
-2. **The institution.** Everything in the tree is sponsor-consortium
+2. **The institution.** Everything in the `CWP_CTEAM` tree (not
+   gabbro's own, which ADR 0067 speaks of) is sponsor-consortium
    funded and more than 90 days old, so under the Center for Wave
    Phenomena's consortium terms CWP may publish it under a licence of
    its choosing.
@@ -125,7 +141,9 @@ is unchanged. The 62 declared derivatives are read under the reader
 role only, and a specification drawn from one anchors every method
 statement in the literature.
 
-**Institutional licence.** CWP's right to publish consortium-funded
+**Institutional licence.** (Not adopted at the acceptance of
+2026-12-03: each author's consent on record takes its place; see the
+note under the date line.) CWP's right to publish consortium-funded
 work more than 90 days old is recorded as the maintainer's ruling of
 2026-10-30. It replaces per-author relicensing consent for original
 work in the tree. The authorship offers (ADR 0036,
