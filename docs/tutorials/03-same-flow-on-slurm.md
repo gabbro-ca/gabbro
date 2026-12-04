@@ -1,6 +1,6 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-12-03 19:00 MST
+Updated 2026-12-03 22:37 MST
 
 In this tutorial we take the `flow.py` as tutorial 2 left it and run
 it, unchanged, on a SLURM cluster: we submit it and let the driver
@@ -107,7 +107,8 @@ task takes the defaults, one cpu, 4 GB, one hour:
 
 <!-- run -->
 ```sh
-grep -e '--cpus' -e '--mem' -e '--time' -e '--requeue' -e '--kill' .gabbro/slurm/filtered.sb
+grep -e '--cpus' -e '--mem' -e '--time' -e '--requeue' -e '--kill' \
+    .gabbro/slurm/filtered.sb
 ```
 
 <!-- expect -->

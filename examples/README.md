@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-12-03 19:31 MST
+Updated 2026-12-03 22:37 MST
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -42,19 +42,19 @@ site shows the one drawn from the commit the site was built from.
 From a source checkout, after `make`:
 
 ```sh
-python3 -m venv .venv                           # a python of its own (3.11 or newer),
-. .venv/bin/activate                            # used from here on
-python3 -m pip install --upgrade pip            # an old pip fails on the editable install
-python3 -m pip install -e ".[plot]"             # the package, numpy and matplotlib
-export PATH=$PWD/build-make:$PATH               # gb and the tools
-export PYTHONPATH=$PWD/python                   # the package, for check.py: replace,
-                                                # do not append, any existing PYTHONPATH
+python3 -m venv .venv                   # a python of its own (3.11 or newer),
+. .venv/bin/activate                    # used from here on
+python3 -m pip install --upgrade pip    # an old pip fails the editable install
+python3 -m pip install -e ".[plot]"     # the package, numpy and matplotlib
+export PATH=$PWD/build-make:$PATH       # gb and the tools
+export PYTHONPATH=$PWD/python           # the package, for check.py: replace,
+                                        # do not append, any existing PYTHONPATH
 cd examples/shot_gather
-gb plan --tree                                  # what would run, and why
-gb run                                          # make every output
-python3 check.py                                # hold the outputs to the claim
-gb repro                                        # rerun apart, compare bit for bit
-gb clean --all                                  # remove the outputs and the cache
+gb plan --tree                          # what would run, and why
+gb run                                  # make every output
+python3 check.py                        # hold the outputs to the claim
+gb repro                                # rerun apart, compare bit for bit
+gb clean --all                          # remove the outputs and the cache
 ```
 
 The first four lines are the install block of

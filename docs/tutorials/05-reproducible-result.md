@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-03 21:24 MST
+Updated 2026-12-03 22:37 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -45,7 +45,8 @@ on we treat `gather.rsf` as recorded data:
 tx='sqrt(0.16+(x2/2)^2)'                # [s] traveltime at offset x2
 arg="(pi*20*(x1-$tx))^2"                # ricker argument at 20 Hz
 gbmath n1=500 d1=0.004 n2=48 d2=0.025 label2=Offset unit2=km \
-       result="(1-2*$arg)*exp(-$arg)" | gbnoise seed=1 var=0.04 pack=y > gather.rsf
+       result="(1-2*$arg)*exp(-$arg)" |
+    gbnoise seed=1 var=0.04 pack=y > gather.rsf
 ```
 
 The flow reads it, filters it and draws it as tutorial 2 did, and

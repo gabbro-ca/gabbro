@@ -194,7 +194,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam checkwidth manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -252,7 +252,7 @@ test: all
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam
+       exampleflows checkcite checkseam checkwidth
 	@echo "check: every suite passed"
 
 asan:
@@ -427,6 +427,13 @@ checkcite:
 checkseam:
 	@$(PYTHON) -B scripts/check_seam.py --self-test
 	@$(PYTHON) -B scripts/check_seam.py
+
+## no line of a shell block on the reader's pages is wider than the 80
+## characters a code box of the site shows (issue #273); the self-test
+## proves a long line is caught and a broken one is not. stdlib only.
+checkwidth:
+	@$(PYTHON) -B scripts/check_code_width.py --self-test
+	@$(PYTHON) -B scripts/check_code_width.py
 
 ## the manual as one searchable pdf, toc and index included, from the
 ## guides, the generated tool pages, and the specs (pet-peeves 21).

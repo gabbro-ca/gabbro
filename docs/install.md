@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 20:20 MST
+Updated 2026-12-03 22:37 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -40,7 +40,7 @@ CMake works too, with the line the tests are built with:
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
-export PATH="$PWD/build/src/cli:$PATH"   # where this build puts gb and its links
+export PATH="$PWD/build/src/cli:$PATH"  # where this build puts gb and its links
 ```
 
 With no build type given, a Makefile or Ninja build takes

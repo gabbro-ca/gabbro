@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 19:30 MST
+Updated 2026-12-03 22:37 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -216,7 +216,9 @@ behind a header that does not change:
 ```sh
 mkdir -p ~/gb-guide/rebuild-model/split && cd ~/gb-guide/rebuild-model/split
 gbspike n1=100 n2=4 k1=30 > raw.rsf
-printf "from gabbro import tools as T\n\n\ndef build(f):\n    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])\n" > flow.py
+printf '%s\n' 'from gabbro import tools as T' '' '' 'def build(f):' \
+    "    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])" \
+    > flow.py
 gb run --jobs 1
 python3 -c "
 from gabbro.io import rsf
@@ -307,7 +309,9 @@ comparison gives way to one phrase:
 
 <!-- run -->
 ```sh
-sed -i.bak 's/pipeline=\[T.smooth(rect1=5)\]/pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]/' flow.py
+old='pipeline=\[T.smooth(rect1=5)\]'
+new='pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]'
+sed -i.bak "s/$old/$new/" flow.py
 gb why smooth.rsf
 ```
 
@@ -616,7 +620,9 @@ way in two processes, so it is refused at plan time, naming it:
 
 <!-- run: refuses -->
 ```sh
-sed -i.bak "s/params={'tag': 'a'}/params={'tag': 'a', 'lock': __import__('threading').Lock()}/" flow.py
+old="params={'tag': 'a'}"
+new="params={'tag': 'a', 'lock': __import__('threading').Lock()}"
+sed -i.bak "s/$old/$new/" flow.py
 gb plan
 ```
 

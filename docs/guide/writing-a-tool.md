@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-03 19:59 MST
+Updated 2026-12-03 22:37 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -378,7 +378,8 @@ tool any more:
 <!-- run -->
 ```sh
 git checkout -- src python completions docs/tools
-git status --short src python completions docs/tools tools | grep -c onset || true
+git status --short src python completions docs/tools tools |
+    grep -c onset || true
 ```
 
 <!-- expect -->
