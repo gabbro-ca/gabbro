@@ -6,6 +6,13 @@ hide:
   - toc
 ---
 
+[Install](install.md) ·
+[Getting started](getting-started.md) ·
+[Coming from Madagascar](migrating/from-madagascar.md) ·
+[Tutorials](tutorials/README.md) ·
+[Tools](tools/index.md) ·
+[Examples](../examples/README.md)
+
 ## What it is
 
 A framework for processing large multidimensional arrays, seismic
@@ -52,9 +59,11 @@ gb why sm.rsf      # the causal chain when something rebuilds
 
 ## Install
 
-From a source checkout, with a C99 compiler and make:
+From the source, with a C99 compiler and make:
 
 ```sh
+git clone https://github.com/gabbro-ca/gabbro.git
+cd gabbro
 make
 export PATH="$PWD/build-make:$PATH"
 ```

@@ -12,6 +12,11 @@
 ## the name, tagline, hero, and palette are read from meta/project.toml
 ## by scripts/site_hooks.py; this placeholder is replaced at build time.
 site_name: project
+## the repository, linked from the header of every page; no edit links,
+## since many pages are made from files outside docs/ or generated.
+repo_url:  https://github.com/gabbro-ca/gabbro
+repo_name: gabbro-ca/gabbro
+edit_uri:  ""
 docs_dir:  docs
 site_dir:  build-site/site
 strict:    true
