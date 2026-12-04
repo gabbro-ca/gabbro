@@ -1,6 +1,6 @@
 # Smoothing and filtering compared
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-12-03 18:07 MST
 
 We measure the frequency responses of three low-pass filters,
 triangle smoothing (`smooth`), a Butterworth low-pass (`bandpass`),
@@ -38,7 +38,7 @@ live in `flow.py`, where `check.py` imports them.
 ```
 tones         run  this task has not run before
 |-- smooth    run  upstream tones will rebuild
-|   `-- draw  run  upstream tones will rebuild
+|   `-- draw  run  upstream tones, smooth, bandpass and filter will rebuild
 |-- bandpass  run  upstream tones will rebuild
 |   `-- draw  ...  shown above
 |-- filter    run  upstream tones will rebuild

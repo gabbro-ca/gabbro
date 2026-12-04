@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:07 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -43,9 +43,9 @@ noisy panel.
 clean                 run  this task has not run before
 |-- noisy             run  upstream clean will rebuild
 |   |-- dip           run  upstream noisy will rebuild
-|   |   |-- along-0   run  upstream clean will rebuild
-|   |   |-- along-1   run  upstream noisy will rebuild
-|   |   |   `-- draw  run  upstream noisy will rebuild
+|   |   |-- along-0   run  upstream clean and dip will rebuild
+|   |   |-- along-1   run  upstream noisy and dip will rebuild
+|   |   |   `-- draw  run  upstream noisy, dip, along-1 and across-1 will rebuild
 |   |   `-- draw      ...  shown above
 |   |-- along-1       ...  shown above
 |   |-- across-1      run  upstream noisy will rebuild

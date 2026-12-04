@@ -1,6 +1,6 @@
 # The slant stack of known linear events
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:07 MST
 
 We slant stack a gather of three linear events into the tau-p domain
 and find each event focused at its own intercept and slope, and we
@@ -40,7 +40,7 @@ gather           run  this task has not run before
 |-- taup         run  upstream gather will rebuild
 |   |-- y        run  upstream taup will rebuild
 |   |   `-- lty  run  upstream y will rebuild
-|   `-- draw     run  upstream gather will rebuild
+|   `-- draw     run  upstream gather and taup will rebuild
 |-- x            run  upstream gather will rebuild
 |   `-- lx       run  upstream x will rebuild
 `-- draw         ...  shown above

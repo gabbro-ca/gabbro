@@ -1,6 +1,6 @@
 # Spiking deconvolution of a known wavelet
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:07 MST
 
 We convolve a white reflectivity with a ringing, minimum-phase
 wavelet and recover the reflectivity with `deco`'s spiking
@@ -39,7 +39,7 @@ error.
 
 ```
 refl          run  this task has not run before
-`-- trace     run  upstream refl will rebuild
+`-- trace     run  upstream refl and wavelet will rebuild
     `-- deco  run  upstream trace will rebuild
 wavelet       run  this task has not run before
 `-- trace     ...  shown above

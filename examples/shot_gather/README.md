@@ -1,6 +1,6 @@
 # A shot gather, windowed, filtered, and plotted
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-12-03 18:07 MST
 
 We make a synthetic shot gather, keep a window of it, filter it with
 a zero-phase bandpass, and draw it before and after the filter. It is
@@ -40,16 +40,16 @@ A python action draws the noisy window and its filtered version with
 
 ```
 wavelet                   run  this task has not run before
-`-- clean                 run  upstream events will rebuild
+`-- clean                 run  upstream events and wavelet will rebuild
     |-- noisy             run  upstream clean will rebuild
     |   `-- wind-1        run  upstream noisy will rebuild
     |       |-- filt-1    run  upstream wind-1 will rebuild
-    |       |   `-- draw  run  upstream wind-1 will rebuild
+    |       |   `-- draw  run  upstream wind-1 and filt-1 will rebuild
     |       `-- draw      ...  shown above
     `-- wind-0            run  upstream clean will rebuild
         `-- filt-0        run  upstream wind-0 will rebuild
 refl                      run  this task has not run before
-`-- events                run  upstream refl will rebuild
+`-- events                run  upstream refl and direct will rebuild
     `-- clean             ...  shown above
 direct                    run  this task has not run before
 `-- events                ...  shown above
