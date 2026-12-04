@@ -4106,7 +4106,10 @@ static const gb_param params_pickheatmap[] = {
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
       "rows (an HVSR envelope's median and 95th percentile) blended "
       "by p95wt=; m/s, or km/s when its largest value is below 50, "
-      "which stderr says", NULL },
+      "which stderr says. Refused: two or more rows on an axis 2 "
+      "labelled Pair (the picks of pickdisp, ftan and this tool), "
+      "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
+      "and n2 = 2", NULL },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
       "float, n1 = 2 (x, y in metres), n2 = stations", NULL },
@@ -4256,6 +4259,12 @@ static const gb_example examples_pickheatmap[] = {
     { "One reference: curves= or ref=, not both",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
       "pickheatmap: give curves= or ref=, not both", 1 },
+    { "A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency",
+      "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf",
+      "pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz", 1 },
+    { "Picks of several pairs are not one reference",
+      "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; " GB_CLI_PREFIX "spike n1=21 n2=4 | " GB_CLI_PREFIX "put label2=Pair > picks.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf",
+      "pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve", 1 },
 };
 static const char *const refs_pickheatmap[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",

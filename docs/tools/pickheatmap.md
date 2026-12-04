@@ -68,7 +68,7 @@ dots volume is held in memory.
 |---|---|---|---|
 | `pairs=` | string | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
 | `curves=` | string | `-` | the diagonal-offset curves the reference is seeded from, as the maintainer's Mbessel_disp.c writes out=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
-| `ref=` | string | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says |
+| `ref=` | string | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2 |
 | `recs=` | string | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
 | `fmin=` | float | `-` | the first pick frequency, Hz; must be given |
 | `fmax=` | float | `-` | the last pick frequency, Hz; must be given |
@@ -125,6 +125,30 @@ refuses with:
 
 ```
 pickheatmap: give curves= or ref=, not both
+```
+
+**A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency**
+
+```sh
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=4 n2=2 | gbdd type=complex | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf
+```
+
+refuses with:
+
+```
+pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz
+```
+
+**Picks of several pairs are not one reference**
+
+```sh
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; gbspike n1=21 n2=4 | gbput label2=Pair > picks.rsf; gbspike n1=4 n2=2 | gbdd type=complex | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf
+```
+
+refuses with:
+
+```
+pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve
 ```
 
 ## References

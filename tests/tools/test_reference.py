@@ -9324,6 +9324,50 @@ def test_pickheatmap(build, work):
         check(f'pickheatmap H14 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
     check('pickheatmap H14 a refusal leaves nothing behind', not (work / 'hm_refused.rsf').exists())
 
+    ## H14, D18 (issue #369): ref= layouts other tools write are refused;
+    ## the picks and qout= of the H1 run are pairs on axis 2, labelled Pair
+    fax = ax(P['nf'], float(Q['tdf']), P['fmin'], 'Frequency', 'Hz')
+    pd = pd_ref(work, [0.5, 1.0, 1.5, 2.0, 2.5, 3.0], [900.0, 850.0, 800.0, 760.0, 740.0, 730.0],
+                name='hm_pdref.rsf')
+    two = work / 'hm_two.rsf'
+    write_input(two, np.vstack([gref, gref]).astype('=f4'), [fax, ax(2, 1.0, 0.0, None, None)])
+    for rf, msg in ((work / 'hm_h1_picks.rsf', '12 curves on a Pair axis'),
+                    (work / 'hm_h1_q.rsf', '12 curves on a Pair axis'),
+                    (pd, 'n1 = 2 and axis 1 not in Hz'), (two, 'has two rows')):
+        p = run(build, 'pickheatmap', f'pairs={paths["p6"]}', f'ref={rf}', *hm_args(P),
+                paths['dots'], out=work / 'hm_refused_ref.rsf')
+        last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+        check(f'pickheatmap H14 D18 refuses ref={rf.name}: {msg}',
+              p.returncode == 1 and last.startswith(f'pickheatmap: ref={rf}') and msg in last,
+              p.stderr)
+    check('pickheatmap H14 D18 a refused ref= leaves nothing behind',
+          not (work / 'hm_refused_ref.rsf').exists())
+
+    ## the layouts still read: one pair's curve on a Pair axis, three rows
+    ## (the third), four with p95wt=0 (the third), as H1's reference does
+    rows = np.vstack([gref * 3, gref * 2, gref, gref * 1.5]).astype('=f4')
+    lays = (('pair1', gref[None, :], 'Pair', []), ('row3', rows[:3], None, []),
+            ('row4', rows, 'Percentile', ['p95wt=0']))
+    for nm, arr, lab, extra in lays:
+        rf = work / f'hm_ref_{nm}.rsf'
+        write_input(rf, arr.astype('=f4'), [fax, ax(len(arr), 1.0, 0.0, lab, None)])
+        p, gl, _, _ = hm_run(build, work, f'd18{nm}', paths['dots'], f'pairs={paths["p6"]}',
+                             f'ref={rf}', *hm_args(P, extra))
+        check(f'pickheatmap H14 D18 ref= of layout {nm} picks as H1 does, to the byte',
+              gl is not None and gl.tobytes() == got.tobytes(), p.stderr)
+    p, _, _, r4 = hm_run(build, work, 'd18blend', paths['dots'], f'pairs={paths["p6"]}',
+                         f'ref={work / "hm_ref_row4.rsf"}', *hm_args(P))
+    wt = np.clip(1 - (tfrq - HM_F32(P['fmin'])) / HM_F32(P['fmax'] - P['fmin']), 0, 1) * 0.92
+    check('pickheatmap H14 D18 four rows still blend the third and fourth by p95wt=',
+          r4 is not None and np.allclose(r4, (1 - wt) * rows[2] + wt * rows[3], rtol=1e-5),
+          p.stderr)
+    hz = work / 'hm_ref_hz2.rsf'
+    write_input(hz, np.array([900.0, 700.0], '=f4'), [ax(2, 2.0, 0.4, 'Frequency', 'Hz')])
+    p, _, _, rh = hm_run(build, work, 'd18hz', paths['dots'], f'pairs={paths["p6"]}', f'ref={hz}',
+                         *hm_args(P))
+    check('pickheatmap H14 D18 a curve on two frequencies in Hz is read',
+          rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
+
 
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
