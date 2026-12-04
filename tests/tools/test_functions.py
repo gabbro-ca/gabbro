@@ -764,6 +764,7 @@ def main():
     source_location(build, work, rsf, store, np)
     refraction(build, work, rsf, store, np)
     surface_waves(build, work, rsf, store, np)
+    missing_files(build)
 
     ## ---- pickdisp: a correlation volume in, curves and four side outputs out
     from gabbro.passive import pickdisp
@@ -1629,6 +1630,52 @@ def surface_waves(build, work, rsf, store, np):
         del os.environ['OMP_NUM_THREADS']
     else:
         os.environ['OMP_NUM_THREADS'] = omp
+
+
+def missing_files(build):
+    '''a missing input file, from the command line, is one line on
+    stderr naming it, exit 1, nothing written: every python-backed tool
+    that reads a file, each call naming only files that do not exist
+    (noisesrc reads none; convert and the plot tools, exempt from
+    run(), say it in words of their own).'''
+    calls = [
+        ('backproject', ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vels=1000', 'dx=500']),
+        ('datavec',     [f'{k}=gone_{k}.rsf' for k in ('eik', 'eikscat', 'eikhits', 'eikgroup', 'tomo', 'checker',
+                                                       'holes', 'recs', 'hv', 'dem', 'array', 'mode1', 'lines')]),
+        ('ddreloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('elevslice',   ['gone.rsf', 'th=gone_th.rsf', 'zs=gone_zs.rsf', 'at=0']),
+        ('hypoloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('jointvs',     ['gone.rsf', 'start=gone_start.rsf', 'cells=gone_cells.rsf']),
+        ('membrane',    ['gone.rsf', 'recs=gone_recs.rsf', 'srcs=gone_srcs.rsf']),
+        ('noisecorr',   ['gone.rsf', 'srcs=gone_srcs.rsf']),
+        ('pairasym',    ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vhi=2000']),
+        ('pickdisp',    ['gone.rsf', 'recs=gone_recs.rsf', 'ref=gone_ref.rsf', 'fmin=1', 'fmax=6', 'vmin=500',
+                         'vmax=2000']),
+        ('rayleigh',    ['gone.rsf']),
+        ('raytomo',     ['gone.rsf', 'pairs=gone_pairs.rsf', 'nx=2', 'ny=2', 'dx=1', 'dy=1', 'ox=0', 'oy=0']),
+        ('recovery',    ['gone.rsf', 'ref=gone_ref.rsf', 'rz=50', 'xz=0', 'yz=0', 'xr=0', 'yr=0', 'r1=150',
+                         'r2=300']),
+        ('refrhead',    ['gone.rsf', 'vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,8000']),
+        ('srclocate',   ['gone.rsf', 'recs=gone_recs.rsf', 'dx=500', 'vmin=500', 'vmax=1500']),
+        ('velbody',     ['gone.rsf']),
+        ('vsgate',      ['gone.rsf', 'ref=gone_ref.rsf', 'top=gone_top.rsf']),
+        ('volgrid',     ['gone.rsf', 'top=gone_top.rsf', 'dem=gone_dem.rsf', 'x0=0', 'y0=0', 'dx=1', 'nx=2',
+                         'ny=2']),
+    ]
+    for tool, args in calls:
+        gone = [a.split('=', 1)[-1] for a in args if a.endswith('.rsf')]
+        p    = subprocess.run([str(Path(build) / f'gb{tool}')] + args + ['out=gone_out.rsf'],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
+        line = p.stderr.splitlines()
+        check(f'{tool}: a missing input file is one line naming it, exit 1, nothing written',
+              p.returncode == 1 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+              and 'No such file or directory' in line[0] and any(f"'{g}'" in line[0] for g in gone)
+              and 'Traceback' not in p.stderr and not Path('gone_out.rsf').exists()
+              and not any(Path(g).exists() for g in gone),
+              f'{p.returncode} {p.stderr[-400:]!r}')
 
 
 if __name__ == '__main__':
