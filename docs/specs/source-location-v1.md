@@ -1,6 +1,18 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 04:18 MST
+Updated 2026-12-03 23:19 MST
+
+**Changed 2026-12-03 23:19 MST, issue #271: D14 no longer reaches
+`pickdisp`'s `ref=`.** D14 kept a `recs=` of one axis and an even
+count readable as pairs, and `pickdisp` took the same rule for `ref=`
+because it reads both by one function. `pickpanel` writes its curve
+on one axis, a velocity per frequency bin, and the pickdisp manual
+pointed to it for the reference, so a rising curve of an even count
+was read as (velocity, velocity) points at exit 0. The maintainer's
+ruling of 2026-12-03: `ref=` must have $n_1 = 2$, as in `ftan` and
+`eikonal`, and one axis is refused in a line that names the file and
+its count. `recs=` keeps D14 as ruled. D14 has the amendment and S15
+the test.
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -468,8 +480,9 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   axis of twelve values, and as $n_1 = 12$, $n_2 = 1$, give each
   tool's output of the table of $n_1 = 2$ to the bit. `pickdisp`
   refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
-  file and $n_1$, and reads both on one axis to the curve of the
-  tables, to the bit.
+  file and $n_1$, reads `recs=` on one axis to the curve of the
+  table, to the bit, and refuses `ref=` on one axis of an even count
+  in a line that names the file and its count (#271).
 - **S16, a station that is not at a finite place** (#127): the
   stations, wavelets and table of S15 with $x$ of station 2 NaN, then
   $+\infty$, and its $y$ $-\infty$. `pairasym` counts the five pairs of
@@ -778,7 +791,13 @@ no Madagascar API, no licence text; they were read in full.
   axes of one sample, so $n_1 = 12$, $n_2 = 1$ is one axis, as it is
   to every reader of the format, while $n_1 = 1$, $n_2 = 12$ is a
   table and is refused. `pickdisp` reads `recs=` and `ref=` by the same
-  function. Nothing that was read before and keeps being read moves:
+  function. **Amended 2026-12-03 23:19 MST** (#271; ruled by the
+  maintainer 2026-12-03): the one-axis reading is for `recs=` alone.
+  The ruling of 2026-12-02 was made on station tables; it reached
+  `ref=` through the shared function, and `pickpanel`'s curve, one
+  axis of one velocity per frequency bin, was then read as pairs
+  without a word. `pickdisp` now refuses a `ref=` that is not
+  $n_1 = 2$, as `ftan` and `eikonal` do. Nothing that was read before and keeps being read moves:
   the outputs of S1 to S14, of the four tools' manual examples, of the
   closed review scripts that run them and of 53 further runs on
   tables of $n_1 = 2$ and of one axis are the same to the byte, and so

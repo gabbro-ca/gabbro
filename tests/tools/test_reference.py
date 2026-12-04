@@ -6886,10 +6886,17 @@ def test_srcloc_recs_shape(build, work):
               p.returncode != 0 and last.startswith('pickdisp: ') and f'{key}={name}' in last
               and 'n1=3' in last and 'Traceback' not in p.stderr, p.stderr[-400:])
     p0 = run(build, 'pickdisp', f'recs={prec}', f'ref={pref}', *pd, src, out=cv0)
-    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pf1}', *pd, src, out=cv)
-    check('pickdisp S15 [control] recs= and ref= of one axis are read as pairs in order, to the bit',
+    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pref}', *pd, src, out=cv)
+    check('pickdisp S15 [control] recs= of one axis is read as pairs in order, to the bit',
           p0.returncode == 0 and p1.returncode == 0
           and np.array_equal(read_output(cv), read_output(cv0)), p0.stderr[-300:] + p1.stderr[-300:])
+    ## D14 amended 2026-12-03 (#271): ref= of one axis is a curve on its
+    ## frequency axis as pickpanel writes it, not pairs, and is refused
+    p2   = run(build, 'pickdisp', f'recs={prec}', f'ref={pf1}', *pd, src, out=cv)
+    last = p2.stderr.strip().splitlines()[-1] if p2.stderr.strip() else ''
+    check('pickdisp S15 ref= of one axis of an even count is refused in a line naming the file',
+          p2.returncode != 0 and last.startswith('pickdisp: ') and f'ref={pf1}' in last
+          and 'one axis of 4 values' in last and 'Traceback' not in p2.stderr, p2.stderr[-400:])
 
 
 def test_srcloc_nonfinite_recs(build, work):
