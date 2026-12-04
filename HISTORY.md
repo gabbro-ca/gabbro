@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eb1b3bee` (2026-12-03) guide: axis ordering says once what a refused write leaves behind
 - `0192f623` (2026-12-03) docs: getting started shows a flow run from a script, and where the cache is
 - `c9317e21` (2026-12-03) tutorials: the times are those a first reading takes
 - `3de1809c` (2026-12-03) docs: a laptop's data directory, and make check after the venv it needs
