@@ -1648,6 +1648,17 @@ long_name=$(awk 'BEGIN { for (i = 0; i < 104; i++) printf "o"; printf ".rsf" }')
 check "the refusal without GB_DATAPATH is printed whole" \
     "spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside '$long_name')" \
     "$(cd "$WORK" && env -u GB_DATAPATH "$GB"spike n1=4 "$long_name" 2>&1 >/dev/null)"
+# a GB_DATAPATH that cannot be written is refused in one line that
+# names the variable and its value, not only a directory below it
+# (issue #249). mode 555 binds no one running as root: then skipped.
+mkdir -p "$WORK/dp_ro" && chmod 555 "$WORK/dp_ro"
+if [ -w "$WORK/dp_ro" ]; then
+    echo "  SKIP an unwritable GB_DATAPATH: this user writes every directory"
+else
+    check "an unwritable GB_DATAPATH is named, with its value, in one line" "1 1 1" \
+        "$(cd "$WORK" && GB_DATAPATH="$WORK/dp_ro" "$GB"spike n1=4 ro.rsf 2>"$WORK/dp_ro.err" >/dev/null; echo $?) $(wc -l < "$WORK/dp_ro.err" | tr -d ' ') $(grep -c "under GB_DATAPATH=$WORK/dp_ro for the binary of 'ro.rsf'" "$WORK/dp_ro.err")"
+fi
+chmod 755 "$WORK/dp_ro"
 
 # an open-parameter tool says so in --describe: the flow engine's
 # plan-time validation reads this to defer undeclared keys to the
