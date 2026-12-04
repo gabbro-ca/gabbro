@@ -10920,6 +10920,23 @@ def test_refrhead(build, work):
               and np.array_equal(read_output(out7['stackout']), m7['S'])
               and np.array_equal(read_output(out7['beamout']), m7['B']),
               f'{read_output(out7["out"])} against {row7}')
+    ## a check apart from the module's numerics: the stack's traces have
+    ## unit peaks, the slant stack is phase only and the fields are
+    ## times, velocities and stack values, so the gather times 1e100,
+    ## which float32 holds as inf, gives the gather's own outputs
+    ge7  = work / 'rh_h7_e100.rsf'
+    write_double(ge7, g7 * 1e100, ax7)
+    oe7  = {n: work / f'rh_h7_e100_{n}.rsf' for n in ('out', 'stackout', 'beamout')}
+    q    = run(build, 'refrhead', *a7, f'stackout={oe7["stackout"]}', f'beamout={oe7["beamout"]}', ge7,
+               out=oe7['out'])
+    if p.returncode == 0 and q.returncode == 0:
+        rel = [float(np.abs(read_output(oe7[n]) - read_output(out7[n])).max() / np.abs(read_output(out7[n])).max())
+               for n in out7]
+        check('refrhead H7 the double gather times 1e100 gives its measurement, moveout stack and slant stack, '
+              'finite, to 1e-12 of their largest values',
+              all(np.isfinite(read_output(oe7[n])).all() for n in oe7) and max(rel) < 1e-12, f'{rel}')
+    else:
+        check('refrhead H7 the double gather times 1e100 runs', False, q.stderr[-300:])
     ga7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=8)
     gb7, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=9)
     sp7  = np.stack([ga7, gb7])
