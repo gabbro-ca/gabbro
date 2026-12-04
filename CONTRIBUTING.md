@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 19:45 MST
+Updated 2026-12-03 19:50 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -139,7 +139,7 @@ Declare it in your PR:
 or
 
 > I have read Madagascar source code within the last 12 months. My
-> contribution is confined to <area>, which does not intersect the
+> contribution is confined to `<area>`, which does not intersect the
 > RSF I/O or `libgb` implementation, and I have not read the
 > Madagascar counterpart of any tool it touches.
 
