@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 19:31 MST
+Updated 2026-12-03 19:33 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -14,7 +14,7 @@ A C99 compiler and make are the only requirements:
 
 ```sh
 make                            # everything is built in build-make/
-make test WERROR=1              # optional: the suite that needs nothing else
+make test                       # optional: the suite that needs nothing else
 export PATH="$PWD/build-make:$PATH"
 ```
 
