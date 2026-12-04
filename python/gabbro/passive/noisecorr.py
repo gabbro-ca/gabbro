@@ -29,7 +29,7 @@ finite stack of K spectral estimates:
 
 then the coherency S_mr / sqrt(S_mm S_rr), a cosine taper over the
 first and last ntaper= frequencies, and the sum to lags. A wave from
-the master to the receiver lands at negative lag: energy that reaches
+the master to the receiver is at negative lag: energy that reaches
 the master later is at positive lag, as xcorr writes it. numpy only.
 
 run() reports each frequency on the logger at DEBUG and the summary

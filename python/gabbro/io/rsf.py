@@ -341,7 +341,7 @@ class RsfFile:
         numpy datetime64[ns] where epoch<i> is bound on an axis whose
         unit is s, else None. with no epoch<i> on it, the first axis
         labelled time takes the legacy starttime= (float seconds since
-        1970 UTC). sample j of axis i sits at epochs[i-1] + o + j*d.'''
+        1970 UTC). sample j of axis i is at epochs[i-1] + o + j*d.'''
         out = [None] * self.ndim
         for i in range(1, self.ndim + 1):
             text = self.header.get(f'epoch{i}')
@@ -657,7 +657,7 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     where the binary goes is the one rule every writer shares (the
     tools' pack= and binary=, docs/getting-started.md): pack=True is
     one self-contained file; otherwise the header is at `path` and
-    the binary sits in the GB_DATAPATH mirror, and with no GB_DATAPATH
+    the binary is in the GB_DATAPATH mirror, and with no GB_DATAPATH
     the call is refused; binary='beside' is the rare escape that puts
     `<path>@` next to the header, and says so.
 

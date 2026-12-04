@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -20,7 +20,7 @@ usage = [
 
 description = """
 One float trace of n1= samples at d1= from o1=, holding a wavelet
-whose peak of mag= sits at t0= (the middle of the axis unless
+whose peak of mag= is at t0= (the middle of the axis unless
 said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq
 (t-t0))^2 and freq= the peak frequency; type=ormsby is the
 sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,
@@ -74,7 +74,7 @@ doc  = "origin of the time axis, in seconds"
 name = "t0"
 type = "float"
 default = "the middle of the axis"
-doc  = "where the peak sits, in seconds"
+doc  = "where the peak is, in seconds"
 
 [[param]]
 name = "type"

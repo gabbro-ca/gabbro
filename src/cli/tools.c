@@ -291,7 +291,7 @@ static const char desc_bandpass[] =
     "moves no event. flo= cuts below itself, |H| =\n"
     "1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\n"
     "above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\n"
-    "a high-pass or low-pass, both are a bandpass, and a corner sits\n"
+    "a high-pass or low-pass, both are a bandpass, and a corner is\n"
     "where the response is 1/sqrt(2). nlo= and nhi= are the orders,\n"
     "4 unless said, and steeper is closer to a wall. A call with\n"
     "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
@@ -1239,7 +1239,7 @@ static const char desc_deco[] =
     "autocorrelation of every trace and applies it to all, for data\n"
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
-    "output sits on the input's own grid. The whole input is held in\n"
+    "output is on the input's own grid. The whole input is held in\n"
     "memory, and the output beside it. Float data only; run dd first\n"
     "for anything else.\n";
 static const char *const usage_deco[] = {
@@ -1368,7 +1368,7 @@ static const char desc_dip[] =
     "niter= times; the result is clipped to |p| <= pmax=. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
     "which is what pwd and pwsmooth read; on a clean constant-dip\n"
-    "ramp one pass lands the exact answer. The last trace of a panel\n"
+    "ramp one pass gives the exact answer. The last trace of a panel\n"
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
@@ -2069,7 +2069,7 @@ static const char desc_fft3[] =
     "The complex transform along one axis, axis 2 unless told: every\n"
     "line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),\n"
     "the negative exponent, as numpy.fft. With shift=y, the default,\n"
-    "the zero frequency sits in the middle of the output axis, so the\n"
+    "the zero frequency is in the middle of the output axis, so the\n"
     "axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).\n"
     "shift=n leaves the bins in transform order with o=0. The axis is\n"
     "labelled Frequency with unit Hz when it was time (unit \"s\", or a\n"
@@ -2533,8 +2533,8 @@ static const char desc_histogram[] =
     "The whole input, every axis flattened, is counted into n1= bins\n"
     "of equal width across [min=, max=], which default to the data's\n"
     "own extremes. The bins follow numpy.histogram: each spans\n"
-    "[edge, next edge) and the last is closed, so the maximum lands in\n"
-    "the top bin. With an explicit range, values outside it are\n"
+    "[edge, next edge) and the last is closed, so the maximum is counted\n"
+    "in the top bin. With an explicit range, values outside it are\n"
     "dropped from the count, and the tally printed on stderr says how\n"
     "many. The output is one axis of n1 int counts whose coordinates\n"
     "are the bin centres. A nan value is neither below nor above any\n"
@@ -2755,7 +2755,7 @@ static const gb_param params_inmo[] = {
       "exact time axis", NULL },
 };
 static const char desc_inmo[] =
-    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "The inverse of nmo under the same velocity: an event lying flat\n"
     "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
     "For each output time the corrected time is found by inverting\n"
     "that map on the trace's own grid and the input is interpolated\n"
@@ -2779,7 +2779,7 @@ static const gb_input inputs_inmo[] = {
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {
-    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 comes out at t=5 on the x=4 trace",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
       "5:             1            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -2887,9 +2887,8 @@ static const gb_param params_jointvs[] = {
       "the peak times this; 0 uses felo= to fehi=", NULL },
     { "fegrow",    "int",    "0",
       "times the H/V search grows by fewin= on the side where its "
-      "largest ellipticity sits at an end of the window; a peak "
-      "still at an end is no prediction; 0 takes the end as the "
-      "peak", NULL },
+      "largest ellipticity is at an end of the window; a peak still "
+      "at an end is no prediction; 0 takes the end as the peak", NULL },
     { "felo",      "float",  "0.2",
       "fewin=0: the lowest frequency of the H/V search, Hz", NULL },
     { "fehi",      "float",  "3",
@@ -3051,7 +3050,7 @@ static const char desc_jointvs[] =
     "Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P\n"
     "datum). The forward is rayleigh's kernel; the H/V peak is searched\n"
     "within the measured peak over and times fewin=, grown fegrow= times\n"
-    "by fewin= on the side where the largest ellipticity sits at an end of\n"
+    "by fewin= on the side where the largest ellipticity is at an end of\n"
     "the window; a refraction is the\n"
     "thickness-weighted mean Vs or Vp over the layer holding the depth and\n"
     "refrpm= layers either side; an array row is the mean of the cells'\n"
@@ -3389,7 +3388,7 @@ static const char desc_mutter[] =
     "coordinate and x the axis-2 coordinate; v0= is the same line said\n"
     "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
     "The default zeroes every sample before the line (an outer mute; a\n"
-    "sample exactly on it survives), inner=y zeroes every sample after\n"
+    "sample exactly on it is kept), inner=y zeroes every sample after\n"
     "it. tlen= widens the cut into a linear taper over that much of\n"
     "the time axis, from zero on the line to one tlen past it. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
@@ -3459,7 +3458,7 @@ static const gb_input inputs_nmo[] = {
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_nmo[] = {
-    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
       "10:    0.47213596            1   0.34314576            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -3569,7 +3568,7 @@ static const char desc_noisecorr[] =
     "tapered by a cosine over the first and last ntaper= frequencies and\n"
     "summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df\n"
     "times the real part of the sum of coherency times exp(2 pi i f t).\n"
-    "Energy that reaches the master later lands at positive lag, as xcorr\n"
+    "Energy that reaches the master later is at positive lag, as xcorr\n"
     "puts it, so a wave from the master to the receiver is at negative\n"
     "lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,\n"
     "masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;\n"
@@ -3684,7 +3683,7 @@ static const char desc_offgather[] =
     "width (default the 10th percentile of the nonzero distances, said\n"
     "on stderr), maxoff= the largest offset kept (default the largest\n"
     "distance, the bins reaching the one maxoff rounds to); a pair\n"
-    "lands in bin round(offset/doff). For every\n"
+    "goes to bin round(offset/doff). For every\n"
     "receiver and bin the output trace is the mean over the masters in\n"
     "that bin and the fold is their count; a trace with fold below\n"
     "minfold= is zeroed with its fold; then, along each receiver's\n"
@@ -4345,7 +4344,7 @@ static const char desc_pickpanel[] =
     "value, ends the curve there, and the seed must clear it. Under\n"
     "norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for\n"
     "the m traces live at a frequency (dispersion writes the fewest as\n"
-    "dispersion_live=), so check that qmin= times the panel maximum lands\n"
+    "dispersion_live=), so check that qmin= times the panel maximum is\n"
     "above that floor, or the curve can follow noise while appearing\n"
     "guarded.\n"
     "\n"
@@ -4554,7 +4553,7 @@ static const char desc_pwsmooth[] =
     "neighbours along the local plane: the walk follows the slope\n"
     "field trace by trace, rect=r reaching r-1 traces to each side,\n"
     "reading each visited trace at the walked position with the\n"
-    "three-point shift pwd uses. Structure survives and what cuts\n"
+    "three-point shift pwd uses. Structure is kept and what cuts\n"
     "across it blurs. The slope grammar is pwd's: grid slope in time\n"
     "samples per trace, one p= or a dip= file of the input's exact\n"
     "shape and axes (dip as the tool of that name writes). At the\n"
@@ -5801,13 +5800,13 @@ static const gb_param params_threshold[] = {
       "the threshold, in data units; |x| below it goes to zero. "
       "must be given and positive", NULL },
     { "mode",  "enum",  "hard",
-      "hard keeps survivors as they are; soft shrinks them by the "
-      "threshold", "hard,soft" },
+      "hard leaves the values it keeps as they are; soft shrinks "
+      "them by the threshold", "hard,soft" },
 };
 static const char desc_threshold[] =
     "mode=hard zeroes every value with |x| below value= and keeps the\n"
-    "rest as they are; a sample exactly at the threshold survives.\n"
-    "mode=soft also shrinks what survives toward zero by the\n"
+    "rest as they are; a sample exactly at the threshold is kept.\n"
+    "mode=soft also shrinks what is kept toward zero by the\n"
     "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
     "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
@@ -5824,7 +5823,7 @@ static const gb_input inputs_threshold[] = {
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_threshold[] = {
-    { "Hard keeps the survivors whole, soft shrinks them",
+    { "Hard leaves what it keeps whole, soft shrinks it",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "threshold value=2 mode=soft | " GB_CLI_PREFIX "disfil",
       "0:             0            0            0            1", 0 },
     { "A threshold of nothing is refused",
@@ -6262,7 +6261,7 @@ static const gb_param params_wavelet[] = {
     { "o1",   "float",  "0",
       "origin of the time axis, in seconds", NULL },
     { "t0",   "float",  "the middle of the axis",
-      "where the peak sits, in seconds", NULL },
+      "where the peak is, in seconds", NULL },
     { "type", "enum",   "ricker",
       "ricker or ormsby", "ricker,ormsby" },
     { "freq", "float",  "25",
@@ -6275,7 +6274,7 @@ static const gb_param params_wavelet[] = {
 };
 static const char desc_wavelet[] =
     "One float trace of n1= samples at d1= from o1=, holding a wavelet\n"
-    "whose peak of mag= sits at t0= (the middle of the axis unless\n"
+    "whose peak of mag= is at t0= (the middle of the axis unless\n"
     "said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq\n"
     "(t-t0))^2 and freq= the peak frequency; type=ormsby is the\n"
     "sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\n"
@@ -6525,29 +6524,29 @@ static const gb_param params_winselect[] = {
       "an int file of window indices to exclude before the level is "
       "set", NULL },
     { "keepout", "string", NULL,
-      "where to write the surviving windows' original indices: int, "
-      "n1 = survivors", NULL },
+      "where to write the kept windows' original indices: int, n1 = "
+      "windows kept", NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
       "ratio, in input order: float, n1 = windows", NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
-      "are spilled to a scratch file under GB_DATAPATH and the "
-      "survivors read back from there. a file input is read twice "
-      "and never held", NULL },
+      "are spilled to a scratch file under GB_DATAPATH and the kept "
+      "windows read back from there. a file input is read twice and "
+      "never held", NULL },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
     "input is a windowed volume, one window per index of axis 3, and\n"
     "each window's rms is taken over every sample of its n1 by n2\n"
     "plane. The windows whose rms is at or below one global level\n"
-    "survive, in their original order, compacted along axis 3; the\n"
+    "are kept, in their original order, compacted along axis 3; the\n"
     "axis keeps its origin and spacing, and keepout= records which\n"
-    "original indices survived (int, one per survivor) since the\n"
+    "original indices were kept (int, one per window kept) since the\n"
     "header cannot say the spacing is no longer uniform. keep=K sets\n"
     "the level at the K-th percentile of the window rms values of this\n"
     "input, linearly interpolated as quantile does, so about K percent\n"
-    "of the windows survive and a tie at the level survives; thresh=T\n"
+    "of the windows are kept and a tie at the level is kept too; thresh=T\n"
     "sets the level in amplitude units instead and overrides keep=,\n"
     "which is how a level found on one hour is applied unchanged to\n"
     "the rest of a survey. stat=stalta ranks each window by its rms\n"
@@ -6578,7 +6577,7 @@ static const gb_example examples_winselect[] = {
     { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect keep=50 | " GB_CLI_PREFIX "disfil",
       "0:             1            1            2            2", 0 },
-    { "An absolute level keeps only what sits below it",
+    { "An absolute level keeps only what is below it",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
       "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
     { "stat=stalta judges each window against its neighbours",
@@ -7253,7 +7252,7 @@ const gb_tool gb_tools[] = {
       inputs_window, NP(inputs_window),
       examples_window, NP(examples_window),
       NULL, 0, 0, gb_tool_window, NULL },
-    { "winselect",  "Keep the windows whose rms sits below a global threshold.",
+    { "winselect",  "Keep the windows whose rms is below a global threshold.",
       desc_winselect, usage_winselect, NP(usage_winselect),
       params_winselect, NP(params_winselect),
       inputs_winselect, NP(inputs_winselect),

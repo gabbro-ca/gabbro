@@ -15,7 +15,7 @@ response and transformed back, so the filter is zero phase and
 moves no event. flo= cuts below itself, |H| =
 1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts
 above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is
-a high-pass or low-pass, both are a bandpass, and a corner sits
+a high-pass or low-pass, both are a bandpass, and a corner is
 where the response is 1/sqrt(2). nlo= and nhi= are the orders,
 4 unless said, and steeper is closer to a wall. A call with
 neither corner, a corner at or past the Nyquist 1/(2 d1), or

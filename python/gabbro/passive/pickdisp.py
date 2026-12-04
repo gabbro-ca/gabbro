@@ -840,11 +840,11 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
             if how == 'tier 1' and nset:
                 log.info(f'pair {m} {rr} at {rsf._fmt(r)} m: {nset} '
                          f'column{"" if nset == 1 else "s"} re-picked on the '
-                         "reference's branch, the candidate having sat more than "
+                         "reference's branch, the candidate having been more than "
                          'half a cycle from it (repick=y)')
             if how == 'tier 2' and moved:
                 log.info(f'pair {m} {rr} at {rsf._fmt(r)} m: the fallback '
-                         'curve sat more than a cycle from the reference and moved '
+                         'curve was more than a cycle from the reference and moved '
                          f'{abs(moved)} zero-crossing branch{"" if abs(moved) == 1 else "es"} '
                          f'{"slower" if moved > 0 else "faster"}, half a cycle each, '
                          'to the one nearest it (repick=y)')

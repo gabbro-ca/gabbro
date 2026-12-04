@@ -129,7 +129,7 @@ def check_keys(table, kind, where):
         fail(f'{where}: {kind} is not a table')
     for key in sorted(set(table) - KEYS[kind]):
         if key == 'references':
-            fail(f'{where}: references sits inside {kind}; it belongs at '
+            fail(f'{where}: references is inside {kind}; it belongs at '
                  f'the top of the file, beside description, where the '
                  f'registry and the manual read it')
         fail(f'{where}: {kind} carries an unknown key {key!r} (one of '
@@ -1134,10 +1134,10 @@ def self_test():
     for name, edit, want in (
             ('references inside a [[param]] is refused, the file named',
              text.replace('[[param]]\nname = "n1"', '[[param]]\nreferences = ["x"]\nname = "n1"', 1),
-             'tools/window/tool.toml: references sits inside [[param]]'),
+             'tools/window/tool.toml: references is inside [[param]]'),
             ('references inside [device] is refused, the file named',
              text + '\n[device]\nkinds = ["cpu", "cuda"]\nreferences = ["x"]\n',
-             'tools/window/tool.toml: references sits inside [device]'),
+             'tools/window/tool.toml: references is inside [device]'),
             ('an unknown key is refused by name',
              text.replace('default = "all that remain"', 'defualt = "all that remain"', 1),
              "tools/window/tool.toml: [[param]] carries an unknown key 'defualt'"),

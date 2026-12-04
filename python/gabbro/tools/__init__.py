@@ -5502,7 +5502,7 @@ def winselect(
     pack=None,
     binary=None,
 ):
-    '''Keep the windows whose rms sits below a global threshold. see docs/tools/winselect.md.'''
+    '''Keep the windows whose rms is below a global threshold. see docs/tools/winselect.md.'''
     return _pack('winselect', {
         'keep': keep,
         'thresh': thresh,
