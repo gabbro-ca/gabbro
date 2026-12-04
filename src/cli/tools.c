@@ -2428,10 +2428,13 @@ static const char desc_graph[] =
     "The axis-1 coordinate runs across and the value up, one curve per\n"
     "trace of a 2-D cube (a 1-D file is one curve). The picture file\n"
     "is the product, named by out= (or the last positional) and\n"
-    "written by its extension: .png, .pdf, or .svg. Axis labels come\n"
-    "from the header. Length-1 axes are dropped; a cube with more than\n"
-    "two live axes is refused (window it down first). Needs a python3\n"
-    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+    "written by its extension: .png, .pdf, or .svg. pack= and binary=\n"
+    "stay among the universal options and are ignored here: they place\n"
+    "an rsf binary, and the picture is the one file written. Axis\n"
+    "labels come from the header. Length-1 axes are dropped; a cube\n"
+    "with more than two live axes is refused (window it down first).\n"
+    "Needs a python3 with numpy and matplotlib on PATH; no tool ever\n"
+    "opens a window.\n";
 static const char *const usage_graph[] = {
     "" GB_CLI_PREFIX "graph trace.rsf fig.png",
     "" GB_CLI_PREFIX "graph title=\"amplitude\" out=fig.svg < curves.rsf",
@@ -2472,7 +2475,9 @@ static const char desc_grey[] =
     "so zero is the background). Positive values are dark under the\n"
     "default map. The picture file is the product, named by out= (or\n"
     "the last positional) and written by its extension: .png, .pdf, or\n"
-    ".svg. Axis labels and units come from the header. Length-1 axes\n"
+    ".svg. pack= and binary= stay among the universal options and are\n"
+    "ignored here: they place an rsf binary, and the picture is the one\n"
+    "file written. Axis labels and units come from the header. Length-1 axes\n"
     "are dropped; a cube with more than two live axes is refused\n"
     "(window it down first). Needs a python3 with numpy and matplotlib\n"
     "on PATH; no tool ever opens a window.\n";
@@ -6327,7 +6332,9 @@ static const char desc_wiggle[] =
     "amplitude swings; skip= draws every skip-th trace when there are\n"
     "too many to see. The picture file is the product, named by out=\n"
     "(or the last positional) and written by its extension: .png,\n"
-    ".pdf, or .svg. Length-1 axes are dropped; a cube with more than\n"
+    ".pdf, or .svg. pack= and binary= stay among the universal options\n"
+    "and are ignored here: they place an rsf binary, and the picture is\n"
+    "the one file written. Length-1 axes are dropped; a cube with more than\n"
     "two live axes is refused (window it down first). Needs a python3\n"
     "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
 static const char *const usage_wiggle[] = {

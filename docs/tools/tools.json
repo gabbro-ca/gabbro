@@ -1543,7 +1543,7 @@
    "name": "graph",
    "binary": "gbgraph",
    "summary": "Draw values against the axis-1 coordinate.",
-   "description": "The axis-1 coordinate runs across and the value up, one curve per\ntrace of a 2-D cube (a 1-D file is one curve). The picture file\nis the product, named by out= (or the last positional) and\nwritten by its extension: .png, .pdf, or .svg. Axis labels come\nfrom the header. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
+   "description": "The axis-1 coordinate runs across and the value up, one curve per\ntrace of a 2-D cube (a 1-D file is one curve). The picture file\nis the product, named by out= (or the last positional) and\nwritten by its extension: .png, .pdf, or .svg. pack= and binary=\nstay among the universal options and are ignored here: they place\nan rsf binary, and the picture is the one file written. Axis\nlabels come from the header. Length-1 axes are dropped; a cube\nwith more than two live axes is refused (window it down first).\nNeeds a python3 with numpy and matplotlib on PATH; no tool ever\nopens a window.\n",
    "params": [
     {
      "name": "out",
@@ -1572,7 +1572,7 @@
    "name": "grey",
    "binary": "gbgrey",
    "summary": "Draw a hypercube as a grey-scale image.",
-   "description": "Axis 1 runs down, axis 2 across, and the color scale is clipped\nat the clip= quantile of the amplitudes: symmetric about zero\nwhen the data carries both signs (zero is the middle grey), zero\nto the clip when it is one-signed (an envelope or a chirp stack,\nso zero is the background). Positive values are dark under the\ndefault map. The picture file is the product, named by out= (or\nthe last positional) and written by its extension: .png, .pdf, or\n.svg. Axis labels and units come from the header. Length-1 axes\nare dropped; a cube with more than two live axes is refused\n(window it down first). Needs a python3 with numpy and matplotlib\non PATH; no tool ever opens a window.\n",
+   "description": "Axis 1 runs down, axis 2 across, and the color scale is clipped\nat the clip= quantile of the amplitudes: symmetric about zero\nwhen the data carries both signs (zero is the middle grey), zero\nto the clip when it is one-signed (an envelope or a chirp stack,\nso zero is the background). Positive values are dark under the\ndefault map. The picture file is the product, named by out= (or\nthe last positional) and written by its extension: .png, .pdf, or\n.svg. pack= and binary= stay among the universal options and are\nignored here: they place an rsf binary, and the picture is the one\nfile written. Axis labels and units come from the header. Length-1 axes\nare dropped; a cube with more than two live axes is refused\n(window it down first). Needs a python3 with numpy and matplotlib\non PATH; no tool ever opens a window.\n",
    "params": [
     {
      "name": "out",
@@ -4528,7 +4528,7 @@
    "name": "wiggle",
    "binary": "gbwiggle",
    "summary": "Draw a hypercube as wiggle traces.",
-   "description": "Each trace is a curve at its axis-2 coordinate, time running down,\npositive lobes filled black. Amplitudes are clipped at the clip=\nquantile, and xcur= says how many trace spacings a clipped\namplitude swings; skip= draws every skip-th trace when there are\ntoo many to see. The picture file is the product, named by out=\n(or the last positional) and written by its extension: .png,\n.pdf, or .svg. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
+   "description": "Each trace is a curve at its axis-2 coordinate, time running down,\npositive lobes filled black. Amplitudes are clipped at the clip=\nquantile, and xcur= says how many trace spacings a clipped\namplitude swings; skip= draws every skip-th trace when there are\ntoo many to see. The picture file is the product, named by out=\n(or the last positional) and written by its extension: .png,\n.pdf, or .svg. pack= and binary= stay among the universal options\nand are ignored here: they place an rsf binary, and the picture is\nthe one file written. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
    "params": [
     {
      "name": "out",

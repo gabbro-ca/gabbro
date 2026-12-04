@@ -170,6 +170,35 @@ def listed_once(gb):
         check(f'{name} --describe lists no parameter twice', not dup, str(dup))
 
 
+def picture_ignores_layout(gb):
+    '''
+    The picture tools keep pack= and binary= among their universal
+    options, and their help and gb doc say these are ignored, the
+    picture being the one file written (issue #256, ruling (a)).
+
+    Args:
+        gb  (str): the gb binary
+    '''
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    bdir = os.path.dirname(gb)
+    for name in ('grey', 'wiggle', 'graph'):
+        for argv in ([gb, 'doc', name], [os.path.join(bdir, f'gb{name}'),
+                                         '--help']):
+            p    = subprocess.run(argv, capture_output=True, text=True,
+                                  env=env)
+            text = p.stdout + p.stderr
+            flat = ' '.join(text.split())
+            uni  = text.split('universal options:')[-1]
+            rows = [l.split()[0].split('=')[0] for l in uni.splitlines()
+                    if l.startswith('  ') and not l.startswith('   ')]
+            what = ' '.join(argv[1:]) if argv[0] == gb else f'gb{name} --help'
+            check(f'{what} keeps pack and binary among the universal options',
+                  'pack' in rows and 'binary' in rows, str(rows))
+            check(f'{what} says pack= and binary= are ignored',
+                  'pack= and binary= stay among the universal options and '
+                  'are ignored here' in flat, flat[:200])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -275,6 +304,7 @@ def main():
                   f'describe-only {declared - sig}')
         parser_table(str(gb))
         listed_once(str(gb))
+        picture_ignores_layout(str(gb))
     else:
         print(f'test_wrappers: no gb under {args.build}; '
               'skipping the describe cross-check', file=sys.stderr)
