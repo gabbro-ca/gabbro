@@ -196,4 +196,4 @@ doc  = "1 is xcorr's lag convention, energy reaching the master later at positiv
 [[param]]
 name = "peakout"
 type = "string"
-doc  = "where to write each map's peak: float, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"
+doc  = "where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"
