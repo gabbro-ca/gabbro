@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `9d78339b` (2026-12-03) pickdisp: the conversion example runs pickdisp on the converted curve, as an example of a tool must
 - `c04f84a1` (2026-12-03) pickdisp: the conversion of pickpanel's curve is an example, so the description fits C99's 4095
 - `e682c12c` (2026-12-03) pickdisp: D14 amended for ref= alone, S15 updated, and the manual says how pickpanel's curve becomes a ref=
