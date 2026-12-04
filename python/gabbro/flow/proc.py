@@ -68,13 +68,35 @@ from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
 ## two to each other). the module is run as -m runs it, with the
 ## working directory taken off the front of sys.path first, so a
-## gabbro/ or a numpy.py lying in a data directory is never imported.
-PY_BOOT = ("import sys\n"
+## gabbro/ or a numpy.py lying in a data directory is never imported,
+## and an exception that escapes the module is one line naming the
+## tool (GB_TOOL): an old python, a missing package, a missing file.
+PY_BOOT = ("import sys, os\n"
            "if sys.path and sys.path[0] == '':\n"
            "    del sys.path[0]\n"
-           "import runpy\n"
-           "runpy.run_module(sys.argv.pop(1), run_name='__main__', "
-           "alter_sys=True)\n")
+           "mod = sys.argv.pop(1)\n"
+           "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
+           "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
+           "def say(msg):\n"
+           "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
+           "    sys.exit(1)\n"
+           "try:\n"
+           "    import runpy\n"
+           "    runpy.run_module(mod, run_name='__main__', alter_sys=True)\n"
+           "except (SystemExit, KeyboardInterrupt):\n"
+           "    raise\n"
+           "except Exception as exc:\n"
+           "    if sys.version_info < (3, 11):\n"
+           "        say('needs python 3.11 or newer, and the python3 found is ' + here +"
+           " '; set GB_PYTHON to a newer one (docs/install.md)')\n"
+           "    if isinstance(exc, ImportError) and getattr(exc, 'name', None):\n"
+           "        pkg = exc.name.split('.')[0]\n"
+           "        say('needs the python package %s, which ' % pkg + here +"
+           " ' lacks: python3 -m pip install %s (docs/install.md),"
+           " or set GB_PYTHON to a python3 that has it' % pkg)\n"
+           "    if isinstance(exc, FileNotFoundError):\n"
+           "        say('%s: no such file' % (exc.filename or exc))\n"
+           "    raise\n")
 
 ## the options every tool takes, which a tool's declared parameters
 ## do not list (gabbro.cliargs.UNIVERSAL and the launcher's own three).
@@ -371,7 +393,7 @@ def seam_start(tool, info, env):
     head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
     if name in SEAM_NAMED:
         head.append(name)
-    add = {}
+    add = {'GB_TOOL': name}
     if info.binary:
         real = os.path.realpath(info.binary)
         base = os.path.basename(str(info.binary))

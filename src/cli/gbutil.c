@@ -360,7 +360,7 @@ static const char PY_BOOT[] =
     "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
     "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
     "def say(msg):\n"
-    "    sys.stderr.write('%s: %s\\n' % (tool, msg))\n"
+    "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
     "    sys.exit(1)\n"
     "try:\n"
     "    import runpy\n"
