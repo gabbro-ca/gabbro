@@ -105,7 +105,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **One station on a two-cell grid, one band of eikonal phase: one phase row**
 
 ```sh
-gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; gbdatavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf
+gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; gbdatavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf && grep datavec_rows t.rsf
 ```
 
 prints:

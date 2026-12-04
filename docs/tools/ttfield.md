@@ -101,7 +101,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A station at the surface of 1000 m/s: one second to the node a kilometre below**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; gbttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && gbwindow f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | gbdisfil
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; gbttfield stations=sta.rsf vel.rsf tt.rsf && gbwindow f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | gbdisfil
 ```
 
 prints:
