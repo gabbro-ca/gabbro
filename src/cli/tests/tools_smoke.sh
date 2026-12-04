@@ -1608,6 +1608,14 @@ check "doc shows a parameter and its default" "1" \
     "$("$GB" doc smooth | grep -c 'rect\[1-9\]=1')"
 check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
+# a name as gb list prints it, with the prefix, is a name doc and find
+# take: gb list says gbwindow, and gb doc gbwindow was refused (#251).
+check "doc takes a tool's name with the prefix" "0" \
+    "$("$GB" doc "${PREFIX}window" > "$WORK/doc_pre.txt" 2>/dev/null; "$GB" doc window > "$WORK/doc_bare.txt"; cmp -s "$WORK/doc_pre.txt" "$WORK/doc_bare.txt"; echo $?)"
+check "doc takes every name that list prints" "0" \
+    "$("$GB" list | while read -r name rest; do "$GB" doc "$name" >/dev/null 2>&1 || echo "$name"; done | wc -l | tr -d ' ')"
+check "find takes a tool's name with the prefix" "1" \
+    "$("$GB" find "${PREFIX}window" | grep -c "^${PREFIX}window ")"
 check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
 check "find matches a summary" "0" \

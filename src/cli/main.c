@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -49,8 +49,13 @@ static int list_tools(void)
  * drift apart (gbcli_doc). */
 static int doc_tool(const char *name)
 {
+    const size_t   plen = strlen(GB_CLI_PREFIX);
     const gb_tool *tool = gb_tool_find(name);
 
+    /* the name as list and find print it, and as the tool is typed:
+     * the prefix and the tool's name (issue #251). */
+    if (tool == NULL && strncmp(name, GB_CLI_PREFIX, plen) == 0)
+        tool = gb_tool_find(name + plen);
     if (tool == NULL) {
         fprintf(stderr, "%s: no tool named '%s'. try `%s list`.\n",
                 GB_CLI_PREFIX, name, GB_CLI_PREFIX);
@@ -79,9 +84,17 @@ static int find_tools(const char *pattern)
     }
     for (i = 0; i < gb_tool_count; i++) {
         const gb_tool *t   = &gb_tools[i];
-        int            hit = regexec(&re, t->name, 0, NULL, 0) == 0 ||
-                             regexec(&re, t->summary, 0, NULL, 0) == 0 ||
-                             regexec(&re, t->description, 0, NULL, 0) == 0;
+        char           full[128];
+        int            hit;
+
+        /* a name is searched as it is printed below, prefix and all,
+         * so the word a reader copies from this list finds its tool
+         * (issue #251). */
+        snprintf(full, sizeof full, "%s%s", GB_CLI_PREFIX, t->name);
+        hit = regexec(&re, t->name, 0, NULL, 0) == 0 ||
+              regexec(&re, full, 0, NULL, 0) == 0 ||
+              regexec(&re, t->summary, 0, NULL, 0) == 0 ||
+              regexec(&re, t->description, 0, NULL, 0) == 0;
 
         for (j = 0; !hit && j < t->nparams; j++) {
             if (t->params[j].name == NULL) continue;
