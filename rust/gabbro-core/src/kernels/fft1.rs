@@ -173,7 +173,14 @@ pub enum Norm {
 }
 
 impl Norm {
-    pub fn parse(s: &str) -> Result<Norm> {
+    /// The names, as numpy has them.
+    pub const NAMES: [&str; 3] = ["backward", "ortho", "forward"];
+}
+
+impl std::str::FromStr for Norm {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> Result<Norm> {
         Ok(match s {
             "backward" => Norm::Backward,
             "ortho" => Norm::Ortho,

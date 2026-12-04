@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/fft1/main.c.
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::kernels::fft1::Norm;
 use gabbro_core::pipeline::steps::{self, Fft1};
@@ -37,8 +38,9 @@ pub struct Args {
     #[arg(long)]
     pub inv: bool,
     /// which direction carries the 1/n, as in numpy
-    #[arg(long, value_parser = ["backward", "ortho", "forward"], default_value = "backward")]
-    pub norm: String,
+    #[arg(long, default_value = "backward",
+          value_parser = PossibleValuesParser::new(Norm::NAMES).try_map(|s| s.parse::<Norm>()))]
+    pub norm: Norm,
     /// forward: zero-pad each trace to this length; inverse: the real length to restore when the header
     /// does not say
     #[arg(long)]
@@ -55,9 +57,8 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
     if a.inv && a.opt {
         eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
     }
-    let norm = Norm::parse(&a.norm)?;
     let dir = if a.inv { Fft1::Inverse { n1: a.n1 } } else { Fft1::Forward { n1: a.n1, opt: a.opt } };
-    Ok(steps::fft1(dir, norm))
+    Ok(steps::fft1(dir, a.norm))
 }
 
 /// A block of traces at a time, so memory is a few megabytes, not the
