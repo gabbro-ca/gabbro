@@ -47,8 +47,8 @@ expect  = "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s
 
 [[example]]
 title   = "A key set with put is listed after the axes"
-cmd     = "{gb}spike n1=100 | {gb}put shot=7 | {gb}in"
-expect  = "shot=7"
+cmd     = "{gb}spike n1=100 | {gb}put shot=7 note=field | {gb}in"
+expect  = "note=\"field\""
 
 [[example]]
 title   = "A chunkstore answers the same question in the same shape"

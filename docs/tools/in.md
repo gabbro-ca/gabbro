@@ -55,13 +55,13 @@ n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
 **A key set with put is listed after the axes**
 
 ```sh
-gbspike n1=100 | gbput shot=7 | gbin
+gbspike n1=100 | gbput shot=7 note=field | gbin
 ```
 
 prints:
 
 ```
-shot=7
+note="field"
 ```
 
 **A chunkstore answers the same question in the same shape**
