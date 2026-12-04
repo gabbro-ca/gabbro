@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0033e7d8` (2026-12-03) examples: shot_gather filters with pad=y, and its check holds the wrap (closes #264)
 - `c4d1b494` (2026-12-03) site: the copy button of a shell block leaves the comments out (part of #272)
 - `fcad20c0` (2026-12-03) migrating: each build-file habit beside what replaces it, and the jobs with no tool
 - `9a580249` (2026-12-03) docs: the tool-writing page's last check holds in a tree with other changes
