@@ -1425,6 +1425,16 @@ def getbool(opt, name, default):
     return v in ('y', 'yes', '1', 'true')
 
 
+def spelled(val):
+    '''a typed value as par_from() reads it: cliargs.spell, with a
+    negative zero written -0, as the command line gives it'''
+    if isinstance(val, (list, tuple)):
+        return ','.join(spelled(v) for v in val)
+    if isinstance(val, float) and val == 0 and np.signbit(val):
+        return '-0'
+    return cliargs.spell(val)
+
+
 def par_from(opt):
     '''the constants from the command line, in the program's units (km)'''
     p = dict(PAR)
@@ -1700,7 +1710,7 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
     call  = {k: (cliargs.name_of(v) if k in FILES and v is not None else v)
              for k, v in given.items() if k != 'table'}
     ## th= given as the page's own tuple keeps PAR's thicknesses, as the command line does without th=
-    opt   = {k: cliargs.spell(given[k]) for k in PARS
+    opt   = {k: spelled(given[k]) for k in PARS
              if given[k] is not None and not (k == 'th' and th is TH)}
     if start is None:
         fail('start= must be given: the start column, Vs in m/s per layer')

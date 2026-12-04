@@ -1561,6 +1561,33 @@ def surface_waves(build, work, rsf, store, np):
               and len(res['out'].history) == 1 and res['out'].history[0].startswith('# jointvs ')
               and 'start:(memory) th:600,600' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    ## a negative zero reaches the numerics as the command line reads it:
+    ## zsurf=-0 tops the column at -0 m, and betas=-0,10 names a rung -0
+    def top_signed(path):
+        return bool(np.signbit(np.asarray(rsf.open(path).array).ravel()[0]))
+    once = cargs + ['betas=1', 'niter=2', 'nprobe=0']
+    p    = shell(build, 'jointvs', *once, 'zsurf=-0', 'topout=jvz_top.rsf', tab, 'jvz.rsf')
+    q    = shell(build, 'jointvs', *once, 'zsurf=0', 'topout=jvp_top.rsf', tab, 'jvp.rsf')
+    check('jointvs zsurf=-0: the command line tops the column at -0 m [control: zsurf=0 at +0 m]',
+          p.returncode == 0 and q.returncode == 0 and top_signed('jvz_top.rsf') and not top_signed('jvp_top.rsf'),
+          p.stderr + q.stderr)
+    res, _, _ = by_tool('jointvs', jointvs.run, tab, **dict(col, zsurf=-0.0, betas=(1,), niter=2, nprobe=0))
+    if res is not None:
+        same_as_file('jointvs zsurf=-0.0, topout', res['topout'], 'jvz_top.rsf', rsf, np)
+    p = shell(build, 'jointvs', *cargs, 'betas=-0,10', 'niter=2', 'nprobe=0', 'ckpt=jvz_ck',
+              'ladderout=jvz_lad.rsf', tab, 'jvz2.rsf')
+    check('jointvs betas=-0,10: the command line names the rung -0 in its checkpoint, its ladder and its lines',
+          p.returncode == 0 and Path('jvz_ck/rung_0_-0.rsf').exists() and 'beta_ver -0 ' in p.stderr
+          and bool(np.signbit(np.asarray(rsf.open('jvz_lad.rsf').array)[0, 1])), p.stderr)
+    res, printed, heard = by_tool('jointvs', jointvs.run, tab,
+                                  **dict(col, betas=(-0.0, 10.0), niter=2, nprobe=0, ckpt='jvz_ck_py'))
+    if res is not None:
+        for n, path in (('out', 'jvz2.rsf'), ('ladderout', 'jvz_lad.rsf')):
+            same_as_file(f'jointvs betas=(-0.0, 10.0), {n}', res[n], path, rsf, np)
+        check('jointvs betas=(-0.0, 10.0): run() names the rung -0 and reports the command line\'s lines',
+              Path('jvz_ck_py/rung_0_-0.rsf').exists() and printed == ''
+              and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{sorted(os.listdir("jvz_ck_py"))} {heard} vs {p.stderr!r}')
     for what, kw, argv in [
             ('a call without start=', dict(hang='fixed'), ['hang=fixed']),
             ('a single column under hang=abs without zsurf=', dict(col, hang='abs'), cargs[:1] + cargs[2:]),
