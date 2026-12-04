@@ -237,11 +237,8 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
     nfft = cp.nfft_of(n1)
     win  = cp.band_window(nfft, dt, flo, fhi, taper)
     cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
-    ## the envelopes are held as float32 for a float volume, as before,
-    ## and as float64 for a double one, which is stacked in double
     odt  = cp.out_type(src)
-
-    ## pass 1: the normalised envelopes of the pairs the gate keeps
+    ## pass 1: the normalised envelopes of the pairs the gate keeps, in odt
     envs, kms, krs = [], [], []
     masters = np.unique(im)
     prog = cp.Progress(PROG, 'masters', len(masters), log)
@@ -296,15 +293,23 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
     axes = [rsf.Axis(len(gx), dx, float(gx[0]), 'x', 'm'),
             rsf.Axis(len(gy), dy, float(gy[0]), 'y', 'm'),
             rsf.Axis(len(vels), 1.0, 0.0, 'Velocity index', None),
-            rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
-                     'Sign', None)]
+            rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0], 'Sign', None)]
     keys = {'backproject_vels': ','.join(vel_text(v) for v in vels)}
-    res  = {'out':     store.MemoryStore(maps.astype(odt), axes, header=keys,
-                                         history=[line]),
-            'peakout': store.MemoryStore(peaks.astype(odt),
-                                         [rsf.Axis(6, 1.0, 0.0, None, None),
-                                          rsf.Axis(len(peaks), 1.0, 0.0, 'Map', None)],
-                                         history=[line])}
+    if odt == '=f4':
+        res  = {'out':     store.MemoryStore(maps.astype('=f4'), axes, header=keys,
+                                             history=[line]),
+                'peakout': store.MemoryStore(peaks.astype('=f4'),
+                                             [rsf.Axis(6, 1.0, 0.0, None, None),
+                                              rsf.Axis(len(peaks), 1.0, 0.0, 'Map', None)],
+                                             history=[line])}
+    else:
+        ## a double volume (issue #195): the maps and the peaks in double.
+        ## the float lines above keep their text and their line numbers,
+        ## so that a warning numpy prints for float input is as before
+        res  = {'out':     store.MemoryStore(maps, axes, header=keys, history=[line]),
+                'peakout': store.MemoryStore(peaks, [rsf.Axis(6, 1.0, 0.0, None, None),
+                                                     rsf.Axis(len(peaks), 1.0, 0.0, 'Map', None)],
+                                             history=[line])}
     for row in peaks:
         log.info(f'{row[0]:g} m/s, sign {int(row[1]):+d}: peak at '
                  f'({row[2]:g}, {row[3]:g}) m, {row[4]:.4g}, {row[5]:.3f} times '
