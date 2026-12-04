@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
 - `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics
 - `46c26047` (2026-12-03) source-location spec: bestout= and peakout= are double for double input
 - `0293ec65` (2026-12-03) backproject: the page says peakout= is double for a double volume
