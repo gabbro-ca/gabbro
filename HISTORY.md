@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `563d5128` (2026-12-03) docs: zsh completion, where CMake puts the tools, and the clone line
 - `b7968f5d` (2026-12-03) site: make site says at once which extra it needs, and the pages name it
 - `eb1b3bee` (2026-12-03) guide: axis ordering says once what a refused write leaves behind
 - `0192f623` (2026-12-03) docs: getting started shows a flow run from a script, and where the cache is
