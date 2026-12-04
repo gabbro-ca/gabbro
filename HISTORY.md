@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b512c4f7` (2026-12-03) math: a trace under four samples runs a sample at a time, as it did
 - `9991420e` (2026-12-03) transp: one write alone keeps the loop it always had, and a group is at most a quarter of the tile
 - `67923488` (2026-12-03) math: the expression runs a step at a time over a block of samples
 - `566084b3` (2026-12-03) transp: the writes of four slices are gathered in one pass where the pieces are small
