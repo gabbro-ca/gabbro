@@ -241,16 +241,25 @@ def run(tab, *, recs=None, dx=None, dy=None, margin=0.0, vmin=None, vmax=None, n
                  f'({1 - agr:.3f} under sign=-1); 0.5 is no directionality')
 
     line = cliargs.stamp_call(PROG, call, [name])
-    axes = [rsf.Axis(len(gx), dx, float(gx[0]), 'x', 'm'),
-            rsf.Axis(len(gy), dy, float(gy[0]), 'y', 'm')]
-    odt  = cp.out_type(src)
-    row  = np.array([[gx[ix], gy[iy], bvel, bsign, best[0], res0, rref, len(sel)]],
-                    dtype=odt)
-    res  = {'out':     store.MemoryStore(cost.astype(odt), axes, history=[line]),
-            'vout':    store.MemoryStore(vbst.astype(odt), axes, history=[line]),
-            'bestout': store.MemoryStore(row, [rsf.Axis(8, 1.0, 0.0, None, None),
-                                               rsf.Axis(1, 1.0, 0.0, None, None)],
-                                         history=[line])}
+    axes = [rsf.Axis(len(gx), dx, float(gx[0]), 'x', 'm'), rsf.Axis(len(gy), dy, float(gy[0]), 'y', 'm')]
+    if cp.out_type(src) == '=f4':
+        row  = np.array([[gx[ix], gy[iy], bvel, bsign, best[0], res0, rref, len(sel)]],
+                        dtype='=f4')
+        res  = {'out':     store.MemoryStore(cost.astype('=f4'), axes, history=[line]),
+                'vout':    store.MemoryStore(vbst.astype('=f4'), axes, history=[line]),
+                'bestout': store.MemoryStore(row, [rsf.Axis(8, 1.0, 0.0, None, None),
+                                                   rsf.Axis(1, 1.0, 0.0, None, None)],
+                                             history=[line])}
+    else:
+        ## a double table (issue #195): the three outputs in double. the
+        ## float lines above keep their text and their line numbers, so
+        ## that a warning numpy prints for float input is as before
+        row  = np.array([[gx[ix], gy[iy], bvel, bsign, best[0], res0, rref, len(sel)]], dtype='=f8')
+        res  = {'out':     store.MemoryStore(cost, axes, history=[line]),
+                'vout':    store.MemoryStore(vbst, axes, history=[line]),
+                'bestout': store.MemoryStore(row, [rsf.Axis(8, 1.0, 0.0, None, None),
+                                                   rsf.Axis(1, 1.0, 0.0, None, None)],
+                                             history=[line])}
     said = (f'{nside} one-sided pairs of {len(tab)}' if len(sel) == nside else
             f'{len(sel)} pairs fitted of {nside} one-sided, of {len(tab)}')
     log.info(f'{said}; best source at '
