@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 14:39 MST
+Updated 2026-12-03 17:54 MST
 
 **Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
 output.** `pairasym` read a double volume and wrote its table as
@@ -15,6 +15,8 @@ test.
 `backproject` does the same for a double volume, its maps and
 `peakout=`, and holds the kept envelopes in double for it, in
 float32 for a float volume as before (2026-12-03 14:39 MST); S24 is its test.
+Sect. 2 now gives `bestout=` and `peakout=` the type of their input
+where it said float only (2026-12-03 17:54 MST).
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -261,7 +263,8 @@ given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
 `bestout=`), $n_1$ = $x$, $n_2$ = $y$ at the
 grid nodes, the median absolute lag residual in s. `vout=`: the
 signed velocity of each node's minimum, the map's axes.
-`bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
+`bestout=`: float, double when the table is double, $n_1 = 8$ ($x$,
+$y$, velocity, sign, residual,
 diffuse residual, reference residual, pairs used). The table must
 hold a row; the master and the receiver of every row must be finite
 and name stations of `recs=`, and the peak lag of every pair fitted
@@ -279,7 +282,8 @@ values in the header key `backproject_vels=`, each with six
 significant digits where they read back as the velocity given, and
 with every digit it needs otherwise, D20), $n_4$ = sign (one or two,
 $+1$ first), the mean normalised envelope. `peakout=`:
-float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
+float, double when the volume is double, $n_1 = 6$ (velocity, sign,
+$x$, $y$, peak, peak over the
 map's median), one column per map.
 
 The two grid tools share one grid: nodes at
