@@ -7,6 +7,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Seek};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use memmap2::Mmap;
@@ -21,22 +22,23 @@ use crate::{bail, Error, Result};
 // ---- reading -------------------------------------------------------------
 
 enum Source {
-    /// The whole binary, mapped (`map` is None for an empty one), at bytes
-    /// `off..off + len` of the file; `pos` is how far sequential reads got.
-    Mapped { map: Option<Mmap>, off: usize, len: usize, pos: usize },
+    /// The whole binary, mapped, and how far sequential reads got.
+    Mapped(Mapped, usize),
     /// A pipe: the bytes already read past the header, then the rest of
     /// the stream, chained into one reader.
     Stream(Box<dyn Read>),
 }
 
-impl Source {
-    /// A mapped binary's bytes.
-    fn mapped(&self) -> Option<&[u8]> {
-        match self {
-            Source::Mapped { map: Some(m), off, len, .. } => Some(&m[*off..*off + *len]),
-            Source::Mapped { map: None, .. } => Some(&[]),
-            Source::Stream(_) => None,
-        }
+/// A file mapped whole (None for an empty one, which can't be mapped) and
+/// where its binary is in it.
+struct Mapped {
+    map: Option<Mmap>,
+    binary: Range<usize>,
+}
+
+impl Mapped {
+    fn bytes(&self) -> &[u8] {
+        self.map.as_deref().map_or(&[], |m| &m[self.binary.clone()])
     }
 }
 
@@ -157,7 +159,7 @@ impl Input {
                 }
                 drop(rest);
                 binary = stream_path.clone().map(|p| (p, off));
-                Source::Mapped { map, off, len: want, pos: 0 }
+                Source::Mapped(Mapped { map, binary: off..off + want }, 0)
             }
             Some(rest) => Source::Stream(Box::new(io::Cursor::new(rest).chain(io::stdin().lock()))),
             None => {
@@ -191,7 +193,7 @@ impl Input {
                     );
                 }
                 binary = Some((bin_path, 0));
-                Source::Mapped { map: map_file(&bf)?, off: 0, len: want, pos: 0 }
+                Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..want }, 0)
             }
         };
         Ok(Input { header, path: path.map(Path::to_path_buf), binary, src })
@@ -199,22 +201,19 @@ impl Input {
 
     /// The whole binary as one slice, when it is memory-mapped.
     pub fn mapped(&self) -> Option<&[u8]> {
-        self.src.mapped()
+        match &self.src {
+            Source::Mapped(m, _) => Some(m.bytes()),
+            Source::Stream(_) => None,
+        }
     }
 
     /// Fill `buf` with the next bytes of the binary, or fail if it ends.
     pub fn read_exact(&mut self, buf: &mut [u8]) -> Result<()> {
         match &mut self.src {
-            Source::Mapped { map, off, len, pos } => {
-                let end = *pos + buf.len();
-                if end > *len {
-                    bail!("the input ended early");
-                }
-                // an empty binary has no map, and only an empty read gets here
-                if let Some(m) = map {
-                    buf.copy_from_slice(&m[*off + *pos..*off + end]);
-                }
-                *pos = end;
+            Source::Mapped(m, pos) => {
+                let got = m.bytes().get(*pos..*pos + buf.len()).ok_or_else(|| Error::new("the input ended early"))?;
+                buf.copy_from_slice(got);
+                *pos += buf.len();
                 Ok(())
             }
             Source::Stream(r) => r.read_exact(buf).map_err(|e| match e.kind() {
@@ -227,8 +226,8 @@ impl Input {
     /// Skip `n` bytes of the binary.
     pub fn skip(&mut self, n: usize) -> Result<()> {
         match &mut self.src {
-            Source::Mapped { len, pos, .. } => {
-                if *pos + n > *len {
+            Source::Mapped(m, pos) => {
+                if *pos + n > m.binary.len() {
                     bail!("the input ended early");
                 }
                 *pos += n;
