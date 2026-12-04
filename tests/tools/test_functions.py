@@ -763,6 +763,7 @@ def main():
     location(build, work)
     source_location(build, work, rsf, store, np)
     refraction(build, work, rsf, store, np)
+    surface_waves(build, work, rsf, store, np)
 
     ## ---- pickdisp: a correlation volume in, curves and four side outputs out
     from gabbro.passive import pickdisp
@@ -1435,6 +1436,72 @@ def refraction(build, work, rsf, store, np):
               f'{got} {p.returncode} {p.stderr!r}')
     parameters_first(build, 'refrhead', refrhead.run, 'rh.rsf', dict(fit, nboot=1),
                      fargs[:4] + ['nboot=1'] + fargs[5:], fargs)
+
+
+def surface_waves(build, work, rsf, store, np):
+    '''rayleigh and jointvs (docs/specs/joint-vs-v1.md): layered columns
+    over a half space, and the inversion of their phase velocities.'''
+    from gabbro.passive import rayleigh
+
+    ## ---- rayleigh: columns in, curves out ------------------------------
+    def put(name, a, axes):
+        with rsf.create(name, axes, dtype='float32', pack=True) as w:
+            w.array[:] = np.asarray(a, '=f4')
+        return name
+    m3 = put('ry_m3.rsf', [[[300, 1500, 600], [500, 3000, 1500], [1, 5000, 2500]],
+                           [[400, 1800, 700], [700, 3200, 1600], [1, 5200, 2700]]],
+             [rsf.Axis(3), rsf.Axis(3, 1.0, 0.0, 'layer', None), rsf.Axis(2, 50.0, 100.0, 'x', 'm')])
+    m4 = put('ry_m4.rsf', [[400, 1800, 700, 1900], [1, 4000, 2000, 2400]],
+             [rsf.Axis(4), rsf.Axis(2, 1.0, 0.0, 'layer', None)])
+    calls = [
+        ('the phase velocity by the page\'s defaults', m3, dict(fmin=0.5, fmax=3, nf=6),
+         ['fmin=0.5', 'fmax=3', 'nf=6']),
+        ('the group velocity of mode 1, some values without the mode', m3,
+         dict(kind='group', mode=1, fmin=0.2, fmax=5, nf=9, dc=0.004, clo=0.8),
+         ['kind=group', 'mode=1', 'fmin=0.2', 'fmax=5', 'nf=9', 'dc=0.004', 'clo=0.8']),
+        ('the ellipticity of a column with its density', m4, dict(kind='ellipticity', fmin=0.5, fmax=3, nf=5),
+         ['kind=ellipticity', 'fmin=0.5', 'fmax=3', 'nf=5']),
+        ('the H/V peak under Gardner\'s own factor', m3,
+         dict(kind='hvpeak', fmin=0.3, fmax=3, ne=12, garda=0.3, gardb=0.26),
+         ['kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=12', 'garda=0.3', 'gardb=0.26']),
+    ]
+    for i, (what, src, kw, argv) in enumerate(calls):
+        out = f'ry{i}.rsf'
+        p   = shell(build, 'rayleigh', *argv, src, out)
+        check(f'rayleigh {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('rayleigh', rayleigh.run, src, **kw)
+        if res is None:
+            continue
+        same_as_file(f'rayleigh {what}', res, out, rsf, np)
+        rewritten(f'rayleigh {what}', res, out, work, store)
+        check(f'rayleigh {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'rayleigh: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('rayleigh [control]: the call of mode 1 reports values without the mode',
+          'without the mode' in shell(build, 'rayleigh', *calls[1][3], m3, 'ryc.rsf').stderr)
+    res, _, _ = by_tool('rayleigh', rayleigh.run, held_copy(m3, rsf, store, np), **calls[0][2])
+    if res is not None:
+        same_as_file('rayleigh from a store held in memory', res, 'ry0.rsf', rsf, np)
+        check('rayleigh: the result carries its kind and unit and says where it came from',
+              res.header == {'rayleigh_kind': 'phase', 'rayleigh_unit': 'm/s'}
+              and len(res.history) == 1 and res.history[0].startswith('# rayleigh ')
+              and 'kind:phase fmin:0.5 fmax:3 nf:6' in res.history[0]
+              and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    bad = put('ry_bad.rsf', [[1000, 2000, 2000]], [rsf.Axis(3), rsf.Axis(1, 1.0, 0.0, 'layer', None)])
+    for what, src, kw, argv in [
+            ('an ellipticity of mode 1', m3, dict(kind='ellipticity', mode=1, fmin=1, fmax=2, nf=3),
+             ['kind=ellipticity', 'mode=1', 'fmin=1', 'fmax=2', 'nf=3']),
+            ('a call without fmin=', m3, dict(fmax=2, nf=3), ['fmax=2', 'nf=3']),
+            ('Vp at 2/sqrt(3) Vs or below, naming the column', bad, dict(fmin=1, fmax=1, nf=1),
+             ['fmin=1', 'fmax=1', 'nf=1'])]:
+        got = refused(rayleigh.run, src, **kw)
+        p   = shell(build, 'rayleigh', *argv, src, 'rybad.rsf')
+        check(f'rayleigh refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'rayleigh' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'rayleigh: {got[1]}\n' and not Path('rybad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'rayleigh', rayleigh.run, m3, dict(mode=-1, fmin=1, fmax=2, nf=3),
+                     ['mode=-1', 'fmin=1', 'fmax=2', 'nf=3'], ['fmin=1', 'fmax=2', 'nf=3'])
 
 
 if __name__ == '__main__':

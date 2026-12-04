@@ -15,14 +15,25 @@ model of a layered column over a half space, column by column, by the
 kernel of surfwave.py: the phase or group velocity of one mode, the
 ellipticity of the fundamental mode on a frequency axis, or the
 frequency of its largest magnitude (the H/V peak). numpy only.
+
+run() is the tool: typed arguments in, the curves out as a store held
+in memory (ADR 0046, the amendment of 2026-12-01). main(argv) is its
+command line, which the C shim (tools/rayleigh) execs after validating
+the call against the registry: it parses, calls run() and writes; a
+piped model is spooled only once run() has checked its parameters.
+run() reports the count of values without the mode on the logger
+gabbro.tool.rayleigh, the line the command line prints on stderr.
 '''
 import sys
 import tempfile
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
+from . import corrpairs as cp
+from . import simgrid as sg
 from . import surfwave as sw
 
 PROG  = 'rayleigh'
@@ -30,7 +41,7 @@ KINDS = ('phase', 'group', 'ellipticity', 'hvpeak')
 
 
 def fail(msg):
-    raise rsf.RsfError(msg)
+    raise ToolError(PROG, msg)
 
 
 def parse_args(argv):
@@ -95,6 +106,81 @@ def read_model(m, garda, gardb):
     return out, ax[2:]
 
 
+def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc=0.005,
+        clo=0.85, garda=0.31, gardb=0.25):
+    '''
+    Rayleigh-wave phase and group velocity, ellipticity and the H/V
+    peak of layered columns over a half space, each column alone.
+
+    Args:
+        model (str or Store): the columns: n1 = 3 (thickness [m], Vp [m/s], Vs [m/s]) or 4 (and density [kg/m^3]), n2 = layers from the surface down, the half space last; every axis above numbers columns
+        kind  (str):          phase, group, ellipticity or hvpeak
+        fmin  (float):        the lowest frequency [Hz]; must be given
+        fmax  (float):        the highest frequency [Hz]; must be given
+        nf    (int):          frequencies evenly spaced from fmin to fmax; must be given except under kind=hvpeak
+        ne    (int):          kind=hvpeak: log-spaced frequencies the ellipticity is searched on, at least 3
+        mode  (int):          the mode, 0 the fundamental; kind=ellipticity and kind=hvpeak take 0 only
+        dc    (float):        the relative step of the root scan in phase velocity
+        clo   (float):        the scan starts at this fraction of the least Vs of the column
+        garda (float):        with n1 = 3, Gardner's factor: density [g/cm^3] is garda (Vp [m/s]) ** gardb
+        gardb (float):        with n1 = 3, Gardner's exponent
+
+    Returns:
+        (MemoryStore): float32, frequency on axis 1 [Hz] (one sample, the peak, under kind=hvpeak), the model's columns above it; phase or group velocity [m/s], the signed ellipticity, or the H/V peak [Hz], zero where a column has no value of the mode; the keys rayleigh_kind and rayleigh_unit
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    log  = cliargs.notes(PROG)
+    call = dict(kind=kind, fmin=fmin, fmax=fmax, nf=nf, ne=ne, mode=mode, dc=dc, clo=clo,
+                garda=garda, gardb=gardb)
+    kind = str(kind)
+    if kind not in KINDS:
+        fail(f'kind={kind} is not one of {", ".join(KINDS)}')
+    mode = int(mode)
+    if mode < 0:
+        fail('mode= must not be negative')
+    if kind in ('ellipticity', 'hvpeak') and mode != 0:
+        fail(f'kind={kind} is of the fundamental mode; mode= must be 0')
+    par = {'dc': float(dc), 'c_lo': float(clo)}
+    if not (0 < par['dc'] < 0.5 and 0 < par['c_lo'] < 1):
+        fail('need 0 < dc < 0.5 and 0 < clo < 1')
+    cols, upper = read_model(store.as_store(model), float(garda), float(gardb))
+    sg.given(fail, 'fmin', fmin)
+    sg.given(fail, 'fmax', fmax)
+    flo, fhi = float(fmin), float(fmax)
+    if kind == 'hvpeak':
+        ne = int(ne)
+        if not (0 < flo < fhi and ne >= 3):
+            fail('kind=hvpeak needs 0 < fmin < fmax and ne at least 3')
+        res = np.array([[sw.hv_peak(*c, flo, fhi, ne, par)] for c in cols])
+        fax = rsf.Axis(1, 1.0, 0.0, 'H/V peak', 'Hz')
+    else:
+        nf = int(sg.given(fail, 'nf', nf))
+        if not (0 < flo <= fhi and nf >= 1) or (nf == 1 and fhi != flo):
+            fail('need 0 < fmin <= fmax and nf at least 1 (fmin = fmax when nf = 1)')
+        f   = np.linspace(flo, fhi, nf)
+        res = np.zeros((len(cols), nf))
+        for i, c in enumerate(cols):
+            if kind == 'phase':
+                res[i] = 1e3 * sw.phase_velocity(f, *c, mode=mode, par=par)
+            elif kind == 'group':
+                res[i] = 1e3 * sw.group_velocity(f, *c, mode=mode, par=par)
+            else:
+                res[i] = sw.ellipticity(f, *c, par=par)
+        fax = rsf.Axis(nf, (fhi - flo) / (nf - 1) if nf > 1 else 1.0, flo, 'Frequency', 'Hz')
+    miss = int(np.isnan(res).sum())
+    if miss:
+        log.info(f'{miss} of {res.size} values without the mode (written as zero)')
+    res  = np.where(np.isfinite(res), res, 0.0)
+    unit = {'phase': 'm/s', 'group': 'm/s', 'ellipticity': None, 'hvpeak': 'Hz'}[kind]
+    axes = [fax] + (list(upper) if upper else [rsf.Axis(1, 1.0, 0.0, 'column', None)])
+    arr  = store.result_array(tuple(a.n for a in axes[::-1]), '=f4')
+    arr[...] = res.reshape(arr.shape).astype('=f4')
+    return store.MemoryStore(arr, axes, header={'rayleigh_kind': kind, 'rayleigh_unit': unit or 'ratio'},
+                             history=[cliargs.stamp_call(PROG, call, [model])])
+
+
 def main(argv):
     try:
         opt, pos = parse_args(argv)
@@ -108,55 +194,23 @@ def main(argv):
             fail(f'one model file; got {len(files)}')
         if out in (None, '-', ''):
             fail('the curves are written to a named file: out=curves.rsf or a second positional')
-        kind = opt.get('kind', 'phase')
-        if kind not in KINDS:
-            fail(f'kind={kind} is not one of {", ".join(KINDS)}')
-        mode  = geti(opt, 'mode', 0)
-        if mode < 0:
-            fail('mode= must not be negative')
-        if kind in ('ellipticity', 'hvpeak') and mode != 0:
-            fail(f'kind={kind} is of the fundamental mode; mode= must be 0')
-        par = {'dc': getf(opt, 'dc', sw.DEFAULTS['dc']), 'c_lo': getf(opt, 'clo', sw.DEFAULTS['c_lo'])}
-        if not (0 < par['dc'] < 0.5 and 0 < par['c_lo'] < 1):
-            fail('need 0 < dc < 0.5 and 0 < clo < 1')
-        with tempfile.TemporaryDirectory(prefix='gb-rayleigh-') as scratch:
-            cols, upper = read_model(open_input(files[0] if files else None, scratch),
-                                     getf(opt, 'garda', 0.31), getf(opt, 'gardb', 0.25))
-        if kind == 'hvpeak':
-            flo, fhi, ne = getf(opt, 'fmin'), getf(opt, 'fmax'), geti(opt, 'ne', 24)
-            if not (0 < flo < fhi and ne >= 3):
-                fail('kind=hvpeak needs 0 < fmin < fmax and ne at least 3')
-            res = np.array([[sw.hv_peak(*c, flo, fhi, ne, par)] for c in cols])
-            fax = rsf.Axis(1, 1.0, 0.0, 'H/V peak', 'Hz')
-        else:
-            flo, fhi, nf = getf(opt, 'fmin'), getf(opt, 'fmax'), geti(opt, 'nf')
-            if not (0 < flo <= fhi and nf >= 1) or (nf == 1 and fhi != flo):
-                fail('need 0 < fmin <= fmax and nf at least 1 (fmin = fmax when nf = 1)')
-            f   = np.linspace(flo, fhi, nf)
-            res = np.zeros((len(cols), nf))
-            for i, c in enumerate(cols):
-                if kind == 'phase':
-                    res[i] = 1e3 * sw.phase_velocity(f, *c, mode=mode, par=par)
-                elif kind == 'group':
-                    res[i] = 1e3 * sw.group_velocity(f, *c, mode=mode, par=par)
-                else:
-                    res[i] = sw.ellipticity(f, *c, par=par)
-            fax = rsf.Axis(nf, (fhi - flo) / (nf - 1) if nf > 1 else 1.0, flo, 'Frequency', 'Hz')
-        miss = int(np.isnan(res).sum())
-        if miss:
-            print(f'{PROG}: {miss} of {res.size} values without the mode (written as zero)', file=sys.stderr)
-        res  = np.where(np.isfinite(res), res, 0.0)
-        unit = {'phase': 'm/s', 'group': 'm/s', 'ellipticity': None, 'hvpeak': 'Hz'}[kind]
-        line = cliargs.stamp(PROG, opt, files)
-        axes = [fax] + (list(upper) if upper else [rsf.Axis(1, 1.0, 0.0, 'column', None)])
-        with rsf.create(out, axes, dtype='float32', history=line, keys={'rayleigh_kind': kind, 'rayleigh_unit': unit or 'ratio'},
-                        pack=pack) as g:
-            g.array[:] = res.reshape([a.n for a in axes[::-1]]).astype('=f4')
+        ## the numbers in the order the command line always read them;
+        ## nf= is read only off kind=hvpeak and ne= only under it
+        kw = {'kind': opt['kind']} if 'kind' in opt else {}
+        hv = opt.get('kind') == 'hvpeak'
+        for name in ('mode', 'dc', 'clo', 'garda', 'gardb', 'fmin', 'fmax', 'ne' if hv else 'nf'):
+            if name in opt:
+                kw[name] = geti(opt, name) if name in ('mode', 'ne', 'nf') else getf(opt, name)
+        with tempfile.TemporaryDirectory(prefix='gb-rayleigh-') as scratch, \
+                cliargs.notes_on_stderr(PROG):
+            name = files[0] if files else None
+            src  = name if name not in (None, '-') else cp.Piped(lambda: open_input(None, scratch))
+            res  = run(src, **kw)
+        store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
-
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
