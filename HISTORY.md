@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3a9cb83e` (2026-12-04) in: the put example of gb doc in expects a whole line, note="field"
 - `d6010e1d` (2026-12-04) in: gbin's text report lists the free keys after the axes, each at its last binding
 - `0a4d492d` (2026-12-03) in: gbin --json of an rsf file carries its free keys and history, as a store's report does
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
