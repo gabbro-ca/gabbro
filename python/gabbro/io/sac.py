@@ -164,6 +164,35 @@ def _num(conv, v):
         return math.nan
 
 
+def _show(v):
+    '''repr(v) on one line, as a refusal names it: the repr of an array
+    of two or more dimensions runs over lines.'''
+    return ' '.join(s.strip() for s in repr(v).splitlines())
+
+
+def _word(k, v, how=''):
+    '''v as the header word of key k holds it: float() of it as a
+    four-byte float, int() of it as a four-byte integer, its text as
+    ASCII bytes; SacError naming k, and how v came when how says it,
+    for a value its word cannot hold.'''
+    try:
+        if k in FLOATS:
+            w = float(v)
+            struct.pack('<f', w)
+        elif k in INTS:
+            w = int(v)
+            struct.pack('<i', w)
+        else:
+            w = str(v).encode('ascii')
+    except (TypeError, ValueError, OverflowError, struct.error):
+        word = ('four-byte float word' if k in FLOATS else
+                'four-byte integer word' if k in INTS else
+                f'{CHARS[k][1]}-byte ASCII text field')
+        raise SacError(f'{k}={_show(v)}{how} is not a value its {word} '
+                       f'can hold') from None
+    return w
+
+
 def write(path, data, delta, b=0.0, little=True, **keys):
     '''
     Write one evenly sampled SAC time series, header version 6, or
@@ -191,14 +220,32 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         leven other than 1 are refused the same way. With no samples
         depmin, depmax and depmen are not computed, so not checked:
         they are written as given, like the keys the writer does not
-        compute.
+        compute. A key the writer neither computes nor checks, given
+        as None, is taken as not given: its word unset, b 0 and
+        iztype 9. delta has no default, and None for it is refused
+        like any value that is not a positive number. A value its
+        word cannot hold is refused in one sentence naming the key,
+        before the file is written: text float() or int() does not
+        take, a NaN or an infinity for an integer word, a finite
+        number beyond the range of its four-byte word, text that is
+        not ASCII; e beyond its word, from b and delta that fit
+        theirs, is refused naming b and delta. Text that reads as a
+        number is written as that number. A NaN or an infinity for a
+        float word the writer neither computes nor checks is written
+        as given: issue #216 leaves whether to refuse it to the
+        maintainer.
     '''
-    x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
-    if not np.isfinite(delta) or delta <= 0:
-        raise SacError(f'delta {delta} is not a positive sample interval')
-    ## a computed value given as None is computed, as if left out
+    x  = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
+    dt = _num(float, delta)
+    if not (math.isfinite(dt) and dt > 0):
+        raise SacError(f'delta {_show(delta)} is not a positive sample interval')
+    b = 0.0 if b is None else _word('b', b)
+    ## a key given as None is left out, as if not given: a computed
+    ## value is computed, any other word the writer does not check is
+    ## its default or unset
     keys = {k: v for k, v in keys.items()
-            if not (v is None and k in ('npts', 'e', 'depmin', 'depmax', 'depmen'))}
+            if not (v is None and k not in ('nvhdr', 'iftype', 'leven')
+                    and (k in FLOATS or k in INTS or k in CHARS))}
     flt = [UNDEF_F] * NFLOAT
     its = [UNDEF_I] * NINT
     txt = bytearray(b' ' * NCHAR)
@@ -229,14 +276,18 @@ def write(path, data, delta, b=0.0, little=True, **keys):
                 leven=1, iztype=9)
     vals.update(keys)
     vals.update(calc)
+    ## e, which the writer computes, names what it comes from when its
+    ## word cannot hold it
+    how = (f', which the writer computes as b + (npts - 1) delta from '
+           f'b={b!r}, delta={dt!r} and npts={n},')
     for k, v in vals.items():
         if k in FLOATS:
-            flt[FLOATS[k]] = float(v)
+            flt[FLOATS[k]] = _word(k, v, how if k == 'e' else '')
         elif k in INTS:
-            its[INTS[k]] = int(v)
+            its[INTS[k]] = _word(k, v)
         elif k in CHARS:
             o, w = CHARS[k]
-            s = str(v).encode('ascii')
+            s = _word(k, v)
             if len(s) > w:
                 raise SacError(f'{k}={v!r} is longer than its {w}-byte '
                                f'field')

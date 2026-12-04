@@ -203,6 +203,182 @@ def rewritten(name, res, path, work, store):
           f'{out.read_bytes()[:200]!r} vs {Path(path).read_bytes()[:200]!r}')
 
 
+def volumes(build, work):
+    '''volgrid, a function from its first commit: a field of a joint
+    inversion's cells, its layer tops and a DEM in, the volume and two
+    side outputs out by name, against its command line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import volgrid
+
+    rng = np.random.default_rng(20261203)
+    nl, nx, ny = 4, 5, 4
+    cx, cy = np.meshgrid(100.0 * np.arange(nx), 100.0 * np.arange(ny))
+    zs  = 60.0 + 0.05 * cx - 0.03 * cy + rng.uniform(-5.0, 5.0, (ny, nx))
+    top = np.stack([zs - 100.0 * k for k in range(nl)], axis=-1)
+    twk = top.copy()
+    twk[..., 1:] += rng.uniform(-3.0, 3.0, (ny, nx, 1))
+    fv  = np.exp(np.stack([6.5 + 0.001 * cx + 0.0005 * cy + 0.3 * k for k in range(nl)], axis=-1)
+                 + 0.05 * rng.standard_normal((ny, nx, nl)))
+    fv[3, 4] = 0.0
+    gax = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'),
+           rsf.Axis(ny, 100, 0, 'y', 'm')]
+    dax = [rsf.Axis(24, 25, -100, 'x', 'm'), rsf.Axis(20, 25, -100, 'y', 'm')]
+    ex, ey = np.meshgrid(-100 + 25.0 * np.arange(24), -100 + 25.0 * np.arange(20))
+    ground = 55.0 + 0.05 * ex - 0.03 * ey + 2.0 * np.sin(ex / 90.0)
+    holes  = ground.copy()
+    holes[3, 5]  = -9999.0
+    holes[10, 7] = np.nan
+    own    = ground.copy()
+    own[2, 2]    = -500.0
+
+    def put(name, arr, axes=gax, keys=None):
+        with rsf.create(name, axes, dtype='float32', pack=True, keys=keys) as w:
+            w.array[:] = arr.astype('=f4')
+        return name
+
+    fld   = put('vlf.rsf', fv)
+    tp    = put('vltop.rsf', top)
+    tw    = put('vltopw.rsf', twk)
+    ts    = put('vltops.rsf', top[:3], axes=gax[:2] + [rsf.Axis(3, 100, 0, 'y', 'm')])
+    dm    = put('vldem.rsf', ground, axes=dax)
+    dh    = put('vldemh.rsf', holes, axes=dax)
+    dk    = put('vldemk.rsf', own, axes=dax, keys={'nodata': '-500'})
+    grid  = dict(x0=-50, y0=-50, dx=50, nx=11, ny=9)
+    gargs = ['x0=-50', 'y0=-50', 'dx=50', 'nx=11', 'ny=9']
+    names = ['out'] + list(volgrid.OUTPUTS)
+    calls = [
+        ('by the page\'s defaults', dict(top=tp, dem=dm, **grid), [f'top={tp}', f'dem={dm}'] + gargs),
+        ('with every option', dict(top=tp, dem=dh, ztop=75, zbot=-300, dz=20, rbf=0.5, sig=60, maskr=180,
+                                   demsig=40, rawrbf=0.1, hang='cells', log=True, **grid),
+         [f'top={tp}', f'dem={dh}'] + gargs + ['ztop=75', 'zbot=-300', 'dz=20', 'rbf=0.5', 'sig=60',
+                                               'maskr=180', 'demsig=40', 'rawrbf=0.1', 'hang=cells',
+                                               'log=y']),
+        ('hung from the DEM itself, the field not its log',
+         dict(top=tp, dem=dm, ztop=80, zbot=-200, dz=10, sig=0, hang='dem', log=False, **grid),
+         [f'top={tp}', f'dem={dm}'] + gargs + ['ztop=80', 'zbot=-200', 'dz=10', 'sig=0', 'hang=dem',
+                                               'log=n']),
+        ('layers that differ between cells, a DEM with a nodata of its own',
+         dict(top=tw, dem=dk, ztop=70, zbot=-250, dz=15, **grid),
+         [f'top={tw}', f'dem={dk}'] + gargs + ['ztop=70', 'zbot=-250', 'dz=15']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        outs = {n: f'vl{i}_{n}.rsf' for n in names}
+        p    = shell(build, 'volgrid', *argv, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                     fld, outs['out'])
+        check(f'volgrid {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('volgrid', volgrid.run, fld, **kw)
+        check(f'volgrid {what}: run() returns every output by name, out first',
+              isinstance(res, dict) and list(res) == names, str(list(res)))
+        for n in names:
+            same_as_file(f'volgrid {what}, {n}', res[n], outs[n], rsf, np)
+            rewritten(f'volgrid {what}, {n}', res[n], outs[n], work, store)
+        check(f'volgrid {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and len(heard) == (2 if i == 3 else 1)
+              and [f'volgrid: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    res, _, _ = hear('volgrid', volgrid.run, held_copy(fld, rsf, store, np),
+                     top=held_copy(tp, rsf, store, np), dem=held_copy(dm, rsf, store, np), **grid)
+    for n in names:
+        same_as_file(f'volgrid from stores held in memory, {n}', res[n], f'vl0_{n}.rsf', rsf, np)
+    check('volgrid: each result says where it came from',
+          all(len(res[n].history) == 1 and res[n].history[0].startswith('# volgrid ')
+              and 'top:(memory) dem:(memory)' in res[n].history[0]
+              and res[n].history[0].endswith('< (memory)') for n in names),
+          str([res[n].history for n in names]))
+    held = store.MemoryStore(holes.astype('=f8'), dax)
+    was  = np.array(held.array)
+    hear('volgrid', volgrid.run, fld, top=tp, dem=held, **grid)
+    check('volgrid: run() leaves a DEM held in memory as it was',
+          np.array_equal(held.array, was, equal_nan=True))
+    for what, kw, argv in [
+            ('no layer tops', dict(dem=dm, **grid), [f'dem={dm}'] + gargs),
+            ('a grid of one node in x', dict(top=tp, dem=dm, **dict(grid, nx=1)),
+             [f'top={tp}', f'dem={dm}'] + gargs[:3] + ['nx=1', 'ny=9']),
+            ('a ground it does not have', dict(top=tp, dem=dm, hang='sky', **grid),
+             [f'top={tp}', f'dem={dm}'] + gargs + ['hang=sky']),
+            ('layer tops of other axes', dict(top=ts, dem=dm, **grid), [f'top={ts}', f'dem={dm}'] + gargs)]:
+        got = refused(volgrid.run, fld, **kw)
+        p   = shell(build, 'volgrid', *argv, fld, 'vlbad.rsf')
+        check(f'volgrid refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'volgrid' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'volgrid: {got[1]}\n' and not Path('vlbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+
+def gates(build, work):
+    '''vsgate, a function from its first commit: two volumes on
+    (layer, x, y) in, the gates at elevations out as a table, against
+    its command line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import vsgate
+
+    rng = np.random.default_rng(20261203)
+    nl, nx, ny = 4, 6, 5
+    zs  = rng.uniform(900.0, 1100.0, (ny, nx))
+    top = np.stack([zs - 300.0 * k for k in range(nl)], axis=-1)
+    va  = rng.uniform(800.0, 3000.0, (ny, nx, nl))
+    vb  = va * np.exp(0.1 * rng.standard_normal((ny, nx, nl)))
+    vb[1, 2] = 0.0
+    gax = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'),
+           rsf.Axis(ny, 100, 0, 'y', 'm')]
+
+    def put(name, arr, axes=gax, keys=None):
+        with rsf.create(name, axes, dtype='float32', pack=True, keys=keys) as w:
+            w.array[:] = arr.astype('=f4')
+        return name
+
+    a     = put('vga.rsf', va, keys={'jointvs_sens_floor': '0.25'})
+    b     = put('vgb.rsf', vb)
+    tp    = put('vgtop.rsf', top)
+    tb    = put('vgtopb.rsf', top + rng.uniform(-20.0, 20.0, (ny, nx, 1)))
+    sn    = put('vgsens.rsf', rng.uniform(0.0, 1.0, (ny, nx, nl)))
+    sm    = put('vgsmall.rsf', np.ones((2, 2, nl)),
+                axes=[gax[0], rsf.Axis(2, 100, 0, 'x', 'm'), rsf.Axis(2, 100, 0, 'y', 'm')])
+    base  = dict(ref=b, top=tp)
+    bargs = [f'ref={b}', f'top={tp}']
+    full  = dict(reftop=tb, sens=sn, floor=0.3, at=[1000, 500, 0, -2000], tol=0.1)
+    calls = [
+        ('by the page\'s defaults', base, bargs),
+        ('with every option', dict(base, **full),
+         bargs + [f'reftop={tb}', f'sens={sn}', 'floor=0.3', 'at=1000,500,0,-2000', 'tol=0.1']),
+        ('the floor from the input\'s header', dict(base, sens=sn, at=[950, -100]),
+         bargs + [f'sens={sn}', 'at=950,-100']),
+    ]
+    for i, (what, kw, argv) in enumerate(calls):
+        out = f'vg{i}.rsf'
+        p   = shell(build, 'vsgate', *argv, a, out)
+        check(f'vsgate {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = hear('vsgate', vsgate.run, a, **kw)
+        same_as_file(f'vsgate {what}', res, out, rsf, np)
+        rewritten(f'vsgate {what}', res, out, work, store)
+        check(f'vsgate {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and len(heard) == len(kw.get('at', vsgate.AT))
+              and [f'vsgate: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    held = {k: held_copy(f, rsf, store, np) for k, f in (('ref', b), ('top', tp), ('reftop', tb),
+                                                        ('sens', sn))}
+    res, _, _ = hear('vsgate', vsgate.run, held_copy(a, rsf, store, np), **dict(full, **held))
+    same_as_file('vsgate from stores held in memory', res, 'vg1.rsf', rsf, np)
+    check('vsgate: the result carries its band and floor and says where it came from',
+          res.header == {'vsgate_tol': '0.1', 'vsgate_floor': '0.3'} and len(res.history) == 1
+          and res.history[0].startswith('# vsgate ') and 'ref:(memory) top:(memory)' in res.history[0]
+          and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    for what, inp, kw, argv in [
+            ('no ref', a, dict(top=tp), [f'top={tp}']),
+            ('a ref of other axes', a, dict(base, ref=sm), [f'ref={sm}', f'top={tp}']),
+            ('sens without a floor or the input\'s key', b, dict(ref=a, top=tp, sens=sn),
+             [f'ref={a}', f'top={tp}', f'sens={sn}']),
+            ('a band of zero', a, dict(base, tol=0), bargs + ['tol=0'])]:
+        got = refused(vsgate.run, inp, **kw)
+        p   = shell(build, 'vsgate', *argv, inp, 'vgbad.rsf')
+        check(f'vsgate refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'vsgate' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'vsgate: {got[1]}\n' and not Path('vgbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -581,6 +757,8 @@ def main():
               got is not None and got[0] == 'recovery' and got[2] == '' and p.returncode == 1
               and p.stderr == f'recovery: {got[1]}\n' and not Path('rcbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
+    gates(build, work)
+    volumes(build, work)
 
     location(build, work)
     source_location(build, work, rsf, store, np)
