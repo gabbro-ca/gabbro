@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7acc2acb` (2026-12-03) guide: looking at data, a page for the first question after the first pipeline
 - `2f5b0bcb` (2026-12-03) site: links are blue on the light scheme, and the dark palette stays off paper
 - `1bab8448` (2026-12-03) site: the home page has ways out, and every page links the repository
 - `563d5128` (2026-12-03) docs: zsh completion, where CMake puts the tools, and the clone line
