@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `adc15b07` (2026-12-03) docs: a user's make test carries no WERROR=1
 - `b6cfc151` (2026-12-03) guide: a python cookbook, with the python task of a flow explained
 - `a0defb12` (2026-12-03) guide: the task key formula fits the page
 - `1a482254` (2026-12-03) guide: formats, what is read and written, and bringing in data of our own
