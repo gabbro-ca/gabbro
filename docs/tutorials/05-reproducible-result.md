@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-03 18:11 MST
+Updated 2026-12-03 19:24 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -272,7 +272,7 @@ head -n 2 gather.rsf
 
 The history names the tools and their parameters, with no digest and
 no clock. That is less than a sidecar says, but it is inside the file
-and survives any copy: here it is the whole command that made the
+and goes with it through any copy: here it is the whole command that made the
 gather.
 
 ## Prove it
@@ -701,11 +701,11 @@ them; in short:
   size and modification time kept changes with nothing to say so.
 - **That a match will last.** One rerun that agrees shows the bytes can
   be made again, not that they always will be. A race between threads,
-  or a read of memory never written, that lands the same way twice
+  or a read of memory never written, that comes out the same way twice
   reads as reproduced. The clock above was caught because it changes
   every run.
 - **A write it was not told about.** A write to a path a parameter
-  names lands in a copy inside the scratch tree; a write to a path
+  names goes to a copy inside the scratch tree; a write to a path
   nothing names, one spelled out in an action's code, reaches the
   original through its link. `gb repro` names every file of the flow
   directory that changed while the rerun ran and exits 1, but it

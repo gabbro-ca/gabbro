@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-03 19:24 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -31,8 +31,8 @@ same blocks run against the stubbed scheduler of
 Most of the page uses one small flow, a quality-control step on
 windowed data. Eight windows of a signal whose amplitude grows from
 one window to the next are raw data the flow reads; `winselect` keeps
-the quieter half and writes which windows survived to a side output
-through `keepout=`, `stack` sums the survivors into a split output,
+the quieter half and writes which windows it kept to a side output
+through `keepout=`, `stack` sums the kept windows into a split output,
 and a python action counts them:
 
 <!-- run -->
@@ -84,7 +84,7 @@ The normative table of its keys is `docs/specs/gabbro-prov-1.md`, and
 tutorial 5 reads one field by field; here we say why it has the shape
 it has.
 
-- **It sits beside the output, not in the cache.** `.gabbro/cache.db`
+- **It is beside the output, not in the cache.** `.gabbro/cache.db`
   is the engine's working memory for one flow directory; the sidecar
   goes wherever the output goes. `gb lineage` and `gb repro` read
   sidecars and never the cache, so a directory of results carries its
@@ -141,7 +141,7 @@ out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb
 Every tool also writes one line into the header of what it writes,
 `# tool version params < inputs`, after the lines of its input
 (`docs/guide/data-model.md` has the grammar). The line travels inside
-the file, so it survives the copy that loses a sidecar, and it carries
+the file, so it is still there after the copy that loses a sidecar, and it carries
 no clock, user, or directory, so the same command writes the same
 bytes. It exists for the day the sidecar is gone: it still says which
 tools made the file, with which parameters, from which named inputs.
@@ -324,7 +324,7 @@ print({k: prov.get(k) for k in ('host', 'slurm_job', 'max_rss_mb')})
 ```
 
 None of the three is in the key or compared by `gb repro`, so the
-cluster's results reproduce on the machine we are sitting at, under
+cluster's results reproduce on the machine in front of us, under
 the local pool:
 
 <!-- run -->
@@ -432,7 +432,7 @@ for a different reason: a parameter names it. A file a parameter
 names inside the flow directory, and that is not a declared output,
 is copied into the scratch tree rather than linked, since a tool may
 read it (a table, `fold=`) or write it (`keepout=`), and a copy serves
-both: a read finds the same bytes, and a write lands in the copy, not
+both: a read finds the same bytes, and a write goes to the copy, not
 in the original.
 
 ### Side outputs and split outputs

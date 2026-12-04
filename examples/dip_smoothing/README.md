@@ -1,11 +1,11 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-12-03 18:07 MST
+Updated 2026-12-03 19:24 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
 it with `smooth` across traces, which ignores the slope: along the dip
-the events survive and the noise goes, across traces the events are
+the events remain and the noise goes, across traces the events are
 filtered away in time by a response we can predict exactly.
 
 ## Run it

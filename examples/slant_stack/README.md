@@ -1,6 +1,6 @@
 # The slant stack of known linear events
 
-Updated 2026-12-03 18:07 MST
+Updated 2026-12-03 19:24 MST
 
 We slant stack a gather of three linear events into the tau-p domain
 and find each event focused at its own intercept and slope, and we
@@ -57,7 +57,7 @@ ok   dot-product test: <L x, y> = -66.841355, <x, L' y> = -66.841368, relative d
 ```
 
 - **Every line focuses to its own point.** Near each event's
-  $(\tau, p)$, the panel's extreme of the event's sign must sit within
+  $(\tau, p)$, the panel's extreme of the event's sign must lie within
   one sample and one slope step of it, and hold at least 90% of
   $n_x |a|$: along its own line every trace adds in phase. The 10%
   allows for the linear interpolation between time samples, which at

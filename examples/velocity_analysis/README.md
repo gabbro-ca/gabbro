@@ -1,6 +1,6 @@
 # Velocity analysis of CMP gathers of known velocity
 
-Updated 2026-12-03 18:07 MST
+Updated 2026-12-03 19:24 MST
 
 We recover the rms velocity of three synthetic CMP gathers from their
 semblance scans, correct each gather's moveout with the picked
@@ -39,7 +39,7 @@ The picker finds the semblance peaks in time (local maxima of at
 least 0.3, at least 0.2 s apart) and takes each pick as the
 semblance-weighted centroid of the scan within 40 ms of the peak,
 where the semblance is within 5% of the peak's. We first picked the
-single highest sample instead, and measured that it sits two or three
+single highest sample instead, and measured that it is two or three
 samples off $t_0$ on a tilted ridge of the scan; at the farthest
 offset that left up to 1.14 samples of residual moveout, where the
 centroid leaves at most 0.27 over the five noise seeds we ran.

@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-03 19:24 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -472,7 +472,7 @@ local pool: 2 cpus (--jobs)
 
 The stat tier missed the edit, as designed, and `--verify hash`
 caught it. The run then shows the decision made again at run time:
-the flipped byte sits in sample 1000 of the last trace, which
+the flipped byte is in sample 1000 of the last trace, which
 `window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
 bytes and `smooth2`, planned to run, was spared.
 

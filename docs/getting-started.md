@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 19:00 MST
+Updated 2026-12-03 19:24 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -68,7 +68,7 @@ the whole environment, so `gb run` works from any directory. The
 install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
 $PREFIX/share/modulefiles`, then `module load gabbro`); it prepends
-`bin` to PATH and nothing else, so it sits beside a Madagascar module
+`bin` to PATH and nothing else, so it works beside a Madagascar module
 without touching it. For `import gabbro` in a script of our own, the
 venv block under Build does it (pure python, numpy only before the
 extras); `make install` alone does not.
@@ -104,13 +104,13 @@ New here? The rules that keep data findable, in one place:
   headers stay on backed-up storage; only the large binaries go to
   scratch, and gabbro puts them there itself. Writing a header
   inside `GB_DATAPATH` prints a loud caution.
-- **Every binary lands at a path that spells out where its header
+- **Every binary is written at a path that spells out where its header
   is**: `$GB_DATAPATH/myhome/<path under home>/name@`, or
   `$GB_DATAPATH/<absolute path>/name@` elsewhere (a top-level `myhome`,
   `myhome_` and so on there takes one underscore more). No random names.
   `gbin name.rsf` shows it; `gb orphans` lists the ones whose header
   is gone.
-- **A file that must travel or survive a scratch purge: `pack=y`.**
+- **A file that must travel, or still be there after a scratch purge: `pack=y`.**
   One self-contained file.
 
 ## The file format
@@ -142,8 +142,8 @@ the named output it is.
 
 Under `GB_DATAPATH` the binary's path mirrors the header's own
 location (`myhome/<path under home>/name@`, or the absolute directory
-elsewhere; home is the passwd entry and a symlinked spelling lands
-where the header really is), so a binary names its header, two
+elsewhere; home is the passwd entry and a symlinked spelling resolves
+to where the header really is), so a binary names its header, two
 headers with one name in two places never share, and the mapping
 runs backwards exactly, which is what `gb orphans` relies on. Outside
 the home, a top-level `myhome`, `myhome_` and so on takes one
@@ -176,7 +176,7 @@ a flow file:
   sidecars.
 
 `binary=beside` is the rare escape for a header and binary that
-must sit side by side; a packed file is the better answer whenever
+must be side by side; a packed file is the better answer whenever
 the two travel together, and the tool says so on stderr.
 
 ## A first pipeline
@@ -224,7 +224,7 @@ gbwindow --n1 400 --j1 2 -i in.rsf -o out.rsf   # posix-style
 
 Positionals are input then output (`gbwindow n1=400 in.rsf
 out.rsf`), and a `-` in either slot means the standard stream, which
-is how a tool sits mid-pipe when it also needs a named file:
+is how a tool in the middle of a pipe also takes a named file:
 `gbcat axis=2 - other.rsf`. Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
 `-` names it, and every positional of theirs is an input: their

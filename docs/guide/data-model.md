@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 19:24 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -56,7 +56,7 @@ in="stdin"
 The keys, in the order a reader needs them:
 
 - `n1` to `n9` are the axis lengths; `d#` the sampling interval, `o#`
-  the origin, so sample $i$ of axis $k$ sits at $o_k + i\thinspace d_k$;
+  the origin, so sample $i$ of axis $k$ is at $o_k + i\thinspace d_k$;
   `label#` and `unit#` name it. A missing axis has length 1.
 - `data_format` names the element type and byte order; `esize` is the
   bytes per element, and must agree with it.
@@ -292,7 +292,7 @@ local pool: 1 cpus (--jobs)
 ```
 
 The two records are complementary. The history lines travel inside
-the file and survive a copy anywhere, but carry no digests; the
+the file and go with it through any copy, but carry no digests; the
 sidecar carries the digests and the key, and describes the bytes
 currently beside it (a task that fails removes output and sidecar
 together). `gb lineage` draws a file's ancestry from its sidecars, and

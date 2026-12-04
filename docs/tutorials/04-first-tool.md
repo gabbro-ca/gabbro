@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 18:11 MST
+Updated 2026-12-03 19:24 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -243,7 +243,7 @@ else to say about the header.
 The loop nest is where the convention of tutorial 1 becomes code.
 The binary holds the $n_1$ samples of the first trace, then the $n_1$
 samples of the second, and so on, so for a cube of three axes the
-sample at indices $(i_1, i_2, i_3)$, counted from zero, sits at
+sample at indices $(i_1, i_2, i_3)$, counted from zero, is at
 element
 
 $$k = i_1 + n_1\thinspace(i_2 + n_2\thinspace i_3).$$

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 19:23 MST
+Updated 2026-12-03 19:24 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -86,7 +86,7 @@ verified black-box during development.
   frequency parameter.
 - **`convolve` reads its lags from the filter's own axis**: the
   second input's `o1` is the first tap's lag (a causal filter starts
-  at 0, a zero-phase one at a negative origin) and must land on the
+  at 0, a zero-phase one at a negative origin) and must be on the
   data's grid; the interval must match exactly; the output stays on
   the input's grid with transient (zero) edges. There is no lag= or
   mode= parameter to disagree with the file.
@@ -170,7 +170,7 @@ verified black-box during development.
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update
   is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
   edges, stepped by at most one sample per trace per pass, clipped
-  to `pmax=`, and started at `p0=`, which must sit inside the cap;
+  to `pmax=`, and started at `p0=`, which must lie inside the cap;
   the output is grid slope, samples per trace, exactly what `pwd`
   and `pwsmooth` read. The iteration is deterministic and an
   independent numpy rendition reproduces it.
