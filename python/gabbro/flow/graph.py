@@ -49,7 +49,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from . import keys
-from .cache import Cache, digester, rsf_binary
+from .cache import Cache, await_visible, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -82,6 +82,12 @@ def run_action(task):
         if isinstance(exc, Exception):
             raise ActionError(task.name, exc) from exc
         raise
+
+
+## what the plan says of a task whose job completed while its output is
+## not yet visible here (issue #233)
+HELD_REASON = ('its job completed, and its output is not visible here '
+               'yet; the record is kept for two minutes, so ask again')
 
 
 @dataclass
@@ -1465,6 +1471,10 @@ class Flow:
             reason = self._reason(t, will_rebuild, verify)
             if reason is not None:
                 will_rebuild.add(t.name)
+                ## a record kept because its output is not visible here
+                ## yet (issue #233) is said for what it is
+                if t.name in self.cache.held:
+                    reason = HELD_REASON
             out.append((t, reason is not None, reason))
         return out
 
@@ -1670,6 +1680,9 @@ class Flow:
         if out_hash is not None:
             self.cache.remember(task.output, out_hash)
         else:
+            ## an srun step writes on another node, and on NFS the
+            ## output can be out of sight here for a while (issue #233)
+            await_visible(task.output)
             out_hash = self.cache.file_digest(task.output, verify='hash')
         self.cache.put_task(
             self._key(parts), task.output, out_hash,

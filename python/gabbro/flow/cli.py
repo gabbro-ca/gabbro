@@ -361,6 +361,16 @@ def _run_slurm(flow, args):
               'allocates cards from Resources.gpus', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
+    ## a job that completed while its output is not visible here yet
+    ## (issue #233) is not run again: nothing is submitted until its
+    ## record is absorbed or, after two minutes, given up
+    flow.cache.absorb_pending(flow._reconcile)
+    if flow.cache.held:
+        print(f'{len(flow.cache.held)} task(s) completed and their outputs '
+              f'are not visible here yet: '
+              + ' '.join(sorted(flow.cache.held))
+              + '. nothing submitted; run this again in a minute')
+        return 0
     ex = SlurmArrayExecutor(flow, args.file, throttle=args.throttle)
     try:
         ids = ex.submit(verify=args.verify)
@@ -426,6 +436,11 @@ def _status_rows(flow, verify):
             row['state']  = 'failed'
             row['detail'] = (f'{st.lower()} exit {info.get("exit")}; '
                              f'see {flow.workdir}/logs/{t.group or t.name}/')
+        elif st == 'COMPLETED' and t.name in flow.cache.held:
+            ## the output is not visible here yet (issue #233): still
+            ## pending, so a loop that waits on the queue waits on it
+            row['state']  = 'pending'
+            row['detail'] = 'completed; its output is not visible here yet'
         elif st == 'COMPLETED':
             row['state']  = 'unverified'
             row['detail'] = 'the job completed but no verified result ' \
