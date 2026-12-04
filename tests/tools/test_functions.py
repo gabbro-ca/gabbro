@@ -1699,6 +1699,13 @@ def missing_files(build):
         ('volgrid',     ['gone.rsf', 'top=gone_top.rsf', 'dem=gone_dem.rsf', 'x0=0', 'y0=0', 'dx=1', 'nx=2',
                          'ny=2']),
     ]
+    ## membrane refuses without scipy before it reads its input, as its own block says
+    try:
+        import scipy                                           # noqa: F401
+    except ImportError:
+        calls = [c for c in calls if c[0] != 'membrane']
+        print('test_functions: membrane skipped in missing_files, scipy is not importable (the tool refuses '
+              'that first)', file=sys.stderr)
     for tool, args in calls:
         gone = [a.split('=', 1)[-1] for a in args if a.endswith('.rsf')]
         p    = subprocess.run([str(Path(build) / f'gb{tool}')] + args + ['out=gone_out.rsf'],
