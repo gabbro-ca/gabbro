@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -176,13 +176,16 @@ static int usage(void)
             "  %s lineage <file>    where a file came from, from its sidecars\n"
             "                       (also %sin --tree|--boxy|--dot <file>)\n"
             "  %s orphans           binaries under GB_DATAPATH whose header is gone\n"
+            "  %s orphans --headers DIR\n"
+            "                       split headers under DIR whose binary is gone\n"
+            "                       (exits 1 if any)\n"
             "  %s repro             rerun ./flow.py in a scratch tree, compare\n"
             "                       every output with its sidecar\n"
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
-            GB_CLI_PREFIX);
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
     return 1;
 }
 

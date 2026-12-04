@@ -240,6 +240,39 @@ def named_binaries(top='.'):
     return out, n
 
 
+def missing_binaries(top='.'):
+    '''every split header under `top` whose binary is missing, the
+    reverse of what scan answers: after a scratch purge the binaries
+    under GB_DATAPATH are gone and their headers are left (issue
+    #305). a list of (header, binary), both as found, sorted by the
+    walk. a header is recognised as named_binaries recognises one; a
+    packed file names no binary and is never listed. symlinked
+    directories are not followed.
+
+    Args:
+        top (str): the directory to walk.
+
+    Returns:
+        (list): (header, binary) pairs, one per header whose binary
+            does not exist.
+    '''
+    from .flow.cache import rsf_binary
+    out = []
+    for dirpath, dirnames, files in os.walk(top):
+        dirnames.sort()
+        for name in sorted(files):
+            p = Path(dirpath) / name
+            try:
+                if not p.is_file() or p.stat().st_size > HEADER_MAX:
+                    continue
+            except OSError:
+                continue
+            b = rsf_binary(p)
+            if b is not None and not b.exists():
+                out.append((p, b))
+    return out
+
+
 def scan(root):
     '''every binary under the root, classified: (binary, header,
     status, size). status is one of
