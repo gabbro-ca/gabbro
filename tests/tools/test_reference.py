@@ -2834,16 +2834,34 @@ def drift_case(build, work, tool, args, resp):
     return x, rms, lin, outs[0], outs[1]
 
 
+## a small interpreter that forks the tool, waits for it and prints its
+## peak resident memory and exit status. on linux a child's ru_maxrss
+## counts the pages it had at the exec, a copy of its parent's: a tool
+## started from this suite (some 150 MB by the slope groups) would read
+## as at least that, whatever it holds. started from this helper (some
+## 7 MB) it reads as its own.
+_PEAK = ('import os, sys\n'
+         'pid = os.fork()\n'
+         'if pid == 0:\n'
+         '    fd = os.open(os.devnull, os.O_WRONLY)\n'
+         '    os.dup2(fd, 1)\n'
+         '    os.dup2(fd, 2)\n'
+         '    os.execv(sys.argv[1], sys.argv[1:])\n'
+         '_, status, ru = os.wait4(pid, 0)\n'
+         'print(ru.ru_maxrss, os.waitstatus_to_exitcode(status))\n')
+
+
 def peak_rss(build, tool, args, src, out):
     '''run one tool and return its exit status and its peak resident
-    memory in bytes (ru_maxrss counts bytes on macOS, KiB on linux).'''
+    memory in bytes (ru_maxrss counts bytes on macOS, KiB on linux),
+    measured from a small helper process (_PEAK) so that the suite's
+    own memory is not counted.'''
     cmd = [str(Path(build) / 'gb'), tool] + list(args) + [str(src), str(out)]
     env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
-    p   = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-    _pid, status, ru = os.wait4(p.pid, 0)
-    rss = ru.ru_maxrss if sys.platform == 'darwin' else ru.ru_maxrss * 1024
-    return os.waitstatus_to_exitcode(status), rss
+    p   = subprocess.run([sys.executable, '-c', _PEAK] + cmd, env=env, capture_output=True, text=True)
+    rss, status = (int(v) for v in p.stdout.split())
+    rss = rss if sys.platform == 'darwin' else rss * 1024
+    return status, rss
 
 
 def test_bandpass(build, work):
