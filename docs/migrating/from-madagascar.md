@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 20:07 MST
+Updated 2026-12-03 21:25 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -233,7 +233,8 @@ def build(f):
                  pipeline=[T.window(max1=c['tmax'], n2=c['ntr'])])
     filt = f.map('{stem}-filt.rsf', wind,
                  pipeline=[T.bandpass(flo=c['flo'], fhi=c['fhi'],
-                                      nlo=c['order'], nhi=c['order'])])
+                                      nlo=c['order'], nhi=c['order'],
+                                      pad=True)])
 
     png = f.add(Task(name='draw', tool='py',
                      inputs=[wind[1].output, filt[1].output],
