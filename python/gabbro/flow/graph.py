@@ -714,6 +714,10 @@ class Flow:
         ## f.result: name -> [output paths], the reporting surface
         ## gb status reads (PLAN sect. 6.3). never a plot.
         self.results  = {}
+        ## the errors of the tasks that failed in this run, in the
+        ## order they failed: the first is raised, and the cli names
+        ## the others (issue #290)
+        self.run_errors = []
 
     ## ---- construction ---------------------------------------------
 
@@ -1278,6 +1282,10 @@ class Flow:
         statement that helps nobody.'''
         row = self.cache.get_recent(task.output)
         if row is None:
+            fail = self.failure(task, parts)
+            if fail is not None:
+                return (f'it failed in the last run, at {fail["when"]}: '
+                        f'{fail["error"]}')
             return 'this task has not run before'
         try:
             old = json.loads(row[1])
@@ -1579,6 +1587,7 @@ class Flow:
         itself) and the pure-action flows'.
         '''
         self.cache.absorb_pending(self._reconcile)
+        self.run_errors = []
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
@@ -1612,8 +1621,12 @@ class Flow:
             g     = max(0, res.gpus)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor, lease,
-                                  1 if res.takes_all else None)
+            try:
+                extra = self._execute(task, executor, lease,
+                                      1 if res.takes_all else None)
+            except Exception as exc:
+                self._failed(task, parts, exc)
+                raise
             wall_ms = int((time.time() - t0) * 1000)
             self._record(task, parts, t0, wall_ms, extra)
             done += 1
@@ -1675,6 +1688,66 @@ class Flow:
             self._key(parts), task.output, out_hash,
             json.dumps(parts, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
+        d = self.failures()
+        if d.pop(task.name, None) is not None:
+            self._write_failures(d)
+
+    ## ---- failures (issue #290) ---------------------------------------
+
+    def _failures_file(self):
+        return self.workdir / 'failed.json'
+
+    def failures(self):
+        '''{task name: {output, key, when, error}} of the tasks whose
+        last run failed and that have not succeeded since: what gb
+        status and gb why say of a local failure, which leaves no job
+        and no log behind it.'''
+        try:
+            d = json.loads(self._failures_file().read_text())
+        except (OSError, ValueError):
+            return {}
+        return d if isinstance(d, dict) else {}
+
+    def failure(self, task, parts=None, verify='stat'):
+        '''the failure on record for a task, or None: none is kept, or
+        the task now names another output or has another key (its
+        code, parameters or inputs moved since). a key that cannot be
+        taken now (an input missing) leaves the record standing.'''
+        fail = self.failures().get(task.name)
+        if not isinstance(fail, dict) or fail.get('output') != task.output:
+            return None
+        if fail.get('key') is None:
+            return fail
+        if parts is None:
+            try:
+                parts = self._parts(task, verify)
+            except (OSError, FlowError):
+                return fail
+        return fail if self._key(parts) == fail['key'] else None
+
+    def _write_failures(self, d):
+        f   = self._failures_file()
+        tmp = f.with_name(f'{f.name}.{os.getpid()}.tmp')
+        if not d:
+            f.unlink(missing_ok=True)
+            return
+        tmp.write_text(json.dumps(d, sort_keys=True, indent=1) + '\n')
+        os.replace(tmp, f)
+
+    def _failed(self, task, parts, exc):
+        '''a task failed: its error joins this run's, and is kept under
+        the workdir until the task next succeeds or its key moves.'''
+        self.run_errors.append(exc)
+        text = str(exc)
+        pre  = f'task {task.name}: '
+        d    = self.failures()
+        d[task.name] = {
+            'output': task.output,
+            'key':    self._key(parts) if parts is not None else None,
+            'when':   time.strftime('%Y-%m-%d %H:%M:%S'),
+            'error':  text[len(pre):] if text.startswith(pre) else text,
+        }
+        self._write_failures(d)
 
     def _run_pool(self, verify, executor, jobs, gpu_tokens=None):
         '''the wavefront: admit any task whose producers are settled,
@@ -1765,6 +1838,7 @@ class Flow:
                             extra = fut.result()
                         except Exception as exc:
                             failed.add(t.name)
+                            self._failed(t, parts, exc)
                             if first_err is None:
                                 first_err = exc
                             continue

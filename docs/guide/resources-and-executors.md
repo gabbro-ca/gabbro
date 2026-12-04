@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-12-03 22:53 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -405,9 +405,16 @@ queue says; only for the rest does it read `squeue` (for our user) and
 reason), `failed` (with the exit and the log directory), `unverified`
 (SLURM says completed, but no verified result exists, which is a
 rebuild), `unknown` (neither the queue nor the accounting knows it),
-or `stale` (never submitted). Where the site keeps accounting it also
-writes each finished job's peak memory into its sidecar as
-`max_rss_mb`, and `--json` prints the rows as data. It reads the
+or `stale` (never submitted). A task that failed in a local run (the
+pool, or srun steps) has no job and no log directory: the engine keeps
+its error, with the time, in `.gabbro/failed.json` until the task next
+succeeds or its key moves, and `gb status` shows it `failed`, `in the
+run of <time>: <error>`, while a task the run never started stays
+`stale`. For a task with no earlier result, `gb why` and `gb plan`
+give that error as the reason it runs again, and `gb run` names every
+task that failed, the first in full and each other by its first line.
+Where the site keeps accounting it also writes each finished job's
+peak memory into its sidecar as `max_rss_mb`, and `--json` prints the rows as data. It reads the
 queue for the user named in `USER` (or `LOGNAME`), and in a shell
 with neither set for the process's own user; a job the accounting
 does not know yet reads as `unknown`. The elements of an array

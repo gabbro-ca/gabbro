@@ -321,10 +321,23 @@ def _run(flow, args):
                         executor=DispatchExecutor(flow, jobs=jobs,
                                                   gpus=args.gpus))
     except (FlowError, ProcError, ActionError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        _say_failed(flow, exc)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
     return 0
+
+
+def _say_failed(flow, exc):
+    '''the error that stopped a run in full, and the first line of
+    every other task that failed in it (issue #290), which gb status
+    and gb why keep saying until the task succeeds.'''
+    print(f'error: {exc}', file=sys.stderr)
+    others = [e for e in flow.run_errors if e is not exc]
+    for e in others:
+        print(f'error: {str(e).splitlines()[0]}', file=sys.stderr)
+    if others:
+        print(f'{len(others) + 1} task(s) failed; gb status lists them',
+              file=sys.stderr)
 
 
 def _run_srun(flow, args):
@@ -342,7 +355,7 @@ def _run_srun(flow, args):
         print(f'error: {exc}', file=sys.stderr)
         return 2
     except (ProcError, ActionError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        _say_failed(flow, exc)
         return 1
     print(f'{done} task(s) ran as srun steps of job '
           f'{os.environ.get("SLURM_JOB_ID")}, '
@@ -402,6 +415,9 @@ def _status_rows(flow, verify):
     jobs = _jobs_of(flow)
     q    = queue_state(jobs.values())
     rows = []
+    kept = flow.failures()
+    fail = {t.name: flow.failure(t, None, verify)
+            for t, need, _ in plan if need and t.name in kept}
     for t, need, _ in plan:
         jid  = jobs.get(t.name)
         info = q.get(jid, {}) if jid else {}
@@ -411,6 +427,11 @@ def _status_rows(flow, verify):
                 'node': info.get('node'), 'detail': ''}
         if not need:
             row['state'] = 'done'
+        elif jid is None and fail.get(t.name) is not None:
+            ## a task that failed in a local run (issue #290)
+            row['state']  = 'failed'
+            row['detail'] = (f'in the run of {fail[t.name]["when"]}: '
+                             f'{fail[t.name]["error"]}')
         elif jid is None:
             row['state'], row['detail'] = 'stale', 'not submitted'
         elif st == 'RUNNING':
