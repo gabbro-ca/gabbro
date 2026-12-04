@@ -95,7 +95,7 @@ Float data only.
 | `side=` | string | auto | auto, sym, pos or neg: the fold unless one side holds amin= of the asymmetry (auto), the fold, the positive lags, or the negative lags, of the pair's trace in its master's gather; the receiver's gather reads the same arrival on its reversed lags |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio measured |
-| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5 |
 | `nwl=` | float | 1 | the shortest pair measured, in wavelengths of the reference; the stack's neighbours keep half as many wavelengths from the master |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
 | `pad=` | int | 4 n1 | the transform length, rounded up to a power of two; at least the lags from zero |

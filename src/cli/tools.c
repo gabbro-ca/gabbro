@@ -1653,9 +1653,9 @@ static const gb_param params_eikonal[] = {
       "the smallest signal-to-noise ratio of a station's pick", NULL },
     { "noise",           "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
-      "on both sides (both, the program's), or from 2 s after it to "
-      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
-      "least 10 samples or the pick is rejected", "both,after" },
+      "on both sides (both), or from 2 s after it to the end of the "
+      "trace (after); at least 10 samples or the pick is rejected. "
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after" },
     { "nwl",             "float",  "1",
       "the near field, in wavelengths of the reference; the stack's "
       "neighbours keep half as many from the source", NULL },
@@ -2226,9 +2226,9 @@ static const gb_param params_ftan[] = {
       "the smallest signal-to-noise ratio measured", NULL },
     { "noise",     "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
-      "on both sides (both, the program's), or from 2 s after it to "
-      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
-      "least 10 samples or the pick is rejected", "both,after" },
+      "on both sides (both), or from 2 s after it to the end of the "
+      "trace (after); at least 10 samples or the pick is rejected. "
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after" },
     { "nwl",       "float",  "1",
       "the shortest pair measured, in wavelengths of the reference; "
       "the stack's neighbours keep half as many wavelengths from "

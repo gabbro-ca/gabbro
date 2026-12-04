@@ -103,7 +103,7 @@ sequence, a master's slab at a time, and their stations in parallel
 | `side=` | string | auto | auto, sym, pos or neg, as ftan takes it; srcmode=point and plane use the whole trace |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a station's pick |
-| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5 |
 | `nwl=` | float | 1 | the near field, in wavelengths of the reference; the stack's neighbours keep half as many from the source |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
 | `vwin=` | float | 0 | in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax= |
