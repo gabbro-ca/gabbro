@@ -113,6 +113,8 @@ Newest entries appear at the top of each section.
 - `8257e40c` (2026-12-03) refrhead: a float gather's warnings name the base's lines, as before
 - `bbee6f80` (2026-12-03) backproject: a float volume's warnings name the base's lines, as before
 - `4584a0e1` (2026-12-03) srclocate: a float table's warnings name the base's lines, as before
+- `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
+- `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
 - `a6722a38` (2026-12-03) velan: the block tails are tlx and tly, names the clean-room gate passes
