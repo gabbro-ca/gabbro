@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 18:13 MST
+Updated 2026-12-03 18:19 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -42,8 +42,9 @@ nothing from them, by design.
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.
-(CMake works too, `cmake -B build && cmake --build build`, and ci
-builds both ways; make is the shorter path.)
+(CMake works too, `cmake -B build && cmake --build build`, which
+puts `gb` and its links in `build/src/cli`, and ci builds both ways;
+make is the shorter path.)
 
 To use it from anywhere, install it and put one directory on PATH:
 
@@ -248,8 +249,16 @@ gb doc window                   # the manual: usage, what it reads, parameters, 
 gb find triangle                # search names, summaries, parameters
 gbwindow --help                 # usage, then the reference
 gbwindow --describe             # the same reference as json
-source completions/gb.bash      # tab completion (zsh: bashcompinit)
+source completions/gb.bash      # tab completion, in bash
 ```
+
+In zsh the completion file needs bash's `complete` first, which two
+lines give, the first only if the startup file does not already run
+it: `autoload -U +X compinit && compinit`, then
+`autoload -U +X bashcompinit && bashcompinit`, then the `source` line.
+After `make install` the file is
+`$PREFIX/share/bash-completion/completions/gb`; source that one from
+the shell startup file.
 
 The same manuals live in `docs/tools/` as markdown. All of it is
 generated from each tool's `tool.toml`, so none of it can drift from

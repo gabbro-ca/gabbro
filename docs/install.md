@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 18:10 MST
+Updated 2026-12-03 18:19 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -22,7 +22,9 @@ package's. A conda-forge package follows the first PyPI release.
 ## Build
 
 ```sh
-make                              # everything lands in build-make/
+git clone https://github.com/gabbro-ca/gabbro.git
+cd gabbro
+make                              # everything is built in build-make/
 export PATH="$PWD/build-make:$PATH"
 gb list | head                    # the tools, one per line
 ```
@@ -33,6 +35,7 @@ CMake works too, with the line the tests are built with:
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
+export PATH="$PWD/build/src/cli:$PATH"   # where this build puts gb and its links
 ```
 
 With no build type given, a Makefile or Ninja build takes
