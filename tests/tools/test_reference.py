@@ -3217,6 +3217,11 @@ def test_dix(build, work):
 ## precision, which no plausible-but-transposed implementation
 ## survives.
 
+## the trace is zero past either end (issue #265): each trace is read
+## with one zero sample padded at each end, so a line less than one
+## sample outside shares with the end sample, and the adjoint spreads
+## into the padded trace and drops the pads.
+
 def slant_fwd(d, t, x, p):
     n1 = t.size
     dt = t[1] - t[0]
@@ -3224,10 +3229,11 @@ def slant_fwd(d, t, x, p):
     for k, pk in enumerate(p):
         for j, xj in enumerate(x):
             q = np.arange(n1) + pk * xj / dt
-            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
-            f = q - m
-            valid = (q >= 0) & (q <= n1 - 1)
-            tr = d[j].astype('=f8')
+            fl = np.floor(q)
+            m = np.clip(fl.astype(int), -1, n1 - 1) + 1
+            f = q - fl
+            valid = (q > -1) & (q < n1)
+            tr = np.concatenate(([0.0], d[j].astype('=f8'), [0.0]))
             out[k] += np.where(valid, (1 - f) * tr[m] + f * tr[m + 1], 0.0)
     return out
 
@@ -3235,17 +3241,18 @@ def slant_fwd(d, t, x, p):
 def slant_adj(mm, t, x, p):
     n1 = t.size
     dt = t[1] - t[0]
-    out = np.zeros((x.size, n1))
+    out = np.zeros((x.size, n1 + 2))
     for k, pk in enumerate(p):
         for j, xj in enumerate(x):
             q = np.arange(n1) + pk * xj / dt
-            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
-            f = q - m
-            valid = (q >= 0) & (q <= n1 - 1)
+            fl = np.floor(q)
+            m = np.clip(fl.astype(int), -1, n1 - 1) + 1
+            f = q - fl
+            valid = (q > -1) & (q < n1)
             src = np.where(valid, mm[k].astype('=f8'), 0.0)
             np.add.at(out[j], m, (1 - f) * src)
             np.add.at(out[j], m + 1, f * src)
-    return out
+    return out[:, 1:-1]
 
 
 def test_slant(build, work):
@@ -3297,6 +3304,104 @@ def test_slant(build, work):
     rhs = float(np.sum(d.astype('=f8') * got_d.astype('=f8')))
     check('slant passes the dot-product test',
           np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
+
+    slant_ends(build, work)
+
+
+## issue #265, on the grid of examples/slant_stack: p x / d1 is a
+## whole number for many lines, so they end exactly on the last sample
+## of a trace or start on the first, where the range test kept or
+## dropped that sample whole on the last bit of the slope. One unit
+## in the last place of dp= or p0= moves the panel by rounding only,
+## dp= up by 1e-9 moves it no more than its lines move, and the pair
+## passes the dot-product test there.
+
+def slant_ends(build, work):
+    rng = np.random.default_rng(265)
+    n1, n2, d1, d2 = 300, 48, 0.004, 0.025
+    p0, dp, npp    = -0.6, 0.02, 61
+    t     = d1 * np.arange(n1)
+    x     = d2 * np.arange(n2)
+    pgrid = p0 + dp * np.arange(npp)
+
+    ## p x / d1 = (k - 30) j / 8 here: the lines that meet a trace end
+    ## exactly, counted in whole numbers
+    exact = sum(1 for k in range(npp) for j in range(1, n2)
+                if (k - 30) * j % 8 == 0 and abs((k - 30) * j) // 8 < n1)
+    check('slant [control] lines of the example grid meet a trace end '
+          'exactly', exact > 0, f'{exact} lines')
+
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    dsrc = work / 'sl_e_d.rsf'
+    write_input(dsrc, d, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'km')])
+
+    def panel(name, *scan):
+        out = work / f'sl_e_{name}.rsf'
+        p = run(build, 'slant', *scan, dsrc, out=out)
+        check(f'slant {" ".join(scan)} runs', p.returncode == 0, p.stderr)
+        return read_output(out).astype('=f8') if p.returncode == 0 else None
+
+    base = panel('base', f'p0={p0}', f'dp={dp}', f'np={npp}')
+    if base is None:
+        return
+    ref_m = slant_fwd(d, t, x, pgrid)
+    check('slant forward matches numpy where lines meet the trace ends',
+          np.allclose(base, ref_m, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(base - ref_m))}')
+
+    rounding = 1e-5 * np.abs(base).max()
+    up_dp    = float(np.nextafter(dp, 1.0))
+    down_p0  = float(np.nextafter(p0, -1.0))
+    for key, scan in (('dp', (f'p0={p0}', f'dp={up_dp}', f'np={npp}')),
+                      ('p0', (f'p0={down_p0}', f'dp={dp}', f'np={npp}'))):
+        ulp = panel(f'ulp_{key}', *scan)
+        if ulp is not None:
+            moved = np.abs(ulp - base)
+            check(f'slant: one unit in the last place of {key}= moves no '
+                  f'sample by more than rounding',
+                  moved.max() <= rounding,
+                  f'{int(np.sum(moved > rounding))} samples moved, the '
+                  f'largest by {moved.max():.4f}; rounding {rounding:.1e}')
+
+    ## a change that is not rounding: slope k moves by k ddp and its
+    ## line on trace j by k ddp x_j / d1 samples, so no sample of
+    ## column k may move by more than that times the steepest step of
+    ## trace j between its zero pads.
+    near  = 0.020000001
+    ddp   = near - dp
+    steep = np.abs(np.diff(np.pad(d.astype('=f8'), ((0, 0), (1, 1))),
+                           axis=1)).max(axis=1)
+    bound = np.array([np.sum(k * ddp * x / d1 * steep) for k in range(npp)])
+    moved_p = panel('near', f'p0={p0}', f'dp={near}', f'np={npp}')
+    if moved_p is not None:
+        moved = np.abs(moved_p - base).max(axis=1)
+        check('slant: dp= up by 1e-9 moves each slope no more than its '
+              'lines move', np.all(moved <= 1.01 * bound + rounding),
+              f'worst move over its bound {np.max(moved / (bound + rounding)):.2f}')
+
+    yy = rng.standard_normal((npp, n1)).astype('=f4')
+    ysrc = work / 'sl_e_y.rsf'
+    write_input(ysrc, yy, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(npp, dp, p0, 'Slope', 's/km')])
+    back = work / 'sl_e_back.rsf'
+    q = run(build, 'slant', 'inv=y', 'x0=0', f'dx={d2}', f'nx={n2}',
+            ysrc, out=back)
+    check('slant adjoint runs on the example grid', q.returncode == 0,
+          q.stderr)
+    if q.returncode != 0:
+        return
+    lty   = read_output(back).astype('=f8')
+    ref_d = slant_adj(yy, t, x, pgrid)
+    check('slant adjoint matches numpy where lines meet the trace ends',
+          np.allclose(lty, ref_d, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(lty - ref_d))}')
+    lhs = float(np.sum(base * yy.astype('=f8')))
+    rhs = float(np.sum(d.astype('=f8') * lty))
+    check('slant passes the dot-product test where lines meet the trace '
+          'ends', np.isclose(lhs, rhs, rtol=1e-5), f'{lhs} vs {rhs}')
 
 
 ## ---- pwd -----------------------------------------------------------

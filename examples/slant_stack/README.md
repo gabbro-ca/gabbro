@@ -1,6 +1,6 @@
 # The slant stack of known linear events
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 21:25 MST
 
 We slant stack a gather of three linear events into the tau-p domain
 and find each event focused at its own intercept and slope, and we
@@ -53,7 +53,7 @@ gather           run  this task has not run before
 ok   event tau=0.2 s, p=0.2 s/km: focus at tau=0.200 s, p=0.200 s/km, 45.84 high; want within one sample and one slope step, at least 43.20
 ok   event tau=0.5 s, p=0.5 s/km: focus at tau=0.500 s, p=0.500 s/km, 36.54 high; want within one sample and one slope step, at least 34.56
 ok   event tau=0.8 s, p=-0.2 s/km: focus at tau=0.800 s, p=-0.200 s/km, 27.45 high; want within one sample and one slope step, at least 25.92
-ok   dot-product test: <L x, y> = -66.841355, <x, L' y> = -66.841368, relative difference 1.9e-07, at most 1e-05
+ok   dot-product test: <L x, y> = -56.586242, <x, L' y> = -56.586255, relative difference 2.3e-07, at most 1e-05
 ```
 
 - **Every line focuses to its own point.** Near each event's
