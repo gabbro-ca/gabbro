@@ -1375,14 +1375,16 @@ static const char desc_dip[] =
     "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
-    "slope field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "slope field beside it. Float or double data, and the output keeps\n"
+    "the input's type: a double input is computed and its slopes are\n"
+    "carried in double between passes, where a float one stores them\n"
+    "as float, as it always has. Run dd first for anything else.\n";
 static const char *const usage_dip[] = {
     "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
     "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
 };
 static const gb_input inputs_dip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dip[] = {
@@ -4486,16 +4488,18 @@ static const char desc_pwd[] =
     "follows. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
-    "any dip= field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "any dip= field beside it. Float or double data; run dd first for\n"
+    "anything else. The output is double (native_double) when the\n"
+    "input or dip= is double, a float one promoted, and float when\n"
+    "both are float, as it always was.\n";
 static const char *const usage_pwd[] = {
     "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
 };
 static const gb_input inputs_pwd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwd[] = {
@@ -4538,15 +4542,18 @@ static const char desc_pwsmooth[] =
     "walked position, and the step back subtracts it, the same pairing\n"
     "pwd destroys. Axes beyond the second index panels. The whole\n"
     "input is held in memory, with the output and any dip= field\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float or double data; run dd first for anything else.\n"
+    "The output is double (native_double) when the input or dip= is\n"
+    "double, a float one promoted, and float when both are float, as\n"
+    "it always was.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_pwsmooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwsmooth[] = {

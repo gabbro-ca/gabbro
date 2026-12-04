@@ -114,10 +114,14 @@ Newest entries appear at the top of each section.
 - `a236c3f9` (2026-12-03) qc-chain spec: the winselect amendment says kept windows, wrapped to the page
 - `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
 - `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
+- `92d28fa1` (2026-12-03) test_reference: the rows of pwd's double cases are aligned by column
 - `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
 - `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
 - `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
+- `e4d459e5` (2026-12-03) pwsmooth: a double input or dip= field is smoothed in double and written as double
 - `68af0abb` (2026-12-03) velan: double in gives double out
+- `2d9ebb08` (2026-12-03) pwd: a double input or dip= field is destroyed in double and written as double
+- `3e7f52ce` (2026-12-03) dip: a double input is estimated with its slopes in double and written as double
 - `516e2ad7` (2026-12-03) inmo: double in gives double out, the gather or vel= alike
 - `86fc50aa` (2026-12-03) deco: double in gives double out, the solve double either way
 - `a382056e` (2026-12-03) nmo: double in gives double out, the gather or vel= alike
