@@ -35,6 +35,11 @@ given. The universal options (input, output, out, pack,
 verbose, binary) are accepted by every function. Tools
 with open parameters (put, math) take extra keywords
 as-is.
+
+A tool or a parameter named like a python keyword takes a
+trailing underscore here and keeps its own name on the
+command line: the in tool is in_() and convert's from= is
+convert(from_=...).
 '''
 import numbers
 import re
@@ -519,7 +524,7 @@ def convert(
     pack=None,
     binary=None,
 ):
-    '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md.'''
+    '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md. The parameter from= is from_ here, as from is a python keyword.'''
     return _pack('convert', {
         'from': from_,
         'to': to,
@@ -2178,7 +2183,7 @@ def in_(
     pack=None,
     binary=None,
 ):
-    '''Report the shape, format, and size of a file. see docs/tools/in.md.'''
+    '''Report the shape, format, and size of a file. see docs/tools/in.md. Named in_ here, as in is a python keyword.'''
     return _pack('in', {
         'json': json,
         'input': input,

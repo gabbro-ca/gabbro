@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-03 20:07 MST
+Updated 2026-12-03 22:30 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -335,7 +335,10 @@ tools.window(n1=400, j1=2)      # ('window', {'n1': 400, 'j1': 2})
 
 `gabbro.io.rsf` reads and writes the format directly (`rsf.create`
 to write). `gabbro.tools` holds one typed wrapper per tool, checked
-against the same `tool.toml`; a typo is a `TypeError`. The wrappers
+against the same `tool.toml`; a typo is a `TypeError`. A tool or a
+parameter named like a python keyword takes a trailing underscore:
+`tools.in_()` for `gbin`, and `tools.convert(from_='segy', to='rsf')`
+for `gbconvert from=segy to=rsf`. The wrappers
 feed the flow engine (`gabbro.flow`), which plans and runs tool
 graphs with content-addressed caching; `tests/flow/README.md` is its
 tour. The engine runs the C tools and the python package does not
