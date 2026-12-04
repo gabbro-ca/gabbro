@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics
 - `46c26047` (2026-12-03) source-location spec: bestout= and peakout= are double for double input
 - `0293ec65` (2026-12-03) backproject: the page says peakout= is double for a double volume
 - `2e7473bc` (2026-12-03) corrpairs: out_type judges a store without a dtype by its array, so raytomo and refrhead run on it as before
