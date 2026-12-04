@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 19:50 MST
+Updated 2026-12-03 21:08 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -220,7 +220,10 @@ these are the maintainer's self-hosted machines; once it is public
 they are GitHub's runners, with Rocky 9 and RHEL 8 as containers. The
 header comment of `.github/workflows/ci.yml` names each and what it
 carries.
-Before pushing, run locally what ci will: `make -j4` and
+The scripts under `scripts/` need python 3.11 or newer, as the
+package does; an older `python3` stops them with
+`ModuleNotFoundError: No module named 'tomllib'`. Before pushing, run
+locally what ci will: `make -j4` and
 `make test WERROR=1` (the quick gate), `make check` (every suite,
 about seven minutes), and the policy scripts ci runs first
 (`scripts/check_provenance.py`, `scripts/check_third_party.py`,

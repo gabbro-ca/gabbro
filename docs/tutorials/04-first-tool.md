@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 19:45 MST
+Updated 2026-12-03 21:08 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -24,7 +24,10 @@ output shown is pasted from a real run.
 
 We work at the root of a built checkout, on a branch of our own
 (`git switch -c my-first-tool`), with the tools and the package set
-up as in the other tutorials:
+up as in the other tutorials. The project's scripts, the generator
+among them, need python 3.11 or newer, as the package does: the venv
+of `docs/getting-started.md` has it, and an older `python3` stops
+them with `ModuleNotFoundError: No module named 'tomllib'`.
 
 <!-- run -->
 ```sh

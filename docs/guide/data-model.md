@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-03 19:24 MST
+Updated 2026-12-03 21:08 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -135,7 +135,9 @@ header with `@` appended, and records its absolute path in `in=`:
 ```sh
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
 wc -c < split.rsf
-grep '^in=' split.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+export dp=$(cd "$GB_DATAPATH" && pwd -P)   # the spellings the writer records:
+export here=$(pwd -P)                      # resolved, where a link is on the way
+grep '^in=' split.rsf | sed "s|$dp|\$GB_DATAPATH|; s|$here|\$PWD|"
 ```
 
 <!-- output -->
@@ -147,18 +149,25 @@ in="$GB_DATAPATH$PWD/split.rsf@"
 
 The header is a few hundred bytes of text on backed-up storage, and
 the samples went to scratch. The mirror path spells out where the
-header is: here `$GB_DATAPATH` followed by the header's absolute
-directory, because this ran outside the home directory; a header
-under the home directory maps to `$GB_DATAPATH/myhome/` and its path
-below home; a top-level `myhome`, `myhome_` and so on outside the home
-takes one underscore more, so the two never meet. The mapping runs
+header is. Under the home directory, where the setup block above puts
+us, a header maps to `$GB_DATAPATH/myhome/` and its path below home,
+so a reader sees `in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"`.
+The output above is the one the project's checks print: they run this
+page in a temporary directory outside the home, and there the mirror
+is `$GB_DATAPATH` followed by the header's absolute directory. The
+home is the one the password file names, not `$HOME`, so setting
+`HOME` does not move it. A top-level `myhome`, `myhome_` and so on
+outside the home takes one underscore more, so the two never meet.
+Where the home or `GB_DATAPATH` is reached through a symbolic link,
+the path is written as it resolves, which is why the `sed` lines above
+resolve theirs first. The mapping runs
 backwards exactly, which is what lets
 `gb orphans` find binaries whose header is gone:
 
 <!-- run -->
 ```sh
 rm split.rsf
-gb orphans | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
+gb orphans | sed "s|$dp|\$GB_DATAPATH|g; s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$here|\$PWD|g"
 ```
 
 <!-- output -->
