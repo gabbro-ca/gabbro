@@ -96,6 +96,15 @@ class RsfLayoutWarning(UserWarning):
 
 @dataclass(frozen=True)
 class Axis:
+    '''one axis of an RSF file: its samples run from o in steps of d.
+
+    Attributes:
+        n (int): the number of samples.
+        d (float): the sampling interval.
+        o (float): the first sample's coordinate.
+        label (str): what the axis is, as `label<i>` of the header.
+        unit (str): its unit, as `unit<i>` of the header.
+    '''
     n:     int
     d:     float = 1.0
     o:     float = 0.0

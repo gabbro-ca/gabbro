@@ -88,7 +88,9 @@ PROC_CGROUP = '/proc/self/cgroup'
 
 
 class ProcError(RuntimeError):
-    pass
+    '''a tool that could not be found, described or run, or a task
+    whose tool failed: one message naming the task or the binary and
+    what went wrong.'''
 
 
 ## the tool versions already said to differ from the package's, so

@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,7 +25,12 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
 - the tool index: tools.json lists every tool once with a page on the
   site, the query "crop" finds window under the rule tool-index.js
   states, and, given --build, each entry agrees with what its binary's
-  --describe prints.
+  --describe prints;
+- the python API page: every name in the __all__ of each module that
+  docs/versioning.md sect. 2.2 counts by its __all__ has a heading on
+  api/python/ (its own, or that of the module it is defined in) with
+  text under it, and the heading of a class with a constructor of its
+  own shows it (issue #277).
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
                           [--build build-make] [--untracked-ok]
@@ -33,9 +39,12 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
 committed, for a check before the commit; ci never passes it.
 '''
 import argparse
+import importlib
+import inspect
 import json
 import os
 import posixpath
+import re
 import shutil
 import subprocess
 import sys
@@ -247,6 +256,107 @@ def check_index(site, build, problems):
     return tools, found, described
 
 
+class Headings(HTMLParser):
+    '''each heading of a page by id: its text, and the text under it up
+    to the next heading.'''
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.objs, self.cur, self.in_h, self.skip = {}, None, False, 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if re.fullmatch(r'h[2-6]', tag):
+            self.cur  = self.objs.setdefault(a.get('id') or '',
+                                             {'head': '', 'body': ''})
+            self.in_h = True
+        if tag == 'a' and 'headerlink' in (a.get('class') or ''):
+            self.skip += 1
+
+    def handle_endtag(self, tag):
+        if re.fullmatch(r'h[2-6]', tag):
+            self.in_h = False
+        if tag == 'a' and self.skip:
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if self.cur is not None and not self.skip:
+            self.cur['head' if self.in_h else 'body'] += data
+
+
+def api_modules():
+    '''the modules docs/versioning.md sect. 2.2 counts by their __all__.'''
+    text = (repo_root / 'docs/versioning.md').read_text()
+    return re.findall(r'^- `([\w.]+)`: the names in its `__all__`', text, re.M)
+
+
+def _named(path):
+    '''the object a dotted heading id names, or None.'''
+    parts = path.split('.')
+    for i in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module('.'.join(parts[:i]))
+        except ImportError:
+            continue
+        try:
+            for a in parts[i:]:
+                obj = getattr(obj, a)
+        except AttributeError:
+            return None
+        return obj
+    return None
+
+
+def _own_init(obj):
+    '''a class constructed by an __init__ of the project's, not one
+    inherited from python's own (an exception's message).'''
+    return inspect.isclass(obj) and any(
+        '__init__' in c.__dict__ for c in obj.__mro__
+        if c.__module__ != 'builtins')
+
+
+def check_api(site, problems):
+    '''each public name of the modules api_modules() names has a heading
+    with text under it on api/python/; a class or function may be shown
+    under the module it is defined in. returns the count checked.'''
+    page = site / 'api/python/index.html'
+    if not page.is_file():
+        problems.append('api: api/python/ is not on the site')
+        return 0
+    sys.path.insert(0, str(repo_root / 'python'))
+    src  = page.read_text(errors='replace')
+    h    = Headings()
+    h.feed(src[src.find('<article'):src.find('</article>')])
+    mods = api_modules()
+    if not mods:
+        problems.append('api: docs/versioning.md sect. 2.2 names no module '
+                        'by its __all__')
+    n = 0
+    for name in mods:
+        mod = importlib.import_module(name)
+        for attr in mod.__all__:
+            if attr.startswith('__'):
+                continue
+            n  += 1
+            obj = getattr(mod, attr)
+            ids = [f'{name}.{attr}']
+            if inspect.isclass(obj) or inspect.isfunction(obj):
+                ids += [k for k in h.objs if k.endswith('.' + attr)
+                        and _named(k) is obj]
+            ids = [k for k in ids if k in h.objs]
+            if not ids:
+                problems.append(f'api: {name}.{attr} has no heading on '
+                                f'api/python/')
+            elif not any(h.objs[k]['body'].strip() for k in ids):
+                problems.append(f'api: {name}.{attr} has a heading on '
+                                f'api/python/ and nothing under it')
+            elif _own_init(obj) and \
+                    not any('(' in h.objs[k]['head'] for k in ids):
+                problems.append(f'api: the heading of {name}.{attr} on '
+                                f'api/python/ shows no constructor')
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--site',     default='build-site/site')
@@ -269,6 +379,7 @@ def main():
     npages = check_pages(site, manifest, args.untracked_ok, problems)
     nlinks = check_links(site, problems)
     tools, found, ndesc = check_index(site, build, problems)
+    napi = check_api(site, problems)
     if problems:
         for p in problems:
             print('FAIL ' + p, file=sys.stderr)
@@ -285,6 +396,8 @@ def main():
           '(node or jsc); the restatement alone was checked')
     if build is not None:
         print(f'ok   {ndesc} index entries agree with their --describe')
+    print(f'ok   {napi} public python names each have a heading with text '
+          f'under it on api/python/')
     return 0
 
 

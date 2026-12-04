@@ -119,6 +119,7 @@ plugins:
             heading_level: 3
             members_order: source
             docstring_style: google
+            merge_init_into_class: true
 
 not_in_nav: |
   tools/*.md
