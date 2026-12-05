@@ -5729,10 +5729,21 @@ def test_dispersion(build, work):
               np.allclose(g8, ref, rtol=DTOL, atol=DTOL * ref.max()),
               f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
 
-    ## offsets from axis 2 are computed in double for a double gather
-    p = run(build, 'dispersion', *args, src8, out=out8)
+    ## offsets from axis 2 are computed in double for a double gather.
+    ## o2 and d2 hold values float32 cannot, so narrowing the offsets
+    ## fails the double tolerance
+    o2a, d2a = 3.000000001, 12.345678912                   # [m]
+    xa  = o2a + np.arange(nx) * d2a                        # [m]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        pha = np.exp(-1j * 2 * np.pi * f[None, :] * xa[:, None]
+                     / np.where(c > 0, c, 1.0)[None, :])
+    ua  = np.fft.irfft(w[None, :] * pha, n, axis=-1)
+    srca = work / 'disp_in64a.rsf'
+    write_double(srca, ua, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                            rsf.Axis(nx, d2a, o2a, 'Offset', 'm')])
+    p = run(build, 'dispersion', *args, srca, out=out8)
     if p.returncode == 0:
-        ref, _, _ = dispersion_ref(u64, d, x, vmin, vmax, nv, 5.0, 38.0)
+        ref, _, _ = dispersion_ref(ua, d, xa, vmin, vmax, nv, 5.0, 38.0)
         check('dispersion axis-2 offsets on double match numpy float64',
               out_format(out8) == 'native_double' and
               np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
