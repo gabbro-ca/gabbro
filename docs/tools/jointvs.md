@@ -35,7 +35,9 @@ second difference (Vp/Vs weighted ksmooth=), alphak= times (ln
 Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P
 datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward
 is rayleigh's kernel; the H/V peak is searched within the measured
-peak over and times fewin=, grown by fegrow=; a refraction is the
+peak over and times fewin=, grown fegrow= times by fewin= on the side
+where the largest ellipticity is at an end of the window; a
+refraction is the
 thickness-weighted mean Vs or Vp over the layer holding the depth and
 refrpm= layers either side; an array row is the mean of the cells'
 predictions. A cell with fewer than mindisp= dispersion rows is
@@ -116,7 +118,7 @@ data only.
 | `companion=` | bool | n | also invert at the picked weights over compdiv=, from the pick |
 | `compdiv=` | float | 10 | the companion's weights are the pick's over this |
 | `fewin=` | float | 2 | the H/V peak is searched from the measured peak over this to the peak times this; 0 uses felo= to fehi= |
-| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity sits at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
+| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity is at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
 | `felo=` | float | 0.2 | fewin=0: the lowest frequency of the H/V search, Hz |
 | `fehi=` | float | 3 | fewin=0: the highest, Hz |
 | `ne=` | int | 24 | the H/V search's log-spaced frequencies, at least 3 |
@@ -171,12 +173,17 @@ data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used**
 
 ```sh
-gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf
+gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 \
+    mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf
+gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf
+gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 \
+    quiet=y t.rsf vs.rsf &&
+grep jointvs_beta_ver vs.rsf
 ```
 
 prints:
@@ -188,7 +195,8 @@ jointvs_beta_ver="1"
 **The start column must be said**
 
 ```sh
-gbspike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; gbjointvs t.rsf vs.rsf
+gbspike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf
+gbjointvs t.rsf vs.rsf
 ```
 
 refuses with:

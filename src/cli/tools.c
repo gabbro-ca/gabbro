@@ -68,11 +68,13 @@ static const gb_input inputs_add[] = {
 };
 static const gb_example examples_add[] = {
     { "Subtract one file from another",
-      "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf; " GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf; " GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:            -1           -1           -1           -1", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf\n" GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:            -1           -1           -1           -1", 0,
+      NULL, NULL },
     { "Shapes that differ are refused",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "spike n1=5 > b.rsf; " GB_CLI_PREFIX "add a.rsf b.rsf",
-      "add: input 2 has n1=5, the first has 4", 1 },
+      "add: input 2 has n1=5, the first has 4", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_agc[] = {
@@ -124,10 +126,12 @@ static const gb_input inputs_agc[] = {
 static const gb_example examples_agc[] = {
     { "A lone spike is raised to sqrt(3) by its 3-sample window",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "agc rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0    1.7320508            0            0", 0 },
+      "0:             0            0    1.7320508            0            0", 0,
+      NULL, NULL },
     { "A window needs a width",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "agc",
-      "agc: no rect= is 2 or more, so the window is one sample and the output would be all level=", 1 },
+      "agc: no rect= is 2 or more, so the window is one sample and the output would be all level=", 1,
+      NULL, NULL },
 };
 static const char *const refs_agc[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (gain types, rms AGC).",
@@ -155,10 +159,12 @@ static const gb_input inputs_attr[] = {
 static const gb_example examples_attr[] = {
     { "Statistics of a cube with one spike",
       "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 | " GB_CLI_PREFIX "attr",
-      "max = 2 at 3", 0 },
+      "max = 2 at 3", 0,
+      NULL, NULL },
     { "One statistic, bare, for a script",
       "" GB_CLI_PREFIX "spike n1=6 k1=3 | " GB_CLI_PREFIX "attr want=rms",
-      "0.4082483", 0 },
+      "0.4082483", 0,
+      NULL, NULL },
 };
 static const char *const refs_attr[] = {
     "Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).",
@@ -261,11 +267,13 @@ static const gb_input inputs_backproject[] = {
 };
 static const gb_example examples_backproject[] = {
     { "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=4 < peaks.rsf | " GB_CLI_PREFIX "disfil",
-      "0:          1000            1            0            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \\\n    margin=500 peakout=peaks.rsf out=maps.rsf &&\n" GB_CLI_PREFIX "window n1=4 < peaks.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:          1000            1            0            0", 0,
+      NULL, NULL },
     { "The velocities must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf",
-      "backproject: vels= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf",
+      "backproject: vels= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_backproject[] = {
     "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
@@ -278,7 +286,7 @@ static const gb_param params_bandpass[] = {
       "seconds): cut below it; the response is 1/sqrt(2) there", NULL },
     { "fhi", "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut above it; must sit below the Nyquist 1/(2 d1)", NULL },
+      "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL },
     { "nlo", "int",   "4",
       "order of the low cut; steeper is closer to a wall", NULL },
     { "nhi", "int",   "4",     "order of the high cut", NULL },
@@ -293,7 +301,7 @@ static const char desc_bandpass[] =
     "moves no event. flo= cuts below itself, |H| =\n"
     "1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\n"
     "above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\n"
-    "a high-pass or low-pass, both are a bandpass, and a corner sits\n"
+    "a high-pass or low-pass, both are a bandpass, and a corner is\n"
     "where the response is 1/sqrt(2). nlo= and nhi= are the orders,\n"
     "4 unless said, and steeper is closer to a wall. A call with\n"
     "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
@@ -309,7 +317,7 @@ static const char desc_bandpass[] =
     "effective length L and trims back, so the product is the linear\n"
     "convolution. L is the time the slowest corner's envelope,\n"
     "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
-    "magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\n"
+    "magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\n"
     "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
     "frequency leaves a tail falling only as a power of t. The linear\n"
     "convolution of a trace that starts or ends away from zero still has\n"
@@ -329,11 +337,13 @@ static const gb_input inputs_bandpass[] = {
 };
 static const gb_example examples_bandpass[] = {
     { "A cosine exactly at the high corner drops to 1/sqrt(2)",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "bandpass fhi=0.25 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:    0.70710677            0  -0.70710677            0   0.70710677", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass fhi=0.25 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:    0.70710677            0  -0.70710677            0   0.70710677", 0,
+      NULL, NULL },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
-      "bandpass: no flo= or fhi= names a corner", 1 },
+      "bandpass: no flo= or fhi= names a corner", 1,
+      NULL, NULL },
 };
 static const char *const refs_bandpass[] = {
     "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
@@ -395,11 +405,13 @@ static const gb_input inputs_beamsteer[] = {
 };
 static const gb_example examples_beamsteer[] = {
     { "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=3 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5            1          0.5          0.5            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 |\n" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=3 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5            1          0.5          0.5            1", 0,
+      NULL, NULL },
     { "The grid needs a centre, so np= is odd",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
-      "beamsteer: np=4 must be odd and at least 3, so the grid has a centre", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 |\n" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
+      "beamsteer: np=4 must be odd and at least 3, so the grid has a centre", 1,
+      NULL, NULL },
 };
 static const char *const refs_beamsteer[] = {
     "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
@@ -437,11 +449,13 @@ static const gb_input inputs_cat[] = {
 };
 static const gb_example examples_cat[] = {
     { "Join two traces side by side on a new axis",
-      "" GB_CLI_PREFIX "spike n1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf | " GB_CLI_PREFIX "in",
-      "n2=2           d2=1           o2=0", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf |\n" GB_CLI_PREFIX "in",
+      "n2=2           d2=1           o2=0", 0,
+      NULL, NULL },
     { "A pipe joins where - names it",
-      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "cat axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            2            2", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "cat axis=1 - b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            1            1            2            2", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_clip[] = {
@@ -475,10 +489,12 @@ static const gb_input inputs_clip[] = {
 static const gb_example examples_clip[] = {
     { "A ramp of 0 1 2 3 clipped at 2",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "clip clip=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            2", 0 },
+      "0:             0            1            2            2", 0,
+      NULL, NULL },
     { "The two grammars do not mix",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "clip clip=1 upper=2",
-      "clip: clip= and lower=/upper= are two grammars; use one", 1 },
+      "clip: clip= and lower=/upper= are two grammars; use one", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_convert[] = {
@@ -553,17 +569,21 @@ static const gb_input inputs_convert[] = {
 };
 static const gb_example examples_convert[] = {
     { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
-      "0:           2.5          2.5          2.5          2.5          2.5", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < back.rsf",
+      "0:           2.5          2.5          2.5          2.5          2.5", 0,
+      NULL, NULL },
     { "SU is the same traces with no reel header, native endian",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && " GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su && " GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y && " GB_CLI_PREFIX "disfil < sb.rsf | head -1",
-      "0:           1.5          1.5          1.5          1.5          1.5", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su &&\n" GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y &&\n" GB_CLI_PREFIX "disfil < sb.rsf |\nhead -1",
+      "0:           1.5          1.5          1.5          1.5          1.5", 0,
+      NULL, NULL },
     { "A zarr store carries the cube, its keys, and its history",
-      "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && " GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y && " GB_CLI_PREFIX "disfil < zb.rsf | head -1",
-      "0:             3            3            3            3            3", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&\n" GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < zb.rsf |\nhead -1",
+      "0:             3            3            3            3            3", 0,
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
     { "Dropping trace headers is a choice, not an accident",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
-      "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
+      "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1,
+      NULL, NULL },
 };
 static const char *const refs_convert[] = {
     "Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.",
@@ -579,8 +599,8 @@ static const gb_param params_convolve[] = {
 static const char desc_convolve[] =
     "Each trace of the first input is convolved with the one-trace\n"
     "second input: out(t) = sum over taps of flt(tau) in(t - tau).\n"
-    "The filter's own axis says where its taps sit: its o1 is the lag\n"
-    "of the first tap and must land on the data's grid (a multiple of\n"
+    "The filter's own axis says where its taps are: its o1 is the lag\n"
+    "of the first tap and must be on the data's grid (a multiple of\n"
     "the data's d1), so a filter made with o1=0 is causal and one\n"
     "centred with a negative o1 is zero phase. The output stays on the\n"
     "input's grid; what the sum needs outside the input is zero (the\n"
@@ -600,11 +620,13 @@ static const gb_input inputs_convolve[] = {
 };
 static const gb_example examples_convolve[] = {
     { "A delta passes the filter through at its lag",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | " GB_CLI_PREFIX "convolve a.rsf - | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            2            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 |\n" GB_CLI_PREFIX "convolve a.rsf - |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            2            0", 0,
+      NULL, NULL },
     { "A filter off the data's grid is refused",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
-      "convolve: the filter's o1=0.5 does not land on the data's grid of d1=1", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 |\n" GB_CLI_PREFIX "convolve a.rsf -",
+      "convolve: the filter's o1=0.5 is not on the data's grid of d1=1", 1,
+      NULL, NULL },
 };
 static const char *const refs_convolve[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).",
@@ -640,11 +662,13 @@ static const gb_input inputs_correlate[] = {
 };
 static const gb_example examples_correlate[] = {
     { "Two deltas one sample apart correlate to a spike at lag one",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1            0", 0,
+      NULL, NULL },
     { "A lag past any overlap is refused",
-      "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf; " GB_CLI_PREFIX "spike n1=3 d1=1 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
-      "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1 },
+      "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
+      "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1,
+      NULL, NULL },
 };
 static const char *const refs_correlate[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (cross-correlation and autocorrelation).",
@@ -669,7 +693,8 @@ static const gb_input inputs_cp[] = {
 static const gb_example examples_cp[] = {
     { "Copy, and the copy states its own binary",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "cp a.rsf b.rsf; " GB_CLI_PREFIX "in b.rsf",
-      "n1=4           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=4           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_cut[] = {
@@ -801,7 +826,8 @@ static const gb_input inputs_cut[] = {
 static const gb_example examples_cut[] = {
     { "Zero the first three samples of six",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "cut f1=0 n1=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1            1", 0 },
+      "0:             0            0            0            1            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_datavec[] = {
@@ -949,11 +975,13 @@ static const gb_input inputs_datavec[] = {
 };
 static const gb_example examples_datavec[] = {
     { "One station on a two-cell grid, one band of eikonal phase: one phase row",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; " GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf",
-      "datavec_rows=\"1\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf\n" GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&\ngrep datavec_rows t.rsf",
+      "datavec_rows=\"1\"", 0,
+      NULL, NULL },
     { "The eikonal maps must be said",
-      "" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec recs=r.rsf t.rsf",
-      "datavec: eik= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf\n" GB_CLI_PREFIX "datavec recs=r.rsf t.rsf",
+      "datavec: eik= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_dd[] = {
@@ -990,10 +1018,12 @@ static const gb_input inputs_dd[] = {
 static const gb_example examples_dd[] = {
     { "Convert float data to int",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "dd type=int | " GB_CLI_PREFIX "in",
-      "esize=4 type=int form=native", 0 },
+      "esize=4 type=int form=native", 0,
+      NULL, NULL },
     { "Write the values as text",
       "" GB_CLI_PREFIX "spike n1=3 mag=2.5 | " GB_CLI_PREFIX "dd form=ascii | tr -d '\\014\\004'",
-      "2.5 2.5 2.5", 0 },
+      "2.5 2.5 2.5", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_ddreloc[] = {
@@ -1126,11 +1156,13 @@ static const gb_input inputs_ddreloc[] = {
 };
 static const gb_example examples_ddreloc[] = {
     { "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=2 < dd.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
-      "0:           500          400", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \\\n    mag=1000,1000,1000,1000,500,500,0 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf\n" GB_CLI_PREFIX "spike n1=5 n2=10 nsp=33 \\\n    k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 \\\n    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 \\\n    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\\\n0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,\\\n0.05,0.05,0.05,0.05 > picks.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 \\\n    mag=500,500,530,500,500,370 > abs.rsf\n" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf \\\n    dd.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=2 < dd.rsf |\n" GB_CLI_PREFIX "math result=\"floor(input+0.5)\" |\n" GB_CLI_PREFIX "disfil",
+      "0:           500          400", 0,
+      NULL, NULL },
     { "The start must be given",
-      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf",
-      "ddreloc: hypo= must be given, the absolute locations of hypoloc", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf\n" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf",
+      "ddreloc: hypo= must be given, the absolute locations of hypoloc", 1,
+      NULL, NULL },
 };
 static const char *const refs_ddreloc[] = {
     "Waldhauser, F., and Ellsworth, W. L., 2000, A double-difference earthquake location algorithm: method and application to the northern Hayward fault, California: Bulletin of the Seismological Society of America, 90, 1353-1368, doi:10.1785/0120000006.",
@@ -1210,19 +1242,24 @@ static const gb_input inputs_deburst[] = {
 static const gb_example examples_deburst[] = {
     { "A spike's envelope is brought to the threshold, and the spike with it",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0          0.5            0", 0 },
+      "0:             0            0            0          0.5            0", 0,
+      NULL, NULL },
     { "A spike at zero has a flat spectrum, so every bin comes down together",
       "" GB_CLI_PREFIX "spike n1=8 k1=1 | " GB_CLI_PREFIX "deburst domain=freq thresh=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5            0            0            0            0", 0 },
+      "0:           0.5            0            0            0            0", 0,
+      NULL, NULL },
     { "clip=soft bends the spike through 0.71 of a threshold equal to its envelope",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=1 clip=soft | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0   0.70710677            0", 0 },
+      "0:             0            0            0   0.70710677            0", 0,
+      NULL, NULL },
     { "back=local brings a lone tone down to its empty neighbourhood",
-      "" GB_CLI_PREFIX "math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "deburst domain=freq back=local rect=3 ratio=2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "deburst domain=freq back=local rect=3 ratio=2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "The domain must be said",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst pct=70",
-      "deburst: domain= must be time or freq", 1 },
+      "deburst: domain= must be time or freq", 1,
+      NULL, NULL },
 };
 static const char *const refs_deburst[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -1256,7 +1293,7 @@ static const char desc_deco[] =
     "autocorrelation of every trace and applies it to all, for data\n"
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
-    "output sits on the input's own grid. The whole input is held in\n"
+    "output is on the input's own grid. The whole input is held in\n"
     "memory, and the output beside it. Float data only; run dd first\n"
     "for anything else.\n";
 static const char *const usage_deco[] = {
@@ -1270,10 +1307,12 @@ static const gb_input inputs_deco[] = {
 static const gb_example examples_deco[] = {
     { "A one-tap filter on the wavelet (1, 0.5): p = r1/r0 = 0.4",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | " GB_CLI_PREFIX "deco nf=1 eps=0 | " GB_CLI_PREFIX "disfil",
-      "0:             1          0.1         -0.2            0", 0 },
+      "0:             1          0.1         -0.2            0", 0,
+      NULL, NULL },
     { "A deconvolution with no filter length is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "deco",
-      "deco: no nf= says how many taps the filter has", 1 },
+      "deco: no nf= says how many taps the filter has", 1,
+      NULL, NULL },
 };
 static const char *const refs_deco[] = {
     "Peacock, K. L., and Treitel, S., 1969, Predictive deconvolution: theory and practice: Geophysics, 34, 155-169.",
@@ -1354,10 +1393,12 @@ static const gb_input inputs_detrend[] = {
 static const gb_example examples_detrend[] = {
     { "A line is its own spline through any knots, so the residual is zero",
       "" GB_CLI_PREFIX "math n1=10 d1=1 result=\"2*x1+1\" | " GB_CLI_PREFIX "detrend knot=3 smooth=0 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "A trace needs two knots",
       "" GB_CLI_PREFIX "spike n1=10 d1=1 | " GB_CLI_PREFIX "detrend knot=20 smooth=0",
-      "detrend: a trace of 9 is shorter than two knots at knot=20", 1 },
+      "detrend: a trace of 9 is shorter than two knots at knot=20", 1,
+      NULL, NULL },
 };
 static const char *const refs_detrend[] = {
     "de Boor, C., 1978, A Practical Guide to Splines: Springer, chap. 4 (cubic spline interpolation).",
@@ -1385,7 +1426,7 @@ static const char desc_dip[] =
     "niter= times; the result is clipped to |p| <= pmax=. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
     "which is what pwd and pwsmooth read; on a clean constant-dip\n"
-    "ramp one pass lands the exact answer. The last trace of a panel\n"
+    "ramp one pass gives the exact answer. The last trace of a panel\n"
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
@@ -1405,11 +1446,13 @@ static const gb_input inputs_dip[] = {
 };
 static const gb_example examples_dip[] = {
     { "A ramp dipping half a sample per trace reads 0.5 everywhere",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5          0.5          0.5          0.5          0.5", 0 },
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "dip rect1=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5          0.5          0.5          0.5          0.5", 0,
+      NULL, NULL },
     { "A slope cap below the start is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",
-      "dip: p0=3 starts outside |p| <= pmax=2", 1 },
+      "dip: p0=3 starts outside |p| <= pmax=2", 1,
+      NULL, NULL },
 };
 static const char *const refs_dip[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -1440,7 +1483,8 @@ static const gb_input inputs_disfil[] = {
 static const gb_example examples_disfil[] = {
     { "Print a short trace with its indices",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            0            0", 0 },
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_dispersion[] = {
@@ -1552,14 +1596,17 @@ static const gb_input inputs_dispersion[] = {
 };
 static const gb_example examples_dispersion[] = {
     { "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | " GB_CLI_PREFIX "disfil",
-      "0:             1   0.98078525", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |\n" GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1   0.98078525", 0,
+      NULL, NULL },
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
-      "dispersion: nv= must be given, the count of phase velocities", 1 },
+      "dispersion: nv= must be given, the count of phase velocities", 1,
+      NULL, NULL },
     { "A two-sided gather must say what to do with its branches",
       "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
-      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
+      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1,
+      NULL, NULL },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -1595,10 +1642,12 @@ static const gb_input inputs_dix[] = {
 static const gb_example examples_dix[] = {
     { "Two layers by hand: vrms 1 and sqrt(5/2) on t = 1, 2 give vint 1 and 2",
       "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,1.5811388 | " GB_CLI_PREFIX "dix | " GB_CLI_PREFIX "disfil",
-      "0:             1            2", 0 },
+      "0:             1            2", 0,
+      NULL, NULL },
     { "An rms profile that falls too fast is refused",
       "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | " GB_CLI_PREFIX "dix",
-      "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there", 1 },
+      "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there", 1,
+      NULL, NULL },
 };
 static const char *const refs_dix[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
@@ -1830,14 +1879,17 @@ static const gb_input inputs_eikonal[] = {
 };
 static const gb_example examples_eikonal[] = {
     { "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | " GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
-      "0:             0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \\\n    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&\n" GB_CLI_PREFIX "disfil map.rsf",
+      "0:             0            0            0            0", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf",
-      "eikonal: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \\\n    out=phase.rsf",
+      "eikonal: ref= must be given", 1,
+      NULL, NULL },
     { "The grid must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
-      "eikonal: nx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
+      "eikonal: nx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_eikonal[] = {
     "Lin, F.-C., Ritzwoller, M. H., and Snieder, R., 2009, Eikonal tomography: surface wave tomography by phase front tracking across a regional broad-band seismic array: Geophysical Journal International, 177, 1091-1110, doi:10.1111/j.1365-246X.2009.04105.x.",
@@ -1881,11 +1933,13 @@ static const gb_input inputs_elevslice[] = {
 };
 static const gb_example examples_elevslice[] = {
     { "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s",
-      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; " GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < s.rsf",
-      "0:          1000         2000         3000", 0 },
+      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf\n" GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf &&\n" GB_CLI_PREFIX "disfil < s.rsf",
+      "0:          1000         2000         3000", 0,
+      NULL, NULL },
     { "The thicknesses must be given",
       "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 > v.rsf; " GB_CLI_PREFIX "elevslice zs=v.rsf at=0 v.rsf s.rsf",
-      "elevslice: th= must be given", 1 },
+      "elevslice: th= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_envelope[] = {
@@ -1917,10 +1971,12 @@ static const gb_input inputs_envelope[] = {
 static const gb_example examples_envelope[] = {
     { "The envelope of a cosine is one, everywhere",
       "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1            1", 0 },
+      "0:             1            1            1            1            1", 0,
+      NULL, NULL },
     { "The quadrature of that cosine is the sine",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope hilbert=y | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0           -1            0", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "envelope hilbert=y |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            1            0           -1            0", 0,
+      NULL, NULL },
 };
 static const char *const refs_envelope[] = {
     "Taner, M. T., Koehler, F., and Sheriff, R. E., 1979, Complex seismic trace analysis: Geophysics, 44, 1041-1063.",
@@ -1976,17 +2032,21 @@ static const gb_input inputs_eventmask[] = {
 };
 static const gb_example examples_eventmask[] = {
     { "The mask itself: one everywhere but at the spike",
-      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null && " GB_CLI_PREFIX "disfil m.rsf",
-      "0:             1            1            1            0            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 |\n" GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null &&\n" GB_CLI_PREFIX "disfil m.rsf",
+      "0:             1            1            1            0            1", 0,
+      NULL, NULL },
     { "A lone spike is the loudest thing in its window, and goes",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "The default taper needs a window of at least 300 samples",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask",
-      "eventmask: len=150 tapers 300 samples of a window of 8", 1 },
+      "eventmask: len=150 tapers 300 samples of a window of 8", 1,
+      NULL, NULL },
     { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "eventmask len=0",
-      "eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1 },
+      "eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1,
+      NULL, NULL },
 };
 static const char *const refs_eventmask[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -2055,16 +2115,20 @@ static const gb_input inputs_fft1[] = {
 static const gb_example examples_fft1[] = {
     { "A constant trace has its whole spectrum in the zero bin",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.1 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "in",
-      "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "The inverse restores the axis the forward replaced",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.1 o1=0.5 k1=3 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft1 inv=y | " GB_CLI_PREFIX "in",
-      "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A prime length is rounded up to a composite one on request",
       "" GB_CLI_PREFIX "spike n1=13 | " GB_CLI_PREFIX "fft1 opt=y | " GB_CLI_PREFIX "in",
-      "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "The inverse wants a spectrum, and says so",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "fft1 inv=y",
-      "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)", 1 },
+      "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)", 1,
+      NULL, NULL },
 };
 static const char *const refs_fft1[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -2093,7 +2157,7 @@ static const char desc_fft3[] =
     "The complex transform along one axis, axis 2 unless told: every\n"
     "line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),\n"
     "the negative exponent, as numpy.fft. With shift=y, the default,\n"
-    "the zero frequency sits in the middle of the output axis, so the\n"
+    "the zero frequency is in the middle of the output axis, so the\n"
     "axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).\n"
     "shift=n leaves the bins in transform order with o=0. The axis is\n"
     "labelled Frequency with unit Hz when it was time (unit \"s\", or a\n"
@@ -2133,16 +2197,20 @@ static const gb_input inputs_fft3[] = {
 static const gb_example examples_fft3[] = {
     { "A wavenumber axis runs from minus Nyquist up",
       "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
-      "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+      "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0,
+      NULL, NULL },
     { "fft1 then fft3 is the f-k transform",
       "" GB_CLI_PREFIX "spike n1=8 n2=4 d1=0.1 d2=0.5 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
-      "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+      "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0,
+      NULL, NULL },
     { "The inverse restores the axis the forward replaced",
-      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 o2=3 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "fft3 inv=y | " GB_CLI_PREFIX "in",
-      "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 o2=3 |\n" GB_CLI_PREFIX "dd type=complex |\n" GB_CLI_PREFIX "fft3 |\n" GB_CLI_PREFIX "fft3 inv=y |\n" GB_CLI_PREFIX "in",
+      "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0,
+      NULL, NULL },
     { "Real data is refused, and told where to go",
       "" GB_CLI_PREFIX "spike n1=4 n2=4 | " GB_CLI_PREFIX "fft3",
-      "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1", 1 },
+      "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1", 1,
+      NULL, NULL },
 };
 static const char *const refs_fft3[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -2198,11 +2266,13 @@ static const gb_input inputs_filter[] = {
 };
 static const gb_example examples_filter[] = {
     { "A ramp response through one leaves a cosine at that frequency alone",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "filter f=0,0.5 a=0,2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             1            0           -1            0            1", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "filter f=0,0.5 a=0,2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            0           -1            0            1", 0,
+      NULL, NULL },
     { "Mismatched lists are refused",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
-      "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1 },
+      "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1,
+      NULL, NULL },
 };
 static const char *const refs_filter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
@@ -2384,14 +2454,17 @@ static const gb_input inputs_ftan[] = {
 };
 static const gb_example examples_ftan[] = {
     { "A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout=phase.rsf out=group.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil phase.rsf",
-      "0:          1000         1000         1000         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf",
-      "ftan: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf",
+      "ftan: ref= must be given", 1,
+      NULL, NULL },
     { "The band must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf",
-      "ftan: fmin= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf",
+      "ftan: fmin= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_ftan[] = {
     "Dziewonski, A., Bloch, S., and Landisman, M., 1969, A technique for the analysis of transient seismic signals: Bulletin of the Seismological Society of America, 59, 427-444, doi:10.1785/BSSA0590010427.",
@@ -2432,10 +2505,12 @@ static const gb_input inputs_gain[] = {
 static const gb_example examples_gain[] = {
     { "tpow=1 writes the time axis itself onto a constant",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            3", 0 },
+      "0:             0            1            2            3", 0,
+      NULL, NULL },
     { "A gain of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "gain",
-      "gain: tpow=0 epow=0 gpow=1 changes nothing", 1 },
+      "gain: tpow=0 epow=0 gpow=1 changes nothing", 1,
+      NULL, NULL },
 };
 static const char *const refs_gain[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
@@ -2472,10 +2547,12 @@ static const gb_input inputs_graph[] = {
 static const gb_example examples_graph[] = {
     { "A wavelet becomes a curve",
       "" GB_CLI_PREFIX "wavelet n1=50 freq=25 d1=0.004 | " GB_CLI_PREFIX "graph out=trace.png && ls trace.png",
-      "trace.png", 0 },
+      "trace.png", 0,
+      NULL, NULL },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=9 | " GB_CLI_PREFIX "graph",
-      "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
+      "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_grey[] = {
@@ -2518,10 +2595,12 @@ static const gb_input inputs_grey[] = {
 static const gb_example examples_grey[] = {
     { "A spike section becomes a png",
       "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey out=stack.png && ls stack.png",
-      "stack.png", 0 },
+      "stack.png", 0,
+      NULL, NULL },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey",
-      "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
+      "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_headermath[] = {
@@ -2547,8 +2626,9 @@ static const gb_input inputs_headermath[] = {
 };
 static const gb_example examples_headermath[] = {
     { "Double a named header row and add the trace index",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "put key1=offset key2=cdp | " GB_CLI_PREFIX "headermath expr=\"offset*2+N\" | " GB_CLI_PREFIX "disfil",
-      "0:             2            3            4", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 |\n" GB_CLI_PREFIX "put key1=offset key2=cdp |\n" GB_CLI_PREFIX "headermath expr=\"offset*2+N\" |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            3            4", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_histogram[] = {
@@ -2564,8 +2644,8 @@ static const char desc_histogram[] =
     "The whole input, every axis flattened, is counted into n1= bins\n"
     "of equal width across [min=, max=], which default to the data's\n"
     "own extremes. The bins follow numpy.histogram: each spans\n"
-    "[edge, next edge) and the last is closed, so the maximum lands in\n"
-    "the top bin. With an explicit range, values outside it are\n"
+    "[edge, next edge) and the last is closed, so the maximum is counted\n"
+    "in the top bin. With an explicit range, values outside it are\n"
     "dropped from the count, and the tally printed on stderr says how\n"
     "many. The output is one axis of n1 int counts whose coordinates\n"
     "are the bin centres. A nan value is neither below nor above any\n"
@@ -2586,11 +2666,13 @@ static const gb_input inputs_histogram[] = {
 };
 static const gb_example examples_histogram[] = {
     { "The ramp 0 1 2 3 in two bins of two",
-      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "histogram n1=2 min=0 max=4 | " GB_CLI_PREFIX "disfil",
-      "0:             2            2", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "histogram n1=2 min=0 max=4 |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2", 0,
+      NULL, NULL },
     { "An empty range is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "histogram n1=2 min=3 max=1",
-      "histogram: min=3 is not below max=1", 1 },
+      "histogram: min=3 is not below max=1", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_hypoloc[] = {
@@ -2740,11 +2822,13 @@ static const gb_input inputs_hypoloc[] = {
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; " GB_CLI_PREFIX "hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=3 < hypo.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
-      "0:           500          500          500", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \\\n    mag=1000,1000,1000,1000,500,500,0 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf\n" GB_CLI_PREFIX "spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 \\\n    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 \\\n    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\\\n0.05,0.05 > picks.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf\n" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf &&\n" GB_CLI_PREFIX "window n1=3 < hypo.rsf |\n" GB_CLI_PREFIX "math result=\"floor(input+0.5)\" |\n" GB_CLI_PREFIX "disfil",
+      "0:           500          500          500", 0,
+      NULL, NULL },
     { "The P fields must be given",
-      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 > start.rsf; " GB_CLI_PREFIX "hypoloc hypo=start.rsf picks.rsf hypo.rsf",
-      "hypoloc: ttp= must be given, the P travel-time fields of ttfield", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 > start.rsf\n" GB_CLI_PREFIX "hypoloc hypo=start.rsf picks.rsf hypo.rsf",
+      "hypoloc: ttp= must be given, the P travel-time fields of ttfield", 1,
+      NULL, NULL },
 };
 static const char *const refs_hypoloc[] = {
     "Geiger, L., 1912, Probability method for the determination of earthquake epicenters from the arrival time only: Bulletin of Saint Louis University, 8, 60-71.",
@@ -2780,13 +2864,16 @@ static const gb_input inputs_in[] = {
 static const gb_example examples_in[] = {
     { "Describe a file",
       "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
-      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A key set with put is listed after the axes",
       "" GB_CLI_PREFIX "spike n1=100 | " GB_CLI_PREFIX "put shot=7 note=field | " GB_CLI_PREFIX "in",
-      "note=\"field\"", 0 },
+      "note=\"field\"", 0,
+      NULL, NULL },
     { "A chunkstore answers the same question in the same shape",
-      "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && " GB_CLI_PREFIX "in c.zarr",
-      "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&\n" GB_CLI_PREFIX "in c.zarr",
+      "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0,
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
 };
 
 static const gb_param params_inmo[] = {
@@ -2798,7 +2885,7 @@ static const gb_param params_inmo[] = {
       "exact time axis", NULL },
 };
 static const char desc_inmo[] =
-    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "The inverse of nmo under the same velocity: an event lying flat\n"
     "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
     "For each output time the corrected time is found by inverting\n"
     "that map on the trace's own grid and the input is interpolated\n"
@@ -2822,12 +2909,14 @@ static const gb_input inputs_inmo[] = {
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {
-    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
-      "5:             1            0            0", 0 },
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 comes out at t=5 on the x=4 trace",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 |\n" GB_CLI_PREFIX "inmo v=1 |\n" GB_CLI_PREFIX "window f2=1 |\n" GB_CLI_PREFIX "disfil",
+      "5:             1            0            0", 0,
+      NULL, NULL },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "inmo",
-      "inmo: no v= or vel= names a velocity", 1 },
+      "inmo: no v= or vel= names a velocity", 1,
+      NULL, NULL },
 };
 static const char *const refs_inmo[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
@@ -2854,8 +2943,9 @@ static const gb_input inputs_interleave[] = {
 };
 static const gb_example examples_interleave[] = {
     { "Alternate the samples of two traces",
-      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "interleave axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1            2            1            2            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "interleave axis=1 - b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            2            1            2            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_jointvs[] = {
@@ -2941,9 +3031,8 @@ static const gb_param params_jointvs[] = {
       "the peak times this; 0 uses felo= to fehi=", NULL },
     { "fegrow",    "int",    "0",
       "times the H/V search grows by fewin= on the side where its "
-      "largest ellipticity sits at an end of the window; a peak "
-      "still at an end is no prediction; 0 takes the end as the "
-      "peak", NULL },
+      "largest ellipticity is at an end of the window; a peak still "
+      "at an end is no prediction; 0 takes the end as the peak", NULL },
     { "felo",      "float",  "0.2",
       "fewin=0: the lowest frequency of the H/V search, Hz", NULL },
     { "fehi",      "float",  "3",
@@ -3111,7 +3200,9 @@ static const char desc_jointvs[] =
     "Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P\n"
     "datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward\n"
     "is rayleigh's kernel; the H/V peak is searched within the measured\n"
-    "peak over and times fewin=, grown by fegrow=; a refraction is the\n"
+    "peak over and times fewin=, grown fegrow= times by fewin= on the side\n"
+    "where the largest ellipticity is at an end of the window; a\n"
+    "refraction is the\n"
     "thickness-weighted mean Vs or Vp over the layer holding the depth and\n"
     "refrpm= layers either side; an array row is the mean of the cells'\n"
     "predictions. A cell with fewer than mindisp= dispersion rows is\n"
@@ -3164,11 +3255,13 @@ static const gb_input inputs_jointvs[] = {
 };
 static const gb_example examples_jointvs[] = {
     { "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used",
-      "" GB_CLI_PREFIX "spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; " GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; " GB_CLI_PREFIX "jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf",
-      "jointvs_beta_ver=\"1\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 \\\n    mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf\n" GB_CLI_PREFIX "jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 \\\n    quiet=y t.rsf vs.rsf &&\ngrep jointvs_beta_ver vs.rsf",
+      "jointvs_beta_ver=\"1\"", 0,
+      NULL, NULL },
     { "The start column must be said",
-      "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; " GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
-      "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)", 1 },
+      "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf\n" GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
+      "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)", 1,
+      NULL, NULL },
 };
 static const char *const refs_jointvs[] = {
     "Marquardt, D. W., 1963, An algorithm for least-squares estimation of nonlinear parameters: Journal of the Society for Industrial and Applied Mathematics, 11, 431-441, doi:10.1137/0111030.",
@@ -3202,7 +3295,8 @@ static const gb_input inputs_mask[] = {
 static const gb_example examples_mask[] = {
     { "One where a value is at least 5, the bound included",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=5 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            0            0", 0 },
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_math[] = {
@@ -3326,13 +3420,16 @@ static const gb_input inputs_math[] = {
 static const gb_example examples_math[] = {
     { "Generate a ramp from the coordinate",
       "" GB_CLI_PREFIX "math n1=4 d1=1 result=\"x1*2\" | " GB_CLI_PREFIX "disfil",
-      "0:             0            2            4            6", 0 },
+      "0:             0            2            4            6", 0,
+      NULL, NULL },
     { "Bind a second file to a name",
-      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" | " GB_CLI_PREFIX "disfil",
-      "0:             6            6            6", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" |\n" GB_CLI_PREFIX "disfil",
+      "0:             6            6            6", 0,
+      NULL, NULL },
     { "An unbound name is refused, not read from stdin",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math result=\"input+z\"",
-      "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1 },
+      "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_membrane[] = {
@@ -3414,11 +3511,13 @@ static const gb_input inputs_membrane[] = {
 };
 static const gb_example examples_membrane[] = {
     { "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; " GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && " GB_CLI_PREFIX "dd type=float < g.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
-      "0:            40", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf &&\n" GB_CLI_PREFIX "dd type=float < g.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
+      "0:            40", 0,
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The stations must be said",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
-      "membrane: recs= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
+      "membrane: recs= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_membrane[] = {
     "Tanimoto, T., 1990, Modelling curved surface wave paths: membrane surface wave synthetics: Geophysical Journal International, 102, 89-100, doi:10.1111/j.1365-246X.1990.tb00532.x.",
@@ -3450,7 +3549,7 @@ static const char desc_mutter[] =
     "coordinate and x the axis-2 coordinate; v0= is the same line said\n"
     "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
     "The default zeroes every sample before the line (an outer mute; a\n"
-    "sample exactly on it survives), inner=y zeroes every sample after\n"
+    "sample exactly on it is kept), inner=y zeroes every sample after\n"
     "it. tlen= widens the cut into a linear taper over that much of\n"
     "the time axis, from zero on the line to one tlen past it. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
@@ -3470,10 +3569,12 @@ static const gb_input inputs_mutter[] = {
 static const gb_example examples_mutter[] = {
     { "The line t = x on a constant gather of ones",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | " GB_CLI_PREFIX "mutter t0=0 slope=1 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1            0", 0 },
+      "0:             1            1            1            1            0", 0,
+      NULL, NULL },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
-      "mutter: no t0=, slope=, or v0= names a mute line", 1 },
+      "mutter: no t0=, slope=, or v0= names a mute line", 1,
+      NULL, NULL },
 };
 static const char *const refs_mutter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (muting).",
@@ -3520,12 +3621,14 @@ static const gb_input inputs_nmo[] = {
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_nmo[] = {
-    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
-      "10:    0.47213596            1   0.34314576            0            0", 0 },
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |\n" GB_CLI_PREFIX "nmo v=1 |\n" GB_CLI_PREFIX "disfil",
+      "10:    0.47213596            1   0.34314576            0            0", 0,
+      NULL, NULL },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "nmo",
-      "nmo: no v= or vel= names a velocity", 1 },
+      "nmo: no v= or vel= names a velocity", 1,
+      NULL, NULL },
 };
 static const char *const refs_nmo[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86, doi:10.1190/1.1438126.",
@@ -3572,7 +3675,8 @@ static const gb_input inputs_noise[] = {
 static const gb_example examples_noise[] = {
     { "Noise is repeatable: the same seed, the same rms",
       "" GB_CLI_PREFIX "spike n1=1000 mag=0 | " GB_CLI_PREFIX "noise seed=7 var=0.01 | " GB_CLI_PREFIX "attr want=rms",
-      "0.09750341", 0 },
+      "0.09750341", 0,
+      NULL, NULL },
 };
 static const char *const refs_noise[] = {
     "Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.",
@@ -3630,7 +3734,7 @@ static const char desc_noisecorr[] =
     "tapered by a cosine over the first and last ntaper= frequencies and\n"
     "summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df\n"
     "times the real part of the sum of coherency times exp(2 pi i f t).\n"
-    "Energy that reaches the master later lands at positive lag, as xcorr\n"
+    "Energy that reaches the master later is at positive lag, as xcorr\n"
     "puts it, so a wave from the master to the receiver is at negative\n"
     "lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,\n"
     "masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;\n"
@@ -3647,14 +3751,17 @@ static const gb_input inputs_noisecorr[] = {
 };
 static const gb_example examples_noisecorr[] = {
     { "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; " GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; " GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
-      "0:          1600", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 \\\n    result=1000 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf\n" GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
+      "0:          1600", 0,
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The source table must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr g.rsf c.rsf",
-      "noisecorr: srcs= must be given", 1 },
+      "noisecorr: srcs= must be given", 1,
+      NULL, NULL },
     { "A real volume is not a membrane output",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr srcs=g.rsf g.rsf c.rsf",
-      "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3", 1 },
+      "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3", 1,
+      NULL, NULL },
 };
 static const char *const refs_noisecorr[] = {
     "Snieder, R., 2004, Extracting the Green's function from the correlation of coda waves: A derivation based on stationary phase: Physical Review E, 69, 046610, doi:10.1103/PhysRevE.69.046610.",
@@ -3706,11 +3813,13 @@ static const gb_input inputs_noisesrc[] = {
 };
 static const gb_example examples_noisesrc[] = {
     { "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0",
-      "" GB_CLI_PREFIX "noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf 2>/dev/null && " GB_CLI_PREFIX "window f2=2 < srcs.rsf | " GB_CLI_PREFIX "disfil",
-      "0:           100          500            0", 0 },
+      "" GB_CLI_PREFIX "noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf &&\n" GB_CLI_PREFIX "window f2=2 < srcs.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:           100          500            0", 0,
+      NULL, NULL },
     { "The annulus must be said",
       "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r2=1000 out=srcs.rsf",
-      "noisesrc: r1= must be given", 1 },
+      "noisesrc: r1= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_offgather[] = {
@@ -3745,7 +3854,7 @@ static const char desc_offgather[] =
     "width (default the 10th percentile of the nonzero distances, said\n"
     "on stderr), maxoff= the largest offset kept (default the largest\n"
     "distance, the bins reaching the one maxoff rounds to); a pair\n"
-    "lands in bin round(offset/doff). For every\n"
+    "goes to bin round(offset/doff). For every\n"
     "receiver and bin the output trace is the mean over the masters in\n"
     "that bin and the fold is their count; a trace with fold below\n"
     "minfold= is zeroed with its fold; then, along each receiver's\n"
@@ -3771,11 +3880,13 @@ static const gb_input inputs_offgather[] = {
 };
 static const gb_example examples_offgather[] = {
     { "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | " GB_CLI_PREFIX "offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf && " GB_CLI_PREFIX "disfil fold.rsf",
-      "0:             1            1            1            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 |\n" GB_CLI_PREFIX "offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf &&\n" GB_CLI_PREFIX "disfil fold.rsf",
+      "0:             1            1            1            1", 0,
+      NULL, NULL },
     { "The coordinates must be named",
       "" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 | " GB_CLI_PREFIX "offgather doff=100",
-      "offgather: recs= must be given, the station coordinates", 1 },
+      "offgather: recs= must be given, the station coordinates", 1,
+      NULL, NULL },
 };
 static const char *const refs_offgather[] = {
     "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249 (virtual-shot and offset gathers in practice).",
@@ -3843,7 +3954,8 @@ static const gb_input inputs_pad[] = {
 static const gb_example examples_pad[] = {
     { "Pad one zero before and two after",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            1            1            0", 0 },
+      "0:             0            1            1            1            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_pairasym[] = {
@@ -3925,11 +4037,13 @@ static const gb_input inputs_pairasym[] = {
 };
 static const gb_example examples_pairasym[] = {
     { "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=4 n1=2 < table.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 \\\n    out=table.rsf &&\n" GB_CLI_PREFIX "window f1=4 n1=2 < table.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1         1000", 0,
+      NULL, NULL },
     { "The band must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf",
-      "pairasym: flo= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf",
+      "pairasym: flo= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_pairasym[] = {
     "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237.",
@@ -4142,20 +4256,25 @@ static const gb_input inputs_pickdisp[] = {
 };
 static const gb_example examples_pickdisp[] = {
     { "A pulse one second out at one kilometre: one pair kept, its geometry written",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil pairs.rsf",
-      "0:             0            1            0            0         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 \\\n    out=curves.rsf pairout=pairs.rsf &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
+      "0:             0            1            0            0         1000", 0,
+      NULL, NULL },
     { "A curve of one axis, one velocity per frequency as pickpanel writes it, is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 out=curves.rsf",
-      "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values", 1 },
+      "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values", 1,
+      NULL, NULL },
     { "The same curve made into (frequency, velocity) pairs, which ref= takes",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; " GB_CLI_PREFIX "math result=x1 < curve.rsf > freq.rsf; " GB_CLI_PREFIX "cat axis=2 freq.rsf curve.rsf | " GB_CLI_PREFIX "transp > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil pairs.rsf",
-      "0:             0            1            0            0         1000", 0 },
+      "0:             0            1            0            0         1000", 0,
+      NULL, NULL },
     { "The reference curve must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
-      "pickdisp: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
+      "pickdisp: ref= must be given", 1,
+      NULL, NULL },
     { "A block given by index meets the kernel of its name",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 block=1 out=curves.rsf",
-      "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0", 1 },
+      "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -4332,16 +4451,20 @@ static const gb_input inputs_pickheatmap[] = {
 static const gb_example examples_pickheatmap[] = {
     { "The pair table is required",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap fmin=1 fmax=2 ref=r.rsf",
-      "pickheatmap: pairs= must be given", 1 },
+      "pickheatmap: pairs= must be given", 1,
+      NULL, NULL },
     { "One reference: curves= or ref=, not both",
-      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
-      "pickheatmap: give curves= or ref=, not both", 1 },
+      "" GB_CLI_PREFIX "spike n1=4 |\n" GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
+      "pickheatmap: give curves= or ref=, not both", 1,
+      NULL, NULL },
     { "A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency",
       "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf",
-      "pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz", 1 },
+      "pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz", 1,
+      NULL, NULL },
     { "Picks of several pairs are not one reference",
       "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; " GB_CLI_PREFIX "spike n1=21 n2=4 | " GB_CLI_PREFIX "put label2=Pair > picks.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf",
-      "pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve", 1 },
+      "pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickheatmap[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
@@ -4431,7 +4554,7 @@ static const char desc_pickpanel[] =
     "value, ends the curve there, and the seed must clear it. Under\n"
     "norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for\n"
     "the m traces live at a frequency (dispersion writes the fewest as\n"
-    "dispersion_live=), so check that qmin= times the panel maximum lands\n"
+    "dispersion_live=), so check that qmin= times the panel maximum is\n"
     "above that floor, or the curve can follow noise while appearing\n"
     "guarded.\n"
     "\n"
@@ -4468,17 +4591,21 @@ static const gb_input inputs_pickpanel[] = {
 };
 static const gb_example examples_pickpanel[] = {
     { "A ridge at velocity 2 on every frequency picks 2 everywhere",
-      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | " GB_CLI_PREFIX "pickpanel | " GB_CLI_PREFIX "disfil",
-      "0:             2            2            2", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" |\n" GB_CLI_PREFIX "pickpanel |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2            2", 0,
+      NULL, NULL },
     { "The tracked ridge of the same kind of panel picks 2 everywhere",
-      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | " GB_CLI_PREFIX "pickpanel method=ridge | " GB_CLI_PREFIX "disfil",
-      "0:             2            2            2", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2            2", 0,
+      NULL, NULL },
     { "A parameter of the other method is refused",
-      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | " GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",
-      "pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin=", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",
+      "pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin=", 1,
+      NULL, NULL },
     { "A panel needs a velocity axis",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickpanel",
-      "pickpanel: a panel needs phase velocity on axis 2", 1 },
+      "pickpanel: a panel needs phase velocity on axis 2", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickpanel[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -4526,13 +4653,16 @@ static const gb_input inputs_psd[] = {
 static const gb_example examples_psd[] = {
     { "A spike has a flat spectrum: 2 d1/n1 per bin, half at the two ends",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 k1=1 | " GB_CLI_PREFIX "psd taper=none | " GB_CLI_PREFIX "disfil",
-      "0:         0.125         0.25         0.25         0.25        0.125", 0 },
+      "0:         0.125         0.25         0.25         0.25        0.125", 0,
+      NULL, NULL },
     { "The frequency axis replaces the time axis",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.5 | " GB_CLI_PREFIX "psd | " GB_CLI_PREFIX "in",
-      "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "A taper must be hann or none",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "psd taper=tukey",
-      "psd: taper=tukey is not one of hann or none", 1 },
+      "psd: taper=tukey is not one of hann or none", 1,
+      NULL, NULL },
 };
 static const char *const refs_psd[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -4568,13 +4698,16 @@ static const gb_input inputs_put[] = {
 static const gb_example examples_put[] = {
     { "Reshape six samples into three by two, and label the axis",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=3 n2=2 label1=Time | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A name that is not a key is refused: written, it would bind n2",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put '--foo n2=3'",
-      "put: a parameter name is letters, digits and underscores, not starting with a digit; this one would be read from a header as something else", 1 },
+      "put: a parameter name is letters, digits and underscores, not starting with a digit; this one would be read from a header as something else", 1,
+      NULL, NULL },
     { "A reshape that changes the element count is refused",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=4",
-      "put: the axes multiply to 4 elements but the binary holds 6; put never resizes", 1 },
+      "put: the axes multiply to 4 elements but the binary holds 6; put never resizes", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_pwd[] = {
@@ -4613,11 +4746,13 @@ static const gb_input inputs_pwd[] = {
 };
 static const gb_example examples_pwd[] = {
     { "A dipping ramp at its own slope is destroyed exactly",
-      "" GB_CLI_PREFIX "math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwd p=0.5 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "pwd p=0.5 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "A destructor with no dip is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "pwd",
-      "pwd: no p= or dip= names the slope", 1 },
+      "pwd: no p= or dip= names the slope", 1,
+      NULL, NULL },
 };
 static const char *const refs_pwd[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -4640,7 +4775,7 @@ static const char desc_pwsmooth[] =
     "neighbours along the local plane: the walk follows the slope\n"
     "field trace by trace, rect=r reaching r-1 traces to each side,\n"
     "reading each visited trace at the walked position with the\n"
-    "three-point shift pwd uses. Structure survives and what cuts\n"
+    "three-point shift pwd uses. Structure is kept and what cuts\n"
     "across it blurs. The slope grammar is pwd's: grid slope in time\n"
     "samples per trace, one p= or a dip= file of the input's exact\n"
     "shape and axes (dip as the tool of that name writes). At the\n"
@@ -4664,11 +4799,13 @@ static const gb_input inputs_pwsmooth[] = {
 };
 static const gb_example examples_pwsmooth[] = {
     { "A ramp at its own dip passes through unchanged",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwsmooth p=0.5 rect=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            3         -0.5", 0 },
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "pwsmooth p=0.5 rect=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            3         -0.5", 0,
+      NULL, NULL },
     { "A smoother with no slope is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "pwsmooth",
-      "pwsmooth: no p= or dip= names the slope", 1 },
+      "pwsmooth: no p= or dip= names the slope", 1,
+      NULL, NULL },
 };
 static const char *const refs_pwsmooth[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -4709,11 +4846,13 @@ static const gb_input inputs_quantile[] = {
 };
 static const gb_example examples_quantile[] = {
     { "The median and the ends of the ramp 0 1 2 3 4",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "quantile pct=0,50,100 | " GB_CLI_PREFIX "disfil",
-      "0:             0            2            4", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "quantile pct=0,50,100 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            2            4", 0,
+      NULL, NULL },
     { "A percentile past 100 is refused",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "quantile pct=150",
-      "quantile: pct=150 is not between 0 and 100", 1 },
+      "quantile: pct=150 is not between 0 and 100", 1,
+      NULL, NULL },
 };
 static const char *const refs_quantile[] = {
     "Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).",
@@ -4826,11 +4965,13 @@ static const gb_input inputs_rayleigh[] = {
 };
 static const gb_example examples_rayleigh[] = {
     { "A uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity 0.9194 Vs at any frequency",
-      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | " GB_CLI_PREFIX "rayleigh fmin=1 fmax=1 nf=1 out=c.rsf && " GB_CLI_PREFIX "disfil c.rsf",
-      "0:     1838.8033", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 |\n" GB_CLI_PREFIX "rayleigh fmin=1 fmax=1 nf=1 out=c.rsf &&\n" GB_CLI_PREFIX "disfil c.rsf",
+      "0:     1838.8033", 0,
+      NULL, NULL },
     { "The frequencies must be said",
       "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464,2000 | " GB_CLI_PREFIX "rayleigh out=c.rsf",
-      "rayleigh: fmin= must be given", 1 },
+      "rayleigh: fmin= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_rayleigh[] = {
     "Thomson, W. T., 1950, Transmission of elastic waves through a stratified solid medium: Journal of Applied Physics, 21, 89-93, doi:10.1063/1.1699629.",
@@ -4979,11 +5120,13 @@ static const gb_input inputs_raytomo[] = {
 };
 static const gb_example examples_raytomo[] = {
     { "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000",
-      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 d1=1 o1=1 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
-      "0:          1000         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 d1=1 o1=1 |\n" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \\\n    out=map.rsf &&\n" GB_CLI_PREFIX "disfil map.rsf",
+      "0:          1000         1000", 0,
+      NULL, NULL },
     { "The grid must be said",
-      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
-      "raytomo: nx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 |\n" GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
+      "raytomo: nx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_raytomo[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -5058,11 +5201,13 @@ static const gb_input inputs_recovery[] = {
 };
 static const gb_example examples_recovery[] = {
     { "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9",
-      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; " GB_CLI_PREFIX "recovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < t.rsf",
-      "0:  -0.105360515 -0.105360515            1            1            1", 0 },
+      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf\n" GB_CLI_PREFIX "recovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf &&\n" GB_CLI_PREFIX "disfil < t.rsf",
+      "0:  -0.105360515 -0.105360515            1            1            1", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
-      "recovery: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf\n" GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
+      "recovery: ref= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_refrhead[] = {
@@ -5175,11 +5320,13 @@ static const gb_input inputs_refrhead[] = {
 };
 static const gb_example examples_refrhead[] = {
     { "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid",
-      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | " GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 < r.rsf | " GB_CLI_PREFIX "disfil",
-      "0:          4440", 0 },
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 \\\n    result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' |\n" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 \\\n    nbootc=5 out=r.rsf &&\n" GB_CLI_PREFIX "window n1=1 < r.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:          4440", 0,
+      NULL, NULL },
     { "The velocity window must be said",
-      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | " GB_CLI_PREFIX "refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf",
-      "refrhead: vwin= must be given, two numbers separated by a comma", 1 },
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' |\n" GB_CLI_PREFIX "refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf",
+      "refrhead: vwin= must be given, two numbers separated by a comma", 1,
+      NULL, NULL },
 };
 static const char *const refs_refrhead[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -5227,10 +5374,12 @@ static const gb_input inputs_resamp[] = {
 static const gb_example examples_resamp[] = {
     { "The ramp 0 1 2 at twice the sampling",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "resamp d1=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:             0          0.5            1          1.5            2", 0 },
+      "0:             0          0.5            1          1.5            2", 0,
+      NULL, NULL },
     { "A grid past the end of the data is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "resamp d1=1 n1=4",
-      "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1 },
+      "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1,
+      NULL, NULL },
 };
 static const char *const refs_resamp[] = {
     "Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the sampling theorem behind the coarser-grid notice).",
@@ -5258,7 +5407,8 @@ static const gb_input inputs_reverse[] = {
 static const gb_example examples_reverse[] = {
     { "Flip axis 1",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "reverse which=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1", 0 },
+      "0:             0            0            0            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_rotate[] = {
@@ -5296,7 +5446,8 @@ static const gb_input inputs_rotate[] = {
 static const gb_example examples_rotate[] = {
     { "Rotate axis 1 by one sample",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "rotate rot1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0            0", 0 },
+      "0:             0            1            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_scale[] = {
@@ -5326,10 +5477,12 @@ static const gb_input inputs_scale[] = {
 static const gb_example examples_scale[] = {
     { "Multiply by a constant",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale dscale=2.5 | " GB_CLI_PREFIX "disfil",
-      "0:           2.5          2.5          2.5", 0 },
+      "0:           2.5          2.5          2.5", 0,
+      NULL, NULL },
     { "Normalize each trace by its own peak",
       "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0", 0 },
+      "0:             0            1            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_segment[] = {
@@ -5363,13 +5516,16 @@ static const gb_input inputs_segment[] = {
 static const gb_example examples_segment[] = {
     { "Ten samples into segments of four every two: four segments",
       "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "in",
-      "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\"", 0 },
+      "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\"", 0,
+      NULL, NULL },
     { "The samples of a ramp, segment by segment",
       "" GB_CLI_PREFIX "math n1=6 d1=1 result=x1 | " GB_CLI_PREFIX "segment len=3 hop=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            2            3", 0 },
+      "0:             0            1            2            2            3", 0,
+      NULL, NULL },
     { "A segment longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "segment len=5 hop=1",
-      "segment: len=5 is more than the 3 samples of axis 1", 1 },
+      "segment: len=5 is more than the 3 samples of axis 1", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_slant[] = {
@@ -5421,11 +5577,13 @@ static const gb_input inputs_slant[] = {
 };
 static const gb_example examples_slant[] = {
     { "A linear event of three spikes stacks to 3 at its intercept and slope",
-      "" GB_CLI_PREFIX "spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | " GB_CLI_PREFIX "slant p0=0 dp=1 np=2 | " GB_CLI_PREFIX "window f2=1 f1=2 n1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             3", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 |\n" GB_CLI_PREFIX "slant p0=0 dp=1 np=2 |\n" GB_CLI_PREFIX "window f2=1 f1=2 n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:             3", 0,
+      NULL, NULL },
     { "A stack with no slope axis is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "slant",
-      "slant: p0=, dp=, and np= lay out the slope axis; all three are needed", 1 },
+      "slant: p0=, dp=, and np= lay out the slope axis; all three are needed", 1,
+      NULL, NULL },
 };
 static const char *const refs_slant[] = {
     "Stoffa, P. L., Buhl, P., Diebold, J. B., and Wenzel, F., 1981, Direct mapping of seismic data to the domain of intercept time and ray parameter: Geophysics, 46, 255-267.",
@@ -5488,7 +5646,8 @@ static const gb_input inputs_smooth[] = {
 static const gb_example examples_smooth[] = {
     { "A spike becomes a triangle",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "smooth rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0         0.25          0.5         0.25            0", 0 },
+      "0:             0         0.25          0.5         0.25            0", 0,
+      NULL, NULL },
 };
 static const char *const refs_smooth[] = {
     "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 1 (smoothing with box and triangle).",
@@ -5517,7 +5676,8 @@ static const gb_input inputs_sort[] = {
 static const gb_example examples_sort[] = {
     { "Sort a whole file, largest first",
       "" GB_CLI_PREFIX "spike n1=4 k1=2 mag=3 | " GB_CLI_PREFIX "sort | " GB_CLI_PREFIX "disfil",
-      "0:             3            0            0            0", 0 },
+      "0:             3            0            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_spike[] = {
@@ -5624,10 +5784,12 @@ static const gb_input inputs_spike[] = {
 static const gb_example examples_spike[] = {
     { "One spike of height 3 at sample 2",
       "" GB_CLI_PREFIX "spike n1=5 k1=2 mag=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            3            0            0            0", 0 },
+      "0:             0            3            0            0            0", 0,
+      NULL, NULL },
     { "Plain spike is all ones",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1", 0 },
+      "0:             1            1            1            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_spray[] = {
@@ -5656,7 +5818,8 @@ static const gb_input inputs_spray[] = {
 static const gb_example examples_spray[] = {
     { "Copy a trace three times along a new axis",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "spray axis=2 n=3 | " GB_CLI_PREFIX "in",
-      "n2=3           d2=1           o2=0", 0 },
+      "n2=3           d2=1           o2=0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_srclocate[] = {
@@ -5741,11 +5904,13 @@ static const gb_input inputs_srclocate[] = {
 };
 static const gb_example examples_srclocate[] = {
     { "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=5 < best.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             0            0         1000            1            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \\\n    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \\\n    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf\n" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \\\n    bestout=best.rsf table.rsf cost.rsf &&\n" GB_CLI_PREFIX "window n1=5 < best.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0         1000            1            0", 0,
+      NULL, NULL },
     { "The grid step must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf",
-      "srclocate: dx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=9 n2=1 > table.rsf\n" GB_CLI_PREFIX "srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf",
+      "srclocate: dx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_srclocate[] = {
     "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
@@ -5799,10 +5964,12 @@ static const gb_input inputs_stack[] = {
 static const gb_example examples_stack[] = {
     { "Sum three traces into one",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
-      "0:             6            6", 0 },
+      "0:             6            6", 0,
+      NULL, NULL },
     { "A dead trace left out of the mean",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | " GB_CLI_PREFIX "stack count=live | " GB_CLI_PREFIX "disfil",
-      "0:             3            3", 0 },
+      "0:             3            3", 0,
+      NULL, NULL },
 };
 static const char *const refs_stack[] = {
     "Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.",
@@ -5852,10 +6019,12 @@ static const gb_input inputs_stretch[] = {
 static const gb_example examples_stretch[] = {
     { "The ramp t on t = 1..4 under t^2: samples at s = 1 6 11 16",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=1 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "stretch | " GB_CLI_PREFIX "disfil",
-      "0:             1    2.4494898    3.3166249            4", 0 },
+      "0:             1    2.4494898    3.3166249            4", 0,
+      NULL, NULL },
     { "A log stretch needs a positive axis",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "stretch rule=log",
-      "stretch: rule=log needs an axis that starts after t=0", 1 },
+      "stretch: rule=log needs an axis that starts after t=0", 1,
+      NULL, NULL },
 };
 static const char *const refs_stretch[] = {
     "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
@@ -5919,10 +6088,12 @@ static const gb_input inputs_taper[] = {
 static const gb_example examples_taper[] = {
     { "A ramp of a quarter per sample",
       "" GB_CLI_PREFIX "spike n1=7 | " GB_CLI_PREFIX "taper len1=3 type=linear | " GB_CLI_PREFIX "disfil",
-      "0:          0.25          0.5         0.75            1         0.75", 0 },
+      "0:          0.25          0.5         0.75            1         0.75", 0,
+      NULL, NULL },
     { "A taper longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "taper len1=5",
-      "taper: len1=5 reaches past the axis, which holds 4 samples", 1 },
+      "taper: len1=5 reaches past the axis, which holds 4 samples", 1,
+      NULL, NULL },
 };
 static const char *const refs_taper[] = {
     "Harris, F. J., 1978, On the use of windows for harmonic analysis with the discrete Fourier transform: Proceedings of the IEEE, 66, 51-83, doi:10.1109/PROC.1978.10837 (the Hann and the triangle weights).",
@@ -5933,13 +6104,13 @@ static const gb_param params_threshold[] = {
       "the threshold, in data units; |x| below it goes to zero. "
       "must be given and positive", NULL },
     { "mode",  "enum",  "hard",
-      "hard keeps survivors as they are; soft shrinks them by the "
-      "threshold", "hard,soft" },
+      "hard leaves the values it keeps as they are; soft shrinks "
+      "them by the threshold", "hard,soft" },
 };
 static const char desc_threshold[] =
     "mode=hard zeroes every value with |x| below value= and keeps the\n"
-    "rest as they are; a sample exactly at the threshold survives.\n"
-    "mode=soft also shrinks what survives toward zero by the\n"
+    "rest as they are; a sample exactly at the threshold is kept.\n"
+    "mode=soft also shrinks what is kept toward zero by the\n"
     "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
     "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
@@ -5956,12 +6127,14 @@ static const gb_input inputs_threshold[] = {
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_threshold[] = {
-    { "Hard keeps the survivors whole, soft shrinks them",
-      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "threshold value=2 mode=soft | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1", 0 },
+    { "Hard leaves what it keeps whole, soft shrinks it",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "threshold value=2 mode=soft |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1", 0,
+      NULL, NULL },
     { "A threshold of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "threshold value=0",
-      "threshold: value=0 changes nothing", 1 },
+      "threshold: value=0 changes nothing", 1,
+      NULL, NULL },
 };
 static const char *const refs_threshold[] = {
     "Donoho, D. L., 1995, De-noising by soft-thresholding: IEEE Transactions on Information Theory, 41, 613-627.",
@@ -6001,7 +6174,8 @@ static const gb_input inputs_transp[] = {
 static const gb_example examples_transp[] = {
     { "Swap the first two axes",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "transp plane=12 | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0 },
+      "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_ttfield[] = {
@@ -6119,11 +6293,13 @@ static const gb_input inputs_ttfield[] = {
 };
 static const gb_example examples_ttfield[] = {
     { "A station at the surface of 1000 m/s: one second to the node a kilometre below",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf &&\n" GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1", 0,
+      NULL, NULL },
     { "The stations must be given",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 | " GB_CLI_PREFIX "ttfield > tt.rsf",
-      "ttfield: stations= must be given, the station coordinates", 1 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 |\n" GB_CLI_PREFIX "ttfield > tt.rsf",
+      "ttfield: stations= must be given, the station coordinates", 1,
+      NULL, NULL },
 };
 static const char *const refs_ttfield[] = {
     "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, 1591-1595, doi:10.1073/pnas.93.4.1591.",
@@ -6166,11 +6342,13 @@ static const gb_input inputs_velan[] = {
 };
 static const gb_example examples_velan[] = {
     { "The 3-4-5 spike gather scores semblance one at its own velocity",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "velan v0=0.5 dv=0.5 nv=2 rect=1 | " GB_CLI_PREFIX "window n2=1 f2=1 f1=3 n1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             1", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |\n" GB_CLI_PREFIX "velan v0=0.5 dv=0.5 nv=2 rect=1 |\n" GB_CLI_PREFIX "window n2=1 f2=1 f1=3 n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1", 0,
+      NULL, NULL },
     { "A scan with no velocity axis is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "velan",
-      "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed", 1 },
+      "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed", 1,
+      NULL, NULL },
 };
 static const char *const refs_velan[] = {
     "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
@@ -6237,11 +6415,13 @@ static const gb_input inputs_velbody[] = {
 };
 static const gb_example examples_velbody[] = {
     { "A 15 per cent slow cell at the centre of a uniform 1000 m/s field",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < w.rsf",
-      "0:          1000         1000         1000         1000          850", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf &&\n" GB_CLI_PREFIX "disfil < w.rsf",
+      "0:          1000         1000         1000         1000          850", 0,
+      NULL, NULL },
     { "A null needs the ring's outer radius",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",
-      "velbody: r2= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",
+      "velbody: r2= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_volgrid[] = {
@@ -6323,8 +6503,9 @@ static const gb_input inputs_volgrid[] = {
 };
 static const gb_example examples_volgrid[] = {
     { "The layer tops must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf; " GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
-      "volgrid: top= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf\n" GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
+      "volgrid: top= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_volgrid[] = {
     "Duchon, J., 1977, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, in Constructive Theory of Functions of Several Variables: Springer, 85-100, doi:10.1007/BFb0086566.",
@@ -6382,7 +6563,8 @@ static const gb_input inputs_vsgate[] = {
 static const gb_example examples_vsgate[] = {
     { "The volume compared against must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=1 > v.rsf; " GB_CLI_PREFIX "vsgate top=v.rsf v.rsf t.rsf",
-      "vsgate: ref= must be given", 1 },
+      "vsgate: ref= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_vsgate[] = {
     "Pearson, K., 1895, Note on regression and inheritance in the case of two parents: Proceedings of the Royal Society of London, 58, 240-242, doi:10.1098/rspl.1895.0041.",
@@ -6396,11 +6578,11 @@ static const gb_param params_wavelet[] = {
     { "o1",   "float",  "0",
       "origin of the time axis, in seconds", NULL },
     { "t0",   "float",  "the middle of the axis",
-      "where the peak sits, in seconds", NULL },
+      "where the peak is, in seconds", NULL },
     { "type", "enum",   "ricker",
       "ricker or ormsby", "ricker,ormsby" },
     { "freq", "float",  "25",
-      "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 "
+      "ricker peak frequency in Hz; must be below the Nyquist 1/(2 "
       "d1)", NULL },
     { "f",    "string", "none",
       "ormsby corner frequencies f1,f2,f3,f4, comma-separated, "
@@ -6409,7 +6591,7 @@ static const gb_param params_wavelet[] = {
 };
 static const char desc_wavelet[] =
     "One float trace of n1= samples at d1= from o1=, holding a wavelet\n"
-    "whose peak of mag= sits at t0= (the middle of the axis unless\n"
+    "whose peak of mag= is at t0= (the middle of the axis unless\n"
     "said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq\n"
     "(t-t0))^2 and freq= the peak frequency; type=ormsby is the\n"
     "sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\n"
@@ -6428,10 +6610,12 @@ static const gb_input inputs_wavelet[] = {
 static const gb_example examples_wavelet[] = {
     { "The peak is mag= at t0, here the middle sample",
       "" GB_CLI_PREFIX "wavelet n1=3 d1=1 o1=0 freq=0.1 | " GB_CLI_PREFIX "disfil",
-      "0:    0.72717726            1   0.72717726", 0 },
+      "0:    0.72717726            1   0.72717726", 0,
+      NULL, NULL },
     { "A peak frequency past Nyquist is refused",
       "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 freq=200",
-      "wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125", 1 },
+      "wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125", 1,
+      NULL, NULL },
 };
 static const char *const refs_wavelet[] = {
     "Ricker, N., 1953, The form and laws of propagation of seismic wavelets: Geophysics, 18, 10-40.",
@@ -6477,10 +6661,12 @@ static const gb_input inputs_wiggle[] = {
 static const gb_example examples_wiggle[] = {
     { "A spike gather becomes wiggles",
       "" GB_CLI_PREFIX "spike n1=30 n2=6 k1=15 | " GB_CLI_PREFIX "wiggle out=gather.png && ls gather.png",
-      "gather.png", 0 },
+      "gather.png", 0,
+      NULL, NULL },
     { "Every skip-th trace must still be at least every trace",
       "" GB_CLI_PREFIX "spike n1=30 n2=6 | " GB_CLI_PREFIX "wiggle skip=0 out=w.png",
-      "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0", 1 },
+      "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_window[] = {
@@ -6634,22 +6820,26 @@ static const gb_input inputs_window[] = {
 static const gb_example examples_window[] = {
     { "Keep three samples starting at the third",
       "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "window f1=2 n1=3 | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.1         o1=0.2        label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=3           d1=0.1         o1=0.2        label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A window past the end is refused before anything is written",
       "" GB_CLI_PREFIX "spike n1=10 | " GB_CLI_PREFIX "window f1=8 n1=5",
-      "window: n1=5 wants more than the axis holds", 1 },
+      "window: n1=5 wants more than the axis holds", 1,
+      NULL, NULL },
     { "Header rows by name, kept in the order asked",
-      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 | " GB_CLI_PREFIX "math expr=x1 | " GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute | " GB_CLI_PREFIX "window rows=hour,minute | " GB_CLI_PREFIX "disfil",
-      "0:             2            3            2            3", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 |\n" GB_CLI_PREFIX "math expr=x1 |\n" GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute |\n" GB_CLI_PREFIX "window rows=hour,minute |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            3            2            3", 0,
+      NULL, NULL },
     { "A name no key holds is refused",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "put key1=year | " GB_CLI_PREFIX "window rows=offset",
-      "window: rows= names \"offset\" but no key1=..key2= holds it", 1 },
+      "window: rows= names \"offset\" but no key1=..key2= holds it", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_winselect[] = {
     { "keep",    "float",  "60",
       "percentile of the window rms values that sets the level; "
-      "windows at or below it survive", NULL },
+      "windows at or below it are kept", NULL },
     { "thresh",  "float",  "none",
       "the level in amplitude units instead of a percentile; "
       "overrides keep=", NULL },
@@ -6663,29 +6853,29 @@ static const gb_param params_winselect[] = {
       "an int file of window indices to exclude before the level is "
       "set", NULL },
     { "keepout", "string", NULL,
-      "where to write the surviving windows' original indices: int, "
-      "n1 = survivors", NULL },
+      "where to write the kept windows' original indices: int, n1 = "
+      "windows kept", NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
       "ratio, in input order: float, n1 = windows", NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
-      "are spilled to a scratch file under GB_DATAPATH and the "
-      "survivors read back from there. a file input is read twice "
-      "and never held", NULL },
+      "are spilled to a scratch file under GB_DATAPATH and the kept "
+      "windows read back from there. a file input is read twice and "
+      "never held", NULL },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
     "input is a windowed volume, one window per index of axis 3, and\n"
     "each window's rms is taken over every sample of its n1 by n2\n"
     "plane. The windows whose rms is at or below one global level\n"
-    "survive, in their original order, compacted along axis 3; the\n"
+    "are kept, in their original order, compacted along axis 3; the\n"
     "axis keeps its origin and spacing, and keepout= records which\n"
-    "original indices survived (int, one per survivor) since the\n"
+    "original indices were kept (int, one per window kept) since the\n"
     "header cannot say the spacing is no longer uniform. keep=K sets\n"
     "the level at the K-th percentile of the window rms values of this\n"
     "input, linearly interpolated as quantile does, so about K percent\n"
-    "of the windows survive and a tie at the level survives; thresh=T\n"
+    "of the windows are kept and a tie at the level is kept too; thresh=T\n"
     "sets the level in amplitude units instead and overrides keep=,\n"
     "which is how a level found on one hour is applied unchanged to\n"
     "the rest of a survey. stat=stalta ranks each window by its rms\n"
@@ -6716,21 +6906,26 @@ static const gb_input inputs_winselect[] = {
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {
-    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect keep=50 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            2            2", 0 },
-    { "An absolute level keeps only what sits below it",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
-      "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
+    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect keep=50 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            1            2            2", 0,
+      NULL, NULL },
+    { "An absolute level keeps only what is below it",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect thresh=1.5 |\n" GB_CLI_PREFIX "in",
+      "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0,
+      NULL, NULL },
     { "stat=stalta judges each window against its neighbours",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 | " GB_CLI_PREFIX "in",
-      "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 |\n" GB_CLI_PREFIX "in",
+      "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0,
+      NULL, NULL },
     { "Keeping nothing is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
-      "winselect: no window has rms at or below 0.5; the quietest is 1", 1 },
+      "winselect: no window has rms at or below 0.5; the quietest is 1", 1,
+      NULL, NULL },
     { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "winselect keep=50",
-      "winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1 },
+      "winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1,
+      NULL, NULL },
 };
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -6860,13 +7055,16 @@ static const gb_input inputs_zerocross[] = {
 static const gb_example examples_zerocross[] = {
     { "The stations are required",
       "" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "zerocross",
-      "zerocross: recs= must be given", 1 },
+      "zerocross: recs= must be given", 1,
+      NULL, NULL },
     { "A block that vanishes in a diffuse field has no kernel",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT | " GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
-      "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf\n" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |\n" GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT |\n" GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
+      "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1,
+      NULL, NULL },
     { "A window of axis 4 that kept every block name is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR | " GB_CLI_PREFIX "window n4=1 f4=1 | " GB_CLI_PREFIX "zerocross recs=r.rsf",
-      "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept", 1 },
+      "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept", 1,
+      NULL, NULL },
 };
 static const char *const refs_zerocross[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
@@ -7404,7 +7602,7 @@ const gb_tool gb_tools[] = {
       inputs_window, NP(inputs_window),
       examples_window, NP(examples_window),
       NULL, 0, 0, gb_tool_window, NULL },
-    { "winselect",  "Keep the windows whose rms sits below a global threshold.",
+    { "winselect",  "Keep the windows whose rms is below a global threshold.",
       desc_winselect, usage_winselect, NP(usage_winselect),
       params_winselect, NP(params_winselect),
       inputs_winselect, NP(inputs_winselect),
