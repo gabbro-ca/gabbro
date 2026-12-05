@@ -1,7 +1,7 @@
 # ADR 0076: A tool's identity is a hash of what it is built from, not the digest of `gb`
 
-**Status:** proposed
-**Date:** 2026-12-04 17:41 MST (proposed)
+**Status:** accepted, as proposed
+**Date:** 2026-12-04 17:41 MST (proposed), 2026-12-04 23:18 MST (accepted)
 **Deciders:** aaronjgirard
 **Related:** issue #240 and the maintainer's ruling on it of
 2026-12-04 14:16 MST, `docs/design/per-tool-hash.md`,
@@ -9,7 +9,7 @@
 `docs/guide/rebuild-model.md`, ADR 0021 (`gb repro`), ADR 0046 (the
 python seam)
 
-Updated 2026-12-04 17:41 MST
+Updated 2026-12-04 23:18 MST
 
 ## Context
 
@@ -47,7 +47,9 @@ tool reruns only the tasks that use it, before 1.0.
 - An edit to one tool's `main.c` reruns the tasks of that tool and
   what is downstream of them, and nothing else.
 - A `tool.toml` edit still moves every tool, since it regenerates the
-  shared registry `src/cli/tools.c`.
+  shared registry `src/cli/tools.c`. Accepted for 1.0 (the
+  maintainer's ruling of 2026-12-04 23:18 MST); a rule that hashes
+  each tool's own slice of the registry instead may follow later.
 - Two builds of one tree with one compiler and flags give the same
   identities wherever the checkout is, so moving a project's tree no
   longer reruns its tool tasks.

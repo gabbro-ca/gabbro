@@ -1,10 +1,10 @@
 # A tool's identity from what it is built from (issue #240)
 
-Updated 2026-12-04 19:35 MST
+Updated 2026-12-04 23:18 MST
 
 **Status:** design, written before the code as the maintainer's
-ruling of 2026-12-04 14:16 MST on #240 asks; ADR 0076 (proposed) is
-the decision it serves.
+ruling of 2026-12-04 14:16 MST on #240 asks; ADR 0076, accepted
+2026-12-04 23:18 MST, is the decision it serves.
 
 ## 1. The problem
 
@@ -60,9 +60,10 @@ hash therefore moves with
   (every tool moves).
 
 A `tool.toml` edit regenerates `src/cli/tools.c`, which is shared, so
-it moves every tool. That is the price of hashing `src/cli` whole and
-is accepted here; a finer rule (each tool's slice of the registry)
-would be a later refinement, not a guess made now.
+it moves every tool. That is the price of hashing `src/cli` whole,
+accepted for 1.0 (the maintainer's ruling of 2026-12-04 23:18 MST);
+a finer rule (each tool's slice of the registry) would be a later
+refinement, not a guess made now.
 
 Not hashed: the tests folders of `src/libgb` and `src/cli` (they are
 not compiled into `gb`), names beginning with a dot (editor and
