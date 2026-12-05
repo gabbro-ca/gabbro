@@ -104,6 +104,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `0bcb4bc8` (2026-12-05) docs, manuals: the shell lines and example commands batches B and C added fit 80 columns, as batch D's width checks ask (one command per line; README, install, pickdisp, pickheatmap, zerocross)
+- `527345df` (2026-12-05) tests, guide: the gb repro controls and the lock example hold on a loaded machine, measured against recorded times
 - `c4dde096` (2026-12-05) Merge merge-r8-d: Batch D: docs and site (#323, #345, #347, #370, #350, #392, #332, #348, #360, #363) (#405); HISTORY kept newest first
 - `70d2234c` (2026-12-05) Merge merge-r8-b: Batch B: tools (#230, #297, #321, #322, #377, #380, #381, #382, #384, #385, #386, #346, #361, #362, #325) (#406); HISTORY kept newest first
 - `b7e0bbdc` (2026-12-05) Merge ci-runner-note: ci: the runner comment names the six instances on gpu2, gpu2-3 among them (#404); HISTORY kept newest first

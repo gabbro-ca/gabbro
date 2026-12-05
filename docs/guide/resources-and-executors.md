@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-04 23:23 MST
+Updated 2026-12-05 01:10 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -170,7 +170,10 @@ driver and is not given a count; it manages its own threads.
 `gb run` and `gb clean` take a lock, `.gabbro/run.lock`, holding the
 host, the pid, the start time, and the command. A second run on the
 same flow is refused, naming the first, while `gb plan` and `gb
-status` still answer:
+status` still answer. The example waits for the first run to hold the
+lock file, not a fixed time, and its task `wait` holds the flow for 15
+s, so a second `gb run` that starts slowly on a busy machine still
+finds it held (#410):
 
 <!-- run -->
 ```sh
@@ -196,13 +199,13 @@ def build(f):
     f.run('smooth.rsf', pipeline=[T.spike(n1=1000, n2=10), T.smooth(rect1=5)],
           resources=Resources(cpus=cpus))
     f.add(Task(name='wait', tool='py', inputs=[], output='wait.txt',
-               params={'seconds': 4}, action=wait))
+               params={'seconds': 15}, action=wait))
 ```
 
 <!-- run -->
 ```sh
 gb run --jobs 2 > first.log &
-sleep 2
+for i in $(seq 100); do [ -e .gabbro/run.lock ] && break; sleep 0.2; done
 gb run --jobs 2 || echo "refused, exit $?"
 gb plan
 wait
