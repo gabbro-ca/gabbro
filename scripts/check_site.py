@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,7 +25,9 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
 - the tool index: tools.json lists every tool once with a page on the
   site, the query "crop" finds window under the rule tool-index.js
   states, and, given --build, each entry agrees with what its binary's
-  --describe prints.
+  --describe prints;
+- file names: every block a page's source marks `<!-- file: NAME -->`
+  shows NAME as its title on the built page, in order (issue #274).
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
                           [--build build-make] [--untracked-ok]
@@ -36,6 +39,7 @@ import argparse
 import json
 import os
 import posixpath
+import re
 import shutil
 import subprocess
 import sys
@@ -132,6 +136,33 @@ def check_links(site, problems):
                 if unquote(parts.fragment) not in ids:
                     problems.append(f'link {rel}: {url} names no #'
                                     f'{parts.fragment} on its page')
+    return n
+
+
+FILE_RE  = re.compile(r'^<!--\s*file:\s*(.*?)\s*-->\s*$')
+TITLE_RE = re.compile(r'<span class="filename">(.*?)</span>')
+
+
+def check_titles(site, manifest, problems):
+    '''the names of a page's file markers, as the titles of its built
+    blocks. returns the count of marked blocks.'''
+    n = 0
+    for rel, src in sorted(manifest['pages'].items()):
+        if not src or not src.endswith('.md') or \
+                not (repo_root / src).is_file():
+            continue
+        want = [m.group(1) for m in map(FILE_RE.match,
+                (repo_root / src).read_text().split('\n')) if m]
+        page = site / rel
+        if not page.is_file():
+            continue
+        html = page.read_text(errors='replace')
+        have = TITLE_RE.findall(html[html.find('<article'):
+                                     html.find('</article>')])
+        n += len(want)
+        if have != want:
+            problems.append(f'titles {rel}: its source {src} marks the '
+                            f'files {want}, the page titles {have}')
     return n
 
 
@@ -268,6 +299,7 @@ def main():
     problems = []
     npages = check_pages(site, manifest, args.untracked_ok, problems)
     nlinks = check_links(site, problems)
+    ntitle = check_titles(site, manifest, problems)
     tools, found, ndesc = check_index(site, build, problems)
     if problems:
         for p in problems:
@@ -276,6 +308,8 @@ def main():
         return 1
     print(f'ok   {npages} pages, each from a file git tracks')
     print(f'ok   {nlinks} relative links and their fragments resolve')
+    print(f'ok   {ntitle} blocks marked as files show the file name as '
+          f'their title')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
           f'{", ".join(found)}')
     eng = check_index.engine
