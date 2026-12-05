@@ -8,7 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use gabbro_core::io::{Reader, Sink, Source, Writer};
-use gabbro_core::{Format, Layout, Meta};
+use gabbro_core::io::rsf::Encoding;
+use gabbro_core::{Dtype, Layout, Meta};
 use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -19,34 +20,44 @@ use crate::cube::Cube;
 use crate::slabs::{source_of, stream};
 use crate::err;
 
-/// The numpy dtype an RSF format maps as.
-pub(crate) fn dtype_of(f: Format) -> PyResult<&'static str> {
-    Ok(match f {
-        Format::NativeFloat => "=f4",
-        Format::XdrFloat => ">f4",
-        Format::NativeDouble => "=f8",
-        Format::NativeComplex => "=c8",
-        Format::NativeDoubleComplex => "=c16",
-        Format::NativeInt => "=i4",
-        Format::NativeShort => "=i2",
-        Format::NativeUchar => "u1",
-        Format::AsciiFloat => return Err(PyValueError::new_err("ascii_float has no fixed width to map")),
-    })
+/// The numpy dtype, in host order, of samples of `d`.
+pub(crate) fn numpy_dtype(d: Dtype) -> &'static str {
+    match d {
+        Dtype::I8 => "i1",
+        Dtype::I16 => "=i2",
+        Dtype::I32 => "=i4",
+        Dtype::I64 => "=i8",
+        Dtype::U8 => "u1",
+        Dtype::U16 => "=u2",
+        Dtype::U32 => "=u4",
+        Dtype::U64 => "=u8",
+        Dtype::F32 => "=f4",
+        Dtype::F64 => "=f8",
+        Dtype::C32 => "=c8",
+        Dtype::C64 => "=c16",
+    }
 }
 
-/// The RSF format numpy's `dtype` is written as.
-pub(crate) fn format_of(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Format> {
-    let native = dt.is_native_byteorder() != Some(false);
-    Ok(match (dt.kind(), dt.itemsize(), native) {
-        (b'f', 4, true) => Format::NativeFloat,
-        (b'f', 4, false) if dt.byteorder() == b'>' => Format::XdrFloat,
-        (b'f', 8, true) => Format::NativeDouble,
-        (b'c', 8, true) => Format::NativeComplex,
-        (b'c', 16, true) => Format::NativeDoubleComplex,
-        (b'i', 4, true) => Format::NativeInt,
-        (b'i', 2, true) => Format::NativeShort,
-        (b'u', 1, _) => Format::NativeUchar,
-        _ => return Err(PyTypeError::new_err(format!("no gabbro sample type for dtype {dt}: float32 or 64, complex64 or 128, int32, int16 or uint8"))),
+/// The sample type of numpy's `dtype`, in either byte order.
+pub(crate) fn dtype_from(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Dtype> {
+    Ok(match (dt.kind(), dt.itemsize()) {
+        (b'i', 1) => Dtype::I8,
+        (b'i', 2) => Dtype::I16,
+        (b'i', 4) => Dtype::I32,
+        (b'i', 8) => Dtype::I64,
+        (b'u', 1) => Dtype::U8,
+        (b'u', 2) => Dtype::U16,
+        (b'u', 4) => Dtype::U32,
+        (b'u', 8) => Dtype::U64,
+        (b'f', 4) => Dtype::F32,
+        (b'f', 8) => Dtype::F64,
+        (b'c', 8) => Dtype::C32,
+        (b'c', 16) => Dtype::C64,
+        _ => {
+            return Err(PyTypeError::new_err(format!(
+                "no gabbro sample type for dtype {dt}: a signed or unsigned integer, float32 or 64, or complex64 or 128"
+            )))
+        }
     })
 }
 
@@ -83,27 +94,30 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
     let meta = opened.meta();
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;
-    let dt = dtype_of(opened.format())?;
-    let fmt = opened.format();
+    let dtype = opened.dtype();
+    let dt = numpy_dtype(dtype);
     let inp = match &mut opened {
-        Reader::Rsf(i) => i,
+        Reader::Rsf(i) if i.binary.is_some() => i,
         other => {
-            let n: usize = shape.iter().product::<usize>() * fmt.esize();
+            let n: usize = shape.iter().product::<usize>() * dtype.size();
             let mut buf = vec![0u8; n];
             match other {
                 Reader::Zarr(z) => py.detach(|| z.read(&mut buf)),
                 Reader::Arrow(a) => py.detach(|| a.read(&mut buf).and_then(|()| a.end())),
-                Reader::Rsf(_) => unreachable!("matched above"),
+                // a binary not in a file of its own: text, parsed at open
+                Reader::Rsf(i) => i.read_exact(&mut buf),
             }
             .map_err(err)?;
             let flat = np.call_method1("frombuffer", (pyo3::types::PyBytes::new(py, &buf), dt))?;
             return Cube::make(&flat.call_method1("reshape", (shape,))?, meta);
         }
     };
+    // xdr is mapped as numpy's big-endian floats
+    let on_disk = if inp.header.encoding == Encoding::Xdr { ">f4" } else { dt };
     let data = match &inp.binary {
         Some((file, off)) if shape.iter().all(|&n| n > 0) => {
             let kw = PyDict::new(py);
-            kw.set_item("dtype", dt)?;
+            kw.set_item("dtype", on_disk)?;
             kw.set_item("mode", "r")?;
             kw.set_item("offset", off)?;
             kw.set_item("shape", shape)?;
@@ -116,9 +130,9 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
 
 /// Write `data` with the header `meta` through the `gb` tools' writer
 /// (`Cube.write`): a zarr store, an arrow stream for a `.arrows` name, or
-/// RSF for a `.rsf` name. RSF has no double complex, so it refuses
-/// complex128 before anything is written, and a store or a stream takes
-/// big-endian floats native.
+/// RSF for a `.rsf` name. RSF refuses a type it has no data_format for
+/// (complex128, int64 and others) before anything is written. Samples in
+/// the other byte order are written in this one.
 pub(crate) fn write_rsf(
     py: Python<'_>,
     data: &Bound<'_, PyAny>,
@@ -139,7 +153,7 @@ pub(crate) fn write_rsf(
         let inputs: Vec<PathBuf> = s.store.iter().cloned().collect();
         return py
             .detach(|| -> gabbro_core::Result<()> {
-                let mut out = Writer::create(Some(path), meta, s.fmt, layout, &inputs)?;
+                let mut out = Writer::create(Some(path), meta, s.dtype, layout, &inputs)?;
                 stream(&mut s, meta, &mut out)?;
                 out.finish()
             })
@@ -148,11 +162,13 @@ pub(crate) fn write_rsf(
     let mapped = mapped_files(data)?;
     let mut data = data.clone();
     // never over the file the data is mapped from (a cube from open(), written back)
-    let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;
-    let mut out = Writer::create(Some(path), meta, fmt, layout, &mapped).map_err(err)?;
-    let want = out.start(meta, fmt).map_err(err)?;
-    if want != fmt {
-        data = data.call_method1("astype", (dtype_of(want)?,))?;
+    let dt = data.getattr("dtype")?;
+    let dt = dt.cast::<PyArrayDescr>()?;
+    let dtype = dtype_from(dt)?;
+    let mut out = Writer::create(Some(path), meta, dtype, layout, &mapped).map_err(err)?;
+    out.start(meta, dtype).map_err(err)?;
+    if dt.is_native_byteorder() == Some(false) {
+        data = data.call_method1("astype", (numpy_dtype(dtype),))?;
     }
     let (bytes, _, _) = raw_bytes(py, &data)?;
     out.write(bytes.as_slice()?).map_err(err)?;

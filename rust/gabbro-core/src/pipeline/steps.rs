@@ -10,7 +10,7 @@
 use num_complex::Complex;
 
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
-use crate::io::format::{Format, Precision};
+use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
@@ -30,9 +30,9 @@ pub fn bandpass(params: Bandpass) -> Result<Step> {
 }
 
 impl StepSpec for BandpassSpec {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
-        if Precision::of(fmt).is_none() {
-            bail!("bandpass filters real samples (float or double), and this input is {}", fmt.name());
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("bandpass filters real samples (float or double), and this input is {}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
         // settles every refusal on the axis before the output exists
@@ -40,7 +40,7 @@ impl StepSpec for BandpassSpec {
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }
-        Ok(Started { meta: m.clone(), fmt, run: Run::Trace(Box::new(BandpassRun(plan))) })
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(BandpassRun(plan))) })
     }
 }
 
@@ -82,14 +82,14 @@ pub fn fft1(dir: Fft1, norm: Norm) -> Step {
 }
 
 impl StepSpec for Fft1Spec {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let inverse = matches!(self.dir, Fft1::Inverse { .. });
         if inverse {
-            if !matches!(fmt, Format::NativeComplex | Format::NativeDoubleComplex) {
+            if !matches!(dtype, Dtype::C32 | Dtype::C64) {
                 bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
             }
-        } else if Precision::of(fmt).is_none() {
-            bail!("fft1 transforms real samples (float or double), and this input is {} (--inv takes a complex spectrum back)", fmt.name());
+        } else if Precision::of(dtype).is_none() {
+            bail!("fft1 transforms real samples (float or double), and this input is {} (--inv takes a complex spectrum back)", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         let nin = ax1.n;
@@ -120,14 +120,14 @@ impl StepSpec for Fft1Spec {
         let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         // double stays double: a double spectrum (which an RSF writer
         // refuses, having no double complex) and a double inverse
-        let double = matches!(fmt, Format::NativeDouble | Format::NativeDoubleComplex);
-        let fmt = match (inverse, double) {
-            (true, false) => Format::NativeFloat,
-            (true, true) => Format::NativeDouble,
-            (false, false) => Format::NativeComplex,
-            (false, true) => Format::NativeDoubleComplex,
+        let double = matches!(dtype, Dtype::F64 | Dtype::C64);
+        let dtype = match (inverse, double) {
+            (true, false) => Dtype::F32,
+            (true, true) => Dtype::F64,
+            (false, false) => Dtype::C32,
+            (false, true) => Dtype::C64,
         };
-        Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
     }
 }
 
@@ -183,7 +183,7 @@ pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> 
 }
 
 impl StepSpec for WindowSpec {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let rows: Option<Vec<usize>> = match &self.names {
             None => None,
             Some(names) => {
@@ -202,7 +202,7 @@ impl StepSpec for WindowSpec {
         };
         let (wins, meta) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
         let run = WindowRun { nin: m.counts(), wins, rows };
-        Ok(Started { meta, fmt, run: Run::Trace(Box::new(run)) })
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
     }
 }
 
@@ -268,9 +268,9 @@ pub fn smooth_step(rect: Vec<Option<usize>>, repeat: usize) -> Step {
 }
 
 impl StepSpec for SmoothSpec {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
-        if Precision::of(fmt).is_none() {
-            bail!("smooth works on real samples (float or double), and this input is {}", fmt.name());
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("smooth works on real samples (float or double), and this input is {}", dtype.name());
         }
         let nd = m.axes.len();
         if nd == 0 {
@@ -286,7 +286,7 @@ impl StepSpec for SmoothSpec {
         let rect: Vec<usize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(1)).collect();
         let run = SmoothRun { counts, rect, repeat: self.repeat };
         let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
-        Ok(Started { meta: m.clone(), fmt, run })
+        Ok(Started { meta: m.clone(), dtype, run })
     }
 }
 
@@ -341,14 +341,14 @@ pub fn transp_step(a: usize, b: usize) -> Result<Step> {
 }
 
 impl StepSpec for TranspSpec {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
         counts.resize(counts.len().max(self.b), 1);
-        if counts.iter().product::<usize>() == 0 || fmt.esize() == 0 {
+        if counts.iter().product::<usize>() == 0 || dtype.size() == 0 {
             bail!("the input holds nothing to move");
         }
         let run = TranspRun { a: self.a, b: self.b, counts };
-        Ok(Started { meta: transp_meta(m, self.a, self.b), fmt, run: Run::Whole(Box::new(run)) })
+        Ok(Started { meta: transp_meta(m, self.a, self.b), dtype, run: Run::Whole(Box::new(run)) })
     }
 }
 

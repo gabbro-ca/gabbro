@@ -54,10 +54,10 @@ def test_a_list_runs_in_double():
     assert g.smooth(A[0, 0].tolist(), rect={1: 3}).dtype == np.float64
 
 
-@pytest.mark.parametrize("dt, err", [("i4", ValueError), ("c8", ValueError), ("f2", TypeError), ("u2", TypeError), ("?", TypeError)])
+@pytest.mark.parametrize("dt, err", [("i4", ValueError), ("c8", ValueError), ("u2", ValueError), ("f2", TypeError), ("?", TypeError)])
 def test_refuses_what_the_cli_refuses(dt, err):
-    # smooth takes float or double, as gb smooth does (an int is "run dd first");
-    # a dtype with no sample type at all is a TypeError
+    # smooth takes float or double, as gb smooth does (another sample type
+    # is a ValueError); a dtype with no sample type at all is a TypeError
     with pytest.raises(err):
         g.smooth(np.zeros(8, dt), rect={1: 3})
 

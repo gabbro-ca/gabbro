@@ -62,7 +62,7 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
 }
 
 /// Traces stream through block by block; the output keeps the input's
-/// format (xdr stays xdr, double stays double).
+/// type (double stays double).
 pub fn run(m: &ArgMatches) -> Result<()> {
     let a: Args = cli::parse(m)?;
     cli::run_step("bandpass", m, &a.common, None, step(m)?)

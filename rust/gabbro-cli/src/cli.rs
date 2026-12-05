@@ -12,7 +12,7 @@ use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::pipeline::{self, Pipeline, Step};
-use gabbro_core::{bail, Error, Format, Layout, Meta, Result, VERSION};
+use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "verbose"];
@@ -82,9 +82,9 @@ impl Common {
     }
 
     /// The output `path` (stdout for None) for a cube `meta` describes
-    /// with samples in `fmt`, as these options say.
-    pub fn writer(&self, path: Option<&Path>, meta: &Meta, fmt: Format, inputs: &[PathBuf]) -> Result<Writer> {
-        Writer::create_as(path, meta, fmt, self.container(), self.layout(), inputs)
+    /// with samples of `dtype`, as these options say.
+    pub fn writer(&self, path: Option<&Path>, meta: &Meta, dtype: Dtype, inputs: &[PathBuf]) -> Result<Writer> {
+        Writer::create_as(path, meta, dtype, self.container(), self.layout(), inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`
@@ -223,8 +223,8 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
         pipeline.budget(bytes);
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
-    let (out_meta, out_fmt) = pipeline.header(&inp.meta(), inp.format())?;
-    let mut out = common.writer(output.as_deref(), &out_meta, out_fmt, &inp.files())?;
+    let (out_meta, out_dtype) = pipeline.header(&inp.meta(), inp.dtype())?;
+    let mut out = common.writer(output.as_deref(), &out_meta, out_dtype, &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb {tool}: {note}");
     }

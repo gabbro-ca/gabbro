@@ -8,9 +8,9 @@
 
 //! A [`Pipeline`] is what a shell pipe of `gb` tools does, in one process:
 //! `gb bandpass | gb window | gb fft1` becomes three steps over one source
-//! and one sink. Each step converts its output to the format the tool
-//! would write (fft1 of float64 gives native_complex, rounded once), so a
-//! pipeline writes the same samples as the chain of tools it replaces.
+//! and one sink. Each step gives its output the type the tool would write
+//! (fft1 of float64 gives complex128), so a pipeline writes the same
+//! samples as the chain of tools it replaces.
 //!
 //! Steps that work on whole traces ([`TraceRun`]: bandpass, fft1, window,
 //! smooth along axis 1) are fused: a block of traces is read once, passed
@@ -23,7 +23,7 @@ pub mod steps;
 
 
 
-use crate::io::format::Format;
+use crate::io::dtype::Dtype;
 pub use crate::io::{Block, Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, mem, Error, Result};
@@ -33,7 +33,7 @@ use crate::{bail, mem, Error, Result};
 /// refusal happens here, before any output exists) and gives the output's
 /// header and format and the running step, built for that input.
 pub trait StepSpec: Send + Sync {
-    fn start(&self, m: &Meta, fmt: Format) -> Result<Started>;
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started>;
 }
 
 /// A step as the user asked for it.
@@ -42,7 +42,7 @@ pub type Step = Box<dyn StepSpec>;
 /// A started step: the header it makes, and how it runs.
 pub struct Started {
     pub meta: Meta,
-    pub fmt: Format,
+    pub dtype: Dtype,
     pub run: Run,
 }
 
@@ -131,15 +131,15 @@ impl Source for Bytes<'_> {
 #[derive(Debug, Default)]
 pub struct Collect {
     pub meta: Meta,
-    pub format: Option<Format>,
+    pub dtype: Option<Dtype>,
     pub bytes: Vec<u8>,
 }
 
 impl Sink for Collect {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
+    fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
         self.meta = m.clone();
-        self.format = Some(fmt);
-        Ok(fmt)
+        self.dtype = Some(dtype);
+        Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -171,7 +171,7 @@ pub struct Pipeline {
 /// What a step sees: its input's counts and format.
 struct Stage {
     counts: Vec<usize>,
-    fmt: Format,
+    dtype: Dtype,
 }
 
 impl Stage {
@@ -186,12 +186,12 @@ impl Stage {
 
     /// Bytes of one trace.
     fn trace_bytes(&self) -> usize {
-        self.n1() * self.fmt.esize()
+        self.n1() * self.dtype.size()
     }
 
     /// Bytes of the whole cube.
     fn bytes(&self) -> usize {
-        self.counts.iter().product::<usize>() * self.fmt.esize()
+        self.counts.iter().product::<usize>() * self.dtype.size()
     }
 
     fn samples(&self) -> usize {
@@ -215,9 +215,9 @@ enum Feed<'s> {
 }
 
 impl Feed<'_> {
-    fn next(&mut self, fmt: Format, n: usize) -> Result<Block> {
+    fn next(&mut self, dtype: Dtype, n: usize) -> Result<Block> {
         match self {
-            Feed::Source(s) => Block::read(&mut **s, fmt, n),
+            Feed::Source(s) => Block::read(&mut **s, dtype, n),
             Feed::Memory(b, at) => {
                 let out = b.slice(*at, n);
                 *at += n;
@@ -263,18 +263,18 @@ impl Pipeline {
     /// Start every step on the header its predecessor makes, so that all
     /// refusals come before any output, then check the memory the steps
     /// that need the whole cube will hold.
-    fn start(&self, meta: &Meta, fmt: Format) -> Result<Plan> {
+    fn start(&self, meta: &Meta, dtype: Dtype) -> Result<Plan> {
         let blame = |e: Error, name: &str| if self.named { e.from_step(name) } else { e };
-        let (mut m, mut f) = (meta.clone(), fmt);
+        let (mut m, mut f) = (meta.clone(), dtype);
         let mut steps = Vec::with_capacity(self.entries.len());
         for e in &self.entries {
             let started = e.spec.start(&m, f).map_err(|err| blame(err, &e.name))?;
-            steps.push((started.run, Stage { counts: m.counts(), fmt: f }));
+            steps.push((started.run, Stage { counts: m.counts(), dtype: f }));
             m = started.meta;
             m.history.push(e.stamp.clone());
-            f = started.fmt;
+            f = started.dtype;
         }
-        let plan = Plan { steps, out: Stage { counts: m.counts(), fmt: f }, meta: m };
+        let plan = Plan { steps, out: Stage { counts: m.counts(), dtype: f }, meta: m };
 
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
@@ -309,26 +309,24 @@ impl Pipeline {
     }
 
     /// The output header and format this pipeline makes from `meta` in
-    /// `fmt`, without running it.
-    pub fn header(&self, meta: &Meta, fmt: Format) -> Result<(Meta, Format)> {
-        let plan = self.start(meta, fmt)?;
-        Ok((plan.meta, plan.out.fmt))
+    /// `dtype`, without running it.
+    pub fn header(&self, meta: &Meta, dtype: Dtype) -> Result<(Meta, Dtype)> {
+        let plan = self.start(meta, dtype)?;
+        Ok((plan.meta, plan.out.dtype))
     }
 
     /// Run the steps over the samples of `src` (described by `meta` and
-    /// `fmt`) into `sink`: each run of trace steps streams a block at a
+    /// `dtype`) into `sink`: each run of trace steps streams a block at a
     /// time, into the sink or into the whole step that ends the run, whose
     /// result then feeds what follows.
-    pub fn run(&self, meta: &Meta, fmt: Format, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
-        let Plan { steps, out, meta: out_meta } = self.start(meta, fmt)?;
-        // the sink says which format it takes the samples in (a store
-        // takes xdr floats native)
-        let to = sink.start(&out_meta, out.fmt)?;
+    pub fn run(&self, meta: &Meta, dtype: Dtype, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
+        let Plan { steps, out, meta: out_meta } = self.start(meta, dtype)?;
+        sink.start(&out_meta, out.dtype)?;
         let mut feed = Feed::Source(src);
         let mut steps = steps.into_iter().peekable();
         if steps.peek().is_none() {
             let n = meta.counts().iter().product();
-            return sink.write_block(feed.next(fmt, n)?, to);
+            return sink.write_block(feed.next(dtype, n)?);
         }
         loop {
             // a segment: the trace steps up to the next whole step (or the end)
@@ -342,7 +340,7 @@ impl Pipeline {
                 Run::Trace(_) => unreachable!("next_if took every trace step"),
             });
             let after = whole.as_ref().map(|(_, s)| s).unwrap_or(&out);
-            let mut collected = whole.as_ref().map(|(_, s)| Block::empty(s.fmt));
+            let mut collected = whole.as_ref().map(|(_, s)| Block::empty(s.dtype));
             if let Some((_, first)) = traces.first() {
                 // traces per block: sized by the widest trace anywhere in the
                 // segment (fft1 --n1 can make each far wider than it came in),
@@ -353,7 +351,7 @@ impl Pipeline {
                 let mut seen = vec![0usize; traces.len()];
                 for done in (0..ntr).step_by(per) {
                     let k = per.min(ntr - done);
-                    let mut b = feed.next(first.fmt, k * n1)?;
+                    let mut b = feed.next(first.dtype, k * n1)?;
                     for ((step, stage), seen) in traces.iter().zip(seen.iter_mut()) {
                         // an empty axis 1 still has its traces, of no samples
                         let n = b.len().checked_div(stage.n1()).unwrap_or(k);
@@ -362,7 +360,7 @@ impl Pipeline {
                     }
                     match &mut collected {
                         Some(c) => c.append(b)?,
-                        None => sink.write_block(b, to)?,
+                        None => sink.write_block(b)?,
                     }
                 }
             }
@@ -371,11 +369,11 @@ impl Pipeline {
             // then its result feeds whatever follows
             let input = match collected {
                 Some(c) if !traces.is_empty() => c,
-                _ => feed.next(stage.fmt, stage.samples())?,
+                _ => feed.next(stage.dtype, stage.samples())?,
             };
             let result = step.run(input)?;
             if steps.peek().is_none() {
-                return sink.write_block(result, to);
+                return sink.write_block(result);
             }
             feed = Feed::Memory(result, 0);
         }
@@ -385,7 +383,7 @@ impl Pipeline {
 /// Run `pipeline` over an opened input into `out` (an output file, as a
 /// `gb` tool does, or any other sink).
 pub fn run_files(pipeline: &Pipeline, inp: &mut crate::io::Reader, out: &mut dyn Sink) -> Result<()> {
-    let (meta, fmt) = (inp.meta(), inp.format());
-    pipeline.run(&meta, fmt, inp, out)?;
+    let (meta, dtype) = (inp.meta(), inp.dtype());
+    pipeline.run(&meta, dtype, inp, out)?;
     inp.end()
 }

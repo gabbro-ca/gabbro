@@ -10,7 +10,7 @@
 //! 2 fastest. The header is the schema's `gabbro` metadata, the JSON a
 //! store's attribute holds, with each axis's `n` added (a stream has no
 //! shape to carry them). Arrow has no complex type, so complex samples
-//! are a list of `2 n1` float32 (real, imaginary), marked by the field's
+//! are a list of `2 n1` floats (real, imaginary), marked by the field's
 //! `gabbro:element` metadata.
 
 use std::collections::HashMap;
@@ -19,7 +19,9 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arrow_array::types::{Float32Type, Float64Type, Int16Type, Int32Type, UInt8Type};
+use arrow_array::types::{
+    Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
+};
 use arrow_array::{Array, ArrayRef, ArrowPrimitiveType, FixedSizeListArray, PrimitiveArray, RecordBatch};
 use arrow_buffer::{Buffer, ScalarBuffer};
 use arrow_ipc::reader::StreamReader;
@@ -27,7 +29,7 @@ use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, FieldRef, Schema, SchemaRef};
 use serde_json::{Map, Value};
 
-use super::format::Format;
+use super::dtype::Dtype;
 use super::Block;
 use super::zarr::{attribute, meta_of, ATTR, CHUNK_BYTES};
 use super::{Sink, Source};
@@ -44,19 +46,23 @@ fn aerr(name: &str, e: impl std::fmt::Display) -> Error {
     Error::io(format!("{name}: {e}"))
 }
 
-/// The arrow type of one stored value for samples in `fmt`, how many
-/// values a sample takes, and the format the samples must reach it in.
-fn arrow_type(fmt: Format) -> Result<(DataType, usize, Format)> {
-    Ok(match fmt {
-        Format::NativeFloat | Format::XdrFloat => (DataType::Float32, 1, Format::NativeFloat),
-        Format::NativeComplex => (DataType::Float32, 2, Format::NativeComplex),
-        Format::NativeDoubleComplex => (DataType::Float64, 2, Format::NativeDoubleComplex),
-        Format::NativeDouble => (DataType::Float64, 1, Format::NativeDouble),
-        Format::NativeInt => (DataType::Int32, 1, Format::NativeInt),
-        Format::NativeShort => (DataType::Int16, 1, Format::NativeShort),
-        Format::NativeUchar => (DataType::UInt8, 1, Format::NativeUchar),
-        Format::AsciiFloat => bail!("ascii_float has no arrow type; run dd first"),
-    })
+/// The arrow type of one stored value of `dtype`, and how many values a
+/// sample takes (2 for complex).
+fn arrow_type(dtype: Dtype) -> (DataType, usize) {
+    match dtype {
+        Dtype::I8 => (DataType::Int8, 1),
+        Dtype::I16 => (DataType::Int16, 1),
+        Dtype::I32 => (DataType::Int32, 1),
+        Dtype::I64 => (DataType::Int64, 1),
+        Dtype::U8 => (DataType::UInt8, 1),
+        Dtype::U16 => (DataType::UInt16, 1),
+        Dtype::U32 => (DataType::UInt32, 1),
+        Dtype::U64 => (DataType::UInt64, 1),
+        Dtype::F32 => (DataType::Float32, 1),
+        Dtype::F64 => (DataType::Float64, 1),
+        Dtype::C32 => (DataType::Float32, 2),
+        Dtype::C64 => (DataType::Float64, 2),
+    }
 }
 
 /// The gabbro metadata of a stream: a store's attribute with each axis's
@@ -75,7 +81,7 @@ fn attribute_with_counts(m: &Meta) -> Value {
 pub struct ArrowIn {
     pub name: String,
     pub meta: Meta,
-    pub fmt: Format,
+    pub dtype: Dtype,
     reader: StreamReader<Tail>,
     /// The current batch's values (arrow's own buffer, not a copy), the
     /// byte range of them that is samples, and how far reads got.
@@ -107,21 +113,15 @@ impl ArrowIn {
             return Err(bad("the column is not a fixed-size list of samples"));
         };
         let complex = field.metadata().get(ELEMENT).is_some_and(|e| e == "complex64" || e == "complex128");
-        let fmt = match (child.data_type(), complex) {
-            (DataType::Float32, false) => Format::NativeFloat,
-            (DataType::Float32, true) => Format::NativeComplex,
-            (DataType::Float64, false) => Format::NativeDouble,
-            (DataType::Float64, true) => Format::NativeDoubleComplex,
-            (DataType::Int32, false) => Format::NativeInt,
-            (DataType::Int16, false) => Format::NativeShort,
-            (DataType::UInt8, false) => Format::NativeUchar,
-            (t, _) => return Err(bad(&format!("samples of arrow type {t} have no RSF format"))),
-        };
+        let dtype = Dtype::ALL
+            .into_iter()
+            .find(|&d| arrow_type(d) == (child.data_type().clone(), if complex { 2 } else { 1 }))
+            .ok_or_else(|| bad(&format!("samples of arrow type {}{} are not a sample type gabbro holds", child.data_type(), if complex { " (complex)" } else { "" })))?;
         let per = if complex { 2 } else { 1 };
         if *size as u64 != counts[0] * per {
             return Err(bad(&format!("lists of {size} values for n1={}", counts[0])));
         }
-        Ok(ArrowIn { name: name.to_string(), meta, fmt, reader, buf: Buffer::from_vec(Vec::<u8>::new()), at: 0, end: 0 })
+        Ok(ArrowIn { name: name.to_string(), meta, dtype, reader, buf: Buffer::from_vec(Vec::<u8>::new()), at: 0, end: 0 })
     }
 
     /// The next batch's samples, as bytes.
@@ -224,7 +224,7 @@ struct Writing {
     schema: SchemaRef,
     /// The list's value field (one sample, or half a complex one).
     child: FieldRef,
-    fmt: Format,
+    dtype: Dtype,
     /// Values per trace, bytes per trace, traces per batch, and traces
     /// written of how many.
     size: i32,
@@ -243,24 +243,29 @@ impl ArrowOut {
     }
 
     /// The values array over `buf` (arrow's memory, shared, not copied).
-    fn values(fmt: Format, buf: Buffer) -> ArrayRef {
+    fn values(dtype: Dtype, buf: Buffer) -> ArrayRef {
         fn prim<T: ArrowPrimitiveType>(buf: Buffer) -> ArrayRef {
             let n = buf.len() / size_of::<T::Native>();
             Arc::new(PrimitiveArray::<T>::new(ScalarBuffer::new(buf, 0, n), None))
         }
-        match fmt {
-            Format::NativeDouble | Format::NativeDoubleComplex => prim::<Float64Type>(buf),
-            Format::NativeInt => prim::<Int32Type>(buf),
-            Format::NativeShort => prim::<Int16Type>(buf),
-            Format::NativeUchar => prim::<UInt8Type>(buf),
-            _ => prim::<Float32Type>(buf),
+        match dtype {
+            Dtype::I8 => prim::<Int8Type>(buf),
+            Dtype::I16 => prim::<Int16Type>(buf),
+            Dtype::I32 => prim::<Int32Type>(buf),
+            Dtype::I64 => prim::<Int64Type>(buf),
+            Dtype::U8 => prim::<UInt8Type>(buf),
+            Dtype::U16 => prim::<UInt16Type>(buf),
+            Dtype::U32 => prim::<UInt32Type>(buf),
+            Dtype::U64 => prim::<UInt64Type>(buf),
+            Dtype::F32 | Dtype::C32 => prim::<Float32Type>(buf),
+            Dtype::F64 | Dtype::C64 => prim::<Float64Type>(buf),
         }
     }
 
     /// Write `buf`, whole traces, as one batch.
     fn batch(w: &mut Writing, buf: Buffer) -> Result<()> {
         let n = buf.len().checked_div(w.row_bytes).unwrap_or(0);
-        let list = FixedSizeListArray::try_new(w.child.clone(), w.size, Self::values(w.fmt, buf), None)
+        let list = FixedSizeListArray::try_new(w.child.clone(), w.size, Self::values(w.dtype, buf), None)
             .map_err(|e| Error::new(e.to_string()))?;
         let batch = RecordBatch::try_new(w.schema.clone(), vec![Arc::new(list)]).map_err(|e| Error::new(e.to_string()))?;
         w.writer.write(&batch).map_err(|e| Error::io(e.to_string()))?;
@@ -276,7 +281,7 @@ impl ArrowOut {
             let list = FixedSizeListArray::try_new_with_length(
                 w.child.clone(),
                 0,
-                Self::values(w.fmt, Buffer::from_vec(Vec::<u8>::new())),
+                Self::values(w.dtype, Buffer::from_vec(Vec::<u8>::new())),
                 None,
                 w.total as usize,
             )
@@ -301,32 +306,27 @@ impl ArrowOut {
 }
 
 impl Sink for ArrowOut {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
+    fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
         if m.axes.is_empty() {
             bail!("a stream needs at least one axis");
         }
-        let (dt, per, want) = arrow_type(fmt)?;
+        let (dt, per) = arrow_type(dtype);
         let n1 = m.axes[0].n;
         let size = i32::try_from(n1 * per).map_err(|_| Error::new(format!("n1={n1} is past an arrow list's length")))?;
         let total: u64 = m.axes[1..].iter().map(|a| a.n as u64).product();
         let attr = attribute_with_counts(m);
         let child: FieldRef = Arc::new(Field::new("sample", dt, false));
         let mut field = Field::new_fixed_size_list("trace", child.clone(), size, false);
-        let element = match want {
-            Format::NativeComplex => Some("complex64"),
-            Format::NativeDoubleComplex => Some("complex128"),
-            _ => None,
-        };
-        if let Some(e) = element {
-            field = field.with_metadata(HashMap::from([(ELEMENT.to_string(), e.to_string())]));
+        if dtype.is_complex() {
+            field = field.with_metadata(HashMap::from([(ELEMENT.to_string(), dtype.name().to_string())]));
         }
         let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr.to_string())])));
         let out = self.out.take().ok_or_else(|| Error::new("the stream was started twice"))?;
         let writer = StreamWriter::try_new(out, &schema).map_err(|e| Error::io(e.to_string()))?;
-        let row_bytes = n1 * want.esize();
+        let row_bytes = n1 * dtype.size();
         let rows = (CHUNK_BYTES / row_bytes.max(1)).max(1);
-        self.state = Some(Writing { writer, schema, child, fmt: want, size, row_bytes, rows, written: 0, total, pending: Vec::new() });
-        Ok(want)
+        self.state = Some(Writing { writer, schema, child, dtype, size, row_bytes, rows, written: 0, total, pending: Vec::new() });
+        Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -359,25 +359,25 @@ impl Sink for ArrowOut {
 
     /// A block in its own type is the batch's memory as it stands (no
     /// copy), cut into batches of whole traces that share it. Anything
-    /// else (xdr bytes, a block not whole traces, partial traces waiting)
-    /// is written as bytes.
-    fn write_block(&mut self, b: Block, fmt: Format) -> Result<()> {
+    /// else (raw elements, a block not whole traces, partial traces
+    /// waiting) is written as bytes.
+    fn write_block(&mut self, b: Block) -> Result<()> {
         let Some(w) = &mut self.state else { bail!("samples before the header") };
         if !w.pending.is_empty() || w.row_bytes == 0 || !(b.bytes().len()).is_multiple_of(w.row_bytes) {
-            return self.write(&b.encode(fmt));
+            return self.write(b.bytes());
         }
-        let buf = match (b, fmt) {
-            (Block::F32(v), Format::NativeFloat) => Buffer::from_vec(v),
-            (Block::F64(v), Format::NativeDouble) => Buffer::from_vec(v),
-            (Block::C32(v), Format::NativeComplex) => match bytemuck::allocation::try_cast_vec::<_, f32>(v) {
+        let buf = match b {
+            Block::F32(v) => Buffer::from_vec(v),
+            Block::F64(v) => Buffer::from_vec(v),
+            Block::C32(v) => match bytemuck::allocation::try_cast_vec::<_, f32>(v) {
                 Ok(v) => Buffer::from_vec(v),
                 Err((_, v)) => return self.write(bytemuck::cast_slice(&v)),
             },
-            (Block::C64(v), Format::NativeDoubleComplex) => match bytemuck::allocation::try_cast_vec::<_, f64>(v) {
+            Block::C64(v) => match bytemuck::allocation::try_cast_vec::<_, f64>(v) {
                 Ok(v) => Buffer::from_vec(v),
                 Err((_, v)) => return self.write(bytemuck::cast_slice(&v)),
             },
-            (b, fmt) => return self.write(&b.encode(fmt)),
+            b => return self.write(b.bytes()),
         };
         let batch_bytes = w.rows * w.row_bytes;
         for at in (0..buf.len()).step_by(batch_bytes) {
@@ -424,7 +424,7 @@ mod tests {
     fn stream(n2: usize) -> Vec<u8> {
         let buf = Shared::default();
         let mut out = ArrowOut::new(Box::new(buf.clone()), None);
-        out.start(&meta(n2), Format::NativeFloat).unwrap();
+        out.start(&meta(n2), Dtype::F32).unwrap();
         let v: Vec<f32> = (0..4 * n2).map(|i| i as f32).collect();
         out.write(bytemuck::cast_slice(&v)).unwrap();
         out.finish().unwrap();

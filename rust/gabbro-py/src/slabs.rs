@@ -10,13 +10,13 @@ use std::path::PathBuf;
 
 use gabbro_core::io::zarr::ZarrIn;
 use gabbro_core::io::{Block, Sink, Source};
-use gabbro_core::{Error, Format, Meta, Result};
+use gabbro_core::{Dtype, Error, Meta, Result};
 use numpy::PyArrayDescr;
 use pyo3::prelude::*;
 use pyo3::types::PySlice;
 
 use crate::arrays::{raw_bytes, require};
-use crate::io::format_of;
+use crate::io::dtype_from;
 
 /// Bytes a slab aims for: whole rows of the slowest axis, as a store's
 /// chunks are cut.
@@ -117,7 +117,7 @@ impl Source for Slabs {
 /// one input an output must not overwrite), else slabs through python.
 pub(crate) struct Samples {
     pub source: Box<dyn Source + Send>,
-    pub fmt: Format,
+    pub dtype: Dtype,
     pub store: Option<PathBuf>,
 }
 
@@ -128,8 +128,8 @@ pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[us
             // the cube's counts are the store's (the cube's own axes may
             // differ in anything else)
             Ok(z) if z.meta.counts() == counts => {
-                let fmt = z.fmt;
-                return Ok(Samples { source: Box::new(z), fmt, store });
+                let dtype = z.dtype;
+                return Ok(Samples { source: Box::new(z), dtype, store });
             }
             Ok(_) => {}
             // a codec the core wasn't built with is read through zarr-python
@@ -142,16 +142,16 @@ pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[us
     // read in slabs, the store (if any) still guarded from being written over
     let np = py.import("numpy")?;
     let dt = np.call_method1("dtype", (storage.getattr("dtype")?,))?.call_method1("newbyteorder", ("=",))?;
-    let fmt = format_of(dt.cast::<PyArrayDescr>()?)?;
-    Ok(Samples { source: Box::new(Slabs::new(storage, &dt, fmt.esize())?), fmt, store })
+    let dtype = dtype_from(dt.cast::<PyArrayDescr>()?)?;
+    Ok(Samples { source: Box::new(Slabs::new(storage, &dt, dtype.size())?), dtype, store })
 }
 
 /// Write every sample of `s` into `sink` with the header `meta`, a slab at
-/// a time, in the format the sink takes.
+/// a time.
 pub(crate) fn stream(s: &mut Samples, meta: &Meta, sink: &mut dyn Sink) -> Result<()> {
-    let want = sink.start(meta, s.fmt)?;
+    sink.start(meta, s.dtype)?;
     let counts = meta.counts();
-    let row: usize = counts.iter().rev().skip(1).product::<usize>() * s.fmt.esize();
+    let row: usize = counts.iter().rev().skip(1).product::<usize>() * s.dtype.size();
     let rows = counts.last().copied().unwrap_or(0);
     let per = (SLAB_BYTES / row.max(1)).max(1);
     let mut done = 0;
@@ -159,7 +159,7 @@ pub(crate) fn stream(s: &mut Samples, meta: &Meta, sink: &mut dyn Sink) -> Resul
         let k = per.min(rows - done);
         let mut buf = vec![0u8; k * row];
         s.source.read(&mut buf)?;
-        sink.write_block(Block::decode(s.fmt, &buf), want)?;
+        sink.write_block(Block::decode(s.dtype, &buf))?;
         done += k;
     }
     s.source.end()

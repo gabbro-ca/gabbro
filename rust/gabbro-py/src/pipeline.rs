@@ -20,7 +20,7 @@ use pyo3::types::{PyBool, PyDict, PyList, PyString, PyTuple};
 use crate::arrays::{from_bytes, mapped_files, raw_bytes};
 use crate::cube::{counts_of, is_storage, to_cube, Cube};
 use crate::slabs::source_of;
-use crate::io::{dtype_of, format_of};
+use crate::io::{dtype_from, numpy_dtype};
 use crate::err;
 
 /// The words of `gb chain`: each step a string in the tool's own options
@@ -256,8 +256,8 @@ fn run<'py>(
             match &out {
                 Some(o) => {
                     // every refusal before the output exists, and never the input itself
-                    let (out_meta, out_fmt) = p.header(&inp.meta(), inp.format())?;
-                    let mut sink = Writer::create(Some(o), &out_meta, out_fmt, layout, &inp.files())?;
+                    let (out_meta, out_dtype) = p.header(&inp.meta(), inp.dtype())?;
+                    let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &inp.files())?;
                     run_files(&p, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -302,16 +302,16 @@ fn run<'py>(
         let result = py.detach(|| -> Result<Collect> {
             match &out {
                 Some(o) => {
-                    let (out_meta, out_fmt) = p.header(&meta, s.fmt)?;
-                    let mut sink = Writer::create(Some(o), &out_meta, out_fmt, layout, &inputs)?;
-                    p.run(&meta, s.fmt, &mut *s.source, &mut sink)?;
+                    let (out_meta, out_dtype) = p.header(&meta, s.dtype)?;
+                    let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &inputs)?;
+                    p.run(&meta, s.dtype, &mut *s.source, &mut sink)?;
                     s.source.end()?;
                     sink.finish()?;
                     Ok(Collect::default())
                 }
                 None => {
                     let mut sink = Collect::default();
-                    p.run(&meta, s.fmt, &mut *s.source, &mut sink)?;
+                    p.run(&meta, s.dtype, &mut *s.source, &mut sink)?;
                     s.source.end()?;
                     Ok(sink)
                 }
@@ -330,22 +330,22 @@ fn run<'py>(
         data
     };
     let (bytes, dt, _) = raw_bytes(py, &data)?;
-    let fmt = format_of(&dt)?;
+    let dtype = dtype_from(&dt)?;
     let src_bytes = bytes.as_slice()?;
     let result = py.detach(|| -> Result<Collect> {
         let mut source = Bytes::new(src_bytes);
         match &out {
             Some(o) => {
                 // every refusal before the output exists, and never a file the data is mapped from
-                let (out_meta, out_fmt) = p.header(&meta, fmt)?;
-                let mut sink = Writer::create(Some(o), &out_meta, out_fmt, layout, &mapped)?;
-                p.run(&meta, fmt, &mut source, &mut sink)?;
+                let (out_meta, out_dtype) = p.header(&meta, dtype)?;
+                let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &mapped)?;
+                p.run(&meta, dtype, &mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())
             }
             None => {
                 let mut sink = Collect::default();
-                p.run(&meta, fmt, &mut source, &mut sink)?;
+                p.run(&meta, dtype, &mut source, &mut sink)?;
                 Ok(sink)
             }
         }
@@ -354,11 +354,11 @@ fn run<'py>(
     if out.is_some() { Ok(py.None().into_bound(py)) } else { finish(py, collected, is_cube) }
 }
 
-/// What a pipeline collected, as a numpy array in the output's format, in
+/// What a pipeline collected, as a numpy array of the output's type, in
 /// a cube with its header (or bare, for a plain array's chain).
 fn finish(py: Python<'_>, c: Collect, as_cube: bool) -> PyResult<Bound<'_, PyAny>> {
-    let fmt = c.format.ok_or_else(|| PyValueError::new_err("the chain made no output"))?;
-    let dt = PyArrayDescr::new(py, dtype_of(fmt)?)?;
+    let dtype = c.dtype.ok_or_else(|| PyValueError::new_err("the chain made no output"))?;
+    let dt = PyArrayDescr::new(py, numpy_dtype(dtype))?;
     let shape: Vec<usize> = c.meta.counts().into_iter().rev().collect();
     let data = from_bytes(py, c.bytes, &dt, shape)?;
     if !as_cube {

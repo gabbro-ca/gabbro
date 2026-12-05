@@ -30,7 +30,7 @@ use zarrs::storage::{
 };
 
 use crate::axis::Axis;
-use crate::io::format::Format;
+use crate::io::dtype::Dtype;
 use crate::meta::{parse_double, Kv, Meta};
 use crate::Value as KeyValue;
 use crate::io::{Sink, Source};
@@ -149,35 +149,28 @@ pub fn is_store(path: &Path) -> bool {
     path.join("zarr.json").is_file() || path.extension().is_none_or(|e| e != "rsf")
 }
 
-/// The RSF format of a store's element type (the samples a pipeline
-/// carries), or None for one RSF cannot hold.
-fn format_of(dt: &DataType) -> Option<Format> {
-    [
-        (data_type::float32(), Format::NativeFloat),
-        (data_type::float64(), Format::NativeDouble),
-        (data_type::complex64(), Format::NativeComplex),
-        (data_type::complex128(), Format::NativeDoubleComplex),
-        (data_type::int32(), Format::NativeInt),
-        (data_type::int16(), Format::NativeShort),
-        (data_type::uint8(), Format::NativeUchar),
-    ]
-    .into_iter()
-    .find_map(|(t, f)| (*dt == t).then_some(f))
+/// A store's element type for samples of `dtype`.
+fn data_type(dtype: Dtype) -> DataType {
+    match dtype {
+        Dtype::I8 => data_type::int8(),
+        Dtype::I16 => data_type::int16(),
+        Dtype::I32 => data_type::int32(),
+        Dtype::I64 => data_type::int64(),
+        Dtype::U8 => data_type::uint8(),
+        Dtype::U16 => data_type::uint16(),
+        Dtype::U32 => data_type::uint32(),
+        Dtype::U64 => data_type::uint64(),
+        Dtype::F32 => data_type::float32(),
+        Dtype::F64 => data_type::float64(),
+        Dtype::C32 => data_type::complex64(),
+        Dtype::C64 => data_type::complex128(),
+    }
 }
 
-/// The store's element type for samples in `fmt`, and the format the
-/// samples must reach it in (an xdr float is stored native).
-fn data_type_of(fmt: Format) -> Result<(DataType, Format)> {
-    Ok(match fmt {
-        Format::NativeFloat | Format::XdrFloat => (data_type::float32(), Format::NativeFloat),
-        Format::NativeDouble => (data_type::float64(), Format::NativeDouble),
-        Format::NativeComplex => (data_type::complex64(), Format::NativeComplex),
-        Format::NativeDoubleComplex => (data_type::complex128(), Format::NativeDoubleComplex),
-        Format::NativeInt => (data_type::int32(), Format::NativeInt),
-        Format::NativeShort => (data_type::int16(), Format::NativeShort),
-        Format::NativeUchar => (data_type::uint8(), Format::NativeUchar),
-        Format::AsciiFloat => bail!("ascii_float is not a store element type; run dd first"),
-    })
+/// The samples' type of a store's element type, or None for one gabbro
+/// doesn't hold (bool, float16, strings and the like).
+fn dtype_of(dt: &DataType) -> Option<Dtype> {
+    Dtype::ALL.into_iter().find(|&d| data_type(d) == *dt)
 }
 
 /// The chunk shape of a store of `shape` (storage order) with `esize`-byte
@@ -312,12 +305,12 @@ fn bytes_of<T: bytemuck::Pod>(v: &[T]) -> &[u8] {
     bytemuck::cast_slice(v)
 }
 
-/// A store open for reading: its header, its samples' format, and the
+/// A store open for reading: its header, its samples' type, and the
 /// samples in order, a run of chunks along the slowest axis at a time.
 pub struct ZarrIn {
     pub path: PathBuf,
     pub meta: Meta,
-    pub fmt: Format,
+    pub dtype: Dtype,
     array: Array<Store>,
     /// Rows of the slowest axis read so far, and how many a read takes.
     next: u64,
@@ -337,14 +330,14 @@ impl ZarrIn {
         if shape.is_empty() {
             bail!("{}: a 0-axis array is not a hypercube", path.display());
         }
-        let Some(fmt) = format_of(array.data_type()) else {
-            bail!("{}: a {} store has no RSF format to carry it", path.display(), array.data_type());
+        let Some(dtype) = dtype_of(array.data_type()) else {
+            bail!("{}: gabbro holds no {} samples", path.display(), array.data_type());
         };
         let meta = meta_of(path, &shape, array.attributes())?;
         // a chunk never written reads as the fill value, as zarr has it
         check_finished(path, &meta)?;
         let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
-        Ok(ZarrIn { path: path.to_path_buf(), meta, fmt, array, next: 0, rows, buf: Vec::new(), at: 0 })
+        Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
 
     /// The next run of rows of the slowest axis (a batch of whole chunks
@@ -362,14 +355,19 @@ impl ZarrIn {
             Ok(bytes_of(&v).to_vec())
         }
         let a = &self.array;
-        self.buf = match self.fmt {
-            Format::NativeFloat => get::<f32>(a, &ranges)?,
-            Format::NativeDouble => get::<f64>(a, &ranges)?,
-            Format::NativeComplex => get::<Complex<f32>>(a, &ranges)?,
-            Format::NativeDoubleComplex => get::<Complex<f64>>(a, &ranges)?,
-            Format::NativeInt => get::<i32>(a, &ranges)?,
-            Format::NativeShort => get::<i16>(a, &ranges)?,
-            _ => get::<u8>(a, &ranges)?,
+        self.buf = match self.dtype {
+            Dtype::I8 => get::<i8>(a, &ranges)?,
+            Dtype::I16 => get::<i16>(a, &ranges)?,
+            Dtype::I32 => get::<i32>(a, &ranges)?,
+            Dtype::I64 => get::<i64>(a, &ranges)?,
+            Dtype::U8 => get::<u8>(a, &ranges)?,
+            Dtype::U16 => get::<u16>(a, &ranges)?,
+            Dtype::U32 => get::<u32>(a, &ranges)?,
+            Dtype::U64 => get::<u64>(a, &ranges)?,
+            Dtype::F32 => get::<f32>(a, &ranges)?,
+            Dtype::F64 => get::<f64>(a, &ranges)?,
+            Dtype::C32 => get::<Complex<f32>>(a, &ranges)?,
+            Dtype::C64 => get::<Complex<f64>>(a, &ranges)?,
         };
         self.at = 0;
         self.next = end;
@@ -485,14 +483,13 @@ impl ZarrOut {
 }
 
 impl Sink for ZarrOut {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
+    fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
         if m.axes.is_empty() {
             bail!("a store needs at least one axis");
         }
-        let (dt, want) = data_type_of(fmt)?;
         let shape: Vec<u64> = m.counts().iter().rev().map(|&n| n as u64).collect();
-        let row_bytes = shape[1..].iter().product::<u64>() as usize * want.esize();
-        let chunk = chunk_shape(&shape, want.esize());
+        let row_bytes = shape[1..].iter().product::<u64>() as usize * dtype.size();
+        let chunk = chunk_shape(&shape, dtype.size());
         let rows = chunk[0];
         // a store is replaced whole: stale chunks of another shape must not survive
         if self.path.exists() {
@@ -510,22 +507,27 @@ impl Sink for ZarrOut {
         }
         let mut attrs = Map::new();
         attrs.insert(ATTR.into(), attribute(&marked));
-        let fill: zarrs::array::FillValue = match want {
-            Format::NativeComplex => Complex::new(0.0f32, 0.0).into(),
-            Format::NativeDoubleComplex => Complex::new(0.0f64, 0.0).into(),
-            Format::NativeDouble => 0.0f64.into(),
-            Format::NativeInt => 0i32.into(),
-            Format::NativeShort => 0i16.into(),
-            Format::NativeUchar => 0u8.into(),
-            _ => 0.0f32.into(),
+        let fill: zarrs::array::FillValue = match dtype {
+            Dtype::I8 => 0i8.into(),
+            Dtype::I16 => 0i16.into(),
+            Dtype::I32 => 0i32.into(),
+            Dtype::I64 => 0i64.into(),
+            Dtype::U8 => 0u8.into(),
+            Dtype::U16 => 0u16.into(),
+            Dtype::U32 => 0u32.into(),
+            Dtype::U64 => 0u64.into(),
+            Dtype::F32 => 0.0f32.into(),
+            Dtype::F64 => 0.0f64.into(),
+            Dtype::C32 => Complex::new(0.0f32, 0.0).into(),
+            Dtype::C64 => Complex::new(0.0f64, 0.0).into(),
         };
-        let array = ArrayBuilder::new(shape, chunk, dt, fill)
+        let array = ArrayBuilder::new(shape, chunk, data_type(dtype), fill)
             .attributes(attrs)
             .build(store, "/")
             .map_err(|e| zerr(&self.path, e))?;
         array.store_metadata().map_err(|e| zerr(&self.path, e))?;
         self.state = Some(Writing { array, meta: m.clone(), next: 0, rows, row_bytes, pending: Vec::new() });
-        Ok(want)
+        Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -584,7 +586,7 @@ mod tests {
     fn a_killed_run_leaves_a_store_the_reader_refuses() {
         let p = store_path("killed");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&meta(), Format::NativeFloat).unwrap();
+        out.start(&meta(), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
         // no Drop cleanup, as a hard kill leaves it
         std::mem::forget(out);
@@ -597,7 +599,7 @@ mod tests {
     fn a_killed_run_with_no_history_is_refused_too() {
         let p = store_path("killed_bare");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&Meta::of_shape(&[4, 3]), Format::NativeFloat).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
         std::mem::forget(out);
         let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
@@ -609,7 +611,7 @@ mod tests {
     fn a_finished_bare_store_has_no_history() {
         let p = store_path("finished_bare");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&Meta::of_shape(&[4, 3]), Format::NativeFloat).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
         out.finish().unwrap();
         assert!(ZarrIn::open(&p).unwrap().meta.history.is_empty());
@@ -631,7 +633,7 @@ mod tests {
     fn a_finished_store_has_no_mark() {
         let p = store_path("finished");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&meta(), Format::NativeFloat).unwrap();
+        out.start(&meta(), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
         out.finish().unwrap();
         let back = ZarrIn::open(&p).unwrap();

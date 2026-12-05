@@ -66,23 +66,24 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let (inputs, output) = a.common.files(1)?;
     let mut inp = Reader::open(inputs[0].as_deref())?;
-    let (meta, fmt) = (inp.meta(), inp.format());
+    let (meta, dtype) = (inp.meta(), inp.dtype());
     // an axis named past the input's last is a unit one
     let mut shape = meta.counts();
     shape.resize(shape.len().max(pb), 1);
-    let esize = fmt.esize();
-    if shape.iter().product::<usize>() == 0 || esize == 0 {
+    let esize = dtype.size();
+    if shape.iter().product::<usize>() == 0 {
         bail!("the input holds nothing to move");
     }
 
-    // an RSF file is mapped and read out of order; anything else (a pipe,
-    // a store, an arrow stream) is read in order, one outer slab (every
-    // axis up to b) at a time, which must fit the budget
+    // an RSF file of native samples is mapped and read out of order;
+    // anything else (a pipe, a store, an arrow stream, xdr) is read in
+    // order, one outer slab (every axis up to b) at a time, which must fit
+    // the budget
     let mapped = matches!(&inp, Reader::Rsf(i) if i.mapped().is_some());
     let plan = Plan::new(&shape, pa, pb);
     let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
     if !mapped && slab > budget as u128 {
-        bail!("the input does not fit mem= and is read in order; name a file (an RSF file is mapped and read out of order)");
+        bail!("the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)");
     }
     // the output piece: within the budget (less the slab), capped
     let room = if mapped { budget as u128 } else { budget as u128 - slab };
@@ -90,22 +91,12 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let mut out_meta = transp_meta(&meta, pa, pb);
     out_meta.history.push(cli::stamp("transp", m, &inputs));
-    let mut out = a.common.writer(output.as_deref(), &out_meta, fmt, &inp.files())?;
+    let mut out = a.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb transp: {note}");
     }
-    // the writer may take the samples in another byte order (a store or a
-    // stream holds xdr floats native); transp moves whole elements, so
-    // each piece is swapped on the way out
-    let swap = out.start(&out_meta, fmt)? != fmt;
-    let mut emit = |c: &[u8]| -> Result<()> {
-        if !swap {
-            return out.write(c);
-        }
-        let mut v = c.to_vec();
-        v.chunks_exact_mut(esize).for_each(<[u8]>::reverse);
-        out.write(&v)
-    };
+    out.start(&out_meta, dtype)?;
+    let mut emit = |c: &[u8]| out.write(c);
 
     let sub = [plan.run, plan.na, plan.mid, plan.nb];
     match &mut inp {

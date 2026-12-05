@@ -8,6 +8,7 @@
 // and gb_copy_meta in src/cli/gbutil.c; implements docs/specs/rsf-v1.md
 // and ADR 0013.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Seek, Write};
@@ -19,7 +20,7 @@ use same_file::Handle;
 
 use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
-use crate::io::format::{Format, Precision};
+use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
 use crate::{bail, Error, Result};
@@ -46,13 +47,48 @@ pub fn is_reserved(k: &str) -> bool {
 /// (`n1` to `n9`), as the C tools have it.
 pub const MAX_DIM: usize = 9;
 
+/// How a binary spells its samples: host order, big-endian (xdr), or text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encoding {
+    Native,
+    Xdr,
+    Ascii,
+}
+
+/// RSF's `data_format` names, with the element type and encoding each
+/// gives. A writer only uses the native ones.
+const DATA_FORMATS: [(&str, Dtype, Encoding); 8] = [
+    ("native_float", Dtype::F32, Encoding::Native),
+    ("native_double", Dtype::F64, Encoding::Native),
+    ("native_complex", Dtype::C32, Encoding::Native),
+    ("native_int", Dtype::I32, Encoding::Native),
+    ("native_short", Dtype::I16, Encoding::Native),
+    ("native_uchar", Dtype::U8, Encoding::Native),
+    ("xdr_float", Dtype::F32, Encoding::Xdr),
+    ("ascii_float", Dtype::F32, Encoding::Ascii),
+];
+
+/// The element type and encoding a `data_format` names.
+fn data_format(name: &str) -> Result<(Dtype, Encoding)> {
+    match DATA_FORMATS.iter().find(|(n, ..)| *n == name) {
+        Some(&(_, d, e)) => Ok((d, e)),
+        None => bail!("unsupported data_format '{name}'"),
+    }
+}
+
+/// The native `data_format` of `dtype`, if RSF has one.
+fn native_name(dtype: Dtype) -> Option<&'static str> {
+    DATA_FORMATS.iter().find(|(_, d, e)| *d == dtype && *e == Encoding::Native).map(|(n, ..)| *n)
+}
+
 /// Refuse a cube RSF can't hold: more than MAX_DIM axes, an axis with more
-/// samples than the C tools' int holds, double complex samples (RSF has no
-/// format for them), or a free key named like one RSF uses for the shape.
-/// A writer checks this when it is made, before anything is created.
-pub fn check_writable(m: &Meta, fmt: Format) -> Result<()> {
-    if fmt == Format::NativeDoubleComplex {
-        bail!("RSF has no double complex format; write a zarr store instead (or narrow the samples to complex64 first)");
+/// samples than the C tools' int holds, samples of a type with no
+/// `data_format` (int8, int64, the unsigned types past uint8, complex128),
+/// or a free key named like one RSF uses for the shape. A writer checks
+/// this when it is made, before anything is created.
+pub fn check_writable(m: &Meta, dtype: Dtype) -> Result<()> {
+    if native_name(dtype).is_none() {
+        bail!("RSF has no data_format for {dtype} samples; write a zarr store instead");
     }
     if m.axes.len() > MAX_DIM {
         bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
@@ -400,18 +436,20 @@ fn nonfinite(v: f64) -> String {
 
 // ---- the header ----------------------------------------------------------
 
-/// A header's bindings, its history lines, and its element format.
+/// A header's bindings, its history lines, and its samples' element type
+/// and encoding.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Header {
     pub dict: Dict,
     pub history: Vec<String>,
-    pub format: Format,
+    pub dtype: Dtype,
+    pub encoding: Encoding,
 }
 
 impl Default for Header {
     fn default() -> Self {
-        let mut h = Header { dict: Dict::new(), history: Vec::new(), format: Format::NativeFloat };
-        h.set_format(Format::NativeFloat);
+        let mut h = Header { dict: Dict::new(), history: Vec::new(), dtype: Dtype::F32, encoding: Encoding::Native };
+        h.set_dtype(Dtype::F32).expect("float has a data_format");
         h
     }
 }
@@ -464,8 +502,9 @@ impl Header {
         self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
     }
 
+    /// Bytes per element in a native or xdr binary.
     pub fn esize(&self) -> usize {
-        self.format.esize()
+        self.dtype.size()
     }
 
     fn set_axis(&mut self, i: usize, ax: &Axis) -> Result<()> {
@@ -505,10 +544,13 @@ impl Header {
         }
     }
 
-    pub fn set_format(&mut self, f: Format) {
-        self.format = f;
-        self.dict.set("data_format", f.name(), true);
-        self.dict.set("esize", &f.esize().to_string(), false);
+    /// Native samples of `dtype`, refused when RSF has no name for it.
+    pub fn set_dtype(&mut self, dtype: Dtype) -> Result<()> {
+        let Some(name) = native_name(dtype) else { bail!("RSF has no data_format for {dtype} samples") };
+        (self.dtype, self.encoding) = (dtype, Encoding::Native);
+        self.dict.set("data_format", name, true);
+        self.dict.set("esize", &dtype.size().to_string(), false);
+        Ok(())
     }
 
     fn put_string(&mut self, key: &str, val: &str) -> Result<()> {
@@ -531,10 +573,10 @@ impl Header {
             }
         }
         let Some(size) = self.size() else { bail!("the product of n1..n{} overflows int64", self.ndim()) };
-        if self.format != Format::AsciiFloat {
+        if self.encoding != Encoding::Ascii {
             if let Some(n) = self.dict.get("esize").and_then(parse_int)
-                && n as usize != self.format.esize() {
-                    bail!("esize={n} disagrees with {}", self.format.name());
+                && n as usize != self.esize() {
+                    bail!("esize={n} disagrees with {}", self.dict.get("data_format").unwrap_or("native_float"));
                 }
             if size.checked_mul(self.esize() as i64).is_none() {
                 bail!("the byte count of the shape overflows int64");
@@ -655,6 +697,8 @@ pub(crate) fn mirror_rel(dir: &Path, home: Option<&Path>) -> PathBuf {
 enum Source {
     /// The whole binary, mapped, and how far sequential reads got.
     Mapped(Mapped, usize),
+    /// The samples of a text binary, parsed whole at open.
+    Parsed(Vec<u8>, usize),
     /// A pipe: the bytes already read past the header, then the rest of
     /// the stream, chained into one reader.
     Stream(Box<dyn Read>),
@@ -712,6 +756,25 @@ fn slurp(r: &mut dyn Read) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
     }
 }
 
+/// The `count` floats of an ascii_float binary: numbers separated by
+/// whitespace (commas too), nothing else.
+fn parse_ascii(text: &[u8], count: usize) -> Result<Vec<f32>> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(count).map_err(|_| Error::out_of_memory("out of memory for the ascii samples"))?;
+    for tok in text.split(|&c| is_space(c) || c == b',').filter(|t| !t.is_empty()) {
+        let v = std::str::from_utf8(tok).ok().and_then(parse_double);
+        match v {
+            Some(v) if out.len() < count => out.push(v as f32),
+            Some(_) => bail!("ascii binary holds more than the {count} samples the header declares"),
+            None => bail!("ascii binary holds '{}', not a number", String::from_utf8_lossy(tok)),
+        }
+    }
+    if out.len() < count {
+        bail!("ascii binary holds {} samples, header declares {count}", out.len());
+    }
+    Ok(out)
+}
+
 fn map_file(f: &File) -> Result<Option<Mmap>> {
     if f.metadata()?.len() == 0 {
         return Ok(None);
@@ -762,9 +825,9 @@ impl RsfIn {
         let mut header = Header::default();
         header.dict = Dict::new();
         header.history = parse(&mut header.dict, &text)?;
-        header.format = match header.dict.get("data_format") {
-            Some(f) => Format::parse(f)?,
-            None => Format::NativeFloat,
+        (header.dtype, header.encoding) = match header.dict.get("data_format") {
+            Some(f) => data_format(f)?,
+            None => (Dtype::F32, Encoding::Native),
         };
         header.guard()?;
         if header.ndim() == 0 {
@@ -773,10 +836,11 @@ impl RsfIn {
             }
             bail!("'{name}' is not an RSF header (no n1= line)");
         }
-        if header.format == Format::AsciiFloat {
-            bail!("ascii_float is not supported by the rust spike; run dd first");
-        }
-        let want = (header.size().unwrap() as usize) * header.esize();
+        let count = header.size().unwrap() as usize;
+        // a text binary is any length; its sample count is checked as it parses
+        let ascii = header.encoding == Encoding::Ascii;
+        let want = if ascii { None } else { Some(count * header.esize()) };
+        let held = |have: usize| want.is_none_or(|w| w == have);
 
         let mut binary = None;
         let src = match rest {
@@ -785,12 +849,12 @@ impl RsfIn {
                 let off = start as usize + text.len() + SEP.len();
                 let map = map_file(file)?;
                 let have = map.as_ref().map(|m| m.len()).unwrap_or(0).saturating_sub(off);
-                if have != want {
-                    bail!("{name}: packed binary holds {have} bytes, header declares {want}");
+                if !held(have) {
+                    bail!("{name}: packed binary holds {have} bytes, header declares {}", want.unwrap_or(0));
                 }
                 drop(rest);
                 binary = stream_path.clone().map(|p| (p, off));
-                Source::Mapped(Mapped { map, binary: off..off + want }, 0)
+                Source::Mapped(Mapped { map, binary: off..off + have }, 0)
             }
             Some(rest) => Source::Stream(Box::new(io::Cursor::new(rest).chain(io::stdin().lock()))),
             None => {
@@ -817,41 +881,70 @@ impl RsfIn {
                     Err(e) => bail!("cannot open binary '{}': {e}", bin_path.display()),
                 };
                 let have = bf.metadata()?.len() as usize;
-                if have != want {
+                if !held(have) {
                     bail!(
-                        "{name}: binary holds {have} bytes, header declares {want} ({})",
+                        "{name}: binary holds {have} bytes, header declares {} ({})",
+                        want.unwrap_or(0),
                         bin_path.display()
                     );
                 }
                 binary = Some((bin_path, 0));
-                Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..want }, 0)
+                Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..have }, 0)
             }
         };
+        let mut src = src;
+        if ascii {
+            // ascii_float: parse the text whole into native floats
+            let text = match &mut src {
+                Source::Mapped(m, _) => Cow::Borrowed(m.bytes()),
+                Source::Stream(r) => {
+                    let mut t = Vec::new();
+                    r.read_to_end(&mut t).map_err(|e| Error::io(format!("cannot read binary: {e}")))?;
+                    Cow::Owned(t)
+                }
+                Source::Parsed(..) => unreachable!("parsed only here"),
+            };
+            let samples = parse_ascii(&text, count).map_err(|e| Error::new(format!("{name}: {e}")))?;
+            src = Source::Parsed(bytemuck::cast_slice(&samples).to_vec(), 0);
+            binary = None;
+        }
         Ok(RsfIn { header, path: path.map(Path::to_path_buf), binary, src })
     }
 
-    /// The whole binary as one slice, when it is memory-mapped.
+    /// The whole binary as one slice of host-order samples, when it is
+    /// memory-mapped native samples or parsed text.
     pub fn mapped(&self) -> Option<&[u8]> {
         match &self.src {
-            Source::Mapped(m, _) => Some(m.bytes()),
-            Source::Stream(_) => None,
+            Source::Mapped(m, _) if self.header.encoding == Encoding::Native => Some(m.bytes()),
+            Source::Parsed(v, _) => Some(v),
+            _ => None,
         }
     }
 
-    /// Fill `buf` with the next bytes of the binary, or fail if it ends.
+    /// Fill `buf` with the next samples of the binary, in host order, or
+    /// fail if it ends. `buf` holds whole samples.
     pub fn read_exact(&mut self, buf: &mut [u8]) -> Result<()> {
+        let early = || Error::new("the input ended early");
         match &mut self.src {
             Source::Mapped(m, pos) => {
-                let got = m.bytes().get(*pos..*pos + buf.len()).ok_or_else(|| Error::new("the input ended early"))?;
-                buf.copy_from_slice(got);
+                buf.copy_from_slice(m.bytes().get(*pos..*pos + buf.len()).ok_or_else(early)?);
                 *pos += buf.len();
-                Ok(())
+            }
+            Source::Parsed(v, pos) => {
+                buf.copy_from_slice(v.get(*pos..*pos + buf.len()).ok_or_else(early)?);
+                *pos += buf.len();
             }
             Source::Stream(r) => r.read_exact(buf).map_err(|e| match e.kind() {
-                io::ErrorKind::UnexpectedEof => Error::new("the input ended early"),
+                io::ErrorKind::UnexpectedEof => early(),
                 _ => Error::io(format!("cannot read binary: {e}")),
-            }),
+            })?,
         }
+        if self.header.encoding == Encoding::Xdr && cfg!(target_endian = "little") {
+            let n = self.header.esize();
+            debug_assert_eq!(buf.len() % n, 0, "a read of part of a sample");
+            buf.chunks_exact_mut(n).for_each(<[u8]>::reverse);
+        }
+        Ok(())
     }
 
     /// Skip `n` bytes of the binary.
@@ -859,6 +952,13 @@ impl RsfIn {
         match &mut self.src {
             Source::Mapped(m, pos) => {
                 if *pos + n > m.binary.len() {
+                    bail!("the input ended early");
+                }
+                *pos += n;
+                Ok(())
+            }
+            Source::Parsed(v, pos) => {
+                if *pos + n > v.len() {
                     bail!("the input ended early");
                 }
                 *pos += n;
@@ -875,13 +975,10 @@ impl RsfIn {
         }
     }
 
-    /// The precision of a real-valued input (f32 for native and xdr
-    /// floats, f64 for doubles), or an error naming the format.
+    /// The precision of a real-valued input, or an error naming its type.
     pub fn precision(&self) -> Result<Precision> {
-        let fmt = self.header.format;
-        Precision::of(fmt).ok_or_else(|| {
-            Error::new(format!("real samples only (float or double), and data_format is {}", fmt.name()))
-        })
+        let d = self.header.dtype;
+        Precision::of(d).ok_or_else(|| Error::new(format!("real samples only (float or double), and this input is {d}")))
     }
 }
 
@@ -1113,13 +1210,12 @@ impl RsfOut {
 }
 
 impl crate::io::Sink for RsfOut {
-    fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
+    fn start(&mut self, m: &crate::meta::Meta, dtype: Dtype) -> Result<()> {
         // the writer refused this when it was made; a caller that made an
         // RsfOut directly gets the same refusal here
-        check_writable(m, fmt)?;
-        self.header.set_format(fmt);
-        self.header.set_meta(m)?;
-        Ok(fmt)
+        check_writable(m, dtype)?;
+        self.header.set_dtype(dtype)?;
+        self.header.set_meta(m)
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -1316,13 +1412,49 @@ mod tests {
         assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
     }
 
+    /// Read every sample of `hdr` (then `bin`, packed after it) as floats.
+    fn floats_of(tag: &str, hdr: &str, bin: &[u8]) -> (Vec<f32>, bool) {
+        let dir = std::env::temp_dir().join(format!("gb-rsf-{tag}-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("x.rsf");
+        let mut raw = hdr.as_bytes().to_vec();
+        raw.extend_from_slice(SEP);
+        raw.extend_from_slice(bin);
+        fs::write(&path, raw).unwrap();
+        let mut inp = RsfIn::open(Some(&path)).unwrap();
+        assert_eq!(inp.header.dtype, Dtype::F32);
+        let mut v = vec![0.0f32; inp.header.size().unwrap() as usize];
+        inp.read_exact(bytemuck::cast_slice_mut(&mut v)).unwrap();
+        let mapped = inp.mapped().is_some();
+        fs::remove_dir_all(&dir).unwrap();
+        (v, mapped)
+    }
+
+    #[test]
+    fn xdr_and_ascii_read_as_native_floats() {
+        let want = [1.0f32, -2.5, 3.25, 1e-3];
+        let xdr: Vec<u8> = want.iter().flat_map(|x| x.to_be_bytes()).collect();
+        let (got, mapped) = floats_of("xdr", "n1=2 n2=2 data_format=\"xdr_float\" in=\"stdin\"\n", &xdr);
+        assert_eq!((got.as_slice(), mapped), (&want[..], false));
+        let text = b" 1 -2.5\n3.25, 1e-3\n";
+        let (got, mapped) = floats_of("ascii", "n1=4 data_format=\"ascii_float\" in=\"stdin\"\n", text);
+        assert_eq!((got.as_slice(), mapped), (&want[..], true));
+        assert!(parse_ascii(b"1 2 x", 3).is_err_and(|e| e.to_string().contains("'x'")));
+        assert!(parse_ascii(b"1 2", 3).is_err());
+        assert!(parse_ascii(b"1 2 3 4", 3).is_err());
+    }
+
     #[test]
     fn a_cube_rsf_cannot_describe_is_refused_before_anything_is_made() {
-        let f = Format::NativeFloat;
+        let f = Dtype::F32;
         assert!(check_writable(&Meta::of_shape(&[2; 9]), f).is_ok());
         assert!(check_writable(&Meta::of_shape(&[2; 10]), f).is_err());
         assert!(check_writable(&Meta::of_shape(&[1 << 31]), f).is_err());
-        assert!(check_writable(&Meta::of_shape(&[4]), Format::NativeDoubleComplex).is_err());
+        for d in Dtype::ALL {
+            let named = DATA_FORMATS.iter().any(|(_, t, _)| *t == d);
+            assert_eq!(check_writable(&Meta::of_shape(&[4]), d).is_ok(), named, "{d}");
+        }
+        assert!(check_writable(&Meta::of_shape(&[4]), Dtype::I64).is_err_and(|e| e.to_string().contains("int64")));
         let mut keyed = Meta::of_shape(&[4]);
         keyed.set("d1", 0.5).unwrap();
         assert!(check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key")));

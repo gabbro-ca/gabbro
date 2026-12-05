@@ -1,21 +1,19 @@
-// samples in memory, in the type their format holds: what a pipeline
+// samples in memory, in their element type: what a pipeline
 // carries between its steps and hands to a sink.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
-use std::borrow::Cow;
-
 use num_complex::Complex;
 
-use super::format::{decode, encode, swap_bytes, Format};
+use super::dtype::Dtype;
 use super::Source;
 use crate::{bail, Result};
 
-/// Samples in the type a format holds: float for native and xdr float
-/// (held native), double, float complex, double complex, or raw elements of any other
-/// format (which only the steps that move samples take).
+/// Samples of a type, in host order: float, double, float complex, double
+/// complex, or raw elements of any other type (which only the steps that
+/// move samples take).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
     F32(Vec<f32>),
@@ -26,68 +24,40 @@ pub enum Block {
 }
 
 impl Block {
-    /// An empty block of the type `fmt` holds.
-    pub fn empty(fmt: Format) -> Block {
-        match fmt {
-            Format::NativeFloat | Format::XdrFloat => Block::F32(Vec::new()),
-            Format::NativeDouble => Block::F64(Vec::new()),
-            Format::NativeComplex => Block::C32(Vec::new()),
-            Format::NativeDoubleComplex => Block::C64(Vec::new()),
-            f => Block::Raw { esize: f.esize(), bytes: Vec::new() },
+    /// An empty block of `dtype`.
+    pub fn empty(dtype: Dtype) -> Block {
+        match dtype {
+            Dtype::F32 => Block::F32(Vec::new()),
+            Dtype::F64 => Block::F64(Vec::new()),
+            Dtype::C32 => Block::C32(Vec::new()),
+            Dtype::C64 => Block::C64(Vec::new()),
+            d => Block::Raw { esize: d.size(), bytes: Vec::new() },
         }
     }
 
-    /// Samples from bytes in `fmt`.
-    pub fn decode(fmt: Format, bytes: &[u8]) -> Block {
-        match fmt {
-            Format::NativeFloat | Format::XdrFloat => Block::F32(decode::<f32>(bytes, fmt).into_owned()),
-            Format::NativeDouble => Block::F64(decode::<f64>(bytes, fmt).into_owned()),
-            Format::NativeComplex => Block::C32(collect(bytes)),
-            Format::NativeDoubleComplex => Block::C64(collect(bytes)),
-            f => Block::Raw { esize: f.esize(), bytes: bytes.to_vec() },
+    /// Samples of `dtype` from host-order bytes.
+    pub fn decode(dtype: Dtype, bytes: &[u8]) -> Block {
+        match dtype {
+            Dtype::F32 => Block::F32(collect(bytes)),
+            Dtype::F64 => Block::F64(collect(bytes)),
+            Dtype::C32 => Block::C32(collect(bytes)),
+            Dtype::C64 => Block::C64(collect(bytes)),
+            d => Block::Raw { esize: d.size(), bytes: bytes.to_vec() },
         }
     }
 
-    /// `n` samples of `fmt` read from `src` straight into the block.
-    pub(crate) fn read(src: &mut dyn Source, fmt: Format, n: usize) -> Result<Block> {
-        let mut b = Block::empty(fmt);
+    /// `n` samples of `dtype` read from `src` straight into the block.
+    pub(crate) fn read(src: &mut dyn Source, dtype: Dtype, n: usize) -> Result<Block> {
+        let mut b = Block::empty(dtype);
         match &mut b {
-            Block::F32(v) => {
-                v.resize(n, 0.0);
-                src.read(bytemuck::cast_slice_mut(v))?;
-                if fmt == Format::XdrFloat {
-                    swap_bytes(v);
-                }
-            }
-            Block::F64(v) => {
-                v.resize(n, 0.0);
-                src.read(bytemuck::cast_slice_mut(v))?;
-            }
-            Block::C32(v) => {
-                v.resize(n, Complex::new(0.0, 0.0));
-                src.read(bytemuck::cast_slice_mut(v))?;
-            }
-            Block::C64(v) => {
-                v.resize(n, Complex::new(0.0, 0.0));
-                src.read(bytemuck::cast_slice_mut(v))?;
-            }
-            Block::Raw { esize, bytes } => {
-                bytes.resize(n * *esize, 0);
-                src.read(bytes)?;
-            }
+            Block::F32(v) => v.resize(n, 0.0),
+            Block::F64(v) => v.resize(n, 0.0),
+            Block::C32(v) => v.resize(n, Complex::new(0.0, 0.0)),
+            Block::C64(v) => v.resize(n, Complex::new(0.0, 0.0)),
+            Block::Raw { esize, bytes } => bytes.resize(n * *esize, 0),
         }
+        src.read(b.bytes_mut())?;
         Ok(b)
-    }
-
-    /// The bytes in `fmt` (xdr swapped back to big-endian).
-    pub fn encode(&self, fmt: Format) -> Cow<'_, [u8]> {
-        match self {
-            Block::F32(v) => encode(v, fmt),
-            Block::F64(v) => encode(v, fmt),
-            Block::C32(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
-            Block::C64(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
-            Block::Raw { bytes, .. } => Cow::Borrowed(bytes),
-        }
     }
 
     /// The samples' bytes in host order.

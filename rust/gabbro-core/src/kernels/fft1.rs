@@ -10,10 +10,10 @@
 //! spectrum `spec[t * nc..(t + 1) * nc]` with `nc = nfft / 2 + 1`.
 //!
 //! The kernels are generic over the sample type `T: Real` (f32 or f64).
-//! A complex sample is `Complex<T>`, `#[repr(C)]` `{re, im}`: for f32
-//! that is native_complex on disk (interleaved f32 pairs), for f64 it is
-//! numpy's complex128, which a zarr store or an arrow stream holds and
-//! RSF refuses (it has no double complex format).
+//! A complex sample is `Complex<T>`, `#[repr(C)]` `{re, im}`: complex64
+//! (interleaved f32 pairs) for f32 and complex128 for f64, which a zarr
+//! store or an arrow stream holds and RSF refuses (it has no data_format
+//! for it).
 //!
 //! As in the C tool, every transform is done in f64 whatever `T` is:
 //! samples are widened, transformed, multiplied by the scale of

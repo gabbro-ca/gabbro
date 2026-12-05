@@ -16,7 +16,7 @@ use super::arrow::{ArrowIn, ArrowOut, MAGIC};
 use super::stream::{std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
 use super::rsf::check_writable;
-use super::{Block, Format, RsfIn, Layout, RsfOut, Sink, Source};
+use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, Error, Result};
 
@@ -112,11 +112,12 @@ impl Reader {
         }
     }
 
-    pub fn format(&self) -> Format {
+    /// The samples' element type, as reads give them (host order).
+    pub fn dtype(&self) -> Dtype {
         match self {
-            Reader::Rsf(i) => i.header.format,
-            Reader::Zarr(z) => z.fmt,
-            Reader::Arrow(a) => a.fmt,
+            Reader::Rsf(i) => i.header.dtype,
+            Reader::Zarr(z) => z.dtype,
+            Reader::Arrow(a) => a.dtype,
         }
     }
 
@@ -159,11 +160,11 @@ pub enum Writer {
 
 impl Writer {
     /// The output at `path` (stdout for None) for a cube `meta` describes
-    /// with samples in `fmt`,
+    /// with samples of `dtype`,
     /// refused when it would overwrite one of `inputs`, in the container
     /// its name gives: see [`Writer::create_as`].
-    pub fn create(path: Option<&Path>, meta: &Meta, fmt: Format, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
-        Self::create_as(path, meta, fmt, None, layout, inputs)
+    pub fn create(path: Option<&Path>, meta: &Meta, dtype: Dtype, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+        Self::create_as(path, meta, dtype, None, layout, inputs)
     }
 
     /// The output at `path` (stdout for None) as `container`, refused when
@@ -173,7 +174,7 @@ impl Writer {
     /// asks for RSF. Only RSF has
     /// layouts, and a store can't go to stdout. RSF also refuses a cube
     /// it can't hold (see [`check_writable`]), before anything is created.
-    pub fn create_as(path: Option<&Path>, meta: &Meta, fmt: Format, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    pub fn create_as(path: Option<&Path>, meta: &Meta, dtype: Dtype, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
         let kind = match (container, path) {
             (Some(c), _) => c,
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
@@ -197,7 +198,7 @@ impl Writer {
         };
         match (kind, path) {
             (Container::Rsf, _) => {
-                check_writable(meta, fmt)?;
+                check_writable(meta, dtype)?;
                 Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, inputs)?))
             }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
@@ -236,11 +237,11 @@ impl Writer {
 }
 
 impl Sink for Writer {
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format> {
+    fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
         match self {
-            Writer::Rsf(o) => o.start(m, fmt),
-            Writer::Zarr(z) => z.start(m, fmt),
-            Writer::Arrow(a) => a.start(m, fmt),
+            Writer::Rsf(o) => o.start(m, dtype),
+            Writer::Zarr(z) => z.start(m, dtype),
+            Writer::Arrow(a) => a.start(m, dtype),
         }
     }
 
@@ -252,11 +253,11 @@ impl Sink for Writer {
         }
     }
 
-    fn write_block(&mut self, b: Block, fmt: Format) -> Result<()> {
+    fn write_block(&mut self, b: Block) -> Result<()> {
         match self {
-            Writer::Rsf(o) => o.write_block(b, fmt),
-            Writer::Zarr(z) => z.write_block(b, fmt),
-            Writer::Arrow(a) => a.write_block(b, fmt),
+            Writer::Rsf(o) => o.write_block(b),
+            Writer::Zarr(z) => z.write_block(b),
+            Writer::Arrow(a) => a.write_block(b),
         }
     }
 }

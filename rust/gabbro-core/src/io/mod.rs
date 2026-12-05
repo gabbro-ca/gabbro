@@ -1,4 +1,4 @@
-// everything about files: the element formats and samples, the standard
+// everything about files: the element types and samples, the standard
 // streams, and reading and writing RSF (rsf/), Zarr stores and Arrow
 // streams. the kernels and the model (Axis, Meta) never depend on this
 // module.
@@ -10,7 +10,7 @@
 pub mod any;
 pub mod arrow;
 pub mod block;
-pub mod format;
+pub mod dtype;
 pub mod rsf;
 pub mod stream;
 pub mod zarr;
@@ -32,21 +32,19 @@ pub trait Source {
 
 /// Where samples go: an RSF file or pipe, a store, or memory.
 pub trait Sink {
-    /// The output's header, before any samples. Returns the format the
-    /// sink takes the samples in: `fmt`, or a native equivalent (a store
-    /// holds an xdr float as a native one).
-    fn start(&mut self, m: &Meta, fmt: Format) -> Result<Format>;
+    /// The output's header, before any samples, which are `dtype` in host
+    /// order. A sink that can't hold `dtype` refuses it here.
+    fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()>;
     fn write(&mut self, bytes: &[u8]) -> Result<()>;
 
-    /// Write a block of samples, in `fmt` (what `start` returned). A sink
-    /// that can keep the block's memory (an arrow stream) takes it whole;
-    /// the rest write its bytes.
-    fn write_block(&mut self, b: Block, fmt: Format) -> Result<()> {
-        self.write(&b.encode(fmt))
+    /// Write a block of samples. A sink that can keep the block's memory
+    /// (an arrow stream) takes it whole; the rest write its bytes.
+    fn write_block(&mut self, b: Block) -> Result<()> {
+        self.write(b.bytes())
     }
 }
 
-pub use format::{decode, encode, Format, Precision, Sample};
+pub use dtype::{Dtype, Precision};
 pub use any::{Container, Reader, Writer};
 pub use block::Block;
 pub use rsf::{Layout, RsfIn, RsfOut};

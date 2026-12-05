@@ -27,7 +27,7 @@ pub mod real;
 
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
-pub use io::{Format, Layout, Precision, RsfIn, RsfOut, Sample};
+pub use io::{Dtype, Layout, Precision, RsfIn, RsfOut};
 pub use meta::{Kv, Meta, Value};
 pub use real::Real;
 

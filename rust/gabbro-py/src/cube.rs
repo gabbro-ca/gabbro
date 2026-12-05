@@ -17,7 +17,7 @@ use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
-use crate::io::{format_of, open, write_rsf};
+use crate::io::{dtype_from, open, write_rsf};
 use crate::{err, rsf_shape};
 
 /// Axis(n, d=1.0, o=0.0, label=None, unit=None)
@@ -246,7 +246,7 @@ fn shortcut(
         return Err(PyValueError::new_err("a store needs at least one axis"));
     }
     // a type gb can read back, so the store works with every tool
-    format_of(dt.cast()?)?;
+    dtype_from(dt.cast()?)?;
     let zarr = zarr(py)?;
     if path.exists() {
         return Err(PyValueError::new_err(format!("{} exists; a new store is never written over something", path.display())));
@@ -486,9 +486,9 @@ impl Cube {
     ///
     /// Write the cube as an RSF file with the `gb` tools' writer, so the
     /// binary lands where a tool's would (under GB_DATAPATH, packed, or
-    /// beside) and the header reads the same. RSF has no double complex, so
-    /// a complex128 cube is refused: write it to a zarr store, or narrow it
-    /// with `astype("c8")` first.
+    /// beside) and the header reads the same. RSF has no data_format for
+    /// complex128, int64, int8 or the unsigned types past uint8, so a cube
+    /// of one of those is refused: write it to a zarr store instead.
     #[pyo3(signature = (path, *, pack=false, beside=false))]
     fn write(&self, py: Python<'_>, path: PathBuf, pack: bool, beside: bool) -> PyResult<()> {
         write_rsf(py, self.data.bind(py), &self.meta, &path, pack, beside)

@@ -286,11 +286,27 @@ def test_rsf_refuses_complex128_before_writing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     spec = gr.fft1(Cube(np.zeros((2, 8), "f8"), (Axis(8, 0.004), Axis(2))))
     assert spec.dtype == np.complex128
-    with pytest.raises(ValueError, match="no double complex"):
+    with pytest.raises(ValueError, match="no data_format for complex128"):
         spec.write("spec.rsf", pack=True)
     assert not (tmp_path / "spec.rsf").exists()
     spec.write("spec.zarr")
     assert gr.open("spec.zarr").dtype == np.complex128
+
+
+@pytest.mark.parametrize("dt", ["i8", "u2", "i1", "u8"])
+def test_any_integer_goes_through_a_store_and_a_stream_but_not_rsf(tmp_path, monkeypatch, dt):
+    monkeypatch.chdir(tmp_path)
+    a = (np.arange(24).reshape(4, 6) * 3).astype(dt)
+    c = Cube(a, (Axis(6, 0.5), Axis(4)))
+    for name in ("x.zarr", "x.arrows"):
+        c.write(name)
+        back = gr.open(name)
+        assert back.dtype == np.dtype(dt) and np.array_equal(back.data, a)
+        w = gr.window(name, n={1: 2})
+        assert w.dtype == np.dtype(dt) and np.array_equal(w.data, a[:, :2])
+    with pytest.raises(ValueError, match=f"no data_format for {np.dtype(dt).name}"):
+        c.write("x.rsf", pack=True)
+    assert not (tmp_path / "x.rsf").exists()
 
 
 def test_rsf_refuses_more_than_nine_axes_before_writing(tmp_path, monkeypatch):

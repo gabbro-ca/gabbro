@@ -56,7 +56,7 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
 
 /// Along axis 1 alone the traces stream through a block at a time; along
 /// a slower axis the whole input is held in memory, and a working copy.
-/// The output keeps the input's format (xdr stays xdr).
+/// The output keeps the input's type.
 pub fn run(m: &ArgMatches) -> Result<()> {
     let a: Args = cli::parse(m)?;
     cli::run_step("smooth", m, &a.common, a.mem, step(m)?)
