@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-02 10:00 MST
+Updated 2026-12-03 22:35 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -98,4 +98,7 @@ make install PREFIX=$HOME/.local
 This places `gb` and its links in `$PREFIX/bin`, with the Python
 package where `gb` finds it on its own, the bash completion, and the
 C headers and library for a program of your own. `PATH` is then the
-whole environment.
+whole environment. An install over an older one takes away the links
+of tools removed since, and `make uninstall PREFIX=$HOME/.local`
+takes out what the install placed and nothing else
+([getting started](getting-started.md) lists it).

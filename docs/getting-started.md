@@ -47,6 +47,15 @@ To use it from anywhere, install it and put one directory on PATH:
 make install PREFIX=$HOME/.local    # or cmake --install build --prefix ...
 ```
 
+An install over an older one takes away the link of a tool removed
+or renamed since, and leaves alone a link to any other launcher.
+`make uninstall PREFIX=$HOME/.local` (the same `PREFIX` and `DESTDIR`
+as the install) takes out what the install placed and nothing else:
+`gb` and every link to it, `lib/gabbro`, the completion file
+`share/bash-completion/completions/gb`, this version's modulefile,
+`include/gb`, `lib/libgb.a` and `share/doc/gabbro`. After a cmake
+install, `xargs rm -f < build/install_manifest.txt` does the same.
+
 Either one places `gb` and a link per tool (`gb list | wc -l` counts
 them) in `$PREFIX/bin`, the python package in
 `$PREFIX/lib/gabbro/python`, where the launcher looks for it on its
