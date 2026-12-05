@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -53,6 +53,8 @@ typedef struct {
     const char *cmd;
     const char *expect;     /* a line of the output, or of stderr    */
     int         refuses;    /* the example shows a refusal            */
+    const char *needs;      /* python modules it needs, comma list    */
+    const char *needs_doc;  /* the same, with how to install them     */
 } gb_example;
 
 /* tagged, so that gbcli.h can forward-declare it without pulling this

@@ -64,7 +64,10 @@ doc    = "the windowed volume, time on axis 1 and receivers on axis 2; stdin whe
 
 [[example]]
 title   = "The mask itself: one everywhere but at the spike"
-cmd     = "{gb}spike n1=8 k1=4 | {gb}eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null && {gb}disfil m.rsf"
+cmd     = '''
+{gb}spike n1=8 k1=4 |
+{gb}eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null &&
+{gb}disfil m.rsf'''
 expect  = "0:             1            1            1            0            1"
 
 [[example]]

@@ -112,7 +112,10 @@ doc    = "the layered columns: n1 = 3 (thickness m, Vp m/s, Vs m/s) or 4 (and de
 
 [[example]]
 title   = "A uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity 0.9194 Vs at any frequency"
-cmd     = "{gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | {gb}rayleigh fmin=1 fmax=1 nf=1 out=c.rsf && {gb}disfil c.rsf"
+cmd     = '''
+{gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 |
+{gb}rayleigh fmin=1 fmax=1 nf=1 out=c.rsf &&
+{gb}disfil c.rsf'''
 expect  = "0:     1838.8033"
 
 [[example]]

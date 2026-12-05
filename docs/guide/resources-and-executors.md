@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-03 22:53 MST
+Updated 2026-12-04 23:23 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -59,7 +59,9 @@ mask, the cgroup's cpuset, and `SLURM_CPUS_ON_NODE` when it is set:
 
 <!-- run -->
 ```sh
-python3 -c "from gabbro.flow import node_cpus, local_budget; print(node_cpus(), local_budget())"
+python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print(node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -83,8 +85,12 @@ budget is that host's:
 
 <!-- run -->
 ```sh
-salloc -n1 -c2 --time=00:05:00 python3 -c "from gabbro.flow import node_cpus, local_budget; print('salloc', node_cpus(), local_budget())"
-salloc -n1 -c2 --time=00:05:00 srun python3 -c "from gabbro.flow import node_cpus, local_budget; print('step  ', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('salloc', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 srun python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('step  ', node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -115,7 +121,8 @@ shell script that writes the count it was given into its output
 <!-- run -->
 ```sh
 mkdir -p threads && cd threads
-printf '#!/bin/sh\nfor last; do :; done\nprintf "%%s\\n" "$OMP_NUM_THREADS" > "$last"\n' > threads.sh
+printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
+    'printf "%s\n" "$OMP_NUM_THREADS" > "$last"' > threads.sh
 chmod +x threads.sh
 ```
 
@@ -284,13 +291,14 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
+grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' \
+    .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
 ```
 
 <!-- output -->
 ```text
 submitted 2 job(s): wind=98 smooth=99
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 .gabbro/slurm/wind.sb:#SBATCH --cpus-per-task=2
 .gabbro/slurm/wind.sb:#SBATCH --mem=1G
 .gabbro/slurm/wind.sb:#SBATCH --time=00:05:00
@@ -336,7 +344,8 @@ def build(f):
 <!-- run -->
 ```sh
 SBATCH_PARTITION=ci gb run --executor slurm -f part.py
-id=$(python3 -c "import json; print(json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
+id=$(python3 -c "import json; print(
+    json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
 while squeue -h -j "$id" 2>/dev/null | grep -q .; do sleep 2; done
 sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 ```
@@ -344,7 +353,7 @@ sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 <!-- output -->
 ```text
 submitted 1 job(s): part=191
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 191|gb:part|other
 ```
 <!-- expect: submitted 1 job(s): part= -->
@@ -403,8 +412,11 @@ tasks the second.
 queue says; only for the rest does it read `squeue` (for our user) and
 `sacct` (for the history), giving `running`, `pending` (with SLURM's
 reason), `failed` (with the exit and the log directory), `unverified`
-(SLURM says completed, but no verified result exists, which is a
-rebuild), `unknown` (neither the queue nor the accounting knows it),
+(SLURM says completed, but no verified result exists: the output is
+missing or is not the one the job recorded, and the task runs again
+at the next `gb run`; on an NFS home a result asked for in the first
+seconds after its job ends reads this way too, tutorial 3),
+`unknown` (neither the queue nor the accounting knows it),
 or `stale` (no job of it was submitted, with the reason `gb plan`
 gives for running it, such as `output wind.rsf is missing`; in a flow
 that has submitted jobs before, the reason follows `not submitted;`).

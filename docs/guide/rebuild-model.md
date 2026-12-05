@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 22:50 MST
+Updated 2026-12-04 23:24 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -46,7 +46,7 @@ was interrupted and what was running, and exits with status 130.
 
 The key is a digest of six components:
 
-$$\text{key} = H(\text{tool identity} \thinspace\Vert\thinspace \text{canonical params} \thinspace\Vert\thinspace \text{input digests} \thinspace\Vert\thinspace \text{env subset} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output})$$
+$$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \\ &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
 - **Tool identity**: the tool's name and version (`window@0.1.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
@@ -227,7 +227,9 @@ behind a header that does not change:
 ```sh
 mkdir -p ~/gb-guide/rebuild-model/split && cd ~/gb-guide/rebuild-model/split
 gbspike n1=100 n2=4 k1=30 > raw.rsf
-printf "from gabbro import tools as T\n\n\ndef build(f):\n    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])\n" > flow.py
+printf '%s\n' 'from gabbro import tools as T' '' '' 'def build(f):' \
+    "    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])" \
+    > flow.py
 gb run --jobs 1
 python3 -c "
 from gabbro.io import rsf
@@ -318,7 +320,9 @@ comparison gives way to one phrase:
 
 <!-- run -->
 ```sh
-sed -i.bak 's/pipeline=\[T.smooth(rect1=5)\]/pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]/' flow.py
+old='pipeline=\[T.smooth(rect1=5)\]'
+new='pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]'
+sed -i.bak "s/$old/$new/" flow.py
 gb why smooth.rsf
 ```
 
@@ -483,7 +487,7 @@ local pool: 2 cpus (--jobs)
 
 The stat tier missed the edit, as designed, and `--verify hash`
 caught it. The run then shows the decision made again at run time:
-the flipped byte sits in sample 1000 of the last trace, which
+the flipped byte is in sample 1000 of the last trace, which
 `window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
 bytes and `smooth2`, planned to run, was spared.
 
@@ -631,7 +635,9 @@ way in two processes, so it is refused at plan time, naming it:
 
 <!-- run: refuses -->
 ```sh
-sed -i.bak "s/params={'tag': 'a'}/params={'tag': 'a', 'lock': __import__('threading').Lock()}/" flow.py
+old="params={'tag': 'a'}"
+new="params={'tag': 'a', 'lock': __import__('threading').Lock()}"
+sed -i.bak "s/$old/$new/" flow.py
 gb plan
 ```
 

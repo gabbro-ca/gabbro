@@ -1,6 +1,6 @@
 # Velocity analysis of CMP gathers of known velocity
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 19:24 MST
 
 We recover the rms velocity of three synthetic CMP gathers from their
 semblance scans, correct each gather's moveout with the picked
@@ -39,7 +39,7 @@ The picker finds the semblance peaks in time (local maxima of at
 least 0.3, at least 0.2 s apart) and takes each pick as the
 semblance-weighted centroid of the scan within 40 ms of the peak,
 where the semblance is within 5% of the peak's. We first picked the
-single highest sample instead, and measured that it sits two or three
+single highest sample instead, and measured that it is two or three
 samples off $t_0$ on a tilted ridge of the scan; at the farthest
 offset that left up to 1.14 samples of residual moveout, where the
 centroid leaves at most 0.27 over the five noise seeds we ran.
@@ -72,9 +72,9 @@ the tool says.
 cmp-a                        run  this task has not run before
 |-- scan-0                   run  upstream cmp-a will rebuild
 |   |-- pick-cmp-a           run  upstream scan-0 will rebuild
-|   |   |-- cmp-a-nmo        run  upstream cmp-a will rebuild
+|   |   |-- cmp-a-nmo        run  upstream cmp-a and pick-cmp-a will rebuild
 |   |   |   |-- cmp-a-stack  run  upstream cmp-a-nmo will rebuild
-|   |   |   `-- draw         run  upstream cmp-a will rebuild
+|   |   |   `-- draw         run  upstream cmp-a, scan-0, pick-cmp-a and cmp-a-nmo will rebuild
 |   |   `-- draw             ...  shown above
 |   `-- draw                 ...  shown above
 |-- cmp-a-nmo                ...  shown above
@@ -82,13 +82,13 @@ cmp-a                        run  this task has not run before
 cmp-b                        run  this task has not run before
 |-- scan-1                   run  upstream cmp-b will rebuild
 |   `-- pick-cmp-b           run  upstream scan-1 will rebuild
-|       `-- cmp-b-nmo        run  upstream cmp-b will rebuild
+|       `-- cmp-b-nmo        run  upstream cmp-b and pick-cmp-b will rebuild
 |           `-- cmp-b-stack  run  upstream cmp-b-nmo will rebuild
 `-- cmp-b-nmo                ...  shown above
 cmp-c                        run  this task has not run before
 |-- scan-2                   run  upstream cmp-c will rebuild
 |   `-- pick-cmp-c           run  upstream scan-2 will rebuild
-|       `-- cmp-c-nmo        run  upstream cmp-c will rebuild
+|       `-- cmp-c-nmo        run  upstream cmp-c and pick-cmp-c will rebuild
 |           `-- cmp-c-stack  run  upstream cmp-c-nmo will rebuild
 `-- cmp-c-nmo                ...  shown above
 16 of 16 task(s) would run

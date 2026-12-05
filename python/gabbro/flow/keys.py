@@ -52,6 +52,8 @@ import sys
 ## result in existence stops matching. 2: the output path joined the
 ## key (2026-09-26), so a record made under 1 misses cleanly.
 ENGINE_VERSION = '2'
+'''the version of what a task key means, part of every key: a record
+made under another version misses cleanly.'''
 
 
 class Unfoldable(ValueError):

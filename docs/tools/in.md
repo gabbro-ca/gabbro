@@ -38,7 +38,7 @@ measured, never loaded.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Describe a file**
 
@@ -66,8 +66,12 @@ note="field"
 
 **A chunkstore answers the same question in the same shape**
 
+Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
+
 ```sh
-gbspike n1=6 n2=4 pack=y > c.rsf && gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && gbin c.zarr
+gbspike n1=6 n2=4 pack=y > c.rsf &&
+gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&
+gbin c.zarr
 ```
 
 prints:

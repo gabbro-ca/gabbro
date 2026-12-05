@@ -39,7 +39,7 @@ Any element type passes through unchanged.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Ten samples into segments of four every two: four segments**
 

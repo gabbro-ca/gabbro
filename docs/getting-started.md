@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-04 08:55 MST
+Updated 2026-12-04 23:24 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -13,33 +13,45 @@ After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`
 A C99 compiler and make are the only requirements:
 
 ```sh
-make                            # everything lands in build-make/
-make test WERROR=1              # the suite that needs nothing else
-make check                      # the whole gate, python suites included
+make                            # everything is built in build-make/
+make test                       # optional: the suite that needs nothing else
 export PATH="$PWD/build-make:$PATH"
 ```
 
-`make test` is the C and shell suite; `make check` is the gate the
-project is judged by, running it and then every python suite ci
-runs (the numpy reference suite, the wrappers, the examples, the
-format crosscheck, and the flow engine's suites), each also a
-target of its own. The python suites are plain runners that print
-a summary and exit nonzero on a failure; pytest collects nothing
-from them, by design. Those suites need the python package, which
-needs python 3.11 or newer, with its test, zarr, and plot extras, so
-install it first, in a venv. This is the one install block; the
-examples page and the tutorials point here:
+That is the build: `gb list` now names every tool. `make test` is the
+C and shell suite. The python package, which the flows and
+`import gabbro` use, needs python 3.11 or newer; install it in a
+venv. This is the one install block; the examples page and the
+tutorials point here:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate   # python 3.11 or newer
-python3 -m pip install --upgrade pip            # an old pip fails on the editable install
-python3 -m pip install -e ".[test,zarr,plot]"   # the package and its extras
+python3 -m venv .venv                   # a python of its own (3.11 or newer),
+. .venv/bin/activate                    # used from here on
+python3 -m pip install --upgrade pip    # an old pip fails the editable install
+python3 -m pip install -e ".[plot]"     # the package, numpy and matplotlib
 ```
+
+Where the system's `python3` is older than 3.11, as it is on Rocky 9
+(3.9), the last line fails; make the venv with a newer one by name,
+`python3.11 -m venv .venv`, or after loading the site's python
+module.
+
+`make check` is the gate the project is judged by, and a contributor's
+step, not a user's: it runs `make test` and then every python suite ci
+runs (the numpy reference suite, the wrappers, the examples, the
+format crosscheck, and the flow engine's suites), each also a target
+of its own. It needs the venv above and two extras more
+(`python3 -m pip install -e ".[test,zarr,plot]"`), so it comes after
+that block, and it takes several minutes (`../CONTRIBUTING.md`,
+sect. 4). The python suites are plain runners
+that print a summary and exit nonzero on a failure; pytest collects
+nothing from them, by design.
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.
-(CMake works too, `cmake -B build && cmake --build build`, and ci
-builds both ways; make is the shorter path.)
+(CMake works too, `cmake -B build && cmake --build build`, which
+puts `gb` and its links in `build/src/cli`, and ci builds both ways;
+make is the shorter path.)
 
 To use it from anywhere, install it and put one directory on PATH:
 
@@ -66,20 +78,26 @@ the whole environment, so `gb run` works from any directory. The
 install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
 $PREFIX/share/modulefiles`, then `module load gabbro`); it prepends
-`bin` to PATH and nothing else, so it sits beside a Madagascar module
+`bin` to PATH and nothing else, so it works beside a Madagascar module
 without touching it. For `import gabbro` in a script of our own, the
-install block above does it (pure python, numpy only before the
-extras).
+venv block under Build does it (pure python, numpy only before the
+extras); `make install` alone does not.
 
 One setting completes the setup: where binaries go.
 
 ```sh
-export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own, gabbro's alone
+export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own,
+                                            # gabbro's alone
+# a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
 `/scratch/$USER/gabbro` (or the site's spelling of a per-user
-scratch) is the preferred choice. A root shared between users, or
-Madagascar's `DATAPATH` root itself, puts other people's files and
+scratch) is the preferred choice on a cluster. A laptop has no
+`/scratch`, and a tool pointed there stops with `cannot create
+directory '/scratch'`; any directory of our own does instead, and
+`$HOME/gabbro-data` is the one these pages use. The tools make the
+directory the first time they write to it. A root shared between
+users, or Madagascar's `DATAPATH` root itself, puts other people's files and
 other tools' files in `gb orphans`' scan, under permissions we may
 not hold. Without `GB_DATAPATH`, a named output is refused until it
 is set or a packed file is asked for.
@@ -97,13 +115,13 @@ New here? The rules that keep data findable, in one place:
   headers stay on backed-up storage; only the large binaries go to
   scratch, and gabbro puts them there itself. Writing a header
   inside `GB_DATAPATH` prints a loud caution.
-- **Every binary lands at a path that spells out where its header
+- **Every binary is written at a path that spells out where its header
   is**: `$GB_DATAPATH/myhome/<path under home>/name@`, or
   `$GB_DATAPATH/<absolute path>/name@` elsewhere (a top-level `myhome`,
   `myhome_` and so on there takes one underscore more). No random names.
   `gbin name.rsf` shows it; `gb orphans` lists the ones whose header
   is gone.
-- **A file that must travel or survive a scratch purge: `pack=y`.**
+- **A file that must travel, or still be there after a scratch purge: `pack=y`.**
   One self-contained file.
 
 ## The file format
@@ -114,7 +132,9 @@ origins `o#=`, labels, and a `data_format`. The samples themselves
 are the binary, and the header's `in=` says where it is: inline
 after the header (`in="stdin"`, a packed file), or a separate file
 named `<name>@`. A reader follows `in=` and nothing else, so every
-layout below reads back with gabbro and with Madagascar alike.
+layout below reads back with gabbro and with Madagascar alike. Data
+of our own in another format (SEG-Y, SU, SAC, or one gabbro does not
+read) comes in by the routes of `guide/formats.md`.
 
 Where a writer puts the binary is one rule, shared by every tool,
 by `rsf.create` in python, and by the flow engine:
@@ -135,8 +155,8 @@ the named output it is.
 
 Under `GB_DATAPATH` the binary's path mirrors the header's own
 location (`myhome/<path under home>/name@`, or the absolute directory
-elsewhere; home is the passwd entry and a symlinked spelling lands
-where the header really is), so a binary names its header, two
+elsewhere; home is the passwd entry and a symlinked spelling resolves
+to where the header really is), so a binary names its header, two
 headers with one name in two places never share, and the mapping
 runs backwards exactly, which is what `gb orphans` relies on. Outside
 the home, a top-level `myhome`, `myhome_` and so on takes one
@@ -175,7 +195,7 @@ a flow file:
   sidecars.
 
 `binary=beside` is the rare escape for a header and binary that
-must sit side by side; a packed file is the better answer whenever
+must be side by side; a packed file is the better answer whenever
 the two travel together, and the tool says so on stderr.
 
 ## A first pipeline
@@ -186,8 +206,23 @@ gbspike n1=1000 n2=100 k1=500 mag=2 > spikes.rsf
 gbin spikes.rsf                 # describe: shape, sampling, size
 gbwindow f1=300 n1=400 j2=2 < spikes.rsf | gbsmooth rect1=3 > smooth.rsf
 gbattr smooth.rsf               # statistics over the values
-gbdisfil count=10 smooth.rsf    # the first ten values, as text
+gbwindow n2=1 f1=196 n1=8 < smooth.rsf | gbdisfil   # eight values around
+                                                    # the event, as text
+gbgrey out=smooth.png < smooth.rsf    # a picture of it
 ```
+
+`gbattr` ends with `max = 0.6666667 at 200 1`: the spike of 2 at
+sample 500, smoothed over three samples, is at sample 200 of the
+window, and the eight values printed are 0, 2/9, 4/9, 6/9, 4/9, 2/9,
+0, 0.
+
+The last line draws the file. Every picture here is a file, written
+as a png, pdf or svg by `gbgrey`, `gbwiggle` or `gbgraph`, and no tool
+opens a window: we look at it with `open smooth.png` on a Mac or
+`xdg-open smooth.png` on Linux. The three tools need the python of
+the install block above, for numpy and matplotlib.
+`guide/looking-at-data.md` has the rest: wiggles, curves and spectra,
+panels, overlays and a colour bar.
 
 Every value that pipeline reports has a closed form; the derivation
 is in `tests/tools/test_reference.py` under `test_pipeline`.
@@ -209,10 +244,11 @@ gbwindow --n1 400 --j1 2 -i in.rsf -o out.rsf   # posix-style
 
 Positionals are input then output (`gbwindow n1=400 in.rsf
 out.rsf`), and a `-` in either slot means the standard stream, which
-is how a tool sits mid-pipe when it also needs a named file:
+is how a tool in the middle of a pipe also takes a named file:
 `gbcat axis=2 - other.rsf`. Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
-`-` names it.
+`-` names it, and every positional of theirs is an input: their
+output is the redirect or `-o`.
 
 Unknown parameters are refused at parse time, not bound and
 misread. One exception by design: `put` and `math` accept keys they
@@ -236,11 +272,12 @@ Madagascar with `1e-07` in them read fine.
 `gb` is one binary wearing every name, and the names come in two
 kinds. A tool answers to two spellings of the same program:
 `gb window n1=400` and `gbwindow n1=400` are identical, the
-prefixed form being a link `make install` lays down per tool so a
-Madagascar pipeline ports with a one-letter change (`sfwindow`
-becomes `gbwindow`). The verbs (`list`, `doc`, `find`, and the
+prefixed form being a link `make install` lays down per tool so
+that most tool names port with a one-letter change (`sfwindow`
+becomes `gbwindow`); `m8r-differences.md` lists where parameters
+and defaults differ. The verbs (`list`, `doc`, `find`, and the
 flow engine's `plan`, `why`, `run`, `clean`, `status`, `cancel`,
-`resources`, `lineage`, `orphans`) belong to the launcher alone:
+`resources`, `lineage`, `orphans`, `repro`) belong to the launcher alone:
 `gb list` works, `gblist` does not exist, and codegen refuses a
 tool named after a verb so the dispatch is never ambiguous. The
 rule of thumb: if it takes an `.rsf` in or out, both spellings
@@ -250,11 +287,14 @@ work; if it's about the toolbox or a flow, it's `gb <verb>` only.
 
 ```sh
 gb list                         # every tool and its summary
-gb doc window                   # the manual: usage, what it reads, parameters, examples
-gb find triangle                # search names, summaries, parameters, descriptions
-gbwindow --help                 # usage, then the reference
+gb doc window                   # the manual, on stdout: usage, inputs,
+                                # parameters, examples
+gb find triangle                # search names, summaries, parameters,
+                                # descriptions
+gbwindow --help                 # usage and the reference, on stderr:
+                                # 2>&1 | less to page it
 gbwindow --describe             # the same reference as json
-source completions/gb.bash      # tab completion (zsh: bashcompinit)
+source completions/gb.bash      # tab completion, in bash
 ```
 
 `gb find` reads all its words as one pattern, a case-insensitive
@@ -263,6 +303,14 @@ lists a tool whose name matches before one whose summary, parameters
 or description do; a parameter that matched prints its row, and a
 description the line that matched. When nothing matches it says so,
 and where the programs gabbro does not have are listed.
+
+In zsh the completion file needs bash's `complete` first, which two
+lines give, the first only if the startup file does not already run
+it: `autoload -U +X compinit && compinit`, then
+`autoload -U +X bashcompinit && bashcompinit`, then the `source` line.
+After `make install` the file is
+`$PREFIX/share/bash-completion/completions/gb`; source that one from
+the shell startup file.
 
 The same manuals live in `docs/tools/` as markdown. All of it is
 generated from each tool's `tool.toml`, so none of it can drift from
@@ -296,8 +344,9 @@ in the manual; say so.
 
 ## From python
 
-The python package needs no build; point at `python/` (or install
-it with the block under Build):
+The python package needs no build; from the checkout's root, with a
+python 3.11 or newer that has numpy, point at `python/` (or install
+it with the block under Build, and it imports from anywhere):
 
 ```python
 import sys
@@ -314,14 +363,35 @@ tools.window(n1=400, j1=2)      # ('window', {'n1': 400, 'j1': 2})
 
 `gabbro.io.rsf` reads and writes the format directly (`rsf.create`
 to write). `gabbro.tools` holds one typed wrapper per tool, checked
-against the same `tool.toml`; a typo is a `TypeError`. The wrappers
+against the same `tool.toml`; a typo is a `TypeError`. A tool or a
+parameter named like a python keyword takes a trailing underscore:
+`tools.in_()` for `gbin`, and `tools.convert(from_='segy', to='rsf')`
+for `gbconvert from=segy to=rsf`. The wrappers
 feed the flow engine (`gabbro.flow`), which plans and runs tool
 graphs with content-addressed caching; `tests/flow/README.md` is its
 tour. The engine runs the C tools and the python package does not
 carry them: build them (Build, above), install them with `make
-install`, and put them on `PATH`. `gb run` finds them itself; a
-`Flow` made in a script of our own finds them once it is given
-`f.resolver = gabbro.flow.resolve`.
+install`, and put them on `PATH`. `gb run` finds them itself. A flow
+can also be made and run in a script of our own, with no flow file:
+
+```python
+import gabbro.flow
+from gabbro import tools
+
+f = gabbro.flow.Flow(workdir='.gabbro')         # where the cache is kept
+f.resolver = gabbro.flow.resolve                # find the tools on PATH
+f.run('smooth.rsf', pipeline=[tools.spike(n1=1000, n2=100, k1=500, mag=2),
+                              tools.smooth(rect1=3)])
+done = f.run(executor=gabbro.flow.ProcExecutor(f))   # 1 the first time, 0 the second
+```
+
+`Flow` needs its `workdir`, and the last line needs its executor:
+`f.run()` with no target brings the flow up to date, and
+`ProcExecutor` is what runs a tool. It runs tool tasks only. A flow
+that also has python actions, as most of the examples do, is run by
+`gb run`, which chooses per task; no public name does that from a
+script. `guide/python-cookbook.md` has the recipes: files, a python
+function as a task, a tool on an array in memory, a notebook.
 
 ## A first flow
 
@@ -338,9 +408,19 @@ def build(f):
     wind = f.run('wind.rsf',
                  pipeline=[T.spike(n1=1000, n2=100),
                            T.window(n1=400, j1=2)])
-    f.run('smooth.rsf', inputs=[wind],
+    f.run('sm.rsf', inputs=[wind],
           pipeline=[T.smooth(rect1=5)])
 ```
+
+The targets are `wind.rsf` and `sm.rsf`, names nothing above used, on
+purpose: `gb run` writes each target whether or not a file of that
+name is already there, and `gb clean` then removes it, so a target
+should never take the name of a file we made by hand.
+
+Coming from a build file, each habit (the dry run, the clean, one
+rule per shot, a rule with two targets, forcing a rebuild) is beside
+what replaces it in the table of `m8r-differences.md`, "The flow
+engine replaces SConstruct".
 
 Tool names resolve to the binaries beside `gb` on their own; the
 `gabbro.tools` wrappers typo-check keywords as we write them, and
@@ -352,11 +432,17 @@ it, as *"window: no option named 'j1x'. try --help"*). A file a tool reads throu
 (`winselect drop=idx.rsf`, `xcorr recs=recs.rsf`) is still listed in
 `inputs=`, after the stream it filters, so the engine tracks it; it
 stays off the command line's positionals because the parameter
-names it. Where a pipeline is the
+names it. Every other input is handed to the first tool of the
+pipeline by position, and a tool that reads one input takes a second
+positional as its output and writes over it: list a file in
+`inputs=` only when the first tool reads it or a parameter names it,
+never to order two tasks. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
-remains for tasks no tool covers. A flow imports its own helper
+remains for tasks no tool covers, and `guide/python-cookbook.md`
+says what such a function receives, what it must write, and what
+makes the engine run it again. A flow imports its own helper
 modules from the directory of the flow file, which `gb` puts last on
 python's path: after the standard library and everything installed,
 so a file lying in a data directory (`numpy.py`, a `gabbro/` folder)
@@ -380,7 +466,7 @@ gb clean --orphans # remove gabbro-made files no current task claims
 A gabbro-made file is one with a `.prov.json` sidecar; renaming a
 target mid-project leaves the old output behind, `gb clean` names
 such orphans, and `--orphans` removes them. A file without a
-sidecar is somebody else's and is never touched, and so is a
+sidecar is somebody else's and `gb clean` never touches it, and so is a
 subdirectory holding another flow (its own `flow.py` or work
 directory).
 
@@ -396,6 +482,8 @@ The local budget is the node's cores, bounded by a SLURM
 allocation's cpus and by the cgroup's cpuset where one is smaller,
 less two that the driver keeps for its planning and for hashing
 outputs as they are written. A task declares what its tool uses
+with `Resources`, which a flow file imports with
+`from gabbro.flow import Resources`
 (`Resources(cpus=8)` runs it on eight threads and takes eight of
 the budget); `Resources(cpus=0)` declares that it takes all of the
 budget, runs alone on the whole of it, and is for a tool that
@@ -408,7 +496,8 @@ the site, not about the flow, so leave them out of `Resources` and
 let `sbatch` read its own variables:
 
 ```sh
-export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>   # once per project shell
+# once per project shell
+export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>
 ```
 
 A `Resources` value, when set, wins over them.
@@ -450,13 +539,14 @@ wraps instead of overflowing and keeps a plain arrow; widen the
 terminal and the full art comes back, and `--tree` is always the
 exact wiring. All three only print; `gb plan` never writes a file.
 
-A second `gb run` runs nothing; change `j1` and `gb why smooth.rsf`
+A second `gb run` runs nothing; change `j1` and `gb why sm.rsf`
 answers `upstream wind will rebuild ... stage 2 (window): param j1
 changed (2 -> 4)`. Running that edit is refused, correctly:
 decimating 1000 samples by `j1=4` leaves 250, fewer than the
 `n1=400` the stage asks to keep, and the error names the stage. The
 refusal is the contract: a mistake costs a clear error, never a
-stale or corrupt output.
+corrupt output and never a stale one taken for current (`gb status`
+marks `sm.rsf` stale until the flow is put right).
 A flow output is packed by default, one file per target; set
 `pack=False` on a task (`f.run(..., pack=False)`) or `f.pack = False`
 for the flow to split it, and the binary goes to the `GB_DATAPATH`
@@ -469,9 +559,11 @@ tool (per stage, for a pipeline), its parameters, input digests,
 and timings. The header itself
 carries a `# tool version params < inputs` history line per tool
 (see `docs/specs/rsf-v1.md`), deterministic and clock-free, so a
-bare `.rsf` that loses its sidecar still says how it was made. The cache lives in
-`.gabbro/` beside the flow file; `--verify hash` rehashes everything
-instead of trusting stat fingerprints.
+bare `.rsf` that loses its sidecar still says how it was made. The
+cache lives in `.gabbro/` in the directory `gb` is run from, where the
+outputs go too: `-f` names a flow file elsewhere and does not change
+directory, so run `gb` from the flow's own directory. `--verify hash`
+rehashes everything instead of trusting stat fingerprints.
 
 ## When something refuses
 

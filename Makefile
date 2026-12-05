@@ -263,7 +263,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean checkwidth
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -334,7 +334,7 @@ sweeptmp:
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam checkinstall
+       exampleflows checkcite checkseam checkinstall checkwidth
 	@echo "check: every suite passed"
 
 asan:
@@ -512,6 +512,13 @@ checkseam:
 	@$(PYTHON) -B scripts/check_seam.py --self-test
 	@$(PYTHON) -B scripts/check_seam.py
 
+## no line of a shell block on the reader's pages is wider than the 80
+## characters a code box of the site shows (issue #273); the self-test
+## proves a long line is caught and a broken one is not. stdlib only.
+checkwidth:
+	@$(PYTHON) -B scripts/check_code_width.py --self-test
+	@$(PYTHON) -B scripts/check_code_width.py
+
 ## the manual as one searchable pdf, toc and index included, from the
 ## guides, the generated tool pages, and the specs (pet-peeves 21).
 ## needs pandoc and a latex; nothing else in the build does.
@@ -611,17 +618,29 @@ tutorials: tools
 ## figures, and every tutorial that marks a figure, then mkdocs over
 ## docs/ in strict mode, into build-site/site.
 ## needs the python package's docs and plot extras; nothing else in the
-## build does. NO_MKDOCS_2_WARNING silences a banner, not a warning.
+## build does, so the first line says so before the minute of flows and
+## tutorials that comes ahead of mkdocs.
+## NO_MKDOCS_2_WARNING silences a banner, not a warning.
 site: tools
+	@$(PYTHON) -c 'import mkdocs, material, mkdocstrings' 2>/dev/null || { \
+	    echo 'make site: $(PYTHON) has no mkdocs, mkdocs-material or mkdocstrings: the site needs the docs and plot extras, $(PYTHON) -m pip install -e ".[plot,docs]"' >&2; \
+	    exit 1; }
 	@$(PYTHON) -B scripts/build_gallery.py --build $(BUILD)
 	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD) --figures build-site/figures
 	@NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build
 
 ## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and
 ## 9c): every page from a tracked file, every link resolving, the tool
-## index agreeing with --describe, and the brand swappable.
+## index agreeing with --describe, every display formula within its
+## column at a phone's width and a desktop's (headless chrome, skipped
+## out loud without one), and the brand swappable. the site is
+## built a second time as mike builds the version dev, and its 404 page
+## held to /dev/, the directory that version is served from (#276).
 checksite: site
+	@$(PYTHON) -B scripts/check_site.py --self-test
 	@$(PYTHON) -B scripts/check_site.py --build $(BUILD)
+	@MIKE_DOCS_VERSION=dev NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build --quiet --site-dir build-site/version-dev
+	@$(PYTHON) -B scripts/check_site.py --site build-site/version-dev --base /dev/
 	@$(PYTHON) -B scripts/check_brand.py
 
 ## the corpus is real user data and is never committed. point CORPUS at

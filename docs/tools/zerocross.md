@@ -84,7 +84,7 @@ correlations are held at a time.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The stations are required**
 
@@ -101,7 +101,10 @@ zerocross: recs= must be given
 **A block that vanishes in a diffuse field has no kernel**
 
 ```sh
-gbspike n1=2 n2=2 > r.rsf; gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | gbput xcorr_blocks=ZZ,RT | gbzerocross recs=r.rsf block=RT
+gbspike n1=2 n2=2 > r.rsf
+gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+gbput xcorr_blocks=ZZ,RT |
+gbzerocross recs=r.rsf block=RT
 ```
 
 refuses with:

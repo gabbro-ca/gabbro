@@ -35,12 +35,15 @@ by block; nothing is held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Subtract one file from another**
 
 ```sh
-gbspike n1=4 mag=1 > a.rsf; gbspike n1=4 mag=2 > b.rsf; gbadd scale=1,-1 a.rsf b.rsf | gbdisfil
+gbspike n1=4 mag=1 > a.rsf
+gbspike n1=4 mag=2 > b.rsf
+gbadd scale=1,-1 a.rsf b.rsf |
+gbdisfil
 ```
 
 prints:

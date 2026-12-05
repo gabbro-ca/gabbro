@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 15:29 MST
+Updated 2026-12-03 22:37 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -22,9 +22,12 @@ A C99 compiler and make, nothing else:
 ```sh
 # on a Mac the threaded tools run on one thread unless asked: brew install libomp, then make OPENMP=y
 make                            # builds build-make/gb and the gb* links
-make test WERROR=1              # the smoke suite and the C suites, no python needed
-make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
-export GB_DATAPATH=/scratch/$USER/gabbro   # a scratch dir, gabbro's alone; split outputs put binaries here
+make test                       # optional: the smoke suite and the C suites,
+                                # no python needed
+make install PREFIX=$HOME/.local   # optional: PATH is then the whole
+                                   # environment
+export GB_DATAPATH=/scratch/$USER/gabbro   # a scratch dir, gabbro's alone;
+                                           # split outputs put binaries here
 # a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
@@ -46,6 +49,16 @@ export PATH="$PWD/build-make:$PATH"
 gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
     gbsmooth rect1=3 | gbattr
 ```
+
+The passive-seismic tools with a GPU backend (`gbxcorr`, `gbhvsr`,
+`gbellipticity`, `gbarraybeam`) are in a package of their own,
+`gabbro-passive`; `docs/install.md` says where it is and how to build
+it beside this one.
+
+A picture is one more stage: end the pipe in `gbgrey out=first.png`
+in place of `gbattr`, with a `python3` that has numpy and matplotlib
+on `PATH`, and open the file. `docs/guide/looking-at-data.md` has the
+rest.
 
 `gb list` names every tool; `gb doc <tool>` prints its manual
 (usage, what it reads, parameters, worked examples), `gb find
@@ -85,17 +98,22 @@ which is safe to skip. Then, in order:
 
 1. `docs/getting-started.md` to use the software.
 2. `docs/tutorials/README.md`, five tutorials meant to be followed in
-   order, and `examples/README.md`, ten flows that each hold their
+   order, and `examples/README.md`, eleven flows that each hold their
    outputs to a known answer; `examples/shot_gather` makes a gather,
    windows it, filters it, and plots it.
-3. `docs/guide/README.md` for the data model, axis ordering, the
-   rebuild model, resources and executors, and provenance; coming
+3. `docs/guide/README.md` for looking at data, formats and bringing
+   in data of our own, the data model, axis ordering, a python
+   cookbook, the rebuild model, resources and executors, and
+   provenance; coming
    from Madagascar, `docs/migrating/from-madagascar.md`.
 4. `PLAN.md` for the complete design, legal reasoning, and roadmap.
 5. `CLEANROOM.md` for the binding contribution rules. Read before writing
    any code that touches I/O, tool interfaces, or the flow engine.
 6. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
 7. `docs/adr/` for the decisions already made.
+
+Questions, bug reports, how to cite, and what gabbro does not do are
+in `docs/help.md`.
 
 ## Non-goals
 

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -43,7 +44,10 @@ doc    = "a generator: the table is made from the parameters"
 
 [[example]]
 title   = "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0"
-cmd     = "{gb}noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf 2>/dev/null && {gb}window f2=2 < srcs.rsf | {gb}disfil"
+cmd     = '''
+{gb}noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf &&
+{gb}window f2=2 < srcs.rsf |
+{gb}disfil'''
 expect  = "0:           100          500            0"
 
 [[example]]

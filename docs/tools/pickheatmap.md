@@ -101,7 +101,7 @@ dots volume is held in memory.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The pair table is required**
 
@@ -118,7 +118,8 @@ pickheatmap: pairs= must be given
 **One reference: curves= or ref=, not both**
 
 ```sh
-gbspike n1=4 | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
+gbspike n1=4 |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
 ```
 
 refuses with:

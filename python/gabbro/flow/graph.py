@@ -222,6 +222,8 @@ class ToolInfo:
 
 
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
+'''Resources(cpus=ALL_CPUS): the task takes the whole cpu budget and
+runs alone (ADR 0020).'''
 
 
 def normpath(path):
@@ -767,6 +769,33 @@ class Resources:
 
 @dataclass
 class Task:
+    '''one step of a flow: a tool run on its inputs to write one
+    output, or a python callable run in the tool's place. a flow takes
+    it through f.add(Task(...)).
+
+    Attributes:
+        name (str): unique in the flow; plan(), why() and the cli
+            name the task by it.
+        tool (str): the name of a tool the flow knows, registered
+            with f.tool() or found by its resolver.
+        inputs (list): the paths the task reads.
+        output (str): the one path the task writes.
+        params (dict): the tool's parameters by name, as its manual
+            names them; part of the task key.
+        action (callable): run in-process in place of the tool's
+            binary, as action(inputs, output, params), with the three
+            fields above; it writes output itself. with no binary
+            registered for the tool, the callable's code is the tool
+            part of the key, so editing it reruns the task.
+        pipeline (list): stages [(tool, params), ...] run as one shell
+            pipe with no intermediate on disk; when set, tool and
+            params are unused and each stage is keyed apart.
+        resources (Resources): what the task needs to run; None takes
+            the flow's default.
+        group (str): set by f.map(); one sbatch --array per group.
+        pack (bool): whether the output is one file with its binary
+            inline; None takes the flow's default (True).
+    '''
     name:     str
     tool:     str
     inputs:   list

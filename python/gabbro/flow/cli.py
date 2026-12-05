@@ -401,7 +401,7 @@ def _run_slurm(flow, args):
         return 0
     print(f'submitted {len(ids)} job(s): '
           + ' '.join(f'{t}={j}' for t, j in ids.items()))
-    print(f'logs land in {flow.workdir}/logs/<task>/; rerun gb plan '
+    print(f'logs are written to {flow.workdir}/logs/<task>/; rerun gb plan '
           f'after the queue drains to see what completed')
     return 0
 

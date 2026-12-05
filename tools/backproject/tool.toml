@@ -75,12 +75,21 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && {gb}window n1=4 < peaks.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |
+{gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \
+    margin=500 peakout=peaks.rsf out=maps.rsf &&
+{gb}window n1=4 < peaks.rsf |
+{gb}disfil'''
 expect  = "0:          1000            1            0            0"
 
 [[example]]
 title   = "The velocities must be said"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |
+{gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf'''
 expect  = "backproject: vels= must be given"
 refuses = true
 

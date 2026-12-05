@@ -40,7 +40,7 @@ gather           run  this task has not run before
 |-- taup         run  upstream gather will rebuild
 |   |-- y        run  upstream taup will rebuild
 |   |   `-- lty  run  upstream y will rebuild
-|   `-- draw     run  upstream gather will rebuild
+|   `-- draw     run  upstream gather and taup will rebuild
 |-- x            run  upstream gather will rebuild
 |   `-- lx       run  upstream x will rebuild
 `-- draw         ...  shown above
@@ -57,7 +57,7 @@ ok   dot-product test: <L x, y> = -56.586242, <x, L' y> = -56.586255, relative d
 ```
 
 - **Every line focuses to its own point.** Near each event's
-  $(\tau, p)$, the panel's extreme of the event's sign must sit within
+  $(\tau, p)$, the panel's extreme of the event's sign must lie within
   one sample and one slope step of it, and hold at least 90% of
   $n_x |a|$: along its own line every trace adds in phase. The 10%
   allows for the linear interpolation between time samples, which at

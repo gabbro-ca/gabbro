@@ -89,7 +89,9 @@ refuses = true
 
 [[example]]
 title   = "One reference: curves= or ref=, not both"
-cmd     = "{gb}spike n1=4 | {gb}pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf"
+cmd     = '''
+{gb}spike n1=4 |
+{gb}pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf'''
 expect  = "pickheatmap: give curves= or ref=, not both"
 refuses = true
 

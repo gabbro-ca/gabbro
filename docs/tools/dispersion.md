@@ -99,12 +99,14 @@ first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2**
 
 ```sh
-gbspike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | gbdispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | gbdisfil
+gbspike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |
+gbdispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 |
+gbdisfil
 ```
 
 prints:

@@ -216,6 +216,13 @@ def main():
           T.cp() == ('cp', {}))
     check('a keyword-named tool gets the trailing underscore',
           T.in_(json=True) == ('in', {'json': 'y'}))
+    check('a keyword-named parameter gets the trailing underscore',
+          T.convert(from_='segy', to='rsf')
+          == ('convert', {'from': 'segy', 'to': 'rsf'}))
+    check('the module docstring names both underscored spellings',
+          'in_()' in T.__doc__ and 'from_=' in T.__doc__)
+    check("convert's docstring names from_",
+          'from_' in T.convert.__doc__)
     check('an open tool takes extra keywords',
           T.math(expr='input-y', y='o.rsf')
           == ('math', {'expr': 'input-y', 'y': 'o.rsf'}))

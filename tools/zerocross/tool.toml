@@ -83,7 +83,11 @@ refuses = true
 
 [[example]]
 title   = "A block that vanishes in a diffuse field has no kernel"
-cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | {gb}put xcorr_blocks=ZZ,RT | {gb}zerocross recs=r.rsf block=RT"
+cmd     = '''
+{gb}spike n1=2 n2=2 > r.rsf
+{gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+{gb}put xcorr_blocks=ZZ,RT |
+{gb}zerocross recs=r.rsf block=RT'''
 expect  = "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
 refuses = true
 

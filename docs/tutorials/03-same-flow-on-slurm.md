@@ -9,7 +9,8 @@ did. Then we
 fan a pipeline out over several inputs with `f.map`, which becomes one
 job array, throttle it, cancel part of it, and resume. Last, we run
 the same flow again as `srun` steps inside an allocation. It takes
-about twenty minutes on an idle cluster.
+about forty-five minutes on an idle cluster, and longer where a job
+waits in the queue.
 
 **Where the output shown here came from.** Every output below was
 pasted from a run against a real SLURM 23.11.4 cluster of one node (4
@@ -32,10 +33,34 @@ facts about the site, not the flow; if the site needs them, we set
 them once per shell (`docs/getting-started.md`, A first flow):
 
 ```sh
-export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>
+export SBATCH_PARTITION=PARTITION SBATCH_ACCOUNT=ACCOUNT
+export SALLOC_PARTITION=PARTITION SALLOC_ACCOUNT=ACCOUNT
 ```
 
-The cluster above needed neither. From the root of the built
+with the site's names in place of the two words in capitals. `sbatch`
+reads the first pair and `salloc`, which the last section uses, reads
+the second: with only the first set, `salloc` asks for the default
+partition and charges the default account.
+
+Three more things are true of a shared cluster and of no laptop:
+
+- **A login node is shared.** Plain `gb run` takes every cpu of the
+  node it is on but two, so on a login node we say `gb run --jobs 2`,
+  or submit (`--executor slurm`), which runs nothing there.
+- **The data goes where the flow is.** A flow's outputs are packed,
+  one file each, into the flow directory, which here is in home and
+  counts against its quota. For large outputs we set `f.pack = False`
+  in `build(f)`: the headers stay in the flow directory and the
+  binaries go to `GB_DATAPATH` on scratch (`docs/getting-started.md`,
+  A first flow).
+- **A home served by NFS shows new files late.** A file a compute
+  node has just written can stay invisible on the login node for up to
+  a minute, and the engine does not yet wait for it (issue 233 in the
+  project's tracker). Two notes below say what that does to this
+  tutorial; a flow directory on a parallel filesystem does not have
+  the problem.
+
+The cluster above needed neither variable. From the root of the built
 checkout, we set up as before and copy tutorial 2's flow as that
 tutorial left it (its two edits included):
 
@@ -66,7 +91,7 @@ gb run --executor slurm
 <!-- output -->
 ```text
 submitted 3 job(s): gather=59 filtered=60 figure=61
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ```
 <!-- expect: submitted 3 job(s): gather= -->
 
@@ -82,7 +107,8 @@ task takes the defaults, one cpu, 4 GB, one hour:
 
 <!-- run -->
 ```sh
-grep -e '--cpus' -e '--mem' -e '--time' -e '--requeue' -e '--kill' .gabbro/slurm/filtered.sb
+grep -e '--cpus' -e '--mem' -e '--time' -e '--requeue' -e '--kill' \
+    .gabbro/slurm/filtered.sb
 ```
 
 <!-- expect -->
@@ -156,7 +182,18 @@ others, so an interactive allocation or another flow's jobs in our
 queue do not keep it waiting, as `squeue -u "$USER"` would. Where the
 site keeps accounting, `gb status` also writes each job's peak memory
 into its sidecar (`max_rss_mb`), which is what `gb resources suggest`
-reads later. A resubmission now finds nothing to do:
+reads later.
+
+**On an NFS home**, wait a minute after the queue drains before the
+first `gb status` or `gb plan`, where the loop above does not. Asked
+in the first seconds after a short job ends, either one finds the job
+finished and its output not yet visible, drops the job's record, and
+from then on reports the task as `unverified` and the plan as `run
+... this task has not run before`, although the output and its
+sidecar are in the directory and correct. Nothing is lost but the
+record: the next `gb run --executor slurm` runs that task again.
+
+A resubmission now finds nothing to do:
 
 <!-- run -->
 ```sh
@@ -233,7 +270,7 @@ squeue -u "$USER"
 <!-- output -->
 ```text
 submitted 9 job(s): rec1=174 rec2=175 rec3=176 rec4=177 filt-0=178_0 filt-1=178_1 filt-2=178_2 filt-3=178_3 mean=179
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 #SBATCH --array=0-3%2
              JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
                179        ci  gb:mean     root PD       0:00      1 (Dependency)
@@ -258,7 +295,11 @@ thousand.
 
 We change our mind about the second recording. `gb cancel --targets`
 cancels the jobs of the tasks named and of everything downstream of
-them, since a job waiting on a cancelled producer could never start:
+them, since a job waiting on a cancelled producer could never start.
+On an idle cluster these jobs run for about a second each, so the
+command has to follow the submission at once to find anything still
+queued; typed a few seconds later it reports jobs that had already
+finished, and the table below then shows every task done:
 
 <!-- run -->
 ```sh
@@ -331,7 +372,7 @@ gb status
 <!-- output -->
 ```text
 submitted 6 job(s): rec2=180 filt-0=181_0 filt-1=181_1 filt-2=181_2 filt-3=181_3 mean=182
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ok    rec1
 ok    rec2
 ok    rec3
@@ -423,6 +464,32 @@ done        figure            74.2   00:00:00        3.2M  vm
 ```
 <!-- expect: 3 task(s) ran as srun steps of job -->
 <!-- expect: 3 done -->
+
+At many sites a command given to `salloc` runs on the node `salloc`
+was typed on, the login node, while the steps run on the allocation's
+node. **On an NFS home** that driver can look for an output the step
+has just written, not see it yet, and stop with a traceback that ends
+`FileNotFoundError: [Errno 2] No such file or directory:
+'gather.rsf'`. It did so every time on the cluster where this note
+was made. Running the driver inside a batch job, on the node that
+writes the files, avoids it; this script ran there, from the same
+home, and the flow was up to date afterwards:
+
+```sh
+#!/bin/sh
+#SBATCH --job-name=gb-driver
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=1G
+#SBATCH --time=00:10:00
+#SBATCH --output=driver-%j.out
+gb run --executor srun
+```
+
+It is submitted with `sbatch` from the flow directory, from a shell
+where `gb` is on `PATH` and the partition and account are set as
+above. `--cpus-per-task` is the budget the steps share, so a larger
+flow asks for more, and the memory and the time are the whole run's.
 
 The two executors are opposites on purpose. Under `sbatch` the driver
 exits and nothing is lost if the login session drops; under `srun`

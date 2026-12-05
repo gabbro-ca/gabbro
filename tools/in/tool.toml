@@ -52,7 +52,10 @@ expect  = "note=\"field\""
 
 [[example]]
 title   = "A chunkstore answers the same question in the same shape"
-cmd     = "{gb}spike n1=6 n2=4 pack=y > c.rsf && {gb}convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && {gb}in c.zarr"
+cmd     = '''
+{gb}spike n1=6 n2=4 pack=y > c.rsf &&
+{gb}convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&
+{gb}in c.zarr'''
 expect  = "zarr v3 array, chunks of 3x2 (bytes,zstd)"
 needs   = ["zarr"]
 

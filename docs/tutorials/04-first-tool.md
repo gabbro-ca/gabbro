@@ -9,7 +9,7 @@ interface is generated from, then its C source, run the generator,
 build, run the examples the manual promises, pass the documentation
 gate, and hold the tool to an independent numpy reference. Axis
 ordering appears here a second time, from the C side: the loop order
-that matches axis 1 varying fastest. It takes about thirty minutes.
+that matches axis 1 varying fastest. It takes about forty-five minutes.
 
 The rules for a contribution are in `CONTRIBUTING.md` (sect. 3, how
 to add a tool) and `CLEANROOM.md`, and both bind; this tutorial walks
@@ -24,7 +24,10 @@ output shown is pasted from a real run.
 
 We work at the root of a built checkout, on a branch of our own
 (`git switch -c my-first-tool`), with the tools and the package set
-up as in the other tutorials:
+up as in the other tutorials. The project's scripts, the generator
+among them, need python 3.11 or newer, as the package does: the venv
+of `docs/getting-started.md` has it, and an older `python3` stops
+them with `ModuleNotFoundError: No module named 'tomllib'`.
 
 <!-- run -->
 ```sh
@@ -35,10 +38,12 @@ gb list | wc -l
 
 <!-- output -->
 ```text
-67
+90
 ```
 
-That is the number of tools before ours.
+That is the number of tools before ours. Yours is larger if tools
+have been added since this page was written, and each count below is
+then larger by as much.
 
 ## Provenance first
 
@@ -241,7 +246,7 @@ else to say about the header.
 The loop nest is where the convention of tutorial 1 becomes code.
 The binary holds the $n_1$ samples of the first trace, then the $n_1$
 samples of the second, and so on, so for a cube of three axes the
-sample at indices $(i_1, i_2, i_3)$, counted from zero, sits at
+sample at indices $(i_1, i_2, i_3)$, counted from zero, is at
 element
 
 $$k = i_1 + n_1\thinspace(i_2 + n_2\thinspace i_3).$$
@@ -330,8 +335,9 @@ wrote src/cli/tools.cmake
 wrote docs/tools/index.md
 wrote python/gabbro/tools/__init__.py
 wrote completions/gb.bash
+wrote docs/tools/tools.json
 wrote docs/tools/runsum.md
-ok: generated files are current (68 tools, 9 universal params).
+ok: generated files are current (91 tools, 9 universal params).
 ```
 <!-- expect: wrote docs/tools/runsum.md -->
 <!-- expect: ok: generated files are current -->
@@ -396,7 +402,7 @@ python3 scripts/check_docs.py
 <!-- output -->
 ```text
 examples: 2 run, 0 failed
-ok: 68 tools documented: summary, description, usage, inputs, examples, every parameter.
+ok: 91 tools documented: summary, description, usage, inputs, examples, every parameter.
 ```
 <!-- expect: examples: 2 run, 0 failed -->
 <!-- expect: tools documented: summary, description, usage, inputs, examples, every parameter. -->
@@ -516,9 +522,25 @@ The tool is two files we wrote, `tools/runsum/tool.toml` and
 `tools/runsum/main.c`, and the files `codegen.py` regenerated. With
 the reference test added to
 `tests/tools/test_reference.py` and a few hand-checkable lines in
-`src/cli/tests/tools_smoke.sh`, that is the commit series
-`CONTRIBUTING.md` sect. 3 describes, and its PR checklist (sign-off,
-headers, the declaration about prior exposure) applies from there.
+`src/cli/tests/tools_smoke.sh`, and the tool's own line in
+`PROVENANCE.md`, which `make checkcite` asks for and names when it is
+missing, that is the commit series `CONTRIBUTING.md` sect. 3
+describes, and its PR checklist (sign-off, headers, the declaration
+about prior exposure) applies from there.
+
+One thing to know before running the project's gate in this
+checkout: while `runsum` is in the tree, `make tutorials`, and so
+`make check`, fails at this tutorial's own generator block, which
+expects to add the tool and finds it there.
+`docs/guide/writing-a-tool.md` shows how to take a tool out of the
+tree again.
+
+- `docs/guide/writing-a-tool.md` goes on from here: a tool for our
+  own use without the gates, one kept outside the checkout, a second
+  input or output, and a tool whose work is done in python.
+- `docs/api/cli.md` lists the calls a tool is written with
+  (`gbcli_parse`, `gbcli_int`, `gbcli_open_output`, `gb_copy_meta`
+  and the rest), each as its header declares it.
 
 - `docs/guide/axis-ordering.md` has the convention from all three
   sides again, with the bugs each side invites.
