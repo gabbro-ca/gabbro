@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `664c08a1` (2026-12-04) dispersion: the test of axis-2 offsets on a double gather uses an o2 and d2 that float32 cannot hold
 - `7691eb97` (2026-12-04) dispersion: a double gather is held, its panel kept and fnorm= divided in double, and written as double
 - `a25c1c1e` (2026-12-04) beamsteer: a double input is held and its panels summed in double, and written as double
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
