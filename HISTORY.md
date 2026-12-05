@@ -125,6 +125,7 @@ Newest entries appear at the top of each section.
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
+- `825e3cbd` (2026-12-03) slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64
 - `4dfd3e8f` (2026-12-03) window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
