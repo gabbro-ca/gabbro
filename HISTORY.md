@@ -132,10 +132,15 @@ Newest entries appear at the top of each section.
 - `5aa4493c` (2026-12-04) Merge fix-232: flow: an input the first tool of a pipeline does not read is refused (#315); HISTORY kept newest first
 - `43990e8d` (2026-12-04) Merge fix-296: reviews: the U12 check times a header by the least of seven reads, so a loaded machine gives the verdict of an idle one (#296) (#298); HISTORY kept newest first
 - `0a789abd` (2026-12-04) Merge coverage-main: coverage: the workflow runs on main only, not on a pull request (ruling of 2026-12-04 14:15 MST) (#394); HISTORY kept newest first
+- `8d1b7712` (2026-12-04) joint-vs-v1: D4 point 2 is ruled, the Kilauea start column fits the array rows of 2026-10-07
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `fab5dd88` (2026-12-04) rayleigh: the manual says what solver=fe and kernelout= compute
 - `4ef35f11` (2026-12-04) ferayleigh: the fundamental by finite elements runs on numpy alone, the pencil solved densely through the Cholesky factor of the mass matrix and the root by Brent's method written out
+- `7d34bdc0` (2026-12-04) parity_start_column: --rows frozen makes the start column on the frozen vector's array rows, and the files are packed
 - `97723d55` (2026-12-04) rayleigh: solver= and fdstep= are arguments of run(), and the kernels of kernelout= come back by name, made when first read
+- `d6003529` (2026-12-04) joint-vs-v1: D4 point 1 is ruled, startrule= and alphav= as named; point 2 waits for its ruling
+- `4fa1cc3f` (2026-12-04) jointvs: without alphav= the operators are those before it, and under vpfix= alphav= still pulls ln Vs toward the start
+- `40d9bac5` (2026-12-04) codegen: the generated files carry jointvs startrule= and alphav=
 - `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
@@ -456,8 +461,11 @@ Newest entries appear at the top of each section.
 - `d99e6c5` (2026-11-29) ttfield: ground above the near-field box starts no false level
 - `8c54bde` (2026-11-29) hypoloc: next to the ground surface the vertical derivative is taken from points in the ground
 - `5ed7740` (2026-11-29) ttfield, hypoloc, ddreloc: refusals that name the cause, and every node without a time counted
+- `f2dacfe` (2026-11-29) typos: GTI, a station type of the 2023 Kilauea array, is a word
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
 - `0248693` (2026-11-29) nightly: a night that is not green files an issue
+- `1a6e8a1` (2026-11-29) jointvs: the start= refusal example names startrule=powerlaw
+- `d458b95` (2026-11-29) jointvs: startrule=powerlaw and alphav= make the start column of a single column (D4)
 - `2798cfd` (2026-11-28) datavec: the data vector of the joint inversion, eikonal and tomography phase agreed cell by cell
 - `dcf7aca` (2026-11-28) surfwave: a guided root that fails goes to the scan, as joint-vs-v1 sect. 2 says
 - `74ca539` (2026-11-27) jointvs: fegrow= grows the H/V search where its peak sits at an end of the window (D7)

@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-04 21:55 MST
+Updated 2026-12-04 22:52 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -222,9 +222,19 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   is no prediction (D7). The default 0 is the program's rule.
 - conjugate gradients only: the program's SuperLU path (`solver=splu`)
   needs SciPy and run5 did not use it.
-- the start column is an input: the program's `fit_column` (the array
-  column of `invert_joint.py`, a Dix start and its own L-curve) is not
-  ported (D4).
+- the start column is an input, or for a single column (no `cells=`)
+  `startrule=powerlaw` makes it as the program's `fit_column` (the
+  array column of `invert_joint.py`) starts: ln Vs linear in ln depth
+  through the fundamental phase velocities, each $c$ at $f$ put at
+  $V_s = c/0.92$ and depth $c/(3f)$, taken at the layers' mid-depths and
+  500 m below the half space's top. `alphav=` weights
+  $(\ln V_s - \ln V_{s,\rm start})^2$ per layer, the program's damping
+  toward that start (`col_alpha`); with both, the single-column ladder
+  reproduces `fit_column` (P6, D4). Its Dix option is not ported.
+  `alphav=` pulls toward the start column whatever `init=` starts from,
+  and under `vpfix=` it pulls ln Vs, there the only unknown; without it
+  the pull's Vs half is zero, so a run without the two options is the
+  run it was before them.
 - the dense exact posterior and resolution diagonal of small systems
   are not computed: the program computed them and wrote neither.
 - the outputs are cubes on (layer, x, y) and a prediction table in the
@@ -417,6 +427,12 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+  **J8** the power-law start against an exact power law, within
+  `vmin=` and `vmax=`; `alphav=` in the operators; a column held by
+  `alphav=1e6` stays at its start, and `run()` makes the column the
+  command line makes; without `alphav=` the operators are those before
+  it, with or without a start column; under `vpfix=` the pull is kept;
+  the refusals of `startrule=`.
   **J9** the continuation: a ladder of one iteration a rung leaves its
   pick short (rms 1.45 on the four planted cells); `polish=` carries it
   to the minimum at the pick's weights, lowering the objective;
@@ -506,6 +522,28 @@ most where the data say least. P2's companion differs by 8.5e-4: it starts at th
 and takes Levenberg-Marquardt retries on a weakly smoothed rung, where
 $10^{-12}$ is enough to change an accepted step.
 
+Parity of the start column, `tests/tools/parity_start_column.py`
+(outside `make check`), against the start of run1 and run5,
+`REV2/c17_joint/run1/c17_run1_start.npz`, made 2026-10-07 04:26 MDT by
+`fit_column` on the array rows of the c16 rule of that morning: the
+sets c11 (the eikonal array medians, 21 rows), c13 (fjdisp, 7) and c14
+(the GTI H/V median, 1), the c15 P refraction left out
+(`start_skip_types`), Vp/Vs held at 1.8. The vector was rewritten the
+next day with the sets c13 and c15 only (`c16_data.txt`, 2026-10-08
+13:36 MDT), so the start of record comes from array rows that the
+frozen vector no longer holds; on its seven fjdisp rows `fit_column`
+picks 100 and another column. `--rows frozen` makes the column with
+the same settings on those rows instead (the c15 refraction left out
+as above): `jointvs` picks 100 there too. That column is the second
+of the comparison D4 point 2 was ruled on, not a parity check; the script
+then reports how far it lies from the start of record and fails only
+when the tool does. The script writes packed files (the table, the
+column and the ladder, kept with `--work`).
+
+| | what | result |
+|---|---|---|
+| P6 | `jointvs startrule=powerlaw alphav=0.3 alphak=1e6` on those 29 rows, the program's ladder of ten weights (`warm=n flat=corner tolcost=0`, its fixed ellipticity grid) | the same pick (30); Vs within 0.33 per cent (median 0.026); rms 0.700 against the program's 0.711 |
+
 Not run here: the full run5 on Wendian (`jointvs` against
 `c17_run5.npz`, its 2048 cells and the ladder), which the Kilauea flow
 `vs_inversion` sets up.
@@ -581,6 +619,30 @@ methods, tested against disba as a black box").
 - **D4, the start column.** An input here; `fit_column` could follow
   as a single-column mode, or the single-column ladder already in
   `jointvs` (no `cells=`) can make one.
+  *Amendment proposed 2026-11-29 00:57 MST:* the second, with
+  the two pieces the ladder lacked. `startrule=powerlaw` makes the
+  program's start (the power law through the $\lambda/3$ points) and
+  `alphav=` its pull toward that start; the defaults (`file`, 0) leave
+  every run so far unchanged. On the array rows the start of record
+  was fitted to, the single-column ladder reproduces it within 0.33 per
+  cent (P6). The maintainer asked on 2026-11-28 to state the start in
+  the papers with a note for now and to build the tool; the Kilauea flow
+  makes the column with this and passes it as `start=` of the volume.
+  Two points to rule: (1) the two options as named; (2) whether the
+  flow keeps the rows of 2026-10-07 (the start of record) or fits the
+  frozen vector's array rows (a new start, and a new model).
+  *Ruled 2026-12-03 by the maintainer, point 1:* `startrule=powerlaw`
+  and `alphav=` go in as named; the amendment is no longer a proposal
+  on that point. *Ruled 2026-12-04 by the maintainer, point 2 (recorded
+  2026-12-04 22:52 MST):* the Kilauea start column fits the array rows of
+  2026-10-07, P6's rows, so the flow starts where the model of record
+  started and P2, P3 and P5 still hold; the frozen vector's array rows
+  are not used for it. The ruling followed a comparison of the two
+  columns, each made by `startrule=powerlaw` with P6's settings: on the
+  frozen vector's seven rows, whose $\lambda/3$ points all lie below
+  1194 m, the column differs from the start of record by more than 5
+  per cent in 18 of 22 layers and fits the rows of 2026-10-07 at an rms
+  of 4.28, where the column made on them gives 0.70.
 - **D5, the gathers of `refrhead`.** `offgather` bins every pair; the
   in-line selection about a persistent source (azimuth tolerance,
   master distance from the source, even and odd halves) is the

@@ -10794,6 +10794,74 @@ def test_jointvs(build, work):
     pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'fegrow=2', 'fewin=0', tp,
              out=work / 'jv_b.rsf')
     check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
+    ## J8: the start of a single column (D4). Phase velocities on an exact
+    ## power law Vs = A z^b at z = c/(3f), Vs = c/0.92 give that law back
+    ## at the layers' mid-depths; alphav= pulls ln Vs toward the start
+    a8, b8 = 1.6, 0.35                                                # [km/s at 1 km], exponent
+    f8  = np.array([0.3, 0.5, 0.8, 1.3, 2.0])
+    c8  = (0.92 * a8 * (3.0 * f8) ** -b8) ** (1.0 / (1.0 - b8))       # [km/s]
+    d8  = jv.make_data(f8, 1e3 * c8, np.full(5, 0.05), np.zeros(5, int), None, None, np.full(5, np.nan))
+    th8 = np.array([0.15, 0.3, 0.5, 10.0])
+    zm8 = np.array([0.075, 0.3, 0.7, 0.95 + jv.PAR['start_zhalf']])
+    check('jointvs J8 the power-law start is the law at the mid-depths and below the half space\'s top',
+          np.allclose(jv.powerlaw_start(d8, th8, jv.PAR), a8 * zm8 ** b8, rtol=1e-9),
+          f'{jv.powerlaw_start(d8, th8, jv.PAR)} against {a8 * zm8 ** b8}')
+    check('jointvs J8 the power-law start within vmin and vmax',
+          np.isclose(jv.powerlaw_start(d8, th8, dict(jv.PAR, vmax=1.2)).max(), 1.2))
+    cl8  = [dict(id=0, ix=0, iy=0, th=th8, has_p=False)]
+    ops8 = jv.operators(cl8, dict(jv.PAR, th_top=[0.15, 0.3, 0.5], n_deep=0, alpha_v=0.3), np.array([0.5, 1.0, 1.5, 2.0]))
+    check('jointvs J8 alphav= pulls each ln Vs toward the start, the Vp/Vs pull unchanged',
+          np.allclose(ops8['alpha'][0], np.r_[np.full(4, 0.3), np.full(4, jv.PAR['alpha_k_nop'])])
+          and np.allclose(ops8['m_k0'][0], np.r_[np.log([0.5, 1.0, 1.5, 2.0]), np.full(4, np.log(jv.PAR['kappa0']))]))
+    check('jointvs J8 alphav= reaches the constants', jv.par_from({'alphav': '0.3'})['alpha_v'] == 0.3)
+    tp8 = work / 'jv_table8.rsf'
+    t8  = np.c_[f8, 1e3 * c8, np.full(5, 0.05), np.zeros(5), np.zeros(5), np.full(5, -1.0), np.zeros(5)]
+    write_input(tp8, t8.astype('=f8'), [rsf.Axis(7, 1, 0, 'field', None), rsf.Axis(5, 1, 0, 'row', None)])
+    pr = run(build, 'jointvs', 'startrule=powerlaw', 'alphav=1e6', 'hang=fixed', 'th=150,300,500', 'ndeep=0',
+             'betalat=0', 'betaver=1', 'niter=4', 'nprobe=0', 'quiet=y', tp8, out=work / 'jv_col8.rsf')
+    check('jointvs J8 runs with startrule=powerlaw', pr.returncode == 0 and 'power law' in pr.stderr, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(work / 'jv_col8.rsf').ravel()
+        check('jointvs J8 a column held by alphav=1e6 is its power-law start', np.allclose(got, 1e3 * a8 * zm8 ** b8,
+              rtol=1e-3), f'{got} against {1e3 * a8 * zm8 ** b8}')
+    pr = run(build, 'jointvs', 'startrule=powerlaw', f'cells={cp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', tp8,
+             out=work / 'jv_b.rsf')
+    check('jointvs J8 refuses startrule=powerlaw with cells=', pr.returncode != 0 and 'single column' in pr.stderr,
+          pr.stderr)
+    pr = run(build, 'jointvs', 'startrule=dix', 'hang=fixed', 'th=150,300,500', 'ndeep=0', tp8, out=work / 'jv_b.rsf')
+    check('jointvs J8 refuses a start rule other than file or powerlaw', pr.returncode != 0 and 'startrule=' in pr.stderr,
+          pr.stderr)
+    pr = run(build, 'jointvs', 'startrule=powerlaw', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', tp8,
+             out=work / 'jv_b.rsf')
+    check('jointvs J8 refuses startrule=powerlaw with start=', pr.returncode != 0 and 'single column' in pr.stderr,
+          pr.stderr)
+    if (work / 'jv_col8.rsf').exists():
+        res8 = jv.run(str(tp8), startrule='powerlaw', alphav=1e6, hang='fixed', th=(150, 300, 500), ndeep=0,
+                      betalat=0, betaver=1, niter=4, nprobe=0, quiet=True)
+        check('jointvs J8 run() makes the column the command line makes',
+              np.asarray(res8['out']).tobytes() == read_output(work / 'jv_col8.rsf').tobytes())
+    ## without alphav= the operators are those before it, with or without a
+    ## start column, and constants that predate alpha_v build them; under
+    ## vpfix= (ln Vs the only unknown) the pull toward the start is kept
+    p8  = dict(jv.PAR, th_top=[0.15, 0.3, 0.5], n_deep=0)
+    o80 = jv.operators(cl8, p8)
+    o81 = jv.operators(cl8, p8, np.array([0.5, 1.0, 1.5, 2.0]))
+    check('jointvs J8 without alphav= a start column leaves the Vs half of the pull zero',
+          np.array_equal(o80['alpha'], o81['alpha']) and np.array_equal(o80['m_k0'], o81['m_k0'])
+          and not o81['alpha'][0, :4].any() and not o81['m_k0'][0, :4].any(), f'{o81["alpha"]} {o81["m_k0"]}')
+    try:
+        o82 = jv.operators(cl8, {k: v for k, v in p8.items() if k != 'alpha_v'})
+        ok  = np.array_equal(o82['alpha'], o80['alpha']) and np.array_equal(o82['m_k0'], o80['m_k0'])
+    except KeyError as e:
+        ok, o82 = False, e
+    check('jointvs J8 constants without alpha_v (a caller from before it) build the operators of no Vs pull', ok, f'{o82}')
+    t8  = jv.tied_operators(ops8, 4)
+    check('jointvs J8 under vpfix= alphav= still pulls ln Vs toward the start',
+          np.allclose(t8['alpha'][0], 0.3) and np.allclose(t8['m_k0'][0], np.log([0.5, 1.0, 1.5, 2.0])),
+          f'{t8["alpha"]} {t8["m_k0"]}')
+    t80 = jv.tied_operators(o81, 4)
+    check('jointvs J8 [control] under vpfix= without alphav= there is no pull',
+          not t80['alpha'].any() and not t80['m_k0'].any(), f'{t80["alpha"]} {t80["m_k0"]}')
     ## J9: the pick continued (polish=, D6) and a model continued (init=).
     ## A ladder of one iteration a rung leaves its pick short of its
     ## minimum; polish= carries it on at the pick's weights, init= from the
