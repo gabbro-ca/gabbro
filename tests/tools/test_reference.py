@@ -8753,6 +8753,46 @@ def test_hypoloc(build, work):
     check('hypoloc L25 [control] a double ground= and hypo= with float picks and fields write native_float, '
           'the float run to the byte', outs[0][0] == 0 and outs[1] == outs[0] and outs[1][2] == 'native_float',
           f'{outs[1][:3]} against {outs[0][:3]}')
+    ## a known answer: fields linear in x, y and depth, which the
+    ## trilinear reading holds exactly, and noise-free double picks of
+    ## places and origin shifts float32 cannot hold. the search must
+    ## end on them: the location to 1e-12 relative, the shift to 1e-12 s
+    rl   = np.random.default_rng(28)
+    ns   = f.shape[0]
+    cl   = rl.uniform(0.2, 0.4, ns)
+    sl   = rl.uniform(-4e-4, 4e-4, (ns, 3))
+    zn   = a25[0].o + a25[0].d * np.arange(a25[0].n)
+    xn   = a25[1].o + a25[1].d * np.arange(a25[1].n)
+    yn   = a25[2].o + a25[2].d * np.arange(a25[2].n)
+    lin  = (cl[:, None, None, None] + sl[:, 0, None, None, None] * xn[None, None, :, None]
+            + sl[:, 1, None, None, None] * yn[None, :, None, None] + sl[:, 2, None, None, None] * zn[None, None, None, :])
+    evl  = np.array(events) + [[0.123456789012, -0.987654321098, 0.314159265359],
+                               [-0.271828182846, 0.577215664902, -0.141421356237],
+                               [0.618033988750, -0.173205080757, 0.223606797750]]
+    taul = np.array([0.0123456789012, -0.0098765432109, 0.0031415926535])
+    rows = []
+    for e in range(3):
+        tq = cl + sl @ evl[e]
+        for s in range(ns):
+            rows += [(e, s, 0, tq[s] + taul[e], 0.02), (e, s, 1, 1.75 * tq[s] + taul[e], 0.04)]
+    rows = np.array(rows)
+    pkl, tpl, tsl = work / 'eq_pklin.rsf', work / 'eq_ttplin.rsf', work / 'eq_ttslin.rsf'
+    write_double(pkl, rows, [rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)])
+    write_double(tpl, lin, a25)
+    write_double(tsl, 1.75 * lin, a25)
+    check('hypoloc L25 the known places, shifts and picks hold values float32 cannot',
+          bool((evl != evl.astype('=f4')).all() and (taul != taul.astype('=f4')).all()
+               and (rows[:, 3] != rows[:, 3].astype('=f4')).all()))
+    out = work / 'eq_lin64.rsf'
+    p   = run(build, 'hypoloc', f'ttp={tpl}', f'tts={tsl}', f'ground={cube}', f'hypo={hypo}', pkl, out=out)
+    check('hypoloc L25 on fields linear in x, y and depth writes native_double',
+          p.returncode == 0 and out_format(out) == 'native_double', p.stderr)
+    if p.returncode == 0:
+        h   = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - evl, axis=1) / np.linalg.norm(evl, axis=1)
+        check('hypoloc L25 on fields linear in x, y and depth each event is found where it is to 1e-12 relative, '
+              'its origin shift to 1e-12 s', bool(err.max() <= 1e-12 and np.abs(h[:, 3] - taul).max() <= 1e-12),
+              f'{err} {h[:, 3] - taul}')
 
 
 def test_ddreloc(build, work):
