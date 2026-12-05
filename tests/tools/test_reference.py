@@ -10515,6 +10515,26 @@ def test_rayleigh(build, work):
                              (['fdstep=0.6', f'kernelout={work / "ray_x_k.rsf"}'], 'fdstep', 'fdstep= of 0.6')):
         p = run(build, 'rayleigh', 'fmin=0.3', 'fmax=1.2', 'nf=3', *args, mp8, out=work / 'ray_x.rsf')
         check(f'rayleigh K8 refuses {what}', p.returncode != 0 and word in p.stderr, p.stderr)
+    ## K9: numpy alone (the ruling of 2026-12-03 on #120): solver=fe and
+    ## both kinds of kernelout= in a python where scipy cannot be
+    ## imported (None in sys.modules), writing what K8 wrote; the
+    ## subprocess fails too if any scipy module was loaded
+    env9  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR, PYTHONPATH=str(HERE.parent.parent / 'python'))
+    no_sp = 'import sys\nsys.modules["scipy"] = None\n'
+    code9 = (no_sp + 'from gabbro.passive import rayleigh\nrc = rayleigh.main(sys.argv[1:])\n'
+             'sys.exit(rc or 3 * any(k.split(".")[0] == "scipy" and m is not None for k, m in sys.modules.items()))\n')
+    p = subprocess.run([sys.executable, '-B', '-c', no_sp + 'import scipy.sparse\n'], capture_output=True, text=True, env=env9)
+    check('rayleigh K9 [control]: with None for scipy in sys.modules an import of scipy.sparse fails',
+          p.returncode != 0 and 'scipy' in p.stderr, p.stderr)
+    for solver, tag in (('fe', 'fe'), ('kernel', 'fd')):
+        ko, vo = work / f'ray_k9_{tag}_k.rsf', work / f'ray_k9_{tag}.rsf'
+        p = subprocess.run([sys.executable, '-B', '-c', code9, 'fmin=0.3', 'fmax=1.2', 'nf=3', f'solver={solver}',
+                            f'kernelout={ko}', 'fdstep=0.02', str(mp8), f'out={vo}'], capture_output=True, text=True, env=env9)
+        ok = p.returncode == 0 and (work / f'ray_k8_{tag}_k.rsf').exists()
+        check(f'rayleigh K9 solver={solver} kernelout= runs where scipy cannot be imported and writes what K8 wrote',
+              ok and np.allclose(read_output(vo), read_output(work / f'ray_k8_{tag}.rsf'), rtol=1e-12, atol=0)
+              and np.allclose(read_output(ko), read_output(work / f'ray_k8_{tag}_k.rsf'), rtol=1e-9, atol=1e-12),
+              f'{p.returncode} {p.stderr[-600:]}')
     ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
     ## velocity increasing with depth, the cases the kernels agree on
     try:

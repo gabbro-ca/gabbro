@@ -1493,6 +1493,9 @@ def surface_waves(build, work, rsf, store, np):
          ['kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=12', 'garda=0.3', 'gardb=0.26']),
         ('the group velocity\'s forward-difference kernels', m3, dict(kind='group', fmin=0.5, fmax=3, nf=6, fdstep=0.05),
          ['kind=group', 'fmin=0.5', 'fmax=3', 'nf=6', 'fdstep=0.05', 'kernelout=ryk4.rsf']),
+        ('the group velocity by finite elements and its variational kernels', m4,
+         dict(kind='group', fmin=0.5, fmax=1, nf=2, solver='fe'),
+         ['kind=group', 'fmin=0.5', 'fmax=1', 'nf=2', 'solver=fe', 'kernelout=ryk5.rsf']),
     ]
     for i, (what, src, kw, argv) in enumerate(calls):
         out = f'ry{i}.rsf'

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -11,7 +12,9 @@
 # Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_frame
 #             fe_rayleigh.py, a maintainer's program; the Rayleigh
 #             pencil after Lysmer (1970), Bulletin of the Seismological
-#             Society of America 60(1):89-104, doi:10.1785/BSSA0600010089.
+#             Society of America 60(1):89-104, doi:10.1785/BSSA0600010089;
+#             the root by Brent's method after Brent (1973), Algorithms
+#             for Minimization without Derivatives, Prentice-Hall, ch. 4.
 '''
 The fundamental Rayleigh mode of a layered elastic column over a half
 space by the finite-element method, and its variational sensitivity
@@ -27,20 +30,23 @@ Hamilton's principle on the depth integral gives the symmetric pencil
 with quadratic Lagrange elements (three nodes, consistent mass, three-
 point Gauss quadrature, exact for these integrands), the free surface
 natural and the base rigid, n_lam half-space S wavelengths below the
-half-space top. At a frequency the fundamental is the k at which the
-lowest eigenvalue of the pencil equals w^2 (Brent's method on a bracket
-that holds it). The group velocity is variational,
-U = u'(2k K2 + K1)u / (2 w u'Mu), and so are the kernels: at fixed k,
-d(w^2)/dp = u'(dA/dp - w^2 dM/dp)u / u'Mu per element, turned into
-d ln c / d ln p at fixed w by (c/U) / (2 w^2), and from (lambda, mu) to
-(Vp, Vs) at fixed density. Group kernels follow from the phase kernels,
-K_U = K_c + (U/c) dK_c/d ln w (a central difference in ln w on one
-mesh). Units: km, km/s, g/cm^3, Hz. numpy and scipy.
+half-space top. The pencil is reduced once per frequency to a standard
+symmetric problem through the Cholesky factor of the mass matrix,
+M = L L': C(k) = L^-1 (k^2 K2 + k K1 + K0) L^-T, dense, whose lowest
+eigenvalue numpy's eigvalsh gives; its vector u = L^-T y, with y the
+lowest eigenvector of C(k), has u'Mu = 1. At a frequency the
+fundamental is the k at which that eigenvalue equals w^2, found by
+Brent's method (written out here) on a bracket that holds it. The group
+velocity is variational, U = u'(2k K2 + K1)u / (2 w u'Mu), and so are
+the kernels: at fixed k, d(w^2)/dp = u'(dA/dp - w^2 dM/dp)u / u'Mu per
+element, turned into d ln c / d ln p at fixed w by (c/U) / (2 w^2), and
+from (lambda, mu) to (Vp, Vs) at fixed density. Group kernels follow
+from the phase kernels, K_U = K_c + (U/c) dK_c/d ln w (a central
+difference in ln w on one mesh). Units: km, km/s, g/cm^3, Hz. numpy
+only: each eigenvalue solve is dense, of order n^3 in the n unknowns
+of the mesh.
 '''
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
-from scipy.optimize import brentq
 
 PAR = {
     'ppw'      : 60.0,     # quadratic elements per local S wavelength in the layers and at the half-space top
@@ -50,6 +56,7 @@ PAR = {
     'eps_w'    :  1.0e-3,  # half step in ln w of the group kernel
     'c_lo_fac' :  0.80,    # bracket: the lowest phase velocity searched, times the slowest layer's Vs
     'xtol'     :  1.0e-14, # Brent tolerance on k, relative
+    'maxit'    :  200,     # Brent's steps before the root counts as not found
 }
 
 ## the quadratic element on [-1, 1]: nodes -1, 0, 1; three-point Gauss
@@ -99,70 +106,115 @@ def build_mesh(th, vs, f, par=PAR):
 
 def assemble(mesh, vp, vs, rho):
     '''
-    The global matrices K2, K1, K0, M (the rigid base's two unknowns
-    removed) and the per-element data of the kernels.
+    The global matrices K2, K1, K0 and M, dense, the rigid base's two
+    unknowns (the last two) removed, the pencil reduced through the
+    Cholesky factor L of M, and the per-element data of the kernels.
 
     Returns:
-        dict: K2, K1, K0, M (csr), lam, mu, rho per element, nn, dd, nd
-              (ne, 3, 3), dof (ne, 6; -1 for a removed unknown), ndof
+        dict: C2, C1, C0 (L^-1 K L^-T of each K), Li (L^-1), M; lam,
+              mu, rho per element, nn, dd, nd (ne, 3, 3), dof (ne, 6;
+              -1 for a removed unknown), ndof
     '''
-    e, L = mesh['edges'], mesh['layer']
-    ne   = len(L)
+    e, L  = mesh['edges'], mesh['layer']
+    ne    = len(L)
     lam_e = rho[L] * (vp[L] ** 2 - 2.0 * vs[L] ** 2)
     mu_e  = rho[L] * vs[L] ** 2
     rho_e = rho[L]
-    ndof_all = 2 * (2 * ne + 1)
-    keep = np.ones(ndof_all, bool)
-    keep[[ndof_all - 2, ndof_all - 1]] = False
-    newi = -np.ones(ndof_all, int)
-    newi[keep] = np.arange(keep.sum())
-    rows = {k: [] for k in ('K2', 'K1', 'K0', 'M')}
-    cols = {k: [] for k in rows}
-    vals = {k: [] for k in rows}
-    NN, DD, ND = np.zeros((ne, 3, 3)), np.zeros((ne, 3, 3)), np.zeros((ne, 3, 3))
-    DOF = np.zeros((ne, 6), int)
-    for i in range(ne):
-        nn, dd, nd = elem_mats(e[i + 1] - e[i])
-        NN[i], DD[i], ND[i] = nn, dd, nd
-        nodes  = 2 * i + np.arange(3)
-        du, dw = newi[2 * nodes], newi[2 * nodes + 1]
-        DOF[i] = np.r_[du, dw]
-        l, m, r = lam_e[i], mu_e[i], rho_e[i]
-        blocks = (('M',  du, du, r * nn), ('M',  dw, dw, r * nn),
-                  ('K2', du, du, (l + 2 * m) * nn), ('K2', dw, dw, m * nn),
-                  ('K0', du, du, m * dd), ('K0', dw, dw, (l + 2 * m) * dd),
-                  ('K1', du, dw, -l * nd + m * nd.T), ('K1', dw, du, (-l * nd + m * nd.T).T))
-        for key, a, b, blk in blocks:
-            for ia in range(3):
-                for ib in range(3):
-                    if a[ia] < 0 or b[ib] < 0:
-                        continue
-                    rows[key].append(a[ia])
-                    cols[key].append(b[ib])
-                    vals[key].append(blk[ia, ib])
-    n    = int(keep.sum())
-    mats = {k: sp.csr_matrix((vals[k], (rows[k], cols[k])), shape=(n, n)) for k in rows}
-    return dict(mats, lam=lam_e, mu=mu_e, rho=rho_e, nn=NN, dd=DD, nd=ND, dof=DOF, ndof=n)
+    n_all = 2 * (2 * ne + 1)
+    n     = n_all - 2
+    NN, DD, ND = (np.array(a) for a in zip(*(elem_mats(e[i + 1] - e[i]) for i in range(ne))))
+    nodes  = 2 * np.arange(ne)[:, None] + np.arange(3)
+    du, dw = 2 * nodes, 2 * nodes + 1
+    dof    = np.concatenate([du, dw], 1)
+    dof    = np.where(dof < n, dof, -1)
+    l, m, r = lam_e[:, None, None], mu_e[:, None, None], rho_e[:, None, None]
+    k1    = -l * ND + m * ND.transpose(0, 2, 1)
+    mats  = {key: np.zeros((n_all, n_all)) for key in ('K2', 'K1', 'K0', 'M')}
+    for key, a, b, blk in (('M',  du, du, r * NN), ('M',  dw, dw, r * NN),
+                           ('K2', du, du, (l + 2 * m) * NN), ('K2', dw, dw, m * NN),
+                           ('K0', du, du, m * DD), ('K0', dw, dw, (l + 2 * m) * DD),
+                           ('K1', du, dw, k1), ('K1', dw, du, k1.transpose(0, 2, 1))):
+        np.add.at(mats[key], (a[:, :, None], b[:, None, :]), blk)
+    M  = mats['M'][:n, :n]
+    Li = np.linalg.inv(np.linalg.cholesky(M))
+    red = {'C' + key[1]: Li @ mats[key][:n, :n] @ Li.T for key in ('K2', 'K1', 'K0')}
+    return dict(red, Li=Li, M=M, lam=lam_e, mu=mu_e, rho=rho_e, nn=NN, dd=DD, nd=ND, dof=dof, ndof=n)
 
 
-def lowest(sysm, k):
-    '''the lowest eigenvalue w^2 of the pencil at wavenumber k [1/km] and its M-normalized vector'''
-    A = (k * k) * sysm['K2'] + k * sysm['K1'] + sysm['K0']
-    w2, v = spla.eigsh(A.tocsc(), k=1, M=sysm['M'].tocsc(), sigma=0.0, which='LM')
-    u = v[:, 0]
+def lowest(sysm, k, vector=True):
+    '''
+    the lowest eigenvalue w^2 of the pencil at wavenumber k [1/km], and
+    with vector its M-normalized vector
+    '''
+    C = (k * k) * sysm['C2'] + k * sysm['C1'] + sysm['C0']
+    if not vector:
+        return float(np.linalg.eigvalsh(C)[0])
+    w2, y = np.linalg.eigh(C)
+    u = sysm['Li'].T @ y[:, 0]
     u = u / np.sqrt(u @ (sysm['M'] @ u))
     return float(w2[0]), u
+
+
+def brent(g, a, b, ga, gb, xtol, rtol, maxit):
+    '''
+    The zero of g between a and b, where g(a) = ga and g(b) = gb have
+    opposite signs, by Brent's method: a step of inverse quadratic or
+    linear interpolation when it falls well inside the bracket and
+    shrinks fast enough, a bisection otherwise. Stops when half the
+    bracket is within (xtol + rtol |x|) / 2 of the best point x.
+
+    Returns:
+        float: the zero
+
+    Raises:
+        ValueError: no zero within maxit steps
+    '''
+    c, gc = a, ga
+    d = e = b - a
+    for _ in range(maxit):
+        if (gb > 0 and gc > 0) or (gb < 0 and gc < 0):
+            c, gc = a, ga
+            d = e = b - a
+        if abs(gc) < abs(gb):
+            a, b, c    = b, c, b
+            ga, gb, gc = gb, gc, gb
+        tol = 0.5 * (xtol + rtol * abs(b))
+        half = 0.5 * (c - b)
+        if gb == 0.0 or abs(half) <= tol:
+            return b
+        if abs(e) >= tol and abs(ga) > abs(gb):
+            ## interpolate: linear through a and b, or inverse quadratic
+            ## through a, b and c when the three differ
+            s = gb / ga
+            if a == c:
+                p, q = 2.0 * half * s, 1.0 - s
+            else:
+                q, t = ga / gc, gb / gc
+                p = s * (2.0 * half * q * (q - t) - (b - a) * (t - 1.0))
+                q = (q - 1.0) * (t - 1.0) * (s - 1.0)
+            q = -q if p > 0 else q
+            p = abs(p)
+            if 2.0 * p < min(3.0 * half * q - abs(tol * q), abs(e * q)):
+                e, d = d, p / q
+            else:
+                d = e = half
+        else:
+            d = e = half
+        a, ga = b, gb
+        b += d if abs(d) > tol else (tol if half > 0 else -tol)
+        gb = g(b)
+    raise ValueError(f'Brent\'s method found no zero in {maxit} steps')
 
 
 def root_k(sysm, w, vs, par=PAR):
     '''the wavenumber of the fundamental mode at angular frequency w (Brent on w0(k)^2 - w^2)'''
     k_lo = w / vs.max()
     k_hi = w / (par['c_lo_fac'] * vs.min())
-    g    = lambda k: lowest(sysm, k)[0] - w * w
+    g    = lambda k: lowest(sysm, k, vector=False) - w * w
     g_lo, g_hi = g(k_lo), g(k_hi)
     if not (g_lo < 0 < g_hi):
         raise ValueError('the fundamental is not bracketed: g(k_lo) %.3g, g(k_hi) %.3g' % (g_lo, g_hi))
-    return brentq(g, k_lo, k_hi, xtol=par['xtol'] * k_hi, rtol=4 * np.finfo(float).eps, maxiter=200)
+    return brent(g, k_lo, k_hi, g_lo, g_hi, par['xtol'] * k_hi, 4 * np.finfo(float).eps, par['maxit'])
 
 
 def elem_forms(sysm, u):

@@ -113,5 +113,6 @@ rayleigh: fmin= must be given
 - Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd edition: University Science Books.
 - Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.
 - Lysmer, J., 1970, Lumped mass method for Rayleigh waves: Bulletin of the Seismological Society of America, 60, 89-104, doi:10.1785/BSSA0600010089.
+- Brent, R. P., 1973, Algorithms for Minimization without Derivatives: Prentice-Hall, ch. 4.
 
 Every tool also takes the universal options (`gbrayleigh --help` lists them); `gbrayleigh --describe` emits this whole reference as json, `gb doc rayleigh` prints it.

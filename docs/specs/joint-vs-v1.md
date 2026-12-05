@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-03 21:43 MST
+Updated 2026-12-04 21:55 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -131,9 +131,10 @@ finite elements (`ferayleigh.py`, the maintainer's
 `REV3/r3_frame/code/fe_rayleigh.py` ported with its constants:
 quadratic elements, 60 per local S wavelength, the rigid base six
 half-space wavelengths below the half-space top, the root by Brent's
-method on the lowest eigenvalue of the pencil
-$(k^2K_2 + kK_1 + K_0)u = \omega^2Mu$ after Lysmer (1970)); the group
-velocity is variational. `kernelout=` writes $\partial\ln v /
+method (Brent, 1973) on the lowest eigenvalue of the pencil
+$(k^2K_2 + kK_1 + K_0)u = \omega^2Mu$ after Lysmer (1970), the pencil
+reduced through the Cholesky factor of $M$ and solved densely); the
+group velocity is variational. `kernelout=` writes $\partial\ln v /
 \partial\ln p$ of each layer's Vp, Vs and density with the other two
 held (float64, n1 = 3, n2 = layers, then the frequency and the
 columns): under `solver=fe` the variational kernels (the group
@@ -144,6 +145,25 @@ parameter through this kernel. Both are of the fundamental's phase or
 group velocity only; another kind or mode is refused. They are the two
 sides of the program's F1 kernel check: the derivative the inversion
 takes against an independent one.
+
+**Changed 2026-12-04 21:55 MST, pull request #120 rebuilt on main:
+numpy alone, and the options in `run()`.** The program solves the
+pencil sparse, with SciPy's shift-invert eigensolver and its Brent
+root finder. By the ruling of 2026-12-03 (ADR 0074: of the tools only
+`membrane` imports SciPy) `ferayleigh.py` factors $M = LL^T$ once per
+frequency, takes the lowest eigenvalue of the dense
+$L^{-1}(k^2K_2 + kK_1 + K_0)L^{-T}$ from numpy, and writes Brent's
+method out; the constants and the tolerances of K7 are unchanged. On
+the columns of K7 the wavenumbers and velocities move from the sparse
+solver's by less than $10^{-12}$, the phase kernels by less than
+$10^{-11}$ and the group kernels by less than $10^{-9}$ of their
+largest, as much as two runs of the sparse solver differ (its random
+start); two runs now give the same bytes. Each eigenvalue solve costs
+of order $n^3$ in the $n$ unknowns of the mesh. `run()` returns the curves as `out`
+and the kernels as `kernelout`, made the first time they are read, so
+a call without `kernelout=` costs what it did; the curves of the
+default solver carry the keys they did, and only `solver=fe` adds
+`rayleigh_solver`.
 
 ## 4. `jointvs`
 
@@ -382,7 +402,12 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   \partial\ln\omega$ within $10^{-4}$. **K8** `kernelout=` through the
   tool: the axes, the variational kernels under `solver=fe` and the
   forward differences of `fdstep=` otherwise; the refusals (another
-  kind or mode, an unknown solver, `fdstep=` out of range).
+  kind or mode, an unknown solver, `fdstep=` out of range). **K9**
+  numpy alone (added 2026-12-04): `solver=fe` and `kernelout=` of both
+  solvers in a python where SciPy cannot be imported (`None` for it in
+  `sys.modules`, a subprocess) write what K8 wrote, and no SciPy
+  module is loaded; a [control] that an import of its sparse module
+  fails there.
 - **J1** the normal operator against the dense matrix, its diagonal
   and blocks; the conjugate gradients; the block-Jacobi posterior
   against the dense block inverse; Hutchinson with 4000 probes within
@@ -499,6 +524,8 @@ methods, tested against disba as a black box").
 
 - Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd
   edition: University Science Books.
+- Brent, R. P., 1973, Algorithms for Minimization without Derivatives:
+  Prentice-Hall.
 - Dunkin, J. W., 1965, Computation of modal solutions in layered,
   elastic media at high frequencies: BSSA, 55, 335-358.
 - Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974,
