@@ -966,7 +966,7 @@ static void check_layouts(const float *src)
             printf("  SKIP an unwritable GB_DATAPATH: this user writes "
                    "every directory\n");
         } else {
-            char want_ro[2200], want_deep[2200];
+            char want_ro[5120], want_deep[5120];
 
             snprintf(want_ro, sizeof want_ro, "under GB_DATAPATH=%s for "
                      "the binary of '%s'", ro, scratch("ro.rsf"));
