@@ -125,10 +125,12 @@ Newest entries appear at the top of each section.
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
+- `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `ef78457f` (2026-12-03) find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
+- `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `879c1b32` (2026-12-03) flow: a finished job's record waits two minutes for its output to be seen

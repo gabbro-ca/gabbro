@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -45,10 +46,13 @@ def gb(*argv):
     return p.returncode, p.stderr.strip().splitlines()
 
 ok = True
-for verb, cmd in (('status', 'sacct'), ('cancel', 'scancel')):
+## gb cancel asks the queue before it cancels (issue #236), so the
+## first missing command it meets may be sacct or squeue
+for verb, cmds in (('status', ('sacct',)),
+                   ('cancel', ('sacct', 'squeue', 'scancel'))):
     rc, err = gb(verb)
     good = (rc != 0 and not any('Traceback' in l for l in err)
-            and any(cmd in l for l in err))
+            and any(c in l for c in cmds for l in err))
     print(f'gb {verb}: exit {rc}, {err[-1] if err else ""!r}')
     ok = ok and good
 sys.exit(0 if ok else 1)
