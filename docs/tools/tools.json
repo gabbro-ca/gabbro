@@ -4011,7 +4011,7 @@
    "name": "spray",
    "binary": "gbspray",
    "summary": "Replicate data along a new axis.",
-   "description": "Every value is copied n times along the new axis. Works on\nany element type; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
+   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Works on\nany element type; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
    "params": [
     {
      "name": "axis",
@@ -4237,7 +4237,7 @@
    "name": "transp",
    "binary": "gbtransp",
    "summary": "Swap two axes of a hypercube.",
-   "description": "The axes trade places whole: n, d, o, label, and unit move\ntogether. The row names key1=, key2=, ... of a header table name\nthe rows of axis 1, so a swap that moves axis 1 drops them, and\none that leaves it in place keeps them. Naming an axis past the input's last treats it as\nlength one, so plane=13 on a 2-D file makes a 3-D one. An\ninput that fits mem= is read in one sequence, from a file or a\npipe. A larger one is read out of order from a file in tiles\nsized to the budget, the output still in order; when that would\nmake the reads short (a small inner run under a large upper axis)\nand out= is a file, the tiles cover both swapped axes and the\noutput is written in place, so both sides move in pieces of a\nfew megabytes.\n",
+   "description": "The axes trade places whole: n, d, o, label, and unit move\ntogether, and with them the keys bound to an axis by number:\nepoch<i>, coord<i>, and the axis coord_<name>_axis names. The\nrow names key1=, key2=, ... of a header table name the rows of\naxis 1, so a swap that moves axis 1 drops them, and\none that leaves it in place keeps them. Naming an axis past the input's last treats it as\nlength one, so plane=13 on a 2-D file makes a 3-D one. An\ninput that fits mem= is read in one sequence, from a file or a\npipe. A larger one is read out of order from a file in tiles\nsized to the budget, the output still in order; when that would\nmake the reads short (a small inner run under a large upper axis)\nand out= is a file, the tiles cover both swapped axes and the\noutput is written in place, so both sides move in pieces of a\nfew megabytes.\n",
    "params": [
     {
      "name": "plane",
@@ -4597,7 +4597,7 @@
    "name": "window",
    "binary": "gbwindow",
    "summary": "Keep a portion of a hypercube.",
-   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A window of axis 1 by\nthose renames the rows kept the same way. Where squeeze moves a\nsingle kept row behind the other axes, no key1..keym is written.\nOther keys are kept as they were. A min or max on an axis whose\nd is 0, or one that is not a number, is refused too. The input\nstreams one row of axis 1 at a time.\n",
+   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A window of axis 1 by\nthose renames the rows kept the same way. Where squeeze moves a\nsingle kept row behind the other axes, no key1..keym is written.\nWhere squeeze moves an axis, epoch<i>, coord<i>, and the axis\ncoord_<name>_axis names move with it. Other keys are kept as\nthey were. A min or max on an axis whose\nd is 0, or one that is not a number, is refused too. The input\nstreams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "n1",

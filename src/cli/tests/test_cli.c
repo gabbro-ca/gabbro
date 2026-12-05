@@ -798,6 +798,90 @@ int main(void)
         for (i = 0; i < 3; i++) free(keep[i]);
     }
 
+    /* gb_copy_meta_moved (issue #367): to = {0, 3, 2} drops axis 1 and
+     * swaps axes 2 and 3. epoch<i> and coord<i> are renamed with their
+     * axis, coord_<name>_axis renumbered, the keys of the dropped axis
+     * left behind (coord_lon with its axis key), and a key on an axis
+     * past nto, one whose axis is no number and every other key stay
+     * as they were, in their order. the output is packed, so no
+     * GB_DATAPATH is needed. */
+    {
+        static const char *const want[][2] = {
+            { "coord3", "c2.rsf" }, { "epoch2", "2017-09-18T00:00:00Z" },
+            { "coord_lat", "lat.rsf" }, { "coord_lat_axis", "3" },
+            { "coord_bad_axis", "abc" }, { "epoch9", "x" },
+            { "note", "kept" },
+        };
+        char        dir[]  = "/tmp/gbt_movedXXXXXX";
+        char        hpath[64], bpath[64], opath[64];
+        const char *val;
+        int         to[3] = { 0, 3, 2 };
+        gb_layout   was   = gb_layout_get();
+        gb_file    *in, *out;
+        FILE       *fp;
+        int         k, nfree = 0;
+
+        CHECK_NOT_NULL(mkdtemp(dir));
+        snprintf(hpath, sizeof hpath, "%s/in.rsf", dir);
+        snprintf(bpath, sizeof bpath, "%s/in.rsf@", dir);
+        snprintf(opath, sizeof opath, "%s/out.rsf", dir);
+        fp = fopen(bpath, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            static const float zero[24];
+
+            CHECK_INT(fwrite(zero, sizeof zero[0], 24, fp), 24);
+            fclose(fp);
+        }
+        fp = fopen(hpath, "w");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            fprintf(fp, "epoch1=\"2017-01-01T00:00:00Z\"\ncoord2=\"c2.rsf\"\n"
+                    "epoch3=\"2017-09-18T00:00:00Z\"\ncoord_lat=\"lat.rsf\"\n"
+                    "coord_lat_axis=2\ncoord_lon=\"lon.rsf\"\n"
+                    "coord_lon_axis=1\ncoord_bad_axis=abc\nepoch9=x\n"
+                    "note=kept\nn1=2 n2=3 n3=4 esize=4\n"
+                    "data_format=\"native_float\" in=\"%s\"\n", bpath);
+            fclose(fp);
+        }
+        gb_layout_set(GB_LAYOUT_PACKED);
+        in  = gb_open_read(hpath, &e);
+        out = gb_open_write(opath, &e);
+        CHECK_NOT_NULL(in);
+        CHECK_NOT_NULL(out);
+        if (in != NULL && out != NULL) {
+            CHECK_INT(gb_copy_meta_moved(in, out, to, 3, NULL, &e), 0);
+            for (k = 0; k < gb_key_count(out); k++) {
+                const char *key = gb_key_at(out, k);
+
+                if (strcmp(key, "in") == 0 || strcmp(key, "esize") == 0 ||
+                    strcmp(key, "data_format") == 0 ||
+                    ((key[0] == 'n' || key[0] == 'd' || key[0] == 'o') &&
+                     key[1] >= '1' && key[1] <= '9' && key[2] == '\0'))
+                    continue;
+                if (nfree < (int)(sizeof want / sizeof want[0])) {
+                    CHECK_STR(key, want[nfree][0]);
+                    CHECK(gb_get_string(out, key, &val) &&
+                          strcmp(val, want[nfree][1]) == 0);
+                }
+                nfree++;
+            }
+            CHECK_INT(nfree, (int)(sizeof want / sizeof want[0]));
+            CHECK_INT(gb_get_string(out, "epoch1", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon_axis", &val), 0);
+        }
+        gb_close(in, &e);
+        gb_discard(out);
+        gb_close(out, &e);
+        gb_layout_set(was);
+        gb_error_clear(&e);
+        unlink(hpath);
+        unlink(bpath);
+        unlink(opath);
+        rmdir(dir);
+    }
+
     /* a cpu-only tool carries no device declaration; the whole
      * registry is cpu-only until the first device-capable tool. */
     CHECK_NULL(gb_tool_find("window")->device);

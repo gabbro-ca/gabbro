@@ -1,6 +1,16 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-03 22:31 MST
+Updated 2026-12-04 00:12 MST
+
+**Changed 2026-12-04 00:12 MST, issue #367: `transp` moves
+`epoch<i>`, `coord<i>` and the axis `coord_<name>_axis` names with
+their axes, as the interchange section asks, and so do `spray` and
+`window`'s squeeze.** The three copied every free key unchanged, so
+after a swap, an inserted axis or a squeeze the keys stayed on the old
+axis number: an epoch then read as the absolute time of the other axis
+without a word when that axis was also in seconds (lag by time), and
+was dropped with a warning otherwise. A file without these keys gives
+the same bytes as before.
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -468,8 +478,11 @@ readers, the python writer and the tools that convert (`dd`, `convert`);
 `epoch<i>`, `coord<i>` and `coord_<name>` in the python reader
 (`RsfFile.epochs`, `coords`, `extra_coords`), tested in
 `tests/io/test_interchange.py` with files DASCore wrote
-(`tests/io/dascore/`). Not yet: the C reader's view of the three keys,
-and `transp` and `reverse` moving or dropping them.
+(`tests/io/dascore/`). Since 2026-12-04 (issue #367) `transp`,
+`spray` and `window` (its squeeze) move them with their axes, through
+`gb_copy_meta_moved` (`src/cli/gbutil.h`). Not yet: the C reader's view
+of the three keys, `reverse` dropping or reversing `coord<i>`, and
+`segment` moving `epoch1` (issue #337).
 
 ### Two more data formats
 
@@ -514,7 +527,13 @@ and `numpy.datetime64` count it, without leap seconds.
   honours `epoch<i>` only when `unit<i>` is `"s"` and ignores it,
   with a warning, otherwise, which catches an epoch left behind on
   an axis that is no longer time and one that a transform to
-  frequency made meaningless.
+  frequency made meaningless. It cannot catch one left on another
+  axis in seconds. Amended 2026-12-04 00:12 MST (issue #367):
+  `transp` kept every free key where it was, so after `plane=12` on
+  a lag by time file the lag axis read as absolute time; it now
+  moves `epoch<i>`, `coord<i>` and the value of `coord_<name>_axis`
+  with their axes, as `spray` does for the axes it shifts up and
+  `window` for the axes its squeeze moves.
 - `o<i>` is never an epoch: the reference writer formats header
   floats at six significant digits (the third pass above), which
   would round a present-day epoch to tens of seconds.

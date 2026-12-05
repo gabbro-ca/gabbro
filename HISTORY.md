@@ -122,6 +122,7 @@ Newest entries appear at the top of each section.
 - `ee2d5afb` (2026-12-04) grey, wiggle, graph: help, gb doc and the manual say pack= and binary= are ignored
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
+- `ba9d592d` (2026-12-04) transp, spray, window: epoch<i>, coord<i> and coord_<name>_axis follow their axis (issue #367)
 - `8672142c` (2026-12-04) pickheatmap: a ref= of pairs' picks, a reference built for pickdisp, or two rows is refused (issue #369)
 - `85798b4b` (2026-12-04) fix: eventmask and winselect refuse the windows segment writes on axis 2 and say to run transp plane=23 first (issue #366)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry

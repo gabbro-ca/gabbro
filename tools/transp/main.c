@@ -38,18 +38,19 @@ static int row_key(const char *key)
            gb_parse_int(key + 3, &k);
 }
 
-/* gb_copy_meta, less the row names key1..keyN when drop is set and the
- * header has them: they name the rows of axis 1, which a swap moves
- * away (issue #155). the other keys keep their order. */
-static int copy_meta(const gb_file *in, gb_file *out, int drop, gb_error *e)
+/* gb_copy_meta with the keys bound to an axis by number moved as to
+ * says (issue #367), less the row names key1..keyN when drop is set
+ * and the header has them: they name the rows of axis 1, which a swap
+ * moves away (issue #155). the other keys keep their order. */
+static int copy_meta(const gb_file *in, gb_file *out, int drop,
+                     const int *to, int nto, gb_error *e)
 {
     int k, named = 0;
 
     for (k = 0; drop && k < gb_key_count(in) && !named; k++)
         named = row_key(gb_key_at(in, k));
-    if (!named) return gb_copy_meta(in, out, e);
-    if (gb_format_set(out, gb_format_get(in), e) != 0 ||
-        gb_copy_meta_skip(in, out, "key", e) != 0) return -1;
+    if (!named) return gb_copy_meta_moved(in, out, to, nto, NULL, e);
+    if (gb_copy_meta_moved(in, out, to, nto, "key", e) != 0) return -1;
     for (k = 0; k < gb_key_count(in); k++) {
         const char *key = gb_key_at(in, k);
         const char *val;
@@ -135,6 +136,7 @@ int gb_tool_transp(int argc, char **argv)
     unsigned char *slc = NULL;
     gb_axis        oax[GB_MAX_DIM + 1];
     int64_t        n[GB_MAX_DIM + 1];
+    int            to[GB_MAX_DIM];
     int            plane, pa, pb, nd, ax, ascii, fits, oseek;
     size_t         esize;
     int64_t        run, na, mid, nb, outer, unit, budget, k, kb;
@@ -195,8 +197,11 @@ int gb_tool_transp(int argc, char **argv)
             oax[ax].label = NULL;
             oax[ax].unit  = NULL;
         }
-        n[ax] = oax[ax].n;
+        n[ax]      = oax[ax].n;
+        to[ax - 1] = ax;
     }
+    to[pa - 1] = pb;
+    to[pb - 1] = pa;
 
     ascii = gb_format_get(in) == GB_ASCII_FLOAT;
     esize = ascii ? sizeof(float) : gb_esize(in);
@@ -238,7 +243,7 @@ int gb_tool_transp(int argc, char **argv)
         rc = gbcli_fail("transp", &e);
         goto done;
     }
-    if (copy_meta(in, out, pa == 1, &e) != 0) {
+    if (copy_meta(in, out, pa == 1, to, nd, &e) != 0) {
         rc = gbcli_fail("transp", &e);
         goto done;
     }
