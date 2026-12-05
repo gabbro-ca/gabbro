@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 15:31 MST
+Updated 2026-12-03 21:17 MST
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -68,6 +68,30 @@ write in the reference suite, in the examples of their manuals and in
 `examples/earthquake_location` is the same to the byte (D16).
 `ddreloc` reads the limit in a routine of its own, which is changed
 with #112. L23 (sect. 6) is the test.
+
+**Changed 2026-12-03 13:14 MST: the rows of the double difference given.**
+`ddreloc` takes `pairs=`, the rows as a table of pick indices, in
+place of finding them (sect. 5 item 6), and `pairsout=`, where it
+writes the rows it used. The matched-filter detections of the Kilauea
+relocation are tied to their template events and to each other by
+cross-correlation times, rows that no distance rule finds; their
+caller builds those rows and adds them to the catalogue's, which
+`pairsout=` writes. Without the options nothing changes. Written on
+2026-11-30 as draft #110, where the test was L13.
+
+**Changed 2026-12-03 13:03 MST: the bootstrap of the arrivals.** Sect. 7 left
+it out of scope; the Kilauea relocation of record quotes its errors
+(Aaron 2026-11-30: the relocation is adopted through gabbro, its
+dependents with it). `hypoloc` and `ddreloc` take `boot=`, a seed:
+each event's picks are drawn with replacement under it (sect. 4 item
+9) and every pick is weighed by its count, a row of the double
+difference by the root of its two counts (sect. 5 item 5).
+`ddreloc` takes `pairhypo=`, the positions the pairs are found from,
+so that the replicates keep the pairs of the full-data run. Without
+the two options both tools are as before, bit for bit. D15 records
+where the source's bootstrap differs and why this one does not
+follow it, as the maintainer ruled on 2026-12-03. Written on
+2026-11-30 as draft #109, where these were item 7, D12 and L12.
 
 **Changed 2026-12-01 00:06 MST, issue #116: an event that starts or
 ends beside a column with no ground is not marked converged.** Every
@@ -413,10 +437,11 @@ each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
 (none), `catalog=` (y), `tol=` (0.002 s), `maxiter=` (20),
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
-(0), `residout=`. Output: float, n1 = 13 (x, y, depth, origin shift,
-weighted rms, median absolute residual, picks with weight,
-iterations, converged, held at the ground, start kept, shallowest and
-deepest near-best depth), n2 = events.
+(0), `residout=`, `boot=` (none, sect. 4 item 9). Output: float,
+n1 = 13 (x, y, depth, origin shift, weighted rms, median absolute
+residual, picks with weight, iterations, converged, held at the
+ground, start kept, shallowest and deepest near-best depth), n2 =
+events.
 
 `hypoloc` refuses, in one line each:
 
@@ -438,7 +463,8 @@ deepest near-best depth), n2 = events.
   half the extent of the fields on an axis, named with the axis (#119,
   D14);
 - a `below=` deeper than the fields under every column of `ground=`,
-  named with the depth they reach under the ground (#122, D16).
+  named with the depth they reach under the ground (#122, D16);
+- a negative `boot=`: it is a seed (sect. 4 item 9).
 
 Column 10, held at the ground, is 1 when the solution written is on
 the ground limit of its column, the depth of the surface plus
@@ -457,9 +483,13 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 (8), `niter=` (10), `cut=` (0.5 s), `iterc6=` (4), `iterc4=` (7),
 `c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
 (8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
-`h=`, `air=` as `hypoloc`. Output: float, n1 = 6 (x, y, depth,
-origin shift, relocated, rows of weight), n2 = events; the header
-keys `ddreloc_rms=` and `ddreloc_pairs=`.
+`h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
+`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5;
+`pairs=` (none) and `pairsout=` (none), sect. 5 item 6.
+Output: float, n1 = 6 (x, y, depth, origin shift, relocated, rows of
+weight), n2 = events; the header keys `ddreloc_rms=` and
+`ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
+seed of a replicate.
 
 `ddreloc` refuses, in one line each:
 
@@ -475,7 +505,15 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 - a `below=` deeper than the fields under every column, as `hypoloc`
   (#122, D16);
 - a `hypo=` whose events off the grid of `ttp=` leave no pair of
-  events without one, with their count (#112).
+  events without one, with their count (#112);
+- a negative `boot=`, as `hypoloc`, and a `pairhypo=` that holds
+  another number of events than `hypo=` (sect. 5 item 5);
+- a `pairs=` that is not n1 = 2, holds no row, an index that is not a
+  whole number or is outside the picks table, or a row of two picks of
+  one event or of different stations or phases; `pairs=` with
+  `pairhypo=`; and `pairsout=` with $2^{24}$ picks or more, which
+  float32 indices do not hold exactly, before anything is written
+  (sect. 5 item 6).
 
 An event of `hypo=` off the grid of `ttp=`, its x or y before the
 first or past the last node or its depth below the last node, is not
@@ -663,6 +701,15 @@ grid and which had too few rows.
    the ground, above the grid's first depth node included, is put on
    the ground limit, the limit of item 3 (#84). A start over a column
    of `ground=` with no ground is refused (#85).
+9. **A bootstrap replicate.** With `boot=` $s$, each event's $n_e$
+   picks, in the order of the table, are drawn $n_e$ times with
+   replacement by numpy's default generator seeded with $s$, the
+   events in order, and pick $k$ is counted $m_k$ times (0 when not
+   drawn), as $m_k$ copies of the pick: its weight becomes
+   $\sqrt{m_k}/\sigma_k$, and the median and the deviation of item 4
+   (of $r_k/\sigma_k$) and the residual of item 6 are taken over the
+   drawn picks, each $m_k$ times. Run on the picks written out $m_k$
+   times each, items 1 to 6 give the same solution (L21).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -713,6 +760,26 @@ grid and which had too few rows.
    event off a column with no ground (#85, D12). An event that ends at
    a depth that is not finite is not written: the run is refused
    (sect. 2, #113).
+5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
+   of sect. 4 item 9 under the same seed (the same picks give the
+   same counts in both tools); the row of picks $a$ and $b$ weighs
+   $\sqrt{m_a m_b}/\sqrt{\sigma_a^2 + \sigma_b^2}$, its $m_a m_b$
+   copies, and counts $m_a m_b$ times in item 2's median and
+   deviation, of its residual over $\sqrt{\sigma_a^2 + \sigma_b^2}$;
+   0 leaves it out. With `pairhypo=` item 1 runs on
+   those positions in place of `hypo=`'s; `hypo=` stays the start.
+   The bootstrap of a relocation is then one `hypoloc` and one
+   `ddreloc` per seed, the latter with `pairhypo=` the full-data
+   `hypoloc` table; the spread of the replicates is the caller's.
+6. **Given rows.** With `pairs=` (float, n1 = 2: pick $a$, pick $b$,
+   indices into the picks table) the rows are those, in that order,
+   and item 1 is not run (`maxsep=`, `maxngh=`, `minlnk=`,
+   `pairhypo=` unused; `pairhypo=` with it is refused). A row's two
+   picks must be of two events and of one station and phase; a pair
+   is the two events of its rows, counted in `ddreloc_pairs=`. With
+   `pairsout=` the rows used, found or given, are written in that
+   layout, so the rows of one run can be given to another with rows
+   added.
 
 ## 6. Verification, the plan this spec is
 
@@ -871,6 +938,22 @@ this spec, and `tests/tools/parity_location.py` for the source:
   after it, and counted. An event and a start clear of the band: found
   within 0.5 m, converged. The summary line says one converged and two
   beside a column with no ground.
+- **L21, the bootstrap** (`test_locboot`, 2026-11-30): the three events of L3
+  with 10 ms of noise and every seventh pick 150 ms late, three starts:
+  `hypoloc boot=7` gives, within 1 mm and 1 us and with the same
+  start, the solution of the same run on the drawn picks written out
+  as often as drawn (counts made in the test from item 9's text), and
+  not the full-data one; `ddreloc boot=7` on the exact picks of L5
+  gives the planted events within 1 m; with `pairhypo=` moving one
+  event 5 km off, that event has no pair and keeps its start (6 pairs
+  against 10); a `pairhypo=` of another length and a negative seed
+  are refused.
+- **L22, given rows** (`test_locpairs`, 2026-11-30): on the five events of L5
+  with 5 ms of noise, the 160 rows `pairsout=` writes, given back
+  with `pairs=`, give the same relocation to the bit; the rows
+  without the fifth event leave it at its start (6 pairs); a row of
+  one event, of two stations or beyond the table, a table of n1 = 3,
+  and `pairs=` with `pairhypo=` are refused.
 - **L23, a `below=` deeper than the fields** (#122, 2026-12-03): on
   L3's inputs, whose ground is at depth 0 and whose last node is
   1900 m deep. `below=5000` and `below=1901` are each refused in one
@@ -913,9 +996,10 @@ this spec, and `tests/tools/parity_location.py` for the source:
 
 The source's `sphere` start, its pykonal solver (GPL-3, never
 crossing), the polynomial station corrections of its L14r model, the
-bootstrap of the arrivals, the cross-correlation differential times
-of the matched-filter detections, and every figure and table of the
-Kilauea reports. Each can follow as an option of these tools.
+cross-correlation differential times of the matched-filter
+detections, and every figure and table of the Kilauea reports. Each
+can follow as an option of these tools. (The bootstrap of the
+arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
 
 ## 8. Decisions taken here, and what is flagged
 
@@ -1365,6 +1449,25 @@ Kilauea reports. Each can follow as an option of these tools.
   that leaves no ground, an event of `hypo=` over a column with no
   ground, `vpvs=inf`, and fields with a nan, which it used to pass
   over.
+- **D15, a drawn pick is that many copies, in the robust weights
+  too** (2026-11-30 22:33 MST, draft #109's D12; kept by the
+  maintainer's ruling of 2026-12-03 11:00 MST). The source (`loc_lib.locate_abs` with
+  `mult`) sets a pick not drawn to NaN before the per-event median
+  of the reweighting; numpy's median of a group with a NaN is NaN, the
+  deviation becomes infinite and the biweight gives every pick of
+  that event weight 1. Almost every event of a replicate has a pick
+  not drawn, so the source's replicates are least squares without the
+  reweighting of the full-data run, a different estimator from the
+  one whose spread they are meant to measure; where it does reweight
+  (the double difference, whose median is global) it reads the
+  residual scaled by the root of the count, once. Here a pick drawn
+  $m$ times is $m$ copies throughout: the weight of the source, and
+  the median and deviation of each copy's residual over its
+  uncertainty, counted $m$ times (sect. 4 item 9, sect. 5 item 5), the
+  full-data estimator on the replicate; L21 checks it against the
+  copies written out. The counts, the weights and the start choice
+  are the source's. Without `boot=` nothing changes.
+
 - **D16, the ground limit and the last node of the fields** (#122,
   2026-12-03 14:45 MST). The fault was the order of two rules and a
   limit that took no account of the grid: an event was held to the

@@ -1062,6 +1062,21 @@ static const gb_param params_ddreloc[] = {
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
       "cube, as in hypoloc", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: the picks drawn as hypoloc's boot= "
+      "with the same seed, a row weighed by the root of its two "
+      "counts (sect. 5 item 5)", NULL },
+    { "pairhypo", "string", NULL,
+      "an event table (n1 >= 3: x, y, depth) the pairs are found "
+      "from in place of hypo=, the full-data positions of a "
+      "bootstrap", NULL },
+    { "pairs",    "string", NULL,
+      "the rows as given in place of finding them: float, n1 = 2 "
+      "(pick a, pick b, indices into the picks table), one row "
+      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+    { "pairsout", "string", NULL,
+      "where to write the rows used, found or given: float, n1 = 2 "
+      "(pick a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -2630,6 +2645,10 @@ static const gb_param params_hypoloc[] = {
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
       "solution, s: n1 = picks", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: each event's picks drawn with "
+      "replacement under this seed, each pick weighed by its count "
+      "(sect. 4 item 9)", NULL },
 };
 static const char desc_hypoloc[] =
     "The second step of locating earthquakes in a 3D model\n"
@@ -2952,8 +2971,8 @@ static const gb_param params_jointvs[] = {
       "the floor on each preconditioner block, relative to its "
       "largest diagonal", NULL },
     { "nprobe",    "int",    "256",
-      "Hutchinson probes for sdout= and sdkout=; 0 writes the "
-      "block-Jacobi estimate there", NULL },
+      "Hutchinson probes for sdout= and sdkout=, run only when one "
+      "of them is named; 0 writes the block-Jacobi estimate there", NULL },
     { "hutmaxit",  "int",    "2000",
       "conjugate-gradient iterations per probe", NULL },
     { "seed",      "int",    "11",
@@ -2983,7 +3002,9 @@ static const gb_param params_jointvs[] = {
     { "sensout",   "string", NULL,
       "where to write the sensitivity of Vs, the volume's axes", NULL },
     { "senskout",  "string", NULL,
-      "where to write the sensitivity of Vp/Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vp/Vs, the volume's axes; "
+      "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
+      "unknown of its own", NULL },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
       "volume's axes", NULL },
@@ -2992,7 +3013,8 @@ static const gb_param params_jointvs[] = {
       "input row: n1 = 2, n2 = rows", NULL },
     { "compout",   "string", NULL,
       "companion=y: where to write the companion's Vs, the volume's "
-      "axes", NULL },
+      "axes; companion=y runs the companion whether or not this is "
+      "named", NULL },
     { "ladderout", "string", NULL,
       "where to write the ladder: n1 = 6 (betalat, betaver, rms, "
       "lateral and vertical roughness, iterations), n2 = rungs", NULL },
@@ -3019,7 +3041,9 @@ static const gb_param params_jointvs[] = {
       "iterations, residual, elevations), n2 = functionals: the "
       "value at the result and its exact posterior sigma, sqrt(w^T "
       "A^-1 w) with A the normal operator at the result, one "
-      "conjugate-gradient solve each to cgtol=", NULL },
+      "conjugate-gradient solve each to cgtol=; funcs= solves the "
+      "functionals, and prints their lines, whether or not this is "
+      "named", NULL },
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
@@ -3086,7 +3110,8 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "rung models. Side outputs are made when named; see funcout=,\n"
+    "compout=. The header carries the weights, the rms (and the rms of\n"
     "each data type), the objective, whether the pick was selected, and\n"
     "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"

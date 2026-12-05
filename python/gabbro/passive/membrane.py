@@ -437,7 +437,7 @@ def main(argv):
             res = run(files[0], **kw)
         store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 
