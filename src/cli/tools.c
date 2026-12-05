@@ -1069,6 +1069,14 @@ static const gb_param params_ddreloc[] = {
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
       "cube, as in hypoloc", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: the picks drawn as hypoloc's boot= "
+      "with the same seed, a row weighed by the root of its two "
+      "counts (sect. 5 item 5)", NULL },
+    { "pairhypo", "string", NULL,
+      "an event table (n1 >= 3: x, y, depth) the pairs are found "
+      "from in place of hypo=, the full-data positions of a "
+      "bootstrap", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -2651,6 +2659,10 @@ static const gb_param params_hypoloc[] = {
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
       "solution, s: n1 = picks", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: each event's picks drawn with "
+      "replacement under this seed, each pick weighed by its count "
+      "(sect. 4 item 9)", NULL },
 };
 static const char desc_hypoloc[] =
     "The second step of locating earthquakes in a 3D model\n"

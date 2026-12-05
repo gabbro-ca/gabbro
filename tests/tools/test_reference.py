@@ -8866,6 +8866,105 @@ def test_ddreloc(build, work):
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
 
 
+
+def eq_boot_mult(iev, n_ev, seed):
+    """sect. 4 item 9 from the text: each event's picks drawn with
+    replacement, as many as it has, numpy's default generator under the
+    seed, the events in order and the picks of an event in table order."""
+    rng  = np.random.default_rng(seed)
+    mult = np.zeros(len(iev), int)
+    for e in range(n_ev):
+        k = np.flatnonzero(iev == e)
+        if len(k):
+            np.add.at(mult, k[rng.integers(0, len(k), len(k))], 1)
+    return mult
+
+
+def test_locboot(build, work):
+    """L21: the bootstrap of the arrivals (sect. 4 item 9, sect. 5 item 5)"""
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('locboot L21 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (800.0, 1150.0, 450.0), (1200.0, 900.0, 900.0)]
+    tau    = [0.05, -0.02, 0.0]
+    rows   = np.array(eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(11)
+    rows[:, 3] += rng.normal(0, 0.01, len(rows))
+    rows[::7, 3] += 0.15
+    picks  = eq_table(work, 'bpicks', rows)
+    start  = np.array(events) + rng.uniform(-150, 150, (3, 3))
+    hypo   = eq_table(work, 'bstart', start)
+    seed   = 7
+    mult   = eq_boot_mult(rows[:, 0].astype(int), 3, seed)
+    check('locboot L21 the replicate of the test draws as many picks per event and leaves some out',
+          bool(all(mult[rows[:, 0] == e].sum() == (rows[:, 0] == e).sum() for e in range(3)) and (mult == 0).any()),
+          f'{np.bincount(mult)}')
+
+    ## hypoloc boot= against the same picks written out as often as drawn:
+    ## every weight, median and deviation is the same, so is the solution
+    args = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'zstarts=200,1400']
+    out  = work / 'eq_boot.rsf'
+    p = run(build, 'hypoloc', *args, f'boot={seed}', picks, out=out)
+    rep  = eq_table(work, 'brep', np.repeat(rows, mult, axis=0))
+    ref  = work / 'eq_bootref.rsf'
+    q = run(build, 'hypoloc', *args, rep, out=ref)
+    check('locboot L21 hypoloc boot= runs', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        g = read_output(ref).reshape(3, 13).astype('=f8')
+        check('locboot L21 hypoloc boot= equals the drawn picks written out: positions within 1 mm, shifts within 1 us, the same start',
+              bool(np.abs(h[:, :3] - g[:, :3]).max() < 1e-3 and np.abs(h[:, 3] - g[:, 3]).max() < 1e-6
+                   and (h[:, 10] == g[:, 10]).all()), f'{h[:, [0, 1, 2, 3, 10]]} against {g[:, [0, 1, 2, 3, 10]]}')
+        check('locboot L21 hypoloc boot= says its seed in the header',
+              str(rsf.open(out).header.get('hypoloc_boot')).strip('"') == str(seed), f'{rsf.open(out).header}')
+        full = work / 'eq_bootfull.rsf'
+        r = run(build, 'hypoloc', *args, picks, out=full)
+        if r.returncode == 0:
+            k = read_output(full).reshape(3, 13).astype('=f8')
+            check('locboot L21 hypoloc boot= moves the solution from the full data',
+                  bool(np.abs(h[:, :3] - k[:, :3]).max() > 0.01), f'{h[:, :3]} against {k[:, :3]}')
+
+    ## ddreloc: on exact picks any weights give the planted events; pairs
+    ## found from pairhypo= in place of hypo=
+    ev5   = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+             (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    dpk   = eq_table(work, 'bddpicks', eq_picks(f, zax, ev5, [0.0] * 5))
+    off   = np.random.default_rng(5).uniform(-40, 40, (5, 3))
+    off  -= off.mean(0)
+    dst   = np.c_[np.array(ev5) + off, np.zeros(5)]
+    dhyp  = eq_table(work, 'bddstart', dst)
+    dargs = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={dhyp}', 'mindt=4', 'niter=12']
+    out   = work / 'eq_bdd.rsf'
+    p = run(build, 'ddreloc', *dargs, f'boot={seed}', dpk, out=out)
+    check('locboot L21 ddreloc boot= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(5, 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(ev5), axis=1)
+        check('locboot L21 ddreloc boot= on exact picks gives every planted hypocentre within 1 m',
+              bool((h[:, 4] == 1).all() and err.max() < 1.0), f'{err} {h[:, 4]}')
+        check('locboot L21 ddreloc boot= says its seed in the header',
+              str(rsf.open(out).header.get('ddreloc_boot')).strip('"') == str(seed), f'{rsf.open(out).header}')
+    far = dst.copy()
+    far[4, :2] += 5000.0
+    pfar = eq_table(work, 'bddfar', far)
+    out  = work / 'eq_bddpair.rsf'
+    p = run(build, 'ddreloc', *dargs, f'pairhypo={pfar}', dpk, out=out)
+    check('locboot L21 ddreloc pairhypo= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(5, 6).astype('=f8')
+        check('locboot L21 ddreloc finds the pairs from pairhypo=: the event moved 5 km there has no pair and keeps its start',
+              str(rsf.open(out).header.get('ddreloc_pairs')).strip('"') == '6' and h[4, 4] == 0
+              and bool(np.abs(h[4, :3] - dst[4, :3]).max() < 1e-3), f'{rsf.open(out).header} {h[4]}')
+    short = eq_table(work, 'bddshort', dst[:4])
+    p = run(build, 'ddreloc', *dargs, f'pairhypo={short}', dpk, out=work / 'eq_x.rsf')
+    check('locboot L21 ddreloc refuses a pairhypo= of another length',
+          p.returncode != 0 and 'pairhypo= holds 4 events, hypo= 5' in p.stderr, p.stderr)
+    p = run(build, 'hypoloc', *args, 'boot=-1', picks, out=work / 'eq_x.rsf')
+    check('locboot L21 hypoloc refuses a negative seed', p.returncode != 0 and 'boot= takes a seed' in p.stderr, p.stderr)
+
+
 ## ---- ftan ----------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 3 and 4 in numpy, from the text:
 ## the sides muted at zero lag, the gaussian band made analytic, the
@@ -12398,6 +12497,7 @@ def main():
         test_ttfield(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
+        test_locboot(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

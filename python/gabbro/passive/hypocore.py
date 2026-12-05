@@ -330,16 +330,19 @@ def biweight(r, c):
     return np.where(np.abs(u) < 1.0, (1.0 - u * u) ** 2, 0.0)
 
 
-def group_mad(vals, grp, n_grp):
-    '''per-group median and normalized MAD (1.4826 times the median absolute deviation)'''
+def group_mad(vals, grp, n_grp, mult=None):
+    '''per-group median and normalized MAD (1.4826 times the median absolute deviation), each value taken mult times'''
     order  = np.argsort(grp, kind='stable')
     g      = grp[order]
     v      = vals[order]
+    k      = None if mult is None else np.asarray(mult, int)[order]
     bounds = np.searchsorted(g, np.arange(n_grp + 1))
     out    = np.full(n_grp, np.nan)
     med    = np.full(n_grp, np.nan)
     for e in range(n_grp):
         s = v[bounds[e]:bounds[e + 1]]
+        if k is not None:
+            s = np.repeat(s, k[bounds[e]:bounds[e + 1]])
         if len(s) == 0:
             continue
         m = np.median(s)
@@ -348,14 +351,40 @@ def group_mad(vals, grp, n_grp):
     return med, out
 
 
-def misfit(resid, iev, n_ev):
-    '''median absolute residual of each event's picks [s]'''
+def misfit(resid, iev, n_ev, mult=None):
+    '''median absolute residual of each event's picks [s], each pick taken mult times'''
     out = np.full(n_ev, np.nan)
     for k in range(n_ev):
-        r = resid[iev == k]
+        if mult is None:
+            r = resid[iev == k]
+        else:
+            s = (iev == k) & (mult > 0)
+            r = np.repeat(resid[s], mult[s])
         if len(r):
             out[k] = np.median(np.abs(r))
     return out
+
+
+def boot_mult(iev, n_ev, seed):
+    '''
+    The multiplicity of each pick in one bootstrap replicate, sect. 4
+    item 9: every event's picks drawn with replacement, as many as it has,
+    by numpy's default generator seeded with seed.
+
+    Returns:
+        array: (n_picks,) int, 0 for a pick not drawn
+    '''
+    rng    = np.random.default_rng(seed)
+    order  = np.argsort(iev, kind='stable')
+    bounds = np.searchsorted(iev[order], np.arange(n_ev + 1))
+    mult   = np.zeros(len(iev), int)
+    for e in range(n_ev):
+        k = order[bounds[e]:bounds[e + 1]]
+        if len(k) == 0:
+            continue
+        draw = rng.integers(0, len(k), len(k))
+        np.add.at(mult, k[draw], 1)
+    return mult
 
 
 ## ---- absolute locations, sect. 4 ----------------------------------------
@@ -424,7 +453,7 @@ def below_fits(model, below):
              'under the ground at most')
 
 
-def locate_abs(model, picks, x0, par, n_ev):
+def locate_abs(model, picks, x0, par, n_ev, mult=None):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
@@ -440,15 +469,18 @@ def locate_abs(model, picks, x0, par, n_ev):
         x0    (array): (n_ev, 3) start positions [m], z elevation, over ground
         par   (dict):  max_iter, step_tol_m, rw_from, biweight_c, below_m, max_step_m, mad_floor
         n_ev  (int):   number of events
+        mult  (array): optional multiplicity of each pick (a bootstrap replicate), 0 drops it
 
     Returns:
         dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
     below_fits(model, par['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
-    m       = np.ones(len(iev))
+    m       = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     use     = m > 0
     w0      = np.where(use, np.sqrt(m) / unc, 0.0)
+    ## the reweighting reads each drawn copy's residual over its uncertainty
+    wu      = np.where(use, 1.0 / unc, 0.0)
     pos     = np.array(x0, float).copy()
     tau     = np.zeros(n_ev)
     active  = np.ones(n_ev, bool)
@@ -474,9 +506,9 @@ def locate_abs(model, picks, x0, par, n_ev):
         finite_times(model, picks, pos, t, gx, gy, gz)
         r = tt - t - tau[iev]
         if it >= par['rw_from']:
-            med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
+            med, mad = group_mad(wu * r, iev, n_ev, mult)
             mad = np.where(np.isfinite(mad), np.maximum(mad, mad_floor), np.inf)
-            rw  = biweight(w0 * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
+            rw  = biweight(wu * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
         w = (w0 * rw) ** 2
         ## position columns in s/km so that all four columns have comparable scale
         J = np.stack([1e3 * gx, 1e3 * gy, 1e3 * gz, np.ones_like(gx)], -1)
@@ -552,7 +584,7 @@ def locate_abs(model, picks, x0, par, n_ev):
                 conv=conv, void=void, resid=r, w=wf)
 
 
-def locate_multi(model, picks, xy, starts, par, n_ev, tol):
+def locate_multi(model, picks, xy, starts, par, n_ev, tol, mult=None):
     '''
     Absolute locations from several starts, sect. 4 item 6: per event the
     converged start of lowest misfit (median absolute residual), the
@@ -561,6 +593,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
 
     Args:
         starts (list): (n_ev,) start elevations [m], one array per start
+        mult  (array): optional multiplicity of each pick, as locate_abs
 
     Returns:
         dict: the chosen start's locate_abs fields, plus start (index),
@@ -568,11 +601,11 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     '''
     P, R, C, U, runs = [], [], [], [], []
     for z in starts:
-        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev)
+        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev, mult)
         P.append(ab['pos'])
         U.append(ab['tau'])
         C.append(ab['conv'])
-        R.append(misfit(ab['resid'], picks['iev'], n_ev))
+        R.append(misfit(ab['resid'], picks['iev'], n_ev, mult))
         runs.append(ab)
     P, R, C, U = np.array(P), np.array(R), np.array(C), np.array(U)
     key  = np.where(C, R, R + 1e3)
@@ -699,7 +732,7 @@ def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
     return x
 
 
-def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
+def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
@@ -711,6 +744,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     its rows without weight: it is not active and is not moved. A
     below_m under the last node of the fields in every column is
     refused, as in locate_abs.
+    With mult (the multiplicity of each pick, a bootstrap replicate) a
+    row of picks a and b stands for its m_a m_b copies: it weighs
+    sqrt(m_a m_b) more and counts m_a m_b times in the median and the
+    deviation of the reweighting, 0 dropping it.
 
     Returns:
         dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
@@ -722,7 +759,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     ka, kb = pairs['ka'], pairs['kb']
     ei, ej = iev[ka], iev[kb]
     dt_obs = tt[ka] - tt[kb]
-    m   = np.ones(len(iev))
+    m   = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
@@ -737,6 +774,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     if off.any() and not (w0 > 0).any():
         fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
              'nothing to relocate')
+    ## the reweighting's scale and counts, from the weights left once the events off the grid are out
+    wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
+    cnt = np.where(w0 > 0, m[ka] * m[kb], 0.0).astype(np.int64)
     ## the others are held to the grid, and a start above the ground limit is put on it
     pos[ong] = np.clip(pos[ong], blo, bhi)
     zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
@@ -750,7 +790,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
         finite_times(model, picks, pos, t, gx, gy, gz)
         r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
-        rw_ = w0 * r
+        rw_ = wu * r
         if it < par['iter_c6']:
             rw = (np.abs(r) <= par['cut_abs_s']).astype(float)
         else:
@@ -758,8 +798,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
             sel = (w0 > 0) & (rw > 0)
             if not sel.any():
                 fail('every differential time was cut: raise cut= or check the picks')
-            med = np.median(rw_[sel])
-            mad = max(MAD_K * np.median(np.abs(rw_[sel] - med)), par['mad_floor'])
+            v   = rw_[sel] if mult is None else np.repeat(rw_[sel], cnt[sel])
+            med = np.median(v)
+            mad = max(MAD_K * np.median(np.abs(v - med)), par['mad_floor'])
             rw  = biweight(rw_ - med, c * mad)
         w = w0 * rw
         ## events with too few rows leave the system
