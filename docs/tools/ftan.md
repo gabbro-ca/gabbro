@@ -48,8 +48,7 @@ when the peak is at least smin= times the rms of the band beyond
 the window by 2 s, on both sides (noise=both) or after it
 (noise=after); the phase time is the group time less (the phase at
 the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The
-default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others
-2008). The two gathers' group times are averaged, and their phase
+two gathers' group times are averaged, and their phase
 times as phases, then put on the cycle nearest d/c(f); a gather
 that measures nothing leaves the other's. A trace of zeros or with
 a sample that is not finite is no trace: it is not measured and
@@ -65,26 +64,27 @@ asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the
 pair's trace in m's gather, for every pair and band. xcorr puts
 energy that reaches the master later at positive lag, so a source
 nearer the receiver makes the asymmetry positive. pairout= writes
-n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's
-pairs=. The volume is read once, a master at a time, with one
-master's spectra in memory, about 32 n2 (pad + n1) bytes, and the
-outputs, 44 bytes a pair and band; the receivers run in parallel
-(OpenMP) with the same bytes at any thread count. stderr says the
-fraction measured, how much in both gathers, and the mean stack.
-Float data only.
+raytomo's pairs= (n1 = 6), double when the volume or recs= is. The
+volume is read once, a master at a time, with one master's spectra
+in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes
+a pair and band (68 double); the receivers run in parallel (OpenMP)
+with the same bytes at any thread count. stderr says the fraction
+measured, how much in both gathers, and the mean stack. Float or
+double: the velocities and measurements take the volume's type;
+nstkout= stays float.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
+| `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -97,7 +97,7 @@ Float data only.
 | `smin=` | float | 3 | the smallest signal-to-noise ratio measured |
 | `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
 | `nwl=` | float | 1 | the shortest pair measured, in wavelengths of the reference; the stack's neighbours keep half as many wavelengths from the master |
-| `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
+| `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; the default 1/8 is the far-field pi/4 (Lin and others 2008) |
 | `pad=` | int | 4 n1 | the transform length, rounded up to a power of two; at least the lags from zero |
 | `t0mute=` | int | 2 | samples zeroed at zero lag against a deconvolution spike, ramped back over as many |
 | `mutev=` | float | 0 | m/s; above zero, a gaussian notch at zero lag replaces the fixed mute, of width (d - muter0)/mutev seconds |
@@ -112,8 +112,8 @@ Float data only.
 | `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
 | `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
 | `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
-| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: frequency by pair, zero where not measured |
-| `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
+| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
+| `pairout=` | string | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
 
 ## Examples
 

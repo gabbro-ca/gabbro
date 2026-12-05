@@ -45,7 +45,10 @@ receiver above master, as pickdisp orders them. stderr says the
 median asymmetry and apparent velocity. Runs in the python package
 (numpy only), a master at a time, with a progress line on a
 terminal; the output is a named file. Real data (float, double or
-int); complex is refused.
+int); complex is refused. A double volume gives a double table
+(native_double), computed in double throughout; any other gives
+float, as before. recs=, a table of the stations, does not decide
+the type.
 
 ## Inputs
 

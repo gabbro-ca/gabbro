@@ -20,13 +20,15 @@ zero, and an rms profile that falls fast enough to make a squared
 interval velocity negative is refused by name of the sample,
 never clamped into something that looks plausible. Each trace of
 a multi-trace input is treated on its own. The whole input is
-held in memory. Float data only; run dd first for anything else.
+held in memory. Float or double data; run dd first for anything
+else. The arithmetic is double either way, and the output keeps
+the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `vrms.rsf` | one | float | velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named |
+| `vrms.rsf` | one | float or double | velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named |
 
 ## Parameters
 

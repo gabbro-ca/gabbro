@@ -38,13 +38,21 @@ more than one index is refused; put the windows on axis 3 first.
 A file input is read twice and never held whole, a few windows
 at a time in the ranking pass and one in the copying pass; a
 piped input is held whole within mem= and spilled to a scratch
-file past it. Float data only; run dd first for anything else.
+file past it. Float or double data; run dd first for anything
+else. Each sample is held, spilled and copied in the input's own
+type, so mem= counts four bytes a sample for float and eight for
+double, and the kept windows are written in the input's type.
+rmsout= is a statistic of the samples, an rms in the data's unit
+or a ratio of two, so it follows the input's type too: float for
+a float input, double (native_double) for a double one. keepout=
+holds window indices and is int for either, and drop= is an int
+file of indices for either.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the windowed volume, one window per index of axis 3; stdin when no file is named |
+| `in.rsf` | one | float or double | the windowed volume, one window per index of axis 3; stdin when no file is named |
 
 ## Parameters
 
@@ -56,7 +64,7 @@ file past it. Float data only; run dd first for anything else.
 | `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
 | `drop=` | string | `-` | an int file of window indices to exclude before the level is set |
 | `keepout=` | string | `-` | where to write the surviving windows' original indices: int, n1 = survivors |
-| `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: float, n1 = windows |
+| `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: the input's type, float or double, n1 = windows |
 | `mem=` | float | 70 percent of the memory limit | gigabytes a piped input may be held in; past it the windows are spilled to a scratch file under GB_DATAPATH and the survivors read back from there. a file input is read twice and never held |
 
 ## Examples

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,8 +33,10 @@ autocorrelation of every trace and applies it to all, for data
 whose wavelet is shared. A dead trace stays dead. The filter is
 applied causally with zeros before the trace starts, so the
 output sits on the input's own grid. The whole input is held in
-memory, and the output beside it. Float data only; run dd first
-for anything else.
+memory, and the output beside it. Float or double data; run dd
+first for anything else. The autocorrelation, the solve and the
+filter are double either way, and the output keeps the input's
+type: double in, double out.
 """
 
 references = [
@@ -45,7 +47,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named"
 
 [[example]]

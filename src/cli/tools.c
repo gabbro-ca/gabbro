@@ -211,8 +211,9 @@ static const gb_param params_backproject[] = {
       "1 is xcorr's lag convention, energy reaching the master "
       "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
     { "peakout", "string", NULL,
-      "where to write each map's peak: float, n1 = 6 (velocity, "
-      "sign, x, y, peak, peak over the map's median), n2 = maps", NULL },
+      "where to write each map's peak: float, double for a double "
+      "volume, n1 = 6 (velocity, sign, x, y, peak, peak over the "
+      "map's median), n2 = maps", NULL },
 };
 static const char desc_backproject[] =
     "Locating a noise source by stacking the correlations themselves\n"
@@ -245,10 +246,13 @@ static const char desc_backproject[] =
     "normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\n"
     "peak, peak over the map's median) per map, and stderr says each and\n"
     "which is sharpest. Runs in the python package (numpy only); the\n"
-    "kept envelopes are held whole, pairs times lags in float32, and the\n"
-    "stack visits every node once per map, with a progress line on a\n"
-    "terminal; the outputs are named files. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "kept envelopes are held whole, pairs times lags in float32 (float64\n"
+    "for a double volume), and the stack visits every node once per map,\n"
+    "with a progress line on a terminal; the outputs are named files.\n"
+    "Real data (float, double or int); complex is refused. A double\n"
+    "volume gives the maps and peakout= as double (native_double),\n"
+    "computed in double throughout; any other gives float, as before.\n"
+    "recs= is a table and vels= a parameter: neither decides the type.\n";
 static const char *const usage_backproject[] = {
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
@@ -624,16 +628,19 @@ static const char desc_correlate[] =
     "is in samples and is the longer length less one unless said,\n"
     "every lag at which the two lengths overlap; one past any overlap\n"
     "is refused. The intervals must match exactly. Both inputs are\n"
-    "held whole in memory, and the output beside them. Float data\n"
-    "only; run dd first for anything else.\n";
+    "held whole in memory, and the output beside them. Float or double\n"
+    "data; run dd first for anything else. The sums are double either\n"
+    "way; two float inputs give a float output, and a double input, or\n"
+    "one of each, gives a double output (native_double), the float one\n"
+    "widened exactly.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
-    { "a.rsf", "one", "float",
+    { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "b.rsf", "one", "float",
+    { "b.rsf", "one", "float or double",
       "one trace, or the first input's shape exactly; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {
@@ -1240,14 +1247,16 @@ static const char desc_deco[] =
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
     "output sits on the input's own grid. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The autocorrelation, the solve and the\n"
+    "filter are double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_deco[] = {
     "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
 };
 static const gb_input inputs_deco[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deco[] = {
@@ -1376,14 +1385,16 @@ static const char desc_dip[] =
     "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
-    "slope field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "slope field beside it. Float or double data, and the output keeps\n"
+    "the input's type: a double input is computed and its slopes are\n"
+    "carried in double between passes, where a float one stores them\n"
+    "as float, as it always has. Run dd first for anything else.\n";
 static const char *const usage_dip[] = {
     "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
     "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
 };
 static const gb_input inputs_dip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dip[] = {
@@ -1566,13 +1577,15 @@ static const char desc_dix[] =
     "interval velocity negative is refused by name of the sample,\n"
     "never clamped into something that looks plausible. Each trace of\n"
     "a multi-trace input is treated on its own. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The arithmetic is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_dix[] = {
     "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
     "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
 };
 static const gb_input inputs_dix[] = {
-    { "vrms.rsf", "one", "float",
+    { "vrms.rsf", "one", "float or double",
       "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named" },
 };
 static const gb_example examples_dix[] = {
@@ -2186,14 +2199,14 @@ static const char *const refs_filter[] = {
 
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL },
     { "ref",       "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, drops pairs shorter "
-      "than nwl= wavelengths and sets the stack's moveout and "
-      "radius; must be given", NULL },
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency; it chooses the phase cycle, drops "
+      "pairs shorter than nwl= wavelengths and sets the stack's "
+      "moveout and radius; must be given", NULL },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
       "or by index (default 0)", NULL },
@@ -2234,8 +2247,8 @@ static const gb_param params_ftan[] = {
       "the stack's neighbours keep half as many wavelengths from "
       "the master", NULL },
     { "phi0",      "float",  "0.125",
-      "the phase offset of the arrival in cycles; 1/8 is the "
-      "far-field pi/4", NULL },
+      "the phase offset of the arrival in cycles; the default 1/8 "
+      "is the far-field pi/4 (Lin and others 2008)", NULL },
     { "pad",       "int",    "4 n1",
       "the transform length, rounded up to a power of two; at least "
       "the lags from zero", NULL },
@@ -2279,11 +2292,12 @@ static const gb_param params_ftan[] = {
       "in cycles, 0 to 0.5: frequency by pair", NULL },
     { "nstkout",   "string", NULL,
       "where to write the traces stacked in each measurement, "
-      "summed over the two gathers: frequency by pair, zero where "
-      "not measured", NULL },
+      "summed over the two gathers: float whatever the input, "
+      "frequency by pair, zero where not measured", NULL },
     { "pairout",   "string", NULL,
-      "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+      "where to write the pair geometry: n1 = 6 (master, receiver, "
+      "master x, y, receiver x, y), n2 = pairs; double when the "
+      "volume or recs= is, float when both are", NULL },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2324,8 +2338,7 @@ static const char desc_ftan[] =
     "the window by 2 s, on both sides (noise=both) or after it\n"
     "(noise=after); the phase time is the group time less (the phase at\n"
     "the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The\n"
-    "default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others\n"
-    "2008). The two gathers' group times are averaged, and their phase\n"
+    "two gathers' group times are averaged, and their phase\n"
     "times as phases, then put on the cycle nearest d/c(f); a gather\n"
     "that measures nothing leaves the other's. A trace of zeros or with\n"
     "a sample that is not finite is no trace: it is not measured and\n"
@@ -2341,19 +2354,20 @@ static const char desc_ftan[] =
     "pair's trace in m's gather, for every pair and band. xcorr puts\n"
     "energy that reaches the master later at positive lag, so a source\n"
     "nearer the receiver makes the asymmetry positive. pairout= writes\n"
-    "n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's\n"
-    "pairs=. The volume is read once, a master at a time, with one\n"
-    "master's spectra in memory, about 32 n2 (pad + n1) bytes, and the\n"
-    "outputs, 44 bytes a pair and band; the receivers run in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. stderr says the\n"
-    "fraction measured, how much in both gathers, and the mean stack.\n"
-    "Float data only.\n";
+    "raytomo's pairs= (n1 = 6), double when the volume or recs= is. The\n"
+    "volume is read once, a master at a time, with one master's spectra\n"
+    "in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes\n"
+    "a pair and band (68 double); the receivers run in parallel (OpenMP)\n"
+    "with the same bytes at any thread count. stderr says the fraction\n"
+    "measured, how much in both gathers, and the mean stack. Float or\n"
+    "double: the velocities and measurements take the volume's type;\n"
+    "nstkout= stays float.\n";
 static const char *const usage_ftan[] = {
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf",
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf",
 };
 static const gb_input inputs_ftan[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_ftan[] = {
@@ -2543,14 +2557,21 @@ static const char desc_histogram[] =
     "with min at or above max is refused, and so is a nan or inf min=\n"
     "or max=, a range too wide for its width to be finite, and a\n"
     "constant input with no explicit range, whose bins would all be\n"
-    "one point. The whole input is held in memory. Float data only;\n"
-    "run dd first for anything else.\n";
+    "one point. The whole input is held in memory, in its own type.\n"
+    "Float or double data; run dd first for anything else. A double\n"
+    "input is binned at its own precision, with the extremes and the\n"
+    "bin edges taken in double; the counts are int whatever the\n"
+    "input's type, since a count is not a value of the data. The\n"
+    "bin centres and width on the output's axis are in the input's\n"
+    "unit: a float input's are written in the header to fifteen\n"
+    "significant figures, a double input's at full double precision,\n"
+    "so the centres of a narrow double range stay on its bins.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
 };
 static const gb_input inputs_histogram[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened into the count" },
 };
 static const gb_example examples_histogram[] = {
@@ -2755,7 +2776,7 @@ static const gb_param params_inmo[] = {
       "exact time axis", NULL },
 };
 static const char desc_inmo[] =
-    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "The inverse of nmo under the same velocity: an event lying flat\n"
     "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
     "For each output time the corrected time is found by inverting\n"
     "that map on the trace's own grid and the input is interpolated\n"
@@ -2766,20 +2787,23 @@ static const char desc_inmo[] =
     "at some offset cannot be inverted and is refused. nmo then inmo\n"
     "is close, not bit-exact: both directions interpolate. The time\n"
     "axis must start at or after zero. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "memory, and the output beside it. Float or double data, the\n"
+    "gather and vel= alike; run dd first for anything else. The\n"
+    "inversion is double either way; the output is double when the\n"
+    "gather or vel= is, and float, as it always was, when both are\n"
+    "float.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
 };
 static const gb_input inputs_inmo[] = {
-    { "flat.rsf", "one", "float",
+    { "flat.rsf", "one", "float or double",
       "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {
-    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 arrives at t=5 on the x=4 trace",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
       "5:             1            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -3446,20 +3470,22 @@ static const char desc_nmo[] =
     "1, and 0 (the default) mutes nothing. The time axis must start at\n"
     "or after zero, the offset axis must exist, and every velocity\n"
     "must be positive. The whole input is held in memory, and the\n"
-    "output beside it. Float data only; run dd first for anything\n"
-    "else.\n";
+    "output beside it. Float or double data, the gather and vel=\n"
+    "alike; run dd first for anything else. The moveout is double\n"
+    "either way; the output is double when the gather or vel= is, and\n"
+    "float, as it always was, when both are float.\n";
 static const char *const usage_nmo[] = {
     "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
     "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
 };
 static const gb_input inputs_nmo[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_nmo[] = {
-    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
       "10:    0.47213596            1   0.34314576            0            0", 0 },
     { "A gather with no velocity is refused",
@@ -3851,7 +3877,10 @@ static const char desc_pairasym[] =
     "median asymmetry and apparent velocity. Runs in the python package\n"
     "(numpy only), a master at a time, with a progress line on a\n"
     "terminal; the output is a named file. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "int); complex is refused. A double volume gives a double table\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_pairasym[] = {
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
@@ -4428,13 +4457,15 @@ static const char desc_psd[] =
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
     "zero or less, or one that is not finite, is refused. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else. The\n"
+    "transform is double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
 };
 static const gb_input inputs_psd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_psd[] = {
@@ -4513,16 +4544,18 @@ static const char desc_pwd[] =
     "follows. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
-    "any dip= field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "any dip= field beside it. Float or double data; run dd first for\n"
+    "anything else. The output is double (native_double) when the\n"
+    "input or dip= is double, a float one promoted, and float when\n"
+    "both are float, as it always was.\n";
 static const char *const usage_pwd[] = {
     "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
 };
 static const gb_input inputs_pwd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwd[] = {
@@ -4565,15 +4598,18 @@ static const char desc_pwsmooth[] =
     "walked position, and the step back subtracts it, the same pairing\n"
     "pwd destroys. Axes beyond the second index panels. The whole\n"
     "input is held in memory, with the output and any dip= field\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float or double data; run dd first for anything else.\n"
+    "The output is double (native_double) when the input or dip= is\n"
+    "double, a float one promoted, and float when both are float, as\n"
+    "it always was.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_pwsmooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwsmooth[] = {
@@ -4602,7 +4638,12 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A value\n"
+    "value per requested percentile on a bare index axis, in the\n"
+    "input's type: float for a float input, and double\n"
+    "(native_double) for a double one, which is held, sorted and\n"
+    "interpolated in double, in numpy's form (from the lower value\n"
+    "below the midpoint, from the upper one above it), so a run of\n"
+    "tied values gives the tied value exactly. A value\n"
     "that is nan or inf is not an order statistic: every such value\n"
     "is left out before the sort, how many were left out is said on\n"
     "stderr, and the percentiles are those of the finite values.\n"
@@ -4611,14 +4652,16 @@ static const char desc_quantile[] =
     "level of nan is no level at all, where the finite statistics\n"
     "with the count are what that flow needs. A percentile outside 0\n"
     "to 100 (nan included) is refused, and so is an input with no\n"
-    "finite value. The whole input is held in memory and sorted in\n"
-    "place. Float data only; run dd first for anything else.\n";
+    "finite value. The whole input is held in memory, in its own\n"
+    "type, and sorted in place. Float or double data; run dd first\n"
+    "for anything else. pct= is a parameter, not a data input: its\n"
+    "numbers are read in double for either type of input.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
 };
 static const gb_input inputs_quantile[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened" },
 };
 static const gb_example examples_quantile[] = {
@@ -4729,8 +4772,8 @@ static const char *const refs_rayleigh[] = {
 
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
-      "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
-      "must be given", NULL },
+      "the pair geometry pickdisp wrote: float or double, n1 = 6, "
+      "n2 = pairs; must be given", NULL },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
       "or ox= is given, since the default grid takes three", NULL },
@@ -4853,13 +4896,14 @@ static const char desc_raytomo[] =
     "are inverted by as many worker processes as the task's cpus\n"
     "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
     "the ray operator, with the same bytes at any count. The outputs are\n"
-    "named files. Float data only.\n";
+    "named files. Float or double curves; double curves give every\n"
+    "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {
-    { "curves.rsf", "one", "float",
+    { "curves.rsf", "one", "float or double",
       "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_raytomo[] = {
@@ -5050,12 +5094,15 @@ static const char desc_refrhead[] =
     "refraction; zero for a value that does not exist. stackout= writes\n"
     "S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\n"
     "frequency). stderr says the measurement and why a depth is missing.\n"
-    "Runs in the python package (numpy only). Float data only.\n";
+    "Runs in the python package (numpy only). Float or double: a double\n"
+    "gather or split= gives every output as double (native_double),\n"
+    "computed in double throughout; fold=, splitfold= and column= are\n"
+    "tables and do not decide the type.\n";
 static const char *const usage_refrhead[] = {
     "" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
 };
 static const gb_input inputs_refrhead[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_refrhead[] = {
@@ -5566,8 +5613,9 @@ static const gb_param params_srclocate[] = {
       "where to write each node's best velocity times its sign, the "
       "map's axes", NULL },
     { "bestout", "string", NULL,
-      "where to write the best fit: float, n1 = 8 (x, y, velocity, "
-      "sign, cost, diffuse cost, reference cost, pairs fitted)", NULL },
+      "where to write the best fit: float, double for a double "
+      "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
+      "reference cost, pairs fitted)", NULL },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -5598,7 +5646,11 @@ static const char desc_srclocate[] =
     "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
     "fitted). Runs in the python package (numpy only), a row of nodes at\n"
     "a time, with a progress line on a terminal; the outputs are named\n"
-    "files. Real data (float, double or int); complex is refused.\n";
+    "files. Real data (float, double or int); complex is refused. A\n"
+    "double table gives the cost map, vout= and bestout= as double\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_srclocate[] = {
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
@@ -5633,12 +5685,14 @@ static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "The row names key1=, key2=, ... of a header table name the rows\n"
     "of axis 1, so a stack along axis 1 drops them, and a stack along\n"
-    "another axis keeps them. Arithmetic runs in double. Float data only; run dd first\n"
+    "another axis keeps them. Arithmetic runs in double. Float or\n"
+    "double data, and the output keeps the input's type, so a double\n"
+    "input is stacked and written at its own precision; run dd first\n"
     "for anything else. The input streams one block below the\n"
     "stacked axis at a time; nothing is held whole, except under\n"
     "op=median, which holds the blocks along the stacked axis at\n"
-    "once (for axis=2, the whole gather at each position above it)\n"
-    "to sort the values of each sample; an even count takes the mean\n"
+    "once (for axis=2, the whole gather at each position above it),\n"
+    "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
     "nan, wherever it falls.\n"
@@ -5661,7 +5715,7 @@ static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_stack[] = {
@@ -6021,13 +6075,19 @@ static const char desc_velan[] =
     "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
     "or after zero, offset on axis 2; a third axis means one panel per\n"
     "gather. The whole gather is held in memory, and the panel beside\n"
-    "it. Float data only; run dd first for anything else.\n";
+    "it. Float or double data; run dd first for anything else. The\n"
+    "stack, the energy and their sums are double either way, and the\n"
+    "panel keeps the gather's type: double in, double out. With a double\n"
+    "gather each window is summed from its own samples alone, so a quiet\n"
+    "window late in a decaying trace keeps double accuracy; a float\n"
+    "gather's window sums are differences of running sums over the whole\n"
+    "trace and lose accuracy there.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
 };
 static const gb_input inputs_velan[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_velan[] = {
@@ -6529,7 +6589,8 @@ static const gb_param params_winselect[] = {
       "n1 = survivors", NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
-      "ratio, in input order: float, n1 = windows", NULL },
+      "ratio, in input order: the input's type, float or double, n1 "
+      "= windows", NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
       "are spilled to a scratch file under GB_DATAPATH and the "
@@ -6565,13 +6626,21 @@ static const char desc_winselect[] =
     "A file input is read twice and never held whole, a few windows\n"
     "at a time in the ranking pass and one in the copying pass; a\n"
     "piped input is held whole within mem= and spilled to a scratch\n"
-    "file past it. Float data only; run dd first for anything else.\n";
+    "file past it. Float or double data; run dd first for anything\n"
+    "else. Each sample is held, spilled and copied in the input's own\n"
+    "type, so mem= counts four bytes a sample for float and eight for\n"
+    "double, and the kept windows are written in the input's type.\n"
+    "rmsout= is a statistic of the samples, an rms in the data's unit\n"
+    "or a ratio of two, so it follows the input's type too: float for\n"
+    "a float input, double (native_double) for a double one. keepout=\n"
+    "holds window indices and is int for either, and drop= is an int\n"
+    "file of indices for either.\n";
 static const char *const usage_winselect[] = {
     "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {

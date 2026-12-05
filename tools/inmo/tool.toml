@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -19,7 +19,7 @@ usage = [
 ]
 
 description = """
-The inverse of nmo under the same velocity: an event sitting flat
+The inverse of nmo under the same velocity: an event lying flat
 at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).
 For each output time the corrected time is found by inverting
 that map on the trace's own grid and the input is interpolated
@@ -30,8 +30,11 @@ them and not both. A velocity that makes the moveout non-monotone
 at some offset cannot be inverted and is refused. nmo then inmo
 is close, not bit-exact: both directions interpolate. The time
 axis must start at or after zero. The whole input is held in
-memory, and the output beside it. Float data only; run dd first
-for anything else.
+memory, and the output beside it. Float or double data, the
+gather and vel= alike; run dd first for anything else. The
+inversion is double either way; the output is double when the
+gather or vel= is, and float, as it always was, when both are
+float.
 """
 
 references = [
@@ -41,17 +44,17 @@ references = [
 [[input]]
 name   = "flat.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named"
 
 [[input]]
 name   = "vel=vrms.rsf"
 count  = "one or none"
-format = "float"
+format = "float or double"
 doc    = "rms velocity, one trace on the input's exact time axis; or give one v="
 
 [[example]]
-title   = "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace"
+title   = "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 arrives at t=5 on the x=4 trace"
 cmd     = "{gb}spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | {gb}inmo v=1 | {gb}window f2=1 | {gb}disfil"
 expect  = "5:             1            0            0"
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,7 +29,9 @@ zero, and an rms profile that falls fast enough to make a squared
 interval velocity negative is refused by name of the sample,
 never clamped into something that looks plausible. Each trace of
 a multi-trace input is treated on its own. The whole input is
-held in memory. Float data only; run dd first for anything else.
+held in memory. Float or double data; run dd first for anything
+else. The arithmetic is double either way, and the output keeps
+the input's type: double in, double out.
 """
 
 references = [
@@ -39,7 +41,7 @@ references = [
 [[input]]
 name   = "vrms.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named"
 
 [[example]]

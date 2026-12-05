@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-02 14:43 MST
+Updated 2026-12-03 15:30 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -69,10 +69,13 @@ This section states what the tool reads and writes.
 axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
 `block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
-`pickdisp`'s reading, unchanged. `recs=`: float, $n_1 = 2$ ($x$,
-$y$ in metres), $n_2$ = stations. `ref=`, which must be given
-(sect. 9 D7): `pickdisp`'s curve, float, $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
-$n_2 \ge 2$ points in increasing frequency, positive velocities.
+`pickdisp`'s reading, unchanged. `recs=`: float (`ftan`: or
+double, below), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
+`ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
+(`ftan`: or double, below), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
+$n_2 \ge 2$ points in increasing frequency, positive velocities
+(the two clauses added 2026-12-03 15:30 MST, issue #195; `eikonal`
+reads both as float).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
@@ -83,7 +86,7 @@ up to a power of two, `t0mute=2`, `mutev=0` (the fixed mute),
 `dmax=` no limit; and `noise=both` (sect. 9 D6). Sect. 9 D8 maps
 them to the program's names.
 
-**Outputs**: float, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
+**Outputs**: the volume's type, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
 `fmin`, $d_1 = (f_{max} - f_{min})/(n_f - 1)$, `Frequency`, `Hz`),
 one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 `pickdisp` writes them: the group velocity (the primary output),
@@ -91,6 +94,19 @@ one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 measurement was made, and `asymout=`, `energyout=`, written for
 every pair and band. `pairout=`: $n_1 = 6$ (master, receiver,
 master $x$, $y$, receiver $x$, $y$), `raytomo`'s `pairs=`.
+`ftan` reads the volume, `recs=` and `ref=` as float or double
+(`native_double`) and computes in double either way: a float volume
+gives float outputs (`pairout=` aside, below), the same bytes as
+before, and a double one gives the group velocity, `phaseout=`,
+`snrout=`, `asymout=`, `energyout=` and `margout=` as double, the
+first gather's ratio held whole (sect. 4 item 5); `nstkout=`, a
+count, is float whatever the volume is (added 2026-12-03 14:26 MST,
+issue #195, where `ftan` took float only). `pairout=` copies the
+coordinates of `recs=`: it is double when the volume or `recs=` is,
+the indices exact and the coordinates as `recs=` holds them, and
+float, the same bytes as before, when both are float (amended
+2026-12-03 15:20 MST, issue #195: it was float whatever the input,
+which narrowed a double `recs=` before `raytomo` read it).
 
 ## 3. The measurement of one trace, pinned
 
@@ -201,7 +217,8 @@ This section pins what `ftan` does with sect. 3, after
    on a file and by reads on a pipe. Memory is one master's spectra
    and band signals, about $32\thinspace n_2 (N + n_+)$ bytes, and the
    outputs, held to the end, 28 bytes a pair and band with 16 more
-   for the first gather's times. The receivers run in parallel
+   for the first gather's times (52 and 16 for a double volume,
+   added 2026-12-03 14:26 MST, issue #195). The receivers run in parallel
    (OpenMP): at master $m$ those above it hold their pair's first
    pick and those below it finish theirs, so every output sample is
    written by one thread from one pair's arithmetic, and the bytes

@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-03 03:48 MST
+Updated 2026-12-03 15:14 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -262,8 +262,9 @@ along the window axis, so $n_3$ becomes the survivor count and the
 axis keeps its `o3`, `d3`, label and unit (the header cannot say
 the spacing is no longer uniform; `keepout=` does). `keepout=` is
 an int file, `n1` = survivor count, the original 0-based window
-indices. `rmsout=` is a float file, `n1` = window count, $\rho_k$
-in input order, written whether or not any window survives. A run
+indices. `rmsout=` is a file of the input's type, float for a
+float input and double for a double one, `n1` = window count,
+$\rho_k$ in input order, written whether or not any window survives. A run
 that keeps nothing is refused after `rmsout=` is written, so the
 diagnostic is never lost to the refusal. The short-term over
 long-term average ranking the thesis mentions is not part of the
@@ -272,6 +273,15 @@ selection in v1 (D2). *Amended 2026-09-26 11:13 MDT: stale since
 `stat=stalta` (the item above; sect. 10 D2, ADR 0042); `stat=rms`,
 the default, is the selection this sentence describes. Found by the
 ADR backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
+*Amended 2026-12-03 14:24 MST: `winselect` takes float64
+(`native_double`) as well as float32 (issue #195, the order in
+`docs/adr/0032-zarr-v3-chunkstore.md`), so sect. 2's float32 and its
+refusal of non-float input read "float or double" for this tool. A
+double input is ranked, held, spilled and copied as double and its
+kept windows are written as double; `rmsout=` follows the input's
+type, since $\rho_k$ is a statistic of the samples, and `keepout=`
+and `drop=` stay int, since they hold indices. A float input gives
+the same bytes as before.*
 
 Memory: the volume (correction 4). *Correction 3, 2026-09-16*: the
 windows are axis 3 and only axis 3; an axis beyond it with more
