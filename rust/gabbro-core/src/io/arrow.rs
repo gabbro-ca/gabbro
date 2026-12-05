@@ -417,7 +417,7 @@ mod tests {
     }
 
     fn meta(n2: usize) -> Meta {
-        Meta::of_shape(&[4, n2]).unwrap()
+        Meta::of_shape(&[4, n2])
     }
 
     /// A whole stream of `n2` traces of 4 samples.

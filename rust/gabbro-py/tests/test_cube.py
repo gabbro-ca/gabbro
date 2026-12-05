@@ -275,11 +275,20 @@ def test_errors_raise_the_exception_for_their_kind(work):
         gr.transp(np.zeros((2, 3)), plane=11)
 
 
-def test_axis_counts_are_what_a_header_holds():
-    assert Axis(0).n == 0 and Axis(2**31 - 1).n == 2**31 - 1
-    for bad in (-1, 2**31, 2**40):
-        with pytest.raises(ValueError, match="an axis holds"):
-            Axis(bad)
+def test_an_axis_holds_any_count_but_a_negative_one():
+    assert Axis(0).n == 0 and Axis(2**40).n == 2**40
+    with pytest.raises(ValueError, match="an axis holds"):
+        Axis(-1)
+
+
+def test_rsf_refuses_more_than_nine_axes_before_writing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    c = Cube(np.zeros((2,) * 10, "f4"))
+    with pytest.raises(ValueError, match="at most 9 axes"):
+        c.write("ten.rsf", pack=True)
+    assert not (tmp_path / "ten.rsf").exists()
+    c.write("ten.zarr")
+    assert gr.open("ten.zarr").axes == c.axes
 
 
 def test_a_store_round_trips_a_cube(work):

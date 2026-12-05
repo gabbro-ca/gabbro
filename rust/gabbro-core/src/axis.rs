@@ -1,13 +1,10 @@
 // an axis of a hypercube: n samples from o in steps of d, with an optional
-// label and unit; the most axes there are; and snapping a computed origin
-// or spacing to the decimal a person would write.
+// label and unit; and snapping a computed origin or spacing to the decimal a
+// person would write.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
-
-/// The most axes a hypercube has (the nine a header describes).
-pub const MAX_DIM: usize = 9;
 
 /// One axis: sample count, interval, origin, and optional label and unit.
 #[derive(Debug, Clone, PartialEq)]

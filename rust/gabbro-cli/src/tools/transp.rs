@@ -89,12 +89,12 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let room = if mapped { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out = a.common.writer(output.as_deref(), &inp.files())?;
+    let mut out_meta = transp_meta(&meta, pa, pb);
+    out_meta.history.push(cli::stamp("transp", m, &inputs));
+    let mut out = a.common.writer(output.as_deref(), &out_meta, &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb transp: {note}");
     }
-    let mut out_meta = transp_meta(&meta, pa, pb);
-    out_meta.history.push(cli::stamp("transp", m, &inputs));
     // the writer may take the samples in another byte order (a store or a
     // stream holds xdr floats native); transp moves whole elements, so
     // each piece is swapped on the way out

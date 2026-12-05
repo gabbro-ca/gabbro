@@ -17,7 +17,7 @@ use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
-use crate::{bail, Error, Real, Result, MAX_DIM};
+use crate::{bail, Error, Real, Result};
 
 // ---- bandpass -----------------------------------------------------------------
 
@@ -282,8 +282,8 @@ impl StepSpec for SmoothSpec {
         if nd == 0 {
             bail!("the input has no axis to smooth");
         }
-        if let Some(ax) = (nd + 1..=MAX_DIM).find(|&ax| self.rect.get(ax - 1).is_some_and(Option::is_some)) {
-            bail!("axis {ax} outside the input's {nd}");
+        if let Some(k) = self.rect.iter().skip(nd).position(Option::is_some) {
+            bail!("axis {} outside the input's {nd}", nd + k + 1);
         }
         let counts = m.counts();
         if counts.iter().product::<usize>() == 0 {
@@ -340,7 +340,7 @@ struct TranspSpec {
 /// `gb transp`: swap axes `a` and `b` (1-based, in either order); the
 /// whole cube at once.
 pub fn transp_step(a: usize, b: usize) -> Result<Step> {
-    if a == b || !(1..=MAX_DIM).contains(&a) || !(1..=MAX_DIM).contains(&b) {
+    if a == b || a == 0 || b == 0 {
         bail!("plane={a}{b} is not two distinct axes");
     }
     Ok(Box::new(TranspSpec { a: a.min(b), b: a.max(b) }))

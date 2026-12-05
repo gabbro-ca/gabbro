@@ -256,8 +256,8 @@ fn run<'py>(
             match &out {
                 Some(o) => {
                     // every refusal before the output exists, and never the input itself
-                    p.header(&inp.meta(), inp.format())?;
-                    let mut sink = Writer::create(Some(o), layout, &inp.files())?;
+                    let (out_meta, _) = p.header(&inp.meta(), inp.format())?;
+                    let mut sink = Writer::create(Some(o), &out_meta, layout, &inp.files())?;
                     run_files(&p, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -282,7 +282,7 @@ fn run<'py>(
         None => {
             let data = if is_storage(src)? { src.clone() } else { py.import("numpy")?.call_method1("asarray", (src,))? };
             let counts = counts_of(&data)?;
-            let mut m = Meta::of_shape(&counts).map_err(err)?;
+            let mut m = Meta::of_shape(&counts);
             for (&(ax, v), what) in d.unwrap_or_default().iter().map(|p| (p, "d")).chain(o.unwrap_or_default().iter().map(|p| (p, "o"))) {
                 let Some(a) = m.axes.get_mut(ax - 1).filter(|_| ax >= 1) else {
                     return Err(PyValueError::new_err(format!("{what}: axis {ax} is not one of the array's {}", counts.len())));
@@ -302,8 +302,8 @@ fn run<'py>(
         let result = py.detach(|| -> Result<Collect> {
             match &out {
                 Some(o) => {
-                    p.header(&meta, s.fmt)?;
-                    let mut sink = Writer::create(Some(o), layout, &inputs)?;
+                    let (out_meta, _) = p.header(&meta, s.fmt)?;
+                    let mut sink = Writer::create(Some(o), &out_meta, layout, &inputs)?;
                     p.run(&meta, s.fmt, &mut *s.source, &mut sink)?;
                     s.source.end()?;
                     sink.finish()?;
@@ -337,8 +337,8 @@ fn run<'py>(
         match &out {
             Some(o) => {
                 // every refusal before the output exists, and never a file the data is mapped from
-                p.header(&meta, fmt)?;
-                let mut sink = Writer::create(Some(o), layout, &mapped)?;
+                let (out_meta, _) = p.header(&meta, fmt)?;
+                let mut sink = Writer::create(Some(o), &out_meta, layout, &mapped)?;
                 p.run(&meta, fmt, &mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())

@@ -48,6 +48,12 @@ pub struct Args {
     pub common: cli::Common,
 }
 
+/// The option given for axis `k + 1`, if any (each list is as long as the
+/// highest axis it names).
+fn at<T: Copy>(v: &[Option<T>], k: usize) -> Option<T> {
+    v.get(k).copied().flatten()
+}
+
 pub fn step(m: &ArgMatches) -> Result<Step> {
     let a: Args = cli::parse(m)?;
     if a.rows.as_ref().is_some_and(Vec::is_empty) {
@@ -55,7 +61,8 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
     }
     let (n, f, j) = (cli::by_axis("n", &a.n)?, cli::by_axis("f", &a.f)?, cli::by_axis("j", &a.j)?);
     let (min, max) = (cli::by_axis("min", &a.min)?, cli::by_axis("max", &a.max)?);
-    let sels = (0..n.len()).map(|k| AxisSel { f: f[k], j: j[k], n: n[k], min: min[k], max: max[k] }).collect();
+    let axes = [n.len(), f.len(), j.len(), min.len(), max.len()].into_iter().max().unwrap_or(0);
+    let sels = (0..axes).map(|k| AxisSel { f: at(&f, k), j: at(&j, k), n: at(&n, k), min: at(&min, k), max: at(&max, k) }).collect();
     Ok(steps::window(sels, a.rows, !a.no_squeeze))
 }
 

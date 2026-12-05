@@ -12,7 +12,7 @@ use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::pipeline::{self, Pipeline, Step};
-use gabbro_core::{bail, Error, Layout, Result, MAX_DIM, VERSION};
+use gabbro_core::{bail, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "verbose"];
@@ -81,9 +81,10 @@ impl Common {
         })
     }
 
-    /// The output `path` (stdout for None), as these options say.
-    pub fn writer(&self, path: Option<&Path>, inputs: &[PathBuf]) -> Result<Writer> {
-        Writer::create_as(path, self.container(), self.layout(), inputs)
+    /// The output `path` (stdout for None) for a cube `meta` describes,
+    /// as these options say.
+    pub fn writer(&self, path: Option<&Path>, meta: &Meta, inputs: &[PathBuf]) -> Result<Writer> {
+        Writer::create_as(path, meta, self.container(), self.layout(), inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`
@@ -129,8 +130,8 @@ pub fn parse<T: FromArgMatches>(m: &ArgMatches) -> Result<T> {
 pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, T), String> {
     let (ax, v) = s.split_once('=').ok_or_else(|| format!("'{s}' is not AXIS=VALUE (e.g. 1=256)"))?;
     let ax: usize = ax.trim().parse().map_err(|_| format!("'{ax}' is not an axis number"))?;
-    if !(1..=MAX_DIM).contains(&ax) {
-        return Err(format!("axis {ax} is not one of 1 to {MAX_DIM}"));
+    if ax == 0 {
+        return Err("axes count from 1".to_string());
     }
     let v = v.trim().parse().map_err(|_| format!("'{v}' is not a value for axis {ax}"))?;
     Ok((ax, v))
@@ -146,7 +147,7 @@ pub fn count(min: i64) -> clap::builder::RangedI64ValueParser<usize> {
 /// Per-axis values as one entry per axis (None where not given),
 /// refusing an axis given twice for the same option.
 pub fn by_axis<T: Copy>(name: &str, given: &[(usize, T)]) -> Result<Vec<Option<T>>> {
-    let mut out = vec![None; MAX_DIM];
+    let mut out = vec![None; given.iter().map(|&(ax, _)| ax).max().unwrap_or(0)];
     for &(ax, v) in given {
         if out[ax - 1].replace(v).is_some() {
             bail!("--{name} names axis {ax} twice");
@@ -223,8 +224,8 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
         pipeline.budget(bytes);
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
-    pipeline.header(&inp.meta(), inp.format())?;
-    let mut out = common.writer(output.as_deref(), &inp.files())?;
+    let (out_meta, _) = pipeline.header(&inp.meta(), inp.format())?;
+    let mut out = common.writer(output.as_deref(), &out_meta, &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb {tool}: {note}");
     }

@@ -15,6 +15,7 @@ use same_file::Handle;
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
 use super::stream::{std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
+use super::rsf::check_meta;
 use super::{Block, Format, RsfIn, Layout, RsfOut, Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, Error, Result};
@@ -175,11 +176,11 @@ pub enum Writer {
 }
 
 impl Writer {
-    /// The output at `path` (stdout for None), refused when it would
-    /// overwrite one of `inputs`, in the container its name gives: see
-    /// [`Writer::create_as`].
-    pub fn create(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
-        Self::create_as(path, None, layout, inputs)
+    /// The output at `path` (stdout for None) for a cube `meta` describes,
+    /// refused when it would overwrite one of `inputs`, in the container
+    /// its name gives: see [`Writer::create_as`].
+    pub fn create(path: Option<&Path>, meta: &Meta, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+        Self::create_as(path, meta, None, layout, inputs)
     }
 
     /// The output at `path` (stdout for None) as `container`, refused when
@@ -187,8 +188,10 @@ impl Writer {
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
     /// stdout is an arrow stream unless an RSF layout is asked for or it
     /// is redirected onto a `.rsf` file. Only RSF has
-    /// layouts, and a store can't go to stdout.
-    pub fn create_as(path: Option<&Path>, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    /// layouts, and a store can't go to stdout. RSF also refuses a cube
+    /// its header can't describe (see [`check_meta`]), before anything
+    /// is created.
+    pub fn create_as(path: Option<&Path>, meta: &Meta, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
         let kind = match (container, path) {
             (Some(c), _) => c,
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
@@ -211,7 +214,10 @@ impl Writer {
             Ok(())
         };
         match (kind, path) {
-            (Container::Rsf, _) => Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, inputs)?)),
+            (Container::Rsf, _) => {
+                check_meta(meta)?;
+                Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, inputs)?))
+            }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {
                 bail!("a zarr store is a directory, so it can't go to standard output; name the output")

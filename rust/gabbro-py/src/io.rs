@@ -68,7 +68,7 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
                 let meta = crate::cube::header_of(py, &arr, &path)?;
                 let meta = match meta {
                     Some(m) => m,
-                    None => Meta::of_shape(&crate::cube::counts_of(&arr)?).map_err(err)?,
+                    None => Meta::of_shape(&crate::cube::counts_of(&arr)?),
                 };
                 return Cube::make(&arr, meta);
             }
@@ -140,7 +140,7 @@ pub(crate) fn write_rsf(
         let inputs: Vec<PathBuf> = s.store.iter().cloned().collect();
         return py
             .detach(|| -> gabbro_core::Result<()> {
-                let mut out = Writer::create(Some(path), layout, &inputs)?;
+                let mut out = Writer::create(Some(path), meta, layout, &inputs)?;
                 stream(&mut s, meta, &mut out)?;
                 out.finish()
             })
@@ -149,7 +149,7 @@ pub(crate) fn write_rsf(
     let mapped = mapped_files(data)?;
     let mut data = data.clone();
     // never over the file the data is mapped from (a cube from open(), written back)
-    let mut out = Writer::create(Some(path), layout, &mapped).map_err(err)?;
+    let mut out = Writer::create(Some(path), meta, layout, &mapped).map_err(err)?;
     let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;
     let want = out.start(meta, fmt).map_err(err)?;
     if want != fmt {

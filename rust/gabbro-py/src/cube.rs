@@ -32,11 +32,7 @@ impl PyAxis {
     #[new]
     #[pyo3(signature = (n, d=1.0, o=0.0, label=None, unit=None))]
     fn new(n: i64, d: f64, o: f64, label: Option<String>, unit: Option<String>) -> PyResult<Self> {
-        // as many samples as a header's count holds, none negative
-        let n = usize::try_from(n)
-            .ok()
-            .filter(|&n| n <= i32::MAX as usize)
-            .ok_or_else(|| PyValueError::new_err(format!("an axis holds 0 to {} samples, not {n}", i32::MAX)))?;
+        let n = usize::try_from(n).map_err(|_| PyValueError::new_err(format!("an axis holds 0 or more samples, not {n}")))?;
         Ok(PyAxis(Axis { n, d, o, label, unit }))
     }
 
@@ -316,7 +312,7 @@ impl Cube {
         let axes = match (axes, &base) {
             (Some(a), _) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
             (None, Some(m)) => m.axes.clone(),
-            (None, None) => Meta::of_shape(&counts_of(&arr)?).map_err(err)?.axes,
+            (None, None) => Meta::of_shape(&counts_of(&arr)?).axes,
         };
         let keys = match (keys, &base) {
             (None, Some(m)) => m.keys.clone(),

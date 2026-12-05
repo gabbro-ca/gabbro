@@ -17,13 +17,29 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use memmap2::Mmap;
 use same_file::Handle;
 
-use crate::axis::{Axis, MAX_DIM};
+use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
 use crate::io::format::{Format, Precision};
 use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
 use crate::meta::{is_reserved, Kv, Meta, Value, AXIS_KEYS};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
+/// The most axes a header holds: a key names its axis with one digit
+/// (`n1` to `n9`), as the C tools have it.
+pub const MAX_DIM: usize = 9;
+
+/// Refuse a cube an RSF header can't describe: more than MAX_DIM axes, or
+/// an axis with more samples than the C tools' int holds. A writer checks
+/// this when it is made, before anything is created.
+pub fn check_meta(m: &Meta) -> Result<()> {
+    if m.axes.len() > MAX_DIM {
+        bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
+    }
+    if let Some((i, a)) = m.axes.iter().enumerate().find(|(_, a)| a.n > i32::MAX as usize) {
+        bail!("axis {} has {} samples, past the {} an RSF header holds; write a zarr store instead", i + 1, a.n, i32::MAX);
+    }
+    Ok(())
+}
 /// The bytes that separate header text from a binary in the same stream.
 pub const SEP: &[u8] = b"\x0c\x0c\x04";
 /// The longest header a reader accepts.
@@ -1281,5 +1297,18 @@ mod tests {
             }
         }
         assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
+    }
+
+    #[test]
+    fn a_cube_rsf_cannot_describe_is_refused_before_anything_is_made() {
+        assert!(check_meta(&Meta::of_shape(&[2; 9])).is_ok());
+        assert!(check_meta(&Meta::of_shape(&[2; 10])).is_err());
+        assert!(check_meta(&Meta::of_shape(&[1 << 31])).is_err());
+        let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
+        let path = dir.join("ten.rsf");
+        let ten = Meta::of_shape(&[2; 10]);
+        let made = crate::io::Writer::create(Some(&path), &ten, Layout::Packed, &[]);
+        assert!(made.is_err_and(|e| e.to_string().contains("at most 9 axes")));
+        assert!(!path.exists());
     }
 }

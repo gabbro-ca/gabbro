@@ -7,7 +7,7 @@
 // Provenance: original work; the rules are the tools' (tools/*/main.c ports),
 // and the number parsing is a port of src/libgb/fmt.c.
 
-use crate::axis::{Axis, MAX_DIM};
+use crate::axis::Axis;
 use crate::{bail, Result};
 
 /// The value of a free key: a number a tool or caller set, or text. A
@@ -115,19 +115,9 @@ pub struct Meta {
 }
 
 impl Meta {
-    /// Unit axes (d=1, o=0) of the given counts, axis 1 first. A count
-    /// past what a header holds (i32::MAX) is refused, not truncated.
-    pub fn of_shape(counts: &[usize]) -> Result<Meta> {
-        let axes = counts
-            .iter()
-            .map(|&n| {
-                if n > i32::MAX as usize {
-                    bail!("an axis of {n} samples is past the {} a header holds", i32::MAX);
-                }
-                Ok(Axis::new(n, 1.0, 0.0))
-            })
-            .collect::<Result<_>>()?;
-        Ok(Meta { axes, ..Meta::default() })
+    /// Unit axes (d=1, o=0) of the given counts, axis 1 first.
+    pub fn of_shape(counts: &[usize]) -> Meta {
+        Meta { axes: counts.iter().map(|&n| Axis::new(n, 1.0, 0.0)).collect(), ..Meta::default() }
     }
 
     /// The sample counts, axis 1 first.
@@ -184,9 +174,6 @@ impl Meta {
 
     /// Check the axes against an array's counts (axis 1 first).
     pub fn check_counts(&self, counts: &[usize]) -> Result<()> {
-        if self.axes.len() > MAX_DIM {
-            bail!("{} axes, past the {MAX_DIM} a header holds", self.axes.len());
-        }
         if self.counts() != counts {
             bail!("the axes count {:?} (axis 1 first) but the data has {counts:?}", self.counts());
         }
@@ -279,14 +266,6 @@ mod tests {
         assert_eq!(got, ["x=1", "keyword=w", "key1=b", "key3=c"]);
         m.rename_rows(&[]);
         assert!(!m.has_row_names());
-    }
-
-    #[test]
-    fn a_count_past_a_header_is_refused_not_truncated() {
-        assert!(Meta::of_shape(&[4, 3]).is_ok());
-        assert!(Meta::of_shape(&[i32::MAX as usize]).is_ok());
-        assert!(Meta::of_shape(&[1 << 31]).is_err());
-        assert!(Meta::of_shape(&[(1usize << 32) + 5]).is_err());
     }
 
     #[test]

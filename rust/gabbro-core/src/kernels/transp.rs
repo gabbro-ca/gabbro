@@ -65,7 +65,8 @@ impl Plan {
 /// smaller first.
 pub fn parse_plane(plane: usize) -> crate::Result<(usize, usize)> {
     let (a, b) = (plane / 10, plane % 10);
-    let axis = 1..=crate::MAX_DIM;
+    // the C tools' plane= names each axis with one digit
+    let axis = 1..=9;
     if !(10..=99).contains(&plane) || !axis.contains(&a) || !axis.contains(&b) || a == b {
         bail!("plane={plane} is not two distinct axes");
     }

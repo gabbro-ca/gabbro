@@ -25,7 +25,7 @@ pub mod meta;
 pub mod pipeline;
 pub mod real;
 
-pub use axis::{Axis, MAX_DIM};
+pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
 pub use io::{Format, Layout, Precision, RsfIn, RsfOut, Sample};
 pub use meta::{Kv, Meta, Value};

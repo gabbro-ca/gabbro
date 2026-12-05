@@ -29,7 +29,7 @@ use zarrs::storage::{
     WritableStorageTraits,
 };
 
-use crate::axis::{Axis, MAX_DIM};
+use crate::axis::Axis;
 use crate::io::format::Format;
 use crate::meta::{parse_double, Kv, Meta};
 use crate::Value as KeyValue;
@@ -257,7 +257,7 @@ pub(crate) fn attribute(m: &Meta) -> Value {
 /// parse is refused by name.
 pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) -> Result<Meta> {
     let counts: Vec<usize> = shape.iter().rev().map(|&n| n as usize).collect();
-    let mut m = Meta::of_shape(&counts)?;
+    let mut m = Meta::of_shape(&counts);
     let Some(a) = attrs.get(ATTR) else { return Ok(m) };
     let bad = |what: &str| Error::new(format!("{}: the {ATTR} attribute {what}", path.display()));
     let num = |v: Option<&Value>, default: f64| -> Result<f64> {
@@ -334,8 +334,8 @@ impl ZarrIn {
         let store = Arc::new(LocalStore::new(path)?);
         let array = Array::open(store, "/").map_err(|e| zerr(path, e))?;
         let shape = array.shape().to_vec();
-        if shape.is_empty() || shape.len() > MAX_DIM {
-            bail!("{}: a {}-axis array is not a hypercube of 1 to {MAX_DIM} axes", path.display(), shape.len());
+        if shape.is_empty() {
+            bail!("{}: a 0-axis array is not a hypercube", path.display());
         }
         let Some(fmt) = format_of(array.data_type()) else {
             bail!("{}: a {} store has no RSF format to carry it", path.display(), array.data_type());
@@ -575,7 +575,7 @@ mod tests {
     }
 
     fn meta() -> Meta {
-        let mut m = Meta::of_shape(&[4, 3]).unwrap();
+        let mut m = Meta::of_shape(&[4, 3]);
         m.history = vec!["# window 0.1 < in.rsf".into()];
         m
     }
@@ -597,7 +597,7 @@ mod tests {
     fn a_killed_run_with_no_history_is_refused_too() {
         let p = store_path("killed_bare");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&Meta::of_shape(&[4, 3]).unwrap(), Format::NativeFloat).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]), Format::NativeFloat).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
         std::mem::forget(out);
         let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
@@ -609,7 +609,7 @@ mod tests {
     fn a_finished_bare_store_has_no_history() {
         let p = store_path("finished_bare");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
-        out.start(&Meta::of_shape(&[4, 3]).unwrap(), Format::NativeFloat).unwrap();
+        out.start(&Meta::of_shape(&[4, 3]), Format::NativeFloat).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
         out.finish().unwrap();
         assert!(ZarrIn::open(&p).unwrap().meta.history.is_empty());
@@ -642,7 +642,7 @@ mod tests {
 
     #[test]
     fn axis_numbers_and_keys_are_native_json_and_read_back_exactly() {
-        let mut m = Meta::of_shape(&[3, 2]).unwrap();
+        let mut m = Meta::of_shape(&[3, 2]);
         m.axes[0].d = 0.1 + 0.2;
         m.axes[0].o = f64::NAN;
         m.axes[1].d = 1e-300;
