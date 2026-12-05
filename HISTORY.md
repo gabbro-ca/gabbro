@@ -122,6 +122,7 @@ Newest entries appear at the top of each section.
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
+- `fa5ec392` (2026-12-03) docs: the task key formula fits a phone, and check_site measures every display formula against its column
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set

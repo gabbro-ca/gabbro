@@ -28,6 +28,12 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   --describe prints;
 - file names: every block a page's source marks `<!-- file: NAME -->`
   shows NAME as its title on the built page, in order (issue #274).
+- display formulas: every display formula of the site, as MathJax
+  draws it in a headless Chrome, is no wider than its text column at
+  a phone's width and at a desktop's (issue #275). Without a Chrome
+  (GB_CHROME, or one on PATH) or without the network MathJax is
+  loaded from, the step says so and is skipped, as the javascript
+  engine of the index step is.
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
                           [--build build-make] [--untracked-ok]
@@ -36,6 +42,8 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
 committed, for a check before the commit; ci never passes it.
 '''
 import argparse
+import functools
+import http.server
 import json
 import os
 import posixpath
@@ -44,6 +52,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -278,6 +288,128 @@ def check_index(site, build, problems):
     return tools, found, described
 
 
+## the widths a formula must fit: a phone, and a desktop
+FORMULA_WIDTHS = (390, 1280)    # [px] viewport widths
+FORMULA_WAIT   = 30000          # [ms] virtual time for MathJax to draw
+
+CHROMES = ['google-chrome', 'google-chrome-stable', 'chromium',
+           'chromium-browser', 'chrome',
+           '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+           '/Applications/Chromium.app/Contents/MacOS/Chromium']
+
+## the harness: one frame per page and width, each measured once
+## MathJax has drawn every display formula of it; the answers are
+## written into the harness's own page, which chrome then prints
+HARNESS = '''<!doctype html><html><body style="margin:0">
+<pre id="gb-out">pending</pre>
+<script>
+var jobs = %s, done = [], t0 = Date.now();
+function measure(job, fr) {
+  var d = fr.contentDocument;
+  var divs = d ? d.querySelectorAll('.md-typeset div.arithmatex') : [];
+  var drawn = d ? d.querySelectorAll('.md-typeset div.arithmatex mjx-math') : [];
+  if (!divs.length || drawn.length < divs.length) {
+    if (Date.now() - t0 < %d) { setTimeout(function () { measure(job, fr); }, 250); return; }
+    done.push({page: job[0], width: job[1], drawn: false});
+  } else {
+    var rows = [];
+    divs.forEach(function (div) {
+      var m = div.querySelector('mjx-math');
+      rows.push({tex: div.textContent.trim().slice(0, 60),
+                 formula: Math.ceil(m.getBoundingClientRect().width),
+                 column: div.clientWidth});
+    });
+    done.push({page: job[0], width: job[1], drawn: true, rows: rows});
+  }
+  if (done.length === jobs.length) {
+    document.getElementById('gb-out').textContent = JSON.stringify(done);
+  }
+}
+jobs.forEach(function (job) {
+  var fr = document.createElement('iframe');
+  fr.style.width = job[1] + 'px';
+  fr.style.height = '900px';
+  fr.onload = function () { measure(job, fr); };
+  fr.src = 'site/' + job[0];
+  document.body.appendChild(fr);
+});
+</script></body></html>
+'''
+
+
+def chrome():
+    '''a headless-capable chrome on this machine, or None.'''
+    for exe in [os.environ.get('GB_CHROME')] + CHROMES:
+        if not exe:
+            continue
+        path = shutil.which(exe) or (exe if Path(exe).is_file() else None)
+        if path:
+            return path
+    return None
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check_formulas(site, problems):
+    '''every display formula against its column at each FORMULA_WIDTHS,
+    as MathJax draws it in a headless chrome. Returns (formulas
+    measured, why the step was skipped or None).'''
+    pages = sorted(p.relative_to(site).as_posix() for p in site.rglob('*.html')
+                   if 'div class="arithmatex"' in p.read_text(errors='replace'))
+    if not pages:
+        return 0, None
+    exe = chrome()
+    if exe is None:
+        return 0, 'no chrome here (GB_CHROME, or google-chrome or chromium on PATH)'
+    jobs = [[p, w] for p in pages for w in FORMULA_WIDTHS]
+    root = Path(tempfile.mkdtemp(prefix='gb-check-formulas-'))
+    (root / 'site').symlink_to(site)
+    (root / 'harness.html').write_text(HARNESS % (json.dumps(jobs),
+                                                  FORMULA_WAIT - 2000))
+    srv = http.server.ThreadingHTTPServer(
+        ('127.0.0.1', 0), functools.partial(_Quiet, directory=str(root)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        p = subprocess.run([exe, '--headless=new', '--disable-gpu',
+                            '--no-first-run', '--no-default-browser-check',
+                            f'--user-data-dir={root / "profile"}',
+                            '--window-size=1400,1000',
+                            f'--virtual-time-budget={FORMULA_WAIT}',
+                            '--dump-dom',
+                            f'http://127.0.0.1:{srv.server_address[1]}/harness.html'],
+                           capture_output=True, text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return 0, f'{Path(exe).name} did not finish in 180 s'
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(root, ignore_errors=True)
+    out = p.stdout
+    a, b = out.find('<pre id="gb-out">'), out.find('</pre>')
+    text = out[a + len('<pre id="gb-out">'):b] if 0 <= a < b else ''
+    if not text.startswith('['):
+        return 0, f'{Path(exe).name} printed no measurement'
+    res = json.loads(unescape(text))
+    if not any(r['drawn'] for r in res):
+        return 0, 'MathJax drew nothing (it is loaded from the network)'
+    n = 0
+    for r in res:
+        if not r['drawn']:
+            problems.append(f'formula {r["page"]}: MathJax drew it at '
+                            f'{r["width"]} px on no page load')
+            continue
+        for row in r['rows']:
+            n += 1
+            if row['formula'] > row['column']:
+                problems.append(f'formula {r["page"]} at {r["width"]} px: '
+                                f'{row["formula"]} px wide in a column of '
+                                f'{row["column"]} px: {row["tex"]}')
+    return n, None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--site',     default='build-site/site')
@@ -301,6 +433,7 @@ def main():
     nlinks = check_links(site, problems)
     ntitle = check_titles(site, manifest, problems)
     tools, found, ndesc = check_index(site, build, problems)
+    nform, why = check_formulas(site, problems)
     if problems:
         for p in problems:
             print('FAIL ' + p, file=sys.stderr)
@@ -319,6 +452,9 @@ def main():
           '(node or jsc); the restatement alone was checked')
     if build is not None:
         print(f'ok   {ndesc} index entries agree with their --describe')
+    print(f'skip display formulas not measured: {why}' if why else
+          f'ok   {nform} display formula measurements, each within its '
+          f'column at {" and ".join(map(str, FORMULA_WIDTHS))} px')
     return 0
 
 

@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-04 23:23 MST
+Updated 2026-12-04 23:24 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -35,7 +35,7 @@ example below shows it).
 
 The key is a digest of six components:
 
-$$\text{key} = H(\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \thinspace\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})$$
+$$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \\ &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
 - **Tool identity**: the tool's name and version (`window@0.1.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
