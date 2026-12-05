@@ -138,8 +138,7 @@ def ground_top(path, air):
     if f.ndim != 3:
         fail('ground= must be the velocity cube: depth, x and y on axes 1 to 3')
     a1, a2, a3 = f.axes
-    ## a double cube is held and tested in double (issue #195), any other as float32, as before
-    v   = np.asarray(f.array, dtype='=f8' if f.dtype == np.float64 else '=f4')    # (y, x, depth)
+    v   = np.asarray(f.array, dtype='=f4')                # (y, x, depth)
     gnd = np.isfinite(v) & (v > air)
     k   = np.argmax(gnd, axis=2)
     z   = -(a1.o + a1.d * np.arange(a1.n))

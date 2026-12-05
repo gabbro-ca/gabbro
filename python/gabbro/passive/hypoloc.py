@@ -48,8 +48,7 @@ import numpy as np
 from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
-from . import hypocore as hc
-from .corrpairs import out_type
+from . import corrpairs as cp, hypocore as hc
 
 PROG    = 'hypoloc'
 NCOL    = 13
@@ -250,10 +249,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         model = hc.open_model(opt, typed, air)
         ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
         model.onesided = True
-        ppk   = path(picks, 'picks')
-        pk    = hc.read_picks(ppk, model)
-        ## the picks and the fields are the data, issue #195: one double among them gives double
-        odt   = out_type(*(rsf.open(v) for v in (ppk, opt['ttp'], opt.get('tts')) if v is not None))
+        pk    = hc.read_picks(path(picks, 'picks'), model)
         tab   = hc.read_table(path(hypo, 'hypo'), 3, 'hypo=')
         n_ev  = len(tab)
         if pk['iev'].max() >= n_ev:
@@ -274,7 +270,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
         mult   = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
         res    = hc.locate_multi(model, pk, xy, starts, par, n_ev, tol, mult)
-
+        odt    = data_type(picks, ttp, tts)
         p   = res['pos']
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
@@ -286,18 +282,38 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
     if boot is not None:
         keys['hypoloc_boot'] = str(boot)
     rng  = -res['z_lo'] - -res['z_hi']
-    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start'
-            f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
+    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
             f'median misfit {np.median(res["misfit_s"]):.4f} s')
     if res['void'].any():
         msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
     if len(starts) > 1:
         msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
     log.info(msg)
-    return {'out': store.MemoryStore(row.astype(odt), axes, header=keys, history=[line]),
-            'residout': store.MemoryStore(res['resid'].astype(odt),
-                                          [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+    if odt == '=f4':
+        return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
+                'residout': store.MemoryStore(res['resid'].astype('=f4'),
+                                              [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+                                              history=[line])}
+    ## a double input (issue #195): both outputs in double. the float lines above keep their text and
+    ## their line numbers, so that a warning numpy prints for float input is as before
+    return {'out': store.MemoryStore(row, axes, header=keys, history=[line]),
+            'residout': store.MemoryStore(res['resid'], [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
                                           history=[line])}
+
+
+def data_type(*srcs):
+    '''
+    The type the outputs are written in (issue #195): float64 when any
+    data input given, a path or a store, holds double, float32
+    otherwise. A table is not passed: it does not decide.
+
+    Args:
+        srcs (str or Store): the data inputs, None for one not given
+
+    Returns:
+        (str): '=f8' or '=f4'
+    '''
+    return cp.out_type(*(rsf.open(s) if isinstance(s, (str, os.PathLike)) else s for s in srcs if s is not None))
 
 
 def main(argv):

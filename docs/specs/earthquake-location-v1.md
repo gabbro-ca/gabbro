@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-04 17:53 MST
+Updated 2026-12-04 18:00 MST
 
 **Changed 2026-12-04 17:52 MST, issue #195: double picks or fields
 give double output.** `hypoloc` read double picks and fields and computed in
@@ -10,9 +10,10 @@ double, both outputs are now written as `native_double`, computed in
 double throughout as before; otherwise they are float, the same to the
 byte. `ground=` and `hypo=` are tables and do not decide: the cube is
 read for which nodes are air, and the starts are where the search
-begins, not values that reach the output. A double `ground=` is now
-held in double for that test, where it was narrowed to float32 first
-(sect. 3 item 1). L25 (sect. 6) is the test. `ddreloc` does the same
+begins, not values that reach the output; `ground=` is read as
+float32 for that test, as before (sect. 3 item 1). A warning numpy
+prints for float input names the lines it did (2026-12-04 18:00 MST). L25
+(sect. 6) is the test. `ddreloc` does the same
 (2026-12-04 17:53 MST): its data are the picks, `ttp=`, `tts=` and `hypo=`,
 whose values an event left out is written with; `ground=`,
 `pairhypo=` and `pairs=` are tables. `pairsout=` follows the output:
