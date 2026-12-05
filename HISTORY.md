@@ -104,9 +104,22 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
+- `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
+- `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
+- `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
+- `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
+- `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
+- `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
+- `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
+- `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
+- `1a360aba` (2026-12-03) jointvs: a negative zero given to run() or on the command line reaches the numerics as -0, as it did before the conversion
 - `08334f11` (2026-12-03) adr 0032: what the second pull request converts, dip moved to tranche 3, ttfield and eikonal left for the next
+- `f9ebd533` (2026-12-03) jointvs: run() is the tool as a function, returning the volume and its eleven side outputs by name; main parses, runs and writes
+- `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
 - `b96427b7` (2026-12-03) S17: the double branches test the type, with no constant that names every tool
 - `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
 - `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics

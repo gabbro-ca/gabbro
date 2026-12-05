@@ -763,6 +763,8 @@ def main():
     location(build, work)
     source_location(build, work, rsf, store, np)
     refraction(build, work, rsf, store, np)
+    surface_waves(build, work, rsf, store, np)
+    missing_files(build)
 
     ## ---- pickdisp: a correlation volume in, curves and four side outputs out
     from gabbro.passive import pickdisp
@@ -1551,6 +1553,287 @@ def refraction(build, work, rsf, store, np):
               f'{got} {p.returncode} {p.stderr!r}')
     parameters_first(build, 'refrhead', refrhead.run, 'rh.rsf', dict(fit, nboot=1),
                      fargs[:4] + ['nboot=1'] + fargs[5:], fargs)
+
+
+def surface_waves(build, work, rsf, store, np):
+    '''rayleigh and jointvs (docs/specs/joint-vs-v1.md): layered columns
+    over a half space, and the inversion of their phase velocities.'''
+    from gabbro.passive import rayleigh
+
+    ## ---- rayleigh: columns in, curves out ------------------------------
+    def put(name, a, axes):
+        with rsf.create(name, axes, dtype='float32', pack=True) as w:
+            w.array[:] = np.asarray(a, '=f4')
+        return name
+    m3 = put('ry_m3.rsf', [[[300, 1500, 600], [500, 3000, 1500], [1, 5000, 2500]],
+                           [[400, 1800, 700], [700, 3200, 1600], [1, 5200, 2700]]],
+             [rsf.Axis(3), rsf.Axis(3, 1.0, 0.0, 'layer', None), rsf.Axis(2, 50.0, 100.0, 'x', 'm')])
+    m4 = put('ry_m4.rsf', [[400, 1800, 700, 1900], [1, 4000, 2000, 2400]],
+             [rsf.Axis(4), rsf.Axis(2, 1.0, 0.0, 'layer', None)])
+    calls = [
+        ('the phase velocity by the page\'s defaults', m3, dict(fmin=0.5, fmax=3, nf=6),
+         ['fmin=0.5', 'fmax=3', 'nf=6']),
+        ('the group velocity of mode 1, some values without the mode', m3,
+         dict(kind='group', mode=1, fmin=0.2, fmax=5, nf=9, dc=0.004, clo=0.8),
+         ['kind=group', 'mode=1', 'fmin=0.2', 'fmax=5', 'nf=9', 'dc=0.004', 'clo=0.8']),
+        ('the ellipticity of a column with its density', m4, dict(kind='ellipticity', fmin=0.5, fmax=3, nf=5),
+         ['kind=ellipticity', 'fmin=0.5', 'fmax=3', 'nf=5']),
+        ('the H/V peak under Gardner\'s own factor', m3,
+         dict(kind='hvpeak', fmin=0.3, fmax=3, ne=12, garda=0.3, gardb=0.26),
+         ['kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=12', 'garda=0.3', 'gardb=0.26']),
+    ]
+    for i, (what, src, kw, argv) in enumerate(calls):
+        out = f'ry{i}.rsf'
+        p   = shell(build, 'rayleigh', *argv, src, out)
+        check(f'rayleigh {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('rayleigh', rayleigh.run, src, **kw)
+        if res is None:
+            continue
+        same_as_file(f'rayleigh {what}', res, out, rsf, np)
+        rewritten(f'rayleigh {what}', res, out, work, store)
+        check(f'rayleigh {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'rayleigh: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('rayleigh [control]: the call of mode 1 reports values without the mode',
+          'without the mode' in shell(build, 'rayleigh', *calls[1][3], m3, 'ryc.rsf').stderr)
+    res, _, _ = by_tool('rayleigh', rayleigh.run, held_copy(m3, rsf, store, np), **calls[0][2])
+    if res is not None:
+        same_as_file('rayleigh from a store held in memory', res, 'ry0.rsf', rsf, np)
+        check('rayleigh: the result carries its kind and unit and says where it came from',
+              res.header == {'rayleigh_kind': 'phase', 'rayleigh_unit': 'm/s'}
+              and len(res.history) == 1 and res.history[0].startswith('# rayleigh ')
+              and 'kind:phase fmin:0.5 fmax:3 nf:6' in res.history[0]
+              and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+    bad = put('ry_bad.rsf', [[1000, 2000, 2000]], [rsf.Axis(3), rsf.Axis(1, 1.0, 0.0, 'layer', None)])
+    for what, src, kw, argv in [
+            ('an ellipticity of mode 1', m3, dict(kind='ellipticity', mode=1, fmin=1, fmax=2, nf=3),
+             ['kind=ellipticity', 'mode=1', 'fmin=1', 'fmax=2', 'nf=3']),
+            ('a call without fmin=', m3, dict(fmax=2, nf=3), ['fmax=2', 'nf=3']),
+            ('Vp at 2/sqrt(3) Vs or below, naming the column', bad, dict(fmin=1, fmax=1, nf=1),
+             ['fmin=1', 'fmax=1', 'nf=1'])]:
+        got = refused(rayleigh.run, src, **kw)
+        p   = shell(build, 'rayleigh', *argv, src, 'rybad.rsf')
+        check(f'rayleigh refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'rayleigh' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'rayleigh: {got[1]}\n' and not Path('rybad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'rayleigh', rayleigh.run, m3, dict(mode=-1, fmin=1, fmax=2, nf=3),
+                     ['mode=-1', 'fmin=1', 'fmax=2', 'nf=3'], ['fmin=1', 'fmax=2', 'nf=3'])
+
+    ## ---- jointvs: a table in, a volume and its side outputs out --------
+    from gabbro.passive import jointvs
+    omp = os.environ.get('OMP_NUM_THREADS')
+    os.environ['OMP_NUM_THREADS'] = '1'
+    tab   = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
+                [rsf.Axis(7), rsf.Axis(2)])
+    st    = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
+    rows  = [[f, v, 0.05, 0, 0, c, 0] for c in range(4) for f, v in ((0.5, 2600 + 50 * c), (1, 2100 + 30 * c))]
+    tab4  = put('jv_t4.rsf', rows, [rsf.Axis(7), rsf.Axis(8)])
+    cl4   = put('jv_c4.rsf', [[c % 2, c // 2, 1000.0 * (c % 2), 1000.0 * (c // 2), 100.0 + 20 * c] for c in range(4)],
+                [rsf.Axis(5), rsf.Axis(4)])
+    cl2   = put('jv_c2.rsf', [[c, 0, 1000.0 * c, 0.0, 100.0] for c in range(2)], [rsf.Axis(5), rsf.Axis(2)])
+    fn4   = put('jv_f4.rsf', [[0, 0, 0, 1], [0, 1, 0, -1], [1, 2, -200, 1], [1, 3, -200, -1]],
+                [rsf.Axis(4), rsf.Axis(4)])
+    col   = dict(start=st, hang='fixed', th=(600, 600), ndeep=0)
+    cargs = [f'start={st}', 'hang=fixed', 'th=600,600', 'ndeep=0']
+    side  = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout')
+    calls = [
+        ('a ladder of two rungs, the companion and the Hutchinson posterior', tab,
+         dict(col, betas=(1, 10), niter=2, nprobe=8, hutmaxit=50, companion=True),
+         cargs + ['betas=1,10', 'niter=2', 'nprobe=8', 'hutmaxit=50', 'companion=y'],
+         ('out',) + side + ('compout', 'ladderout')),
+        ('four cells at fixed weights with two functionals', tab4,
+         dict(col, cells=cl4, betalat=1, betaver=3, niter=2, nprobe=0, funcs=fn4, quiet=True),
+         cargs + [f'cells={cl4}', 'betalat=1', 'betaver=3', 'niter=2', 'nprobe=0', f'funcs={fn4}', 'quiet=y'],
+         ('out',) + side + ('funcout',)),
+    ]
+
+    def every(src, **kw):
+        res = jointvs.run(src, **kw)
+        for v in res.values():
+            v.array
+        return res
+    for i, (what, src, kw, argv, outs) in enumerate(calls):
+        paths = [f'jv{i}.rsf'] + [f'jv{i}_{n}.rsf' for n in outs[1:]]
+        p     = shell(build, 'jointvs', *argv, *[f'{n}={f}' for n, f in zip(outs[1:], paths[1:])], src, paths[0])
+        check(f'jointvs {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('jointvs', every, src, **kw)
+        if res is None:
+            continue
+        held_out(f'jointvs {what}', res, outs, paths, work, rsf, store, np)
+        check(f'jointvs {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('jointvs [control]: the Hutchinson posterior moves sdout off the block-Jacobi estimate',
+          Path('jv0_sdout.rsf').read_bytes() != Path('jv0_sdbjout.rsf').read_bytes())
+    ## a side output is made only when it is asked for: a default call
+    ## (nprobe=256) prints no posterior line and writes the volume a call
+    ## with sdout= writes; run() makes no posterior and no sensitivity
+    ## until one of their outputs is read
+    dargs = cargs + ['betas=1,10', 'niter=2']
+    p     = shell(build, 'jointvs', *dargs, tab, 'jvd0.rsf')
+    q     = shell(build, 'jointvs', *dargs, 'sdout=jvd1_sd.rsf', tab, 'jvd1.rsf')
+    if p.returncode == 0 and q.returncode == 0:
+        a, b = rsf.open('jvd0.rsf'), rsf.open('jvd1.rsf')
+        check('jointvs: a default call prints no posterior line and writes the volume of a call with sdout=',
+              'posterior' not in p.stderr and np.asarray(a.array).tobytes() == np.asarray(b.array).tobytes()
+              and dict(a.header) == dict(b.header), p.stderr)
+        check('jointvs [control]: the call with sdout= prints the Hutchinson posterior\'s line, 256 probes',
+              'posterior: Hutchinson, 256 probes' in q.stderr, q.stderr)
+    else:
+        check('jointvs: the default call and the call with sdout= run', False, p.stderr + q.stderr)
+    made = {'posterior': [], 'sensitivity': []}
+    real = {n: getattr(jointvs, n) for n in made}
+    for n in made:
+        setattr(jointvs, n, lambda *a, n=n: made[n].append(a[-1] if n == 'posterior' else 1) or real[n](*a))
+    try:
+        res, _, heard = by_tool('jointvs', jointvs.run, tab, **dict(col, betas=(1, 10), niter=2))
+        if res is not None:
+            res['out'].array
+            first = {n: list(v) for n, v in made.items()}
+            res['sdbjout'].array
+            res['sensout'].array
+            res['senskout'].array
+            check('jointvs: run() makes no posterior and no sensitivity for out, then each once when its outputs '
+                  'are read, the block-Jacobi one alone',
+                  first == {'posterior': [], 'sensitivity': []} and made == {'posterior': [0], 'sensitivity': [1]}
+                  and not any('posterior' in x for x in heard), f'{first} {made} {heard}')
+    finally:
+        for n in made:
+            setattr(jointvs, n, real[n])
+    res, _, _ = by_tool('jointvs', jointvs.run, held_copy(tab, rsf, store, np),
+                        **dict(calls[0][2], start=held_copy(st, rsf, store, np)))
+    if res is not None:
+        for n in ('out', 'sdout', 'ladderout'):
+            same_as_file(f'jointvs from stores held in memory, {n}', res[n], f'jv0{"" if n == "out" else "_" + n}.rsf',
+                         rsf, np)
+        check('jointvs: the volume carries the run\'s keys and says where it came from',
+              set(res['out'].header) == {k for k in rsf.open('jv0.rsf').header if k.startswith('jointvs_')}
+              and res['out'].header['jointvs_beta_ver'] == '1'
+              and len(res['out'].history) == 1 and res['out'].history[0].startswith('# jointvs ')
+              and 'start:(memory) th:600,600' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+        kap = res['kappaout']
+        arr = np.asarray(kap)
+        check('jointvs: a side output not yet read answers numpy, indexing, ndim and size as out does',
+              arr.dtype == np.float32 and arr.tobytes() == np.asarray(rsf.open('jv0_kappaout.rsf').array).tobytes()
+              and kap.ndim == res['out'].ndim == 3 and kap.size == arr.size and np.array_equal(kap[0], arr[0])
+              and repr(kap) == repr(store.MemoryStore(arr, kap.axes)), f'{arr.dtype} {arr.shape} {kap!r}')
+    ## a negative zero reaches the numerics as the command line reads it:
+    ## zsurf=-0 tops the column at -0 m, and betas=-0,10 names a rung -0
+    def top_signed(path):
+        return bool(np.signbit(np.asarray(rsf.open(path).array).ravel()[0]))
+    once = cargs + ['betas=1', 'niter=2', 'nprobe=0']
+    p    = shell(build, 'jointvs', *once, 'zsurf=-0', 'topout=jvz_top.rsf', tab, 'jvz.rsf')
+    q    = shell(build, 'jointvs', *once, 'zsurf=0', 'topout=jvp_top.rsf', tab, 'jvp.rsf')
+    check('jointvs zsurf=-0: the command line tops the column at -0 m [control: zsurf=0 at +0 m]',
+          p.returncode == 0 and q.returncode == 0 and top_signed('jvz_top.rsf') and not top_signed('jvp_top.rsf'),
+          p.stderr + q.stderr)
+    res, _, _ = by_tool('jointvs', jointvs.run, tab, **dict(col, zsurf=-0.0, betas=(1,), niter=2, nprobe=0))
+    if res is not None:
+        same_as_file('jointvs zsurf=-0.0, topout', res['topout'], 'jvz_top.rsf', rsf, np)
+    p = shell(build, 'jointvs', *cargs, 'betas=-0,10', 'niter=2', 'nprobe=0', 'ckpt=jvz_ck',
+              'ladderout=jvz_lad.rsf', tab, 'jvz2.rsf')
+    check('jointvs betas=-0,10: the command line names the rung -0 in its checkpoint, its ladder and its lines',
+          p.returncode == 0 and Path('jvz_ck/rung_0_-0.rsf').exists() and 'beta_ver -0 ' in p.stderr
+          and bool(np.signbit(np.asarray(rsf.open('jvz_lad.rsf').array)[0, 1])), p.stderr)
+    res, printed, heard = by_tool('jointvs', jointvs.run, tab,
+                                  **dict(col, betas=(-0.0, 10.0), niter=2, nprobe=0, ckpt='jvz_ck_py'))
+    if res is not None:
+        for n, path in (('out', 'jvz2.rsf'), ('ladderout', 'jvz_lad.rsf')):
+            same_as_file(f'jointvs betas=(-0.0, 10.0), {n}', res[n], path, rsf, np)
+        check('jointvs betas=(-0.0, 10.0): run() names the rung -0 and reports the command line\'s lines',
+              Path('jvz_ck_py/rung_0_-0.rsf').exists() and printed == ''
+              and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{sorted(os.listdir("jvz_ck_py"))} {heard} vs {p.stderr!r}')
+    for what, kw, argv in [
+            ('a call without start=', dict(hang='fixed'), ['hang=fixed']),
+            ('a single column under hang=abs without zsurf=', dict(col, hang='abs'), cargs[:1] + cargs[2:]),
+            ('a negative rung of the ladder', dict(col, betas=(1, -1)), cargs + ['betas=1,-1']),
+            ('a row of a cell cells= does not hold', dict(col, cells=cl2), None)]:
+        src = tab4 if argv is None else tab
+        got = refused(jointvs.run, src, **kw)
+        p   = shell(build, 'jointvs', *(argv or cargs + [f'cells={cl2}']), src, 'jvbad.rsf')
+        check(f'jointvs refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'jointvs' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'jointvs: {got[1]}\n' and not Path('jvbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'jointvs', jointvs.run, tab, dict(col, polish=-1), cargs + ['polish=-1'], cargs)
+    ## run() from a script that does not guard its top level, on two
+    ## workers: the pool forks them, so the script is not imported again
+    Path('jvpool.py').write_text(
+        'import sys\n'
+        f'sys.path.insert(0, {str(HERE.parent.parent / "python")!r})\n'
+        'from gabbro.io import store\n'
+        'from gabbro.passive import jointvs\n'
+        f'res = jointvs.run({tab4!r}, start={st!r}, cells={cl4!r}, hang="fixed", th=(600, 600), ndeep=0,\n'
+        '                  betalat=1, betaver=3, niter=2, nprobe=0, quiet=True)\n'
+        'store.write("jvpool.rsf", res["out"], pack=True)\n'
+        'print(jointvs.task_cpus())\n')
+    p = subprocess.run([sys.executable, '-B', 'jvpool.py'], capture_output=True, text=True,
+                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+    check('jointvs.run() on a pool of two from an unguarded script runs, printing nothing else',
+          p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
+          f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
+    if Path('jvpool.rsf').exists():
+        same_as_file('jointvs on a pool of two', rsf.open('jvpool.rsf'), 'jv1.rsf', rsf, np)
+    if omp is None:
+        del os.environ['OMP_NUM_THREADS']
+    else:
+        os.environ['OMP_NUM_THREADS'] = omp
+
+
+def missing_files(build):
+    '''a missing input file, from the command line, is one line on
+    stderr naming it, exit 1, nothing written: every python-backed tool
+    that reads a file, each call naming only files that do not exist
+    (noisesrc reads none; convert and the plot tools, exempt from
+    run(), say it in words of their own).'''
+    calls = [
+        ('backproject', ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vels=1000', 'dx=500']),
+        ('datavec',     [f'{k}=gone_{k}.rsf' for k in ('eik', 'eikscat', 'eikhits', 'eikgroup', 'tomo', 'checker',
+                                                       'holes', 'recs', 'hv', 'dem', 'array', 'mode1', 'lines')]),
+        ('ddreloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('elevslice',   ['gone.rsf', 'th=gone_th.rsf', 'zs=gone_zs.rsf', 'at=0']),
+        ('hypoloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('jointvs',     ['gone.rsf', 'start=gone_start.rsf', 'cells=gone_cells.rsf']),
+        ('membrane',    ['gone.rsf', 'recs=gone_recs.rsf', 'srcs=gone_srcs.rsf']),
+        ('noisecorr',   ['gone.rsf', 'srcs=gone_srcs.rsf']),
+        ('pairasym',    ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vhi=2000']),
+        ('pickdisp',    ['gone.rsf', 'recs=gone_recs.rsf', 'ref=gone_ref.rsf', 'fmin=1', 'fmax=6', 'vmin=500',
+                         'vmax=2000']),
+        ('rayleigh',    ['gone.rsf']),
+        ('raytomo',     ['gone.rsf', 'pairs=gone_pairs.rsf', 'nx=2', 'ny=2', 'dx=1', 'dy=1', 'ox=0', 'oy=0']),
+        ('recovery',    ['gone.rsf', 'ref=gone_ref.rsf', 'rz=50', 'xz=0', 'yz=0', 'xr=0', 'yr=0', 'r1=150',
+                         'r2=300']),
+        ('refrhead',    ['gone.rsf', 'vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,8000']),
+        ('srclocate',   ['gone.rsf', 'recs=gone_recs.rsf', 'dx=500', 'vmin=500', 'vmax=1500']),
+        ('velbody',     ['gone.rsf']),
+        ('vsgate',      ['gone.rsf', 'ref=gone_ref.rsf', 'top=gone_top.rsf']),
+        ('volgrid',     ['gone.rsf', 'top=gone_top.rsf', 'dem=gone_dem.rsf', 'x0=0', 'y0=0', 'dx=1', 'nx=2',
+                         'ny=2']),
+    ]
+    ## membrane refuses without scipy before it reads its input, as its own block says
+    try:
+        import scipy                                           # noqa: F401
+    except ImportError:
+        calls = [c for c in calls if c[0] != 'membrane']
+        print('test_functions: membrane skipped in missing_files, scipy is not importable (the tool refuses '
+              'that first)', file=sys.stderr)
+    for tool, args in calls:
+        gone = [a.split('=', 1)[-1] for a in args if a.endswith('.rsf')]
+        p    = subprocess.run([str(Path(build) / f'gb{tool}')] + args + ['out=gone_out.rsf'],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
+        line = p.stderr.splitlines()
+        check(f'{tool}: a missing input file is one line naming it, exit 1, nothing written',
+              p.returncode == 1 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+              and 'No such file or directory' in line[0] and any(f"'{g}'" in line[0] for g in gone)
+              and 'Traceback' not in p.stderr and not Path('gone_out.rsf').exists()
+              and not any(Path(g).exists() for g in gone),
+              f'{p.returncode} {p.stderr[-400:]!r}')
 
 
 if __name__ == '__main__':
