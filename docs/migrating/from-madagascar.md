@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 19:21 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -226,7 +226,7 @@ Each construct does one job:
 | `build(f)` | declares every task of the project; the file is plain python, so we can import it and test it like any module |
 | `CFG` | holds every number in one place, so a change is one edit, and `check.py` reads its known answers from the same place |
 | `f.run('refl.rsf', pipeline=[...])` | declares one output and the tool stages that make it, the job of a build rule; the stages run as one shell pipe, so the spikes before `inmo` never reach disk |
-| `inputs=[refl, direct]` | draws the edges of the graph: the task one `f.run` returns is the input of the next |
+| `inputs=[refl, direct]` | draws the edges of the graph: the task one `f.run` returns is the input of the next. Every input reaches the first tool of the pipeline by position, unless a parameter of a stage names it, so a file that tool does not read is refused when the flow is read: an input is what the tool reads, never a way to order two tasks |
 | `T.spike(...)`, `T.window(...)` | typed stages, generated from each tool's `tool.toml`; a misspelled parameter is refused when the flow is read, before anything runs |
 | `f.map('{stem}-wind.rsf', [clean, noisy], pipeline=[...])` | runs one pipeline over a list of inputs, one task and one output per element (`wind-0`, `wind-1`); the SLURM executor submits such a group as one array |
 | `f.add(Task(..., action=draw))` | runs a python function as a task, for work no tool does; here it draws `shot.png` with `gabbro.plot` |

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,6 +28,9 @@ read from a tracked file:
   `<!-- figure: NAME -->`; an example page's marker, which GitHub does
   not render either, shows the gallery's figure, and nothing when no
   gallery holds it, since the page already names and links it;
+- file names: a block a page marks with `<!-- file: NAME -->`, which
+  the tutorial runner writes to NAME, carries NAME as its title on the
+  site, so the reader sees which file to save it as (issue #274);
 - links: a link from a page to a repository file that is not on the
   site is kept as its text, so the site never points at a page that
   does not exist or at a record kept off it;
@@ -52,6 +55,8 @@ LINK_RE  = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")
 CODE_RE  = re.compile(r'(`+)(?:(?!\1).)+?\1')
 FENCE_RE = re.compile(r'^\s*(```|~~~)')
 FIG_RE   = re.compile(r'^<!--\s*figure:\s*(.*?)\s*-->\s*$')
+FILE_RE  = re.compile(r'^<!--\s*file:\s*(.*?)\s*-->\s*$')
+OPEN_RE  = re.compile(r'^(`{3,})\s*([A-Za-z0-9_+-]*)\s*$')
 URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
 
 ## state shared between the events of one build
@@ -230,10 +235,20 @@ def on_page_markdown(markdown, page, config, files):
     if page_repo is None:
         return markdown
     pages = _state.get('pages', {})
-    out, fenced = [], False
+    out, fenced, title = [], False, None
     for line in markdown.split('\n'):
+        name, title = title, None
         if FENCE_RE.match(line):
             fenced = not fenced
+            opening = OPEN_RE.match(line) if fenced and name else None
+            if opening:
+                ticks, lang = opening.groups()
+                line = f'{ticks}{lang or "text"} title="{name}"'
+            out.append(line)
+            continue
+        mark = None if fenced else FILE_RE.match(line)
+        if mark:
+            title = mark.group(1)
             out.append(line)
             continue
         fig = None if fenced else FIG_RE.match(line)

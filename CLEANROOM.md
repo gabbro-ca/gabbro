@@ -1,6 +1,6 @@
 # Clean-room contribution policy
 
-Updated 2026-10-12 00:05 MDT
+Updated 2026-12-03 14:56 MST
 
 These rules are binding on every contributor and on any agentic tool
 operating in this repository. Violating them can void the legal argument
@@ -56,6 +56,12 @@ You MUST NOT:
   file's provenance header, not in a README. And no other CC license is
   admitted by this line: CC-BY-SA, CC-BY-NC, and CC-BY-ND stay out
   (CC0 is already listed above).
+- The maintainer's `CWP_CTEAM` tree, under the two-role protocol of
+  ADR 0069: read by a reader session that writes no code, implemented
+  by a writer session that reads no tree, with a reviewed functional
+  specification between them. (Added 2026-12-03 14:56 MST, with the
+  acceptance of ADR 0069. Another author's original work in that tree
+  crosses only with that author's consent on record, ADR 0035.)
 
 ## 3. Provenance headers
 
@@ -150,6 +156,10 @@ script's self-test in the same PR.
   `docs/design/maintainer-attestation.md` (2026-09-25).
 - `PROVENANCE.md` records every external source consulted, per module.
   Update it in the same PR as the code that consulted it.
+- A reader session records every file it opened in `PROVENANCE.md`; a
+  session that has opened the tree contributes no code to the
+  repository. (Added 2026-12-03 14:56 MST, with the acceptance of ADR
+  0069.)
 
 ## 6. When in doubt, stop
 

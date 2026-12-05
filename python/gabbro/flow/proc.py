@@ -62,6 +62,7 @@ from pathlib import Path
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
+                    max_positional_inputs, positional_inputs,
                     seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
@@ -157,7 +158,8 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
-                    device=d.get('device'))
+                    device=d.get('device'),
+                    max_inputs=max_positional_inputs(d.get('inputs')))
 
 
 def detect_gpus():
@@ -313,6 +315,29 @@ def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
 
 
+## the tools of the passive sibling (ADR 0014), which the core's pages
+## send a reader to: the tools a flow most often names and does not find
+SIBLING_TOOLS = {'xcorr':       'gabbro-passive',
+                 'hvsr':        'gabbro-passive',
+                 'ellipticity': 'gabbro-passive',
+                 'arraybeam':   'gabbro-passive'}
+
+
+def core_tool(tool):
+    '''is the name one of the core's own tools? read from the
+    generated wrappers, which hold one function per registry tool (a
+    name that is a python keyword takes an underscore there); None
+    when the wrappers cannot be imported and it cannot be said.'''
+    try:
+        from .. import tools as wrappers
+    except ImportError:
+        return None
+    if not tool or tool.startswith('_'):
+        return False
+    return callable(getattr(wrappers, tool, None)
+                    or getattr(wrappers, f'{tool}_', None))
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -337,6 +362,24 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a reader can act on differs with whose tool it is (issue
+    ## #242): the sentence of #169 below tells one who has built the
+    ## core to build the core, which is no help for a tool of another
+    ## package or for a name that is no tool at all.
+    where = f'looked for {name} in $GB_BIN and on PATH'
+    pkg   = SIBLING_TOOLS.get(tool)
+    if pkg is not None:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: it is one of '
+                        f'the tools of {pkg}, a package of its own. build '
+                        f'that package beside the core and put its build '
+                        f'directory on PATH (docs/install.md)')
+    if core_tool(tool) is False:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: gb list names '
+                        f'those and gb find <word> searches them. a tool '
+                        f'of another package is found once that package '
+                        f'is built and its tools are on PATH')
     ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
                     f'{name} in $GB_BIN and on PATH. the python package '
@@ -483,20 +526,11 @@ class ProcExecutor:
 
     @staticmethod
     def positionals(inputs, params):
-        '''the inputs that go on the command line by position: the
-        first always, and after it every input except one a parameter
-        already names (winselect drop=, xcorr recs=), which the tool
-        reads through that parameter. listing such a file among the
-        inputs makes it a dependency and hashes it into the key
-        without also handing it to the tool a second time, where it
-        would land in the output slot. the first input is exempt so a
-        tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream. each is spelled by cli_path.'''
-        named = {os.path.normpath(str(v)) for v in params.values()
-                 if isinstance(v, str) and v}
-        ins = [str(p) for p in inputs]
-        return [cli_path(p) for p in ins[:1] + [
-            p for p in ins[1:] if os.path.normpath(p) not in named]]
+        '''the inputs that go on the command line by position
+        (graph.positional_inputs has the rule, which the plan-time
+        check of a pipeline's first tool shares), each spelled by
+        cli_path.'''
+        return [cli_path(p) for p in positional_inputs(inputs, params)]
 
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the

@@ -7185,6 +7185,21 @@ def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
     return p, z
 
 
+def eq_relief(work, tag, n=41, d=50.0, nair=2, lo=12, hi=29, drop=500.0):
+    """the cube of eq_located_setup with relief: 3000 m/s under a ground
+    at depth 0, but at depth drop in the columns lo to hi - 1 of x and
+    of y, air above it. the fields reach less far under the ground
+    there than elsewhere."""
+    z = -nair * d + d * np.arange(n)
+    v = np.broadcast_to(np.where(z >= 0, 3000.0, 0.0), (n, n, n)).astype('=f4').copy()
+    v[lo:hi, lo:hi, z < drop] = 0.0
+    p = work / f'eq_{tag}.rsf'
+    write_input(p, v, [rsf.Axis(n, d, float(z[0]), 'Depth', 'm'),
+                       rsf.Axis(n, d, 0.0, 'x', 'm'),
+                       rsf.Axis(n, d, 0.0, 'y', 'm')])
+    return p
+
+
 def eq_table(work, tag, rows):
     p = work / f'eq_{tag}.rsf'
     rows = np.asarray(rows, dtype='=f8')
@@ -7648,6 +7663,31 @@ def test_hypoloc(build, work):
             out=work / 'eq_x.rsf')
     check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
 
+    ## L23: a below= deeper than the fields (#122). the ground is at depth
+    ## 0 and the last node 1900 m deep: the ground limit of below=5000 was
+    ## 3100 m under that node, and every event was written there. under
+    ## every column such a below= is refused; one on the grid is the limit
+    ## as before; and under some columns only, a ground 500 m deeper over
+    ## the events than elsewhere, it is taken and the limit there is the
+    ## last node
+    for arg in ('below=5000', 'below=1901'):
+        ok, said = refused([f'hypo={hypo}', arg, picks], f'below= is {arg[6:]} m, deeper than the fields under every '
+                           'column: their last node is 1900 m under the ground at most')
+        check(f'hypoloc L23 {arg}, deeper than the fields under every column, is refused in one line', ok, said)
+    for tag, gnd, arg, deep in (('[control] ', cube, 'below=1500', 1500.0),
+                                ('under a ground 500 m deeper over the events ', eq_relief(work, 'relief'), 'below=1700', 1900.0)):
+        out = work / 'eq_deep.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={gnd}', f'hypo={hypo}', arg, picks, out=out)
+        check(f'hypoloc L23 {tag}runs with {arg}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            check(f'hypoloc L23 {tag}with {arg} every event is written {deep:g} m deep, on the grid of the fields',
+                  bool((h[:, 2] == deep).all()), f'{h[:, 2]}')
+            check(f'hypoloc L23 {tag}with {arg} every event is held at the ground, none is marked converged, and numpy '
+                  f'warned of nothing',
+                  bool((h[:, 9] == 1).all() and (h[:, 8] == 0).all()) and '; converged 0,' in p.stderr
+                  and 'RuntimeWarning' not in p.stderr, f'{h[:, 8:10]} {p.stderr}')
+
     ## L19: picks at fewer than three stations (#117). P and S at two
     ## stations are four picks and leave a circle; the picks of event 0 of
     ## L3 again, then those of two of its stations, then of one, twice
@@ -7753,6 +7793,88 @@ def test_ddreloc(build, work):
     check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
           p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
 
+    ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
+    ## the depth at 1900 m. an event of hypo= off the grid took part with
+    ## times read at the face and drew every event of L5 some 500 m off:
+    ## it is left out, written as given, and the other four, whose start
+    ## errors have zero mean, come back as the five of L5 do
+    rest   = [0, 1, 2, 4]
+    off4   = off.copy()
+    off4[rest] -= off4[rest].mean(0)
+    for tag, name, col, val in (('', 'below the last depth node', 2, 1990.0), ('', 'past the last x node', 0, 2090.0),
+                                ('', 'before the first y node', 1, -60.0), ('[control] ', 'on the grid', 2, 700.0 + off4[3, 2])):
+        s = np.c_[np.array(events) + off4, np.zeros(len(events))]
+        s[3, col] = val
+        out = work / 'eq_dd_off.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "ddoff", s)}',
+                'mindt=4', 'niter=12', picks, out=out)
+        check(f'ddreloc L24 {tag}runs with event 3 of hypo= {name}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        h   = read_output(out).reshape(len(events), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        if tag:
+            check('ddreloc L24 [control] with every event of hypo= on the grid, every event is relocated',
+                  bool((h[:, 4] == 1).all()) and '5 of 5 events relocated' in p.stderr, f'{h[:, 4]} {p.stderr}')
+            continue
+        check(f'ddreloc L24 an event of hypo= {name} is not relocated: written as given, with no row of weight, and counted',
+              bool((h[:, 4] == (1, 1, 1, 0, 1)).all() and h[3, 5] == 0 and np.array_equal(h[3, :4], s[3].astype('=f4')))
+              and '4 of 5 events relocated' in p.stderr, f'{h} {p.stderr}')
+        check(f'ddreloc L24 with an event of hypo= {name} the other four are within 1 m of their planted hypocentres',
+              bool(err[rest].max() < 1.0), f'{err}')
+    s = np.c_[np.array(events) + off, np.zeros(len(events))]
+    s[:, 2] = 1990.0
+    out = work / 'eq_dd_alloff.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "ddalloff", s)}',
+            'mindt=4', picks, out=out)
+    check('ddreloc L24 with every event of hypo= off the grid the run is refused in one line, and nothing is written',
+          p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+          and '5 of the 5 events of hypo= are off the grid of ttp=, and no pair is left without one' in p.stderr, p.stderr)
+    ## an event whose picks put it 100 m past a face, read from the fields
+    ## of a cube four nodes larger on that axis, from a start on the grid:
+    ## it was written off the grid as relocated, 378 m past the x face and
+    ## 369 m below the bottom
+    for name, kw, col, face, far in (('past the x face',  dict(n2=45), 0, 2000.0, (2100.0, 1100.0,  600.0)),
+                                     ('below the bottom', dict(n1=45), 2, 1900.0, (1100.0, 1100.0, 2000.0))):
+        big, _ = eq_cube(work, 'ddbig', lambda h: 3000.0 + 0.0 * h, **kw)
+        ttb    = work / 'eq_ddttb.rsf'
+        p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', big, out=ttb)
+        check(f'ddreloc L24 the fields of the larger cube run, for an event {name}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        near = [list(e) for e in events[:4]] + [list(far)]
+        for e in near[:4]:
+            e[col] = face - 100.0 + (e[col] - events[0][col])
+        s    = np.clip(np.array(near) + off, [0.0, 0.0, 25.0], [2000.0, 2000.0, 1900.0])
+        pp   = eq_table(work, 'ddpastpicks', eq_picks(read_output(ttb).astype('=f8'), zax, near, tau))
+        out  = work / 'eq_dd_past.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}',
+                f'hypo={eq_table(work, "ddpast", np.c_[s, np.zeros(len(near))])}', 'mindt=4', 'niter=12', pp, out=out)
+        check(f'ddreloc L24 runs for an event whose picks put it {name}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(len(near), 6).astype('=f8')
+            check(f'ddreloc L24 an event whose picks put it {name} is written on the face, relocated, and no event is off '
+                  f'the grid',
+                  bool(h[4, col] == face and (h[:, 4] == 1).all() and (h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all()
+                       and (h[:, 2] <= 1900).all()), f'{h[:, :5]}')
+    ## a below= deeper than the fields (#122): refused under every column,
+    ## and under some columns only the limit is their last node
+    for arg in ('below=5000', 'below=1901'):
+        out = work / 'eq_dd_deep.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', arg, picks, out=out)
+        check(f'ddreloc L24 {arg}, deeper than the fields under every column, is refused in one line, and nothing is written',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and f'below= is {arg[6:]} m, deeper than the fields under every column: their last node is 1900 m under the '
+              'ground at most' in p.stderr, p.stderr)
+    out = work / 'eq_dd_relief.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={eq_relief(work, "ddrelief")}', f'hypo={hypo}', 'mindt=4',
+            'below=1700', picks, out=out)
+    check('ddreloc L24 runs with below=1700 under a ground 500 m deeper over the cluster', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        check('ddreloc L24 with below=1700, too deep under the cluster only, every event is written 1900 m deep, on the last '
+              'node of the fields', bool((h[:, 2] == 1900.0).all()), f'{h[:, 2]}')
+
     ## L17: fields that hold a nan or an inf (#118). a block of them about
     ## the cluster, in every field and in one of the eight: the rows that
     ## read it lost their weight and the run went on without a word
@@ -7777,6 +7899,163 @@ def test_ddreloc(build, work):
                 out=work / 'eq_x.rsf')
         check(f'ddreloc L18 {arg} is refused in one line',
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+
+
+
+def eq_boot_mult(iev, n_ev, seed):
+    """sect. 4 item 9 from the text: each event's picks drawn with
+    replacement, as many as it has, numpy's default generator under the
+    seed, the events in order and the picks of an event in table order."""
+    rng  = np.random.default_rng(seed)
+    mult = np.zeros(len(iev), int)
+    for e in range(n_ev):
+        k = np.flatnonzero(iev == e)
+        if len(k):
+            np.add.at(mult, k[rng.integers(0, len(k), len(k))], 1)
+    return mult
+
+
+def test_locboot(build, work):
+    """L21: the bootstrap of the arrivals (sect. 4 item 9, sect. 5 item 5)"""
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('locboot L21 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (800.0, 1150.0, 450.0), (1200.0, 900.0, 900.0)]
+    tau    = [0.05, -0.02, 0.0]
+    rows   = np.array(eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(11)
+    rows[:, 3] += rng.normal(0, 0.01, len(rows))
+    rows[::7, 3] += 0.15
+    picks  = eq_table(work, 'bpicks', rows)
+    start  = np.array(events) + rng.uniform(-150, 150, (3, 3))
+    hypo   = eq_table(work, 'bstart', start)
+    seed   = 7
+    mult   = eq_boot_mult(rows[:, 0].astype(int), 3, seed)
+    check('locboot L21 the replicate of the test draws as many picks per event and leaves some out',
+          bool(all(mult[rows[:, 0] == e].sum() == (rows[:, 0] == e).sum() for e in range(3)) and (mult == 0).any()),
+          f'{np.bincount(mult)}')
+
+    ## hypoloc boot= against the same picks written out as often as drawn:
+    ## every weight, median and deviation is the same, so is the solution
+    args = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'zstarts=200,1400']
+    out  = work / 'eq_boot.rsf'
+    p = run(build, 'hypoloc', *args, f'boot={seed}', picks, out=out)
+    rep  = eq_table(work, 'brep', np.repeat(rows, mult, axis=0))
+    ref  = work / 'eq_bootref.rsf'
+    q = run(build, 'hypoloc', *args, rep, out=ref)
+    check('locboot L21 hypoloc boot= runs', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        g = read_output(ref).reshape(3, 13).astype('=f8')
+        check('locboot L21 hypoloc boot= equals the drawn picks written out: positions within 1 mm, shifts within 1 us, the same start',
+              bool(np.abs(h[:, :3] - g[:, :3]).max() < 1e-3 and np.abs(h[:, 3] - g[:, 3]).max() < 1e-6
+                   and (h[:, 10] == g[:, 10]).all()), f'{h[:, [0, 1, 2, 3, 10]]} against {g[:, [0, 1, 2, 3, 10]]}')
+        check('locboot L21 hypoloc boot= says its seed in the header',
+              str(rsf.open(out).header.get('hypoloc_boot')).strip('"') == str(seed), f'{rsf.open(out).header}')
+        full = work / 'eq_bootfull.rsf'
+        r = run(build, 'hypoloc', *args, picks, out=full)
+        if r.returncode == 0:
+            k = read_output(full).reshape(3, 13).astype('=f8')
+            check('locboot L21 hypoloc boot= moves the solution from the full data',
+                  bool(np.abs(h[:, :3] - k[:, :3]).max() > 0.01), f'{h[:, :3]} against {k[:, :3]}')
+
+    ## ddreloc: on exact picks any weights give the planted events; pairs
+    ## found from pairhypo= in place of hypo=
+    ev5   = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+             (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    dpk   = eq_table(work, 'bddpicks', eq_picks(f, zax, ev5, [0.0] * 5))
+    off   = np.random.default_rng(5).uniform(-40, 40, (5, 3))
+    off  -= off.mean(0)
+    dst   = np.c_[np.array(ev5) + off, np.zeros(5)]
+    dhyp  = eq_table(work, 'bddstart', dst)
+    dargs = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={dhyp}', 'mindt=4', 'niter=12']
+    out   = work / 'eq_bdd.rsf'
+    p = run(build, 'ddreloc', *dargs, f'boot={seed}', dpk, out=out)
+    check('locboot L21 ddreloc boot= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(5, 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(ev5), axis=1)
+        check('locboot L21 ddreloc boot= on exact picks gives every planted hypocentre within 1 m',
+              bool((h[:, 4] == 1).all() and err.max() < 1.0), f'{err} {h[:, 4]}')
+        check('locboot L21 ddreloc boot= says its seed in the header',
+              str(rsf.open(out).header.get('ddreloc_boot')).strip('"') == str(seed), f'{rsf.open(out).header}')
+    far = dst.copy()
+    far[4, :2] += 5000.0
+    pfar = eq_table(work, 'bddfar', far)
+    out  = work / 'eq_bddpair.rsf'
+    p = run(build, 'ddreloc', *dargs, f'pairhypo={pfar}', dpk, out=out)
+    check('locboot L21 ddreloc pairhypo= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(5, 6).astype('=f8')
+        check('locboot L21 ddreloc finds the pairs from pairhypo=: the event moved 5 km there has no pair and keeps its start',
+              str(rsf.open(out).header.get('ddreloc_pairs')).strip('"') == '6' and h[4, 4] == 0
+              and bool(np.abs(h[4, :3] - dst[4, :3]).max() < 1e-3), f'{rsf.open(out).header} {h[4]}')
+    short = eq_table(work, 'bddshort', dst[:4])
+    p = run(build, 'ddreloc', *dargs, f'pairhypo={short}', dpk, out=work / 'eq_x.rsf')
+    check('locboot L21 ddreloc refuses a pairhypo= of another length',
+          p.returncode != 0 and 'pairhypo= holds 4 events, hypo= 5' in p.stderr, p.stderr)
+    p = run(build, 'hypoloc', *args, 'boot=-1', picks, out=work / 'eq_x.rsf')
+    check('locboot L21 hypoloc refuses a negative seed', p.returncode != 0 and 'boot= takes a seed' in p.stderr, p.stderr)
+
+
+
+def test_locpairs(build, work):
+    """L22: the rows of the double difference given (sect. 5 item 6)"""
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('locpairs L22 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f     = read_output(ttp).astype('=f8')
+    ev5   = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+             (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    rows  = np.array(eq_picks(f, zax, ev5, [0.0] * 5))
+    rows[:, 3] += np.random.default_rng(13).normal(0, 0.005, len(rows))
+    pk    = eq_table(work, 'ppicks', rows)
+    off   = np.random.default_rng(5).uniform(-40, 40, (5, 3))
+    off  -= off.mean(0)
+    dst   = np.c_[np.array(ev5) + off, np.zeros(5)]
+    hyp   = eq_table(work, 'pstart', dst)
+    args  = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hyp}', 'mindt=4', 'niter=12']
+
+    ## the rows a run found, given back, give the same run
+    a, ra = work / 'eq_pa.rsf', work / 'eq_prows.rsf'
+    p = run(build, 'ddreloc', *args, f'pairsout={ra}', pk, out=a)
+    b = work / 'eq_pb.rsf'
+    q = run(build, 'ddreloc', *args, f'pairs={ra}', pk, out=b)
+    check('locpairs L22 pairsout= then pairs= run', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        r = read_output(ra).reshape(-1, 2)
+        ok = bool((r[:, 0] != r[:, 1]).all() and (rows[r[:, 0].astype(int), 0] != rows[r[:, 1].astype(int), 0]).all())
+        check('locpairs L22 pairsout= writes a row per differential time, each of two events',
+              ok and len(r) == 10 * 16, f'{len(r)} rows')
+        check('locpairs L22 the found rows given back give the same relocation to the bit',
+              bool((read_output(a) == read_output(b)).all())
+              and str(rsf.open(b).header.get('ddreloc_pairs')).strip('"') == '10', f'{rsf.open(b).header}')
+
+        ## rows that leave the fifth event out: it is not relocated
+        r5 = r[(rows[r[:, 0].astype(int), 0] != 4) & (rows[r[:, 1].astype(int), 0] != 4)]
+        sub = eq_table(work, 'prsub', r5)
+        c = work / 'eq_pc.rsf'
+        p = run(build, 'ddreloc', *args, f'pairs={sub}', pk, out=c)
+        check('locpairs L22 pairs= without the fifth event runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(c).reshape(5, 6).astype('=f8')
+            check('locpairs L22 an event in no given row keeps its start; the six pairs of the others',
+                  h[4, 4] == 0 and bool(np.abs(h[4, :3] - dst[4, :3]).max() < 1e-3)
+                  and str(rsf.open(c).header.get('ddreloc_pairs')).strip('"') == '6', f'{h[4]} {rsf.open(c).header}')
+
+    ## refusals
+    for name, bad, said in (('two picks of one event', [(0, 1)], 'two picks of one event'),
+                            ('two stations', [(0, 18)], 'different stations or phases'),
+                            ('a pick beyond the table', [(0, len(rows))], 'outside the'),
+                            ('n1 = 3', [(0, 16, 0)], 'n1 = 2')):
+        t = eq_table(work, 'prbad', bad)
+        p = run(build, 'ddreloc', *args, f'pairs={t}', pk, out=work / 'eq_x.rsf')
+        check(f'locpairs L22 pairs= refuses {name}', p.returncode != 0 and said in p.stderr, p.stderr)
+    p = run(build, 'ddreloc', *args, f'pairs={ra}', f'pairhypo={hyp}', pk, out=work / 'eq_x.rsf')
+    check('locpairs L22 refuses pairs= with pairhypo=', p.returncode != 0 and 'not both' in p.stderr, p.stderr)
 
 
 ## ---- ftan ----------------------------------------------------------
@@ -10578,6 +10857,18 @@ def test_jointvs(build, work):
                 check('jointvs J11 every Vp/Vs at or above kfloor=, the tie kept',
                       kb.min() >= kf * (1 - 1e-6) and np.allclose(read_output(o11b).astype('f8') * kb, vp, rtol=1e-6),
                       f'{kb.min()} against {kf}')
+        ## under vpfix= Vp/Vs has no unknown of its own: senskout= is zero,
+        ## as sdkout= is, and the volume is the one written without them
+        o11s, so, sko, sdko = (work / f'jv11_{x}.rsf' for x in ('s', 'sens', 'sensk', 'sdk'))
+        pr = run(build, *lad9, 'niter=30', 'tolcost=0', f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}',
+                 f'sensout={so}', f'senskout={sko}', f'sdkout={sdko}', tp4, out=o11s)
+        check('jointvs J11 runs with vpfix= and senskout=', pr.returncode == 0, pr.stderr[-300:])
+        if pr.returncode == 0 and o11.exists():
+            s, sk, sdk = read_output(so), read_output(sko), read_output(sdko)
+            check('jointvs J11 under vpfix= senskout= is zero in every cell and layer, as sdkout= is',
+                  sk.shape == s.shape == sdk.shape and not sk.any() and not sdk.any(), f'{sk.ravel()[:6]}')
+            check('jointvs J11 under vpfix= sensout= is positive [control] and the volume the same bytes as without it',
+                  (s > 0).any() and read_output(o11s).tobytes() == read_output(o11).tobytes(), f'{s.ravel()[:6]}')
         for args, word, what in (([f'vpfix={vpf}'], 'betalat=', 'vpfix= without fixed weights'),
                                  ([f'betalat={bl}', f'betaver={bv}', f'vpfix={vpf}', 'nprobe=4'], 'nprobe=0', 'vpfix= with probes'),
                                  ([f'betalat={bl}', f'betaver={bv}', f'vpfix={o9["init"]}', 'kfloor=9'], 'kfloor', 'kfloor= at or above kmax=')):
@@ -11133,6 +11424,8 @@ def main():
         test_ttfield(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
+        test_locboot(build, work)
+        test_locpairs(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

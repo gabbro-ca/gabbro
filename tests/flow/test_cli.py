@@ -426,6 +426,58 @@ def stores_and_failures(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## an action that returns without writing its output, and one that
+## writes it by its full path from another directory (issues #280,
+## #279).
+SLIPFLOW = '''\
+import os
+from gabbro.flow import Task
+
+def forgets(inputs, output, params):
+    return None
+
+def moves(inputs, output, params):
+    out = os.path.abspath(output)
+    os.chdir('scratch')
+    with open(out, 'w') as f:
+        f.write('done')
+
+def build(f):
+    f.add(Task(name=%(name)r, tool='py', inputs=[], output='a.txt',
+               action=%(name)s))
+'''
+
+
+def action_slips(gb, env):
+    '''an action that writes no output, or that changes directory, is
+    refused in one line naming the task, at one task at a time and in
+    a pool, leaving neither the output nor the run lock behind.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-slip-'))
+    try:
+        (work / 'scratch').mkdir()
+        want = {'forgets': 'error: task forgets: its action returned '
+                           'without writing its output a.txt\n',
+                'moves':   'error: task moves: its action changed the '
+                           'working directory'}
+        for name, line in want.items():
+            (work / 'flow.py').write_text(SLIPFLOW % {'name': name})
+            for jobs in ('1', '2'):
+                p = subprocess.run([str(gb), 'run', '--jobs', jobs],
+                                   cwd=work, env=env, capture_output=True,
+                                   text=True)
+                check(f'an action that {name} is refused in one line, '
+                      f'--jobs {jobs}', p.returncode == 1
+                      and p.stderr.startswith(line)
+                      and p.stderr.count('\n') == 1, p.stderr)
+                left = [f for f in ('a.txt', 'a.txt.prov.json',
+                                    '.gabbro/run.lock')
+                        if (work / f).exists()]
+                check(f'and leaves nothing behind ({name}, --jobs {jobs})',
+                      not left, ' '.join(left))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a flow of its own, kept in a subdirectory of another's.
 NESTFLOW = '''\
 from pathlib import Path
@@ -1081,6 +1133,26 @@ def main():
     check('suggest has a wall time but no peak rss to suggest from',
           '00:05:00' in p.stdout and '-' in p.stdout, p.stdout)
 
+    ## a stale row of a flow that never submitted gives the plan's
+    ## reason, in the table and in --json alike (issue #244).
+    def stale_detail(task):
+        p = rrun('status', '--json')
+        row = next(r for r in json.loads(p.stdout) if r['task'] == task)
+        return row['state'], row['detail'], rrun('status').stdout
+    rrun('clean')
+    st, det, out = stale_detail('convert')
+    check('after gb clean a stale row says the output is missing',
+          (st, det) == ('stale', 'output ints.rsf is missing')
+          and 'output ints.rsf is missing' in out
+          and 'not submitted' not in out, f'{st} {det}: {out}')
+    rrun('run')
+    (rdir / 'flow.py').write_text(FLOWFILE % {'dd_type': 'bogus'})
+    rrun('run', expect=1)
+    st, det, out = stale_detail('convert')
+    check('after a refused run a stale row says what changed',
+          (st, det) == ('stale', 'param type changed (int -> bogus)')
+          and 'upstream convert will rebuild' in out, f'{st} {det}: {out}')
+
     ## pet-peeve 15: one gb run at a time per flow. a lock file in
     ## the workdir names the holder; a second run or a clean is
     ## refused, a plan is not. a lock whose pid is dead on this host
@@ -1356,6 +1428,7 @@ def main():
     identity_boundary(gb, env, _load_flow)
     why_env(gb, env)
     stores_and_failures(gb, env)
+    action_slips(gb, env)
     every_upstream(gb, env)
     nothing_planted_runs(gb, env)
 

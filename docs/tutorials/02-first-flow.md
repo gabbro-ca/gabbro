@@ -1,6 +1,6 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-11-10 18:06 MST
+Updated 2026-11-29 23:18 MST
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the

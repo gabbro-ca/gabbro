@@ -551,6 +551,41 @@ def main():
     check('a --root that is not a directory is refused',
           'not a directory' in p.stderr, p.stderr)
 
+    ## a scratch purge removes the binaries and leaves the headers:
+    ## --headers DIR lists the split headers under DIR whose binary is
+    ## gone, ignores a packed file, and says by its exit status whether
+    ## it found any (issue #305).
+    purge = work / 'purge'
+    (purge / 'sub').mkdir(parents=True)
+    tool('spike', 'n1=8', out=purge / 'a.rsf')
+    tool('spike', 'n1=8', out=purge / 'sub' / 'b.rsf')
+    tool('spike', 'n1=8', 'pack=y', out=purge / 'c.rsf')
+    p = run('orphans', '--headers', str(purge))
+    check('--headers before the purge finds nothing',
+          '0 split header(s)' in p.stdout, p.stdout)
+    gone = [b for b in binaries()
+            if b.name in ('a.rsf@', 'b.rsf@') and 'purge' in str(b)]
+    check('the two split headers have binaries under the root',
+          len(gone) == 2, repr(binaries()))
+    for b in gone:
+        b.unlink()
+    p = run('orphans', '--headers', str(purge), expect=1)
+    check('--headers after the purge lists the two split headers',
+          'missing' in p.stdout and str(purge / 'a.rsf') in p.stdout
+          and str(purge / 'sub' / 'b.rsf') in p.stdout
+          and '2 split header(s)' in p.stdout, p.stdout)
+    check('--headers ignores the packed file', 'c.rsf' not in p.stdout,
+          p.stdout)
+    p = run('orphans', '--headers', str(purge), '--json', expect=1,
+            env=bare)
+    rows = json.loads(p.stdout)
+    check('--headers --json needs no GB_DATAPATH and names both',
+          sorted(Path(r['header']).name for r in rows) == ['a.rsf', 'b.rsf'],
+          p.stdout)
+    run('orphans', '--headers', str(purge), '--remove', expect=2)
+    run('orphans', '--headers', str(work / 'absent'), expect=2)
+    shutil.rmtree(purge)
+
     ## ---- gb lineage -----------------------------------------------------
 
     fdir = work / 'flow'

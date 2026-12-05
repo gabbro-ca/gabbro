@@ -1011,7 +1011,8 @@ static const gb_param params_ddreloc[] = {
     { "hypo",     "string", NULL,
       "the absolute locations: float, n1 at least 4 (x, y, depth in "
       "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given", NULL },
+      "writes; must be given; an event off the grid of the fields "
+      "is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1049,7 +1050,9 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -1059,6 +1062,21 @@ static const gb_param params_ddreloc[] = {
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
       "cube, as in hypoloc", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: the picks drawn as hypoloc's boot= "
+      "with the same seed, a row weighed by the root of its two "
+      "counts (sect. 5 item 5)", NULL },
+    { "pairhypo", "string", NULL,
+      "an event table (n1 >= 3: x, y, depth) the pairs are found "
+      "from in place of hypo=, the full-data positions of a "
+      "bootstrap", NULL },
+    { "pairs",    "string", NULL,
+      "the rows as given in place of finding them: float, n1 = 2 "
+      "(pick a, pick b, indices into the picks table), one row "
+      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+    { "pairsout", "string", NULL,
+      "where to write the rows used, found or given: float, n1 = 2 "
+      "(pick a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1082,8 +1100,11 @@ static const char desc_ddreloc[] =
     "c6= normalised median absolute deviations (floored at madfloor=) until\n"
     "iterc4= and c4= from there. An event with fewer than mindt= rows of\n"
     "weight leaves the system and keeps its absolute position. Steps are\n"
-    "capped at maxstep= metres and kept below= metres under the ground, as\n"
-    "in hypoloc. The equations are solved dense up to densemax= unknowns\n"
+    "capped at maxstep= metres, cut at a face of the grid of the fields and\n"
+    "kept below= metres under the ground, as in hypoloc, so no event in the\n"
+    "system leaves the grid. An event that hypo= gives off the grid is left\n"
+    "out of the system and written as given, not relocated. The equations\n"
+    "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
@@ -2604,7 +2625,10 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m; finite", NULL },
+      "m; finite; where the fields end above that depth their last "
+      "node is the limit, and an event on it is held at the ground "
+      "and not converged; refused when deeper than the fields under "
+      "every column", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
@@ -2621,6 +2645,10 @@ static const gb_param params_hypoloc[] = {
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
       "solution, s: n1 = picks", NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: each event's picks drawn with "
+      "replacement under this seed, each pick weighed by its count "
+      "(sect. 4 item 9)", NULL },
 };
 static const char desc_hypoloc[] =
     "The second step of locating earthquakes in a 3D model\n"
@@ -2657,7 +2685,8 @@ static const char desc_hypoloc[] =
     "over a column with no ground is halved up to five times and then not\n"
     "taken, a step that would raise\n"
     "the weighted misfit is halved up to five times, and no event rises\n"
-    "above the ground less below= metres. An event has converged when its\n"
+    "above the ground less below= metres, or the fields' last node if\n"
+    "higher. An event has converged when its\n"
     "full step is shorter than steptol= metres after the reweighting has\n"
     "begun; the run stops at maxiter= iterations. An event whose picks put\n"
     "it past a face of the grid is written on the face, not converged: its\n"
@@ -2942,8 +2971,8 @@ static const gb_param params_jointvs[] = {
       "the floor on each preconditioner block, relative to its "
       "largest diagonal", NULL },
     { "nprobe",    "int",    "256",
-      "Hutchinson probes for sdout= and sdkout=; 0 writes the "
-      "block-Jacobi estimate there", NULL },
+      "Hutchinson probes for sdout= and sdkout=, run only when one "
+      "of them is named; 0 writes the block-Jacobi estimate there", NULL },
     { "hutmaxit",  "int",    "2000",
       "conjugate-gradient iterations per probe", NULL },
     { "seed",      "int",    "11",
@@ -2973,7 +3002,9 @@ static const gb_param params_jointvs[] = {
     { "sensout",   "string", NULL,
       "where to write the sensitivity of Vs, the volume's axes", NULL },
     { "senskout",  "string", NULL,
-      "where to write the sensitivity of Vp/Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vp/Vs, the volume's axes; "
+      "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
+      "unknown of its own", NULL },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
       "volume's axes", NULL },
@@ -2982,7 +3013,8 @@ static const gb_param params_jointvs[] = {
       "input row: n1 = 2, n2 = rows", NULL },
     { "compout",   "string", NULL,
       "companion=y: where to write the companion's Vs, the volume's "
-      "axes", NULL },
+      "axes; companion=y runs the companion whether or not this is "
+      "named", NULL },
     { "ladderout", "string", NULL,
       "where to write the ladder: n1 = 6 (betalat, betaver, rms, "
       "lateral and vertical roughness, iterations), n2 = rungs", NULL },
@@ -3009,7 +3041,9 @@ static const gb_param params_jointvs[] = {
       "iterations, residual, elevations), n2 = functionals: the "
       "value at the result and its exact posterior sigma, sqrt(w^T "
       "A^-1 w) with A the normal operator at the result, one "
-      "conjugate-gradient solve each to cgtol=", NULL },
+      "conjugate-gradient solve each to cgtol=; funcs= solves the "
+      "functionals, and prints their lines, whether or not this is "
+      "named", NULL },
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
@@ -3076,7 +3110,8 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "rung models. Side outputs are made when named; see funcout=,\n"
+    "compout=. The header carries the weights, the rms (and the rms of\n"
     "each data type), the objective, whether the pick was selected, and\n"
     "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"

@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-30 22:53 MST
+Updated 2026-12-03 21:43 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
@@ -54,7 +54,7 @@ P-SV wave, $u_x = U e^{i(kx - \omega t)}$, $u_z = iW e^{i(kx - \omega t)}$,
 $\sigma_{xz} = T e^{i(kx-\omega t)}$, $\sigma_{zz} = iN e^{i(kx-\omega t)}$,
 obeys the real system $dy/dz = A y$ (Aki and Richards 2002, ch. 7) with
 
-$$A = \begin{pmatrix} 0 & k & 1/\mu & 0 \\ -k\lambda/(\lambda+2\mu) & 0 & 0 & 1/(\lambda+2\mu) \\ k^2\zeta - \rho\omega^2 & 0 & 0 & k\lambda/(\lambda+2\mu) \\ 0 & -\rho\omega^2 & -k & 0 \end{pmatrix}, \qquad \zeta = \frac{4\mu(\lambda+\mu)}{\lambda+2\mu},$$
+$$A = \begin{pmatrix} 0 & k & 1/\mu & 0 \cr -k\lambda/(\lambda+2\mu) & 0 & 0 & 1/(\lambda+2\mu) \cr k^2\zeta - \rho\omega^2 & 0 & 0 & k\lambda/(\lambda+2\mu) \cr 0 & -\rho\omega^2 & -k & 0 \end{pmatrix}, \qquad \zeta = \frac{4\mu(\lambda+\mu)}{\lambda+2\mu},$$
 
 its stresses scaled by $\mu_0 k$ ($\mu_0$ the half space's rigidity) so
 that every entry is of the size of $k$. The eigenvalues are
@@ -142,7 +142,7 @@ layer.
 from each cell's surface and the last finite layer stretched to
 `zbottom=` under `hang=abs`; Gardner's density; the objective
 
-$$\Phi(m) = \|r(m)\|^2 + \beta_{\rm lat}\|L_{\rm lat} m\|^2 + \beta_{\rm ver}\|L_{\rm ver} m\|^2 + \sum \alpha_\kappa (\ln\kappa - \ln\kappa_0)^2,$$
+$$\Phi(m) = \Vert r(m)\Vert^2 + \beta_{\rm lat}\Vert L_{\rm lat} m\Vert^2 + \beta_{\rm ver}\Vert L_{\rm ver} m\Vert^2 + \sum \alpha_\kappa (\ln\kappa - \ln\kappa_0)^2,$$
 
 $r_i = (\ln d_i - \ln g_i(m))/\sigma_i$; the forward of each type as
 sect. 2 and the refraction datum the thickness-weighted mean Vs or Vp
@@ -153,7 +153,7 @@ low-rank term $U$; Gauss-Newton with the step projected off active
 bounds, capped, halved and retried with Levenberg-Marquardt damping;
 the normal equations by conjugate gradients with the inverse cell
 blocks (of $J^TJ$, the smoothing, the pull and $U_c^TU_c$, floored) as
-the preconditioner, stopped at $\|r\| < 10^{-6}\|b\|$ as SciPy's `cg`
+the preconditioner, stopped at $\Vert r\Vert < 10^{-6}\Vert b\Vert$ as SciPy's `cg`
 stops; the ladder (`alt` or `grid`, from the smoothest rung down, warm
 started), the discrepancy pick and its refusals; the companion; the
 block-Jacobi and Hutchinson posteriors (Rademacher probes from
@@ -173,7 +173,7 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   `max` keeps the half space no slower than the layer above it or than
   the column's fastest layer, in the forward and in the model.
 - the H/V peak is searched within $f_{\rm obs}/$`fewin=` to
-  $f_{\rm obs}\,$`fewin=`, as the program does, and the program takes an
+  $f_{\rm obs}\thinspace$`fewin=`, as the program does, and the program takes an
   end of that window as the peak when the largest $|U/W|$ sits there.
   `fegrow=` grows such a window by another `fewin=` on that side, at the
   grid's step and decided on column 0 so that every finite-difference
@@ -189,6 +189,18 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the outputs are cubes on (layer, x, y) and a prediction table in the
   input's row order, in place of the npz and text files; the H/V gate
   and the counts go to stderr. Each rung's model goes to `ckpt=`.
+- a side output is computed only when its parameter names a file
+  (`run()` makes it when it is first read): the Hutchinson posterior
+  for `sdout=` or `sdkout=`, the block-Jacobi posterior for `sdbjout=`
+  (and for `sdout=` and `sdkout=` at `nprobe=0`), the sensitivity for
+  `sensout=` or `senskout=`. `funcs=` alone asks for the functionals,
+  whose lines on stderr answer it, and `companion=y` for the companion.
+  *Note 2026-12-03 20:20 MST:* until then the command line also made
+  the block-Jacobi posterior and the sensitivity when no output named
+  them, and printed the posterior's line on singular cell blocks before
+  the inversion's; that line now comes only with an output that needs
+  it, after the inversion's line. The bytes of every named output are
+  unchanged.
 - the invert_joint form of a refraction row (`refraction_vs` with the
   depth in the frequency column) is not read: the table has a depth
   column.
@@ -254,8 +266,14 @@ within $\ln$`vmin=` to $\ln$`vmax=` (`kfloor=` defaults to `kmin=`;
 them. It runs at fixed weights (`betalat=`, `betaver=`), with `init=`
 or from the start column, and without probes or functionals (no
 $V_P/V_S$ unknown: the sd and sensitivity of the $V_P/V_S$ half are
-NaN). `kappaout=` is then $V_P/V_S$ = the given Vp over the result. The
-header names `jointvs_vpfix` and `jointvs_kfloor`.
+NaN, so `sdkout=` and `senskout=` hold zero in every cell and layer,
+the value a cube holds where no cell carries data). `kappaout=` is then
+$V_P/V_S$ = the given Vp over the result. The header names
+`jointvs_vpfix` and `jointvs_kfloor`. *Note 2026-12-03 20:16 MST:*
+`senskout=` under `vpfix=` ended in a python traceback after `out=`,
+`kappaout=` and `sdkout=` were written, because its sensitivity had no
+$V_P/V_S$ half; it is now padded as the posterior is, and holds zero
+(J11).
 
 **The gates: `vsgate`** (added 2026-11-29). The stability gates of the
 program (`c17_gates.py`, `run5_gates.py`) compare two volumes cell by
@@ -307,7 +325,7 @@ width, the intercept $t_{0,c}$ of the stack at $U = c$, the bootstrap
 errors (200 and 50 draws from `RandomState(seed)` in the program's
 order), the depth under a column by the intercept-time formula
 iterated to 1 m (`refractor_depth`), the shift gate and, with two half
-gathers, the split gate (the fixed-$c$ gates of the program).
+gathers, the split gate (the $\text{fixed-}c$ gates of the program).
 
 **Departures.** The band is the squared magnitude of the order-4
 Butterworth band applied in frequency, not SciPy's `sosfiltfilt`: the
@@ -317,14 +335,14 @@ transform, as SciPy's `hilbert`. Not ported: the gathers themselves
 (`c15_caldera.build_gathers`; `offgather` makes binned gathers and the
 in-line selection about a source is D5), the direct Rayleigh line and
 its crossover, the free-fit gates (the program's measurement handed on
-is the fixed-$c$ pair), the master-distance line across groups, and
+is the $\text{fixed-}c$ pair), the master-distance line across groups, and
 the figures.
 
 ## 6. Verification
 
 Reference tests in `tests/tools/test_reference.py`, run by `make check`:
 
-- **K1** a Poisson half space: $c = 0.919402\,V_s$ at every frequency
+- **K1** a Poisson half space: $c = 0.919402\thinspace V_s$ at every frequency
   (to $10^{-10}$ against the root of the Rayleigh function), group
   equal to phase, $|U/W| = 0.68125$. **K2** a layer over a half space
   tends to each one's Rayleigh velocity. **K3** mode 1 lies above
@@ -525,7 +543,7 @@ methods, tested against disba as a black box").
   record is the check that the tool makes the record by itself.
 - **D7, an H/V peak at an end of the search window.** The program's
   rule takes the end as the peak, so the prediction is
-  $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\,$`fewin=` whatever the model, a
+  $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\thinspace$`fewin=` whatever the model, a
   residual of $\ln(\texttt{fewin})/\sigma$ with no derivative. In the
   floored rerun of run5 (Wendian job 3873964) 203 of the 991 H/V rows
   sat at the window's lower end, 52 per cent of the sum of squares

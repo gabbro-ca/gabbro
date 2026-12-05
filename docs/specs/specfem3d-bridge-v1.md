@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 11:53 MST
+Updated 2026-12-03 16:12 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -327,22 +327,22 @@ written.
   thickest point), the smallest $h_{\min}$, the slowest $v_s$ and the
   fastest $v_p$ of the model nodes in the layer's elevation band:
 
-  $$n_\lambda = \frac{v_{s,\min}\thinspace(N-1)}{f_{\max}\thinspace h_{\max}}, \qquad C = \frac{v_{p,\max}\thinspace\Delta t}{g\thinspace h_{\min}}, \qquad g = \frac{1 - \sqrt{3/7}}{2},$$
+    $$n_\lambda = \frac{v_{s,\min}\thinspace(N-1)}{f_{\max}\thinspace h_{\max}}, \qquad C = \frac{v_{p,\max}\thinspace\Delta t}{g\thinspace h_{\min}}, \qquad g = \frac{1 - \sqrt{3/7}}{2},$$
 
-  the GLL points per shortest shear wavelength at `fmax` and the
-  Courant number over the smallest GLL spacing $g\thinspace h_{\min}$ (Komatitsch
-  and Tromp, 1999, for the GLL points and the spacing). Below
-  `ppw_warn` (5) warns, below `ppw_refuse` (3) refuses; above
-  `cfl_warn` (0.45) warns, above `cfl_refuse` (0.6) refuses. The
-  limits are this bridge's own conservative choices, not
-  measurements of the solver; the Kilauea deck of the model D runs
-  passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
-  its upper layer). `deck.json` prints every number, so a reader can
-  judge them. They read the block and the model, so they are made
-  only when no check of either refuses the deck (**Geometry**,
-  **Physics**, and the units of sect. 3); a refusal of the **Time** or
-  the **Placement** does not stop them, and **Values** says which of
-  them a refused value leaves out.
+    the GLL points per shortest shear wavelength at `fmax` and the
+    Courant number over the smallest GLL spacing $g\thinspace h_{\min}$ (Komatitsch
+    and Tromp, 1999, for the GLL points and the spacing). Below
+    `ppw_warn` (5) warns, below `ppw_refuse` (3) refuses; above
+    `cfl_warn` (0.45) warns, above `cfl_refuse` (0.6) refuses. The
+    limits are this bridge's own conservative choices, not
+    measurements of the solver; the Kilauea deck of the model D runs
+    passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
+    its upper layer). `deck.json` prints every number, so a reader can
+    judge them. They read the block and the model, so they are made
+    only when no check of either refuses the deck (**Geometry**,
+    **Physics**, and the units of sect. 3); a refusal of the **Time** or
+    the **Placement** does not stop them, and **Values** says which of
+    them a refused value leaves out.
 
 `write_source` refuses, before it writes a run, a position whose
 latitude, longitude or depth is not finite, a position the
@@ -943,7 +943,7 @@ four-byte reals and a large origin would spend their precision.
 | `bathy` | Marine, optional: $n_1 = x$, $n_2 = y$ on the model's $x$, $y$ grid, the sea floor's depth [m]. It must lie within one depth step, either side, of the first $v_s > 0$ sample of each column. Without it the sea floor is that sample's depth (`floor='sample'`, the default) or half a step above it (`floor='mid'`): a staircase at the depth step. |
 | `topo` | Land, optional: $n_1 = x$, $n_2 = y$ on the model's grid, the ground's elevation above the datum [m], positive up. The cube's $z$ stays depth below the datum, so its axis starts at or above the highest ground (a negative $o$); a start below it is a note, the top sample continued upward. Its deepest sample must lie below the lowest ground, and $v_s > 0$ at and below the ground. Samples above the ground are not used: each column is continued upward from its first sample at or below the ground. |
 | `sou` | $n_1 = 3$ ($x$, $y$, $z$), one point. Marine: in the water. Land: in the solid; `SurveySettings.source` is `'force'` (the default, along `fdir`, $z$ down, default vertical) or `'explosion'` (below the ground). |
-| `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$, $n_t \ge 2$. Marine: the volume rate $q(t)$ [$\text{m}^3$/s]. Land: the force [N] or the explosion's moment [N m]. $\Delta t$ and $n_t$ of the records are these. |
+| `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$, $n_t \ge 2$. Marine: the volume rate $q(t)$ $[\text{m}^3/\text{s}]$. Land: the force [N] or the explosion's moment [N m]. $\Delta t$ and $n_t$ of the records are these. |
 | `rec` | $n_1 = 3$, $n_2$ = receivers. Marine: hydrophones in the water. Land: geophones at or below the ground. |
 | `nodes` | Marine only: $n_1 = 2$ ($x$, $y$), $n_2$ = stations on the sea floor. |
 

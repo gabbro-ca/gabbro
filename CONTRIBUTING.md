@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-01 14:22 MST
+Updated 2026-12-04 14:15 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -242,10 +242,12 @@ ci's `lint` job does.
 **Coverage.** `make coverage` (after `pip install coverage`) runs
 every suite of `make check` on a build compiled for coverage and
 prints the share of the C and the python lines the suites run, by
-directory. ci's `coverage` workflow puts the same table in its
-summary and, once the repository is public, Codecov comments it on
-the pull request. It reports and never gates: a test that runs a new
-line is welcome, never required.
+directory. ci's `coverage` workflow runs it on main after each
+merge, not on a pull request, and puts the same table in its summary
+(once the repository is public, Codecov keeps it over time); for a
+pull request's own coverage, run `make coverage` locally. It reports
+and never gates: a test that runs a new line is welcome, never
+required.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
@@ -295,6 +297,13 @@ each decision about what the project is, and Aaron Girard decides
 when they disagree (ADR 0071). A vulnerability is reported privately,
 as `SECURITY.md` says; the use of the name and the artwork is in
 `TRADEMARK.md`.
+
+`AUTHORS` lists the authors of the software paper, the list of
+`CITATION.cff`. A contributor joins both when the maintainers add
+them to `CITATION.cff` at a release (ADR 0067, addendum of
+2026-12-03). Every contributor is in the history of the repository
+and in the notes of the release their work reached, and keeps the
+copyright in what they wrote, licensed under Apache-2.0 (sect. 1).
 
 ## 6. Style
 

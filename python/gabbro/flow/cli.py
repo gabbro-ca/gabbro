@@ -402,7 +402,7 @@ def _status_rows(flow, verify):
     jobs = _jobs_of(flow)
     q    = queue_state(jobs.values())
     rows = []
-    for t, need, _ in plan:
+    for t, need, reason in plan:
         jid  = jobs.get(t.name)
         info = q.get(jid, {}) if jid else {}
         st   = info.get('state', '')
@@ -412,7 +412,10 @@ def _status_rows(flow, verify):
         if not need:
             row['state'] = 'done'
         elif jid is None:
-            row['state'], row['detail'] = 'stale', 'not submitted'
+            ## the plan's reason (issue #244): where nothing was ever
+            ## submitted, "not submitted" tells the reader nothing
+            row['state']  = 'stale'
+            row['detail'] = f'not submitted; {reason}' if jobs else reason
         elif st == 'RUNNING':
             row['state'] = 'running'
         elif st == 'PENDING' and info.get('reason') == \
@@ -716,11 +719,18 @@ def cmd_orphans(args):
     under the current working tree for its in=, keeps any stale
     binary one of them names (a header moved to another directory
     keeps an absolute in= and still reads its binary), and prints
-    what would go; only --yes deletes it.'''
+    what would go; only --yes deletes it.
+
+    --headers DIR asks the reverse question (issue #305): the split
+    headers under DIR whose binary is missing, as a scratch purge
+    leaves them. it needs no GB_DATAPATH, ignores packed files, and
+    exits 1 when it finds any, 0 when it finds none.'''
     if args.yes and not args.remove:
         print('--yes confirms --remove; give both', file=sys.stderr)
         return 2
-    root = Path(args.root) if args.root else datapath.root()
+    if args.headers is not None:
+        return _missing_binaries(args)
+    root =Path(args.root) if args.root else datapath.root()
     if root is None:
         print('no GB_DATAPATH set and no --root given', file=sys.stderr)
         return 2
@@ -786,6 +796,30 @@ def cmd_orphans(args):
         print(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
     print(f'removed {gone} stale binaries')
     return 0
+
+
+def _missing_binaries(args):
+    '''gb orphans --headers DIR: list the split headers under DIR whose
+    binary is missing; exit 1 when there is one, 0 when there is none,
+    2 on a usage error (issue #305).'''
+    if args.remove or args.root:
+        print('--headers walks headers and removes nothing; it takes '
+              'neither --remove nor --root', file=sys.stderr)
+        return 2
+    top = Path(args.headers)
+    if not top.is_dir():
+        print(f'{top}: not a directory', file=sys.stderr)
+        return 2
+    rows = datapath.missing_binaries(top)
+    if args.json:
+        print(json.dumps([{'header': str(h), 'binary': str(b),
+                           'status': 'missing'} for h, b in rows], indent=1))
+        return 1 if rows else 0
+    for h, b in rows:
+        print(f'{"missing":10s} {h}')
+        print(f'{"":10s} {"binary gone:":17s} {b}')
+    print(f'{len(rows)} split header(s) whose binary is missing, under {top}')
+    return 1 if rows else 0
 
 
 ## ---- entry --------------------------------------------------------------
@@ -908,9 +942,16 @@ def main(argv=None):
     p.set_defaults(fn=cmd_lineage)
 
     p = sub.add_parser('orphans', help='binaries under GB_DATAPATH whose '
-                                       'header is gone or points elsewhere')
+                                       'header is gone or points elsewhere; '
+                                       'with --headers DIR, split headers '
+                                       'under DIR whose binary is gone')
     p.add_argument('--root', default=None,
                    help='the mirror root (default: $GB_DATAPATH)')
+    p.add_argument('--headers', default=None, metavar='DIR',
+                   help='the reverse question: list the split headers '
+                        'under DIR whose binary is missing, as after a '
+                        'scratch purge; packed files are ignored; exits '
+                        '1 if any are found, 0 otherwise')
     p.add_argument('--remove', action='store_true',
                    help='list the stale binaries no header under the '
                         'current directory names, which --yes deletes; '
@@ -920,7 +961,8 @@ def main(argv=None):
                         'that')
     p.add_argument('--json', action='store_true',
                    help='one record per binary on stdout: binary, '
-                        'header, status, bytes')
+                        'header, status, bytes (with --headers: header, '
+                        'binary, status)')
     p.set_defaults(fn=cmd_orphans)
 
     p = sub.add_parser('repro', help='rerun the flow in a scratch tree and '

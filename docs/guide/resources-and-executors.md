@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-12-03 22:40 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -405,8 +405,13 @@ queue says; only for the rest does it read `squeue` (for our user) and
 reason), `failed` (with the exit and the log directory), `unverified`
 (SLURM says completed, but no verified result exists, which is a
 rebuild), `unknown` (neither the queue nor the accounting knows it),
-or `stale` (never submitted). Where the site keeps accounting it also
-writes each finished job's peak memory into its sidecar as
+or `stale` (no job of it was submitted, with the reason `gb plan`
+gives for running it, such as `output wind.rsf is missing`; in a flow
+that has submitted jobs before, the reason follows `not submitted;`).
+A flow run only in the local pool has no job ids, so every task it
+would run reads `stale` with its reason. Where the site keeps
+accounting it also writes each finished job's peak memory into its
+sidecar as
 `max_rss_mb`, and `--json` prints the rows as data. It reads the
 queue for the user named in `USER` (or `LOGNAME`), and in a shell
 with neither set for the process's own user; a job the accounting

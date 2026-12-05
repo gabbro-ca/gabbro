@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-11-10 18:06 MST
+Updated 2026-11-29 23:18 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb

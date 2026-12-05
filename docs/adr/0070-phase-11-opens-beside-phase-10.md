@@ -5,11 +5,11 @@
 **Deciders:** aaronjgirard
 **Related:** ADR 0015 (phase 11 placed after 1.0), ADR 0014 and
 ADR 0016 (the sibling family), ADR 0031 (the imaging deferral),
-ADR 0069 (the two-team protocol, proposed), `PLAN.md` sect. 5.4 and
+ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-11-09 13:09 MST
+Updated 2026-12-03 14:56 MST
 
 ## Context
 
@@ -65,7 +65,9 @@ the adjoints exist, beside the TDBayes track already recorded there.
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what
 the literature does not say. Until it is accepted, no session opens
-`CWP_CTEAM` for phase 11 beyond filenames and headers.
+`CWP_CTEAM` for phase 11 beyond filenames and headers. (ADR 0069 was
+accepted on 2026-12-03, with each author's consent on record in
+place of its institutional licence; noted here 2026-12-03 14:56 MST.)
 
 **Step 0 of the phase**, before any specification: re-pin
 `docs/design/cwp-cteam-audit.md` at `3678185` and scan what moved

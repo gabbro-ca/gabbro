@@ -12,9 +12,10 @@
 ##
 ## it is a reminder for the first months, not a gate: the repository
 ## variable MAINTAINER_REMINDERS set to "off" stops it, and the
-## variable MAINTAINER names someone else to assign it to. on github's
-## ubuntu-latest, private or public, for gh (housekeeping.yml says
-## why).
+## variable MAINTAINER names someone else to assign it to. on the
+## self-hosted ubuntu24 runner while the repository is private and on
+## github's ubuntu-latest once it is public, for gh (housekeeping.yml
+## says why).
 
 name: maintainer
 
@@ -30,7 +31,7 @@ jobs:
   week:
     name: this week's checklist
     if: vars.MAINTAINER_REMINDERS != 'off'
-    runs-on: ubuntu-latest
+    runs-on: ${{ !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     permissions:
       contents: read
       issues: write
