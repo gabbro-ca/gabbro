@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -48,6 +48,9 @@ statistic the selection used, rms or ratio, one per window in
 input order, before any refusal, so the diagnostic outlives a run
 that keeps nothing; keeping nothing is refused. An axis beyond 3 with
 more than one index is refused; put the windows on axis 3 first.
+So is an input whose axis 2 is labelled Window, as segment writes
+it, since its windows lie where the receivers belong; transp
+plane=23 puts them on axis 3.
 A file input is read twice and never held whole, a few windows
 at a time in the ranking pass and one in the copying pass; a
 piped input is held whole within mem= and spilled to a scratch
@@ -84,6 +87,12 @@ expect  = "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3
 title   = "Keeping nothing is refused"
 cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=0.5"
 expect  = "winselect: no window has rms at or below 0.5; the quietest is 1"
+refuses = true
+
+[[example]]
+title   = "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last"
+cmd     = "{gb}spike n1=8 | {gb}segment len=4 hop=2 | {gb}winselect keep=50"
+expect  = "winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first"
 refuses = true
 
 [[param]]

@@ -3935,6 +3935,84 @@ def hann_ends(n, L):
     return w
 
 
+def qc_window_axis(build, work, tool, args, outs):
+    '''issue #366: segment writes its windows on axis 2, labelled
+    Window, and the qc chain reads receivers there and windows last.
+    tool refuses segment's 2-d and 3-d output, from a file and from a
+    pipe, and after transp plane=23 it gives the same bytes as the same
+    windows cut by numpy into (time, receivers, windows). outs names
+    the extra outputs the tool writes, as key=file pairs compared too.'''
+    rng  = np.random.default_rng(20261204)
+    nt, nrec, ln, hop = 120, 4, 24, 12
+    nwin = (nt - ln) // hop + 1
+    cont = rng.standard_normal((nrec, nt))
+    cont[:, 50:58] *= 8.0                       # a burst over windows 3 and 4
+    cont = cont.astype('=f4')
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    gb   = build / 'gb'
+    for nd, arr, axes in (
+            (3, cont, [rsf.Axis(nt, 0.01, 0.0, 'Time', 's'),
+                       rsf.Axis(nrec, 1.0, 0.0, 'Receiver', None)]),
+            (2, cont[0], [rsf.Axis(nt, 0.01, 0.0, 'Time', 's')])):
+        src = work / f'{tool}_wa{nd}_cont.rsf'
+        seg = work / f'{tool}_wa{nd}_seg.rsf'
+        write_input(src, arr, axes)
+        p = run(build, 'segment', f'len={ln}', f'hop={hop}', src, out=seg)
+        if p.returncode != 0:
+            check(f'{tool} #366 segment {nd}-d runs', False, p.stderr)
+            continue
+
+        ## the refusal, from a file and from a pipe
+        bad = work / f'{tool}_wa{nd}_bad.rsf'
+        p = run(build, tool, *args, seg, out=bad)
+        line = p.stderr.strip()
+        check(f'{tool} refuses segment\'s {nd}-d output, windows on axis 2 (#366)',
+              p.returncode == 1 and '\n' not in line
+              and line.startswith(f'{tool}: {seg} has axis 2 labelled Window')
+              and line.endswith('run transp plane=23 first')
+              and not bad.exists(),
+              f'exit {p.returncode}: {p.stderr}')
+        p = subprocess.run(f'{gb} segment len={ln} hop={hop} < {src} | '
+                           f'{gb} {tool} {" ".join(args)} > {bad}',
+                           shell=True, capture_output=True, text=True, env=env)
+        check(f'{tool} refuses segment\'s {nd}-d output from a pipe (#366)',
+              p.returncode == 1
+              and p.stderr.strip().startswith(f'{tool}: stdin has axis 2 labelled Window'),
+              f'exit {p.returncode}: {p.stderr}')
+
+        ## the control: transp plane=23 puts the windows last, and the
+        ## tool reads them as numpy's windows cut from the same record
+        trn = work / f'{tool}_wa{nd}_trn.rsf'
+        p = run(build, 'transp', 'plane=23', seg, out=trn)
+        check(f'{tool} #366 transp plane=23 of the {nd}-d segments runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        rec  = cont if nd == 3 else cont[:1]
+        hand = np.stack([rec[:, hop * w:hop * w + ln] for w in range(nwin)])
+        hsrc = work / f'{tool}_wa{nd}_hand.rsf'
+        write_input(hsrc, hand, [rsf.Axis(ln, 0.01, 0.0, None, None),
+                                 rsf.Axis(len(rec), 1.0, 0.0, None, None),
+                                 rsf.Axis(nwin, 1.0, 0.0, None, None)])
+        check(f'{tool} #366 the transposed {nd}-d segments are numpy\'s windows',
+              read_output(trn).reshape(hand.shape).tobytes() == hand.tobytes())
+        got = {}
+        for tag, inp in (('trn', trn), ('hand', hsrc)):
+            out  = work / f'{tool}_wa{nd}_{tag}_out.rsf'
+            more = {k: work / f'{tool}_wa{nd}_{tag}_{k}.rsf' for k in outs}
+            p = run(build, tool, *args, *[f'{k}={v}' for k, v in more.items()],
+                    inp, out=out)
+            check(f'{tool} #366 runs on the {tag} {nd}-d windows',
+                  p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                break
+            got[tag] = [read_output(f).tobytes()
+                        for f in [out] + list(more.values())]
+        if len(got) == 2:
+            check(f'{tool} on the transposed {nd}-d segments gives the bytes '
+                  f'of the hand-cut windows (#366)', got['trn'] == got['hand'])
+
+
 def eventmask_ref(win, pct, ramp, L):
     '''win is (n2, n1); returns (masked, mask, plo), spec sect. 3.'''
     n1  = win.shape[-1]
@@ -4060,6 +4138,9 @@ def test_eventmask(build, work):
               f'top max {m[420:480].max()}, middle min {m[670:780].min():.4f}')
     else:
         check('eventmask F06 runs on a two-level event', False, p.stderr)
+
+    ## issue #366: segment's window axis is refused, transp plane=23 runs
+    qc_window_axis(build, work, 'eventmask', ['len=4'], ['maskout'])
 
 
 def test_winselect(build, work):
@@ -4212,6 +4293,9 @@ def test_winselect(build, work):
     p = run(build, 'winselect', f'drop={dropf}', src, out=out)
     check('winselect refuses a drop= index outside the axis',
           p.returncode != 0)
+
+    ## issue #366: segment's window axis is refused, transp plane=23 runs
+    qc_window_axis(build, work, 'winselect', ['keep=60'], ['keepout', 'rmsout'])
 
 
 def detrend_extend(v, h):
