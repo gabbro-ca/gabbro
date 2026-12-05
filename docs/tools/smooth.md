@@ -12,9 +12,12 @@ gbsmooth rect1=3 < in.rsf > out.rsf
 
 rect=r averages with the weights (r-|lag|)/r^2 over lags
 -(r-1)..r-1, one axis at a time. The edges mirror, so a
-constant stays exactly constant. The whole input is held in
-memory, and a working copy beside it. Float data only; run dd
-first for anything else.
+constant stays exactly constant. The triangle is two boxes of
+r in a row, each a running sum made by additions alone, so the
+time does not grow with rect and no rounding is carried along
+a line. The whole input is held in memory, once, and smoothed
+in place; an input that does not fit mem= is refused before it
+is read. Float data only; run dd first for anything else.
 
 ## Inputs
 
@@ -36,6 +39,7 @@ first for anything else.
 | `rect8=` | int | 1 | triangle half-width plus one on axis 8, in samples; 1 leaves the axis alone |
 | `rect9=` | int | 1 | triangle half-width plus one on axis 9, in samples; 1 leaves the axis alone |
 | `repeat=` | int | 1 | apply the whole smoothing this many times |
+| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once: the input, 4 bytes a sample, and a scratch of at most 40 bytes for each sample of the widest rect plus 33 kilobytes; an input past it is refused. the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples
 

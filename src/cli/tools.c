@@ -5375,42 +5375,51 @@ static const char *const refs_slant[] = {
 };
 
 static const gb_param params_smooth[] = {
-    { "rect1",  "int", "1",
+    { "rect1",  "int",   "1",
       "triangle half-width plus one on axis 1, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect2",  "int", "1",
+    { "rect2",  "int",   "1",
       "triangle half-width plus one on axis 2, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect3",  "int", "1",
+    { "rect3",  "int",   "1",
       "triangle half-width plus one on axis 3, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect4",  "int", "1",
+    { "rect4",  "int",   "1",
       "triangle half-width plus one on axis 4, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect5",  "int", "1",
+    { "rect5",  "int",   "1",
       "triangle half-width plus one on axis 5, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect6",  "int", "1",
+    { "rect6",  "int",   "1",
       "triangle half-width plus one on axis 6, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect7",  "int", "1",
+    { "rect7",  "int",   "1",
       "triangle half-width plus one on axis 7, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect8",  "int", "1",
+    { "rect8",  "int",   "1",
       "triangle half-width plus one on axis 8, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "rect9",  "int", "1",
+    { "rect9",  "int",   "1",
       "triangle half-width plus one on axis 9, in samples; 1 leaves "
       "the axis alone", NULL },
-    { "repeat", "int", "1",
+    { "repeat", "int",   "1",
       "apply the whole smoothing this many times", NULL },
+    { "mem",    "float", "70 percent of the memory limit",
+      "gigabytes the tool may hold at once: the input, 4 bytes a "
+      "sample, and a scratch of at most 40 bytes for each sample of "
+      "the widest rect plus 33 kilobytes; an input past it is "
+      "refused. the default is 70 percent of the tightest of the "
+      "cgroup, SLURM, and node limits", NULL },
 };
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
     "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
-    "constant stays exactly constant. The whole input is held in\n"
-    "memory, and a working copy beside it. Float data only; run dd\n"
-    "first for anything else.\n";
+    "constant stays exactly constant. The triangle is two boxes of\n"
+    "r in a row, each a running sum made by additions alone, so the\n"
+    "time does not grow with rect and no rounding is carried along\n"
+    "a line. The whole input is held in memory, once, and smoothed\n"
+    "in place; an input that does not fit mem= is refused before it\n"
+    "is read. Float data only; run dd first for anything else.\n";
 static const char *const usage_smooth[] = {
     "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "smooth rect1=3 < in.rsf > out.rsf",

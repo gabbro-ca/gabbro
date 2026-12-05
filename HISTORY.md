@@ -145,6 +145,7 @@ Newest entries appear at the top of each section.
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
 - `38db18e6` (2026-12-03) reviews: U12 times a header by the least of seven reads, and a line read in under 10 ms is not the defect
+- `609961b6` (2026-12-03) smooth: the refusal gives its two sizes with no exponent, the need rounded up
 - `00c416e4` (2026-12-03) flow: a tool that is not found is told apart by whose tool it is (#242)
 - `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
@@ -166,8 +167,11 @@ Newest entries appear at the top of each section.
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
+- `3196723b` (2026-12-03) smooth: the time does not grow with rect, the input is held once, and mem= states what is held
+- `88008fb4` (2026-12-03) build: a Mac builds with OpenMP when asked, OPENMP=y, and on one thread by default, as before
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
 - `ea65d7eb` (2026-12-03) docs: the location spec counts the 59 runs of hypoloc and ddreloc that were compared
+- `a7b9c930` (2026-12-03) build: a Mac with Homebrew's libomp builds with OpenMP, and the build says in one line whether it is on
 - `326d2381` (2026-12-03) ddreloc: no event in the system leaves the grid of the fields, and one given off it is left out
 - `e0be93e5` (2026-12-03) attestation: the Kilauea sources include the prototype read for gabbro-passive's array-beam example
 - `0f388b8c` (2026-12-03) surface-wave spec: D6 and D7 are ruled, both for 1.1
