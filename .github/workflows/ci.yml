@@ -158,6 +158,12 @@ jobs:
           python3 scripts/check_hardcoded_name.py --self-test
           python3 scripts/check_hardcoded_name.py
 
+      ## the sweep the Makefile runs before each suite removes only a
+      ## suite's stale folders of the user's own, never a fresh one,
+      ## a slurm step's cache or another program's (#389).
+      - name: the temp sweep removes only stale suite folders
+        run: python3 scripts/sweep_tmp.py --self-test
+
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.
       - name: check for m8r identifiers (§7.4 gate 6)

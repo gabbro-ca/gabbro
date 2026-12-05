@@ -123,6 +123,7 @@ Newest entries appear at the top of each section.
 - `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
 - `223f8756` (2026-12-04) docs: PLAN.md sect. 6.4 states the whole-second time rule of the stat tier, and the flow suite tour names every adversarial scenario
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `be804fcc` (2026-12-04) tests: the suites sweep the folders failed or stopped runs left under the temp root (#389)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
