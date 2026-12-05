@@ -1620,10 +1620,24 @@ check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
-check "find reaches parameter names" "3" \
-    "$("$GB" find 'rect1' | grep -c 'rect1=')"
+check "find reaches parameter names, an axis family as one row" "3 2" \
+    "$("$GB" find 'rect1' | grep -c -e '^  rect1=' -e '^  rect\[1-9\]=') $("$GB" find 'rect1' | grep -c '^  rect\[1-9\]=')"
 check "find with no match exits one" "1" \
     "$("$GB" find zzznevermatches >/dev/null 2>&1; echo $?)"
+# gb find reads all its words as one pattern, lists a tool named by it
+# first, prints the line of a description that matched, an axis family
+# once, and says so on a miss (issue #253).
+check "find joins its words into one pattern" "1 ${PREFIX}agc" \
+    "$("$GB" find automatic gain | grep -c "^${PREFIX}") $("$GB" find automatic gain | cut -d' ' -f1)"
+check "find lists the tool its pattern names first" "${PREFIX}window ${PREFIX}gain" \
+    "$("$GB" find window | head -n 1 | cut -d' ' -f1) $("$GB" find gain | head -n 1 | cut -d' ' -f1)"
+check "find prints the line of a description that matched" "yes 0" \
+    "$("$GB" find gain | grep -q '^  in the description: ' && echo yes) $("$GB" find gain | grep '^  in the description: ' | grep -vic gain)"
+check "find prints smooth's rect1 to rect9 as one row" "2" \
+    "$("$GB" find triangle | grep -c '^  rect')"
+check "find says on stderr that nothing matched, and where" \
+    "$PREFIX: no tool matches 'zzz never'; the programs $NAME does not have are listed in docs/migrating/from-madagascar.md" \
+    "$("$GB" find zzz never 2>&1 >/dev/null)"
 check "find rejects a broken pattern" "2" \
     "$("$GB" find '(' >/dev/null 2>&1; echo $?)"
 
