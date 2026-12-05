@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-04 17:49 MST
+Updated 2026-12-04 17:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -63,7 +63,8 @@ it was copied.
 `write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
 par_template, mesh_par_template)`.
 
-**Models.** `vp`, `vs` and `rho` are RSF cubes on one grid, $n_1 = x$,
+**Models.** `vp`, `vs` and `rho` are RSF cubes on one grid (sect. 4,
+**Physics**), $n_1 = x$,
 $n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
 `unit=` key or an axis unit in km, km/s or $\text{g/cm}^3$ is refused, and
 so is a model whose largest vp is under 100 or largest rho under 100
@@ -329,8 +330,14 @@ written.
   slices times $2^{\rm doublings}$; interfaces rising strictly and
   below the lowest topography; the topography and the model covering
   the block; a model top under the highest topography is a warning.
-- **Physics**: every value finite and positive (a fluid, $v_s = 0$, is
-  not supported); $v_p / v_s > \sqrt{4/3}$ (a positive bulk modulus).
+- **Physics**: vp, vs and rho on one grid, each axis the same
+  $(o, d, n)$ and each array the same shape (an axis whose origin or
+  spacing is refused under **Values** compared by its $n$ alone),
+  refused otherwise in one sentence naming the three grids, and then
+  neither the ratio below nor the checks per layer, which read vs at
+  vp's nodes, are made; every value finite and positive (a fluid,
+  $v_s = 0$, is not supported); $v_p / v_s > \sqrt{4/3}$ (a positive
+  bulk modulus).
 - **Placement**: every station and source inside the block and
   outside the absorbing layer (C-PML, inside the block); every source
   below the surface and above the bottom layer. A station whose
@@ -511,6 +518,20 @@ digits. Such a deck still builds with the same files, and its checks
 now warn of the step count (**Time**); if the solver's integer is
 later shown to be four bytes, the warning becomes a refusal by a
 ruling of its own.
+
+**Changed 2026-12-04 17:51 MST (issue #330).** The grids of vp, vs
+and rho were compared only by `write_tomography`, which `write_deck`
+calls after `check_deck` has passed and the deck's folders are made.
+Three cubes on different finite grids (vs on a $z$ spacing of 410 m
+beside 400 m, or rho on 15 $z$ nodes beside 14) passed `check_deck`,
+were refused alone (a refusal of `check_deck` hid theirs), and left
+the deck folder and five folders in it; vp and vs of different shapes
+ended in numpy's `ValueError` at the ratio $v_p / v_s$. Each is now
+refused by `check_deck` (**Physics**) with every other reason, before
+any file or folder, and the checks that read vs or rho at vp's nodes
+are left out. Cubes not on one grid could never be written as the one
+tomography file, so no deck that built is refused; `write_tomography`
+keeps its own refusal.
 
 ## 5. The run
 
@@ -785,7 +806,14 @@ integers; step counts of $2^{31}$, $2 \times 10^{10}$ and $10^{300}$
 built into both `Par_file`s with a warning naming `NSTEP`,
 `NTSTEP_BETWEEN_OUTPUT_SEISMOS`, `t_rec` and `dt` (issue #329), with
 the controls that $2^{31} - 1$ steps and the suite's 400 warn of
-nothing; the `deck.json` of decks that build with an infinite limit
+nothing; vp, vs and rho on different grids (vs on a $z$ spacing of
+410 m, vs or rho on 15 $z$ nodes, vs an array of 15 $z$ nodes on the
+axes of 14) refused by the sentence naming the three grids with no
+folder made, beside a NaN `dt` with both reasons, and alone beside a
+ratio $v_p / v_s$ and a Courant number that would refuse, with those
+two as the controls on one grid, `check_deck` alone refusing them and
+`write_tomography` keeping its own refusal (issue #330); the
+`deck.json` of decks that build with an infinite limit
 (a numpy `float32` one among them), with `pml_m` and `pml_f0` NaN
 under Stacey and with an `f_unit` of NaN, read as RFC 8259 json, each
 such value the text that names it, read back by `write_source` as the

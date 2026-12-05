@@ -824,7 +824,10 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     refused; the highest inner interface, the model top, a source's
     depth and the checks of the top layer when an elevation is; the
     start and the top of the model and every check per layer when its
-    z axis is; and a check per layer whose limit is refused. The
+    z axis is; a check per layer whose limit is refused; and the ratio
+    vp/vs and every check per layer when vp, vs and rho are not on one
+    grid (their axes or the shapes of their arrays differ), which is
+    refused naming the three. The
     checks per layer are made only when no check of the geometry or
     the model refuses the deck, whose table would mislead. A value
     that only the runs read and that cannot work (_run_values: f_unit
@@ -909,6 +912,19 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
         if zt >= float(tz.min()):
             bad.append(f'the highest inner interface ({zt:.1f} m) reaches '
                        f'the lowest topography ({float(tz.min()):.1f} m)')
+    ## the three cubes on one grid, as write_tomography writes them: the
+    ## shapes of their arrays and each axis, by its n alone where an
+    ## origin or a spacing is refused (_grids). vs and rho are read at
+    ## vp's nodes only when they share it (issue #330)
+    shapes = {k: np.shape(model[k][0]) for k in ('vp', 'vs', 'rho')}
+    grids  = {k: [tuple(ax) if grid_ok(a) else ax[2] for a, ax in zip('xyz', model[k][1])]
+              for k in ('vp', 'vs', 'rho')}
+    one    = shapes['vp'] == shapes['vs'] == shapes['rho'] and grids['vp'] == grids['vs'] == grids['rho']
+    if not one:
+        bad.append('vp, vs and rho are on different grids: '
+                   + '; '.join(f'{k} on the axes (o, d, n) {[tuple(ax) for ax in model[k][1]]} in an '
+                               f'array of shape {shapes[k]}' for k in ('vp', 'vs', 'rho'))
+                   + '; the three must share one grid')
     ## the model: SI, physical, and covering the block
     for name in ('vp', 'vs', 'rho'):
         a = model[name][0]
@@ -927,8 +943,8 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
         if model['rho'][0].max() < 100.0:
             bad.append(f'rho reaches only {model["rho"][0].max():g}: g/cm^3, '
                        f'not kg/m^3; convert first')
-        r = vp / vs
-        if r.min() <= math.sqrt(4.0 / 3.0):
+        r = vp / vs if one else None
+        if r is not None and r.min() <= math.sqrt(4.0 / 3.0):
             bad.append(f'vp/vs falls to {r.min():.3f}, at or below sqrt(4/3) '
                        f'(a negative bulk modulus)')
     ## along each axis of the model that passed

@@ -1283,6 +1283,68 @@ def test_json(tmp):
             'Settings.f_unit = nan: ', sf.Specfem3dError)
 
 
+def test_grids(tmp):
+    '''
+    vp, vs and rho not on one grid, by an axis or by the shape of an
+    array, are refused by check_deck in a sentence naming the three
+    grids, with every other reason, before any file or folder, and
+    never in numpy's ValueError; the ratio vp/vs and the checks per
+    layer, which read vs at vp's nodes, are left out (issue #330).
+    '''
+    import dataclasses as dc
+    tpl  = HERE / 'data' / 'templates'
+    E    = sf.Specfem3dError
+    nan  = float('nan')
+    xy   = small_model()['vp'][1][:2]
+    grid = 'vp, vs and rho are on different grids: '
+    fast = dc.replace(SET, dt=0.025, dt_sample=0.025)
+    cfl  = 'layer 2 (-1000 to 400 m): Courant number 1.042 above 0.6; lower dt'
+
+    def model(name=None, arr=None, z=None, vs=1000.0):
+        '''the suite's small model, vs of vs m/s, and name on the array arr and the z axis z.'''
+        m = small_model(vs=vs)
+        if name:
+            a, ax = m[name]
+            m[name] = (a if arr is None else arr, xy + [z] if z else ax)
+        return m
+
+    def deck(name, m, settings=SET):
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+    z15   = (-4000.0, 400.0, 15)
+    z410  = (-4000.0, 410.0, 14)
+    cases = (('vs on a z spacing of 410 m', model('vs', z=z410), SET, [grid], 1),
+             ('vs on 15 z nodes', model('vs', np.full((15, 9, 9), 1000.0), z15), SET, [grid], 1),
+             ('rho on 15 z nodes', model('rho', np.full((15, 9, 9), 2000.0), z15), SET, [grid], 1),
+             ('vs an array of 15 z nodes on the axes of 14', model('vs', np.full((15, 9, 9), 1000.0)), SET,
+              [grid, '(-4000.0, 400.0, 14)] in an array of shape (15, 9, 9)'], 1),
+             ('vs on a z spacing of 410 m beside dt = nan', model('vs', z=z410), dc.replace(SET, dt=nan),
+              [grid, 'Settings.dt = nan: '], 2),
+             ('vs of 1700 m/s on a z spacing of 410 m, vp/vs 1.06', model('vs', z=z410, vs=1700.0), SET, [grid], 1),
+             ('vs on a z spacing of 410 m, a Courant number too high', model('vs', z=z410), fast, [grid], 1),
+             ('[control] vs of 1700 m/s on one grid', model(vs=1700.0), SET, ['vp/vs falls to 1.059'], 1),
+             ('[control] one grid, a Courant number too high', model(), fast, [cfl], 1))
+    for i, (what, m, s, needles, count) in enumerate(cases):
+        out = tmp / f'gr{i}'
+        try:
+            deck(out.name, m, s)
+            check(False, f'{what}: no refusal')
+        except E as exc:
+            why = str(exc).splitlines()[1:]
+            check(all(n in str(exc) for n in needles) and len(why) == count,
+                  f'{what}: {str(exc)!r} lacks {needles}, or has not {count} reason(s)')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        check(not out.exists(), f'{what}: a refused deck made {out}')
+    ## check_deck alone refuses them, and write_tomography keeps its own
+    ## refusal
+    m = model('vs', z=z410)
+    refuses(lambda: sf.check_deck(MESH, FRAME, SET, m, small_top(), stations_near(), [position()]),
+            'check_deck of vs on a z spacing of 410 m', grid, E)
+    refuses(lambda: sf.write_tomography(tmp / 'gr.xyz', m['vp'], m['vs'], m['rho']),
+            'write_tomography of vs on a z spacing of 410 m', 'on different grids', E)
+
+
 def test_numbers(tmp):
     '''a number the decimals of its file cannot hold is written in full.'''
     import dataclasses as dc
@@ -2117,6 +2179,7 @@ def main():
         test_values(tmp)
         test_steps(tmp)
         test_json(tmp)
+        test_grids(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)
