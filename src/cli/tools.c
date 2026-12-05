@@ -1016,10 +1016,10 @@ static const gb_param params_ddreloc[] = {
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
     { "hypo",     "string", NULL,
-      "the absolute locations: float, n1 at least 4 (x, y, depth in "
-      "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given; an event off the grid of the fields "
-      "is left out and written as given", NULL },
+      "the absolute locations: float or double, n1 at least 4 (x, "
+      "y, depth in m, origin shift in s), one column per event, as "
+      "hypoloc writes; must be given; an event off the grid of the "
+      "fields is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1078,9 +1078,10 @@ static const gb_param params_ddreloc[] = {
       "from in place of hypo=, the full-data positions of a "
       "bootstrap", NULL },
     { "pairs",    "string", NULL,
-      "the rows as given in place of finding them: float, n1 = 2 "
-      "(pick a, pick b, indices into the picks table), one row "
-      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+      "the rows as given in place of finding them: float or double, "
+      "a table that does not decide the type, n1 = 2 (pick a, pick "
+      "b, indices into the picks table), one row each; maxsep=, "
+      "maxngh=, minlnk= and pairhypo= unused", NULL },
     { "pairsout", "string", NULL,
       "where to write the rows used, found or given: float, double "
       "in a double run (then for any count of picks), n1 = 2 (pick "

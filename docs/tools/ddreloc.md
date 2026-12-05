@@ -62,7 +62,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
-| `hypo=` | string | `-` | the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields is left out and written as given |
+| `hypo=` | string | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields is left out and written as given |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |
 | `minlnk=` | int | 8 | the station-phase picks two events must share to be paired |
@@ -83,7 +83,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |
 | `boot=` | int | `-` | a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5) |
 | `pairhypo=` | string | `-` | an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap |
-| `pairs=` | string | `-` | the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
+| `pairs=` | string | `-` | the rows as given in place of finding them: float or double, a table that does not decide the type, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
 | `pairsout=` | string | `-` | where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs= |
 
 ## Examples
