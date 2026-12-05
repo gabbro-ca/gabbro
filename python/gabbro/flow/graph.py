@@ -381,6 +381,32 @@ def _source_name(obj, file, root):
     return f'module {getattr(obj, "__module__", "?")}'
 
 
+class _Ledger:
+    '''the identity digest of an action, and beside it one digest per
+    function or class the walk folded, under the name gb why gives it
+    (issue #292): every byte goes to both, the second filed under the
+    code being walked when it was folded. the identity is the first
+    alone, so a key is what it was.'''
+
+    def __init__(self):
+        self.h   = digester()
+        self.cur = 'the action'
+        self.per = {}
+
+    def update(self, data):
+        self.h.update(data)
+        if self.cur not in self.per:
+            self.per[self.cur] = digester()
+        self.per[self.cur].update(data)
+
+    def hexdigest(self):
+        return self.h.hexdigest()
+
+    def sources(self):
+        '''{name: digest} of each part of the code folded.'''
+        return {k: v.hexdigest() for k, v in sorted(self.per.items())}
+
+
 def _label(obj):
     '''how code is named inside a folded value: the stand-in the
     digest sees where the walk later hashes the code itself.'''
@@ -803,6 +829,10 @@ class Flow:
         ## walk reached and did not follow); _skipped collects the
         ## latter while environment_of asks for them.
         self._action_ids    = {}
+        ## an action identity's digests per function and class, what
+        ## a record keeps beside its key so gb why can name the code
+        ## that moved (issue #292)
+        self._action_srcs   = {}
         self._skipped       = None
         ## a python-backed tool's package digest, per package directory
         ## and tier: a plan asks per task, and the package is the same.
@@ -1315,7 +1345,7 @@ class Flow:
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
         root    = Path(file).resolve().parent
-        h       = digester()
+        h       = _Ledger()
         seen    = set()
         skipped = set()
         stack   = [fn]
@@ -1330,6 +1360,7 @@ class Flow:
                 continue
             seen.add(id(obj))
             if isinstance(obj, functools.partial):
+                h.cur = 'the partial arguments'
                 _fold('partial', (obj.args, obj.keywords), h, code, root)
                 stack.append(obj.func)
             elif inspect.ismethod(obj):
@@ -1341,9 +1372,11 @@ class Flow:
             else:
                 ## a callable instance, or the instance behind a bound
                 ## method: its state now, its class through the walk.
+                h.cur = f'the state of its {type(obj).__name__}'
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
+        self._action_srcs[ident] = h.sources()
         if memo_key is not None:
             self._action_ids[memo_key] = (ident, frozenset(skipped))
         if self._skipped is not None:
@@ -1373,7 +1406,9 @@ class Flow:
             src = inspect.getsource(obj.__code__ if fn else obj)
         except (OSError, TypeError):
             return
-        h.update(f'{_source_name(obj, f, root)}\0{src}\0'.encode())
+        name  = _source_name(obj, f, root)
+        h.cur = f'{name} ({obj.__qualname__})'
+        h.update(f'{name}\0{src}\0'.encode())
         if fn:
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
@@ -1426,10 +1461,20 @@ class Flow:
             old = json.loads(row[1])
         except (TypeError, ValueError):
             return 'the previous result cannot be read'
-        changed = keys.explain_difference(old, parts, inputs=task.inputs)
+        changed = keys.explain_difference(old, parts, inputs=task.inputs,
+                                          sources=self._code_sources(parts))
         if not changed:
             return 'the task key changed'
         return '; '.join(changed)
+
+    def _code_sources(self, parts):
+        '''the digests per function and class of an action-backed
+        task's code, for its record and gb why (issue #292); None for
+        any other task.'''
+        tool = parts.get('tool')
+        if not isinstance(tool, dict):
+            return None
+        return self._action_srcs.get(tool.get('binary'))
 
     def _reason(self, task, will_rebuild, verify):
         '''why this task must run, or None if it need not.'''
@@ -1828,9 +1873,13 @@ class Flow:
             ## output can be out of sight here for a while (issue #233)
             await_visible(task.output)
             out_hash = self.cache.file_digest(task.output, verify='hash')
+        ## the record keeps an action's digests per source beside the
+        ## parts, outside the key (issue #292)
+        srcs   = self._code_sources(parts)
+        stored = parts if srcs is None else {**parts, 'sources': srcs}
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
-            json.dumps(parts, sort_keys=True, default=str), wall_ms)
+            json.dumps(stored, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
 
     def _run_pool(self, verify, executor, jobs, gpu_tokens=None):

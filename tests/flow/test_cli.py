@@ -305,6 +305,71 @@ def build(f):
 '''
 
 
+## an action that reaches a helper in its own file and one in a module
+## beside it (issue #292).
+CODEFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+import steps
+
+def tidy(text):
+    \'\'\'the text without its ends.\'\'\'
+    return text.strip()
+
+def report(inputs, output, params):
+    Path(output).write_text(steps.summary(tidy('x')))
+
+def build(f):
+    f.add(Task(name='report', tool='py', inputs=[], output='report.txt',
+               action=report))
+'''
+
+
+def why_code(gb, env):
+    '''gb why names the file and the function of an action's code
+    that moved, and says the code changed for a record made before
+    the digests per source were kept.'''
+    import sqlite3
+    work = Path(tempfile.mkdtemp(prefix='gb-whycode-'))
+    try:
+        (work / 'flow.py').write_text(CODEFLOW)
+        (work / 'steps.py').write_text('SCALE = 2.0\n\n\ndef summary(t):\n'
+                                       '    return f"{SCALE} {t}"\n')
+
+        def gbv(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        edits = (('flow.py', 'Path(output)', '## a comment\n    Path(output)',
+                  'flow.py (report)'),
+                 ('flow.py', 'without its ends', 'less its ends',
+                  'flow.py (tidy)'),
+                 ('steps.py', 'SCALE = 2.0', 'SCALE = 3.0',
+                  'steps.py (summary)'))
+        for f, old, new, named in edits:
+            gbv('run', '--jobs', '1')
+            p = work / f
+            p.write_text(p.read_text().replace(old, new))
+            out = gbv('why', 'report').stdout
+            check(f'why names {named} after an edit to it',
+                  f"  the action's code changed: {named}\n" in out, out)
+        gbv('run', '--jobs', '1')
+        with sqlite3.connect(work / '.gabbro' / 'cache.db') as db:
+            rows = db.execute('SELECT output, parts FROM recent').fetchall()
+            for o, parts in rows:
+                d = json.loads(parts)
+                d.pop('sources', None)
+                db.execute('UPDATE recent SET parts=? WHERE output=?',
+                           (json.dumps(d), o))
+        p = work / 'steps.py'
+        p.write_text(p.read_text().replace('3.0', '4.0'))
+        out = gbv('why', 'report').stdout
+        check('a record from before still says the code changed',
+              "  the action's code changed\n" in out, out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def why_env(gb, env):
     '''gb why names the allowlisted variable that moved, with its old
     and new values, and only its name when the name says it holds a
@@ -645,9 +710,10 @@ def identity_boundary(gb, env, load_flow):
         check('a helper in a sibling directory is followed',
               '1 of 1 task(s) would run' in p.stdout, p.stdout)
         p = gbv('why', 't')
-        check('gb why names the environment on a rebuild too',
-              'tool changed' in p.stdout and str(envf.resolve()) in p.stdout,
-              p.stdout)
+        check('gb why names the environment on a rebuild too, and the '
+              'helper that moved', "the action's code changed: module "
+              "sibhelp (helper)" in p.stdout
+              and str(envf.resolve()) in p.stdout, p.stdout)
 
         ## the same checkout at another path keys the same: a followed
         ## file outside the tree is named by its module, not its path,
@@ -1507,6 +1573,7 @@ def main():
 
     identity_boundary(gb, env, _load_flow)
     why_env(gb, env)
+    why_code(gb, env)
     stores_and_failures(gb, env)
     action_slips(gb, env)
     every_upstream(gb, env)
