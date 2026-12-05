@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `430d4634` (2026-12-04) in: a comment names the python package's io/info.py without the project's name, as check_hardcoded_name asks
 - `e8345d61` (2026-12-04) pickheatmap: the generated manual page carries the merged curves= and ref= rows (codegen)
 - `940ec512` (2026-12-04) test_file: the expected GB_DATAPATH messages have room for the longest root, path and output, so gcc's -Wformat-truncation passes (the c core legs of #325)
 - `6a65cc0c` (2026-12-04) Merge fix-261-methods: manuals: the noise= rows of eikonal and ftan point at a file the repository holds (#346); HISTORY kept newest first
