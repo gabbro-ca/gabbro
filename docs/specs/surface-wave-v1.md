@@ -1,6 +1,13 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-04 17:50 MST
+
+**Change of 2026-12-04 17:50 MST, issue #195: `beamsteer` takes
+double.** Its input and `recs=` may be float or double (sect. 4).
+A double input is held, and its panels summed, in double, and the
+output is double; a float input sums float panels under `stack=y`,
+as before, and writes the same bytes. `recs=` is a table of
+coordinates, so its type does not set the output's.
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -159,8 +166,9 @@ corridor; it is not a Viterbi path and claims no optimality
 ## 4. `beamsteer`, the plane-wave dip spectrum
 
 Input: the windowed volume of the QC chain, `n1` = time, `n2` =
-receivers, `n3` = windows, plus `recs=` as the correlator takes it
-(float, `n1 = 2`, x then y in metres, `n2` = receivers). A plane
+receivers, `n3` = windows, float or double, plus `recs=` laid out
+as the correlator takes it (`n1 = 2`, x then y in metres, `n2` =
+receivers), float or double. A plane
 wave with horizontal slowness $\vec p = (p_x, p_y)$, in the
 direction it travels, reaches receiver $j$ at
 $t_0 + \vec p\cdot(\vec x_j - \vec x_0)$, with $\vec x_0$ the
@@ -186,6 +194,9 @@ Cartesian slowness grid $p_x, p_y \in [-p_{\max}, p_{\max}]$;
 output `n1` = $p_x$, `n2` = $p_y$ (label `Slowness`, unit `s/m`),
 `n3` = windows, or `stack=y` sums the semblance over the windows
 into one panel (the thesis's cumulative PWDS of an hour). The
+output takes the input's type, not `recs=`'s: a double input's
+panels are summed in double, a float input's in float (added
+2026-12-04, issue #195). The
 polar picture, apparent velocity $1/|\vec p|$ and backazimuth
 (the direction the wave comes from, $\vec p$ reversed), is the
 plot's, not this tool's; the pinned convention is that $\vec p$

@@ -343,8 +343,8 @@ static const char *const refs_bandpass[] = {
 
 static const gb_param params_beamsteer[] = {
     { "recs",  "string", NULL,
-      "receiver coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receiver coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL },
     { "pmax",  "float",  "none",
       "the grid's half-width in slowness, s/m; must be given and "
       "positive", NULL },
@@ -366,7 +366,7 @@ static const char desc_beamsteer[] =
     "(docs/specs/surface-wave-v1.md sect. 4). The input is the\n"
     "windowed volume of the QC chain, time on axis 1, receivers on\n"
     "axis 2, windows on axis 3, with recs= the receiver coordinates as\n"
-    "xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =\n"
+    "xcorr takes them: float or double, n1 = 2 (x then y, in metres), n2 =\n"
     "receivers. For every point of a square grid of horizontal\n"
     "slowness p = (px, py), each in -pmax= to pmax= over np= points\n"
     "(odd, so the grid has a centre at zero), the beam undoes the\n"
@@ -386,13 +386,17 @@ static const char desc_beamsteer[] =
     "the hour. The polar picture, apparent velocity 1/|p| and\n"
     "backazimuth, is the plot's. Each window's own circular transform\n"
     "is used; taper first when wrap matters. The whole input is held\n"
-    "in memory. Float data only; run dd first for anything else.\n";
+    "in memory. Float or double data, and the output keeps the input's\n"
+    "type: a double input is held and its panels summed in double,\n"
+    "where a float one sums float panels under stack=y, as it always\n"
+    "has. recs= is a table of coordinates, so its type does not set\n"
+    "the output's. Run dd first for anything else.\n";
 static const char *const usage_beamsteer[] = {
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
 };
 static const gb_input inputs_beamsteer[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_beamsteer[] = {

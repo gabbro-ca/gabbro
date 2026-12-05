@@ -5783,6 +5783,115 @@ def test_beamsteer(build, work):
     p = run(build, 'beamsteer', f'pmax={pmax}', src, out=out)
     check('beamsteer refuses a missing recs=', p.returncode != 0)
 
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## its panels summed in double, where a float input's stack=y sums
+    ## float panels. the windows are numpy's float64 irfft and the
+    ## receivers lie at UTM size, values float32 cannot hold
+    xy8  = xy + [500000.123456789, 4100000.987654321]       # [m]
+    x08  = xy8.mean(axis=0)
+    arr8 = np.stack(wins)
+    src8 = work / 'bs_in64.rsf'
+    write_double(src8, arr8, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Window', None)])
+    rf8  = work / 'bs_recs64.rsf'
+    write_double(rf8, xy8, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    out8 = work / 'bs_out64.rsf'
+    grid = [f'pmax={pmax}', f'np={npnt}']
+    for extra, xr, kw in [([], x08, {}), (['ref=0'], xy8[0], {}),
+                          (['fmin=8', 'fmax=20'], x08,
+                           dict(flo=8.0, fhi=20.0))]:
+        name = ' '.join(['recs= double'] + extra)
+        p = run(build, 'beamsteer', f'recs={rf8}', *grid, *extra, src8,
+                out=out8)
+        check(f'beamsteer {name} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([beamsteer_ref(a8, d, xy8, xr, pmax, npnt, **kw)[0]
+                        for a8 in arr8])
+        g8  = read_output(out8)
+        check(f'beamsteer {name} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'beamsteer {name} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == ref.shape and
+              np.allclose(g8, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, 'stack=y', src8,
+            out=out8)
+    if p.returncode == 0:
+        ref = sum(beamsteer_ref(a8, d, xy8, x08, pmax, npnt)[0]
+                  for a8 in arr8)
+        check('beamsteer stack=y on double sums the panels in double',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer stack=y on double runs', False, p.stderr)
+
+    ## recs= is a table of coordinates, not samples: the output's type
+    ## follows the input. a double input with a float recs= is double,
+    ## the coordinates widened exactly; a float input with a double
+    ## recs= is float
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, src8, out=out8)
+    if p.returncode == 0:
+        ref = np.stack([beamsteer_ref(a8, d, xy, x0, pmax, npnt)[0]
+                        for a8 in arr8])
+        check('beamsteer double input, float recs= is double and matches '
+              'numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'{out_format(out8)} max diff '
+              f'{np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer double input, float recs= runs', False, p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer float input, double recs= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(rf8, xy, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer [control] a double recs= of float32 values gives a '
+          'float input its float bytes',
+          p.returncode == 0 and
+          read_output(out8).tobytes() == got.tobytes(), p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, 'stack=y', src,
+            out=out8)
+    check('beamsteer [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## a float input and its panels stay float (#195): the double run's
+    ## peak exceeds the float run's by at least half of the 4 bytes a
+    ## sample the input gains
+    peaks = []
+    rngm  = np.random.default_rng(20261204)
+    big   = rngm.standard_normal((8, 200_000))
+    rfm   = work / 'bs_mem_recs.rsf'
+    write_input(rfm, (np.arange(16).reshape(8, 2) * 10.0).astype('=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(8, 1.0, 0.0, 'Receiver', None)])
+    for name, fmt in (('bs_mem32', 'native_float'),
+                      ('bs_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, 'Receiver', None)],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'beamsteer',
+                           [f'recs={rfm}', 'pmax=1e-3', 'np=3', 'fmin=10',
+                            'fmax=10.01'], msrc, work / f'{name}_out.rsf')
+        check(f'beamsteer {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('beamsteer holds a float input as float: its peak memory is '
+          'below the double run\'s by the input',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- pickdisp --------------------------------------------------------
 ## docs/specs/two-station-v1.md sect. 4, T1 to T4: the per-pair image

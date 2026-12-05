@@ -14,7 +14,7 @@ Beam steering after Cole (1995), the thesis's fourth QC output
 (docs/specs/surface-wave-v1.md sect. 4). The input is the
 windowed volume of the QC chain, time on axis 1, receivers on
 axis 2, windows on axis 3, with recs= the receiver coordinates as
-xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =
+xcorr takes them: float or double, n1 = 2 (x then y, in metres), n2 =
 receivers. For every point of a square grid of horizontal
 slowness p = (px, py), each in -pmax= to pmax= over np= points
 (odd, so the grid has a centre at zero), the beam undoes the
@@ -34,19 +34,23 @@ stack=y sums the panels into one, the cumulative dip spectrum of
 the hour. The polar picture, apparent velocity 1/|p| and
 backazimuth, is the plot's. Each window's own circular transform
 is used; taper first when wrap matters. The whole input is held
-in memory. Float data only; run dd first for anything else.
+in memory. Float or double data, and the output keeps the input's
+type: a double input is held and its panels summed in double,
+where a float one sums float panels under stack=y, as it always
+has. recs= is a table of coordinates, so its type does not set
+the output's. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named |
+| `in.rsf` | one | float or double | the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | receiver coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string | `-` | receiver coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `pmax=` | float | none | the grid's half-width in slowness, s/m; must be given and positive |
 | `np=` | int | 51 | grid points per slowness axis; odd, at least 3 |
 | `fmin=` | float | 0 | the lowest frequency summed, Hz |
