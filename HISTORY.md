@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `36e0b4fb` (2026-12-04) hypoloc: the page says hypo= is float or double, a table
 - `0f121c38` (2026-12-04) hypoloc: the type of the outputs is judged without importing corrpairs
 - `cf3459cf` (2026-12-04) ddreloc: a double run writes double again, and a float run's warnings name the base's lines
 - `1f71acb6` (2026-12-04) hypoloc: a float run's warnings name the base's lines, and ground= is read as before
