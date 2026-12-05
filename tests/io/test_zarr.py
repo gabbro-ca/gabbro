@@ -20,6 +20,7 @@ since zarr is an optional dependency by design.
 '''
 import contextlib
 import io
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -104,10 +105,13 @@ def main():
               f'history wrong: {f.history}')
         check((np.asarray(f.array[:]) == vals).all(), 'values differ')
 
-        ## the attribute numbers are positional decimal strings.
-        meta = Path(z / 'zarr.json').read_text()
-        check('e-07' not in meta and '"0.0000001"' in meta,
-              'axis numbers are not positional decimal strings')
+        ## the attribute numbers are JSON numbers that read back
+        ## exactly (spec, store 2).
+        attr = json.loads(Path(z / 'zarr.json').read_text())['attributes']['gabbro']
+        check(attr['store'] == 2
+              and any(isinstance(a['d'], float) and a['d'] == 1e-7
+                      for a in attr['axes']),
+              f'axis numbers are not JSON numbers: {attr["axes"]}')
 
         ## zarr -> rsf: back with nothing lost.
         back = tmp / 'back.rsf'
@@ -197,7 +201,7 @@ def main():
         check(s6.dtype == np.float64
               and (np.asarray(s6.array[:]) == d64).all(),
               'float64 line lost precision')
-        check(s6.header.get('segy_format') == '6', 'segy_format lost')
+        check(s6.header.get('segy_format') == 6, 'segy_format lost')
         t6 = zarr_store.open(h6)
         check(t6.rsf_shape == (92, 2)
               and t6.header.get('key12') == 'offset',
@@ -277,7 +281,7 @@ def main():
                                     'axes': [{'d': '0.5', 'o': '0'}],
                                     'keys': {'tags': ['a', 'b']},
                                     'history': []}
-        refuses('a list-valued key', 'not a string',
+        refuses('a list-valued key', 'not a number or a string',
                 'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
                 'pack=y')
 

@@ -13,8 +13,8 @@
 ChunkStore: the hypercube on Zarr v3, chunked and compressed.
 
 One store is one Zarr v3 array holding exactly what one RSF file
-holds: the samples, the axes (numbers as the positional decimal
-strings of ADR 0006), the free keys, and the provenance lines, all
+holds: the samples, the axes (numbers as JSON numbers), the free
+keys (numbers or strings), and the provenance lines, all
 under a single attribute named after the project. The mapping and
 its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
 the canonical interchange format, and this backend is where chunked
@@ -38,10 +38,13 @@ from pathlib import Path
 
 import numpy as np
 
-from .rsf import Axis, RsfError, _fmt
+import math
+import numbers
+
+from .rsf import Axis, RsfError
 
 PKG = __name__.split('.')[0]
-STORE_VERSION = 1
+STORE_VERSION = 2
 
 
 def _zarr():
@@ -55,10 +58,29 @@ def _zarr():
     return zarr
 
 
+def _json_float(v):
+    '''a float as JSON holds it: the number, or for nan and the
+    infinities the strings zarr uses for them (spec).'''
+    f = float(v)
+    if math.isfinite(f):
+        return f
+    return 'NaN' if math.isnan(f) else ('Infinity' if f > 0 else '-Infinity')
+
+
+def _json_value(v):
+    '''a free key's value as JSON: an integer as an int, a real as a
+    float, anything else (a bool included) as its str (spec).'''
+    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+        return int(v)
+    if isinstance(v, numbers.Real) and not isinstance(v, bool):
+        return _json_float(v)
+    return str(v)
+
+
 def _axes_meta(axes):
     out = []
     for a in axes:
-        entry = {'d': _fmt(a.d), 'o': _fmt(a.o)}
+        entry = {'d': _json_float(a.d), 'o': _json_float(a.o)}
         if a.label is not None:
             entry['label'] = str(a.label)
         if a.unit is not None:
@@ -90,17 +112,21 @@ def _axes_from_meta(path, shape, meta):
 
 
 def _keys_from_meta(path, meta):
-    '''the free keys, each a string (spec); anything else is a
-    refusal by name, since the RSF header it would go to holds
+    '''the free keys, each a number or a string (spec); anything else
+    is a refusal by name, since the RSF header it would go to holds
     strings and numbers only.'''
     keys = (meta or {}).get('keys', {})
     if not isinstance(keys, dict):
         raise RsfError(f'{path}: the {PKG} attribute keys is not a '
                        f'mapping; not a store this reader wrote')
     for k, v in keys.items():
-        if not isinstance(v, str):
+        if isinstance(v, bool) or not isinstance(v, (str, int, float)):
             raise RsfError(f'{path}: key {k}= holds a {type(v).__name__}, '
-                           f'not a string; not a store this reader wrote')
+                           f'not a number or a string; not a store this '
+                           f'reader wrote')
+        if isinstance(v, int) and not -2**63 <= v < 2**63:
+            raise RsfError(f'{path}: key {k}= holds an integer past a '
+                           f'signed 64-bit one')
     return dict(keys)
 
 
@@ -201,7 +227,7 @@ class ChunkWriter:
         self._arr.attrs[PKG] = {
             'store': STORE_VERSION,
             'axes': _axes_meta(self.axes),
-            'keys': {str(k): str(v) for k, v in (keys or {}).items()},
+            'keys': {str(k): _json_value(v) for k, v in (keys or {}).items()},
             'history': ([history] if isinstance(history, str)
                         else list(history or [])),
         }

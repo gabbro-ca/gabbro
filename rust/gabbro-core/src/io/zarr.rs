@@ -38,7 +38,7 @@ use crate::{bail, Error, Result};
 
 /// The attribute holding the header, and the spec version it follows.
 pub(crate) const ATTR: &str = "gabbro";
-const STORE_VERSION: u64 = 1;
+const STORE_VERSION: u64 = 2;
 
 /// Bytes a written chunk aims for: whole traces, cut along the slowest
 /// axis only.
