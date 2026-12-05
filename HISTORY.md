@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
 - `f9f7c55b` (2026-12-04) Merge fix-tmp-leak: tests: the suites sweep the folders failed or stopped runs left under the temp root (#389) (#390); HISTORY kept newest first
 - `7e95e14f` (2026-12-04) Merge fix-309-only: test_reference: --only runs the reference checks of the tools named (#309) (#383); HISTORY kept newest first
 - `48d8d652` (2026-12-04) Merge fix-311-stamp: stamp_headers: a python file's banner above its docstring is left as written (#311) (#379); HISTORY kept newest first
