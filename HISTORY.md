@@ -139,6 +139,7 @@ Newest entries appear at the top of each section.
 - `31003303` (2026-12-03) Merge fix-216 into fixes-round-5: sac.write takes a key given as None as not given and refuses a value its header word cannot hold in one sentence naming the key (#216); HISTORY kept newest first
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
 - `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
+- `eaa2a585` (2026-12-03) test_functions: hypoloc and ddreloc run() with boot= and pairhypo= against the command line, a pairhypo= held in memory, and the refusal of a negative seed
 - `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts
 - `daefa59e` (2026-12-03) ci: the repro step says whether the temp root keeps whole seconds
 - `61adc372` (2026-12-03) adr: the records of #221 claim no more than the stat tier keeps
@@ -357,6 +358,7 @@ Newest entries appear at the top of each section.
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
 - `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
 - `2d6444b` (2026-11-30) jointvs: Vp held fixed (vpfix=, kfloor=): ln Vs alone, the Jacobian along the fixed-Vp direction, per-cell bounds from the Vp/Vs floor (spec sect. 4, J11)
+- `eba3ffd` (2026-11-30) hypoloc, ddreloc: the bootstrap of the arrivals (boot=, a seed) and ddreloc pairhypo= (the pairs of the full-data run); a drawn pick is that many copies (spec sect. 4 item 7, sect. 5 item 5, D12, L12)
 - `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
 - `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
 - `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused

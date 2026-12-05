@@ -64,7 +64,8 @@ NUMBERS = (('air', 'f'), ('below', 'f'), ('maxstep', 'f'), ('madfloor', 'f'), ('
 
 def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=2000.0, maxngh=10,
         minlnk=8, niter=10, cut=0.5, iterc6=4, iterc4=7, c6=6.0, c4=4.0, wcon=100.0, damp=0.01,
-        mindt=8, densemax=6000, madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0):
+        mindt=8, densemax=6000, madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0, boot=None,
+        pairhypo=None):
     '''
     Double-difference relocation in 3D travel-time fields, the
     cluster's mean tied to the absolute one.
@@ -94,9 +95,11 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         maxstep  (float):        a longer step is shortened to this [m]
         h        (float):        the central-difference step of the travel-time gradient [m]
         air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
+        boot     (int):          a bootstrap replicate: the picks drawn as hypoloc's boot with the same seed, a row weighed by the root of its two counts (sect. 5 item 5); the full data when None
+        pairhypo (str or Store): an event table (n1 at least 3: x, y, depth [m]) the pairs are found from in place of hypo, the full-data positions of a bootstrap; hypo when None
 
     Returns:
-        (MemoryStore): float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs
+        (MemoryStore): float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate
 
     Raises:
         ToolError: the refusal the command line prints
@@ -108,7 +111,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
                 hypo=None if hypo is None else cliargs.name_of(hypo), maxsep=maxsep, maxngh=maxngh,
                 minlnk=minlnk, niter=niter, cut=cut, iterc6=iterc6, iterc4=iterc4, c6=c6, c4=c4,
                 wcon=wcon, damp=damp, mindt=mindt, densemax=densemax, madfloor=madfloor, below=below,
-                maxstep=maxstep, h=h, air=air)
+                maxstep=maxstep, h=h, air=air, boot=boot,
+                pairhypo=None if pairhypo is None else cliargs.name_of(pairhypo))
     with refusals(PROG), contextlib.ExitStack() as stack:
         path = input_paths(stack, PROG)
         if hypo is None:
@@ -124,6 +128,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
             hc.fail('need maxsep, cut, c6, c4 and wcon positive and damp not negative')
         if par['max_ngh'] < 1 or par['min_lnk'] < 1 or par['n_iter'] < 1 or par['min_dt'] < 1:
             hc.fail('need maxngh, minlnk, niter and mindt at least 1')
+        if boot is not None:
+            boot = int(boot)
+            if boot < 0:
+                hc.fail('boot= takes a seed, 0 or more')
 
         opt = {k: path(v, k) for k, v in (('ttp', ttp), ('tts', tts), ('ground', ground))
                if v is not None}
@@ -138,7 +146,16 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
             hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
         pos0  = np.stack([tab[:, 0], tab[:, 1], -tab[:, 2]], -1)
         tau0  = tab[:, 3]
-        pairs = hc.make_pairs(pos0, pk, n_ev, par)
+        ## the pairs are found from pairhypo's positions when given (the full-data run of a bootstrap)
+        if pairhypo is not None:
+            ptab = hc.read_table(path(pairhypo, 'pairhypo'), 3, 'pairhypo=')
+            if len(ptab) != n_ev:
+                hc.fail(f'pairhypo= holds {len(ptab)} events, hypo= {n_ev}')
+            ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
+        else:
+            ppos = pos0
+        pairs = hc.make_pairs(ppos, pk, n_ev, par)
+        mult  = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
         if pairs['n_pairs'] == 0:
             hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
 
@@ -146,7 +163,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
             log.debug(f'iteration {st["it"]}, {st["n_act"]} events, {st["n_rows"]} rows, '
                       f'rms {st["rms_s"]:.4f} s, median step {st["step_med_m"]:.1f} m')
 
-        dc  = hc.relocate_dd(model, pk, pos0, tau0, pairs, par, pl, verbose=say)
+        dc  = hc.relocate_dd(model, pk, pos0, tau0, pairs, par, pl, verbose=say, mult=mult)
         act = dc['active']
         ps  = np.where(act[:, None], dc['pos'], pos0)
         ts  = np.where(act, dc['tau'], tau0)
@@ -156,6 +173,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
     keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
             'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(pairs['n_pairs'])}
+    if boot is not None:
+        keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
@@ -178,8 +197,12 @@ def main(argv):
         if out in (None, '-', ''):
             hc.fail('the relocations are written to a named file: out=dd.rsf or a second positional')
         kw = {k: opt[k] for k in ('ttp', 'tts', 'ground', 'hypo') if k in opt}
+        if opt.get('pairhypo'):
+            kw['pairhypo'] = opt['pairhypo']
         kw.update({k: (getf(opt, k) if how == 'f' else geti(opt, k, None))
                    for k, how in NUMBERS if k in opt})
+        if opt.get('boot') not in (None, ''):
+            kw['boot'] = geti(opt, 'boot', None)
         kw.update({k: getf(opt, k) for k in ('vpvs', 'h') if k in opt})
         with cliargs.notes_on_stderr(PROG) as log:
             ## the line of each iteration, when asked
