@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-04 18:00 MST
+Updated 2026-12-04 18:55 MST
 
 **Changed 2026-12-04 17:52 MST, issue #195: double picks or fields
 give double output.** `hypoloc` read double picks and fields and computed in
@@ -437,8 +437,10 @@ replaced (D5).
 
 **The frame.** Every position is in the velocity cube's frame: x and
 y in metres on its axes 2 and 3, depth in metres, positive down, on
-its axis 1. The tables are float32, so coordinates are kept local:
-a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m (D1).
+its axis 1. The tables of a float run are float32, so coordinates are
+kept local: a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m
+(D1); a run with double data holds them in double (added 2026-12-04
+18:55 MST, issue #195).
 
 **`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
 n3 = y, every spacing positive. `stations=` must be given: float,
@@ -448,7 +450,7 @@ n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
 Output: float, axes 1 to 3 of the cube sampled every `step=` nodes,
 the station on axis 4, seconds.
 
-**`hypoloc`**: the input is the picks, named: float, n1 = 5 (event,
+**`hypoloc`**: the input is the picks, named: float or double, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's
 catalogue origin time, uncertainty in s). `ttp=`, `ground=` (the
 cube, for its surface) and `hypo=` (n1 at least 3: x, y, depth of
