@@ -2754,7 +2754,12 @@ static const char desc_in[] =
     "input may also be a zarr chunkstore (a directory holding one\n"
     "converted cube; docs/specs/chunkstore-v1.md): the report then\n"
     "adds the chunk grid, the codecs, and the bytes actually stored,\n"
-    "in the same layout, and --json carries the keys and the history.\n"
+    "in the same layout. The report of an rsf file lists its free\n"
+    "keys (any key that is not an axis or the storage, such as one set\n"
+    "with put or segy_format= left by a SEG-Y read) after the axes, one\n"
+    "per line and each as its last binding, the one a reader takes: a\n"
+    "number bare, anything else quoted. For either, --json also carries\n"
+    "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
     "measured, never loaded.\n";
@@ -2770,6 +2775,9 @@ static const gb_example examples_in[] = {
     { "Describe a file",
       "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
       "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+    { "A key set with put is listed after the axes",
+      "" GB_CLI_PREFIX "spike n1=100 | " GB_CLI_PREFIX "put shot=7 note=field | " GB_CLI_PREFIX "in",
+      "note=\"field\"", 0 },
     { "A chunkstore answers the same question in the same shape",
       "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && " GB_CLI_PREFIX "in c.zarr",
       "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0 },

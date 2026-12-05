@@ -117,12 +117,15 @@ Newest entries appear at the top of each section.
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `3a9cb83e` (2026-12-04) in: the put example of gb doc in expects a whole line, note="field"
+- `d6010e1d` (2026-12-04) in: gbin's text report lists the free keys after the axes, each at its last binding
 - `ee2d5afb` (2026-12-04) grey, wiggle, graph: help, gb doc and the manual say pack= and binary= are ignored
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `8672142c` (2026-12-04) pickheatmap: a ref= of pairs' picks, a reference built for pickdisp, or two rows is refused (issue #369)
 - `85798b4b` (2026-12-04) fix: eventmask and winselect refuse the windows segment writes on axis 2 and say to run transp plane=23 first (issue #366)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `0a4d492d` (2026-12-03) in: gbin --json of an rsf file carries its free keys and history, as a store's report does
 - `671a7604` (2026-12-03) cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"

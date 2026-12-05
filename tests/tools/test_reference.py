@@ -386,6 +386,63 @@ def test_smooth(build, work):
     check('smooth F05 refuses repeat=0', p.returncode != 0)
 
 
+## ---- in ------------------------------------------------------------
+## gbin --json carries the free keys, each as its last binding, and the
+## history, under the names the store's report uses (issue #283).
+
+def test_in_keys(build, work):
+    a = work / 'in_keys.rsf'
+    b = work / 'in_keys2.rsf'
+    for cmd, dst in [(f'{build}/gbspike n1=10 n2=3 | {build}/gbput shot=7 note=field', a),
+                     (f'{build}/gbput shot=8 < {a}', b)]:
+        with open(dst, 'wb') as f:
+            subprocess.run(cmd + ' pack=y', shell=True, stdout=f, check=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    for src, shot, nhist in [(a, '7', 2), (b, '8', 3)]:
+        p = run(build, 'in', '--json', src)
+        try:
+            d = json.loads(p.stdout)
+        except ValueError:
+            d = {}
+        check(f'gbin --json of {src.name} carries shot={shot}, note and '
+              f'{nhist} history lines',
+              p.returncode == 0 and d.get('keys') == {'shot': shot, 'note': 'field'}
+              and len(d.get('history', [])) == nhist
+              and d['history'][-1].startswith('# put ')
+              and not set(d.get('keys', {})) & {'n1', 'd1', 'o1', 'in', 'esize',
+                                               'data_format'},
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+    ## the text report lists the same keys after the axes, one per
+    ## line, a number bare and a string quoted (ruling of 2026-12-04).
+    p     = run(build, 'in', a)
+    lines = p.stdout.splitlines()
+    last  = max((i for i, l in enumerate(lines) if l.startswith('    n2=')),
+                default=-1)
+    check('gbin of in_keys.rsf lists shot=7 and note="field" after the axes',
+          p.returncode == 0 and last > 0
+          and lines[last + 1:last + 3] == ['    shot=7', '    note="field"']
+          and lines[last + 3].lstrip('\t').endswith('bytes'),
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+    ## a key bound twice is reported once, at its last binding, the one
+    ## a reader takes.
+    c = work / 'in_keys3.rsf'
+    c.write_bytes(b'n1=4\nesize=4\ndata_format="native_float"\nshot=7\n'
+                  b'note="a"\nshot=8\nin="stdin"\n\x0c\x0c\x04' + bytes(16))
+    p    = run(build, 'in', c)
+    keys = [l for l in p.stdout.splitlines()
+            if l.startswith(('    shot=', '    note='))]
+    check('gbin reports a key bound twice once, at its last binding',
+          p.returncode == 0 and keys == ['    shot=8', '    note="a"'],
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+    p = run(build, 'in', '--json', c)
+    check('gbin --json reports a key bound twice at its last binding',
+          p.returncode == 0
+          and json.loads(p.stdout).get('keys') == {'shot': '8', 'note': 'a'},
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
 
@@ -11757,6 +11814,7 @@ def main():
         test_window(build, work)
         test_segment(build, work)
         test_smooth(build, work)
+        test_in_keys(build, work)
         test_attr(build, work)
         test_cat(build, work)
         test_transp(build, work)

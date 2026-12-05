@@ -21,6 +21,11 @@
  * alone, because the destination owns its own answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 
+/* 1 for a key the file's own shape and storage own (n<i>, d<i>, o<i>,
+ * label<i>, unit<i>, in, esize, data_format), which the copies above
+ * leave to the destination; every other key is free metadata. */
+int gb_is_own_key(const char *k);
+
 /* copy the shape and the free keys but not the format, for a tool that
  * is deliberately changing the element type. */
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -149,6 +149,19 @@ static void report_text(gb_file *f, const char *name)
         fputc('\n', stdout);
     }
 
+    /* the free keys after the axes, one per line, each as its last
+     * binding, the one a reader takes: a number bare, anything else
+     * quoted, as put writes them (issue #283). */
+    for (i = 0; i < gb_key_count(f); i++) {
+        const char *key = gb_key_at(f, i);
+        const char *val;
+        double      v;
+
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+        if (gb_parse_double(val, &v)) printf("    %s=%s\n", key, val);
+        else                          printf("    %s=\"%s\"\n", key, val);
+    }
+
     if (fmt == GB_ASCII_FLOAT || nelem > INT64_MAX / (int64_t)gb_esize(f)) {
         printf("\t%lld elements\n", (long long)nelem);
     } else {
@@ -269,7 +282,7 @@ static void json_num(const char *tok)
 static void report_json(gb_file *f, const char *name)
 {
     int         nd = gb_ndim(f);
-    int         i;
+    int         i, first;
     const char *in_val;
     gb_format   fmt   = gb_format_get(f);
     int64_t     nelem = gb_size(f);
@@ -301,6 +314,28 @@ static void report_json(gb_file *f, const char *name)
         if (ax.label != NULL) { fputs(",\"label\":", stdout); json_str(ax.label); }
         if (ax.unit  != NULL) { fputs(",\"unit\":",  stdout); json_str(ax.unit);  }
         fputc('}', stdout);
+    }
+
+    /* the free keys and the history, under the names the store's
+     * report gives them (python/gabbro/io/info.py), so one reader
+     * serves both (issue #283). a key is reported as its last
+     * binding, the one a reader takes. */
+    fputs("],\"keys\":{", stdout);
+    for (i = 0, first = 1; i < gb_key_count(f); i++) {
+        const char *key = gb_key_at(f, i);
+        const char *val;
+
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+        if (!first) fputc(',', stdout);
+        first = 0;
+        json_str(key);
+        fputc(':', stdout);
+        json_str(val);
+    }
+    fputs("},\"history\":[", stdout);
+    for (i = 0; i < gb_history_count(f); i++) {
+        if (i > 0) fputc(',', stdout);
+        json_str(gb_history_at(f, i));
     }
     fputs("]}\n", stdout);
 }
