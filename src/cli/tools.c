@@ -4659,32 +4659,45 @@ static const char *const refs_quantile[] = {
 };
 
 static const gb_param params_rayleigh[] = {
-    { "kind",  "enum",  "phase",
+    { "kind",      "enum",   "phase",
       "phase or group velocity (m/s), the ellipticity (signed, its "
       "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak" },
-    { "fmin",  "float", "none",
+    { "fmin",      "float",  "none",
       "the lowest frequency, Hz; must be given", NULL },
-    { "fmax",  "float", "none",
+    { "fmax",      "float",  "none",
       "the highest frequency, Hz; must be given", NULL },
-    { "nf",    "int",   "none",
+    { "nf",        "int",    "none",
       "frequencies, evenly spaced from fmin= to fmax=; must be "
       "given except under kind=hvpeak", NULL },
-    { "ne",    "int",   "24",
+    { "ne",        "int",    "24",
       "kind=hvpeak: log-spaced frequencies the ellipticity is "
       "searched on, at least 3", NULL },
-    { "mode",  "int",   "0",
+    { "mode",      "int",    "0",
       "the mode, 0 the fundamental; kind=ellipticity and "
       "kind=hvpeak take 0 only", NULL },
-    { "dc",    "float", "0.005",
+    { "dc",        "float",  "0.005",
       "the relative step of the root scan in phase velocity; two "
       "roots closer than this can be missed", NULL },
-    { "clo",   "float", "0.85",
+    { "clo",       "float",  "0.85",
       "the scan starts at this fraction of the least Vs of the "
       "column", NULL },
-    { "garda", "float", "0.31",
+    { "garda",     "float",  "0.31",
       "with n1 = 3, Gardner's factor: density in g/cm^3 is garda "
       "(Vp in m/s)^gardb", NULL },
-    { "gardb", "float", "0.25",  "with n1 = 3, Gardner's exponent", NULL },
+    { "gardb",     "float",  "0.25",
+      "with n1 = 3, Gardner's exponent", NULL },
+    { "solver",    "enum",   "kernel",
+      "kernel (the propagator of surfwave.py) or fe (the "
+      "fundamental by finite elements, an independent check; "
+      "kind=phase|group, mode=0)", "kernel,fe" },
+    { "kernelout", "string", NULL,
+      "where to write d ln v / d ln p of each layer's Vp, Vs and "
+      "density (n1 = 3, n2 = layers, then frequency and the "
+      "columns): variational under solver=fe, forward differences "
+      "of fdstep= otherwise", NULL },
+    { "fdstep",    "float",  "0.02",
+      "the step in the log of each parameter of the "
+      "forward-difference kernels (the joint inversion's fdvs=)", NULL },
 };
 static const char desc_rayleigh[] =
     "The forward model of the joint shear-velocity inversion\n"
@@ -4731,6 +4744,7 @@ static const char desc_rayleigh[] =
 static const char *const usage_rayleigh[] = {
     "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
     "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
+    "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
 };
 static const gb_input inputs_rayleigh[] = {
     { "model.rsf", "one", "float",
@@ -4750,6 +4764,7 @@ static const char *const refs_rayleigh[] = {
     "Dunkin, J. W., 1965, Computation of modal solutions in layered, elastic media at high frequencies: Bulletin of the Seismological Society of America, 55, 335-358, doi:10.1785/BSSA0550020335.",
     "Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd edition: University Science Books.",
     "Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.",
+    "Lysmer, J., 1970, Lumped mass method for Rayleigh waves: Bulletin of the Seismological Society of America, 60, 89-104, doi:10.1785/BSSA0600010089.",
 };
 
 static const gb_param params_raytomo[] = {
