@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -926,10 +927,39 @@ int gb_tool_pickheatmap(int argc, char **argv)
             goto done;
         }
     } else {
-        cf = gb_open_read(gbcli_str(&a, "ref", NULL), &e);
+        const char *rname = gbcli_str(&a, "ref", NULL), *ulab, *plab;
+        int64_t     nrow;
+
+        cf = gb_open_read(rname, &e);
         if (cf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+        ulab = gb_axis_get(cf, 1).unit;
+        plab = gb_ndim(cf) >= 2 ? gb_axis_get(cf, 2).label : NULL;
         if (!is_float_fmt(cf) || gb_axis_get(cf, 1).n < 1) {
             rc = fail_msg("ref= must be float, frequency on axis 1");
+            goto done;
+        }
+        /* layouts other tools write, refused rather than read as rows
+         * (spec D18) */
+        nrow = gb_size(cf) / gb_axis_get(cf, 1).n;
+        if (nrow >= 2 && plab != NULL && strcmp(plab, "Pair") == 0) {
+            fprintf(stderr, PROG ": ref=%s holds %lld curves on a Pair axis, as pickdisp, "
+                    "ftan and pickheatmap write their picks, not one reference; window one "
+                    "pair out (window n2=1 f2=...) or give a curve\n", rname, (long long)nrow);
+            rc = 1;
+            goto done;
+        }
+        if (gb_axis_get(cf, 1).n == 2 && (ulab == NULL || strcmp(ulab, "Hz") != 0)) {
+            fprintf(stderr, PROG ": ref=%s has n1 = 2 and axis 1 not in Hz, the (frequency, "
+                    "velocity) points pickdisp and ftan take as ref=; give the velocities "
+                    "along a frequency axis, unit1=Hz\n", rname);
+            rc = 1;
+            goto done;
+        }
+        if (nrow == 2) {
+            fprintf(stderr, PROG ": ref=%s has two rows, which is neither one curve nor an "
+                    "HVSR envelope; give one curve (n2 = 1), or the envelope of three or "
+                    "more rows\n", rname);
+            rc = 1;
             goto done;
         }
     }

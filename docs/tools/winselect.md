@@ -35,6 +35,9 @@ statistic the selection used, rms or ratio, one per window in
 input order, before any refusal, so the diagnostic outlives a run
 that keeps nothing; keeping nothing is refused. An axis beyond 3 with
 more than one index is refused; put the windows on axis 3 first.
+So is an input whose axis 2 is labelled Window, as segment writes
+it, since its windows lie where the receivers belong; transp
+plane=23 puts them on axis 3.
 A file input is read twice and never held whole, a few windows
 at a time in the ranking pass and one in the copying pass; a
 piped input is held whole within mem= and spilled to a scratch
@@ -109,6 +112,18 @@ refuses with:
 
 ```
 winselect: no window has rms at or below 0.5; the quietest is 1
+```
+
+**Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last**
+
+```sh
+gbspike n1=8 | gbsegment len=4 hop=2 | gbwinselect keep=50
+```
+
+refuses with:
+
+```
+winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first
 ```
 
 ## References

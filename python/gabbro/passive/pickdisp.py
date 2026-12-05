@@ -680,32 +680,23 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     if not (0 <= i0 < n1):
         fail('the zero lag lies outside axis 1')
     tlast = (min(i0 + 1, n1 - i0) - 1) * dt  # [s] the last lag the fold holds
-    names = src.header.get('xcorr_blocks')
-    names = [s.strip() for s in names.split(',')] if names else None
-    blk   = ('ZZ' if names else '0') if block is None else str(block)
-    if names and blk in names:
-        ib = names.index(blk)
-    else:
-        try:
-            ib = int(blk)
-        except ValueError:
-            fail(f'block={blk} is not among {names}')
-    if not (0 <= ib < nblk):
-        fail(f'block index {ib} outside {nblk} blocks')
-    ## a rotated block named in the header has one kernel; a
-    ## block given by index, xcorr's single-component 'self',
-    ## or an unrotated one is the user's to match (ADR 0072)
-    if names and blk in names:
+    ib, name = cp.block_of(src, block, nblk, fail)
+    ## a rotated block the header names has one kernel, whether
+    ## block= gives its name or its index (ADR 0072, amended for
+    ## issue #368); xcorr's single-component 'self', an unrotated
+    ## block, or a volume with no list is the user's to match
+    if name is not None:
         if horizontal and block is None:
             fail('kernel=dj1 reads RR or TT: name the block with block=')
-        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(blk)
-        if blk in ('ZR', 'RZ'):
-            fail(f'block {blk} reads with J1, which is not read yet: its sign '
+        lbl  = name if block is None or str(block) == name else f'{block} ({name})'
+        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(name)
+        if name in ('ZR', 'RZ'):
+            fail(f'block {lbl} reads with J1, which is not read yet: its sign '
                  "follows the Rayleigh wave's ellipticity (ADR 0072)")
-        if blk in ('RT', 'TR', 'ZT', 'TZ'):
-            fail(f'block {blk} vanishes in a diffuse field; no kernel reads it')
+        if name in ('RT', 'TR', 'ZT', 'TZ'):
+            fail(f'block {lbl} vanishes in a diffuse field; no kernel reads it')
         if want is not None and want != kernel:
-            fail(f'block {blk} reads with kernel={want}, not kernel={kernel}')
+            fail(f'block {lbl} reads with kernel={want}, not kernel={kernel}')
     if horizontal and minlam < 1.5:
         log.info('kernel=dj1: the other wave type adds J0 + J2, which falls '
                  'as (kr)^-3/2, a tenth of the signal at 1.5 wavelengths; '
@@ -715,7 +706,20 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     xy = cp.as_pairs(store.as_store(recs), 'recs', cliargs.name_of(recs), fail)
     if xy.shape[0] != n2:
         fail(f'recs= holds {xy.shape[0]} stations for {n2} receivers')
-    rc = cp.as_pairs(store.as_store(ref), 'ref', cliargs.name_of(ref), fail)
+    ## ref= is a curve of pairs and nothing else (issue #271): one axis
+    ## of an even count, which as_pairs takes as pairs for recs=, is
+    ## refused here, as ftan refuses it. the curve gbpickpanel writes,
+    ## one velocity per frequency bin, would otherwise be read as
+    ## (velocity, velocity) points without a word.
+    reff = store.as_store(ref)
+    shp  = list(reff.rsf_shape)
+    while len(shp) > 1 and shp[-1] == 1:
+        shp.pop()
+    if len(shp) < 2 or shp[0] != 2:
+        got = (f'one axis of {shp[0]} values' if len(shp) < 2 else f'n1={shp[0]}')
+        fail(f'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+             f'n2 >= 2 points; ref={cliargs.name_of(ref)} has {got}')
+    rc = cp.as_pairs(reff, 'ref', cliargs.name_of(ref), fail)
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
     if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
         fail('ref= needs at least two points with increasing frequency')

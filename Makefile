@@ -99,11 +99,64 @@ LDLIBS    += -lm
 ## run their traces in parallel, the same bytes at any thread count.
 ## without it the same code runs on one thread, which is how apple's
 ## clang builds. OPENMP=n turns it off.
-OPENMP ?= $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
-ifeq ($(OPENMP),y)
-ALL_CFLAGS += -fopenmp
-LDLIBS     += -fopenmp
+##
+## apple's clang refuses -fopenmp, and compiles the same pragmas under
+## -Xpreprocessor -fopenmp against homebrew's libomp (brew install
+## libomp). a mac builds that way when asked, OPENMP=y, and on one
+## thread otherwise, as before: with openmp on, 14 threads and the
+## machine busy, the reference suite's check of bandpass's peak memory
+## failed in 2 runs of 20 (issue #171), so it is not the default there.
+## LIBOMP is where libomp is, `brew --prefix libomp` when brew is on
+## PATH (LIBOMP=<dir> names another). under OPENMP=y it counts only
+## when a program compiles and links against it, since brew names the
+## place whether or not anything is installed there, and its headers
+## are read as system headers: omp.h does not pass -Wpedantic in c99.
+## the build says in one line, once, whether openmp is on, and on a
+## mac that has libomp how to ask for it. a build tree is one or the
+## other: make clean before changing, and say OPENMP=y on every make
+## of a tree built with it.
+OMP_CFLAGS := -fopenmp
+OMP_LDLIBS := -fopenmp
+OMP_SAYS   := off (OPENMP=$(OPENMP))
+ifneq ($(filter undefined,$(origin OPENMP))$(filter y,$(OPENMP)),)
+OMP_ASKED := $(filter y,$(OPENMP))
+OMP_HAVE  := $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
+OMP_SAYS  := on ($(CC) -fopenmp)
+ifneq ($(OMP_HAVE),y)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp)
+ifeq ($(shell uname -s),Darwin)
+ifeq ($(origin LIBOMP),undefined)
+LIBOMP := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
 endif
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp; after brew install libomp, make OPENMP=y builds with it)
+ifneq ($(wildcard $(LIBOMP)/include/omp.h),)
+OMP_SAYS := off, the tools run on one thread (libomp is at $(LIBOMP): make clean, then make OPENMP=y builds with it)
+ifeq ($(OMP_ASKED),y)
+OMP_HAVE := $(shell d=$$(mktemp -d 2>/dev/null) && { \
+    printf '\043include <omp.h>\nint main(void) { return omp_get_max_threads() > 0 ? 0 : 1; }\n' \
+    | $(CC) -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include -x c - \
+          -L$(LIBOMP)/lib -lomp -o "$$d/a.out" 2>/dev/null && echo y; \
+    rm -rf "$$d"; })
+ifeq ($(OMP_HAVE),y)
+OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include
+OMP_LDLIBS := -L$(LIBOMP)/lib -lomp
+OMP_SAYS   := on (libomp at $(LIBOMP))
+endif
+endif
+endif
+endif
+endif
+ifneq ($(OMP_ASKED),y)
+OPENMP := $(OMP_HAVE)
+else ifneq ($(OMP_HAVE),y)
+OMP_SAYS := on (OPENMP=y, though the probe found no way to compile it)
+endif
+endif
+ifeq ($(OPENMP),y)
+ALL_CFLAGS += $(OMP_CFLAGS)
+LDLIBS     += $(OMP_LDLIBS)
+endif
+$(info openmp: $(OMP_SAYS))
 
 ## the project name and the cli prefix are derived constants, read from
 ## the one file that states them, never written into a source file.

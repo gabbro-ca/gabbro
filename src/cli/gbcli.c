@@ -961,9 +961,24 @@ static void json_str(const char *s)
 /* the schema is stable and versioned because the flow engine parses
  * it. adding a field is safe; changing the meaning of one is not, and
  * would need the schema version raised. */
-void gbcli_describe(const gb_tool *tool)
+/* 1 when the tool declares a parameter of this name itself: its own
+ * row is the one that governs (grey's out= is the picture, not the
+ * universal alias of output=), so the universal row is not listed
+ * beside it (issue #256). */
+static int tool_declares(const gb_tool *tool, const char *name)
 {
     int i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->nparams; i++)
+        if (tool->params[i].name != NULL &&
+            strcmp(tool->params[i].name, name) == 0) return 1;
+    return 0;
+}
+
+void gbcli_describe(const gb_tool *tool)
+{
+    int i, first;
 
     printf("{\"schema\":\"" GB_SCHEMA("tool") "\",\"name\":");
     json_str(tool != NULL ? tool->name : "");
@@ -1077,8 +1092,10 @@ void gbcli_describe(const gb_tool *tool)
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
-    for (i = 0; i < gb_universal_count; i++) {
-        if (i > 0) fputc(',', stdout);
+    for (i = 0, first = 1; i < gb_universal_count; i++) {
+        if (tool_declares(tool, gb_universal_params[i].name)) continue;
+        if (!first) fputc(',', stdout);
+        first = 0;
         fputs("{\"name\":", stdout);
         json_str(gb_universal_params[i].name);
         fputs(",\"type\":", stdout);
@@ -1244,6 +1261,9 @@ static void usage_body(FILE *fp, const gb_tool *tool)
 /* the parameter reference and the universal options, to fp. */
 static void usage_tail(FILE *fp, const gb_tool *tool)
 {
+    gb_param uni[64];
+    int      i, nuni = 0;
+
     if (tool->nparams > 0 && tool->params[0].name != NULL) {
         fprintf(fp, "\nparameters:\n");
         usage_rows(fp, tool->params, tool->nparams);
@@ -1251,8 +1271,11 @@ static void usage_tail(FILE *fp, const gb_tool *tool)
     if (tool->open_params)
         fprintf(fp, "\nany other key is accepted; the text above "
                 "says what they mean here.\n");
+    for (i = 0; i < gb_universal_count && nuni < 64; i++)
+        if (!tool_declares(tool, gb_universal_params[i].name))
+            uni[nuni++] = gb_universal_params[i];
     fprintf(fp, "\nuniversal options:\n");
-    usage_rows(fp, gb_universal_params, gb_universal_count);
+    usage_rows(fp, uni, nuni);
     fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
             "is it as json.\n", GB_CLI_PREFIX, tool->name,
             GB_CLI_PREFIX, tool->name);
@@ -1332,6 +1355,8 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
     }
     gbcli_free(&a);
 
+    /* the launcher names the tool in a refusal it prints (PY_BOOT) */
+    setenv("GB_TOOL", name, 1);
     if (!pass_name)
         return gbcli_exec_python(tail, argc - 1, argv + 1);
 

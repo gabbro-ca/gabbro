@@ -21,6 +21,11 @@
  * alone, because the destination owns its own answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 
+/* 1 for a key the file's own shape and storage own (n<i>, d<i>, o<i>,
+ * label<i>, unit<i>, in, esize, data_format), which the copies above
+ * leave to the destination; every other key is free metadata. */
+int gb_is_own_key(const char *k);
+
 /* copy the shape and the free keys but not the format, for a tool that
  * is deliberately changing the element type. */
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);
@@ -31,6 +36,18 @@ int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);
  * header key cannot be deleted once copied. */
 int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
                       gb_error *err);
+
+/* gb_copy_meta for a tool that moves axes (skip as in
+ * gb_copy_meta_skip, or null): the free keys docs/specs/rsf-v1.md
+ * binds to an axis by its number follow their axis. to[i - 1] is the
+ * output axis of input axis i, for i in 1..nto, or 0 when the axis is
+ * gone. epoch<i> and coord<i> are renamed to their new axis,
+ * coord_<name>_axis takes the new number as its value, a key on a
+ * gone axis is left behind (coord_<name> with its axis key), and a
+ * key on an axis past nto stays where it is. the shape is copied
+ * unmoved: the caller sets the axes it moves (issue #367). */
+int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
+                       int nto, const char *skip, gb_error *err);
 
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);

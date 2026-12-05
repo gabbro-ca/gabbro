@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 22:35 MST
+Updated 2026-12-03 22:42 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -39,6 +39,24 @@ With no build type given, a Makefile or Ninja build takes
 `RelWithDebInfo` and says so; that is the optimisation `make` builds
 with (`-O2 -g`).
 
+The tools that work in parallel (`bandpass`, `fft1`, `psd` and
+others) use OpenMP when the compiler has it, and one thread when it
+does not. Apple's clang does not, so a Mac builds on one thread unless
+it is asked for more, with Homebrew's libomp:
+
+```sh
+brew install libomp               # a Mac only
+make clean && make OPENMP=y       # and OPENMP=y on every later make of this tree
+cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"   # the same, with CMake
+```
+
+Each build says in one line which it is, `openmp: on` or `openmp: off`,
+and on a Mac that has libomp how to ask for it. The bytes written are
+the same at any thread count, and `OMP_NUM_THREADS` sets the count.
+`make OPENMP=n` builds without it anywhere. It is not the default on a
+Mac: with 14 threads on a busy machine, the reference suite's check of
+`bandpass`'s peak memory failed in 2 runs of 20.
+
 ## The Python package
 
 Python 3.11 or newer, in a virtual environment of its own. This is
@@ -51,6 +69,13 @@ python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install --upgrade pip
 python3 -m pip install -e ".[plot]"
 ```
+
+The python-backed tools (`gbgrey`, `gbrayleigh` and the others whose
+manual says so) and the flow verbs run the `python3` first on `PATH`,
+or the interpreter `GB_PYTHON` names: `export GB_PYTHON=$PWD/.venv/bin/python3`
+reaches this environment from any shell. A python3 older than 3.11, or
+one without a package the tool needs, is refused in one line that names
+the tool, what is missing and this page, never with a traceback.
 
 ## From PyPI
 

@@ -765,6 +765,7 @@ def main():
     refraction(build, work, rsf, store, np)
     surface_waves(build, work, rsf, store, np)
     missing_files(build)
+    launcher(build, work)
 
     ## ---- pickdisp: a correlation volume in, curves and four side outputs out
     from gabbro.passive import pickdisp
@@ -1760,6 +1761,103 @@ def missing_files(build):
               and 'Traceback' not in p.stderr and not Path('gone_out.rsf').exists()
               and not any(Path(g).exists() for g in gone),
               f'{p.returncode} {p.stderr[-400:]!r}')
+## ---- the launcher: one line, never a traceback ---------------------
+## a python-backed tool given its required parameters and a file that
+## does not exist names the tool and the file in one line (issue #262);
+## run by a python3 that lacks numpy it names the package and how to
+## get it (issue #255). the list of tools is read from tools/*/main.c,
+## so a new python-backed tool without a case here fails.
+NOSUCH = 'nosuch.rsf'
+MISSING = {
+    'backproject': ['recs=nosuch.rsf', 'vels=1', 'flo=1', 'fhi=2', 'vlo=1', 'dx=1', NOSUCH, 'out.rsf'],
+    'convert'    : ['from=rsf', 'to=segy', NOSUCH, 'out.sgy'],
+    'datavec'    : ['eik=nosuch.rsf', 'eikscat=nosuch.rsf', 'eikhits=nosuch.rsf',
+                    'recs=nosuch.rsf', 'out.rsf'],
+    'ddreloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'elevslice'  : ['th=nosuch.rsf', 'zs=nosuch.rsf', 'at=1', NOSUCH, 'out.rsf'],
+    'graph'      : [NOSUCH, 'out.png'],
+    'grey'       : [NOSUCH, 'out.png'],
+    'hypoloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'jointvs'    : ['start=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'membrane'   : ['recs=nosuch.rsf', 'srcs=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'noisecorr'  : ['srcs=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'noisesrc'   : None,
+    'pairasym'   : ['recs=nosuch.rsf', 'flo=1', 'fhi=2', 'vlo=1', 'vhi=2', NOSUCH, 'out.rsf'],
+    'pickdisp'   : ['recs=nosuch.rsf', 'ref=nosuch.rsf', 'fmin=1', 'fmax=2', 'vmin=1',
+                    'vmax=2', NOSUCH, 'out.rsf'],
+    'rayleigh'   : ['fmin=1', 'fmax=1', 'nf=1', NOSUCH, 'out.rsf'],
+    'raytomo'    : ['pairs=nosuch.rsf', 'nx=2', 'ny=2', NOSUCH, 'out.rsf'],
+    'recovery'   : ['ref=nosuch.rsf', 'xz=1', 'yz=1', 'rz=1', 'xr=1', 'yr=1', 'r1=0',
+                    'r2=1', NOSUCH, 'out.rsf'],
+    'refrhead'   : ['vwin=1,2', 'band=1,2', 'roff=1,2', NOSUCH, 'out.rsf'],
+    'srclocate'  : ['recs=nosuch.rsf', 'dx=1', 'vmin=1', 'vmax=2', NOSUCH, 'out.rsf'],
+    'velbody'    : ['op=null', 'x0=0', 'y0=0', 'rad=50', 'r2=100', NOSUCH, 'out.rsf'],
+    'volgrid'    : ['top=nosuch.rsf', 'dem=nosuch.rsf', 'x0=1', 'y0=1', 'dx=1', 'nx=2',
+                    'ny=2', NOSUCH, 'out.rsf'],
+    'vsgate'     : ['ref=nosuch.rsf', 'top=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'wiggle'     : [NOSUCH, 'out.png'],
+}
+
+
+def python_tools():
+    '''
+    The python-backed tools: those whose main.c hands the call to
+    gbcli_python_tool.
+
+    Returns:
+        (list): the tool names, sorted
+    '''
+    root = HERE.parent.parent / 'tools'
+    return sorted(d.name for d in root.iterdir()
+                  if (d / 'main.c').exists()
+                  and 'gbcli_python_tool(' in (d / 'main.c').read_text())
+
+
+def launcher(build, work):
+    os.chdir(work)
+    tools = python_tools()
+    check('the python-backed tools are found', len(tools) > 20, str(tools))
+    for tool in tools:
+        if tool not in MISSING:
+            check(f'{tool}: a case for a file that does not exist', False,
+                  f'add {tool} to MISSING in {Path(__file__).name}')
+            continue
+        if MISSING[tool] is None:
+            continue
+        p   = subprocess.run([str(Path(build) / f'gb{tool}')] + MISSING[tool],
+                             capture_output=True, text=True)
+        err = p.stderr.splitlines()
+        if tool == 'membrane' and 'needs scipy' in p.stderr:
+            print('SKIP membrane on a file that does not exist: scipy not importable',
+                  file=sys.stderr)
+            continue
+        check(f'{tool} on a file that does not exist prints one line naming it',
+              p.returncode != 0 and len(err) == 1 and err[0].startswith(f'{tool}: ')
+              and NOSUCH in err[0] and 'Traceback' not in p.stderr,
+              f'exit {p.returncode}: {p.stderr}')
+
+    ## a python3 with nothing installed: a venv without pip
+    bare = work / 'bare'
+    v    = subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(bare)],
+                          capture_output=True, text=True)
+    py   = bare / 'bin' / 'python3'
+    if v.returncode != 0 or not py.exists():
+        check('a venv with no packages can be made', False, v.stderr)
+        return
+    make(build, 'cube.rsf', 'spike', 'n1=20', 'n2=8')
+    for tool in ['grey', 'wiggle', 'graph', 'rayleigh']:
+        args = ['out=fig.png'] if tool != 'rayleigh' else ['fmin=1', 'fmax=1', 'nf=1',
+                                                          'out=c.rsf']
+        with open('cube.rsf', 'rb') as f:
+            p = subprocess.run([str(Path(build) / f'gb{tool}')] + args, stdin=f,
+                               capture_output=True, text=True,
+                               env={**os.environ, 'GB_PYTHON': str(py)})
+        err = p.stderr.splitlines()
+        check(f'{tool} under a python3 without numpy says so in one line',
+              p.returncode == 1 and len(err) == 1
+              and err[0].startswith(f'{tool}: needs the python package numpy')
+              and 'GB_PYTHON' in err[0] and 'docs/install.md' in err[0],
+              f'exit {p.returncode}: {p.stderr}')
 
 
 if __name__ == '__main__':

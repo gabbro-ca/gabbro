@@ -15,7 +15,11 @@ on axis 2, and axis 2 becomes the slope axis p0=, dp=, np= (all
 three needed, in time per offset unit): a linear event maps to a
 point at its intercept and slope. Values off the grid are shared
 between the two neighbouring time samples by linear weights, and
-what the sum needs outside the data is zero.
+what the sum needs outside the data is zero, the sample just past
+either end of a trace included: a line that leaves a trace less
+than one sample outside still takes the end sample by its weight,
+so the panel moves with the slope no more than its lines do, and no
+sample is kept or dropped whole on the last digit of p0= or dp=.
 
 inv=y is the exact adjoint, spreading each tau-p value back along
 its line with the same weights, so the pair passes a dot-product

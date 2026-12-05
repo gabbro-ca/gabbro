@@ -35,10 +35,12 @@ import atexit
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 
@@ -254,6 +256,55 @@ def test_window(build, work):
           'no longer a row', p.returncode != 0 and
           len(p.stderr.splitlines()) == 1, f'exit {p.returncode}: {p.stderr}')
 
+    ## squeeze moves the length-1 axes behind the others, and epoch<i>,
+    ## coord<i> and coord_<name>_axis move with their axes (issue
+    ## #367); squeeze=n moves nothing. a coordinate on an axis the
+    ## window shortens is left for the reader's length check.
+    e1, e3 = '2017-09-18T00:00:00Z', '2017-09-01T00:00:00Z'
+    keys = {'epoch1': e1, 'epoch3': e3,
+            'coord2': coord_file(work / 'win_c2.rsf', [0.0, 1.0, 3.0, 7.0]),
+            'coord_day': coord_file(work / 'win_cd.rsf', [0.0, 1.0, 2.0, 4.0,
+                                                          5.0]),
+            'coord_day_axis': '3'}
+    ksrc = work / 'win_keys.rsf'
+    with rsf.create(ksrc, axes=[rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+                                rsf.Axis(4, 2.0, 10.0, 'Station', None),
+                                rsf.Axis(5, 86400.0, 0.0, 'Day', 's')],
+                    data_format='native_float', keys=keys) as w:
+        w.array[:] = arr
+    want_in = bound_keys(rsf.RsfFile(ksrc).header)
+    for args, to, ref in [
+        (['f2=1', 'n2=1'], {2: 3, 3: 2},       arr[:, 1, :]),
+        (['f1=2', 'n1=1'], {1: 3, 2: 1, 3: 2}, arr[:, :, 2]),
+        (['f2=1', 'n2=1', 'squeeze=n'], {},    arr[:, 1:2, :]),
+        (['f3=1', 'n3=1'], {},                 arr[1, :, :]),
+    ]:
+        out = work / 'win_keys_out.rsf'
+        p = run(build, 'window', *args, ksrc, out=out)
+        if p.returncode != 0:
+            check(f'window {" ".join(args)} with epochs runs', False,
+                  p.stderr)
+            continue
+        got = bound_keys(rsf.RsfFile(out).header)
+        want = moved_keys(want_in, to)
+        tag = '[control] ' if not to else ''
+        check(f'{tag}window {" ".join(args)} moves epoch<i>, coord<i> and '
+              f'coord_<name>_axis with their axes',
+              got == want and np.array_equal(
+                  read_output(out).reshape(ref.shape), ref),
+              f'{got} vs {want}')
+    p = run(build, 'window', 'f1=2', 'n1=1', ksrc, out=out)
+    if p.returncode == 0:
+        seen, warned = read_quiet(out)
+        check('window f1=2 n1=1: the reader finds the epochs and the '
+              'coordinates on their new axes, without a warning',
+              not warned and seen[0] == (
+                  None, np.datetime64(e3.rstrip('Z'), 'ns'),
+                  np.datetime64(e1.rstrip('Z'), 'ns')) and
+              seen[1][0] == [0.0, 1.0, 3.0, 7.0] and
+              seen[2] == {'day': (2, [0.0, 1.0, 2.0, 4.0, 5.0])},
+              f'{seen}, {warned}')
+
 
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
@@ -296,6 +347,40 @@ def test_segment(build, work):
         check('segment with hop = len is the reshape',
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
+
+    ## the record's epoch moves with its time to axis 2, the window
+    ## starts, and an epoch above moves up by one; axis 1, the time
+    ## within a window, carries none (issue #337).
+    esrc = work / 'seg_epoch.rsf'
+    t0   = '2025-09-22T22:31:04.770Z'
+    with rsf.create(esrc, axes=[rsf.Axis(20, 0.5, -1.0, 'Time', 's'),
+                                rsf.Axis(4, 2.0, 10.0, None, None)],
+                    data_format='native_float',
+                    keys={'epoch1': t0, 'epoch2': '2020-01-01T00:00:00Z',
+                          'epochal': 'kept'}) as w:
+        w.array[:] = arr[0]
+    out3 = work / 'seg_epoch_out.rsf'
+    p = run(build, 'segment', 'len=8', 'hop=4', esrc, out=out3)
+    check('segment of a file with epochs runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f    = rsf.RsfFile(out3)
+        hdr  = {k: v.strip('"') for k, v in f.header.items()}
+        ax   = f.axes[1]
+        ref  = np.datetime64(t0[:-1]) + np.array(
+            [int(round((-1.0 + 4 * 0.5 * s) * 1e9)) for s in range(4)],
+            dtype='timedelta64[ns]')
+        got  = f.epochs[1] + np.array(
+            [int(round((ax.o + s * ax.d) * 1e9)) for s in range(ax.n)],
+            dtype='timedelta64[ns]')
+        check('segment moves epoch1 to epoch2, none on axis 1, epoch2 to '
+              'epoch3, and keeps a key that only starts with epoch',
+              'epoch1' not in hdr and hdr.get('epoch2') == t0
+              and hdr.get('epoch3') == '2020-01-01T00:00:00Z'
+              and hdr.get('epochal') == 'kept' and f.epochs[0] is None,
+              f'{hdr}, epochs {f.epochs}')
+        check('segment: the windows\' absolute starts read back through '
+              'RsfFile.epochs', f.epochs[1] is not None
+              and np.array_equal(got, ref), f'{got} vs {ref}')
 
     p = run(build, 'segment', 'len=25', 'hop=4', src, out=work / 'seg_bad.rsf')
     check('segment refuses a segment longer than the axis',
@@ -389,6 +474,161 @@ def test_smooth(build, work):
           p.returncode == 0 and np.abs(read_output(out) - 2.0).max() < 1e-6, p.stderr)
     p = run(build, 'smooth', 'rect1=3', 'repeat=0', srci, out=out)
     check('smooth F05 refuses repeat=0', p.returncode != 0)
+
+    ## the two running boxes of issue #172 against the same numpy
+    ## triangle: a rect of every kind (even, odd, longer than the axis,
+    ## its period 2n, and a period and one), on an axis longer than the
+    ## 4096 samples the tool takes a line in, and on one of 3
+    rng  = np.random.default_rng(20261203)
+    wide = rng.standard_normal((3, 9000)).astype('=f4')
+    srcw = work / 'smo_wide.rsf'
+    write_input(srcw, wide, [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(3, 0.1, 0.0, None, None)])
+    for args, rects in [
+        (['rect1=50'],            (50, 1)),
+        (['rect1=51'],            (51, 1)),
+        (['rect1=4097'],          (4097, 1)),   # longer than a piece of the line
+        (['rect1=5000', 'rect2=2'], (5000, 2)),
+        (['rect2=5'],             (1, 5)),      # one short of the period
+        (['rect2=6'],             (1, 6)),      # the period: the mean of the axis
+        (['rect2=7'],             (1, 7)),      # the period and one
+        (['rect1=3', 'rect2=20'], (3, 20)),     # three periods and two
+    ]:
+        p = run(build, 'smooth', *args, srcw, out=out)
+        ref = triangle_1d(wide.astype('=f8'), rects[0], axis=-1)
+        ref = triangle_1d(ref, rects[1], axis=0)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'smooth {" ".join(args)} on 9000 by 3 matches numpy',
+              got is not None and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-7),
+              p.stderr if got is None else f'max diff {np.max(np.abs(got - ref))}')
+
+    ## one sample of 1e30 among samples of 1e-5: an output is the sum of
+    ## its own window and nothing else, so beyond the reach of the large
+    ## sample the small ones come out to 1e-6 of themselves. a sum that
+    ## adds the entering sample and takes off the leaving one would keep
+    ## the rounding of the large one, 1e14 here, for the rest of the line
+    tall = (rng.standard_normal((1, 6000)) * 1e-5).astype('=f4')
+    tall[0, 2000] = 1e30
+    srct = work / 'smo_tall.rsf'
+    write_input(srct, tall, [rsf.Axis(6000, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    for rr in (10, 300):
+        p = run(build, 'smooth', f'rect1={rr}', srct, out=out)
+        ref = triangle_1d(tall.astype('=f8'), rr, axis=-1)
+        far = np.abs(np.arange(6000) - 2000) >= rr
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'smooth rect1={rr} keeps samples of 1e-5 whole beside one of 1e30',
+              got is not None and np.allclose(got[0, far], ref[0, far],
+                                              rtol=1e-6, atol=1e-12),
+              p.stderr if got is None else
+              f'max diff {np.max(np.abs(got[0, far] - ref[0, far]))}')
+
+    ## the time does not grow with rect (issue #172): rect1=1000 takes
+    ## what rect1=10 takes, where each output once summed 2 * rect taps
+    ## and took 100 times as long. the best of three runs each, and a
+    ## second of slack, so a busy machine does not fail it
+    import time
+    flat = work / 'smo_flat.rsf'
+    write_input(flat, np.ones((1500, 2000), dtype='=f4'),
+                [rsf.Axis(2000, 1.0, 0.0, None, None),
+                 rsf.Axis(1500, 1.0, 0.0, None, None)])
+    took = {}
+    for rr in (10, 1000):
+        took[rr] = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            p  = run(build, 'smooth', f'rect1={rr}', flat, out=out)
+            took[rr].append(time.perf_counter() - t0)
+        took[rr] = min(took[rr]) if p.returncode == 0 else float('inf')
+    check('smooth rect1=1000 takes the time of rect1=10, not 100 times it',
+          took[1000] < 5.0 * took[10] + 1.0,
+          f'{took[10]:.2f} s and {took[1000]:.2f} s')
+
+    ## mem= (ADR 0045, issue #172): the input is held once, 4 bytes a
+    ## sample, with a scratch of at most 40 bytes for each sample of the
+    ## widest rect and 33 kB; an input past the budget is refused in one
+    ## line, before it is read, and nothing is written
+    outm = work / 'smo_mem.rsf'
+    p = run(build, 'smooth', 'rect1=3', 'mem=9.4e-5', srcw, out=outm)
+    check('smooth mem=9.4e-5 refuses the 108 kB input in one line that says '
+          'to raise mem=',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          'raise mem=' in p.stderr and 'GB' in p.stderr, p.stderr)
+    check('the refusal gives the two sizes with no exponent (review U14), '
+          'the need rounded up: mem=1.32e-4 below is what it names',
+          '0.000132 GB' in p.stderr and '0.0000939 GB' in p.stderr and
+          'e-' not in p.stderr, p.stderr)
+    check('the refusal left nothing behind', not outm.exists())
+    p0 = run(build, 'smooth', 'rect1=3', srcw, out=out)
+    p  = run(build, 'smooth', 'rect1=3', 'mem=1.32e-4', srcw, out=outm)
+    check('[control] smooth mem=1.32e-4 holds the same input and writes what '
+          'no mem= writes',
+          p0.returncode == 0 and p.returncode == 0 and
+          np.array_equal(read_output(outm), read_output(out)),
+          p0.stderr + p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'mem=0', srcw, out=outm)
+    check('smooth mem=0 is refused in one line',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          'mem=0 must be positive' in p.stderr, p.stderr)
+
+
+## ---- in ------------------------------------------------------------
+## gbin --json carries the free keys, each as its last binding, and the
+## history, under the names the store's report uses (issue #283).
+
+def test_in_keys(build, work):
+    a = work / 'in_keys.rsf'
+    b = work / 'in_keys2.rsf'
+    for cmd, dst in [(f'{build}/gbspike n1=10 n2=3 | {build}/gbput shot=7 note=field', a),
+                     (f'{build}/gbput shot=8 < {a}', b)]:
+        with open(dst, 'wb') as f:
+            subprocess.run(cmd + ' pack=y', shell=True, stdout=f, check=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    for src, shot, nhist in [(a, '7', 2), (b, '8', 3)]:
+        p = run(build, 'in', '--json', src)
+        try:
+            d = json.loads(p.stdout)
+        except ValueError:
+            d = {}
+        check(f'gbin --json of {src.name} carries shot={shot}, note and '
+              f'{nhist} history lines',
+              p.returncode == 0 and d.get('keys') == {'shot': shot, 'note': 'field'}
+              and len(d.get('history', [])) == nhist
+              and d['history'][-1].startswith('# put ')
+              and not set(d.get('keys', {})) & {'n1', 'd1', 'o1', 'in', 'esize',
+                                               'data_format'},
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+    ## the text report lists the same keys after the axes, one per
+    ## line, a number bare and a string quoted (ruling of 2026-12-04).
+    p     = run(build, 'in', a)
+    lines = p.stdout.splitlines()
+    last  = max((i for i, l in enumerate(lines) if l.startswith('    n2=')),
+                default=-1)
+    check('gbin of in_keys.rsf lists shot=7 and note="field" after the axes',
+          p.returncode == 0 and last > 0
+          and lines[last + 1:last + 3] == ['    shot=7', '    note="field"']
+          and lines[last + 3].lstrip('\t').endswith('bytes'),
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+    ## a key bound twice is reported once, at its last binding, the one
+    ## a reader takes.
+    c = work / 'in_keys3.rsf'
+    c.write_bytes(b'n1=4\nesize=4\ndata_format="native_float"\nshot=7\n'
+                  b'note="a"\nshot=8\nin="stdin"\n\x0c\x0c\x04' + bytes(16))
+    p    = run(build, 'in', c)
+    keys = [l for l in p.stdout.splitlines()
+            if l.startswith(('    shot=', '    note='))]
+    check('gbin reports a key bound twice once, at its last binding',
+          p.returncode == 0 and keys == ['    shot=8', '    note="a"'],
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
+    p = run(build, 'in', '--json', c)
+    check('gbin --json reports a key bound twice at its last binding',
+          p.returncode == 0
+          and json.loads(p.stdout).get('keys') == {'shot': '8', 'note': 'a'},
+          f'exit {p.returncode}: {p.stdout} {p.stderr}')
 
 
 ## ---- attr ----------------------------------------------------------
@@ -566,6 +806,46 @@ def row_names(hdr):
     return names
 
 
+## the free keys rsf-v1.md binds to an axis by number (issue #367).
+BOUND_RE = re.compile(r'(epoch|coord)[1-9]|coord_[A-Za-z0-9_]+_axis')
+
+
+def bound_keys(hdr):
+    '''the axis keys epoch<i>, coord<i> and coord_<name>_axis of a
+    header, name to unquoted value.'''
+    return {k: v.strip('"') for k, v in hdr.items() if BOUND_RE.fullmatch(k)}
+
+
+def moved_keys(keys, to):
+    '''keys as a tool that sends axis i to to[i] should write them.'''
+    out = {}
+    for k, v in keys.items():
+        if k.endswith('_axis'):
+            out[k] = str(to.get(int(v), int(v)))
+        else:
+            out[f'{k[:5]}{to.get(int(k[5:]), int(k[5:]))}'] = v
+    return out
+
+
+def coord_file(path, vals):
+    '''a native_double coordinate file of one axis.'''
+    with rsf.create(path, axes=[rsf.Axis(len(vals), 1.0, 0.0, None, None)],
+                    data_format='native_double') as w:
+        w.array[:] = vals
+    return str(path)
+
+
+def read_quiet(path):
+    '''epochs, coords and extra_coords of a file, and the warnings the
+    reader gave on the way.'''
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        f = rsf.RsfFile(path)
+        got = (f.epochs, [None if c is None else c.tolist() for c in f.coords],
+               {k: (a, v.tolist()) for k, (a, v) in f.extra_coords.items()})
+    return got, [str(w.message) for w in caught]
+
+
 def test_transp(build, work):
     rng = np.random.default_rng(20260830)
     arr = rng.standard_normal((3, 4, 5)).astype('=f4')
@@ -678,6 +958,135 @@ def test_transp(build, work):
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
 
+    ## the pieces a swap moves and the writes it gathers (issue #173).
+    ## a piece is the run of elements below the lower axis; where it is
+    ## 1, 2, 4, 8 or 16 bytes and mem= has room past the input, the
+    ## writes of four slices of the lower axis (never more than a
+    ## quarter of them) are gathered in one pass, with room for fewer,
+    ## fewer, and with none, or a piece of another width, one write at
+    ## a time. every element size in each of those cases equals numpy
+    ## to the byte, on samples of every bit pattern.
+    def bits(shape, fmt):
+        dt = rsf.DTYPES[fmt]
+        n  = int(np.prod(shape)) * dt.itemsize
+        return np.frombuffer(rng.integers(0, 256, n, dtype=np.uint8).tobytes(),
+                             dtype=dt).reshape(shape)
+
+    swaps = [(bits((3, 7, 18), fmt), fmt, plane)
+             for fmt in ('native_uchar', 'native_short', 'native_int',
+                         'native_complex', 'native_double')
+             for plane in (12, 13, 23)]
+    swaps.append((bits((4, 17, 2), 'native_double'), 'native_double', 23))
+    swaps.append((bits((4, 17, 3), 'native_float'),  'native_float',  23))
+    for cube, fmt, plane in swaps:
+        src = work / 'tr_bits.rsf'
+        with rsf.create(src, data_format=fmt,
+                        axes=[rsf.Axis(n, 1.0, 0.0, None, None)
+                              for n in cube.shape[::-1]]) as w:
+            w.array[:] = cube
+        a, b  = plane // 10, plane % 10
+        dims  = cube.shape[::-1]
+        piece = int(np.prod(dims[:a - 1])) * cube.dtype.itemsize
+        row   = piece * int(np.prod(dims[a:b - 1])) * dims[b - 1]
+        whole = row * dims[a - 1]
+        ref   = np.ascontiguousarray(np.swapaxes(cube, -a, -b))
+        for room, mem in [('for a group',    []),
+                          ('for two slices', [f'mem={(whole + 2 * row + 1) / 2 ** 30!r}']),
+                          ('for none',       [f'mem={(whole + 1) / 2 ** 30!r}'])]:
+            out = work / 'tr_bits_out.rsf'
+            p = run(build, 'transp', f'plane={plane}', *mem, src, out=out)
+            got = read_output(out) if p.returncode == 0 else None
+            check(f'transp plane={plane} of {fmt}, pieces of {piece} bytes, '
+                  f'room {room}, equals numpy swapaxes to the byte',
+                  got is not None and got.shape == ref.shape and
+                  got.tobytes() == ref.tobytes(),
+                  f'exit {p.returncode}: {p.stderr}')
+
+    ## epoch<i>, coord<i> and the axis coord_<name>_axis names follow
+    ## their axis (issue #367), in every format transp moves; a key on
+    ## an axis the plane leaves stays. both epochs are on axes in
+    ## seconds, where a key left behind reads without a warning.
+    e1, e2 = '2017-09-18T00:00:00Z', '2017-09-18T06:00:00.5Z'
+    keys = {'epoch1': e1, 'epoch2': e2,
+            'coord3': coord_file(work / 'tr_c3.rsf', [0.0, 1.5, 4.0]),
+            'coord_t': coord_file(work / 'tr_ct.rsf', [0.0, 60.0, 125.0, 180.0]),
+            'coord_t_axis': '2'}
+    eaxes = [rsf.Axis(5, 0.1, -0.2, 'Lag', 's'),
+             rsf.Axis(4, 60.0, 0.0, 'Time', 's'),
+             rsf.Axis(3, 1.0, 0.0, 'Station', None),
+             rsf.Axis(2, 1.0, 0.0, None, None)]
+    earr = rng.standard_normal((2, 3, 4, 5)).astype('=f4')
+    esrc = work / 'tr_ep_float.rsf'
+    with rsf.create(esrc, axes=eaxes, data_format='native_float',
+                    keys=keys) as w:
+        w.array[:] = earr
+    srcs = {'native_float': esrc}
+    for fmt in ('native_int', 'native_complex', 'native_uchar',
+                'native_double', 'native_short'):
+        srcs[fmt] = work / f'tr_ep_{fmt}.rsf'
+        with rsf.create(srcs[fmt], axes=eaxes, data_format=fmt,
+                        keys=keys) as w:
+            w.array[:] = (np.abs(earr) * 10).astype(w.array.dtype)
+    for form in ('xdr', 'ascii'):
+        srcs[f'{form}_float'] = work / f'tr_ep_{form}.rsf'
+        run(build, 'dd', f'form={form}', esrc, out=srcs[f'{form}_float'])
+    want_in = bound_keys(rsf.RsfFile(esrc).header)
+    for fmt, path in srcs.items():
+        check(f'[control] the {fmt} file for transp carries the axis keys',
+              bound_keys(rsf.RsfFile(path).header) == want_in,
+              f'{bound_keys(rsf.RsfFile(path).header)}')
+        for plane in (12, 23, 13, 34, 24, 15):
+            a, b = plane // 10, plane % 10
+            out = work / 'tr_ep_out.rsf'
+            p = run(build, 'transp', f'plane={plane}', path, out=out)
+            if p.returncode != 0:
+                check(f'transp plane={plane} {fmt} with epochs runs', False,
+                      p.stderr)
+                continue
+            want = moved_keys(want_in, {a: b, b: a})
+            got  = bound_keys(rsf.RsfFile(out).header)
+            ref  = np.array(rsf.RsfFile(path).array)
+            if b > ref.ndim:
+                ref = ref[(None,) * (b - ref.ndim)]
+            data = np.array(rsf.RsfFile(out).array)
+            check(f'transp plane={plane} {fmt} moves epoch<i>, coord<i> '
+                  f'and coord_<name>_axis with their axes',
+                  got == want and
+                  np.array_equal(data, np.swapaxes(ref, -a, -b)),
+                  f'{got} vs {want}')
+            seen, warned = read_quiet(out)
+            ep = [None] * max(4, b)
+            for i, t in ((1, e1), (2, e2)):
+                j = {a: b, b: a}.get(i, i)
+                ep[j - 1] = np.datetime64(t.rstrip('Z'), 'ns')
+            check(f'transp plane={plane} {fmt}: the reader finds every '
+                  f'epoch and coordinate on its axis, without a warning',
+                  not warned and list(seen[0]) == ep and
+                  seen[1][{a: b, b: a}.get(3, 3) - 1] == [0.0, 1.5, 4.0] and
+                  seen[2] == {'t': ({a: b, b: a}.get(2, 2),
+                                    [0.0, 60.0, 125.0, 180.0])},
+                  f'{seen}, {warned}')
+
+    ## a file without such keys: every free key comes out as it went
+    ## in, look-alikes of the axis keys included, names, values and
+    ## order, so the header is the one transp wrote before.
+    plain = {'epoch': 'x', 'epoch0': 'x', 'epoch10': 'x', 'coordx1': 'x',
+             'coord_': 'x', 'coord_y_axis': 'abc', 'coord_z_axis': '7',
+             'epochs1': 'x', 'starttime': '1505692800.5'}
+    psrc = work / 'tr_plain.rsf'
+    with rsf.create(psrc, axes=eaxes, data_format='native_float',
+                    keys=plain) as w:
+        w.array[:] = earr
+    out = work / 'tr_plain_out.rsf'
+    p = run(build, 'transp', 'plane=13', psrc, out=out)
+    free = [k for k in rsf.RsfFile(out).header if k in plain] \
+        if p.returncode == 0 else None
+    check('transp leaves every other free key as it was',
+          p.returncode == 0 and free == list(plain) and
+          all(rsf.RsfFile(out).header[k].strip('"') == v
+              for k, v in plain.items()),
+          f'exit {p.returncode}, {free}, {p.stderr}')
+
 
 ## ---- pad -----------------------------------------------------------
 
@@ -723,6 +1132,81 @@ def test_reverse(build, work):
         check(f'reverse {which} equals numpy flip',
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- derived origins -----------------------------------------------
+## window, pad and reverse derive an origin as o + k d. what a tool
+## does not change is written as it was read, to the last digit (issue
+## #294), and an origin that cancels is the decimal it names, not the
+## residue of the operands' rounding: exactly zero where the samples
+## cross zero (issue #268), on a build that fuses k d into the sum as
+## on one that does not.
+
+def test_derived_origins(build, work):
+    def axes(path):
+        return rsf.RsfFile(path).axes
+
+    ## a d1 of seventeen digits, as a float widened to a double is, and
+    ## an o1 of seventeen digits as typed
+    d17, o17 = 0.009999999776482582, 0.30000000000000004
+    src = work / 'org_in.rsf'
+    write_input(src, np.zeros((3, 50), dtype='=f4'), [
+        rsf.Axis(50, d17, o17, 'Time', 's'),
+        rsf.Axis(3, 0.1, o17, None, None)])
+    for tool, args, kept in [('window', ['n2=2'], 'axis 1'),
+                             ('window', ['f2=0', 'j1=1'], 'axes 1 and 2'),
+                             ('pad', ['end2=2'], 'axes 1 and 2'),
+                             ('reverse', ['which=2'], 'axis 1')]:
+        out = work / 'org_out.rsf'
+        p   = run(build, tool, *args, src, out=out)
+        got = axes(out) if p.returncode == 0 else None
+        ok  = got is not None and got[0].d == d17 and got[0].o == o17
+        if kept == 'axes 1 and 2':
+            ok = ok and got[1].d == 0.1 and got[1].o == o17
+        check(f'{tool} {" ".join(args)} writes the d and the o of {kept}, '
+              'which it does not change, as it read them (issue #294)', ok,
+              f'exit {p.returncode}: {p.stderr}' if got is None else
+              f'{[(a.d, a.o) for a in got]}')
+
+    ## an axis from a negative origin through zero, cut at zero: o1 is 0
+    for o1, d1 in [(-2.0, 0.01), (-0.8, 0.004), (-0.4, 0.002), (-0.2, 0.001)]:
+        spk = work / 'org_spk.rsf'
+        out = work / 'org_out.rsf'
+        run(build, 'spike', 'n1=401', f'd1={d1!r}', f'o1={o1!r}', out=spk)
+        p   = run(build, 'window', 'min1=0', spk, out=out)
+        got = axes(out)[0].o if p.returncode == 0 else None
+        check(f'window min1=0 on o1={o1!r} d1={d1!r} writes o1 as exactly 0 '
+              '(issue #268)',
+              got == 0.0 and not np.signbit(got), f'o1={got!r} {p.stderr}')
+
+    spk = work / 'org_spk.rsf'
+    out = work / 'org_out.rsf'
+    for tool, made, args, want in [
+            ('pad', ['n1=201', 'd1=0.01', 'o1=2'], ['beg1=200'], 0.0),
+            ('reverse', ['n1=201', 'd1=0.01', 'o1=-2'], ['which=1'], 0.0),
+            ('window', ['n1=401', 'd1=0.01', 'o1=-2'], ['f1=201'], 0.01),
+            ('window', ['n1=401', 'd1=0.004', 'o1=-0.8'], ['f1=205'], 0.02),
+            ('window', ['n1=401', 'd1=0.01', 'o1=-2'], ['f1=1'], -1.99)]:
+        run(build, 'spike', *made, out=spk)
+        p   = run(build, tool, *args, spk, out=out)
+        got = axes(out)[0].o if p.returncode == 0 else None
+        tag = '[control] ' if args == ['f1=1'] else ''
+        check(f'{tag}{tool} {" ".join(args)} on {" ".join(made[1:])} writes '
+              f'o1={want!r} exactly (issue #268)',
+              got == want and not np.signbit(got) if want == 0.0 else got == want,
+              f'o1={got!r} {p.stderr}')
+
+    ## the two-sided lag gather cut at zero, as gb doc dispersion says
+    ## to, is taken by dispersion
+    lag = work / 'org_lag.rsf'
+    cut = work / 'org_cut.rsf'
+    out = work / 'org_disp.rsf'
+    run(build, 'spike', 'n1=401', 'n2=4', 'd1=0.004', 'o1=-0.8', 'd2=0.1',
+        'o2=0.1', 'k1=230', out=lag)
+    run(build, 'window', 'min1=0', lag, out=cut)
+    p = run(build, 'dispersion', 'vmin=0.2', 'vmax=2', 'nv=4', cut, out=out)
+    check('a lag gather cut by window min1=0 is taken by dispersion '
+          '(issue #268)', p.returncode == 0, p.stderr)
 
 
 ## ---- put -----------------------------------------------------------
@@ -894,6 +1378,79 @@ def test_math(build, work):
     check('math [control] a float input still writes native_float',
           p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
 
+    ## past three samples the expression runs over a block of axis 1 at
+    ## a time, each step of the program a loop over the block, and a
+    ## shorter trace runs a sample at a time as it always did (issue
+    ## #173). a trace of two blocks and part of a third, and a trace of
+    ## three samples, with every kind of step (a number, the input, a
+    ## coordinate and a bound file on either side of an operator, a
+    ## function, a power, the unary minus), against numpy in float64,
+    ## for float files and for double ones.
+    steps = [
+        ('x1',                       lambda a, y, x1, x2: x1 + 0 * a),
+        ('2*input+1',                lambda a, y, x1, x2: 2 * a + 1),
+        ('input*y+sin(input)-x1/3',  lambda a, y, x1, x2: a * y + np.sin(a) - x1 / 3),
+        ('(input-y)/(abs(y)+1)^2',   lambda a, y, x1, x2: (a - y) / (np.abs(y) + 1) ** 2),
+        ('-x2*exp(-input^2)+y*x1',   lambda a, y, x1, x2: -x2 * np.exp(-a ** 2) + y * x1),
+        ('y-(input-(x1-(y*input)))', lambda a, y, x1, x2: y - (a - (x1 - (y * a)))),
+    ]
+    long = {}
+    for n1, what in [(2500, 'several blocks'), (3, 'the three samples')]:
+        lax = [rsf.Axis(n1, 0.004, 0.1, 'Time', 's'),
+               rsf.Axis(3, 2.0, 10.0, None, None)]
+        lx1 = 0.1 + 0.004 * np.arange(n1)
+        lx2 = (10.0 + 2.0 * np.arange(3))[:, None]
+        sam = {'double': (fine64(rng, (3, n1)), fine64(rng, (3, n1)))}
+        sam['float'] = tuple(v.astype('=f4') for v in sam['double'])
+        long[n1] = sam
+        for kind, (a, y) in sam.items():
+            put = write_double if kind == 'double' else write_input
+            put(work / f'ma_long_{kind}.rsf', a, lax)
+            put(work / f'ma_longy_{kind}.rsf', y, lax)
+        for expr, fn in steps:
+            for kind, (a, y) in sam.items():
+                tol = DTOL if kind == 'double' else 1e-6
+                ref = fn(a.astype('=f8'), y.astype('=f8'), lx1, lx2)
+                out = work / 'ma_long_out.rsf'
+                p = run(build, 'math', f'result={expr}',
+                        *([f'y={work / f"ma_longy_{kind}.rsf"}'] if 'y' in expr else []),
+                        work / f'ma_long_{kind}.rsf', out=out)
+                got = read_output(out) if p.returncode == 0 else None
+                check(f'math {expr} over {what} of a {kind} trace '
+                      f'matches numpy float64 to {tol:g}',
+                      got is not None and got.shape == ref.shape and
+                      got.dtype == a.dtype and
+                      np.allclose(got, ref, rtol=tol, atol=tol),
+                      f'exit {p.returncode}: {p.stderr}' if got is None else
+                      f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a sample's value does not depend on its place in a block, nor on
+    ## which of the two loops ran it: the same samples as traces of
+    ## 2500, of 5 and of one sample give the same bytes. zeros in y
+    ## make infinities on the way.
+    n1   = 2500
+    expr = 'input*y+sin(input)/y-2^input'
+    for kind, (a, y) in long[n1].items():
+        put = write_double if kind == 'double' else write_input
+        y   = y.copy()
+        y[:, ::97] = 0.0
+        got = {}
+        for lay, shape in [('long', (3, n1)), ('five', (3 * n1 // 5, 5)),
+                           ('single', (3 * n1, 1))]:
+            axes = [rsf.Axis(n, 1.0, 0.0, None, None) for n in shape[::-1]]
+            put(work / 'ma_lay.rsf', a.reshape(shape), axes)
+            put(work / 'ma_layy.rsf', y.reshape(shape), axes)
+            out = work / 'ma_lay_out.rsf'
+            p = run(build, 'math', f'result={expr}',
+                    f'y={work / "ma_layy.rsf"}', work / 'ma_lay.rsf', out=out)
+            got[lay] = read_output(out).tobytes() if p.returncode == 0 else None
+        check(f'math gives a {kind} sample the same bytes in traces of '
+              f'{n1}, of 5 and of one',
+              got['long'] is not None and got['long'] == got['five'] and
+              got['long'] == got['single'] and
+              not np.all(np.isfinite(np.frombuffer(got['long'],
+                                                   dtype=a.dtype))))
+
 
 ## ---- stack ---------------------------------------------------------
 
@@ -1037,6 +1594,34 @@ def test_structure2(build, work):
         check('spray equals numpy repeat',
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
+
+    ## the axes from axis= up move up by one, and epoch<i>, coord<i>
+    ## and coord_<name>_axis with them (issue #367).
+    e1 = '2017-09-18T00:00:00Z'
+    keys = {'epoch1': e1,
+            'coord2': coord_file(work / 's2_c2.rsf', [0.0, 1.0, 3.0, 7.0]),
+            'coord_lat': coord_file(work / 's2_cl.rsf', [4.0, 5.0, 6.0, 7.0]),
+            'coord_lat_axis': '2'}
+    ksrc = work / 's2_keys.rsf'
+    with rsf.create(ksrc, axes=axes, data_format='native_float',
+                    keys=keys) as w:
+        w.array[:] = arr
+    want_in = bound_keys(rsf.RsfFile(ksrc).header)
+    for axis, to in [(1, {1: 2, 2: 3}), (2, {2: 3}), (3, {})]:
+        p = run(build, 'spray', f'axis={axis}', 'n=3', ksrc, out=out)
+        if p.returncode != 0:
+            check(f'spray axis={axis} with epochs runs', False, p.stderr)
+            continue
+        seen, warned = read_quiet(out)
+        t1, c2 = to.get(1, 1), to.get(2, 2)
+        check(f'spray axis={axis} moves epoch<i>, coord<i> and '
+              f'coord_<name>_axis with their axes',
+              bound_keys(rsf.RsfFile(out).header) == moved_keys(want_in, to)
+              and not warned and
+              seen[0][t1 - 1] == np.datetime64(e1.rstrip('Z'), 'ns') and
+              seen[1][c2 - 1] == [0.0, 1.0, 3.0, 7.0] and
+              seen[2] == {'lat': (c2, [4.0, 5.0, 6.0, 7.0])},
+              f'{bound_keys(rsf.RsfFile(out).header)}, {seen}, {warned}')
 
     p = run(build, 'rotate', 'rot1=2', 'rot2=-1', src, out=out)
     check('rotate runs', p.returncode == 0, p.stderr)
@@ -3222,6 +3807,11 @@ def test_dix(build, work):
 ## precision, which no plausible-but-transposed implementation
 ## survives.
 
+## the trace is zero past either end (issue #265): each trace is read
+## with one zero sample padded at each end, so a line less than one
+## sample outside shares with the end sample, and the adjoint spreads
+## into the padded trace and drops the pads.
+
 def slant_fwd(d, t, x, p):
     n1 = t.size
     dt = t[1] - t[0]
@@ -3229,10 +3819,11 @@ def slant_fwd(d, t, x, p):
     for k, pk in enumerate(p):
         for j, xj in enumerate(x):
             q = np.arange(n1) + pk * xj / dt
-            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
-            f = q - m
-            valid = (q >= 0) & (q <= n1 - 1)
-            tr = d[j].astype('=f8')
+            fl = np.floor(q)
+            m = np.clip(fl.astype(int), -1, n1 - 1) + 1
+            f = q - fl
+            valid = (q > -1) & (q < n1)
+            tr = np.concatenate(([0.0], d[j].astype('=f8'), [0.0]))
             out[k] += np.where(valid, (1 - f) * tr[m] + f * tr[m + 1], 0.0)
     return out
 
@@ -3240,17 +3831,18 @@ def slant_fwd(d, t, x, p):
 def slant_adj(mm, t, x, p):
     n1 = t.size
     dt = t[1] - t[0]
-    out = np.zeros((x.size, n1))
+    out = np.zeros((x.size, n1 + 2))
     for k, pk in enumerate(p):
         for j, xj in enumerate(x):
             q = np.arange(n1) + pk * xj / dt
-            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
-            f = q - m
-            valid = (q >= 0) & (q <= n1 - 1)
+            fl = np.floor(q)
+            m = np.clip(fl.astype(int), -1, n1 - 1) + 1
+            f = q - fl
+            valid = (q > -1) & (q < n1)
             src = np.where(valid, mm[k].astype('=f8'), 0.0)
             np.add.at(out[j], m, (1 - f) * src)
             np.add.at(out[j], m + 1, f * src)
-    return out
+    return out[:, 1:-1]
 
 
 def test_slant(build, work):
@@ -3302,6 +3894,104 @@ def test_slant(build, work):
     rhs = float(np.sum(d.astype('=f8') * got_d.astype('=f8')))
     check('slant passes the dot-product test',
           np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
+
+    slant_ends(build, work)
+
+
+## issue #265, on the grid of examples/slant_stack: p x / d1 is a
+## whole number for many lines, so they end exactly on the last sample
+## of a trace or start on the first, where the range test kept or
+## dropped that sample whole on the last bit of the slope. One unit
+## in the last place of dp= or p0= moves the panel by rounding only,
+## dp= up by 1e-9 moves it no more than its lines move, and the pair
+## passes the dot-product test there.
+
+def slant_ends(build, work):
+    rng = np.random.default_rng(265)
+    n1, n2, d1, d2 = 300, 48, 0.004, 0.025
+    p0, dp, npp    = -0.6, 0.02, 61
+    t     = d1 * np.arange(n1)
+    x     = d2 * np.arange(n2)
+    pgrid = p0 + dp * np.arange(npp)
+
+    ## p x / d1 = (k - 30) j / 8 here: the lines that meet a trace end
+    ## exactly, counted in whole numbers
+    exact = sum(1 for k in range(npp) for j in range(1, n2)
+                if (k - 30) * j % 8 == 0 and abs((k - 30) * j) // 8 < n1)
+    check('slant [control] lines of the example grid meet a trace end '
+          'exactly', exact > 0, f'{exact} lines')
+
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    dsrc = work / 'sl_e_d.rsf'
+    write_input(dsrc, d, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'km')])
+
+    def panel(name, *scan):
+        out = work / f'sl_e_{name}.rsf'
+        p = run(build, 'slant', *scan, dsrc, out=out)
+        check(f'slant {" ".join(scan)} runs', p.returncode == 0, p.stderr)
+        return read_output(out).astype('=f8') if p.returncode == 0 else None
+
+    base = panel('base', f'p0={p0}', f'dp={dp}', f'np={npp}')
+    if base is None:
+        return
+    ref_m = slant_fwd(d, t, x, pgrid)
+    check('slant forward matches numpy where lines meet the trace ends',
+          np.allclose(base, ref_m, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(base - ref_m))}')
+
+    rounding = 1e-5 * np.abs(base).max()
+    up_dp    = float(np.nextafter(dp, 1.0))
+    down_p0  = float(np.nextafter(p0, -1.0))
+    for key, scan in (('dp', (f'p0={p0}', f'dp={up_dp}', f'np={npp}')),
+                      ('p0', (f'p0={down_p0}', f'dp={dp}', f'np={npp}'))):
+        ulp = panel(f'ulp_{key}', *scan)
+        if ulp is not None:
+            moved = np.abs(ulp - base)
+            check(f'slant: one unit in the last place of {key}= moves no '
+                  f'sample by more than rounding',
+                  moved.max() <= rounding,
+                  f'{int(np.sum(moved > rounding))} samples moved, the '
+                  f'largest by {moved.max():.4f}; rounding {rounding:.1e}')
+
+    ## a change that is not rounding: slope k moves by k ddp and its
+    ## line on trace j by k ddp x_j / d1 samples, so no sample of
+    ## column k may move by more than that times the steepest step of
+    ## trace j between its zero pads.
+    near  = 0.020000001
+    ddp   = near - dp
+    steep = np.abs(np.diff(np.pad(d.astype('=f8'), ((0, 0), (1, 1))),
+                           axis=1)).max(axis=1)
+    bound = np.array([np.sum(k * ddp * x / d1 * steep) for k in range(npp)])
+    moved_p = panel('near', f'p0={p0}', f'dp={near}', f'np={npp}')
+    if moved_p is not None:
+        moved = np.abs(moved_p - base).max(axis=1)
+        check('slant: dp= up by 1e-9 moves each slope no more than its '
+              'lines move', np.all(moved <= 1.01 * bound + rounding),
+              f'worst move over its bound {np.max(moved / (bound + rounding)):.2f}')
+
+    yy = rng.standard_normal((npp, n1)).astype('=f4')
+    ysrc = work / 'sl_e_y.rsf'
+    write_input(ysrc, yy, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(npp, dp, p0, 'Slope', 's/km')])
+    back = work / 'sl_e_back.rsf'
+    q = run(build, 'slant', 'inv=y', 'x0=0', f'dx={d2}', f'nx={n2}',
+            ysrc, out=back)
+    check('slant adjoint runs on the example grid', q.returncode == 0,
+          q.stderr)
+    if q.returncode != 0:
+        return
+    lty   = read_output(back).astype('=f8')
+    ref_d = slant_adj(yy, t, x, pgrid)
+    check('slant adjoint matches numpy where lines meet the trace ends',
+          np.allclose(lty, ref_d, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(lty - ref_d))}')
+    lhs = float(np.sum(base * yy.astype('=f8')))
+    rhs = float(np.sum(d.astype('=f8') * lty))
+    check('slant passes the dot-product test where lines meet the trace '
+          'ends', np.isclose(lhs, rhs, rtol=1e-5), f'{lhs} vs {rhs}')
 
 
 ## ---- pwd -----------------------------------------------------------
@@ -3643,6 +4333,84 @@ def hann_ends(n, L):
     return w
 
 
+def qc_window_axis(build, work, tool, args, outs):
+    '''issue #366: segment writes its windows on axis 2, labelled
+    Window, and the qc chain reads receivers there and windows last.
+    tool refuses segment's 2-d and 3-d output, from a file and from a
+    pipe, and after transp plane=23 it gives the same bytes as the same
+    windows cut by numpy into (time, receivers, windows). outs names
+    the extra outputs the tool writes, as key=file pairs compared too.'''
+    rng  = np.random.default_rng(20261204)
+    nt, nrec, ln, hop = 120, 4, 24, 12
+    nwin = (nt - ln) // hop + 1
+    cont = rng.standard_normal((nrec, nt))
+    cont[:, 50:58] *= 8.0                       # a burst over windows 3 and 4
+    cont = cont.astype('=f4')
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    gb   = build / 'gb'
+    for nd, arr, axes in (
+            (3, cont, [rsf.Axis(nt, 0.01, 0.0, 'Time', 's'),
+                       rsf.Axis(nrec, 1.0, 0.0, 'Receiver', None)]),
+            (2, cont[0], [rsf.Axis(nt, 0.01, 0.0, 'Time', 's')])):
+        src = work / f'{tool}_wa{nd}_cont.rsf'
+        seg = work / f'{tool}_wa{nd}_seg.rsf'
+        write_input(src, arr, axes)
+        p = run(build, 'segment', f'len={ln}', f'hop={hop}', src, out=seg)
+        if p.returncode != 0:
+            check(f'{tool} #366 segment {nd}-d runs', False, p.stderr)
+            continue
+
+        ## the refusal, from a file and from a pipe
+        bad = work / f'{tool}_wa{nd}_bad.rsf'
+        p = run(build, tool, *args, seg, out=bad)
+        line = p.stderr.strip()
+        check(f'{tool} refuses segment\'s {nd}-d output, windows on axis 2 (#366)',
+              p.returncode == 1 and '\n' not in line
+              and line.startswith(f'{tool}: {seg} has axis 2 labelled Window')
+              and line.endswith('run transp plane=23 first')
+              and not bad.exists(),
+              f'exit {p.returncode}: {p.stderr}')
+        p = subprocess.run(f'{gb} segment len={ln} hop={hop} < {src} | '
+                           f'{gb} {tool} {" ".join(args)} > {bad}',
+                           shell=True, capture_output=True, text=True, env=env)
+        check(f'{tool} refuses segment\'s {nd}-d output from a pipe (#366)',
+              p.returncode == 1
+              and p.stderr.strip().startswith(f'{tool}: stdin has axis 2 labelled Window'),
+              f'exit {p.returncode}: {p.stderr}')
+
+        ## the control: transp plane=23 puts the windows last, and the
+        ## tool reads them as numpy's windows cut from the same record
+        trn = work / f'{tool}_wa{nd}_trn.rsf'
+        p = run(build, 'transp', 'plane=23', seg, out=trn)
+        check(f'{tool} #366 transp plane=23 of the {nd}-d segments runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        rec  = cont if nd == 3 else cont[:1]
+        hand = np.stack([rec[:, hop * w:hop * w + ln] for w in range(nwin)])
+        hsrc = work / f'{tool}_wa{nd}_hand.rsf'
+        write_input(hsrc, hand, [rsf.Axis(ln, 0.01, 0.0, None, None),
+                                 rsf.Axis(len(rec), 1.0, 0.0, None, None),
+                                 rsf.Axis(nwin, 1.0, 0.0, None, None)])
+        check(f'{tool} #366 the transposed {nd}-d segments are numpy\'s windows',
+              read_output(trn).reshape(hand.shape).tobytes() == hand.tobytes())
+        got = {}
+        for tag, inp in (('trn', trn), ('hand', hsrc)):
+            out  = work / f'{tool}_wa{nd}_{tag}_out.rsf'
+            more = {k: work / f'{tool}_wa{nd}_{tag}_{k}.rsf' for k in outs}
+            p = run(build, tool, *args, *[f'{k}={v}' for k, v in more.items()],
+                    inp, out=out)
+            check(f'{tool} #366 runs on the {tag} {nd}-d windows',
+                  p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                break
+            got[tag] = [read_output(f).tobytes()
+                        for f in [out] + list(more.values())]
+        if len(got) == 2:
+            check(f'{tool} on the transposed {nd}-d segments gives the bytes '
+                  f'of the hand-cut windows (#366)', got['trn'] == got['hand'])
+
+
 def eventmask_ref(win, pct, ramp, L):
     '''win is (n2, n1); returns (masked, mask, plo), spec sect. 3.'''
     n1  = win.shape[-1]
@@ -3768,6 +4536,9 @@ def test_eventmask(build, work):
               f'top max {m[420:480].max()}, middle min {m[670:780].min():.4f}')
     else:
         check('eventmask F06 runs on a two-level event', False, p.stderr)
+
+    ## issue #366: segment's window axis is refused, transp plane=23 runs
+    qc_window_axis(build, work, 'eventmask', ['len=4'], ['maskout'])
 
 
 def test_winselect(build, work):
@@ -3920,6 +4691,9 @@ def test_winselect(build, work):
     p = run(build, 'winselect', f'drop={dropf}', src, out=out)
     check('winselect refuses a drop= index outside the axis',
           p.returncode != 0)
+
+    ## issue #366: segment's window axis is refused, transp plane=23 runs
+    qc_window_axis(build, work, 'winselect', ['keep=60'], ['keepout', 'rmsout'])
 
 
 def detrend_extend(v, h):
@@ -5299,6 +6073,32 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
+    ## a ref= of one axis is refused in ftan's words, whatever its count:
+    ## the curve pickpanel writes (one velocity per frequency bin) with
+    ## velocities rising was read as (velocity, velocity) points (issue
+    ## #271). n1 = 2 with a trailing axis of one is still a curve.
+    for vals, what in [(np.linspace(920.0, 1010.0, 20), 'twenty rising'),
+                       (np.linspace(1010.0, 920.0, 20), 'twenty falling'),
+                       (np.linspace(920.0, 1010.0, 19), 'nineteen')]:
+        ref1 = work / 'pd_ref_one.rsf'
+        write_input(ref1, vals.astype('=f4'),
+                    [rsf.Axis(len(vals), 0.25, 1.0, 'Frequency', 'Hz')])
+        p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref1}', 'fmin=2',
+                'fmax=7', 'vmin=800', 'vmax=2500', src, out=out)
+        check(f'pickdisp T4 refuses a ref= of one axis ({what} values) in one '
+              'line, as ftan does (issue #271)',
+              p.returncode != 0 and len(p.stderr.strip().splitlines()) == 1 and
+              'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+              f'n2 >= 2 points; ref={ref1} has one axis of {len(vals)} values'
+              in p.stderr, p.stderr[-300:])
+    ref3d = work / 'pd_ref_3d.rsf'
+    write_input(ref3d, np.column_stack([[1.0, 8.0], [c0, c0]]).astype('=f4')[None],
+                [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, 'Point', None),
+                 rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref3d}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
+    check('[control] pickdisp T4 takes n1 = 2 with a trailing axis of one as ref=',
+          p.returncode == 0, p.stderr[-300:])
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
     ## nothing for tier 1, while minlam2=1 lets the fallback in, on
@@ -5750,13 +6550,36 @@ def test_pickdisp_kernel(build, work):
                 'vmin=800', 'vmax=2500', *args, srck, out=outk)
         check(f'pickdisp K5 refuses: {msg}', p.returncode != 0 and msg in p.stderr,
               p.stderr[-300:])
-    for blk, msg in (('ZR', 'block ZR reads with J1'), ('RT', 'block RT vanishes')):
+    for blk, msg in (('ZR', 'reads with J1'), ('RT', 'vanishes')):
         srcb, _ = pd_volume_kernel(work, 2048, dt, r, cf, 'j0', names=f'ZZ,{blk}',
                                    name='pd_vol_kb.rsf')
-        p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
-                'vmin=800', 'vmax=2500', f'block={blk}', srcb, out=outk)
-        check(f'pickdisp K5 refuses {blk}', p.returncode != 0 and msg in p.stderr,
-              p.stderr[-300:])
+        for sel, lbl in ((blk, blk), ('1', f'1 ({blk})')):
+            p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
+                    'vmin=800', 'vmax=2500', f'block={sel}', srcb, out=outk)
+            check(f'pickdisp K5 refuses {blk} given as block={sel}',
+                  p.returncode != 0 and f'block {lbl} {msg}' in p.stderr, p.stderr[-300:])
+
+    ## K6, issue #368: a block by index is held to the kernel of its name
+    ## in xcorr_blocks=, and a list a window of axis 4 left with more
+    ## names than blocks is refused; by name and by index with the right
+    ## kernel, and by index on a volume with no list, the same bytes
+    base6 = [f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7', 'vmin=800', 'vmax=2500',
+             'nv=341', 'tier=1']
+    p = run(build, 'pickdisp', *base6, 'block=1', srck, out=outk)
+    check('pickdisp K6 refuses block=1, RR in the list, under kernel=j0',
+          p.returncode == 1 and 'block 1 (RR) reads with kernel=dj1, not kernel=j0' in p.stderr,
+          p.stderr[-300:])
+    src1, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', name='pd_vol_k1.rsf')
+    outs = {}
+    for tag, sel, src in (('name', 'block=RR', srck), ('index', 'block=1', srck),
+                          ('nolist', 'block=0', src1)):
+        outs[tag] = work / f'pd_k6_{tag}.rsf'
+        p = run(build, 'pickdisp', *base6, sel, 'kernel=dj1', src, out=outs[tag])
+        check(f'pickdisp K6 kernel=dj1 {sel} runs ({tag})', p.returncode == 0, p.stderr[-300:])
+    same = all(o.exists() for o in outs.values()) and \
+        len({read_output(o).tobytes() for o in outs.values()}) == 1
+    check('pickdisp K6 RR by name, by index, and by index with no list: the same bytes', same)
+    stale_blocks(build, work, 'pd_k6', src1, 'pickdisp', *base6, out=outk)
 
 
 ## ---- raytomo ---------------------------------------------------------
@@ -6240,6 +7063,33 @@ def sl_recs(work, tag, xy):
     return p
 
 
+def stale_blocks(build, work, tag, vol, tool, *args, out=None):
+    '''
+    Issue #368: vol, a volume of one block, put as the blocks ZZ and RR
+    of a named volume and windowed on axis 4 to RR, as gbwindow leaves
+    it: two names over one block. The tool must refuse it in one line
+    naming the file and both counts, for the default block and for
+    block=RR.
+    '''
+    f   = rsf.RsfFile(vol)
+    v   = np.array(f.array)
+    two = work / f'{tag}_stale2.rsf'
+    with rsf.create(two, axes=list(f.axes[:3]) + [rsf.Axis(2, 1.0, 0.0, 'Block', None)],
+                    data_format='native_float', keys={'xcorr_blocks': 'ZZ,RR'}) as w:
+        w.array[:] = np.stack([v, v]).reshape(w.array.shape)
+    one = work / f'{tag}_stale1.rsf'
+    pw  = run(build, 'window', 'n4=1', 'f4=1', two, out=one)
+    msg = f'{one} names 2 blocks in xcorr_blocks= but holds 1 (n4=1)'
+    for blk in ([], ['block=RR']):
+        p     = run(build, tool, *args, *blk, one, out=out)
+        lines = p.stderr.strip().splitlines()
+        which = blk[0] if blk else 'the default block'
+        check(f'{tool} refuses a window of axis 4 that kept every name ({which}, issue #368)',
+              pw.returncode == 0 and p.returncode == 1 and len(lines) == 1 and
+              lines[0].startswith(f'{tool}: {msg}') and 'window of axis 4' in lines[0],
+              pw.stderr + p.stderr)
+
+
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
     '''every pair's wavelet at +d/v0 (sides='+'), or at both +-d/v0 (sides='+-'),
     the station swap filled as the time reverse.'''
@@ -6331,6 +7181,7 @@ def test_pairasym(build, work):
           and np.array_equal(read_output(o_a), read_output(o_b))
           and np.allclose(read_output(o_a).reshape(-1, 9), got, rtol=1e-6),
           pa.stderr + pb.stderr)
+    stale_blocks(build, work, 'sl_s3', vp, 'pairasym', f'recs={rp}', *band, out=out2)
     ## a volume whose masters are not every station refuses
     vpm = sl_volume(work, 's3m', vol[:2], o1, dt)
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
@@ -6513,6 +7364,9 @@ def test_backproject(build, work):
     check('backproject S6 runs', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return
+    stale_blocks(build, work, 'sl_s6', vp, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4',
+                 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500',
+                 out=work / 'sl_s6_refused.rsf')
     peaks = read_output(pk).reshape(-1, 6)
     row   = peaks[1]
     check('backproject S6 the map at the source velocity peaks at the source node',
@@ -6865,10 +7719,17 @@ def test_srcloc_recs_shape(build, work):
               p.returncode != 0 and last.startswith('pickdisp: ') and f'{key}={name}' in last
               and 'n1=3' in last and 'Traceback' not in p.stderr, p.stderr[-400:])
     p0 = run(build, 'pickdisp', f'recs={prec}', f'ref={pref}', *pd, src, out=cv0)
-    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pf1}', *pd, src, out=cv)
-    check('pickdisp S15 [control] recs= and ref= of one axis are read as pairs in order, to the bit',
+    p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pref}', *pd, src, out=cv)
+    check('pickdisp S15 [control] recs= of one axis is read as pairs in order, to the bit',
           p0.returncode == 0 and p1.returncode == 0
           and np.array_equal(read_output(cv), read_output(cv0)), p0.stderr[-300:] + p1.stderr[-300:])
+    ## D14 amended 2026-12-03 (#271): ref= of one axis is a curve on its
+    ## frequency axis as pickpanel writes it, not pairs, and is refused
+    p2   = run(build, 'pickdisp', f'recs={prec}', f'ref={pf1}', *pd, src, out=cv)
+    last = p2.stderr.strip().splitlines()[-1] if p2.stderr.strip() else ''
+    check('pickdisp S15 ref= of one axis of an even count is refused in a line naming the file',
+          p2.returncode != 0 and last.startswith('pickdisp: ') and f'ref={pf1}' in last
+          and 'one axis of 4 values' in last and 'Traceback' not in p2.stderr, p2.stderr[-400:])
 
 
 def test_srcloc_nonfinite_recs(build, work):
@@ -8293,6 +9154,8 @@ def test_ftan(build, work):
     check('ftan F1 runs', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return
+    stale_blocks(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+                 'fmax=1', 'nf=1', *win, out=work / 'ft_f1_refused.rsf')
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -8757,6 +9620,8 @@ def test_eikonal(build, work):
             check(f'eikonal E1 {tag}: {k} equals the numpy evaluation of sect. 5',
                   np.allclose(g, ref[k], rtol=1e-4, atol=1e-4 if 'fast' in k else 1e-6),
                   f'{np.abs(g - ref[k]).max()}')
+    stale_blocks(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
+                 out=work / 'ek_e1_refused.rsf')
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',
@@ -9486,6 +10351,50 @@ def test_pickheatmap(build, work):
         check(f'pickheatmap H14 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
     check('pickheatmap H14 a refusal leaves nothing behind', not (work / 'hm_refused.rsf').exists())
 
+    ## H14, D18 (issue #369): ref= layouts other tools write are refused;
+    ## the picks and qout= of the H1 run are pairs on axis 2, labelled Pair
+    fax = ax(P['nf'], float(Q['tdf']), P['fmin'], 'Frequency', 'Hz')
+    pd = pd_ref(work, [0.5, 1.0, 1.5, 2.0, 2.5, 3.0], [900.0, 850.0, 800.0, 760.0, 740.0, 730.0],
+                name='hm_pdref.rsf')
+    two = work / 'hm_two.rsf'
+    write_input(two, np.vstack([gref, gref]).astype('=f4'), [fax, ax(2, 1.0, 0.0, None, None)])
+    for rf, msg in ((work / 'hm_h1_picks.rsf', '12 curves on a Pair axis'),
+                    (work / 'hm_h1_q.rsf', '12 curves on a Pair axis'),
+                    (pd, 'n1 = 2 and axis 1 not in Hz'), (two, 'has two rows')):
+        p = run(build, 'pickheatmap', f'pairs={paths["p6"]}', f'ref={rf}', *hm_args(P),
+                paths['dots'], out=work / 'hm_refused_ref.rsf')
+        last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+        check(f'pickheatmap H14 D18 refuses ref={rf.name}: {msg}',
+              p.returncode == 1 and last.startswith(f'pickheatmap: ref={rf}') and msg in last,
+              p.stderr)
+    check('pickheatmap H14 D18 a refused ref= leaves nothing behind',
+          not (work / 'hm_refused_ref.rsf').exists())
+
+    ## the layouts still read: one pair's curve on a Pair axis, three rows
+    ## (the third), four with p95wt=0 (the third), as H1's reference does
+    rows = np.vstack([gref * 3, gref * 2, gref, gref * 1.5]).astype('=f4')
+    lays = (('pair1', gref[None, :], 'Pair', []), ('row3', rows[:3], None, []),
+            ('row4', rows, 'Percentile', ['p95wt=0']))
+    for nm, arr, lab, extra in lays:
+        rf = work / f'hm_ref_{nm}.rsf'
+        write_input(rf, arr.astype('=f4'), [fax, ax(len(arr), 1.0, 0.0, lab, None)])
+        p, gl, _, _ = hm_run(build, work, f'd18{nm}', paths['dots'], f'pairs={paths["p6"]}',
+                             f'ref={rf}', *hm_args(P, extra))
+        check(f'pickheatmap H14 D18 ref= of layout {nm} picks as H1 does, to the byte',
+              gl is not None and gl.tobytes() == got.tobytes(), p.stderr)
+    p, _, _, r4 = hm_run(build, work, 'd18blend', paths['dots'], f'pairs={paths["p6"]}',
+                         f'ref={work / "hm_ref_row4.rsf"}', *hm_args(P))
+    wt = np.clip(1 - (tfrq - HM_F32(P['fmin'])) / HM_F32(P['fmax'] - P['fmin']), 0, 1) * 0.92
+    check('pickheatmap H14 D18 four rows still blend the third and fourth by p95wt=',
+          r4 is not None and np.allclose(r4, (1 - wt) * rows[2] + wt * rows[3], rtol=1e-5),
+          p.stderr)
+    hz = work / 'hm_ref_hz2.rsf'
+    write_input(hz, np.array([900.0, 700.0], '=f4'), [ax(2, 2.0, 0.4, 'Frequency', 'Hz')])
+    p, _, _, rh = hm_run(build, work, 'd18hz', paths['dots'], f'pairs={paths["p6"]}', f'ref={hz}',
+                         *hm_args(P))
+    check('pickheatmap H14 D18 a curve on two frequencies in Hz is read',
+          rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
+
 
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
@@ -9941,6 +10850,38 @@ def test_zerocross(build, work):
         check(f'zerocross Z9 refuses: {msg}', pb.returncode == 0 and p.returncode != 0 and
               msg in p.stderr, p.stderr)
     check('zerocross Z9 a refusal leaves nothing behind', not (work / 'zc_refused.rsf').exists())
+
+    ## Z10, issue #368: a block by index takes the kernel of its name in
+    ## xcorr_blocks=, as the name does, and a list a window of axis 4 left
+    ## with more names than blocks is refused; RR by name, by index, and
+    ## by index with kernel=dj1 on a volume with no list, the same bytes
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'block=1', named,
+            out=work / 'zc_refused.rsf')
+    check('zerocross Z10 refuses block=1, RT in the list',
+          p.returncode == 1 and 'block 1 (RT) has no diffuse-field kernel' in p.stderr, p.stderr)
+    v2  = read_output(paths2['vol'])
+    rr  = {'vol': work / 'zc_rr.rsf', 'recs': paths2['recs']}
+    write_input(rr['vol'], np.stack([v, v2]), [rsf.Axis(801, 0.05, -20.0, None, None),
+                                               rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(2, 1.0, 0.0, None, None)])
+    pn = run(build, 'put', 'xcorr_blocks=ZZ,RR', rr['vol'], out=work / 'zc_rr_named.rsf')
+    rr['vol'] = work / 'zc_rr_named.rsf'
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'block=1', 'kernel=j0', rr['vol'],
+            out=work / 'zc_refused.rsf')
+    check('zerocross Z10 refuses block=1, RR in the list, under kernel=j0',
+          pn.returncode == 0 and p.returncode == 1 and
+          'block 1 (RR) reads with kernel=dj1, not kernel=j0' in p.stderr, p.stderr)
+    got10 = {}
+    for tag, src, args in (('name', rr, ['block=RR']), ('index', rr, ['block=1']),
+                           ('nolist', paths2, ['block=0', 'kernel=dj1'])):
+        p, got10[tag] = zc_run(build, work, f'z10{tag}', src, *base, 'smin=0', *args)
+        check(f'zerocross Z10 {" ".join(args)} runs ({tag})', got10[tag] is not None, p.stderr)
+    check('zerocross Z10 RR by name, by index, and by index with no list: the same bytes, '
+          'Z5\'s', all(g is not None for g in got10.values()) and g5 is not None and
+          all(got10[t][k].tobytes() == g5[k].tobytes() for t in got10 for k in g5))
+    stale_blocks(build, work, 'zc_z10', paths2['vol'], 'zerocross', f'recs={paths["recs"]}',
+                 out=work / 'zc_refused.rsf')
 
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
@@ -11560,11 +12501,13 @@ def main():
         test_window(build, work)
         test_segment(build, work)
         test_smooth(build, work)
+        test_in_keys(build, work)
         test_attr(build, work)
         test_cat(build, work)
         test_transp(build, work)
         test_pad(build, work)
         test_reverse(build, work)
+        test_derived_origins(build, work)
         test_put(build, work)
         test_scale(build, work)
         test_add(build, work)

@@ -89,7 +89,7 @@ _gb_params() {
     scale) echo "dscale= rscale= axis=" ;;
     segment) echo "len= hop=" ;;
     slant) echo "p0= dp= np= inv= x0= dx= nx=" ;;
-    smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat=" ;;
+    smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat= mem=" ;;
     sort) echo "order= absolute=" ;;
     spike) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9= nsp= mag= k1= k2= k3= k4= k5= k6= k7= k8= k9=" ;;
     spray) echo "axis= n= d= o= label= unit=" ;;

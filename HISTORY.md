@@ -103,24 +103,43 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ac09358b` (2026-12-04) u18: pickdisp's example of the converted ref= curve is exempt, as its pair geometry does not depend on the band (#362's example)
 - `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
+- `430d4634` (2026-12-04) in: a comment names the python package's io/info.py without the project's name, as check_hardcoded_name asks
+- `e8345d61` (2026-12-04) pickheatmap: the generated manual page carries the merged curves= and ref= rows (codegen)
+- `940ec512` (2026-12-04) test_file: the expected GB_DATAPATH messages have room for the longest root, path and output, so gcc's -Wformat-truncation passes (the c core legs of #325)
 - `f9f7c55b` (2026-12-04) Merge fix-tmp-leak: tests: the suites sweep the folders failed or stopped runs left under the temp root (#389) (#390); HISTORY kept newest first
 - `7e95e14f` (2026-12-04) Merge fix-309-only: test_reference: --only runs the reference checks of the tools named (#309) (#383); HISTORY kept newest first
 - `48d8d652` (2026-12-04) Merge fix-311-stamp: stamp_headers: a python file's banner above its docstring is left as written (#311) (#379); HISTORY kept newest first
 - `e1d1799e` (2026-12-04) Merge fix-304-seamtest: check_seam: a run() the function suite never takes fails the gate by name (#304) (#364); HISTORY kept newest first
+- `6a65cc0c` (2026-12-04) Merge fix-261-methods: manuals: the noise= rows of eikonal and ftan point at a file the repository holds (#346); HISTORY kept newest first
 - `2f9bbbbd` (2026-12-04) Merge fix-267-300-310-install: install: make uninstall, no stale tool link, and the modulefile names the install-time prefix (#267, #300, #310) (#357); HISTORY kept newest first
 - `b69f5b9d` (2026-12-04) Merge fix-290-failures: flow: a local run names every task that failed and gb status keeps saying failed (#356); HISTORY kept newest first
+- `51be1126` (2026-12-04) Merge fix-262-missing: launcher: a python-backed tool refuses an old python, a missing package and a missing file in one line, never a traceback (#385); HISTORY kept newest first
+- `10b171e0` (2026-12-04) Merge fix-block-index-kernel: a block given by index meets the kernel of its name, and a block list that no longer matches n4 is refused (#368; amends ADR 0072 item 5) (#382); HISTORY kept newest first
 - `afe7e746` (2026-12-04) Merge fix-292-why-code: flow: gb why names the file and function of an action's code that changed (#355); HISTORY kept newest first
 - `512f1bcc` (2026-12-04) Merge fix-238-interrupt: flow: an interrupted gb run says so in a line and leaves no output without its record (#354); HISTORY kept newest first
+- `d3d8622f` (2026-12-04) Merge fix-transp-epoch: transp, spray, window: epoch<i>, coord<i> and coord_<name>_axis move with their axes, as rsf-v1.md says (#367) (#381); HISTORY kept newest first
 - `bbc684cc` (2026-12-04) Merge fix-236-cancel: flow: gb cancel cancels and counts only the jobs the queue still holds (#352); HISTORY kept newest first
 - `a9fe9238` (2026-12-04) Merge fix-233: flow: a finished job's record waits two minutes for its output to be seen (NFS) (#342); HISTORY kept newest first
 - `413971eb` (2026-12-04) Merge fix-253-find: find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss (#387); HISTORY kept newest first
 - `b106379d` (2026-12-04) Merge fix-251: gb doc and gb find take a tool's name as gb list prints it (#318); HISTORY kept newest first
+- `bc3c4aa8` (2026-12-04) Merge perf-171-172: smooth: the time no longer grows with rect, under mem=; and a Mac builds with OpenMP when asked (#230); HISTORY kept newest first
+- `9db2b0d1` (2026-12-04) Merge fix-249-datapath: libgb: a GB_DATAPATH that cannot be written is refused with the variable, its value and the output named (#249) (#325); HISTORY kept newest first
+- `37ca20e6` (2026-12-04) Merge fix-271-pickdisp-ref: pickdisp: a ref= of one axis is refused, as in ftan and eikonal, and D14 is amended for ref= alone (#271) (#362); HISTORY kept newest first
+- `8af44bfe` (2026-12-04) Merge fix-337-segment: segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none (#361); HISTORY kept newest first
+- `4a2df8f1` (2026-12-04) Merge fix-283-inkeys: in: gbin --json of an rsf file carries its free keys and history, as a store's report does (part of #283) (#386); HISTORY kept newest first
+- `5d2e4887` (2026-12-04) Merge fix-256-outonce: cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe (part of #256) (#384); HISTORY kept newest first
 - `e9aa04b6` (2026-12-04) Merge fix-orphans-link: orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed (#327, #339) (#400); HISTORY kept newest first
 - `fdbf3925` (2026-12-04) Merge fix-334: docs: PLAN.md sect. 6.4 states the stat tier's whole-second time rule, and the flow suite tour names all 43 adversarial scenarios (#334) (#396); HISTORY kept newest first
 - `d4e0743d` (2026-12-04) Merge fix-sf3d-r6: specfem3d: a step count past 2^31 - 1 warns, deck.json is RFC 8259 json, and cubes not on one grid are refused before any folder (#329, #328, #330) (#401); HISTORY kept newest first
+- `9a5d0555` (2026-12-04) Merge fix-heatmap-ref-layout: pickheatmap: a ref= of pickdisp, ftan or pickheatmap picks, a pickdisp-style pair list, or two rows is refused, not read by row count (#369) (#380); HISTORY kept newest first
+- `ef808b22` (2026-12-04) Merge fix-qc-window-axis: eventmask, winselect: the windows segment writes on axis 2 are refused, with transp plane=23 named (#366) (#377); HISTORY kept newest first
+- `b38a243f` (2026-12-04) Merge fix-265-slant: slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64 (#265) (#322); HISTORY kept newest first
 - `f73092ec` (2026-12-04) Merge fix-326: mtuq: fit_ok is read by its json form, and what is no flag is left out and said (#326) (#399); HISTORY kept newest first
+- `af3457bc` (2026-12-04) Merge fix-268-294-origins: window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names (#268, #294) (#321); HISTORY kept newest first
 - `4f5ad671` (2026-12-04) Merge rulings-r5: The maintainer's round-5 rulings: sac.write refuses a non-finite b and writes other non-finite floats unset (#216), a NaN survey limit is refused with every other reason (#220), ADR 0008 stands (#221) (#335); HISTORY kept newest first
+- `cf160be3` (2026-12-04) Merge perf-173-transp-math: transp, math: the swap gathers the writes of four slices in one pass, and the expression runs a step at a time over a block; the outputs are the same bytes (two boxes of #173) (#297); HISTORY kept newest first
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
@@ -151,53 +170,83 @@ Newest entries appear at the top of each section.
 - `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
 - `223f8756` (2026-12-04) docs: PLAN.md sect. 6.4 states the whole-second time rule of the stat tier, and the flow suite tour names every adversarial scenario
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `3a9cb83e` (2026-12-04) in: the put example of gb doc in expects a whole line, note="field"
+- `d6010e1d` (2026-12-04) in: gbin's text report lists the free keys after the axes, each at its last binding
+- `ee2d5afb` (2026-12-04) grey, wiggle, graph: help, gb doc and the manual say pack= and binary= are ignored
 - `be804fcc` (2026-12-04) tests: the suites sweep the folders failed or stopped runs left under the temp root (#389)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
+- `754b1a29` (2026-12-04) manuals: pickheatmap and zerocross say in words what their method follows
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
+- `b836b79e` (2026-12-04) flow: the engine starts a python-backed tool with the launcher's new bootstrap and names the tool in GB_TOOL
+- `5b87f451` (2026-12-04) passive: a block given by index meets the kernel of its name in xcorr_blocks=, and a list that no longer matches its blocks is refused (issue #368)
+- `ba9d592d` (2026-12-04) transp, spray, window: epoch<i>, coord<i> and coord_<name>_axis follow their axis (issue #367)
+- `8672142c` (2026-12-04) pickheatmap: a ref= of pairs' picks, a reference built for pickdisp, or two rows is refused (issue #369)
+- `85798b4b` (2026-12-04) fix: eventmask and winselect refuse the windows segment writes on axis 2 and say to run transp plane=23 first (issue #366)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `9d78339b` (2026-12-03) pickdisp: the conversion example runs pickdisp on the converted curve, as an example of a tool must
+- `c04f84a1` (2026-12-03) pickdisp: the conversion of pickpanel's curve is an example, so the description fits C99's 4095
+- `e682c12c` (2026-12-03) pickdisp: D14 amended for ref= alone, S15 updated, and the manual says how pickpanel's curve becomes a ref=
 - `052a0ffa` (2026-12-03) flow: a local run names every task that failed and gb status keeps saying failed
 - `4a71c9a1` (2026-12-03) flow: gb why names the file and function of an action's code that changed
 - `ef78457f` (2026-12-03) find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss
 - `68b6d668` (2026-12-03) flow: an interrupted gb run says so in a line and leaves no output without its record
+- `0a4d492d` (2026-12-03) in: gbin --json of an rsf file carries its free keys and history, as a store's report does
+- `671a7604` (2026-12-03) cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
+- `e42ef99f` (2026-12-03) launcher: a python-backed tool refuses an old python, a missing package and a missing file in one line, never a traceback
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `c5e758fc` (2026-12-03) install: make uninstall, no stale tool link, and the modulefile names the install-time prefix
 - `d365053f` (2026-12-03) test_reference: --only runs the reference checks of the tools named
 - `4f24a29b` (2026-12-03) check_seam: a run() the function suite never takes fails the gate by name
 - `5dbdb28a` (2026-12-03) stamp_headers: a python file's banner above its docstring is left as written
 - `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds
+- `3c63c33c` (2026-12-03) segment: the generated manual page and registry carry the epoch sentence (codegen)
+- `64e45803` (2026-12-03) segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `aa3178d7` (2026-12-03) manuals: the noise= rows of eikonal and ftan point at a file the repository holds
 - `879c1b32` (2026-12-03) flow: a finished job's record waits two minutes for its output to be seen
 - `611be926` (2026-12-03) adr 0008: the maintainer ruled that it stands, the engine keeping its own core, with the finding of #221 fixed
 - `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
 - `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
+- `825e3cbd` (2026-12-03) slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64
+- `4dfd3e8f` (2026-12-03) window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names
+- `ef9fb88e` (2026-12-03) pickdisp: a ref= of one axis is refused in ftan's words, not read as pairs
+- `959c70ea` (2026-12-03) libgb: a GB_DATAPATH that cannot be written is refused with the variable, its value and the output named
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
 - `38db18e6` (2026-12-03) reviews: U12 times a header by the least of seven reads, and a line read in under 10 ms is not the defect
+- `609961b6` (2026-12-03) smooth: the refusal gives its two sizes with no exponent, the need rounded up
 - `00c416e4` (2026-12-03) flow: a tool that is not found is told apart by whose tool it is (#242)
 - `7c2b2786` (2026-12-03) gb doc and gb find take a tool's name as gb list prints it (#251)
 - `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
 - `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `b512c4f7` (2026-12-03) math: a trace under four samples runs a sample at a time, as it did
 - `899815d8` (2026-12-03) plot: a pdf or an svg is the same bytes on every run (#235)
+- `9991420e` (2026-12-03) transp: one write alone keeps the loop it always had, and a group is at most a quarter of the tile
 - `68033668` (2026-12-03) libgb: a discard closes its binary before taking back its directories (#234)
 - `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
 - `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
 - `cfb8df90` (2026-12-03) flow: an input the first tool of a pipeline does not read is refused (#232)
 - `1a360aba` (2026-12-03) jointvs: a negative zero given to run() or on the command line reaches the numerics as -0, as it did before the conversion
+- `67923488` (2026-12-03) math: the expression runs a step at a time over a block of samples
+- `566084b3` (2026-12-03) transp: the writes of four slices are gathered in one pass where the pieces are small
 - `f9ebd533` (2026-12-03) jointvs: run() is the tool as a function, returning the volume and its eleven side outputs by name; main parses, runs and writes
 - `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
+- `3196723b` (2026-12-03) smooth: the time does not grow with rect, the input is held once, and mem= states what is held
+- `88008fb4` (2026-12-03) build: a Mac builds with OpenMP when asked, OPENMP=y, and on one thread by default, as before
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
 - `ea65d7eb` (2026-12-03) docs: the location spec counts the 59 runs of hypoloc and ddreloc that were compared
+- `a7b9c930` (2026-12-03) build: a Mac with Homebrew's libomp builds with OpenMP, and the build says in one line whether it is on
 - `326d2381` (2026-12-03) ddreloc: no event in the system leaves the grid of the fields, and one given off it is left out
 - `e0be93e5` (2026-12-03) attestation: the Kilauea sources include the prototype read for gabbro-passive's array-beam example
 - `0f388b8c` (2026-12-03) surface-wave spec: D6 and D7 are ruled, both for 1.1
