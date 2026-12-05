@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5c64c187` (2026-12-04) test_reference: ttfield's start-level reference keeps its equals signs in one column
 - `9ec00c1b` (2026-12-04) ttfield: the spec gives the output type in the same words as the page
 - `d0207066` (2026-12-04) ttfield: a double velocity cube or stations= is solved in double and its fields written as double
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
