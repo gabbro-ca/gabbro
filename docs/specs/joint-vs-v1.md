@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-04 21:43 MST
+Updated 2026-12-04 21:44 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amendment proposed 2026-11-29 (the `alphav=` and `startrule=` options), not yet ruled; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 (the rows the Kilauea start column fits) not yet ruled, which we haven't clarified yet; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -554,7 +554,7 @@ methods, tested against disba as a black box").
 - **D4, the start column.** An input here; `fit_column` could follow
   as a single-column mode, or the single-column ladder already in
   `jointvs` (no `cells=`) can make one.
-  *Amendment proposed 2026-11-29 00:57 MST, not yet ruled:* the second, with
+  *Amendment proposed 2026-11-29 00:57 MST:* the second, with
   the two pieces the ladder lacked. `startrule=powerlaw` makes the
   program's start (the power law through the $\lambda/3$ points) and
   `alphav=` its pull toward that start; the defaults (`file`, 0) leave
@@ -563,9 +563,15 @@ methods, tested against disba as a black box").
   cent (P6). The maintainer asked on 2026-11-28 to state the start in
   the papers with a note for now and to build the tool; the Kilauea flow
   makes the column with this and passes it as `start=` of the volume.
-  To rule: the two options as named; whether the flow keeps the rows of
-  2026-10-07 (the start of record) or fits the frozen vector's array
-  rows (a new start, and a new model).
+  Two points to rule: (1) the two options as named; (2) whether the
+  flow keeps the rows of 2026-10-07 (the start of record) or fits the
+  frozen vector's array rows (a new start, and a new model).
+  *Ruled 2026-12-03 by the maintainer, point 1:* `startrule=powerlaw`
+  and `alphav=` go in as named; the amendment is no longer a proposal
+  on that point. *Note 2026-12-04 21:44 MST:* point 2, which array rows
+  the Kilauea start column fits, waits for the maintainer's ruling,
+  which we haven't clarified yet; it follows a comparison of the two
+  columns, each made by `startrule=powerlaw` with P6's settings.
 - **D5, the gathers of `refrhead`.** `offgather` bins every pair; the
   in-line selection about a persistent source (azimuth tolerance,
   master distance from the source, even and odd halves) is the
