@@ -1147,6 +1147,205 @@ def test_values(tmp):
     edit()
 
 
+def test_steps(tmp):
+    '''
+    a step count above 2^31 - 1, the largest four-byte signed integer,
+    builds with a warning naming NSTEP, NTSTEP_BETWEEN_OUTPUT_SEISMOS,
+    t_rec and dt, and both Par_files carry it; one at 2^31 - 1 and the
+    suite's 400 steps warn of nothing (issue #329, ruled 2026-12-03
+    23:16 MST).
+    '''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    i4  = 2 ** 31 - 1
+
+    def deck(name, settings):
+        m = small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+
+    def steps(name):
+        '''NSTEP and NTSTEP_BETWEEN_OUTPUT_SEISMOS of both Par_files.'''
+        out = []
+        for fn in ('Par_file', 'Par_file.force'):
+            pf = (tmp / name / 'DATA' / fn).read_text().splitlines()
+            out += [l.split('=')[1].split()[0] for l in pf
+                    if l.split('=')[0].strip() in ('NSTEP', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS')]
+        return out
+
+    def said(man):
+        return [w for w in man['checks']['warnings'] if 'NSTEP' in w]
+    for name, what, s, n, warns in (('st_base', '[control] the suite\'s deck, 400 steps', SET, 400, False),
+                                    ('st_edge', '[control] t_rec = 2147483.647 s at dt = 0.001 s, 2^31 - 1 steps',
+                                     dc.replace(SET, t_rec=2147483.647, dt=0.001), i4, False),
+                                    ('st_over', 't_rec = 2147483.648 s at dt = 0.001 s, 2^31 steps',
+                                     dc.replace(SET, t_rec=2147483.648, dt=0.001), i4 + 1, True),
+                                    ('st_big', 't_rec = 2 s at dt = 1e-10 s',
+                                     dc.replace(SET, dt=1e-10), 20000000000, True),
+                                    ('st_huge', 't_rec = 1e290 s at dt = 1e-10 s',
+                                     dc.replace(SET, t_rec=1e290, dt=1e-10), int(round(1e290 / 1e-10)), True)):
+        try:
+            man = deck(name, s)
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        check(steps(name) == [str(n)] * 4, f'{what}: the Par_files hold {steps(name)}, not {n}')
+        w = said(man)
+        if not warns:
+            check(not w, f'{what}: a warning of its steps {w}')
+            continue
+        check(len(w) == 1 and all(k in w[0] for k in (f'NSTEP = {n}', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS',
+                                                      f't_rec = {s.t_rec!r} s', f'dt = {s.dt!r} s',
+                                                      f'2^31 - 1 = {i4}')),
+              f'{what}: no warning naming NSTEP, t_rec and dt in {man["checks"]["warnings"]}')
+        check(json.loads((tmp / name / 'deck.json').read_text())['checks']['warnings'] == man['checks']['warnings'],
+              f'{what}: deck.json does not record the warning')
+
+
+def test_json(tmp):
+    '''
+    deck.json is RFC 8259 json: a float that is not finite in a deck
+    that builds (an infinite limit, pml_m and pml_f0 under Stacey, an
+    f_unit that only warns, a t_min_s of the checks) is written as the
+    text NaN, Infinity or -Infinity, which the bridge reads back as the
+    float, and a deck without one is written as before (issue #328).
+    '''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    nan = float('nan')
+    inf = float('inf')
+
+    def deck(name, settings):
+        m = small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+
+    def strict(path):
+        '''deck.json read as RFC 8259 json, None when it holds a bare NaN or Infinity.'''
+        def no(word):
+            raise ValueError(word)
+        try:
+            return json.loads(Path(path).read_text(), parse_constant=no)
+        except ValueError:
+            return None
+
+    def same(a, b):
+        return a == b or (isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b))
+    ## the control: a deck with no such value is written as json.dumps
+    ## wrote it before
+    man = deck('js_base', SET)
+    check((tmp / 'js_base' / 'deck.json').read_text() == json.dumps(man, indent=1, default=float) + '\n',
+          '[control] the base deck.json is not written as before')
+    cases = (('cfl_refuse = inf', {'cfl_refuse': inf}, [('settings', 'cfl_refuse', 'Infinity')]),
+             ('cfl_refuse = numpy float32 inf', {'cfl_refuse': np.float32(inf)},
+              [('settings', 'cfl_refuse', 'Infinity')]),
+             ('ppw_warn = -inf', {'ppw_warn': -inf},
+              [('settings', 'ppw_warn', '-Infinity'), ('layer', 't_min_s', '-Infinity')]),
+             ("absorbing = 'stacey', pml_m = pml_f0 = nan", {'absorbing': 'stacey', 'pml_m': nan, 'pml_f0': nan},
+              [('settings', 'pml_m', 'NaN'), ('settings', 'pml_f0', 'NaN')]),
+             ('f_unit = nan', {'f_unit': nan}, [('settings', 'f_unit', 'NaN')]))
+    for i, (what, kw, keys) in enumerate(cases):
+        d = tmp / f'js{i}'
+        try:
+            deck(d.name, dc.replace(SET, **kw))
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        js = strict(d / 'deck.json')
+        check(js is not None, f'{what}: deck.json is not RFC 8259 json')
+        if js is None:
+            continue
+        settings, _, _, man = sf._settings_of(d)
+        for part, key, text in keys:
+            got  = [r[key] for r in js['checks']['layers']] if part == 'layer' else [js[part][key]]
+            back = ([r[key] for r in man['checks']['layers']] if part == 'layer'
+                    else [getattr(settings, key)])
+            check(got and all(g == text for g in got), f'{what}: deck.json records {key} as {got}, not {text!r}')
+            check(all(same(b, float(text)) for b in back), f'{what}: {key} reads back as {back}')
+        run = None
+        try:
+            run = sf.write_source(d, position(), 'Mrr')
+        except Exception as exc:
+            check(False, f'{what}: write_source: {type(exc).__name__}: {exc}')
+        check(run is not None and (run / 'DATA' / 'CMTSOLUTION').read_bytes()
+              == (sf.write_source(tmp / 'js_base', position(), 'Mrr') / 'DATA' / 'CMTSOLUTION').read_bytes(),
+              f'{what}: the Mrr run differs from the base deck\'s')
+    ## the reader takes the text, and a bare NaN of a deck.json written
+    ## before, where a number is expected; text stays text
+    d   = tmp / 'js_base'
+    man = json.loads((d / 'deck.json').read_text())
+    man['settings'].update(f_unit='NaN', cfl_refuse='Infinity', network='NaN')
+    man['frame']['e0'] = nan
+    (d / 'deck.json').write_text(json.dumps(man))
+    settings, _, frame, _ = sf._settings_of(d)
+    check(same(settings.f_unit, nan) and settings.cfl_refuse == inf and settings.network == 'NaN'
+          and same(frame.e0, nan), f'deck.json read back as {settings}, {frame}')
+    refuses(lambda: sf.write_source(d, position(), 'Fz'), 'a force run of a deck.json whose f_unit is "NaN"',
+            'Settings.f_unit = nan: ', sf.Specfem3dError)
+
+
+def test_grids(tmp):
+    '''
+    vp, vs and rho not on one grid, by an axis or by the shape of an
+    array, are refused by check_deck in a sentence naming the three
+    grids, with every other reason, before any file or folder, and
+    never in numpy's ValueError; the ratio vp/vs and the checks per
+    layer, which read vs at vp's nodes, are left out (issue #330).
+    '''
+    import dataclasses as dc
+    tpl  = HERE / 'data' / 'templates'
+    E    = sf.Specfem3dError
+    nan  = float('nan')
+    xy   = small_model()['vp'][1][:2]
+    grid = 'vp, vs and rho are on different grids: '
+    fast = dc.replace(SET, dt=0.025, dt_sample=0.025)
+    cfl  = 'layer 2 (-1000 to 400 m): Courant number 1.042 above 0.6; lower dt'
+
+    def model(name=None, arr=None, z=None, vs=1000.0):
+        '''the suite's small model, vs of vs m/s, and name on the array arr and the z axis z.'''
+        m = small_model(vs=vs)
+        if name:
+            a, ax = m[name]
+            m[name] = (a if arr is None else arr, xy + [z] if z else ax)
+        return m
+
+    def deck(name, m, settings=SET):
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+    z15   = (-4000.0, 400.0, 15)
+    z410  = (-4000.0, 410.0, 14)
+    cases = (('vs on a z spacing of 410 m', model('vs', z=z410), SET, [grid], 1),
+             ('vs on 15 z nodes', model('vs', np.full((15, 9, 9), 1000.0), z15), SET, [grid], 1),
+             ('rho on 15 z nodes', model('rho', np.full((15, 9, 9), 2000.0), z15), SET, [grid], 1),
+             ('vs an array of 15 z nodes on the axes of 14', model('vs', np.full((15, 9, 9), 1000.0)), SET,
+              [grid, '(-4000.0, 400.0, 14)] in an array of shape (15, 9, 9)'], 1),
+             ('vs on a z spacing of 410 m beside dt = nan', model('vs', z=z410), dc.replace(SET, dt=nan),
+              [grid, 'Settings.dt = nan: '], 2),
+             ('vs of 1700 m/s on a z spacing of 410 m, vp/vs 1.06', model('vs', z=z410, vs=1700.0), SET, [grid], 1),
+             ('vs on a z spacing of 410 m, a Courant number too high', model('vs', z=z410), fast, [grid], 1),
+             ('[control] vs of 1700 m/s on one grid', model(vs=1700.0), SET, ['vp/vs falls to 1.059'], 1),
+             ('[control] one grid, a Courant number too high', model(), fast, [cfl], 1))
+    for i, (what, m, s, needles, count) in enumerate(cases):
+        out = tmp / f'gr{i}'
+        try:
+            deck(out.name, m, s)
+            check(False, f'{what}: no refusal')
+        except E as exc:
+            why = str(exc).splitlines()[1:]
+            check(all(n in str(exc) for n in needles) and len(why) == count,
+                  f'{what}: {str(exc)!r} lacks {needles}, or has not {count} reason(s)')
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+        check(not out.exists(), f'{what}: a refused deck made {out}')
+    ## check_deck alone refuses them, and write_tomography keeps its own
+    ## refusal
+    m = model('vs', z=z410)
+    refuses(lambda: sf.check_deck(MESH, FRAME, SET, m, small_top(), stations_near(), [position()]),
+            'check_deck of vs on a z spacing of 410 m', grid, E)
+    refuses(lambda: sf.write_tomography(tmp / 'gr.xyz', m['vp'], m['vs'], m['rho']),
+            'write_tomography of vs on a z spacing of 410 m', 'on different grids', E)
+
+
 def test_numbers(tmp):
     '''a number the decimals of its file cannot hold is written in full.'''
     import dataclasses as dc
@@ -1996,6 +2195,9 @@ def main():
         test_deck(tmp)
         test_refusals(tmp)
         test_values(tmp)
+        test_steps(tmp)
+        test_json(tmp)
+        test_grids(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)

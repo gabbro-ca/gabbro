@@ -116,6 +116,9 @@ Newest entries appear at the top of each section.
 - `0a789abd` (2026-12-04) Merge coverage-main: coverage: the workflow runs on main only, not on a pull request (ruling of 2026-12-04 14:15 MST) (#394); HISTORY kept newest first
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
+- `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
+- `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
+- `c4fe0bda` (2026-12-04) specfem3d: a step count above 2^31 - 1 builds with a warning naming NSTEP, t_rec and dt
 - `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone

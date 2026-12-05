@@ -60,7 +60,8 @@ import numpy as np
 
 from . import specfem2d as _sf2
 from . import specfem3d as _sf3
-from .specfem3d import GLL_GAP, NGLL, Specfem3dError, _limit, _num, _slack
+from .specfem3d import (GLL_GAP, INT4, NGLL, Specfem3dError, _json_dumps, _json_number, _limit, _num,
+                        _numbers_of, _slack)
 
 SHOULDER     = 2.5                        # [x fpeak] the wavelet's high-frequency shoulder
 COURANT      = 0.4                        # of the smallest GLL spacing over the fastest vp
@@ -943,6 +944,14 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     m   += m % 2
     m    = max(m, 2)
     DT   = dt / m
+    ## a step count above a four-byte integer is noted: what the solver
+    ## reads NSTEP into we haven't clarified yet (issue #329)
+    if (nt + 1) * m > INT4:
+        notes.append(f'NSTEP = {(nt + 1) * m}, the steps of the wavelet\'s nt = {nt} samples at '
+                     f'dt = {dt!r} s in m = {m} solver steps each, written as NSTEP and '
+                     f'NTSTEP_BETWEEN_OUTPUT_SEISMOS of the Par_file, is above 2^31 - 1 = {INT4}, '
+                     f'the largest four-byte signed integer; whether xspecfem3D reads it into one '
+                     f'we haven\'t clarified yet')
     rows, warn, refuse = _resolution(layers, hsem, fpeak, m, s, off)
     for w_ in warn:
         log(f'warning, resolution: {w_}')
@@ -1300,7 +1309,9 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
     '''
     Check and write the input files of one survey (sect. 11.4): DATA/,
     the mesher's files, the tomography file, OUTPUT_FILES/DATABASES_MPI
-    and deck.json. Nothing is written when anything is refused.
+    and deck.json, a float that is not finite as the text NaN,
+    Infinity or -Infinity (sect. 3). Nothing is written when anything
+    is refused.
 
     Args:
         root              (str)           : the folder (its own run folder)
@@ -1371,7 +1382,7 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
                        ('mesh_par_template', mesh_par_template)) if v is not None}
     deck.update({'settings': asdict(s), 'written': time.strftime('%Y-%m-%d %H:%M %Z'),
                  'gabbro': __version__, 'seconds': round(time.time() - t_start, 1)})
-    (root / 'deck.json').write_text(json.dumps(deck, indent=1, default=_json) + '\n')
+    (root / 'deck.json').write_text(_json_dumps(deck, _json))
     b = plan['box']
     log(f'survey {root} ({plan["kind"]}): box x {b["xmin"]:g} to {b["xmax"]:g} m, y '
         f'{b["ymin"]:g} to {b["ymax"]:g} m, depth {plan["zb"]:g} m; {plan["nex"]} x '
@@ -1443,6 +1454,14 @@ def _deck_of(root):
         raise Specfem3dError(f'{root}/deck.json is not a survey\'s (mode '
                              f'{deck.get("mode")!r}); import_position reads the earthquake '
                              f'mode\'s runs')
+    ## the parts that hold numbers, a float that is not finite as its
+    ## text (_json_number); the input paths and the warnings are text
+    for part in ('origin', 'box', 'mesh', 'solid', 'source', 'time', 'node_offsets', 'resolution',
+                 'clean_until', 'counts', 'stations', 'absorb', 'water', 'seafloor', 'topo', 'seconds'):
+        if part in deck:
+            deck[part] = _json_number(deck[part])
+    if isinstance(deck.get('settings'), dict):
+        deck['settings'] = _numbers_of(SurveySettings, deck['settings'])
     return deck
 
 

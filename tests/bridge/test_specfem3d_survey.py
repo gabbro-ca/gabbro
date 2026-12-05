@@ -609,6 +609,28 @@ def test_settings(tmp, base):
            msub_warn=10 ** 400)
     check(files_of(d / 'lims') == files_of(base / 'deck'),
           '[control] infinite limits built another survey')
+    ## its deck.json is RFC 8259 json, each infinite limit the text
+    ## Infinity or -Infinity, which _deck_of reads back as the float; a
+    ## survey with none is written as json.dumps wrote it before (issue
+    ## #328)
+    def no(word):
+        raise ValueError(word)
+    try:
+        js = json.loads((d / 'lims' / 'deck.json').read_text(), parse_constant=no)
+    except ValueError as exc:
+        js = None
+        check(False, f'infinite limits: deck.json is not RFC 8259 json ({exc})')
+    if js is not None:
+        keys = ('ppw_warn', 'ppw_refuse', 'aspect_warn')
+        rd   = sv._deck_of(d / 'lims')
+        got  = [js['settings'][k] for k in keys] + [js['resolution']['thresholds'][k] for k in keys]
+        back = [rd['settings'][k] for k in keys] + [rd['resolution']['thresholds'][k] for k in keys]
+        check(got == ['-Infinity', '-Infinity', 'Infinity'] * 2 and js['settings']['msub_warn'] == 10 ** 400,
+              f'infinite limits: deck.json records {got}')
+        check(back == [-inf, -inf, inf] * 2, f'infinite limits: _deck_of reads back {back}')
+    D0 = survey(d, fs, out='js0', hsem=20.0, margin=40.0)
+    check((d / 'js0' / 'deck.json').read_text() == json.dumps(D0, indent=1, default=sv._json) + '\n',
+          '[control] the deck.json of a survey with no such value is not written as before')
     ## a refused limit is read by its own check alone, so it stops no
     ## other: each limit given as NaN, None or text is refused beside a
     ## hydrophone outside the model, and beside the under-resolved
@@ -667,6 +689,30 @@ def test_settings(tmp, base):
             check(False, f'[control] check_survey at dt = {dt!r}: {type(exc).__name__}: {exc}')
     check(len(plans) == 2 and plans[0]['DT'] == plans[1]['DT'] and plans[0]['dt'] == DTS,
           '[control] the wavelet\'s interval given as text made another plan')
+    ## a step count above 2^31 - 1, the largest four-byte signed integer,
+    ## is planned with a note naming NSTEP, NTSTEP_BETWEEN_OUTPUT_SEISMOS,
+    ## the wavelet's nt and dt and m, and nothing is refused (issue #329,
+    ## ruled 2026-12-03 23:16 MST); the suite's plan notes nothing of it
+    i4 = 2 ** 31 - 1
+    for cour, big in ((0.4, False), (1e-8, True)):
+        what = f'check_survey at courant = {cour}'
+        lg   = Log()
+        try:
+            plan = sv.check_survey(mdl, sou, ricker(), DTS,
+                                   sf.SurveySettings(fpeak=F0, hsem=20.0, courant=cour, msub_warn=inf,
+                                                     msub_refuse=inf), rec=rec, log=lg)
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        n    = plan['NSTEP']
+        said = [w for w in plan['warnings'] if 'NSTEP' in w]
+        if not big:
+            check(n <= i4 and not said and not lg.has('NSTEP'), f'[control] {what}: NSTEP {n}, {said}')
+            continue
+        check(n > i4 and len(said) == 1 and lg.has(said[0])
+              and all(k in said[0] for k in (f'NSTEP = {n}', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS', f'nt = {NTS}',
+                                             f'dt = {DTS!r} s', f'm = {plan["m"]}', f'2^31 - 1 = {i4}')),
+              f'{what}: NSTEP {n} and no note naming it, nt, dt and m in {plan["warnings"]}')
 
 
 ## ---------------------------------------------------------------- R: the RSF route

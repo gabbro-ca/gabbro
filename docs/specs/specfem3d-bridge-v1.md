@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-04 17:41 MST
+Updated 2026-12-04 17:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -63,7 +63,8 @@ it was copied.
 `write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
 par_template, mesh_par_template)`.
 
-**Models.** `vp`, `vs` and `rho` are RSF cubes on one grid, $n_1 = x$,
+**Models.** `vp`, `vs` and `rho` are RSF cubes on one grid (sect. 4,
+**Physics**), $n_1 = x$,
 $n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
 `unit=` key or an axis unit in km, km/s or $\text{g/cm}^3$ is refused, and
 so is a model whose largest vp is under 100 or largest rho under 100
@@ -239,7 +240,26 @@ Every source is a smoothed step of half duration `Settings.hdur`
 (`force_stf` 2 for the forces, the same Heaviside as the moments).
 
 **`deck.json`** records the settings, the mesh, the frame, the input
-paths, the tomography extremes, the checks, and this spec's path.
+paths, the tomography extremes, the checks, and this spec's path. It
+is json (RFC 8259), which has no number that is not finite, so such a
+float in a deck that builds (an infinite limit of sect. 4, `pml_m` and
+`pml_f0` under Stacey, an `f_unit` that only warns, a `t_min_s` of the
+checks from an infinite `ppw_warn`) is written as the json text that
+names it, `"NaN"`, `"Infinity"` or `"-Infinity"`, and never as a bare
+word. `write_source` reads that text back as the float where a number
+is expected (the settings but `network`, `absorbing`, `event_time`
+and `par`, the mesh, the frame, the checks and the tomography), and
+still takes a bare `NaN` or `Infinity` of a `deck.json` written
+before. A deck with no such value writes its `deck.json` the same to
+the byte as before.
+
+Changed 2026-12-04 17:49 MST (issue #328): python's `json` wrote such
+a float as the bare word `NaN`, `Infinity` or `-Infinity`, which RFC
+8259 json does not hold (its sect. 6), so a reader that holds to it
+refused the `deck.json` of a deck that builds: `cfl_refuse = inf`,
+`ppw_warn = -inf` (and the `t_min_s` it gives each layer), `pml_m`
+and `pml_f0` NaN under Stacey, and an `f_unit` of NaN. The survey
+mode's `deck.json` (sect. 11.4) did the same with its limits.
 
 ## 4. The checks (`check_deck`)
 
@@ -310,8 +330,14 @@ written.
   slices times $2^{\rm doublings}$; interfaces rising strictly and
   below the lowest topography; the topography and the model covering
   the block; a model top under the highest topography is a warning.
-- **Physics**: every value finite and positive (a fluid, $v_s = 0$, is
-  not supported); $v_p / v_s > \sqrt{4/3}$ (a positive bulk modulus).
+- **Physics**: vp, vs and rho on one grid, each axis the same
+  $(o, d, n)$ and each array the same shape (an axis whose origin or
+  spacing is refused under **Values** compared by its $n$ alone),
+  refused otherwise in one sentence naming the three grids, and then
+  neither the ratio below nor the checks per layer, which read vs at
+  vp's nodes, are made; every value finite and positive (a fluid,
+  $v_s = 0$, is not supported); $v_p / v_s > \sqrt{4/3}$ (a positive
+  bulk modulus).
 - **Placement**: every station and source inside the block and
   outside the absorbing layer (C-PML, inside the block); every source
   below the surface and above the bottom layer. A station whose
@@ -320,7 +346,13 @@ written.
   `check_deck` applies the rule to the stations and to the positions
   given to `write_deck`, and `write_source` to the position of its
   run (below).
-- **Time**: `dt_sample` a multiple of `dt`.
+- **Time**: `dt_sample` a multiple of `dt`. A step count
+  $\mathrm{round}(t_{\rm rec} / \Delta t)$ above $2^{31} - 1 = 2147483647$,
+  the largest four-byte signed integer, builds and warns, naming
+  `NSTEP` and `NTSTEP_BETWEEN_OUTPUT_SEISMOS`, which both `Par_file`s
+  carry it as, `t_rec` and `dt`: what xspecfem3D reads `NSTEP` into we
+  haven't clarified yet. Nothing is refused for it, and a count of
+  $2^{31} - 1$ or fewer warns of nothing.
 - **Resolution and stability, per layer.** With $N = 5$ GLL points per
   element edge, the largest element dimension $h_{\max}$ (horizontal
   size, doubled below each doubling; vertical size from the layer's
@@ -476,6 +508,30 @@ ended in python's `TypeError`, is refused as not a number. The deck
 files of every case of `tests/bridge/test_bridge.py` before this
 change, and the files of every survey of
 `tests/bridge/test_specfem3d_survey.py`, are the same to the byte.
+
+**Changed 2026-12-04 17:45 MST (issue #329, ruled by the maintainer
+2026-12-03 23:16 MST).** A step count of any size a double holds was
+written into `NSTEP` and `NTSTEP_BETWEEN_OUTPUT_SEISMOS` with no word:
+$t_{\rm rec} = 2$ s at $\Delta t = 10^{-10}$ s built with
+`NSTEP = 20000000000`, and $t_{\rm rec} = 10^{290}$ s one of 301
+digits. Such a deck still builds with the same files, and its checks
+now warn of the step count (**Time**); if the solver's integer is
+later shown to be four bytes, the warning becomes a refusal by a
+ruling of its own.
+
+**Changed 2026-12-04 17:51 MST (issue #330).** The grids of vp, vs
+and rho were compared only by `write_tomography`, which `write_deck`
+calls after `check_deck` has passed and the deck's folders are made.
+Three cubes on different finite grids (vs on a $z$ spacing of 410 m
+beside 400 m, or rho on 15 $z$ nodes beside 14) passed `check_deck`,
+were refused alone (a refusal of `check_deck` hid theirs), and left
+the deck folder and five folders in it; vp and vs of different shapes
+ended in numpy's `ValueError` at the ratio $v_p / v_s$. Each is now
+refused by `check_deck` (**Physics**) with every other reason, before
+any file or folder, and the checks that read vs or rho at vp's nodes
+are left out. Cubes not on one grid could never be written as the one
+tomography file, so no deck that built is refused; `write_tomography`
+keeps its own refusal.
 
 ## 5. The run
 
@@ -755,7 +811,25 @@ origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; a count or a zone given as a
 whole float, and a zone given as bytes, giving the deck of the
-integers; the installation
+integers; step counts of $2^{31}$, $2 \times 10^{10}$ and $10^{300}$
+built into both `Par_file`s with a warning naming `NSTEP`,
+`NTSTEP_BETWEEN_OUTPUT_SEISMOS`, `t_rec` and `dt` (issue #329), with
+the controls that $2^{31} - 1$ steps and the suite's 400 warn of
+nothing; vp, vs and rho on different grids (vs on a $z$ spacing of
+410 m, vs or rho on 15 $z$ nodes, vs an array of 15 $z$ nodes on the
+axes of 14) refused by the sentence naming the three grids with no
+folder made, beside a NaN `dt` with both reasons, and alone beside a
+ratio $v_p / v_s$ and a Courant number that would refuse, with those
+two as the controls on one grid, `check_deck` alone refusing them and
+`write_tomography` keeping its own refusal (issue #330); the
+`deck.json` of decks that build with an infinite limit
+(a numpy `float32` one among them), with `pml_m` and `pml_f0` NaN
+under Stacey and with an `f_unit` of NaN, read as RFC 8259 json, each
+such value the text that names it, read back by `write_source` as the
+float, with the controls that a base `deck.json` is written as
+before, that a bare `NaN` of a `deck.json` written before is still
+read and that a `network` of `"NaN"` stays text (issue #328); the
+installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample, and its header's station positions as the
@@ -1102,7 +1176,14 @@ vp, vs and rho in the tomography file (`%.1f`, sect. 3).
 mesh, the sea floor or the ground and its misfit, the water, the
 solid, the source, the time axis and both clocks, the pair offsets,
 the resolution report, `clean_until`, every station, the warnings,
-the settings, every input path, and this spec's path.
+the settings, every input path, and this spec's path. A float that is
+not finite, an infinite limit of sect. 11.5 among them (which it
+records twice, in the settings and in the resolution report), is
+written as the json text that names it, as in sect. 3, and
+`import_survey` reads it back as the float where a number is
+expected (every part that holds numbers, and the settings but their
+text and `par`). Changed 2026-12-04 17:49 MST (issue #328):
+it was written as the bare word, which is not json.
 
 ### 11.5 The checks (`check_survey`)
 
@@ -1205,7 +1286,15 @@ the Stacey faces, `clean_until` inside the record, the earliest time
 a side or bottom face's reflection can reach a receiver (straight
 rays at the fastest speed, a lower bound); a C-PML thinner than half
 the fastest P wavelength at $f_{\rm peak}$; a model that starts
-below the highest ground.
+below the highest ground; a step count
+`NSTEP` $= (n_t + 1)\thinspace m$ above $2^{31} - 1 = 2147483647$, the
+largest four-byte signed integer, naming `NSTEP` and
+`NTSTEP_BETWEEN_OUTPUT_SEISMOS`, which the `Par_file` carries it as,
+the wavelet's $n_t$ and $\Delta t$, and $m$, as sect. 4 warns of an
+earthquake deck's (**Time**).
+Changed 2026-12-04 17:45 MST (issue #329, ruled by the maintainer
+2026-12-03 23:16 MST): such a step count was planned with no word; it
+still is, and the survey's files are the same.
 
 ### 11.6 The run
 
@@ -1269,7 +1358,11 @@ one-thing-wrong copy of a good survey, with the controls that values
 at the edge of what works build; `check_survey` called alone with a
 `dt` that cannot work, refused by its one sentence with `fpeak` given
 and not, the wavelet's own interval, as a number and as text, the
-control; a value that is not finite in each
+control; `check_survey` alone at a Courant number of $10^{-8}$,
+planning more than $2^{31} - 1$ steps with a note naming `NSTEP`,
+$n_t$, $\Delta t$ and $m$, the suite's plan the control; the
+`deck.json` of a survey with infinite limits read as RFC 8259 json and
+read back as the floats, and one with none written as before; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
 together and no file written, each check limit given as NaN, `None`
 or text among them, beside a hydrophone outside the model and beside
