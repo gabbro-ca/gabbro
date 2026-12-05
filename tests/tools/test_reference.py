@@ -8212,11 +8212,11 @@ def eq_start_ref(v, z0, d, src, r0n=10.0):
 
     sx, sy, sz = src
     yg, xg, zg = np.meshgrid(d * np.arange(n3), d * np.arange(n2), z0 + d * np.arange(n1), indexing='ij')
-    r   = np.sqrt((xg - sx) ** 2 + (yg - sy) ** 2 + (zg - sz) ** 2)
-    col = gnd[int(np.clip(np.rint(sy / d), 0, n3 - 1)), int(np.clip(np.rint(sx / d), 0, n2 - 1))]
-    r0  = max(r0n * d, (z0 + d * np.argmax(col) - sz) + d)
-    u   = (np.arange(24) + 0.5) / 24
-    t   = np.full(v.shape, np.inf)
+    r    = np.sqrt((xg - sx) ** 2 + (yg - sy) ** 2 + (zg - sz) ** 2)
+    col  = gnd[int(np.clip(np.rint(sy / d), 0, n3 - 1)), int(np.clip(np.rint(sx / d), 0, n2 - 1))]
+    r0   = max(r0n * d, (z0 + d * np.argmax(col) - sz) + d)
+    u    = (np.arange(24) + 0.5) / 24
+    t    = np.full(v.shape, np.inf)
     near = gnd & (r < r0 + 2 * d)
     t[near] = r[near] * np.mean([interp(sx + q * (xg[near] - sx), sy + q * (yg[near] - sy),
                                         sz + q * (zg[near] - sz)) for q in u], axis=0)
