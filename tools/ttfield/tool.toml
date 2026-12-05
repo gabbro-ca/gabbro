@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,7 +33,7 @@ in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,
 in metres, every spacing positive. A node is air when its velocity is
 not finite or at most air= (default 0), and the rest is ground: the
 topography is the shallowest ground node of each column. stations= is
-float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
+float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
 stations. By reciprocity each station is a source: its field is the
 first-arrival time from the station to every node, which is the time
 from an event at that node to the station. The times are solved by
@@ -78,14 +79,15 @@ above the ground take the time of the ground node below plus their
 height at its slowness, so that the field interpolates smoothly up to
 the surface; a node without a time otherwise (a column with no ground,
 air below the ground, ground the march cannot reach) takes the field's
-largest time, and stderr counts them. Output: float, the cube's axes
-1 to 3 sampled every step= nodes, the station on axis 4, seconds.
+largest time, and stderr counts them. Output: float (double when the
+cube or stations= is), the cube's axes 1 to 3 sampled every step=
+nodes, the station on axis 4, seconds.
 The cube, its slowness, and one set of marcher arrays per thread
 (about 25 bytes a node, more with fine=) are held in memory, with the
 output; the stations run in parallel, as many at once as mem= allows,
 the same bytes at any thread count. A station whose column has no
 ground, or whose start finds none, refuses the run and is named.
-Float data only.
+Float or double data.
 """
 
 references = [
@@ -97,7 +99,7 @@ references = [
 [[input]]
 name   = "vel.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named"
 
 [[example]]
@@ -114,7 +116,7 @@ refuses = true
 [[param]]
 name = "stations"
 type = "string"
-doc  = "the station coordinates: float, n1 = 3 (x, y, depth in metres), n2 = stations; must be given"
+doc  = "the station coordinates: float or double, n1 = 3 (x, y, depth in metres), n2 = stations; must be given"
 
 [[param]]
 name    = "air"

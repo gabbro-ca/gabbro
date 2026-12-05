@@ -104,7 +104,10 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `bed01d58` (2026-12-04) eikonal: the comment on the double buffers says dmap is held for double runs only
+- `5c64c187` (2026-12-04) test_reference: ttfield's start-level reference keeps its equals signs in one column
+- `9ec00c1b` (2026-12-04) ttfield: the spec gives the output type in the same words as the page
 - `78285d8c` (2026-12-04) eikonal: a double volume, recs= or ref= gives double maps and times, computed in double; hitsout= stays float
+- `d0207066` (2026-12-04) ttfield: a double velocity cube or stations= is solved in double and its fields written as double
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
