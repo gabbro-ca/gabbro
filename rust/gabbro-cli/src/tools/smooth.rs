@@ -18,7 +18,7 @@ use crate::cli;
     long_about = "--rect K=r averages axis K with the weights (r-|lag|)/r^2 over lags -(r-1)..r-1, one axis at a \
                   time, and repeats for more axes (--rect 1=5 --rect 2=3). The edges mirror, so a constant stays \
                   exactly constant. The whole input is held in memory, and a working copy beside it. Float or \
-                  double data; run dd first for anything else."
+                  double data."
 )]
 pub struct Args {
     /// triangle half-width plus one on an axis, in samples; 1 (the default) leaves the axis alone
@@ -35,11 +35,9 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-/// An int parameter the C tool holds in an int: positive and at most
-/// i32::MAX.
+/// A count that must be positive.
 fn positive(key: &str, v: Option<usize>) -> Result<Option<usize>> {
     match v {
-        Some(v) if v > i32::MAX as usize => bail!("{key}={v} is not an integer (or is out of range)"),
         Some(0) => bail!("{key}=0 must be positive"),
         v => Ok(v),
     }

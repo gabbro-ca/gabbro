@@ -137,11 +137,10 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     Ok((ax, v))
 }
 
-/// clap's value parser for a count the C tools hold in an int: at least
-/// `min` and at most `i32::MAX`, so a negative one says the range it is
-/// outside rather than that a digit is invalid.
+/// clap's value parser for a count: at least `min`, so a negative one says
+/// the range it is outside instead of that a digit is invalid.
 pub fn count(min: i64) -> clap::builder::RangedI64ValueParser<usize> {
-    clap::builder::RangedI64ValueParser::new().range(min..=i32::MAX as i64)
+    clap::builder::RangedI64ValueParser::new().range(min..)
 }
 
 /// Per-axis values as one entry per axis (None where not given),

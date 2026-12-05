@@ -47,7 +47,8 @@ fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<isize
         bail!("{key}{ax}={c} cannot be placed on axis {ax}");
     }
     let t = if up { (t - COORD_EPS).ceil() } else { (t + COORD_EPS).floor() };
-    Ok(t.clamp(i32::MIN as f64, i32::MAX as f64) as isize)
+    // `as` saturates a coordinate far off the axis to isize's range
+    Ok(t as isize)
 }
 
 /// Settle the window on axis `ax` (1-based) of an input axis `a`.

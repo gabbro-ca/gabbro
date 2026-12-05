@@ -109,8 +109,7 @@ fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: 
 ///
 /// `rect` may be shorter than `shape` (missing axes are 1). Refused: an
 /// empty array, a length that is not the product of `shape`, more
-/// `rect` than axes, a `rect` or `repeat` below 1, or a `rect` past
-/// `i32::MAX`.
+/// `rect` than axes, or a `rect` or `repeat` below 1.
 pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: usize) -> Result<()> {
     if rect.len() > shape.len() {
         bail!("axis {} outside the input's {}", rect.len(), shape.len());
@@ -118,9 +117,6 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
     for (k, &r) in rect.iter().enumerate() {
         if r < 1 {
             bail!("rect{}={r} must be positive", k + 1);
-        }
-        if r > i32::MAX as usize {
-            bail!("rect{}={r} is out of range", k + 1);
         }
     }
     if repeat < 1 {

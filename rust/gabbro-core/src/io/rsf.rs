@@ -880,7 +880,7 @@ impl RsfIn {
     pub fn precision(&self) -> Result<Precision> {
         let fmt = self.header.format;
         Precision::of(fmt).ok_or_else(|| {
-            Error::new(format!("real data only (float or double); run dd first (data_format is {})", fmt.name()))
+            Error::new(format!("real samples only (float or double), and data_format is {}", fmt.name()))
         })
     }
 }

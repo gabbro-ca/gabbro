@@ -84,12 +84,8 @@ pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
 /// else the recorded one, else 2 (nc - 1).
 pub fn inverse_len(nc: usize, n1: Option<usize>, rec: &Replaced) -> Result<usize> {
     let even = 2 * nc.saturating_sub(1);
-    // past 2^30 bins no real length fits a header, whatever n1 says
-    if even > i32::MAX as usize {
-        bail!("a half spectrum of {nc} bins has no real length an int holds ({even} or {} would)", 2 * nc - 1);
-    }
     let nfft = n1.or(rec.n).unwrap_or(even);
-    if nfft == 0 || nfft > i32::MAX as usize || nfft / 2 + 1 != nc {
+    if nfft == 0 || nfft / 2 + 1 != nc {
         bail!(
             "a real length of {nfft} does not match a half spectrum of {nc} bins ({even} or {} would)",
             (2 * nc).saturating_sub(1)
@@ -231,14 +227,9 @@ pub fn good_size(n: usize) -> usize {
     }
 }
 
-/// The length `--opt` pads `n` to: [`good_size`], refused when that is
-/// past the longest axis a header holds (2146636800 is the last).
+/// The length `--opt` pads `n` to: [`good_size`].
 pub fn opt_len(n: usize) -> Result<usize> {
-    let good = good_size(n);
-    if good > i32::MAX as usize {
-        bail!("opt=y finds no length at or above {n} with no prime factor beyond 11 that an int holds");
-    }
-    Ok(good)
+    Ok(good_size(n))
 }
 
 /// The bins of a half spectrum of a real length `nfft`.
@@ -370,13 +361,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_half_spectrum_past_2_30_bins_is_refused_naming_both_lengths() {
+    fn an_inverse_length_must_match_the_bins_whatever_its_size() {
         let none = Replaced::default();
-        let msg = |nc, n1| inverse_len(nc, n1, &none).unwrap_err().to_string();
-        assert_eq!(msg(1073741826, None), "a half spectrum of 1073741826 bins has no real length an int holds (2147483650 or 2147483651 would)");
-        assert_eq!(msg(1073741825, Some(5)), "a half spectrum of 1073741825 bins has no real length an int holds (2147483648 or 2147483649 would)");
-        assert_eq!(msg(1073741824, Some(5)), "a real length of 5 does not match a half spectrum of 1073741824 bins (2147483646 or 2147483647 would)");
-        assert_eq!(inverse_len(1073741824, None, &none).unwrap(), 2147483646);
+        assert_eq!(inverse_len(1073741826, None, &none).unwrap(), 2147483650);
+        let msg = inverse_len(1073741824, Some(5), &none).unwrap_err().to_string();
+        assert_eq!(msg, "a real length of 5 does not match a half spectrum of 1073741824 bins (2147483646 or 2147483647 would)");
     }
 
     #[test]
@@ -385,8 +374,7 @@ mod tests {
         assert_eq!(good_size(1), 1);
         assert_eq!(good_size(17), 18);
         assert_eq!(good_size(2 * 13), 27);
-        assert_eq!(opt_len(2146636800).unwrap(), 2146636800);
-        assert!(opt_len(2146636801).unwrap_err().to_string().contains("no length at or above 2146636801"));
+        assert_eq!(opt_len(2146636801).unwrap(), good_size(2146636801));
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }

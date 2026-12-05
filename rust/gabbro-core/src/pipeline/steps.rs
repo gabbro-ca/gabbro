@@ -32,10 +32,7 @@ pub fn bandpass(params: Bandpass) -> Result<Step> {
 impl StepSpec for BandpassSpec {
     fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         if Precision::of(fmt).is_none() {
-            bail!(
-                "real data only (float or double); run dd first (a complex spectrum already has fft1's axis to \
-                 window)"
-            );
+            bail!("bandpass filters real samples (float or double), and this input is {}", fmt.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
         // settles every refusal on the axis before the output exists
@@ -92,7 +89,7 @@ impl StepSpec for Fft1Spec {
                 bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
             }
         } else if Precision::of(fmt).is_none() {
-            bail!("float or double data only; run dd first (--inv takes a complex spectrum back)");
+            bail!("fft1 transforms real samples (float or double), and this input is {} (--inv takes a complex spectrum back)", fmt.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         let nin = ax1.n;
@@ -107,9 +104,6 @@ impl StepSpec for Fft1Spec {
                 let mut nfft = n1.unwrap_or(nin);
                 if nfft < nin {
                     bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
-                }
-                if nfft > i32::MAX as usize {
-                    bail!("--n1 {nfft} is past the longest axis a header holds");
                 }
                 if opt {
                     nfft = opt_len(nfft)?;
@@ -276,7 +270,7 @@ pub fn smooth_step(rect: Vec<Option<usize>>, repeat: usize) -> Step {
 impl StepSpec for SmoothSpec {
     fn start(&self, m: &Meta, fmt: Format) -> Result<Started> {
         if Precision::of(fmt).is_none() {
-            bail!("real data only; run dd first");
+            bail!("smooth works on real samples (float or double), and this input is {}", fmt.name());
         }
         let nd = m.axes.len();
         if nd == 0 {

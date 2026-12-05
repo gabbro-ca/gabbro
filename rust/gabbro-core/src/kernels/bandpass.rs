@@ -151,9 +151,11 @@ impl BandpassPlan {
         let mut nfft = n1;
         if params.pad {
             let len = effective_len(params, d1, n1);
-            let cap = (i32::MAX / 2) as f64 - n1 as f64;
+            // a transform past what memory can address is refused here, not
+            // by a failed allocation later
+            let cap = (isize::MAX as usize / 16) as f64 - n1 as f64;
             if len.is_nan() || len > cap {
-                bail!("pad needs a transform of {} samples, more than an int counts", len + n1 as f64);
+                bail!("pad needs a transform of {} samples, more than memory can address", len + n1 as f64);
             }
             nfft = good_size(n1 + len as usize);
         }

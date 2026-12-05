@@ -49,7 +49,7 @@ pub struct Args {
 fn order(v: Option<usize>) -> Result<usize> {
     match v {
         None => Ok(4),
-        Some(v) if (1..=i32::MAX as usize).contains(&v) => Ok(v),
+        Some(v) if v >= 1 => Ok(v),
         Some(_) => bail!("--nlo and --nhi are orders; at least 1"),
     }
 }
