@@ -12,10 +12,8 @@
 //! The kernels are generic over the sample type `T: Real` (f32 or f64).
 //! A complex sample is `Complex<T>`, `#[repr(C)]` `{re, im}`: for f32
 //! that is native_complex on disk (interleaved f32 pairs), for f64 it is
-//! numpy's complex128. RSF has no double complex format, so the CLI
-//! writes a spectrum of f64 input as native_complex (each f64 bin
-//! rounded once to f32) and its inverse always reads native_complex and
-//! writes f32.
+//! numpy's complex128, which a zarr store or an arrow stream holds and
+//! RSF refuses (it has no double complex format).
 //!
 //! As in the C tool, every transform is done in f64 whatever `T` is:
 //! samples are widened, transformed, multiplied by the scale of

@@ -125,7 +125,7 @@ impl StepSpec for Fft1Spec {
         }
         let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         // double stays double: a double spectrum (which an RSF writer
-        // narrows, having no double complex) and a double inverse
+        // refuses, having no double complex) and a double inverse
         let double = matches!(fmt, Format::NativeDouble | Format::NativeDoubleComplex);
         let fmt = match (inverse, double) {
             (true, false) => Format::NativeFloat,

@@ -490,8 +490,8 @@ impl Cube {
     /// Write the cube as an RSF file with the `gb` tools' writer, so the
     /// binary lands where a tool's would (under GB_DATAPATH, packed, or
     /// beside) and the header reads the same. RSF has no double complex, so
-    /// complex128 is written as native_complex, each value rounded once, as
-    /// `gb fft1` does.
+    /// a complex128 cube is refused: write it to a zarr store, or narrow it
+    /// with `astype("c8")` first.
     #[pyo3(signature = (path, *, pack=false, beside=false))]
     fn write(&self, py: Python<'_>, path: PathBuf, pack: bool, beside: bool) -> PyResult<()> {
         write_rsf(py, self.data.bind(py), &self.meta, &path, pack, beside)

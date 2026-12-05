@@ -62,8 +62,8 @@ pub fn step(m: &ArgMatches) -> Result<Step> {
 }
 
 /// A block of traces at a time, so memory is a few megabytes, not the
-/// file. The spectrum goes out as native_complex, each f64 bin rounded
-/// once to f32 (RSF has no double complex); the inverse writes float.
+/// file. A double input's spectrum is complex128, which RSF refuses (it
+/// has no double complex), so it goes to a store or an arrow stream.
 pub fn run(m: &ArgMatches) -> Result<()> {
     let a: Args = cli::parse(m)?;
     cli::run_step("fft1", m, &a.common, None, step(m)?)

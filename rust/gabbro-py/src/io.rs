@@ -116,10 +116,9 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
 
 /// Write `data` with the header `meta` through the `gb` tools' writer
 /// (`Cube.write`): a zarr store, an arrow stream for a `.arrows` name, or
-/// RSF for a `.rsf` name. The writer says which format it takes: RSF has
-/// no double complex, so complex128 is narrowed to native_complex there
-/// (each value rounded once, as `gb fft1` writes it), and a store or a
-/// stream takes big-endian floats native.
+/// RSF for a `.rsf` name. RSF has no double complex, so it refuses
+/// complex128 before anything is written, and a store or a stream takes
+/// big-endian floats native.
 pub(crate) fn write_rsf(
     py: Python<'_>,
     data: &Bound<'_, PyAny>,
@@ -140,7 +139,7 @@ pub(crate) fn write_rsf(
         let inputs: Vec<PathBuf> = s.store.iter().cloned().collect();
         return py
             .detach(|| -> gabbro_core::Result<()> {
-                let mut out = Writer::create(Some(path), meta, layout, &inputs)?;
+                let mut out = Writer::create(Some(path), meta, s.fmt, layout, &inputs)?;
                 stream(&mut s, meta, &mut out)?;
                 out.finish()
             })
@@ -149,8 +148,8 @@ pub(crate) fn write_rsf(
     let mapped = mapped_files(data)?;
     let mut data = data.clone();
     // never over the file the data is mapped from (a cube from open(), written back)
-    let mut out = Writer::create(Some(path), meta, layout, &mapped).map_err(err)?;
     let fmt = format_of(data.getattr("dtype")?.cast::<PyArrayDescr>()?)?;
+    let mut out = Writer::create(Some(path), meta, fmt, layout, &mapped).map_err(err)?;
     let want = out.start(meta, fmt).map_err(err)?;
     if want != fmt {
         data = data.call_method1("astype", (dtype_of(want)?,))?;

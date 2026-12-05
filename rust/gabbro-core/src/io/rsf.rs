@@ -28,10 +28,14 @@ use crate::{bail, Error, Result};
 /// (`n1` to `n9`), as the C tools have it.
 pub const MAX_DIM: usize = 9;
 
-/// Refuse a cube an RSF header can't describe: more than MAX_DIM axes, or
-/// an axis with more samples than the C tools' int holds. A writer checks
-/// this when it is made, before anything is created.
-pub fn check_meta(m: &Meta) -> Result<()> {
+/// Refuse a cube RSF can't hold: more than MAX_DIM axes, an axis with more
+/// samples than the C tools' int holds, or double complex samples (RSF has
+/// no format for them). A writer checks this when it is made, before
+/// anything is created.
+pub fn check_writable(m: &Meta, fmt: Format) -> Result<()> {
+    if fmt == Format::NativeDoubleComplex {
+        bail!("RSF has no double complex format; write a zarr store instead (or narrow the samples to complex64 first)");
+    }
     if m.axes.len() > MAX_DIM {
         bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
     }
@@ -1097,9 +1101,9 @@ impl RsfOut {
 
 impl crate::io::Sink for RsfOut {
     fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
-        // RSF has no double complex: it is written as native_complex, each
-        // part rounded once, as gb fft1 writes a double input's spectrum
-        let fmt = if fmt == crate::io::Format::NativeDoubleComplex { crate::io::Format::NativeComplex } else { fmt };
+        // the writer refused this when it was made; a caller that made an
+        // RsfOut directly gets the same refusal here
+        check_writable(m, fmt)?;
         self.header.set_format(fmt);
         self.header.set_meta(m)?;
         Ok(fmt)
@@ -1301,13 +1305,15 @@ mod tests {
 
     #[test]
     fn a_cube_rsf_cannot_describe_is_refused_before_anything_is_made() {
-        assert!(check_meta(&Meta::of_shape(&[2; 9])).is_ok());
-        assert!(check_meta(&Meta::of_shape(&[2; 10])).is_err());
-        assert!(check_meta(&Meta::of_shape(&[1 << 31])).is_err());
+        let f = Format::NativeFloat;
+        assert!(check_writable(&Meta::of_shape(&[2; 9]), f).is_ok());
+        assert!(check_writable(&Meta::of_shape(&[2; 10]), f).is_err());
+        assert!(check_writable(&Meta::of_shape(&[1 << 31]), f).is_err());
+        assert!(check_writable(&Meta::of_shape(&[4]), Format::NativeDoubleComplex).is_err());
         let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
         let path = dir.join("ten.rsf");
         let ten = Meta::of_shape(&[2; 10]);
-        let made = crate::io::Writer::create(Some(&path), &ten, Layout::Packed, &[]);
+        let made = crate::io::Writer::create(Some(&path), &ten, f, Layout::Packed, &[]);
         assert!(made.is_err_and(|e| e.to_string().contains("at most 9 axes")));
         assert!(!path.exists());
     }

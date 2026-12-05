@@ -91,7 +91,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let mut out_meta = transp_meta(&meta, pa, pb);
     out_meta.history.push(cli::stamp("transp", m, &inputs));
-    let mut out = a.common.writer(output.as_deref(), &out_meta, &inp.files())?;
+    let mut out = a.common.writer(output.as_deref(), &out_meta, fmt, &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("gb transp: {note}");
     }

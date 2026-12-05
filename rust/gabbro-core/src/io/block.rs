@@ -85,11 +85,6 @@ impl Block {
             Block::F32(v) => encode(v, fmt),
             Block::F64(v) => encode(v, fmt),
             Block::C32(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
-            // narrowed for RSF, which has no double complex: each part rounded once
-            Block::C64(v) if fmt == Format::NativeComplex => {
-                let narrow: Vec<Complex<f32>> = v.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect();
-                Cow::Owned(bytemuck::cast_slice(&narrow).to_vec())
-            }
             Block::C64(v) => Cow::Borrowed(bytemuck::cast_slice(v)),
             Block::Raw { bytes, .. } => Cow::Borrowed(bytes),
         }

@@ -281,6 +281,17 @@ def test_an_axis_holds_any_count_but_a_negative_one():
         Axis(-1)
 
 
+def test_rsf_refuses_complex128_before_writing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    spec = gr.fft1(Cube(np.zeros((2, 8), "f8"), (Axis(8, 0.004), Axis(2))))
+    assert spec.dtype == np.complex128
+    with pytest.raises(ValueError, match="no double complex"):
+        spec.write("spec.rsf", pack=True)
+    assert not (tmp_path / "spec.rsf").exists()
+    spec.write("spec.zarr")
+    assert gr.open("spec.zarr").dtype == np.complex128
+
+
 def test_rsf_refuses_more_than_nine_axes_before_writing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     c = Cube(np.zeros((2,) * 10, "f4"))
