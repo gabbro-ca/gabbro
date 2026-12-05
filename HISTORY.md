@@ -103,10 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `fab5dd88` (2026-12-04) rayleigh: the manual says what solver=fe and kernelout= compute
 - `4ef35f11` (2026-12-04) ferayleigh: the fundamental by finite elements runs on numpy alone, the pencil solved densely through the Cholesky factor of the mass matrix and the root by Brent's method written out
 - `97723d55` (2026-12-04) rayleigh: solver= and fdstep= are arguments of run(), and the kernels of kernelout= come back by name, made when first read
 - `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
+- `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
