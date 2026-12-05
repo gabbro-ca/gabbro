@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7d34bdc0` (2026-12-04) parity_start_column: --rows frozen makes the start column on the frozen vector's array rows, and the files are packed
 - `d6003529` (2026-12-04) joint-vs-v1: D4 point 1 is ruled, startrule= and alphav= as named; point 2 waits for its ruling
 - `4fa1cc3f` (2026-12-04) jointvs: without alphav= the operators are those before it, and under vpfix= alphav= still pulls ln Vs toward the start
 - `40d9bac5` (2026-12-04) codegen: the generated files carry jointvs startrule= and alphav=
