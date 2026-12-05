@@ -103,6 +103,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cc682d6d` (2026-12-04) paper: the task key's tool part, and the sidecar, name the hash of what a tool is built from (#240)
+- `dfa616c6` (2026-12-04) adr 0076: accepted, as proposed; a tool.toml edit moving every tool's hash is accepted for 1.0 (#240)
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `c394ea4a` (2026-12-04) build: every link of gb takes the table of build hashes as it is, so make 3.81 cannot link new code with the old hashes (#240)
