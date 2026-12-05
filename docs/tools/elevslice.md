@@ -47,7 +47,7 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s**
 
 ```sh
-gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; gbspike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; gbelevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && gbdisfil < s.rsf
+gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; gbspike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; gbelevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf && gbdisfil < s.rsf
 ```
 
 prints:

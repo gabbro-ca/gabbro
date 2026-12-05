@@ -67,8 +67,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 
 **A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6**
 
+Needs scipy (pip install scipy, or the sim extra: pip install gabbro[sim]).
+
 ```sh
-gbspike n1=2 n2=1 > recs.rsf; gbnoisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; gbmath n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; gbmembrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; gbnoisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && gbwindow n1=1 f1=10 < cc.rsf | gbmath result='floor(1000*input+0.5)' | gbdisfil
+gbspike n1=2 n2=1 > recs.rsf; gbnoisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf; gbmath n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; gbmembrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf; gbnoisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf && gbwindow n1=1 f1=10 < cc.rsf | gbmath result='floor(1000*input+0.5)' | gbdisfil
 ```
 
 prints:

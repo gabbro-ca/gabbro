@@ -89,6 +89,8 @@ prints:
 
 **A zarr store carries the cube, its keys, and its history**
 
+Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
+
 ```sh
 gbspike n1=6 n2=2 mag=3 pack=y > z.rsf && gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y && gbdisfil < zb.rsf | head -1
 ```

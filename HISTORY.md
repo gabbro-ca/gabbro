@@ -117,6 +117,7 @@ Newest entries appear at the top of each section.
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `39d7488b` (2026-12-04) manuals: no example sends its stderr to /dev/null
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `6d6c6139` (2026-12-04) docs: no shell line of the reader's pages is wider than a code box, and output blocks wrap on the site
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
@@ -126,6 +127,7 @@ Newest entries appear at the top of each section.
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set
+- `c5478b77` (2026-12-03) cli: an example that needs a python module says so in gb doc, on its page and in --describe
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `935e1de9` (2026-12-03) python: gabbro.tools says that in and from= take a trailing underscore
 - `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py

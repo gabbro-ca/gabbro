@@ -173,7 +173,7 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used**
 
 ```sh
-gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf
+gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf && grep jointvs_beta_ver vs.rsf
 ```
 
 prints:

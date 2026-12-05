@@ -958,6 +958,24 @@ static void json_str(const char *s)
     fputc('"', stdout);
 }
 
+/* a comma list of the registry as json strings, nothing for NULL. */
+static void json_list(const char *s)
+{
+    while (s != NULL && *s != '\0') {
+        const char *c = strchr(s, ',');
+        size_t      n = (c != NULL) ? (size_t)(c - s) : strlen(s);
+        char        buf[128];
+
+        snprintf(buf, sizeof buf, "%.*s", (int)n, s);
+        json_str(buf);
+        s += n;
+        if (c != NULL) {
+            fputc(',', stdout);
+            s++;
+        }
+    }
+}
+
 /* the schema is stable and versioned because the flow engine parses
  * it. adding a field is safe; changing the meaning of one is not, and
  * would need the schema version raised. */
@@ -1024,7 +1042,10 @@ void gbcli_describe(const gb_tool *tool)
         fputs("{\"title\":", stdout);  json_str(e->title);
         fputs(",\"cmd\":", stdout);    json_str(e->cmd);
         fputs(",\"expect\":", stdout); json_str(e->expect);
-        printf(",\"refuses\":%s}", e->refuses ? "true" : "false");
+        printf(",\"refuses\":%s", e->refuses ? "true" : "false");
+        fputs(",\"needs\":[", stdout);
+        json_list(e->needs);
+        fputs("]}", stdout);
     }
     fputs("],\"references\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nreferences; i++) {
@@ -1249,7 +1270,10 @@ void gbcli_doc(const gb_tool *tool)
         for (i = 0; i < tool->nexamples; i++) {
             const gb_example *e = &tool->examples[i];
 
-            printf("\n  %s\n    $ %s\n    %s %s\n", e->title, e->cmd,
+            printf("\n  %s\n", e->title);
+            if (e->needs_doc != NULL)
+                printf("    needs: %s\n", e->needs_doc);
+            printf("    $ %s\n    %s %s\n", e->cmd,
                    e->refuses ? "refuses:" : "prints:  ", e->expect);
         }
     }

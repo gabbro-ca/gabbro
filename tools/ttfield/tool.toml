@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -102,7 +103,7 @@ doc    = "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on ax
 
 [[example]]
 title   = "A station at the surface of 1000 m/s: one second to the node a kilometre below"
-cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && {gb}window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | {gb}disfil"
+cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf tt.rsf && {gb}window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | {gb}disfil"
 expect  = "0:             1"
 
 [[example]]
