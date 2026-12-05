@@ -1,6 +1,16 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-12-04 00:07 MST
+
+**Changed 2026-12-04 00:07 MST, issue #369: `ref=` refuses three
+layouts it used to read as rows.** It picked rows by their count
+alone, so the picks that `pickdisp`, `ftan` and this tool write (pairs
+on axis 2) had pairs 3 and 4 blended as an HVSR envelope's median and
+95th percentile, and a reference built for `pickdisp` (n1 = 2, the
+frequency and velocity of each point) became a curve on two samples of
+a bare index axis, both at exit 0. A `ref=` of two or more rows on an
+axis 2 labelled `Pair`, one with $n_1 = 2$ whose axis 1 is not in Hz,
+and one of exactly two rows are now refused (sect. 2, D18).
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -90,7 +100,10 @@ more the third and fourth (an HVSR envelope's median and 95th
 percentile) blended with weight `p95wt=` times
 $1 - (f - f_{min})/(f_{max} - f_{min})$, clipped to $[0, 1]$, on the fourth. A
 curve whose largest value is below 50 is read as km/s, and stderr
-says so (D9).
+says so (D9). Refused before any output opens (D18): two or more
+rows on an axis 2 labelled `Pair`, the picks of `pickdisp`, `ftan`
+and this tool; $n_1 = 2$ with axis 1 not in Hz, the points of a
+`pickdisp` or `ftan` reference; and exactly two rows.
 
 **Outputs**: the picks, phase velocity in m/s, frequency on axis 1
 ($n_f$ from `fmin=` to `fmax=`), pairs on axis 2, zero where there
@@ -223,7 +236,10 @@ the comb's slowest 716 m/s.
   and `ref=`; dots that are not complex; a pair table of other than
   three or six rows; `curves=` of other branches than the dots;
   `nf=` below 2; `vmin=` not positive; `pairout=` from three rows
-  without `recs=`; an unknown `pick=`. A refusal leaves nothing.
+  without `recs=`; an unknown `pick=`; and, from D18, a `ref=` of the
+  picks of `pickdisp` and of this tool, one built for `pickdisp`, and
+  one of two rows, while one, three and four rows pick as before. A
+  refusal leaves nothing.
 
 By hand, the maintainer's REV1 port `c1_common.py`, which reproduced
 the delivered `pw_tobs_A` entry by entry (`report/FINDINGS.md` sect.
@@ -384,6 +400,26 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   dots are the primary output. The mask is written as float.
   `slopemax=0`, the default, admits no rising step, as the program's
   code does; its documentation called zero "disabled".
+- **D18, the layouts `ref=` refuses** (2026-12-04, issue #369). The
+  rows of `ref=` are told apart by their count alone, as the program
+  did, and no gabbro tool writes the HVSR envelope of three or more
+  rows they serve (`hvsr_env` is deferred, gabbro-passive
+  `hvsr-v1.md` D3); so the header decides what is not an envelope.
+  The picks of `pickdisp`, `ftan` and this tool, and `qout=`, label
+  axis 2 `Pair`: rows that are pairs are never an envelope's
+  statistics, so two or more of them are refused, and one is still
+  read as the curve it is. A reference built for `pickdisp` or `ftan`
+  is $n_1 = 2$ (frequency, velocity) on an axis no tool labels in Hz,
+  and every curve on frequency that a gabbro tool writes carries
+  `unit1=Hz`; so $n_1 = 2$ is refused unless axis 1 is in Hz, and a
+  hand-made curve on two frequencies passes once `put unit1=Hz` says
+  what it is. Exactly two rows were read as the first and named in
+  no layout; no tool writes them, and taking the first would drop the
+  second unseen, so they are refused rather than documented. A curve
+  of one row, and an envelope of three or more rows whose axis 2 is
+  not `Pair`, are read as before, to the byte. A stack of `pickpanel`
+  curves (axis 2 the panels' axis, under its own label) is not caught
+  by this.
 
 ## 9. The dots producer, `zerocross`, pinned
 
