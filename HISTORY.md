@@ -127,6 +127,7 @@ Newest entries appear at the top of each section.
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `fa5ec392` (2026-12-03) docs: the task key formula fits a phone, and check_site measures every display formula against its column
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
+- `b183e5a7` (2026-12-03) api: the python page shows every public name of gabbro.flow, Task and Axis say what they hold, and each class its constructor
 - `d9c9e8c5` (2026-12-03) site: the 404 page of a version loads its files from its own directory
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set
