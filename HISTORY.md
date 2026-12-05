@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `879c1b32` (2026-12-03) flow: a finished job's record waits two minutes for its output to be seen
 - `611be926` (2026-12-03) adr 0008: the maintainer ruled that it stands, the engine keeping its own core, with the finding of #221 fixed
 - `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
 - `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset

@@ -72,6 +72,14 @@ from ..header import HEADER_MAX, SEPARATOR, decode, is_header, parse_header
 CHUNK     = 1 << 20
 HDR_MAX   = HEADER_MAX       # GB_HDR_MAX in src/libgb/hdr.h: a header the
                              # library reads is a header the key follows
+## how long an output a job has written may stay out of sight here
+## (issue #233). on a home served by NFS a file a compute node has just
+## written can be invisible by name on the login node for tens of
+## seconds (21.7 s measured on wendian, 59 s seen), so a completion
+## record whose output cannot be found yet is kept and tried again at
+## the next driving verb, and an output the srun driver must stat is
+## waited for, each for this long before it is given up out loud.
+VISIBLE_WAIT = 120.0          # [s]
 SETTLE_NS = 2 * 10**9        # [ns] how far the clock passes a whole-second
                              # time before that time tells a later write
 
@@ -89,6 +97,36 @@ def settled(mtime_ns, now_ns):
     fingerprint and a later write; where it steps coarser (exFAT keeps
     10 ms), a write in the step of mtime_ns keeps that time.'''
     return mtime_ns % 10**9 != 0 or mtime_ns + SETTLE_NS <= now_ns
+
+
+def await_visible(path, wait=None):
+    '''
+    The stat of a file another node has just written, waited for.
+
+    On NFS a file written by a compute node can be invisible by name
+    here for tens of seconds (issue #233); a stat that finds nothing is
+    tried again, more slowly each time, for up to `wait` seconds
+    (VISIBLE_WAIT when not given) before the FileNotFoundError is let
+    through.
+
+    Args:
+        path (str):   the file
+        wait (float): [s] how long to keep trying
+
+    Returns:
+        os.stat_result: the file's stat.
+    '''
+    wait  = VISIBLE_WAIT if wait is None else wait
+    until = time.monotonic() + wait
+    pause = 0.05
+    while True:
+        try:
+            return os.stat(path)
+        except FileNotFoundError:
+            if time.monotonic() + pause > until:
+                raise
+        time.sleep(pause)
+        pause = min(pause * 2, 2.0)
 
 
 def _kept(st, now_ns):
@@ -182,6 +220,9 @@ class Cache:
         ## fingerprint check is cheap but a syscall each time is not
         ## free at five thousand nodes.
         self._memo = {}
+        ## task names whose completion record absorb_pending kept
+        ## because the output could not be found yet (issue #233)
+        self.held  = set()
 
     def _open(self):
         conn = sqlite3.connect(self.path)
@@ -299,7 +340,7 @@ class Cache:
         every byte of the file passed through its digest and that the
         file is self-contained (no binary to fold in).'''
         now = time.time_ns()
-        st  = os.stat(path)
+        st  = await_visible(path)
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
             (path, _i64(st.st_dev), _i64(st.st_ino),
@@ -379,6 +420,7 @@ class Cache:
         task in line with the worker's before the record is stored (a
         trusted input the worker read afresh, graph.Flow._reconcile).'''
         pend = Path(self.path).parent / 'pending'
+        self.held = set()
         if not pend.is_dir():
             return 0
         n = 0
@@ -395,10 +437,29 @@ class Cache:
             except (OSError, ValueError, KeyError, TypeError):
                 p.unlink(missing_ok=True)
                 continue
+            missing = False
             try:
                 have = self.file_digest(outp, verify='hash')
-            except (FileNotFoundError, OSError):
+            except FileNotFoundError:
+                have, missing = None, True
+            except OSError:
                 have = None
+            ## an output not found may only be out of sight yet (issue
+            ## #233): the record is kept for VISIBLE_WAIT from the time
+            ## the worker wrote it, and given up after that, out loud.
+            ## an output found with other bytes is discarded at once.
+            if missing:
+                try:
+                    age = time.time() - p.stat().st_mtime
+                except FileNotFoundError:
+                    continue
+                if age < VISIBLE_WAIT:
+                    self.held.add(name or outp)
+                    continue
+                print(f'note: task {name}: its job completed, but its '
+                      f'output {outp} has not been found here for '
+                      f'{age:.0f} s; its record is given up and the task '
+                      f'will run again', file=sys.stderr)
             if have == want and reconcile is not None:
                 key, parts = reconcile(name, key, parts, ins)
             if have == want:
