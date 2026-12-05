@@ -48,7 +48,7 @@ import numpy as np
 from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
-from . import corrpairs as cp, hypocore as hc
+from . import hypocore as hc
 
 PROG    = 'hypoloc'
 NCOL    = 13
@@ -305,7 +305,8 @@ def data_type(*srcs):
     '''
     The type the outputs are written in (issue #195): float64 when any
     data input given, a path or a store, holds double, float32
-    otherwise. A table is not passed: it does not decide.
+    otherwise, as corrpairs.out_type judges a store. A table is not
+    passed: it does not decide.
 
     Args:
         srcs (str or Store): the data inputs, None for one not given
@@ -313,7 +314,10 @@ def data_type(*srcs):
     Returns:
         (str): '=f8' or '=f4'
     '''
-    return cp.out_type(*(rsf.open(s) if isinstance(s, (str, os.PathLike)) else s for s in srcs if s is not None))
+    dts = [rsf.open(s).dtype if isinstance(s, (str, os.PathLike))
+           else np.dtype(s.dtype) if hasattr(s, 'dtype') else np.asarray(s.array).dtype
+           for s in srcs if s is not None]
+    return '=f8' if any(d.kind == 'f' and d.itemsize == 8 for d in dts) else '=f4'
 
 
 def main(argv):
