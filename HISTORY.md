@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `68cfb068` (2026-12-05) release: the v1.0.0 entry is written, its date held for the tag day
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
