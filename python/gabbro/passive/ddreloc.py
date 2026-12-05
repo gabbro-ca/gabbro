@@ -51,6 +51,7 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 from . import hypocore as hc
+from .corrpairs import out_type
 from .hypoloc import getf, geti, input_paths, loc_par, refusals, typed
 
 PROG    = 'ddreloc'
@@ -102,7 +103,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         pairs    (str or Store): the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each (sect. 5 item 6); maxsep, maxngh, minlnk and pairhypo unused; found when None
 
     Returns:
-        (dict): out, the relocations, float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate; then pairsout, the rows used, found or given, float32, n1 = 2 (pick a, pick b), rows on axis 2, the layout of pairs, left out when the picks are 2^24 or more, beyond the indices float32 holds exactly
+        (dict): out, the relocations, float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate; then pairsout, the rows used, found or given, float32, n1 = 2 (pick a, pick b), rows on axis 2, the layout of pairs, left out when the picks are 2^24 or more, beyond the indices float32 holds exactly; both float64 when picks, ttp, tts or hypo is double (ground, pairhypo and pairs do not decide), pairsout then for any count of picks
 
     Raises:
         ToolError: the refusal the command line prints
@@ -143,8 +144,12 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
             opt['vpvs'] = float(vpvs)
         opt['h'] = float(h)
         model = hc.open_model(opt, typed, air)
-        pk    = hc.read_picks(path(picks, 'picks'), model)
-        tab   = hc.read_table(path(hypo, 'hypo'), 4, 'hypo=')
+        ppk   = path(picks, 'picks')
+        phy   = path(hypo, 'hypo')
+        pk    = hc.read_picks(ppk, model)
+        tab   = hc.read_table(phy, 4, 'hypo=')
+        ## the picks, the fields and the absolute locations are the data, issue #195: one double among them gives double
+        odt   = out_type(*(rsf.open(v) for v in (ppk, phy, opt['ttp'], opt.get('tts')) if v is not None))
         n_ev  = len(tab)
         if pk['iev'].max() >= n_ev:
             hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
@@ -189,10 +194,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
              f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
-    res = {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])}
-    ## the rows as float32 pick indices, exact below 2^24 picks
-    if len(pk['iev']) < 2 ** 24:
-        rows = np.stack([prs['ka'], prs['kb']], -1).astype('=f4')
+    res = {'out': store.MemoryStore(row.astype(odt), axes, header=keys, history=[line])}
+    ## the rows as pick indices of the output's type: float32 holds them exactly below 2^24 picks
+    if odt == '=f8' or len(pk['iev']) < 2 ** 24:
+        rows = np.stack([prs['ka'], prs['kb']], -1).astype(odt)
         res['pairsout'] = store.MemoryStore(rows, [rsf.Axis(2, 1.0, 0.0, None, None),
                                                    rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
                                             history=[line])

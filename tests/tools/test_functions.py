@@ -1140,6 +1140,18 @@ def location(build, work):
     res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, pairs=held_copy('ddr3.rsf', rsf, store, np)))
     same_as_file('ddreloc with pairs= held in memory', res['out'], 'dd4.rsf', rsf, np)
     same_as_file('ddreloc with pairs= held in memory, pairsout', res['pairsout'], 'ddr4.rsf', rsf, np)
+    ## double picks (issue #195): run() on a float64 store held in memory
+    ## is the command line on the same picks written as native_double
+    p = shell(build, 'ddreloc', *bargv, 'pairsout=ddr64.rsf', 'eq_picks64.rsf', 'dd64.rsf')
+    check('ddreloc on double picks: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('ddreloc', ddreloc.run, store.MemoryStore(p64.copy(), pf.axes), **base)
+    if r64 is not None and p.returncode == 0:
+        held_out('ddreloc on a float64 store held in memory', r64, ('out', 'pairsout'), ['dd64.rsf', 'ddr64.rsf'],
+                 work, rsf, store, np)
+        check('ddreloc: float64 picks give float64 outputs, which the command line writes as native_double',
+              all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(x).data_format == 'native_double' for x in ('dd64.rsf', 'ddr64.rsf')),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
             ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1']),

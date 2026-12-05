@@ -60,7 +60,9 @@ ddreloc_pairs= the pairs. No value written is nan or inf: an event
 that ends at a depth that is not finite stops the run. verbose=y
 prints each iteration on stderr. Runs in the python package (numpy
 only), the fields read as a memory map; the output is a named file.
-Float data only.
+Float or double data: double picks, ttp=, tts= or hypo= give the
+output and pairsout= as double (native_double), computed in double;
+ground=, pairhypo= and pairs= are tables and do not decide the type.
 """
 
 references = [
@@ -71,7 +73,7 @@ references = [
 [[input]]
 name   = "picks.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin"
 
 [[example]]
@@ -237,4 +239,4 @@ doc  = "the rows as given in place of finding them: float, n1 = 2 (pick a, pick 
 [[param]]
 name = "pairsout"
 type = "string"
-doc  = "where to write the rows used, found or given: float, n1 = 2 (pick a, pick b), the layout of pairs="
+doc  = "where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs="

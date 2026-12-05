@@ -1082,8 +1082,9 @@ static const gb_param params_ddreloc[] = {
       "(pick a, pick b, indices into the picks table), one row "
       "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
     { "pairsout", "string", NULL,
-      "where to write the rows used, found or given: float, n1 = 2 "
-      "(pick a, pick b), the layout of pairs=", NULL },
+      "where to write the rows used, found or given: float, double "
+      "in a double run (then for any count of picks), n1 = 2 (pick "
+      "a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1120,13 +1121,15 @@ static const char desc_ddreloc[] =
     "that ends at a depth that is not finite stops the run. verbose=y\n"
     "prints each iteration on stderr. Runs in the python package (numpy\n"
     "only), the fields read as a memory map; the output is a named file.\n"
-    "Float data only.\n";
+    "Float or double data: double picks, ttp=, tts= or hypo= give the\n"
+    "output and pairsout= as double (native_double), computed in double;\n"
+    "ground=, pairhypo= and pairs= are tables and do not decide the type.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
 };
 static const gb_input inputs_ddreloc[] = {
-    { "picks.rsf", "one", "float",
+    { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
 };
 static const gb_example examples_ddreloc[] = {

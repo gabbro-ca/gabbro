@@ -44,13 +44,15 @@ ddreloc_pairs= the pairs. No value written is nan or inf: an event
 that ends at a depth that is not finite stops the run. verbose=y
 prints each iteration on stderr. Runs in the python package (numpy
 only), the fields read as a memory map; the output is a named file.
-Float data only.
+Float or double data: double picks, ttp=, tts= or hypo= give the
+output and pairsout= as double (native_double), computed in double;
+ground=, pairhypo= and pairs= are tables and do not decide the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `picks.rsf` | one | float | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
 
 ## Parameters
 
@@ -82,7 +84,7 @@ Float data only.
 | `boot=` | int | `-` | a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5) |
 | `pairhypo=` | string | `-` | an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap |
 | `pairs=` | string | `-` | the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
-| `pairsout=` | string | `-` | where to write the rows used, found or given: float, n1 = 2 (pick a, pick b), the layout of pairs= |
+| `pairsout=` | string | `-` | where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs= |
 
 ## Examples
 
