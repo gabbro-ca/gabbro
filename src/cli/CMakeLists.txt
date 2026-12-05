@@ -44,6 +44,57 @@ add_executable(gb_launcher main.c)
 set_target_properties(gb_launcher PROPERTIES OUTPUT_NAME ${GB_CLI_PREFIX})
 target_link_libraries(gb_launcher PRIVATE gb_cli gb_flags)
 
+## each tool's build hash (#240, ADR 0076, docs/design/per-tool-hash.md),
+## made by the program the Makefile runs too: the tool's folder, the
+## shared code, the cmake files and the configuration below, into a
+## table only the launcher links. it runs on every build and rewrites
+## tool_hashes.c only when its text changes. -Werror is left out, as
+## the Makefile leaves it out: it fails a build or changes nothing.
+add_executable(gb_toolhash ${CMAKE_SOURCE_DIR}/src/toolhash/toolhash.c)
+target_link_libraries(gb_toolhash PRIVATE gb_flags)
+target_compile_definitions(gb_toolhash PRIVATE GB_NAME="${GB_NAME}")
+
+execute_process(COMMAND ${CMAKE_C_COMPILER} --version
+                OUTPUT_VARIABLE _gb_cc_version ERROR_VARIABLE _gb_cc_version
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+execute_process(COMMAND ${CMAKE_C_COMPILER} -dumpmachine
+                OUTPUT_VARIABLE _gb_cc_machine ERROR_QUIET
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+string(REPLACE "\n" " " _gb_cc_version "${_gb_cc_version}")
+set(_gb_cfg "build cmake
+config $<CONFIG>
+cc ${CMAKE_C_COMPILER} ${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}
+cc_version ${_gb_cc_version}
+cc_machine ${_gb_cc_machine}
+cflags ${CMAKE_C_FLAGS}
+cflags_debug ${CMAKE_C_FLAGS_DEBUG}
+cflags_release ${CMAKE_C_FLAGS_RELEASE}
+cflags_relwithdebinfo ${CMAKE_C_FLAGS_RELWITHDEBINFO}
+cflags_minsizerel ${CMAKE_C_FLAGS_MINSIZEREL}
+ldflags ${CMAKE_EXE_LINKER_FLAGS}
+openmp ${OpenMP_C_FLAGS}
+sanitize ${GB_SANITIZE}
+osx ${CMAKE_OSX_ARCHITECTURES} ${CMAKE_OSX_DEPLOYMENT_TARGET} ${CMAKE_OSX_SYSROOT}
+")
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/toolhash-$<CONFIG>.cfg
+     CONTENT "${_gb_cfg}")
+
+set(_gb_toolhash_args "")
+foreach(t IN LISTS GB_TOOL_NAMES)
+    list(APPEND _gb_toolhash_args -t ${t})
+endforeach()
+add_custom_target(gb_tool_hashes
+    COMMAND gb_toolhash -r ${CMAKE_SOURCE_DIR}
+            -c ${CMAKE_CURRENT_BINARY_DIR}/toolhash-$<CONFIG>.cfg
+            -o ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
+            -s src/libgb -s src/cli -s third_party/pocketfft
+            -s meta/project.toml -s CMakeLists.txt
+            ${_gb_toolhash_args}
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
+    VERBATIM)
+target_sources(gb_launcher PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c)
+add_dependencies(gb_launcher gb_tool_hashes)
+
 ## argv[0] dispatch: one binary, one symlink per tool.
 foreach(t IN LISTS GB_TOOL_NAMES)
     add_custom_command(TARGET gb_launcher POST_BUILD

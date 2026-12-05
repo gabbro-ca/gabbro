@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,6 +16,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "buildhash.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -194,6 +195,7 @@ int main(int argc, char **argv)
     int            i;
 
     gbcli_set_argv0(argv[0]);
+    gbcli_build_hash = gb_tool_build_hash;
 
     /* argv[0] dispatch: <prefix>in resolves to the `in` tool. a link
      * named after no tool (stale, from a removed one) says so, rather

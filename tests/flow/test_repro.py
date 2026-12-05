@@ -191,11 +191,18 @@ def build(f):
                output='copy.rsf'))
 '''
 
+## a rebuilt tool reports another build hash (ADR 0076), which the
+## wrappers stand in for by rewriting the one the tool reports.
+REBUILT   = ('if [ "$1" = "--describe" ]; then "{build}/gbscale" --describe | '
+             'sed \'s/"build_hash":"[0-9a-f]*"/"build_hash":"'
+             '0123456789abcdef0123456789abcdef"/\'; exit; fi\n')
 WRAP_SAME = '#!/bin/sh\nexec "{build}/gbscale" "$@"\n'
-WRAP_NOTE = '#!/bin/sh\n# rebuilt, same behaviour\nexec "{build}/gbscale" "$@"\n'
+WRAP_NOTE = ('#!/bin/sh\n# rebuilt, same behaviour\n' + REBUILT
+             + 'exec "{build}/gbscale" "$@"\n')
 WRAP_MOVE = '''\
 #!/bin/sh
 ## rebuilt, and now it scales by three whatever it is asked
+''' + REBUILT + '''\
 for a in "$@"; do
     shift
     case "$a" in dscale=*) a=dscale=3 ;; esac
@@ -873,13 +880,14 @@ def main():
     check('tool: a rebuilt binary with the same bytes out reproduces, and '
           'says the key moved',
           'the bytes agree although the key moved' in ln
-          and 'tool_hash' in ln and 'scale binary changed' in ln, p.stdout)
+          and 'tool_hash' in ln and 'scale build' in ln, p.stdout)
     wrap.write_text(WRAP_MOVE.format(build=build))
     p = repro(tool, expect=1)
     ln = line(p.stdout, 'differs', 'scale')
     check('tool: a rebuilt binary that moves the bytes is the named cause',
-          'tool_hash' in ln and 'the scale binary changed since the record'
-          in ln and 'nondeterministic' not in ln, p.stdout)
+          'tool_hash' in ln and 'the scale build (its source, compiler or '
+          'flags) changed since the record' in ln
+          and 'nondeterministic' not in ln, p.stdout)
     check('tool: its consumer points upstream',
           'upstream scale differed first' in line(p.stdout, 'differs', 'copy'),
           p.stdout)

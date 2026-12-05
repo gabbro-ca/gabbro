@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -50,8 +50,10 @@ import sys
 
 ## raise only when the meaning of a key changes, since every cached
 ## result in existence stops matching. 2: the output path joined the
-## key (2026-09-26), so a record made under 1 misses cleanly.
-ENGINE_VERSION = '2'
+## key (2026-09-26), so a record made under 1 misses cleanly. 3: a
+## tool of the core is keyed by its build hash, what it is built from,
+## not by the digest of the whole gb binary (#240, ADR 0076).
+ENGINE_VERSION = '3'
 
 
 class Unfoldable(ValueError):
@@ -244,7 +246,8 @@ def env_subset(allowlist, env):
 
 
 def tool_identity(tool_id, binary_hash):
-    '''name and version, plus what the binary actually contains.
+    '''name and version, plus what the tool is built from (its build
+    hash) or, for a tool that reports none, what its binary contains.
 
     the hash is what catches a tool rebuilt in place without its version
     being touched, which is the ordinary case during development and the

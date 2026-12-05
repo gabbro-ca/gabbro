@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-10-09 12:55 MDT
+Updated 2026-12-04 17:46 MST
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -34,7 +34,7 @@ A single JSON object. Keys, all required:
 | `key` | string | the six-component task key (PLAN sect. 6.4; the output path joined on 2026-09-26, sect. Rules for growth) |
 | `tool` | string | tool name |
 | `tool_id` | string | name plus version, e.g. `"window@0.3.1"` |
-| `tool_hash` | string or null | digest of the tool binary; for a tool that runs the python package through the launcher (`PYTHON_SEAM` in `python/gabbro/flow/graph.py`), the binary's digest, `+py-`, and a digest of the package's python source (2026-10-09); for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |
+| `tool_hash` | string or null | the tool's identity: for a tool that reports a `build_hash` in its `--describe` (every tool of the core, since 2026-12-04, ADR 0076), `build-` and that hash, a digest of what the tool is built from; for any other tool, the digest of its binary; for a tool that runs the python package through the launcher (`PYTHON_SEAM` in `python/gabbro/flow/graph.py`), that identity, `+py-`, and a digest of the package's python source (2026-10-09); for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |
 | `params` | object | canonical parameters: declared defaults resolved and included |
 | `inputs` | array | one `{"path": ..., "hash": ...}` per input, in task order |
 | `output_hash` | string | digest of the output, binary included |
@@ -108,3 +108,13 @@ phase 4 fields are not compared.
   canonical forms (a set sorted under `__set__`, an ndarray as its
   dtype, shape and digest under `__ndarray__`, and so on), which
   are additions inside an existing object.
+- `tool_hash` of a tool of the core became its build hash on
+  2026-12-04 (#240, ADR 0076): `build-` and a 128-bit digest of the
+  tool's own folder, the shared C code, the compiler and the flags,
+  which the tool reports as `build_hash` in its `--describe`. It was
+  the digest of the whole `gb` binary, which moved for every tool
+  with any change to one. The key keeps its type and its meaning,
+  the tool part of the task key, and gains a form told apart by its
+  prefix, as `py-` and `+py-` were added; a tool that reports no
+  `build_hash` keeps the binary's digest. `engine_version` moved to
+  `3`, so a record made under `2` misses cleanly.

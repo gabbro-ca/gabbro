@@ -655,6 +655,13 @@ jobs:
           python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
           python3 -B tests/flow/test_repro.py --build build-make
 
+      ## each tool keyed by what it is built from (#240, ADR 0076): the
+      ## tools built from a scratch copy of the tree, one tool's edit
+      ## moving its hash alone, a shared edit or a flag moving all, and
+      ## a finished flow rerunning only the edited tool's tasks.
+      - name: a tool's identity is its build hash
+        run: python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
+
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
       ## tutorial runs against a stubbed scheduler (a real one is the
@@ -771,6 +778,7 @@ jobs:
           python3 -B tests/flow/test_map.py --build build-make
           python3 -B tests/flow/test_recovery.py --build build-make
           python3 -B tests/flow/test_repro.py --build build-make
+          python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
 
       - name: the tutorials and the guide run as written
         run: python3 -B tests/docs/run_tutorials.py --build build-make

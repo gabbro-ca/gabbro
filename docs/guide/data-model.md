@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-04 17:47 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -259,7 +259,7 @@ tokens, is kept verbatim and binds nothing
 
 A flow output also gets a sidecar, `<output>.prov.json`, written by
 the engine beside it: schema `gabbro.prov/1`, the task and its key,
-each tool (per stage, for a pipeline) with its version, binary digest,
+each tool (per stage, for a pipeline) with its version, build hash,
 and parameters with defaults filled in, the digest of every input and
 of the output, the allowlisted environment, the start time, the wall
 time, and the host. We make one with a one-task flow:

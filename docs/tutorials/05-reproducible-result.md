@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-04 17:47 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -151,13 +151,13 @@ tool           window|bandpass
 tool_id        window|bandpass
 tool_hash      None
 params         {}
-stages         window@0.1.0    499ff4dab2552b0fbedb9d100bc5c985  46 params
-stages         bandpass@0.1.0  499ff4dab2552b0fbedb9d100bc5c985  5 params
+stages         window@0.1.0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
+stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  5 params
                {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
 env            {}
-engine_version 2
+engine_version 3
 key            7975e9e82df838259f92a81a6147397c
 started        2026-09-26T15:50:10Z
 elapsed_s      0.009
@@ -166,7 +166,7 @@ host           vm
 <!-- expect: schema         gabbro.prov/1 -->
 <!-- expect: tool_id        window|bandpass -->
 <!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
-<!-- expect: engine_version 2 -->
+<!-- expect: engine_version 3 -->
 <!-- expect: 46 params -->
 
 The fields fall into five groups. `docs/specs/gabbro-prov-1.md` is
@@ -193,16 +193,16 @@ the normative table; this is what each group is for.
   run, not the result: they are in no key, and `gb repro` never
   compares them.
 
-The digests are BLAKE2b at 128 bits over the bytes and nothing else,
-so we can check three of them with python's standard library and no
-part of the engine:
+The file digests are BLAKE2b at 128 bits over the bytes and nothing
+else, so we can check two of them with python's standard library and
+no part of the engine, and the tool's identity against what the tool
+says of itself:
 
 <!-- run -->
 ```python
 import hashlib
 import json
-import os
-import shutil
+import subprocess
 
 
 def digest(path):
@@ -210,8 +210,9 @@ def digest(path):
 
 
 prov = json.load(open('filtered.rsf.prov.json'))
-gb   = os.path.realpath(shutil.which('gb'))
-print(digest(gb)             == prov['stages'][0]['tool_hash'])
+desc = json.loads(subprocess.run(['gbwindow', '--describe'],
+                                 capture_output=True, text=True).stdout)
+print('build-' + desc['build_hash'] == prov['stages'][0]['tool_hash'])
 print(digest('gather.rsf')   == prov['inputs'][0]['hash'])
 print(digest('filtered.rsf') == prov['output_hash'])
 ```
@@ -223,10 +224,14 @@ True
 True
 ```
 
-`tool_hash` is the digest of the `gb` binary itself, since every tool
-is a name of it (tutorial 4), and the input and output digests are
-those of the whole files, since both are packed. A split file's digest
-is its header's and its binary's, joined with `+`.
+`tool_hash` is the tool's build hash: every tool is a name of the one
+`gb` binary (tutorial 4), and the build writes into it, for each tool,
+a digest of what that tool is built from (its own folder, the shared
+C code, the compiler and the flags), which `--describe` reports. So
+the two stages above carry two hashes, and an edit to `window` would
+move the first alone. The input and output digests are those of the
+whole files, since both are packed. A split file's digest is its
+header's and its binary's, joined with `+`.
 
 ## Walk the ancestry
 

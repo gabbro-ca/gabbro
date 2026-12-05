@@ -157,7 +157,8 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
-                    device=d.get('device'))
+                    device=d.get('device'),
+                    build_hash=d.get('build_hash') or None)
 
 
 def detect_gpus():

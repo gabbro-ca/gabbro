@@ -192,9 +192,22 @@ CLI_SRC = src/cli/gbcli.c  \
 
 CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
+
+## each tool's build hash (#240, ADR 0076, docs/design/per-tool-hash.md):
+## toolhash digests the tool's folder, the shared code, the Makefile and
+## the configuration below into a table the launcher links, and
+## --describe reports it. it runs on every build and rewrites
+## tool_hashes.c only when its text changes, so a build with no change
+## compiles nothing again. the cmake build runs the same program.
+TOOLHASH     = $(BUILD)/toolhash
+TOOLHASH_CFG = $(BUILD)/toolhash.cfg
+TOOLHASH_C   = $(BUILD)/tool_hashes.c
+TOOLHASH_OBJ = $(BUILD)/tool_hashes.o
+TOOLHASH_SRC = src/libgb src/cli third_party/pocketfft meta/project.toml Makefile
+toolhash_q   = '$(subst ','\'',$(1))'
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: FORCE all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -207,9 +220,36 @@ $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 
 $(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
 
-$(CLI_BIN): $(CLI_OBJ) $(LIB)
+$(CLI_BIN): $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB)
 	@mkdir -p $(dir $@)
-	$(CC) $(CLI_OBJ) $(LIB) $(LDLIBS) -o $@
+	$(CC) $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB) $(LDLIBS) -o $@
+
+$(TOOLHASH): src/toolhash/toolhash.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(NAME_DEFS) $(ALL_CFLAGS) $< -o $@
+
+## the configuration a tool is built under: the compiler, its version
+## and target, and every flag, written afresh on every build and
+## hashed whole into every tool. -Werror is left out: it fails a build
+## or changes nothing, so `make WERROR=1` and `make` give one identity.
+$(TOOLHASH_C): $(TOOLHASH) FORCE
+	@printf '%s\n' $(call toolhash_q,build make) \
+	    $(call toolhash_q,cc $(CC)) \
+	    $(call toolhash_q,cc_version $(shell $(CC) --version 2>&1)) \
+	    $(call toolhash_q,cc_machine $(shell $(CC) -dumpmachine 2>&1)) \
+	    $(call toolhash_q,cppflags $(CPPFLAGS) -Isrc/cli $(NAME_DEFS)) \
+	    $(call toolhash_q,cflags $(filter-out -Werror -Werror=%,$(ALL_CFLAGS))) \
+	    $(call toolhash_q,ldflags $(LDFLAGS)) \
+	    $(call toolhash_q,ldlibs $(LDLIBS)) \
+	    $(call toolhash_q,macosx_deployment_target $(MACOSX_DEPLOYMENT_TARGET)) \
+	    $(call toolhash_q,sdkroot $(SDKROOT)) > $(TOOLHASH_CFG)
+	@$(TOOLHASH) -r . -c $(TOOLHASH_CFG) -o $@ \
+	    $(TOOLHASH_SRC:%=-s %) $(TOOL_NAMES:%=-t %)
+
+$(TOOLHASH_OBJ): $(TOOLHASH_C)
+	$(CC) $(CPPFLAGS) -Isrc/cli $(ALL_CFLAGS) -c $< -o $@
+
+FORCE:
 
 ## argv[0] dispatch: each name is the same binary under another name.
 $(CLI_LINK): $(CLI_BIN)
@@ -251,7 +291,7 @@ test: all
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
+       flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
        exampleflows checkcite checkseam
 	@echo "check: every suite passed"
 
@@ -508,6 +548,12 @@ flowrecover: tools
 ## held to the sidecars, the flow directory never written (ADR 0021).
 flowrepro: tools
 	@$(PYTHON) -B tests/flow/test_repro.py --build $(BUILD)
+
+## each tool keyed by its build hash, what it is built from (#240, ADR
+## 0076): tools built from a scratch copy of the tree, edited tool by
+## tool. stdlib python, make and the compiler.
+flowtoolhash:
+	@$(PYTHON) -B tests/flow/test_tool_hash.py --scratch $(SCRATCH)/toolhash
 
 ## the planning-time budgets of PLAN sect. 6.2, measured and printed;
 ## asserted only under --assert-budgets or GB_BENCH_ASSERT=1, so a

@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-04 17:47 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -92,8 +92,10 @@ it has.
   recording, and the sidecars, with no outputs and no cache.
 - **It holds the parts of the key, not only the key.** A key says that
   something changed; its parts say what. Each tool is recorded by
-  name and version (`tool_id`) and by the digest of what ran
-  (`tool_hash`), per stage for a pipeline; the parameters are the
+  name and version (`tool_id`) and by the digest of what it was built
+  from (`tool_hash`, `build-` and the build hash its `--describe`
+  reports; the digest of its binary for a tool that reports none),
+  per stage for a pipeline; the parameters are the
   canonical ones, every default filled in, so a default changed later
   cannot change what an old record means; and each input is recorded
   by path and digest. That is what lets `gb repro` name a parameter,
@@ -726,13 +728,16 @@ short:
 
 A different build of the tools is in the record, as `tool_hash`, and
 does not by itself fail a reproduction: the verdict follows the bytes,
-and the moved digest is a note. We checked by holding tutorial 5's
-result to a copy of `gb` that differs from the one that made it by one
-appended byte (not a block the runner repeats; one line of the
+and the moved hash is a note. A tool's `tool_hash` is its build hash
+(ADR 0076), which moves with its own source, the shared C code, the
+compiler and the flags, and not with the bytes of `gb` alone. We
+checked by running a flow of two tasks (`spike`, then `window`) with
+one build of the tools and holding it to a build of the same tree made
+with `CFLAGS=-O1` (not a block the runner repeats; one line of the
 report):
 
 ```text
-reproduced    figure    the bytes agree although the key moved: stage 1 (grey): tool_hash 499ff4dab255 -> 4ba87eade733: the grey binary changed since the record
+reproduced    win  the bytes agree although the key moved: stage 1 (window): tool_hash build-e86c69 -> build-383971: the window build (its source, compiler or flags) changed since the record
 ```
 
 That is why the core version belongs in a citation beside the flow
