@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4fa1cc3f` (2026-12-04) jointvs: without alphav= the operators are those before it, and under vpfix= alphav= still pulls ln Vs toward the start
 - `40d9bac5` (2026-12-04) codegen: the generated files carry jointvs startrule= and alphav=
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
