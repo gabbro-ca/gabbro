@@ -32,6 +32,19 @@ refined by a parabola in log frequency through the log magnitudes of
 the three samples about the largest (the largest sample itself at
 either end of the grid), which is the H/V datum of the inversion.
 
+solver=fe computes the fundamental mode's phase or group velocity by
+finite elements instead, an independent check of the method below
+(after Lysmer 1970): quadratic elements, 60 to the local S wavelength,
+the base held rigid six half-space S wavelengths below the half-space
+top, the pencil reduced through the Cholesky factor of the mass matrix
+and solved densely, the wavenumber found by Brent's method; the group
+velocity is variational. kernelout= writes d ln v / d ln p of each
+layer's Vp, Vs and density, the other two held: float64, n1 = 3 (Vp,
+Vs, density), n2 = layers, then the output's axes; variational under
+solver=fe, forward differences of fdstep= in the log otherwise. Both
+are of the fundamental's phase or group velocity alone; another kind
+or mode is refused.
+
 The method: in each layer the motion-stress vector obeys a real
 first-order system whose propagator is written from the hyperbolic
 (or circular, where a wave propagates) functions of the two vertical
