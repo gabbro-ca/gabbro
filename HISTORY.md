@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c394ea4a` (2026-12-04) build: every link of gb takes the table of build hashes as it is, so make 3.81 cannot link new code with the old hashes (#240)
 - `974f82cf` (2026-12-04) toolhash: everything it allocates is freed before it returns, so the sanitized builds' leak check passes (#240)
 - `d08c9721` (2026-12-04) flow, build: each tool is keyed by a hash of what it is built from, not by the digest of gb (#240)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
