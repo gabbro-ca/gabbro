@@ -51,7 +51,7 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 from . import hypocore as hc
-from .hypoloc import getf, geti, input_paths, loc_par, refusals, typed
+from .hypoloc import data_type, getf, geti, input_paths, loc_par, refusals, typed
 
 PROG    = 'ddreloc'
 NCOL    = 6
@@ -102,7 +102,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         pairs    (str or Store): the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each (sect. 5 item 6); maxsep, maxngh, minlnk and pairhypo unused; found when None
 
     Returns:
-        (dict): out, the relocations, float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate; then pairsout, the rows used, found or given, float32, n1 = 2 (pick a, pick b), rows on axis 2, the layout of pairs, left out when the picks are 2^24 or more, beyond the indices float32 holds exactly
+        (dict): out, the relocations, float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate; then pairsout, the rows used, found or given, float32, n1 = 2 (pick a, pick b), rows on axis 2, the layout of pairs, left out when the picks are 2^24 or more, beyond the indices float32 holds exactly; both float64 when picks, ttp, tts or hypo is double (ground, pairhypo and pairs do not decide), pairsout then for any count of picks
 
     Raises:
         ToolError: the refusal the command line prints
@@ -172,7 +172,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         def say(st):
             log.debug(f'iteration {st["it"]}, {st["n_act"]} events, {st["n_rows"]} rows, '
                       f'rms {st["rms_s"]:.4f} s, median step {st["step_med_m"]:.1f} m')
-
+        odt = data_type(picks, ttp, tts, hypo)
         dc  = hc.relocate_dd(model, pk, pos0, tau0, prs, par, pl, verbose=say, mult=mult)
         act = dc['active']
         ps  = np.where(act[:, None], dc['pos'], pos0)
@@ -181,22 +181,30 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         hc.finite_rows(row)
     line = cliargs.stamp_call(PROG, call, [picks])
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
-    keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
-            'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(prs['n_pairs'])}
+    keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt', 'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(prs['n_pairs'])}
     if boot is not None:
         keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
              f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
-    res = {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])}
-    ## the rows as float32 pick indices, exact below 2^24 picks
-    if len(pk['iev']) < 2 ** 24:
-        rows = np.stack([prs['ka'], prs['kb']], -1).astype('=f4')
-        res['pairsout'] = store.MemoryStore(rows, [rsf.Axis(2, 1.0, 0.0, None, None),
-                                                   rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
-                                            history=[line])
-    return res
+    if odt == '=f4':
+        res = {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])}
+        ## the rows as float32 pick indices, exact below 2^24 picks
+        if len(pk['iev']) < 2 ** 24:
+            rows = np.stack([prs['ka'], prs['kb']], -1).astype('=f4')
+            res['pairsout'] = store.MemoryStore(rows, [rsf.Axis(2, 1.0, 0.0, None, None),
+                                                       rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
+                                                history=[line])
+        return res
+    ## a double input (issue #195): the relocations and the rows in double, every pick index exact. the
+    ## float lines above keep their text and their line numbers, so that a warning numpy prints for float
+    ## input is as before
+    rows = np.stack([prs['ka'], prs['kb']], -1).astype('=f8')
+    return {'out': store.MemoryStore(row, axes, header=keys, history=[line]),
+            'pairsout': store.MemoryStore(rows, [rsf.Axis(2, 1.0, 0.0, None, None),
+                                                 rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
+                                          history=[line])}
 
 
 def main(argv):

@@ -1020,10 +1020,10 @@ static const gb_param params_ddreloc[] = {
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
     { "hypo",     "string", NULL,
-      "the absolute locations: float, n1 at least 4 (x, y, depth in "
-      "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given; an event off the grid of the fields "
-      "is left out and written as given", NULL },
+      "the absolute locations: float or double, n1 at least 4 (x, "
+      "y, depth in m, origin shift in s), one column per event, as "
+      "hypoloc writes; must be given; an event off the grid of the "
+      "fields is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1082,12 +1082,14 @@ static const gb_param params_ddreloc[] = {
       "from in place of hypo=, the full-data positions of a "
       "bootstrap", NULL },
     { "pairs",    "string", NULL,
-      "the rows as given in place of finding them: float, n1 = 2 "
-      "(pick a, pick b, indices into the picks table), one row "
-      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+      "the rows as given in place of finding them: float or double, "
+      "a table that does not decide the type, n1 = 2 (pick a, pick "
+      "b, indices into the picks table), one row each; maxsep=, "
+      "maxngh=, minlnk= and pairhypo= unused", NULL },
     { "pairsout", "string", NULL,
-      "where to write the rows used, found or given: float, n1 = 2 "
-      "(pick a, pick b), the layout of pairs=", NULL },
+      "where to write the rows used, found or given: float, double "
+      "in a double run (then for any count of picks), n1 = 2 (pick "
+      "a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1124,13 +1126,15 @@ static const char desc_ddreloc[] =
     "that ends at a depth that is not finite stops the run. verbose=y\n"
     "prints each iteration on stderr. Runs in the python package (numpy\n"
     "only), the fields read as a memory map; the output is a named file.\n"
-    "Float data only.\n";
+    "Float or double data: double picks, ttp=, tts= or hypo= give the\n"
+    "output and pairsout= as double (native_double), computed in double;\n"
+    "ground=, pairhypo= and pairs= are tables and do not decide the type.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
 };
 static const gb_input inputs_ddreloc[] = {
-    { "picks.rsf", "one", "float",
+    { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
 };
 static const gb_example examples_ddreloc[] = {
@@ -2626,9 +2630,10 @@ static const gb_param params_hypoloc[] = {
       "a node spacing plus h= of a column with no ground is not "
       "marked converged: the fields hold no travel time there", NULL },
     { "hypo",     "string", NULL,
-      "the start positions: float, n1 at least 3 (x, y, depth in "
-      "metres), one column per event, each on the grid of ttp= or "
-      "above it and over a column with ground; must be given", NULL },
+      "the start positions: float or double, a table that does not "
+      "decide the type, n1 at least 3 (x, y, depth in metres), one "
+      "column per event, each on the grid of ttp= or above it and "
+      "over a column with ground; must be given", NULL },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
@@ -2744,14 +2749,14 @@ static const char desc_hypoloc[] =
     "centimetres: a smaller h=, a smaller steptol=, or both find it, each\n"
     "at a cost (see h= and steptol= below, and D13 of the spec). Runs in\n"
     "the python package (numpy only), the fields read as a memory map; the\n"
-    "outputs are named files. Float data only.\n";
+    "outputs are named files. Float or double data.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
 };
 static const gb_input inputs_hypoloc[] = {
-    { "picks.rsf", "one", "float",
-      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+    { "picks.rsf", "one", "float or double",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type" },
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",

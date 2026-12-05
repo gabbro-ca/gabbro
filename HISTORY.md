@@ -103,15 +103,25 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3438a062` (2026-12-04) ddreloc: two blank lines after the group, before the L25 helpers
+- `7e358fc2` (2026-12-04) hypoloc: the spec says the picks are float or double, and the tables float32 in a float run only
+- `332e89ed` (2026-12-04) hypoloc: L25 holds a double run to a known location and origin shift
 - `bed01d58` (2026-12-04) eikonal: the comment on the double buffers says dmap is held for double runs only
+- `1a342c72` (2026-12-04) ddreloc: the page says hypo= and pairs= are float or double
+- `36e0b4fb` (2026-12-04) hypoloc: the page says hypo= is float or double, a table
 - `5c64c187` (2026-12-04) test_reference: ttfield's start-level reference keeps its equals signs in one column
 - `9ec00c1b` (2026-12-04) ttfield: the spec gives the output type in the same words as the page
 - `e4f7f494` (2026-12-04) surface-wave spec: the Updated line and the dispersion change note carry times taken from date
 - `664c08a1` (2026-12-04) dispersion: the test of axis-2 offsets on a double gather uses an o2 and d2 that float32 cannot hold
+- `0f121c38` (2026-12-04) hypoloc: the type of the outputs is judged without importing corrpairs
 - `78285d8c` (2026-12-04) eikonal: a double volume, recs= or ref= gives double maps and times, computed in double; hitsout= stays float
+- `cf3459cf` (2026-12-04) ddreloc: a double run writes double again, and a float run's warnings name the base's lines
+- `1f71acb6` (2026-12-04) hypoloc: a float run's warnings name the base's lines, and ground= is read as before
 - `d0207066` (2026-12-04) ttfield: a double velocity cube or stations= is solved in double and its fields written as double
+- `2a7c560a` (2026-12-04) ddreloc: double picks, fields or hypo= give double relocations and pairsout=
 - `7691eb97` (2026-12-04) dispersion: a double gather is held, its panel kept and fnorm= divided in double, and written as double
 - `a25c1c1e` (2026-12-04) beamsteer: a double input is held and its panels summed in double, and written as double
+- `fc8f8e34` (2026-12-04) hypoloc: double picks or fields give double locations and residout=
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry

@@ -209,7 +209,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         boot     (int):          a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9); the full data when None
 
     Returns:
-        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them and hypoloc_boot the seed of a replicate; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1
+        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them and hypoloc_boot the seed of a replicate; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1; both float64 when picks, ttp or tts is double (ground and hypo do not decide)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -270,7 +270,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
         mult   = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
         res    = hc.locate_multi(model, pk, xy, starts, par, n_ev, tol, mult)
-
+        odt    = data_type(picks, ttp, tts)
         p   = res['pos']
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
@@ -282,18 +282,42 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
     if boot is not None:
         keys['hypoloc_boot'] = str(boot)
     rng  = -res['z_lo'] - -res['z_hi']
-    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start'
-            f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
+    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
             f'median misfit {np.median(res["misfit_s"]):.4f} s')
     if res['void'].any():
         msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
     if len(starts) > 1:
         msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
     log.info(msg)
-    return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
-            'residout': store.MemoryStore(res['resid'].astype('=f4'),
-                                          [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+    if odt == '=f4':
+        return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
+                'residout': store.MemoryStore(res['resid'].astype('=f4'),
+                                              [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+                                              history=[line])}
+    ## a double input (issue #195): both outputs in double. the float lines above keep their text and
+    ## their line numbers, so that a warning numpy prints for float input is as before
+    return {'out': store.MemoryStore(row, axes, header=keys, history=[line]),
+            'residout': store.MemoryStore(res['resid'], [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
                                           history=[line])}
+
+
+def data_type(*srcs):
+    '''
+    The type the outputs are written in (issue #195): float64 when any
+    data input given, a path or a store, holds double, float32
+    otherwise, as corrpairs.out_type judges a store. A table is not
+    passed: it does not decide.
+
+    Args:
+        srcs (str or Store): the data inputs, None for one not given
+
+    Returns:
+        (str): '=f8' or '=f4'
+    '''
+    dts = [rsf.open(s).dtype if isinstance(s, (str, os.PathLike))
+           else np.dtype(s.dtype) if hasattr(s, 'dtype') else np.asarray(s.array).dtype
+           for s in srcs if s is not None]
+    return '=f8' if any(d.kind == 'f' and d.itemsize == 8 for d in dts) else '=f4'
 
 
 def main(argv):
