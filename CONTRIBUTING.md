@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-04 14:15 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -242,10 +242,12 @@ ci's `lint` job does.
 **Coverage.** `make coverage` (after `pip install coverage`) runs
 every suite of `make check` on a build compiled for coverage and
 prints the share of the C and the python lines the suites run, by
-directory. ci's `coverage` workflow puts the same table in its
-summary and, once the repository is public, Codecov comments it on
-the pull request. It reports and never gates: a test that runs a new
-line is welcome, never required.
+directory. ci's `coverage` workflow runs it on main after each
+merge, not on a pull request, and puts the same table in its summary
+(once the repository is public, Codecov keeps it over time); for a
+pull request's own coverage, run `make coverage` locally. It reports
+and never gates: a test that runs a new line is welcome, never
+required.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
