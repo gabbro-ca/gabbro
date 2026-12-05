@@ -103,6 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4dde096` (2026-12-05) Merge merge-r8-d: Batch D: docs and site (#323, #345, #347, #370, #350, #392, #332, #348, #360, #363) (#405); HISTORY kept newest first
+- `70d2234c` (2026-12-05) Merge merge-r8-b: Batch B: tools (#230, #297, #321, #322, #377, #380, #381, #382, #384, #385, #386, #346, #361, #362, #325) (#406); HISTORY kept newest first
+- `b7e0bbdc` (2026-12-05) Merge ci-runner-note: ci: the runner comment names the six instances on gpu2, gpu2-3 among them (#404); HISTORY kept newest first
+- `df803896` (2026-12-05) Merge jointvs-startcol: jointvs: startrule=powerlaw and alphav= make the start column of a single column (D4) (#55); HISTORY kept newest first
+- `b8186323` (2026-12-05) Merge rayleigh-fe: rayleigh: an independent finite-element solver and the kernels (solver=fe, kernelout=) (#120); HISTORY kept newest first
+- `7e84e39c` (2026-12-05) Merge merge-r8-c: Batch C: flow, cli and build (#335, #399, #401, #396, #400, #318, #387, #342, #352, #354, #355, #356, #357, #364, #379, #383, #390) (#407); HISTORY kept newest first
 - `aafdffc0` (2026-12-05) codegen: the generated files after round 9 (batch D's jointvs example and #55's start rule)
 - `b99be82e` (2026-12-04) docs: the side-by-side page is migrating/build-file-to-flow.md, so no file name of the site's menu names the other project's build file (clean-room gate)
 - `ac09358b` (2026-12-04) u18: pickdisp's example of the converted ref= curve is exempt, as its pair geometry does not depend on the band (#362's example)
