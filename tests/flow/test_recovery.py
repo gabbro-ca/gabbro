@@ -538,6 +538,82 @@ def main():
     (root / 'notes.txt').unlink()
     (root / 'work.rsf').unlink()
 
+    ## a <name>@ that is a symbolic link is no writer's (both refuse to
+    ## write through one): invert reads it by its own path, and the
+    ## walk reports it foreign with no header, never under its
+    ## target's header and never stale, whether it points at a binary
+    ## under the root, at a file outside it, or at nothing; --remove
+    ## --yes never takes it or what it points at, and still takes an
+    ## orphan target by its own path (issues #327, #339). the header
+    ## whose binary is replaced by a link is in a directory of its own,
+    ## so no header beside the orphan names it.
+    here = work.resolve()
+    mdir = root / datapath.place(here, datapath.home())
+    kept = mdir / 'spikes.rsf@'
+    gone = mdir / 'gone.rsf@'
+    live = work / 'live' / 'x.rsf'
+    live.parent.mkdir()
+    tool('spike', 'n1=8', out=work / 'gone.rsf')
+    tool('spike', 'n1=8', out=live)
+    (work / 'gone.rsf').unlink()
+    (work / 'outside.bin').write_bytes(bytes(64))
+    mlive = root / datapath.place(live.parent.resolve(), datapath.home())
+    links = {'live': (mlive / 'x.rsf@', gone, live.resolve()),
+             'twin': (mdir / 'twin.rsf@', kept, here / 'twin.rsf'),
+             'away': (mdir / 'away.rsf@', work / 'outside.bin', here / 'away.rsf'),
+             'lost': (mdir / 'lost.rsf@', work / 'missing.bin', here / 'lost.rsf')}
+    links['live'][0].unlink()
+    for ln, to, _ in links.values():
+        ln.symlink_to(to)
+    check('[control] the header whose binary is now a link reads through it',
+          run('attr', str(live)).returncode == 0)
+    for label, (ln, _, hdr) in links.items():
+        try:
+            got = datapath.invert(ln, root)
+        except ValueError as e:
+            got = e
+        check(f'invert reads the {label} link by its own path',
+              got == hdr, f'{got!r}, want {hdr}')
+    p = run('orphans')
+    check('gb orphans over links reports them, with no traceback',
+          'Traceback' not in p.stderr and '1 binaries in place, 1 stale'
+          in p.stdout and '4 other' in p.stdout, p.stdout + p.stderr)
+    p = run('orphans', '--json')
+    try:
+        rows = {r['binary']: (r['header'], r['status'])
+                for r in json.loads(p.stdout)}
+    except ValueError:
+        rows = {}
+    check('[control] the binaries the links point at are judged by their '
+          'own paths', rows.get(str(kept)) == (str(here / 'spikes.rsf'), 'ok')
+          and rows.get(str(gone)) == (str(here / 'gone.rsf'), 'orphan'),
+          p.stdout + p.stderr)
+    for label, (ln, _, _) in links.items():
+        check(f'the {label} link is foreign, with no header',
+              rows.get(str(ln)) == (None, 'foreign'), p.stdout + p.stderr)
+    p = run('orphans', '--remove', '--yes')
+    check('--remove --yes keeps an orphan a live header names through a link',
+          'removed 0 stale' in p.stdout and 'named by' in p.stdout
+          and gone.exists(), p.stdout + p.stderr)
+    (work / 'empty').mkdir()
+    p = run('orphans', '--remove', '--yes', cwd=work / 'empty')
+    check('[control] --remove --yes where no header names it takes the '
+          'orphan by its own path', 'removed' in p.stdout
+          and not gone.exists(), p.stdout + p.stderr)
+    check('--remove --yes there takes only the orphan',
+          'removed 1 stale' in p.stdout, p.stdout + p.stderr)
+    check('--remove --yes takes no link and nothing a link points at',
+          all(os.path.lexists(ln) for ln, _, _ in links.values())
+          and kept.exists() and (work / 'outside.bin').exists(),
+          p.stdout + p.stderr)
+    for ln, _, _ in links.values():
+        ln.unlink(missing_ok=True)
+    shutil.rmtree(work / 'live')
+    (work / 'outside.bin').unlink()
+    (work / 'empty').rmdir()
+    gone.unlink(missing_ok=True)
+    check('the links are cleared away', binaries() == [kept], repr(binaries()))
+
     ## --root names the mirror explicitly; without either, a clear
     ## error, not a traceback.
     bare = {k: v for k, v in env.items() if k != 'GB_DATAPATH'}

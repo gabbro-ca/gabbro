@@ -118,6 +118,7 @@ Newest entries appear at the top of each section.
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
 - `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
+- `bc4dd02a` (2026-12-04) orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed
 - `c4fe0bda` (2026-12-04) specfem3d: a step count above 2^31 - 1 builds with a warning naming NSTEP, t_rec and dt
 - `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
 - `223f8756` (2026-12-04) docs: PLAN.md sect. 6.4 states the whole-second time rule of the stat tier, and the flow suite tour names every adversarial scenario
