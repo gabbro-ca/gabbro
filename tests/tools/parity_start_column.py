@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -18,15 +19,27 @@ rebuilds the array rows the start was fitted to, runs the tool and
 prints every number it compares.
 
     python3 tests/tools/parity_start_column.py --orig <Kilauea_ambient> \\
-        [--build build-make] [--work DIR]
+        [--build build-make] [--work DIR] [--rows record|frozen]
 
 P6 the start column of run1 and run5, REV2/c17_joint/run1/c17_run1_start.npz
    (made 2026-10-07 04:26 MDT): fit_column of c9_invert/invert_joint.py
    on the array rows of the c16 rule of that morning, the sets c11 (the
    eikonal array medians), c13 (fjdisp) and c14 (the GTI H/V median);
    the c15 P refraction left out (start_skip_types), Vp/Vs held at 1.8.
+
+--rows frozen makes the column with the same settings on the array rows
+   of the frozen data vector instead, REV2/c16_agree/c16_data.txt as
+   rewritten 2026-10-08 13:36 MDT (the sets c13 and c15), less the types
+   run1's parameter file leaves out of the start (start_skip_types): the
+   column the Kilauea flow would start from on those rows (D4, point 2).
+   It is no parity check: it prints the column, its pick and how far it
+   lies from the start of record, and fails only when the tool does.
+
+The table, the column and the ladder (ladder.rsf) are packed files, kept
+in --work when it is given.
 '''
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -84,30 +97,43 @@ def array_rows(orig):
     return np.array([[f, v, s, TYPES.index(t), m, -1, 0.0] for f, v, s, t, m, _ in rows])
 
 
+def frozen_rows(orig):
+    '''the array rows of the frozen vector (cell 'array' of c16_data.txt) less run1's start_skip_types, the table's form'''
+    rev2 = orig / 'REV2'
+    skip = json.load(open(rev2 / 'c17_joint/run1/c17_run1_par.json')).get('start_skip_types', [])
+    out  = []
+    for f, v, s, t, m, extra in meas(rev2 / 'c16_agree/c16_data.txt'):
+        if extra[0] != 'array' or t in skip:
+            continue
+        out.append([f, v, s, TYPES.index(t), m, -1, float(extra[1]) if t.endswith('refraction') else 0.0])
+    return np.array(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--orig',  default=os.path.expanduser('~/Kilauea_ant/Kilauea_ambient'))
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
     ap.add_argument('--work',  default=None)
+    ap.add_argument('--rows',  default='record', choices=('record', 'frozen'))
     arg  = ap.parse_args()
     orig = Path(arg.orig)
     ref  = np.load(orig / 'REV2/c17_joint/run1/c17_run1_start.npz')
     with tempfile.TemporaryDirectory(prefix='gb-startcol-') as tmp:
         work = Path(arg.work or tmp)
         work.mkdir(parents=True, exist_ok=True)
-        tab  = array_rows(orig)
+        tab  = array_rows(orig) if arg.rows == 'record' else frozen_rows(orig)
         kind = {TYPES[t]: int((tab[:, 3] == t).sum()) for t in np.unique(tab[:, 3]).astype(int)}
-        print(f'P6: {len(tab)} array rows {kind}')
+        print(f'P6 ({arg.rows} rows): {len(tab)} array rows {kind}')
         tp = work / 'table.rsf'
         with rsf.create(tp, axes=[rsf.Axis(7, 1, 0, 'field', None), rsf.Axis(len(tab), 1, 0, 'row', None)],
-                        data_format='native_double') as w:
+                        data_format='native_double', pack=True) as w:
             w.array[:] = tab
         out = work / 'column.rsf'
         cmd = [str(Path(arg.build) / 'gb'), 'jointvs', 'startrule=powerlaw', f'zsurf={PAR["zsurf"]:g}',
                f'betas={PAR["betas"]}', f'alphav={PAR["alphav"]:g}', f'alphak={PAR["alphak"]:g}',
                f'niter={PAR["niter"]}', f'vmax={PAR["vmax"]:g}', 'fewin=0', f'felo={PAR["felo"]:g}',
                f'fehi={PAR["fehi"]:g}', f'ne={PAR["ne"]}', 'tolcost=0', 'warm=n', 'flat=corner', 'nprobe=0',
-               'quiet=y', str(tp), str(out)]
+               'quiet=y', 'pack=y', f'ladderout={work / "ladder.rsf"}', str(tp), str(out)]
         pr = subprocess.run(cmd, capture_output=True, text=True)
         report('P6 jointvs runs', pr.returncode == 0, pr.stderr.strip().splitlines()[-1] if pr.stderr else '')
         if pr.returncode:
@@ -118,10 +144,15 @@ def main():
         rel  = np.abs(got / want - 1)
         print('  gabbro  ' + ' '.join('%.0f' % v for v in got))
         print('  program ' + ' '.join('%.0f' % v for v in want))
-        report('P6 the pick', float(h['jointvs_beta_ver']) == float(ref['beta']),
-               f'beta {h["jointvs_beta_ver"]} against {float(ref["beta"]):g}; rms {h["jointvs_rms"]} against {float(ref["rms"]):.6g}')
-        report(f'P6 the start column within {100 * PAR["tol"]:g} per cent per layer', rel.max() < PAR['tol'],
-               f'largest {100 * rel.max():.2f} per cent (layer {int(rel.argmax())}), median {100 * np.median(rel):.3f}')
+        if arg.rows == 'record':
+            report('P6 the pick', float(h['jointvs_beta_ver']) == float(ref['beta']),
+                   f'beta {h["jointvs_beta_ver"]} against {float(ref["beta"]):g}; rms {h["jointvs_rms"]} against {float(ref["rms"]):.6g}')
+            report(f'P6 the start column within {100 * PAR["tol"]:g} per cent per layer', rel.max() < PAR['tol'],
+                   f'largest {100 * rel.max():.2f} per cent (layer {int(rel.argmax())}), median {100 * np.median(rel):.3f}')
+        else:
+            print(f'  the pick beta {h["jointvs_beta_ver"]} (the record\'s {float(ref["beta"]):g} on the rows of 2026-10-07); '
+                  f'rms {h["jointvs_rms"]} on these rows; from the start of record: largest {100 * rel.max():.2f} per cent '
+                  f'(layer {int(rel.argmax())}), median {100 * np.median(rel):.3f}')
     print('\nparity_start_column: %s' % ('every comparison passed' if fails == 0 else f'{fails} failed'))
     return 1 if fails else 0
 

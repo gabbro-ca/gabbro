@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-04 21:44 MST
+Updated 2026-12-04 21:52 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 (the rows the Kilauea start column fits) not yet ruled, which we haven't clarified yet; written on the maintainer's instruction of 2026-11-16 to put
@@ -477,7 +477,13 @@ sets c11 (the eikonal array medians, 21 rows), c13 (fjdisp, 7) and c14
 next day with the sets c13 and c15 only (`c16_data.txt`, 2026-10-08
 13:36 MDT), so the start of record comes from array rows that the
 frozen vector no longer holds; on its seven fjdisp rows `fit_column`
-picks 100 and another column.
+picks 100 and another column. `--rows frozen` makes the column with
+the same settings on those rows instead (the c15 refraction left out
+as above): `jointvs` picks 100 there too. That column is the second
+of the comparison D4 point 2 waits on, not a parity check; the script
+then reports how far it lies from the start of record and fails only
+when the tool does. The script writes packed files (the table, the
+column and the ladder, kept with `--work`).
 
 | | what | result |
 |---|---|---|
