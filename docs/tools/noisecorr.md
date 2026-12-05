@@ -30,7 +30,7 @@ are exactly uncorrelated. The coherency S_mr/sqrt(S_mm S_rr) is
 tapered by a cosine over the first and last ntaper= frequencies and
 summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df
 times the real part of the sum of coherency times exp(2 pi i f t).
-Energy that reaches the master later lands at positive lag, as xcorr
+Energy that reaches the master later is at positive lag, as xcorr
 puts it, so a wave from the master to the receiver is at negative
 lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,
 masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;

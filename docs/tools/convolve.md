@@ -12,8 +12,8 @@ gbconvolve - flt.rsf < in.rsf > out.rsf
 
 Each trace of the first input is convolved with the one-trace
 second input: out(t) = sum over taps of flt(tau) in(t - tau).
-The filter's own axis says where its taps sit: its o1 is the lag
-of the first tap and must land on the data's grid (a multiple of
+The filter's own axis says where its taps are: its o1 is the lag
+of the first tap and must be on the data's grid (a multiple of
 the data's d1), so a filter made with o1=0 is causal and one
 centred with a negative o1 is zero phase. The output stays on the
 input's grid; what the sum needs outside the input is zero (the
@@ -59,7 +59,7 @@ gbconvolve a.rsf -
 refuses with:
 
 ```
-convolve: the filter's o1=0.5 does not land on the data's grid of d1=1
+convolve: the filter's o1=0.5 is not on the data's grid of d1=1
 ```
 
 ## References

@@ -33,7 +33,7 @@ second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln
 Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P
 datum). The forward is rayleigh's kernel; the H/V peak is searched
 within the measured peak over and times fewin=, grown fegrow= times
-by fewin= on the side where the largest ellipticity sits at an end of
+by fewin= on the side where the largest ellipticity is at an end of
 the window; a refraction is the
 thickness-weighted mean Vs or Vp over the layer holding the depth and
 refrpm= layers either side; an array row is the mean of the cells'
@@ -113,7 +113,7 @@ data only.
 | `companion=` | bool | n | also invert at the picked weights over compdiv=, from the pick |
 | `compdiv=` | float | 10 | the companion's weights are the pick's over this |
 | `fewin=` | float | 2 | the H/V peak is searched from the measured peak over this to the peak times this; 0 uses felo= to fehi= |
-| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity sits at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
+| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity is at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
 | `felo=` | float | 0.2 | fewin=0: the lowest frequency of the H/V search, Hz |
 | `fehi=` | float | 3 | fewin=0: the highest, Hz |
 | `ne=` | int | 24 | the H/V search's log-spaced frequencies, at least 3 |

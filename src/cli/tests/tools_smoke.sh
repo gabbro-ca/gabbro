@@ -2134,7 +2134,7 @@ check "convolve with a filter at a lag of 1e20 samples gives zeros" \
     "$("$GB"spike n1=4 d1=1 o1=1e20 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483648.5 > "$WORK/cnv_faroff.rsf"
 refuses "convolve refuses a filter off the grid past an int" \
-    "convolve: the filter's o1=2147483648.5 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483648.5 is not on the data's grid of d1=1" \
     "$WORK/cnv_faroff.rsf" convolve "$WORK/cnv_in.rsf" -
 # two kinds of whole lag past an int were still refused as off the
 # grid: an odd lag between 2^52 and 2^53, where lag + 0.5 is a tie that
@@ -2157,7 +2157,7 @@ check "convolve at d1=0.004 with a filter 1e10 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.004 o1=40000000.024 | "$GB"convolve "$WORK/cnv_in4.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=0.004 o1=40000000.026 > "$WORK/cnv_faroff4.rsf"
 refuses "convolve at d1=0.004 refuses a filter half a sample off 1e10 samples away" \
-    "convolve: the filter's o1=40000000.026 does not land on the data's grid of d1=0.004" \
+    "convolve: the filter's o1=40000000.026 is not on the data's grid of d1=0.004" \
     "$WORK/cnv_faroff4.rsf" convolve "$WORK/cnv_in4.rsf" -
 "$GB"spike n1=5 d1=0.1 k1=3 > "$WORK/cnv_in01.rsf"
 check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
@@ -2165,7 +2165,7 @@ check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.1 o1=858993459.3 | "$GB"convolve "$WORK/cnv_in01.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483647.00001 > "$WORK/cnv_nearoff.rsf"
 refuses "convolve refuses a filter 1e-5 of a sample off the grid at 2^31" \
-    "convolve: the filter's o1=2147483647.00001 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483647.00001 is not on the data's grid of d1=1" \
     "$WORK/cnv_nearoff.rsf" convolve "$WORK/cnv_in.rsf" -
 "$GB"spike n1=5 d1=0.0000000001 k1=3 > "$WORK/cnv_in10.rsf"
 check "convolve with a filter whose o1 over d1 passes a double gives zeros" \

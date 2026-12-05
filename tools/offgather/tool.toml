@@ -35,7 +35,7 @@ metres). Every pair's offset is its distance; doff= is the bin
 width (default the 10th percentile of the nonzero distances, said
 on stderr), maxoff= the largest offset kept (default the largest
 distance, the bins reaching the one maxoff rounds to); a pair
-lands in bin round(offset/doff). For every
+goes to bin round(offset/doff). For every
 receiver and bin the output trace is the mean over the masters in
 that bin and the fold is their count; a trace with fold below
 minfold= is zeroed with its fold; then, along each receiver's

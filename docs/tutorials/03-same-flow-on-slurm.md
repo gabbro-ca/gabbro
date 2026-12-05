@@ -91,7 +91,7 @@ gb run --executor slurm
 <!-- output -->
 ```text
 submitted 3 job(s): gather=59 filtered=60 figure=61
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ```
 <!-- expect: submitted 3 job(s): gather= -->
 
@@ -270,7 +270,7 @@ squeue -u "$USER"
 <!-- output -->
 ```text
 submitted 9 job(s): rec1=174 rec2=175 rec3=176 rec4=177 filt-0=178_0 filt-1=178_1 filt-2=178_2 filt-3=178_3 mean=179
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 #SBATCH --array=0-3%2
              JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
                179        ci  gb:mean     root PD       0:00      1 (Dependency)
@@ -365,7 +365,7 @@ gb status
 <!-- output -->
 ```text
 submitted 6 job(s): rec2=180 filt-0=181_0 filt-1=181_1 filt-2=181_2 filt-3=181_3 mean=182
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ok    rec1
 ok    rec2
 ok    rec3

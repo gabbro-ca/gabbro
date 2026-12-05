@@ -298,7 +298,7 @@ grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' \
 <!-- output -->
 ```text
 submitted 2 job(s): wind=98 smooth=99
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 .gabbro/slurm/wind.sb:#SBATCH --cpus-per-task=2
 .gabbro/slurm/wind.sb:#SBATCH --mem=1G
 .gabbro/slurm/wind.sb:#SBATCH --time=00:05:00
@@ -353,7 +353,7 @@ sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 <!-- output -->
 ```text
 submitted 1 job(s): part=191
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 191|gb:part|other
 ```
 <!-- expect: submitted 1 job(s): part= -->

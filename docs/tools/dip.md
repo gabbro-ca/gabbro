@@ -19,7 +19,7 @@ steps by at most one sample per trace per pass, and repeats
 niter= times; the result is clipped to |p| <= pmax=. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
-ramp one pass lands the exact answer. The last trace of a panel
+ramp one pass gives the exact answer. The last trace of a panel
 has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local

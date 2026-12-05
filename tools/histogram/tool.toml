@@ -22,8 +22,8 @@ description = """
 The whole input, every axis flattened, is counted into n1= bins
 of equal width across [min=, max=], which default to the data's
 own extremes. The bins follow numpy.histogram: each spans
-[edge, next edge) and the last is closed, so the maximum lands in
-the top bin. With an explicit range, values outside it are
+[edge, next edge) and the last is closed, so the maximum is counted
+in the top bin. With an explicit range, values outside it are
 dropped from the count, and the tally printed on stderr says how
 many. The output is one axis of n1 int counts whose coordinates
 are the bin centres. A nan value is neither below nor above any

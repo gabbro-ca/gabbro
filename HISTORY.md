@@ -132,6 +132,8 @@ Newest entries appear at the top of each section.
 - `c5478b77` (2026-12-03) cli: an example that needs a python module says so in gb doc, on its page and in --describe
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `935e1de9` (2026-12-03) python: gabbro.tools says that in and from= take a trailing underscore
+- `62ae033a` (2026-12-03) wording: the base forms land, sit and survive are gone from the printed messages and manuals too
+- `155d2906` (2026-12-03) wording: no tool manual or printed message says a thing lands, sits or survives
 - `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py
 - `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)

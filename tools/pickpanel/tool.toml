@@ -57,7 +57,7 @@ whose pick falls below qmin=, a fraction of the panel's largest
 value, ends the curve there, and the seed must clear it. Under
 norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for
 the m traces live at a frequency (dispersion writes the fewest as
-dispersion_live=), so check that qmin= times the panel maximum lands
+dispersion_live=), so check that qmin= times the panel maximum is
 above that floor, or the curve can follow noise while appearing
 guarded.
 

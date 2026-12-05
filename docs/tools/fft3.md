@@ -13,7 +13,7 @@ gbfft3 inv=y [axis=2] < spectrum.rsf > data.rsf
 The complex transform along one axis, axis 2 unless told: every
 line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),
 the negative exponent, as numpy.fft. With shift=y, the default,
-the zero frequency sits in the middle of the output axis, so the
+the zero frequency is in the middle of the output axis, so the
 axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).
 shift=n leaves the bins in transform order with o=0. The axis is
 labelled Frequency with unit Hz when it was time (unit "s", or a

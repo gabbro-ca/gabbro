@@ -297,7 +297,7 @@ gbmath n1=4 n2=3 n3=2 d1=1 d2=1 d3=1 result="x1+10*x2+100*x3" \
 
 <!-- expect -->
 ```text
-math: binary=beside: the binary will sit next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
+math: binary=beside: the binary will be written next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
 ```
 
 <!-- run -->
