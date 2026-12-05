@@ -223,8 +223,13 @@ int gb_tool_window(int argc, char **argv)
         }
         oax[ax]    = iax;
         oax[ax].n  = w[ax].n;
-        oax[ax].o  = gb_snap(iax.o + (double)w[ax].f * iax.d);
-        oax[ax].d  = gb_snap(iax.d * (double)w[ax].j);
+        /* what the window does not change is written as it was read
+         * (issue #294); what it derives is snapped, and an origin
+         * that cancels is zero (issue #268). */
+        if (w[ax].f != 0)
+            oax[ax].o = gb_snap_sum(iax.o, (double)w[ax].f * iax.d);
+        if (w[ax].j != 1)
+            oax[ax].d = gb_snap(iax.d * (double)w[ax].j);
     }
 
     out = gbcli_open_output(&a, 1, &e);

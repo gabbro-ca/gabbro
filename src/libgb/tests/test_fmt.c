@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -155,6 +155,33 @@ int main(void)
     CHECK(isnan(gb_snap(NAN)));
     gb_fmt_double(buf, sizeof buf, gb_snap(0.2 - 20 * 0.004));
     CHECK_STR(buf, "0.12");
+
+    /* a derived sum that cancels keeps the digits of its operands and
+     * not the residue below them (issue #268): zero is zero, and a
+     * sum a decade or more down is clean too. a sum that does not
+     * cancel is gb_snap's, and a small sum of small operands keeps
+     * its digits. */
+    CHECK_DBL(gb_snap_sum(-2.0, 200.0 * 0.01), 0.0);
+    CHECK_DBL(gb_snap_sum(-0.8, 200.0 * 0.004), 0.0);
+    CHECK_DBL(gb_snap_sum(0.3, -3.0 * 0.1), 0.0);
+    CHECK_DBL(gb_snap_sum(-0.3, 3.0 * 0.1), 0.0);
+    CHECK(!signbit(gb_snap_sum(0.3, -3.0 * 0.1)));
+    CHECK_DBL(gb_snap_sum(0.2, -20 * 0.004), 0.12);
+    CHECK_DBL(gb_snap_sum(-2.0, 201.0 * 0.01), 0.01);
+    CHECK_DBL(gb_snap_sum(-0.8, 201.0 * 0.004), 0.004);
+    CHECK_DBL(gb_snap_sum(-0.8, 205.0 * 0.004), 0.02);
+    CHECK_DBL(gb_snap_sum(1e-20, 2e-20), 3e-20);
+    CHECK_DBL(gb_snap_sum(-1e6, 1e6 + 1e-6), 1e-6);
+    CHECK_DBL(gb_snap_sum(-2e6, 2e6 + 1.5e-6), 1.5e-6);
+    CHECK_DBL(gb_snap_sum(-1e6, 1e6 + 1e-6 + 1e-9), 1.001e-6);
+    CHECK_DBL(gb_snap_sum(0.1, -0.009999999776482582), 0.0900000002235174);
+    CHECK_DBL(gb_snap_sum(1000.5, -200.0 * 0.009999999776482582), 998.500000044703);
+    CHECK_DBL(gb_snap_sum(0.6, 0.7), gb_snap(0.6 + 0.7));
+    CHECK_DBL(gb_snap_sum(5.0, 6.0), 11.0);
+    CHECK_DBL(gb_snap_sum(0.0, 0.0), 0.0);
+    CHECK_DBL(gb_snap_sum(0.0, 0.30000000000000004), gb_snap(0.30000000000000004));
+    CHECK(isinf(gb_snap_sum(INFINITY, 1.0)));
+    CHECK(isnan(gb_snap_sum(INFINITY, -INFINITY)));
 
     /* strict parsing: a token must be consumed whole. */
     CHECK_INT(gb_parse_int("42", &iv), 1);

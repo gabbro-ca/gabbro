@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 21:10 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -277,7 +277,18 @@ verified black-box during development.
 - **A derived origin carries no arithmetic noise.** `pad`, `window`,
   and `reverse` snap the origin they compute to 15 significant
   digits, so `0.2 - 20 * 0.004` is stored as `0.12`, not
-  `0.12000000000000001`; what was typed is stored as typed.
+  `0.12000000000000001`; what was typed is stored as typed. Where the
+  origin cancels (`window min1=0` on an axis from `o1=-2` by
+  `d1=0.01`), it is also rounded at the power of ten at or above
+  $3\varepsilon$ of the larger operand ($\varepsilon$ the double's
+  machine epsilon), twice what the operands as stored can differ from
+  the numbers typed, so it is stored as `0`, not as a residue near
+  $10^{-17}$ that
+  `dispersion` would take for a start before zero; and an axis the
+  tool does not change keeps its `o` and `d` exactly as read, all
+  seventeen digits of a float widened to a double included.
+  *Amended 2026-12-03 21:10 MST: issues #268 and #294; before, every axis went
+  through the snap and a cancelled origin kept the residue.*
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.
