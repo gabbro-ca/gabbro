@@ -37,11 +37,17 @@ def gb(*args):
     subprocess.run([GB, *args], check=True, capture_output=True)
 
 
+def as_read(keys):
+    """Free keys as an RSF reader gives them back: text, and a number as
+    the token gb writes for it."""
+    return {k: v if isinstance(v, str) else str(v if isinstance(v, int) or v != int(v) else int(v)) for k, v in keys.items()}
+
+
 def same(cube, path):
     """`cube` holds what gb wrote to `path`: axes, free keys, samples."""
     ref = gr.open(path)
     assert cube.axes == ref.axes
-    assert cube.keys == ref.keys
+    assert as_read(cube.keys) == ref.keys
     want = np.asarray(ref.data)
     got = cube.data.astype(want.dtype) if cube.dtype == np.complex128 else cube.data
     assert got.dtype == want.dtype
@@ -62,7 +68,7 @@ def test_fft1_matches_gb(work):
     spec = gr.fft1(gr.open("in.rsf"))
     same(spec, "ref.rsf")
     assert spec.axes[0].label == "Frequency" and spec.axes[0].unit == "Hz"
-    assert spec.keys["fft1_n"] == "500"
+    assert spec.keys["fft1_n"] == 500
 
 
 def test_fft1_opt_matches_gb(work):
@@ -173,7 +179,7 @@ def test_replace_and_copies():
     c.keys["survey"] = "changed"  # keys and history are copies
     assert c.keys == {"survey": "x"}
     r = c.replace(axes=(Axis(4, 0.004, 0.0, "Time", "s"), Axis(3)), keys={"line": 7})
-    assert r.axes[0].label == "Time" and r.keys == {"line": "7"} and c.axes[0].label is None
+    assert r.axes[0].label == "Time" and r.keys == {"line": 7} and c.axes[0].label is None
     with pytest.raises(ValueError, match="axes count"):
         c.replace(data=np.zeros((2, 4)))
     with pytest.raises(ValueError, match="not as a key"):

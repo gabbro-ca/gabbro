@@ -30,9 +30,9 @@ use zarrs::storage::{
 };
 
 use crate::axis::{Axis, MAX_DIM};
-use crate::fmt::{fmt_double, parse_double};
 use crate::io::format::Format;
-use crate::meta::{Kv, Meta};
+use crate::meta::{parse_double, Kv, Meta};
+use crate::Value as KeyValue;
 use crate::io::{Sink, Source};
 use crate::{bail, Error, Result};
 
@@ -207,6 +207,29 @@ pub fn meta_of_json(path: &Path, shape: &[u64], attrs: &str) -> Result<Meta> {
     Ok(m)
 }
 
+/// A float as JSON: a number, or for the values JSON has no number for,
+/// the strings zarr uses for them ("NaN", "Infinity", "-Infinity").
+fn json_float(v: f64) -> Value {
+    if v.is_finite() {
+        v.into()
+    } else if v.is_nan() {
+        "NaN".into()
+    } else if v > 0.0 {
+        "Infinity".into()
+    } else {
+        "-Infinity".into()
+    }
+}
+
+/// A free key's value as JSON: a number or a string.
+fn json_value(v: &KeyValue) -> Value {
+    match v {
+        KeyValue::Int(i) => (*i).into(),
+        KeyValue::Float(f) => json_float(*f),
+        KeyValue::Str(s) => s.clone().into(),
+    }
+}
+
 /// The `gabbro` attribute for a header.
 pub(crate) fn attribute(m: &Meta) -> Value {
     let axes: Vec<Value> = m
@@ -214,8 +237,8 @@ pub(crate) fn attribute(m: &Meta) -> Value {
         .iter()
         .map(|a| {
             let mut e = Map::new();
-            e.insert("d".into(), fmt_double(a.d).into());
-            e.insert("o".into(), fmt_double(a.o).into());
+            e.insert("d".into(), json_float(a.d));
+            e.insert("o".into(), json_float(a.o));
             if let Some(l) = &a.label {
                 e.insert("label".into(), l.clone().into());
             }
@@ -225,7 +248,7 @@ pub(crate) fn attribute(m: &Meta) -> Value {
             Value::Object(e)
         })
         .collect();
-    let keys: Map<String, Value> = m.keys.iter().map(|kv| (kv.key.clone(), kv.val.clone().into())).collect();
+    let keys: Map<String, Value> = m.keys.iter().map(|kv| (kv.key.clone(), json_value(&kv.val))).collect();
     json!({ "store": STORE_VERSION, "axes": axes, "keys": keys, "history": m.history })
 }
 
@@ -242,7 +265,7 @@ pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) ->
             None => Ok(default),
             Some(Value::String(s)) => parse_double(s).ok_or_else(|| bad("has an axis number that does not parse")),
             Some(Value::Number(x)) => x.as_f64().ok_or_else(|| bad("has an axis number that does not parse")),
-            Some(_) => Err(bad("has an axis number that is not a decimal string")),
+            Some(_) => Err(bad("has an axis number that is neither a number nor a decimal string")),
         }
     };
     let text = |v: Option<&Value>| -> Result<Option<String>> {
@@ -265,8 +288,16 @@ pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) ->
     if let Some(keys) = a.get("keys") {
         let keys = keys.as_object().ok_or_else(|| bad("keys is not a mapping"))?;
         for (k, v) in keys {
-            let v = v.as_str().ok_or_else(|| bad("keys hold something other than strings"))?;
-            m.keys.push(Kv { key: k.clone(), val: v.to_string(), quoted: true });
+            let val = match v {
+                Value::String(s) => KeyValue::Str(s.clone()),
+                Value::Number(x) => match (x.as_i64(), x.as_f64()) {
+                    (Some(i), _) => KeyValue::Int(i),
+                    (None, Some(f)) if !x.is_u64() => KeyValue::Float(f),
+                    _ => return Err(bad(&format!("key {k} holds an integer past the range of an i64"))),
+                },
+                _ => return Err(bad("keys hold something other than numbers and strings")),
+            };
+            m.keys.push(Kv { key: k.clone(), val });
         }
     }
     if let Some(h) = a.get("history") {
@@ -607,5 +638,35 @@ mod tests {
         assert_eq!(back.meta.history, meta().history);
         assert!(!p.join("zarr.json.tmp").exists());
         let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn axis_numbers_and_keys_are_native_json_and_read_back_exactly() {
+        let mut m = Meta::of_shape(&[3, 2]).unwrap();
+        m.axes[0].d = 0.1 + 0.2;
+        m.axes[0].o = f64::NAN;
+        m.axes[1].d = 1e-300;
+        m.set("line", 7i64).unwrap();
+        m.set("scale", 2.0).unwrap();
+        m.set("survey", "41").unwrap();
+        let a = attribute(&m);
+        assert_eq!(a["axes"][0]["d"], json!(0.30000000000000004));
+        assert_eq!(a["axes"][0]["o"], json!("NaN"));
+        assert_eq!(a["keys"], json!({"line": 7, "scale": 2.0, "survey": "41"}));
+        let attrs = Map::from_iter([(ATTR.to_string(), a)]);
+        let back = meta_of(Path::new("x"), &[2, 3], &attrs).unwrap();
+        assert_eq!(back.axes[0].d.to_bits(), m.axes[0].d.to_bits());
+        assert!(back.axes[0].o.is_nan());
+        assert_eq!(back.axes[1].d, 1e-300);
+        assert_eq!(back.keys, m.keys);
+    }
+
+    #[test]
+    fn a_store_with_decimal_strings_still_reads() {
+        let a = json!({"axes": [{"d": "0.004", "o": "0"}], "keys": {"survey": "north"}});
+        let attrs = Map::from_iter([(ATTR.to_string(), a)]);
+        let m = meta_of(Path::new("x"), &[5], &attrs).unwrap();
+        assert_eq!(m.axes[0].d, 0.004);
+        assert_eq!(m.get("survey"), Some(&KeyValue::Str("north".into())));
     }
 }

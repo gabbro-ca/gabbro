@@ -199,7 +199,7 @@ impl StepSpec for WindowSpec {
                 let n1 = m.axes.first().map(|a| a.n).unwrap_or(0);
                 let row = |name: &String| {
                     (1..=n1)
-                        .find(|k| m.get(&format!("key{k}")) == Some(name.as_str()))
+                        .find(|k| m.get(&format!("key{k}")).is_some_and(|v| v.to_string() == *name))
                         .map(|k| k - 1)
                         .ok_or_else(|| Error::new(format!("--rows names \"{name}\" but no key1=..key{n1}= holds it")))
                 };

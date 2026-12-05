@@ -8,14 +8,13 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::fmt::{fmt_double, parse_double};
 use gabbro_core::meta::{history_line_ok, is_reserved};
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
-use gabbro_core::{Axis, Kv, Meta};
+use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
 use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList, PyString, PyTuple, PyType};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
 use crate::io::{format_of, open, write_rsf};
 use crate::{err, rsf_shape};
@@ -77,7 +76,7 @@ impl PyAxis {
             }
         };
         let a = &self.0;
-        Ok(format!("Axis(n={}, d={}, o={}, label={}, unit={})", a.n, fmt_double(a.d), fmt_double(a.o), s(&a.label)?, s(&a.unit)?))
+        Ok(format!("Axis(n={}, d={}, o={}, label={}, unit={})", a.n, a.d, a.o, s(&a.label)?, s(&a.unit)?))
     }
 
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
@@ -106,8 +105,23 @@ pub(crate) fn axis_from(ob: &Bound<'_, PyAny>) -> PyResult<Axis> {
     })
 }
 
-/// Free header keys from a dict (or pairs). A value that reads as a number
-/// is written bare and anything else quoted, as the tools write them.
+/// A key's value from python: an int (or numpy integer) or a float (or
+/// anything with `__float__`) as that number, anything else (a bool
+/// included) as its str().
+fn value_from(v: &Bound<'_, PyAny>) -> PyResult<Value> {
+    if v.is_instance_of::<PyBool>() {
+        return Ok(Value::Str(v.str()?.to_string()));
+    }
+    if v.is_instance_of::<PyInt>() || v.hasattr("__index__")? {
+        return Ok(Value::Int(v.extract()?));
+    }
+    if v.is_instance_of::<PyFloat>() || v.hasattr("__float__")? {
+        return Ok(Value::Float(v.extract()?));
+    }
+    Ok(Value::Str(v.str()?.to_string()))
+}
+
+/// Free header keys from a dict (or pairs), each an int, a float or text.
 pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
     let Some(ob) = ob else { return Ok(Vec::new()) };
     let pairs: Vec<(String, Bound<'_, PyAny>)> = match ob.cast::<PyDict>() {
@@ -119,9 +133,7 @@ pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
         if is_reserved(&k) {
             return Err(PyValueError::new_err(format!("'{k}' is set by the axes and the data, not as a key")));
         }
-        let v = v.str()?.to_string();
-        let quoted = parse_double(&v).is_none();
-        m.set(&k, &v, quoted).map_err(err)?;
+        m.set(&k, value_from(&v)?).map_err(err)?;
     }
     Ok(m.keys)
 }
@@ -329,7 +341,11 @@ impl Cube {
     fn keys<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let d = PyDict::new(py);
         for kv in &self.meta.keys {
-            d.set_item(&kv.key, &kv.val)?;
+            match &kv.val {
+                Value::Int(i) => d.set_item(&kv.key, i)?,
+                Value::Float(f) => d.set_item(&kv.key, f)?,
+                Value::Str(t) => d.set_item(&kv.key, t)?,
+            }
         }
         Ok(d)
     }
@@ -512,7 +528,7 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
             for (k, v) in d.iter() {
                 let k: String = k.extract()?;
                 if !is_reserved(&k) {
-                    keys.push(Kv { key: k, val: v.str()?.to_string(), quoted: true });
+                    keys.push(Kv::new(k, v.str()?.to_string()));
                 }
             }
         }

@@ -6,7 +6,6 @@
 // src/cli/gbutil.c.
 
 use clap::ArgMatches;
-use gabbro_core::fmt::fmt_double;
 use gabbro_core::io::{Reader, Sink, Source};
 use gabbro_core::kernels::transp::{parse_plane, transp_meta, Plan};
 use gabbro_core::pipeline::{steps, Step};
@@ -45,7 +44,7 @@ pub struct Args {
 fn mem_budget(mem: Option<f64>) -> Result<u64> {
     if let Some(gb) = mem {
         if gb.is_nan() || gb <= 0.0 {
-            bail!("mem={} must be positive, in gigabytes", fmt_double(gb));
+            bail!("mem={gb} must be positive, in gigabytes");
         }
         return Ok((gb * 1073741824.0) as u64);
     }

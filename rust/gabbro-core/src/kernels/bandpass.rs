@@ -29,7 +29,6 @@ use rayon::prelude::*;
 use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::fmt::fmt_double;
 use crate::kernels::fft1::good_size;
 use crate::{bail, Real, Result};
 
@@ -75,7 +74,7 @@ impl Bandpass {
         }
         if let (Some(lo), Some(hi)) = (self.flo, self.fhi)
             && lo >= hi {
-                bail!("flo={} is at or above fhi={}, an empty band", fmt_double(lo), fmt_double(hi));
+                bail!("flo={lo} is at or above fhi={hi}, an empty band");
             }
         Ok(())
     }
@@ -147,14 +146,14 @@ impl BandpassPlan {
         }
         let nyq = 1.0 / (2.0 * d1);
         if [params.flo, params.fhi].into_iter().flatten().any(|f| f >= nyq) {
-            bail!("a corner at or past the Nyquist 1/(2 d1) = {} cuts nothing", fmt_double(nyq));
+            bail!("a corner at or past the Nyquist 1/(2 d1) = {nyq} cuts nothing");
         }
         let mut nfft = n1;
         if params.pad {
             let len = effective_len(params, d1, n1);
             let cap = (i32::MAX / 2) as f64 - n1 as f64;
             if len.is_nan() || len > cap {
-                bail!("pad needs a transform of {} samples, more than an int counts", fmt_double(len + n1 as f64));
+                bail!("pad needs a transform of {} samples, more than an int counts", len + n1 as f64);
             }
             nfft = good_size(n1 + len as usize);
         }

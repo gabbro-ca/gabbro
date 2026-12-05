@@ -18,7 +18,6 @@
 
 pub mod axis;
 pub mod error;
-pub mod fmt;
 pub mod io;
 pub mod kernels;
 pub mod mem;
@@ -29,7 +28,7 @@ pub mod real;
 pub use axis::{Axis, MAX_DIM};
 pub use error::{Error, ErrorKind, Result};
 pub use io::{Format, Layout, Precision, RsfIn, RsfOut, Sample};
-pub use meta::{Kv, Meta};
+pub use meta::{Kv, Meta, Value};
 pub use real::Real;
 
 /// The version stamped into history lines.

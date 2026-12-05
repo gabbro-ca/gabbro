@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
-use gabbro_core::fmt::fmt_double;
 use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Error, Layout, Result, MAX_DIM, VERSION};
@@ -181,7 +180,7 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
             let id = id.as_str();
             let at = m.index_of(id)?;
             let val = if let Ok(Some(v)) = m.try_get_one::<f64>(id) {
-                fmt_double(*v)
+                v.to_string()
             } else if let Ok(Some(v)) = m.try_get_one::<bool>(id) {
                 (if *v { "y" } else { "n" }).to_string()
             } else {
@@ -209,7 +208,7 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
 /// Bytes a tool may hold from --mem in gigabytes, if given.
 pub fn mem_bytes(mem: Option<f64>) -> Result<Option<u64>> {
     match mem {
-        Some(gb) if gb.is_nan() || gb <= 0.0 => bail!("--mem {} must be positive, in gigabytes", fmt_double(gb)),
+        Some(gb) if gb.is_nan() || gb <= 0.0 => bail!("--mem {gb} must be positive, in gigabytes"),
         Some(gb) => Ok(Some((gb * 1073741824.0) as u64)),
         None => Ok(None),
     }

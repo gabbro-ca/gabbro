@@ -147,7 +147,7 @@ pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_o
             Some(r) => r.to_vec(),
             None => (0..w.n).map(|k| w.f + k * w.j).collect(),
         };
-        let names: Vec<_> = kept.iter().map(|r| m.get(&format!("key{}", r + 1)).map(String::from)).collect();
+        let names: Vec<_> = kept.iter().map(|r| m.get(&format!("key{}", r + 1)).cloned()).collect();
         meta.rename_rows(&names);
     }
     if squeeze_ones {

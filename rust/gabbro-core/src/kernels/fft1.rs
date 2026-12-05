@@ -30,7 +30,7 @@ pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
 use crate::axis::snap;
-use crate::fmt::{parse_double, parse_int64};
+use crate::meta::Value;
 use crate::{bail, Axis, Meta, Real, Result};
 
 /// Header keys a forward transform records about the axis it replaced,
@@ -123,11 +123,11 @@ pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
 /// What a forward transform recorded in `m`, when it made it.
 pub fn recorded(m: &Meta) -> Replaced {
     Replaced {
-        n: m.get(KEY_N).and_then(parse_int64).and_then(|n| usize::try_from(n).ok()),
-        o: m.get(KEY_O).and_then(parse_double),
-        d: m.get(KEY_D).and_then(parse_double),
-        label: m.get(KEY_LABEL).map(str::to_string),
-        unit: m.get(KEY_UNIT).map(str::to_string),
+        n: m.get(KEY_N).and_then(Value::as_int).and_then(|n| usize::try_from(n).ok()),
+        o: m.get(KEY_O).and_then(Value::as_f64),
+        d: m.get(KEY_D).and_then(Value::as_f64),
+        label: m.get(KEY_LABEL).map(Value::to_string),
+        unit: m.get(KEY_UNIT).map(Value::to_string),
     }
 }
 
@@ -139,14 +139,14 @@ pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
     let (oax, rec) = forward_axis(ax1, nfft)?;
     let mut out = m.clone();
     out.axes[0] = oax;
-    out.set_int(KEY_N, nfft as i64)?;
-    out.set_float(KEY_O, ax1.o)?;
-    out.set_float(KEY_D, ax1.d)?;
+    out.set(KEY_N, nfft as i64)?;
+    out.set(KEY_O, ax1.o)?;
+    out.set(KEY_D, ax1.d)?;
     if let Some(l) = &rec.label {
-        out.set_str(KEY_LABEL, l)?;
+        out.set(KEY_LABEL, l.as_str())?;
     }
     if let Some(u) = &rec.unit {
-        out.set_str(KEY_UNIT, u)?;
+        out.set(KEY_UNIT, u.as_str())?;
     }
     Ok(out)
 }

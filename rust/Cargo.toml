@@ -33,7 +33,7 @@ same-file   = "1"
 sysinfo     = { version = "0.40", default-features = false, features = ["system"] }
 winapi-util = "0.1"
 zarrs       = { version = "0.23", default-features = false, features = ["filesystem", "zstd"] }
-serde_json  = "1"
+serde_json  = { version = "1", features = ["float_roundtrip"] }
 arrow-array  = { version = "60", default-features = false }
 arrow-buffer = { version = "60", default-features = false }
 arrow-ipc    = { version = "60", default-features = false }

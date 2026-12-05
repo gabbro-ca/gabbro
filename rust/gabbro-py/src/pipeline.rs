@@ -10,7 +10,6 @@ use std::path::PathBuf;
 use gabbro_core::pipeline::{run_files, Bytes, Collect, Pipeline};
 use gabbro_core::io::{Reader, Writer};
 use gabbro_cli::tools::{find, Tool, TOOLS};
-use gabbro_core::fmt::fmt_double;
 use gabbro_core::{Layout, Meta, Result};
 use numpy::{PyArrayDescr, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -178,7 +177,7 @@ fn word(key: &str, v: &Bound<'_, PyAny>) -> PyResult<String> {
         return Ok(i.to_string());
     }
     if let Ok(f) = v.extract::<f64>() {
-        return Ok(fmt_double(f));
+        return Ok(f.to_string());
     }
     if let Ok(s) = v.extract::<String>() {
         return Ok(s);

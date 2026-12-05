@@ -18,10 +18,10 @@ use memmap2::Mmap;
 use same_file::Handle;
 
 use crate::axis::{Axis, MAX_DIM};
-use crate::fmt::{fmt_double, parse_double, parse_int};
+use crate::meta::{parse_double, parse_int};
 use crate::io::format::{Format, Precision};
 use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
-use crate::meta::{is_reserved, Kv, Meta, AXIS_KEYS};
+use crate::meta::{is_reserved, Kv, Meta, Value, AXIS_KEYS};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
 /// The bytes that separate header text from a binary in the same stream.
@@ -31,11 +31,19 @@ pub const HDR_MAX: usize = 1 << 20;
 /// A key this long or longer is prose, not a key (rsf-v1).
 const KEY_MAX: usize = 256;
 
+/// One binding of header text, and whether its value is written quoted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Binding {
+    pub key: String,
+    pub val: String,
+    pub quoted: bool,
+}
+
 /// The bindings of a header: iteration is in first-assignment order,
 /// while each value follows last-assignment-wins.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Dict {
-    items: Vec<Kv>,
+    items: Vec<Binding>,
     index: HashMap<String, usize>,
 }
 
@@ -52,7 +60,7 @@ impl Dict {
             }
             None => {
                 self.index.insert(key.to_string(), self.items.len());
-                self.items.push(Kv { key: key.into(), val: val.into(), quoted });
+                self.items.push(Binding { key: key.into(), val: val.into(), quoted });
             }
         }
     }
@@ -76,7 +84,7 @@ impl Dict {
         true
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &Kv> {
+    pub fn iter(&self) -> impl Iterator<Item = &Binding> {
         self.items.iter()
     }
 
@@ -329,6 +337,26 @@ pub fn quote(val: &str) -> String {
     String::from_utf8(out).expect("quoting keeps utf-8")
 }
 
+/// A float as RSF writes it (ADR 0006), C's `nan` and `inf` included:
+/// the shortest positional token that reads back as exactly `v`: Rust's
+/// own formatting, which never uses exponent form. Where two shortest
+/// tokens read back alike (an exact tie, past 1e14 or so) it may pick
+/// the other one from C's fmt.c, which rounds half to even; both read
+/// back as `v`.
+fn fmt_double(v: f64) -> String {
+    if v.is_finite() { v.to_string() } else { nonfinite(v) }
+}
+
+fn nonfinite(v: f64) -> String {
+    if v.is_nan() {
+        "nan".into()
+    } else if v > 0.0 {
+        "inf".into()
+    } else {
+        "-inf".into()
+    }
+}
+
 // ---- the header ----------------------------------------------------------
 
 /// A header's bindings, its history lines, and its element format.
@@ -517,34 +545,34 @@ impl Header {
 }
 
 impl Header {
-    /// The format-free part of this header: its axes, its free keys (as a
-    /// tool's output carries them, quoted) and its history.
+    /// The format-free part of this header: its axes, its free keys (text,
+    /// which a tool's output writes back quoted, as the C tools do) and its
+    /// history.
     pub fn meta(&self) -> Meta {
         let nd = self.ndim();
         let stray = |i: usize| AXIS_KEYS[1..].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
         let last = (nd + 1..=MAX_DIM).rev().find(|&i| stray(i)).unwrap_or(nd);
         Meta {
             axes: self.axes(),
-            keys: self.keys().map(|(k, v)| Kv { key: k.into(), val: v.into(), quoted: true }).collect(),
+            keys: self.keys().map(|(k, v)| Kv::new(k, v)).collect(),
             history: self.history.clone(),
             beyond: (nd + 1..=last).map(|i| self.axis(i)).collect(),
         }
     }
 
-    /// Write `m`'s axes, keys and history into this (fresh output) header,
-    /// each key quoted or bare as `m` says.
+    /// Write `m`'s axes, keys and history into this (fresh output) header:
+    /// text quoted, and a number bare, an integer as its digits and a float
+    /// as the shortest positional token that reads back.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
         for (i, ax) in m.axes.iter().enumerate() {
             self.set_axis(i + 1, ax)?;
         }
         self.truncate_axes(m.axes.len());
         for kv in &m.keys {
-            if kv.quoted {
-                self.put_string(&kv.key, &kv.val)?;
-            } else if value_ok(&kv.val) {
-                self.dict.set(&kv.key, &kv.val, false);
-            } else {
-                bail!("the value of '{}' holds the binary separator", kv.key);
+            match &kv.val {
+                Value::Str(s) => self.put_string(&kv.key, s)?,
+                Value::Int(i) => self.dict.set(&kv.key, &i.to_string(), false),
+                Value::Float(f) => self.dict.set(&kv.key, &fmt_double(*f), false),
             }
         }
         for line in &m.history {
@@ -1225,5 +1253,33 @@ mod tests {
         for d in [r"\\?\D:\data", r"\\?\UNC\srv\share\x"] {
             assert!(mirror_rel(Path::new(d), None).is_relative());
         }
+    }
+
+    #[test]
+    fn shortest_tokens() {
+        assert_eq!(fmt_double(1.0), "1");
+        assert_eq!(fmt_double(0.5), "0.5");
+        assert_eq!(fmt_double(0.004), "0.004");
+        assert_eq!(fmt_double(1e-5), "0.00001");
+        assert_eq!(fmt_double(1234567.0), "1234567");
+        assert_eq!(fmt_double(-0.0), "-0");
+        assert_eq!(fmt_double(0.1 + 0.2), "0.30000000000000004");
+    }
+
+    #[test]
+    fn every_token_reads_back_exactly() {
+        let mut x: u64 = 0x9e3779b97f4a7c15;
+        for _ in 0..200_000 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let d = f64::from_bits(x);
+            if d.is_finite() {
+                let t = fmt_double(d);
+                assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
+                assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
+            }
+        }
+        assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
     }
 }
