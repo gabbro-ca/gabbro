@@ -709,8 +709,8 @@ def gen_doc_md(t, sibling=False):
     ## the core checkout its pin names, and its page says so.
     gate = ("the core's `scripts/test_examples.py`, run from the core "
             'checkout at the pin' if sibling else '`scripts/test_examples.py`')
-    out.append('Every example below runs in ci and prints what it says '
-               f'it prints ({gate}).')
+    out.append('Every example below runs in ci with `GB_DATAPATH` set, and '
+               f'prints what it says it prints ({gate}).')
     out.append('')
     for e in t['examples']:
         out.append(f'**{expand(e["title"])}**')

@@ -1610,6 +1610,13 @@ check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
 check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
+# the examples write named files, so they need GB_DATAPATH; the line
+# above them says so, in gb doc and on the page (issue #252).
+check "doc says its examples run with GB_DATAPATH set" "1" \
+    "$("$GB" doc add | grep -c '^examples (each one runs in ci with GB_DATAPATH set, ')"
+check "the tool page says its examples run with GB_DATAPATH set" "1" \
+    "$(grep -c '^Every example below runs in ci with `GB_DATAPATH` set, ' \
+        "$(dirname "$0")/../../../docs/tools/add.md")"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
 check "find reaches parameter names" "3" \

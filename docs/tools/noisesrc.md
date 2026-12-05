@@ -46,7 +46,7 @@ and the local source last; a named file. Takes no input.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0**
 

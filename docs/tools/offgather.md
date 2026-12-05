@@ -57,7 +57,7 @@ only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0**
 

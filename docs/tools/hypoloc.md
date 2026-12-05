@@ -106,7 +106,7 @@ outputs are named files. Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre**
 

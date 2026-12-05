@@ -95,7 +95,7 @@ Runs in the python package (numpy only). Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid**
 

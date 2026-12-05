@@ -135,7 +135,7 @@ sequence, a master's slab at a time, and their stations in parallel
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for**
 

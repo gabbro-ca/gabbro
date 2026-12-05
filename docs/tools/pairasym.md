@@ -71,7 +71,7 @@ int); complex is refused.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s**
 

@@ -108,7 +108,7 @@ named files. Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000**
 

@@ -36,7 +36,7 @@ held to the threshold as given.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Hard keeps the survivors whole, soft shrinks them**
 
