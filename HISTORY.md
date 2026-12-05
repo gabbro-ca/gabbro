@@ -134,6 +134,7 @@ Newest entries appear at the top of each section.
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `c5e758fc` (2026-12-03) install: make uninstall, no stale tool link, and the modulefile names the install-time prefix
+- `4f24a29b` (2026-12-03) check_seam: a run() the function suite never takes fails the gate by name
 - `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
