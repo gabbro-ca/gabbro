@@ -24,20 +24,6 @@ pub fn fmt_double(v: f64) -> String {
     if v.is_finite() { v.to_string() } else { nonfinite(v) }
 }
 
-/// The shortest positional token that reads back as exactly `v` in f32.
-pub fn fmt_float(v: f32) -> String {
-    if v.is_finite() { v.to_string() } else { nonfinite(v as f64) }
-}
-
-/// `v` rounded to 15 significant digits, so that `o + f * d` lands on
-/// the decimal a person would write instead of a binary neighbour.
-pub fn snap(v: f64) -> f64 {
-    if !v.is_finite() {
-        return v;
-    }
-    format!("{:.14e}", v).parse().unwrap_or(v)
-}
-
 /// An integer is an optional minus sign and decimal digits, nothing else.
 pub fn parse_int64(s: &str) -> Option<i64> {
     let body = s.strip_prefix('-').unwrap_or(s);
@@ -81,7 +67,6 @@ mod tests {
         assert_eq!(fmt_double(1234567.0), "1234567");
         assert_eq!(fmt_double(-0.0), "-0");
         assert_eq!(fmt_double(0.1 + 0.2), "0.30000000000000004");
-        assert_eq!(fmt_float(0.1), "0.1");
     }
 
     #[test]
@@ -91,23 +76,14 @@ mod tests {
             x ^= x << 13;
             x ^= x >> 7;
             x ^= x << 17;
-            let (d, f) = (f64::from_bits(x), f32::from_bits(x as u32));
+            let d = f64::from_bits(x);
             if d.is_finite() {
                 let t = fmt_double(d);
                 assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
                 assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
             }
-            if f.is_finite() {
-                assert_eq!(fmt_float(f).parse::<f32>().map(f32::to_bits), Ok(f.to_bits()));
-            }
         }
         assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
-    }
-
-    #[test]
-    fn snapping() {
-        assert_eq!(snap(0.1 + 0.2), 0.3);
-        assert_eq!(snap(300.0 * 0.004), 1.2);
     }
 
     #[test]

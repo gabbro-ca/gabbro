@@ -29,7 +29,8 @@ use rayon::prelude::*;
 pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::fmt::{parse_double, parse_int64, snap};
+use crate::axis::snap;
+use crate::fmt::{parse_double, parse_int64};
 use crate::{bail, Axis, Meta, Real, Result};
 
 /// Header keys a forward transform records about the axis it replaced,

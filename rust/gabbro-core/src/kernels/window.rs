@@ -5,8 +5,7 @@
 // Provenance: port of tools/window/main.c and gbcli_axis_window in
 // src/cli/gbcli.c.
 
-use crate::fmt::snap;
-use crate::axis::Axis;
+use crate::axis::{snap, Axis};
 use crate::{bail, Meta, Result};
 
 const COORD_EPS: f64 = 1e-9;
