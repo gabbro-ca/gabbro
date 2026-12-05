@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -11,7 +11,9 @@
 # Provenance: original work.
 
 # the options every tool accepts, PLAN.md sect. 5.2. order here is the
-# order --describe reports them.
+# order --describe reports them. a tool that declares one of these
+# names itself (grey's out=, the picture) lists its own row in its
+# help, gb doc and --describe, and not this one beside it.
 
 [[param]]
 name = "input"

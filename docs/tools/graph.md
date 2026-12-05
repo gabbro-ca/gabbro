@@ -13,10 +13,13 @@ gbgraph title="amplitude" out=fig.svg < curves.rsf
 The axis-1 coordinate runs across and the value up, one curve per
 trace of a 2-D cube (a 1-D file is one curve). The picture file
 is the product, named by out= (or the last positional) and
-written by its extension: .png, .pdf, or .svg. Axis labels come
-from the header. Length-1 axes are dropped; a cube with more than
-two live axes is refused (window it down first). Needs a python3
-with numpy and matplotlib on PATH; no tool ever opens a window.
+written by its extension: .png, .pdf, or .svg. pack= and binary=
+stay among the universal options and are ignored here: they place
+an rsf binary, and the picture is the one file written. Axis
+labels come from the header. Length-1 axes are dropped; a cube
+with more than two live axes is refused (window it down first).
+Needs a python3 with numpy and matplotlib on PATH; no tool ever
+opens a window.
 
 ## Inputs
 
