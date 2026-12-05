@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-12-03 21:24 MST
+Updated 2026-12-03 22:37 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -272,7 +272,8 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-ids=$(python3 -c "import json; print(','.join(json.load(open('.gabbro/slurm_jobs.json'))['jobs'].values()))")
+ids=$(python3 -c "import json; print(','.join(
+    json.load(open('.gabbro/slurm_jobs.json'))['jobs'].values()))")
 while squeue -h -j "$ids" 2>/dev/null | grep -q .; do sleep 5; done
 gb plan
 ```
@@ -454,7 +455,8 @@ between the flow directory and the scratch tree:
 
 <!-- run -->
 ```sh
-grep -h '^in=' out/stack.rsf .gabbro/repro-*/out/stack.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+grep -h '^in=' out/stack.rsf .gabbro/repro-*/out/stack.rsf |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
 ```
 
 <!-- output -->
@@ -474,7 +476,8 @@ orphans` finds them:
 <!-- run -->
 ```sh
 rm -rf .gabbro/repro-*
-gb orphans | grep -A1 '/.gabbro/repro-' | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
+gb orphans | grep -A1 '/.gabbro/repro-' |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
 ```
 
 <!-- output -->
@@ -505,7 +508,9 @@ refusal is one sentence, exit 2, with no scratch tree left behind:
 
 <!-- run -->
 ```sh
-sed -i.bak "s|keepout='out/kept-index.rsf'|keepout=str(Path('out/kept-index.rsf').absolute())|" flow.py
+old="keepout='out/kept-index.rsf'"
+new="keepout=str(Path('out/kept-index.rsf').absolute())"
+sed -i.bak "s|$old|$new|" flow.py
 gb repro || echo "exit $?"
 mv flow.py.bak flow.py
 mkdir -p ../busy && touch ../busy/x

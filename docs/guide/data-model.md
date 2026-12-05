@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-03 21:08 MST
+Updated 2026-12-03 22:37 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -135,8 +135,8 @@ header with `@` appended, and records its absolute path in `in=`:
 ```sh
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
 wc -c < split.rsf
-export dp=$(cd "$GB_DATAPATH" && pwd -P)   # the spellings the writer records:
-export here=$(pwd -P)                      # resolved, where a link is on the way
+export dp=$(cd "$GB_DATAPATH" && pwd -P)  # the spellings the writer records:
+export here=$(pwd -P)                     # resolved, where a link is on the way
 grep '^in=' split.rsf | sed "s|$dp|\$GB_DATAPATH|; s|$here|\$PWD|"
 ```
 
@@ -167,7 +167,8 @@ backwards exactly, which is what lets
 <!-- run -->
 ```sh
 rm split.rsf
-gb orphans | sed "s|$dp|\$GB_DATAPATH|g; s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$here|\$PWD|g"
+gb orphans | sed -e "s|$dp|\$GB_DATAPATH|g" \
+    -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
 ```
 
 <!-- output -->
@@ -217,7 +218,9 @@ file:
 
 <!-- run: refuses -->
 ```sh
-python3 -c "b = open('spikes.rsf', 'rb').read(); open('short.rsf', 'wb').write(b[:-4])"
+python3 -c "
+b = open('spikes.rsf', 'rb').read()
+open('short.rsf', 'wb').write(b[:-4])"
 gbattr short.rsf
 ```
 

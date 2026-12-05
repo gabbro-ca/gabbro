@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-04 23:22 MST
+Updated 2026-12-04 23:23 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -59,7 +59,9 @@ mask, the cgroup's cpuset, and `SLURM_CPUS_ON_NODE` when it is set:
 
 <!-- run -->
 ```sh
-python3 -c "from gabbro.flow import node_cpus, local_budget; print(node_cpus(), local_budget())"
+python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print(node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -83,8 +85,12 @@ budget is that host's:
 
 <!-- run -->
 ```sh
-salloc -n1 -c2 --time=00:05:00 python3 -c "from gabbro.flow import node_cpus, local_budget; print('salloc', node_cpus(), local_budget())"
-salloc -n1 -c2 --time=00:05:00 srun python3 -c "from gabbro.flow import node_cpus, local_budget; print('step  ', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('salloc', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 srun python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('step  ', node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -115,7 +121,8 @@ shell script that writes the count it was given into its output
 <!-- run -->
 ```sh
 mkdir -p threads && cd threads
-printf '#!/bin/sh\nfor last; do :; done\nprintf "%%s\\n" "$OMP_NUM_THREADS" > "$last"\n' > threads.sh
+printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
+    'printf "%s\n" "$OMP_NUM_THREADS" > "$last"' > threads.sh
 chmod +x threads.sh
 ```
 
@@ -284,7 +291,8 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
+grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' \
+    .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
 ```
 
 <!-- output -->
@@ -336,7 +344,8 @@ def build(f):
 <!-- run -->
 ```sh
 SBATCH_PARTITION=ci gb run --executor slurm -f part.py
-id=$(python3 -c "import json; print(json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
+id=$(python3 -c "import json; print(
+    json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
 while squeue -h -j "$id" 2>/dev/null | grep -q .; do sleep 2; done
 sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 ```

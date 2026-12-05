@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-04 23:22 MST
+Updated 2026-12-04 23:23 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -25,9 +25,10 @@ venv. This is the one install block; the examples page and the
 tutorials point here:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate   # python 3.11 or newer
-python3 -m pip install --upgrade pip            # an old pip fails on the editable install
-python3 -m pip install -e ".[plot]"             # the package, numpy and matplotlib
+python3 -m venv .venv                   # a python of its own (3.11 or newer),
+. .venv/bin/activate                    # used from here on
+python3 -m pip install --upgrade pip    # an old pip fails the editable install
+python3 -m pip install -e ".[plot]"     # the package, numpy and matplotlib
 ```
 
 Where the system's `python3` is older than 3.11, as it is on Rocky 9
@@ -76,7 +77,8 @@ extras); `make install` alone does not.
 One setting completes the setup: where binaries go.
 
 ```sh
-export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own, gabbro's alone
+export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own,
+                                            # gabbro's alone
 # a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
@@ -195,7 +197,8 @@ gbspike n1=1000 n2=100 k1=500 mag=2 > spikes.rsf
 gbin spikes.rsf                 # describe: shape, sampling, size
 gbwindow f1=300 n1=400 j2=2 < spikes.rsf | gbsmooth rect1=3 > smooth.rsf
 gbattr smooth.rsf               # statistics over the values
-gbwindow n2=1 f1=196 n1=8 < smooth.rsf | gbdisfil   # eight values around the event, as text
+gbwindow n2=1 f1=196 n1=8 < smooth.rsf | gbdisfil   # eight values around
+                                                    # the event, as text
 gbgrey out=smooth.png < smooth.rsf    # a picture of it
 ```
 
@@ -275,9 +278,11 @@ work; if it's about the toolbox or a flow, it's `gb <verb>` only.
 
 ```sh
 gb list                         # every tool and its summary
-gb doc window                   # the manual, on stdout: usage, inputs, parameters, examples
+gb doc window                   # the manual, on stdout: usage, inputs,
+                                # parameters, examples
 gb find triangle                # search names, summaries, parameters
-gbwindow --help                 # usage and the reference, on stderr: 2>&1 | less to page it
+gbwindow --help                 # usage and the reference, on stderr:
+                                # 2>&1 | less to page it
 gbwindow --describe             # the same reference as json
 source completions/gb.bash      # tab completion, in bash
 ```
@@ -471,7 +476,8 @@ the site, not about the flow, so leave them out of `Resources` and
 let `sbatch` read its own variables:
 
 ```sh
-export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>   # once per project shell
+# once per project shell
+export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>
 ```
 
 A `Resources` value, when set, wins over them.

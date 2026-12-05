@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-04 23:22 MST
+Updated 2026-12-04 23:23 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -634,7 +634,8 @@ pipe always packs, `pack=y` packs, and any other named output splits:
 cd ~/gb-migrating
 gbspike n1=4 n2=2 k1=2 mag=3 pack=y > packed.rsf
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
-grep -a '^in=' packed.rsf split.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+grep -a '^in=' packed.rsf split.rsf |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
 python3 -c "
 import gabbro
 for name in ('packed.rsf', 'split.rsf'):
@@ -722,7 +723,8 @@ extension of `out=`:
 
 <!-- run -->
 ```sh
-gbwavelet n1=101 d1=0.004 freq=20 | gbspray axis=2 n=12 d=0.05 label=Offset unit=km pack=y > gather.rsf
+gbwavelet n1=101 d1=0.004 freq=20 |
+    gbspray axis=2 n=12 d=0.05 label=Offset unit=km pack=y > gather.rsf
 gbgrey out=gather.png < gather.rsf
 gbwiggle out=gather.pdf < gather.rsf
 gbwindow n2=1 < gather.rsf | gbgraph out=trace.svg

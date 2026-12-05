@@ -1,6 +1,6 @@
 # Axis ordering
 
-Updated 2026-12-03 18:15 MST
+Updated 2026-12-03 22:37 MST
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
@@ -172,7 +172,8 @@ int main(void)
 
 <!-- run -->
 ```sh
-cc -std=c99 -I"$CHECKOUT/src/libgb/include" loops.c "$CHECKOUT/build-make/libgb.a" -lm -o loops
+cc -std=c99 -I"$CHECKOUT/src/libgb/include" loops.c \
+    "$CHECKOUT/build-make/libgb.a" -lm -o loops
 ./loops
 ```
 
@@ -290,7 +291,8 @@ is scrambled; reshaped to numpy's order, or to header order with
 
 <!-- run -->
 ```sh
-gbmath n1=4 n2=3 n3=2 d1=1 d2=1 d3=1 result="x1+10*x2+100*x3" binary=beside > raw.rsf
+gbmath n1=4 n2=3 n3=2 d1=1 d2=1 d3=1 result="x1+10*x2+100*x3" \
+    binary=beside > raw.rsf
 ```
 
 <!-- expect -->
@@ -330,8 +332,10 @@ prints the wrong values in every row:
 
 <!-- run -->
 ```sh
-sed 's/buf\[i1 + n1 \* (i2 + n2 \* i3)\]/buf[i3 + n3 * (i2 + n2 * i1)]/' loops.c > wrong.c
-cc -std=c99 -I"$CHECKOUT/src/libgb/include" wrong.c "$CHECKOUT/build-make/libgb.a" -lm -o wrong
+sed 's/buf\[i1 + n1 \* (i2 + n2 \* i3)\]/buf[i3 + n3 * (i2 + n2 * i1)]/' \
+    loops.c > wrong.c
+cc -std=c99 -I"$CHECKOUT/src/libgb/include" wrong.c \
+    "$CHECKOUT/build-make/libgb.a" -lm -o wrong
 ./wrong
 ```
 

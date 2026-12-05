@@ -69,3 +69,13 @@
 .language-shell code[data-md-copying] .c1 {
   display: none;
 }
+
+/* an output block wraps: a code box shows 80 characters and cuts the
+ * rest of a line, and output cannot be reflowed without departing
+ * from what the tool printed. a command is kept to 80 characters by
+ * scripts/check_code_width.py instead, so a shell block is never
+ * wrapped and reads as it is typed (issue #273). */
+.md-typeset .language-text pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
