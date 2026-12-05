@@ -563,7 +563,8 @@ def operators(cells, par, vs0=None):
     cells), the vertical second difference of one cell scaled by the
     field weights (Kv), the field weights s, the pull alpha and prior
     m_k0 per unknown: Vp/Vs toward kappa0 and, under alpha_v, Vs toward
-    the start column vs0 [km/s].
+    the start column vs0 [km/s]. Without alpha_v (constants that lack it
+    count as 0) the Vs half of both is zero, as it was before alpha_v.
     '''
     nc = len(cells)
     nl = len(cells[0]['th'])
@@ -582,11 +583,12 @@ def operators(cells, par, vs0=None):
     for i in range(nl - 2):
         D2[i, i:i + 3] = (1.0, -2.0, 1.0)
     Kv = np.kron(np.eye(2), D2) * s[None, :]
-    if par['alpha_v'] > 0 and vs0 is None:
+    av    = par.get('alpha_v', 0.0)
+    if av > 0 and vs0 is None:
         raise ValueError('the Vs pull alpha_v needs the start column')
-    alpha = np.array([np.r_[np.full(nl, par['alpha_v']), np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])]
-                      for c in cells])
-    m_v0  = np.zeros(nl) if vs0 is None else np.log(vs0)
+    a_v   = np.full(nl, av) if av > 0 else np.zeros(nl)
+    m_v0  = np.log(vs0) if av > 0 else np.zeros(nl)
+    alpha = np.array([np.r_[a_v, np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])] for c in cells])
     m_k0  = np.tile(np.r_[m_v0, np.full(nl, np.log(par['kappa0']))], (nc, 1))
     lap   = (np.array(rows, int), np.array(cols, int), np.array(vals, float))
     dlat  = np.bincount(lap[1], weights=lap[2] ** 2, minlength=nc)
@@ -598,11 +600,12 @@ def tied_operators(ops, nl):
     '''
     the regularization of the fixed-Vp mode (vpfix=): the unknowns are
     ln Vs alone, so the lateral and vertical smoothing act on the Vs
-    field only and there is no Vp/Vs pull.
+    field only and there is no Vp/Vs pull; the pull of ln Vs toward the
+    start column (alphav=, the Vs half of alpha and m_k0, zero without
+    it) is kept.
     '''
-    nc = ops['alpha'].shape[0]
     Kv = ops['Kv'][:nl - 2, :nl]
-    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=np.zeros((nc, nl)), m_k0=np.zeros((nc, nl)))
+    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=ops['alpha'][:, :nl], m_k0=ops['m_k0'][:, :nl])
 
 
 def tie_rows(J, nl):

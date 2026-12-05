@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-03 21:43 MST
+Updated 2026-12-04 21:43 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amendment proposed 2026-11-29 (the `alphav=` and `startrule=` options), not yet ruled; written on the maintainer's instruction of 2026-11-16 to put
@@ -190,6 +190,10 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   $(\ln V_s - \ln V_{s,\rm start})^2$ per layer, the program's damping
   toward that start (`col_alpha`); with both, the single-column ladder
   reproduces `fit_column` (P6, D4). Its Dix option is not ported.
+  `alphav=` pulls toward the start column whatever `init=` starts from,
+  and under `vpfix=` it pulls ln Vs, there the only unknown; without it
+  the pull's Vs half is zero, so a run without the two options is the
+  run it was before them.
 - the dense exact posterior and resolution diagonal of small systems
   are not computed: the program computed them and wrote neither.
 - the outputs are cubes on (layer, x, y) and a prediction table in the
@@ -370,7 +374,10 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   and two workers, and the planted column in each. **J5** the refusals.
   **J8** the power-law start against an exact power law, within
   `vmin=` and `vmax=`; `alphav=` in the operators; a column held by
-  `alphav=1e6` stays at its start; the refusals of `startrule=`.
+  `alphav=1e6` stays at its start, and `run()` makes the column the
+  command line makes; without `alphav=` the operators are those before
+  it, with or without a start column; under `vpfix=` the pull is kept;
+  the refusals of `startrule=`.
   **J9** the continuation: a ladder of one iteration a rung leaves its
   pick short (rms 1.45 on the four planted cells); `polish=` carries it
   to the minimum at the pick's weights, lowering the objective;
