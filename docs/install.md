@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 15:29 MST
+Updated 2026-12-03 22:42 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -69,6 +69,13 @@ python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install --upgrade pip
 python3 -m pip install -e ".[plot]"
 ```
+
+The python-backed tools (`gbgrey`, `gbrayleigh` and the others whose
+manual says so) and the flow verbs run the `python3` first on `PATH`,
+or the interpreter `GB_PYTHON` names: `export GB_PYTHON=$PWD/.venv/bin/python3`
+reaches this environment from any shell. A python3 older than 3.11, or
+one without a package the tool needs, is refused in one line that names
+the tool, what is missing and this page, never with a traceback.
 
 ## From PyPI
 

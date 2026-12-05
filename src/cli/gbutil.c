@@ -410,13 +410,41 @@ static void pkg_pythonpath(void)
  * (an older interpreter dies on the option and ignores the variable),
  * and the variable would also reach every program a flow starts. the
  * flow cli puts the flow file's own directory back itself, last
- * (load_flow), so a flow's helper modules still import. */
+ * (load_flow), so a flow's helper modules still import.
+ * an exception that escapes the module is turned into one line that
+ * names the tool (GB_TOOL, set by gbcli_python_tool and taken out of
+ * the environment here, so no child inherits it): a python older than
+ * the package needs, a missing package such as numpy (issue #255), or
+ * a file that does not exist (issue #262). anything else is raised as
+ * it is, so a defect still shows where it happened. the text is kept
+ * to what every python 3 parses, since an old one must reach it. */
 static const char PY_BOOT[] =
-    "import sys\n"
+    "import sys, os\n"
     "if sys.path and sys.path[0] == '':\n"
     "    del sys.path[0]\n"
-    "import runpy\n"
-    "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n";
+    "mod = sys.argv.pop(1)\n"
+    "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
+    "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
+    "def say(msg):\n"
+    "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
+    "    sys.exit(1)\n"
+    "try:\n"
+    "    import runpy\n"
+    "    runpy.run_module(mod, run_name='__main__', alter_sys=True)\n"
+    "except (SystemExit, KeyboardInterrupt):\n"
+    "    raise\n"
+    "except Exception as exc:\n"
+    "    if sys.version_info < (3, 11):\n"
+    "        say('needs python 3.11 or newer, and the python3 found is ' + here +"
+    " '; set GB_PYTHON to a newer one (docs/install.md)')\n"
+    "    if isinstance(exc, ImportError) and getattr(exc, 'name', None):\n"
+    "        pkg = exc.name.split('.')[0]\n"
+    "        say('needs the python package %s, which ' % pkg + here +"
+    " ' lacks: python3 -m pip install %s (docs/install.md),"
+    " or set GB_PYTHON to a python3 that has it' % pkg)\n"
+    "    if isinstance(exc, FileNotFoundError):\n"
+    "        say('%s: no such file' % (exc.filename or exc))\n"
+    "    raise\n";
 
 int gbcli_exec_python(const char *tail, int argc, char **argv)
 {

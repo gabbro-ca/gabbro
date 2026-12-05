@@ -1325,6 +1325,8 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
     }
     gbcli_free(&a);
 
+    /* the launcher names the tool in a refusal it prints (PY_BOOT) */
+    setenv("GB_TOOL", name, 1);
     if (!pass_name)
         return gbcli_exec_python(tail, argc - 1, argv + 1);
 
