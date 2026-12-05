@@ -472,6 +472,17 @@ jobs:
       - name: build and test with make alone
         run: make test WERROR=1
 
+      ## a rebuild with no change gives the same gb under both build
+      ## systems, and a finished flow stays up to date (#240): the
+      ## macos linker writes object times into gb unless the link has
+      ## ZERO_AR_DATE=1. the other legs' linkers write none.
+      - name: a rebuild with no change gives the same gb (macos)
+        if: runner.os == 'macOS'
+        run: |
+          make linkrepro
+          python3 -B tests/link/test_link_repro.py --system cmake \
+            --scratch build/scratch-linkrepro
+
       ## nothing built under either build system references or links
       ## fftw, gsl, or readline: every object, archive, and executable
       ## read with nm and ldd. the self-test compiles one stub per

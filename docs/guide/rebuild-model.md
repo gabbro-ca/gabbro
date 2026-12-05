@@ -92,6 +92,17 @@ run   s  upstream w will rebuild
 2 of 2 task(s) would run
 ```
 
+A rebuild of the tools with no change to the tree gives the same `gb`
+and leaves a finished project up to date. On macOS the linker writes
+each object's time into `gb`, and the build links with
+`ZERO_AR_DATE=1` so that it writes zero there instead (`make
+linkrepro` checks it). The path of each object is still written, so a
+build of the same tree in another directory gives another `gb`. A
+rebuild that changes `gb` (a new tool, another compiler or other
+flags, a build in another directory) reruns every tool task of a
+finished project; an installed build kept for the length of a project
+avoids that.
+
 ## What `gb why` says, case by case
 
 `gb why` takes a task name or an output path and prints the chain

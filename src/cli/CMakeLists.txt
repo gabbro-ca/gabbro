@@ -44,6 +44,17 @@ add_executable(gb_launcher main.c)
 set_target_properties(gb_launcher PROPERTIES OUTPUT_NAME ${GB_CLI_PREFIX})
 target_link_libraries(gb_launcher PRIVATE gb_cli gb_flags)
 
+## on macOS the linker writes each object's modification time into the
+## debug map of a -g link, so an object compiled again from unchanged
+## source gave a gb with other bytes, and every tool task of every flow
+## ran again (#240). ZERO_AR_DATE=1 in the linker's environment writes
+## zero there instead. the Makefile does the same; a change here
+## belongs there too.
+if(APPLE)
+    set_target_properties(gb_launcher PROPERTIES C_LINKER_LAUNCHER
+        "${CMAKE_COMMAND};-E;env;ZERO_AR_DATE=1")
+endif()
+
 ## argv[0] dispatch: one binary, one symlink per tool.
 foreach(t IN LISTS GB_TOOL_NAMES)
     add_custom_command(TARGET gb_launcher POST_BUILD
