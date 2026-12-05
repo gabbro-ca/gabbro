@@ -1470,7 +1470,8 @@ static const gb_param params_dispersion[] = {
     { "fmax",    "float",  "nyquist",
       "the highest frequency kept, in cycles per time unit", NULL },
     { "x",       "string", NULL,
-      "a float file of one offset per trace, in place of o2 and d2", NULL },
+      "a float or double file of one offset per trace, in place of "
+      "o2 and d2", NULL },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
@@ -1499,7 +1500,7 @@ static const char desc_dispersion[] =
     "offgather writes one, would have its acausal lags taken for\n"
     "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
     "or from x=, a\n"
-    "float file of one offset per trace, so an irregular gather needs\n"
+    "float or double file of one offset per trace, so an irregular gather needs\n"
     "no resampling. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
@@ -1553,14 +1554,16 @@ static const char desc_dispersion[] =
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
     "refused. The tool never gains, mutes, or filters; do that first.\n"
-    "The gather is held whole in memory. Float data only; run dd\n"
-    "first for anything else.\n";
+    "The gather is held whole in memory. Float or double data: a\n"
+    "double gather's panel is kept and fnorm= divided in double, a\n"
+    "float one's in float, as always; the output takes the gather's\n"
+    "type, not x='s. Run dd first for anything else.\n";
 static const char *const usage_dispersion[] = {
     "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
 };
 static const gb_input inputs_dispersion[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dispersion[] = {

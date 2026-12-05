@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -36,7 +36,7 @@ axis 1 starts before zero is refused: a two-sided lag gather, as
 offgather writes one, would have its acausal lags taken for
 arrivals, so window min1=0 first. The offsets come from o2 and d2
 or from x=, a
-float file of one offset per trace, so an irregular gather needs
+float or double file of one offset per trace, so an irregular gather needs
 no resampling. Each trace is transformed along time, its
 spectrum divided by its magnitude (norm=y; norm=n keeps the
 amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
@@ -90,8 +90,10 @@ each frequency row by its maximum for display; pick from the
 unnormalised panel. Fewer than two traces, two traces at one
 offset, an empty band, or a missing vmin=, vmax=, or nv= is
 refused. The tool never gains, mutes, or filters; do that first.
-The gather is held whole in memory. Float data only; run dd
-first for anything else.
+The gather is held whole in memory. Float or double data: a
+double gather's panel is kept and fnorm= divided in double, a
+float one's in float, as always; the output takes the gather's
+type, not x='s. Run dd first for anything else.
 """
 
 references = [
@@ -104,7 +106,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the gather, time on axis 1 and offset on axis 2; stdin when no file is named"
 
 [[example]]
@@ -151,7 +153,7 @@ doc  = "the highest frequency kept, in cycles per time unit"
 [[param]]
 name = "x"
 type = "string"
-doc  = "a float file of one offset per trace, in place of o2 and d2"
+doc  = "a float or double file of one offset per trace, in place of o2 and d2"
 
 [[example]]
 title   = "A two-sided gather must say what to do with its branches"
