@@ -9618,9 +9618,10 @@ EK_KEYS = ('phase', 'group', 'scatter', 'groupscatter', 'hits', 'anis', 'fast', 
 
 def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stackwl=1.0,
                  radius=800.0, nfit=6, tres=0.25, nmin=10, cov=0.5, nwl=1.0, bw=0.2,
-                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both'):
+                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both', f32=True):
     '''every map of sect. 5, virtual mode, for vol [master, receiver, lag]:
-    a dict of [band, y, x].'''
+    a dict of [band, y, x]; the volume narrowed to float32 first unless
+    f32 is False (a double volume, issue #195).'''
     nx, ny, dx, dy, ox, oy = grid
     n, n1 = len(xy), vol.shape[-1]
     it0   = int(round(-o1 / dt))
@@ -9634,7 +9635,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
     sec   = np.zeros((len(fks), ny, nx), dtype=int)
     for m in range(n):
         rr   = dist[m]
-        x    = vol[m].astype('=f4').astype('=f8')
+        x    = (vol[m].astype('=f4') if f32 else vol[m]).astype('=f8')
         live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
         xp   = x[:, it0:] * w
         xn   = np.zeros_like(xp)
@@ -9823,6 +9824,100 @@ def test_eikonal(build, work):
                     if got is not None else None)
     check('eikonal E1 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
+    ## reference 1e-9 m/s off float32's, each as native_double, alone and
+    ## beside the float others. a double input of the three makes every map
+    ## native_double, hitsout=, a count, native_float, and the maps equal
+    ## numpy's float64 evaluation of sect. 5: the velocities to DTOL; the
+    ## scatter and anisotropy, differences of sums near the slowness, to
+    ## 1e-12 of it; the fast azimuth, an angle of those differences, to
+    ## 1e-12 of the slowness over the anisotropy, in degrees
+    ax3  = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+            rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    axr  = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)]
+    axc  = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)]
+    cv64 = curve.astype('=f8') + np.array([0.0, 1e-9])
+    vp64, rp64, cp64 = work / 'ek6_vol64.rsf', work / 'ek6_recs64.rsf', work / 'ek6_ref64.rsf'
+    write_double(vp64, vol, ax3)
+    write_double(rp64, xy, axr)
+    write_double(cp64, cv64, axc)
+    xy32 = xy.astype('=f4').astype('=f8')
+    kinds = {k: 'native_float' if k == 'hits' else 'native_double' for k in EK_KEYS}
+    for tag, vx, rx, cx, f32, xyx, cvx in (
+            ('a double volume, recs= and ref=', vp64, rp64, cp64, False, xy, cv64),
+            ('a double volume, float recs= and ref=', vp64, rp, cp, False, xy32, curve),
+            ('double recs= beside a float volume and ref=', vp, rp64, cp, True, xy, curve),
+            ('a double ref= beside a float volume and recs=', vp, rp, cp64, True, xy32, cv64)):
+        p, got = ek_run(build, work, 'e6', vx, rx, *base, f'ref={cx}', 'stackr=300')
+        check(f'eikonal E6 {tag} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        fmts = {k: out_format(work / f'ek_e6_{k}.rsf') for k in EK_KEYS}
+        check(f'eikonal E6 {tag}: every map is native_double, hitsout= native_float',
+              fmts == kinds, f'{fmts}')
+        ref = ek_reference(vol, xyx, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, cvx,
+                           radius=300.0, nfit=5, nmin=3, nwl=1.5, stackr=300.0, f32=f32)
+        check(f'eikonal E6 {tag}: the cells mapped are numpy\'s, every one',
+              np.array_equal(got['phase'].reshape(ref['phase'].shape) > 0, ref['phase'] > 0)
+              and (ref['phase'] > 0).sum() == 18, f'{(ref["phase"] > 0).sum()}')
+        for k in EK_KEYS:
+            g = got[k].reshape(ref[k].shape)
+            if k in ('phase', 'group', 'hits'):
+                tol, ok = 'DTOL', np.allclose(g, ref[k], rtol=DTOL, atol=0.0)
+            elif 'fast' in k:
+                an  = ref['groupanis' if 'group' in k else 'anis']
+                tol = '1e-12 of the slowness over the anisotropy'
+                ok  = bool(np.all(np.abs(g - ref[k]) <=
+                                  np.degrees(1e-12) / np.maximum(an, 1e-3)))
+            else:
+                tol, ok = '1e-12', np.allclose(g, ref[k], rtol=1e-12, atol=1e-12)
+            check(f'eikonal E6 {tag}: {k} equals numpy\'s float64 evaluation to {tol}', ok,
+                  f'{np.abs(g - ref[k]).max()}')
+
+    ## E6, the values only move: recs= and ref= as double holding float32's
+    ## values give a float volume the maps and times (master=, timesout=) of
+    ## the float run, now as native_double, which narrow to its bytes; the
+    ## double run is the same bytes at one and three threads
+    rq, cq = work / 'ek6_recsq.rsf', work / 'ek6_refq.rsf'
+    write_double(rq, xy32, axr)
+    write_double(cq, curve, axc)
+    tms = {}
+    for tag, rx, cx in (('f', rp, cp), ('q', rq, cq)):
+        tf6 = work / f'ek6_{tag}_times.rsf'
+        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *base, f'ref={cx}', 'stackr=300',
+                        'master=24', f'timesout={tf6}')
+        if got is not None:
+            tms[tag] = (got, read_output(tf6), out_format(tf6))
+    check('eikonal E6 float recs= and ref= held as double give the float run\'s maps and '
+          'times, as native_double',
+          len(tms) == 2 and tms['q'][2] == 'native_double' and tms['f'][2] == 'native_float'
+          and all(np.array_equal(tms['q'][0][k].astype('=f4'), tms['f'][0][k]) for k in EK_KEYS)
+          and np.array_equal(tms['q'][1].astype('=f4'), tms['f'][1])
+          and np.any(tms['f'][1] != 0) and np.any(tms['f'][0]['phase'] > 0), f'{len(tms)}')
+    outs = []
+    for nthr in (1, 3):
+        p, got = ek_run(build, work, f'e6t{nthr}', vp64, rp64, *base, f'ref={cp64}',
+                        'stackr=300', threads=nthr)
+        outs.append(b''.join(got[k].tobytes() for k in EK_KEYS) if got is not None else None)
+    check('eikonal E6 a double run is the same bytes at one and three threads',
+          outs[0] is not None and outs[0] == outs[1])
+
+    ## E6, the refusals: an int volume in the one line of the converted
+    ## tools; an int recs= as before
+    vpi = work / 'ek6_int.rsf'
+    with rsf.create(vpi, axes=ax3, data_format='native_int') as w:
+        w.array[:] = np.round(vol * 100).astype('=i4')
+    p = run(build, 'eikonal', f'recs={rp}', f'ref={cp}', *base, vpi, out=work / 'ek6_r.rsf')
+    check('eikonal E6 refuses an int volume: float or double data only',
+          p.returncode != 0 and p.stderr.strip() == 'eikonal: float or double data only; '
+          'run dd first', p.stderr)
+    rpi = work / 'ek6_recsint.rsf'
+    with rsf.create(rpi, axes=axr, data_format='native_int') as w:
+        w.array[:] = np.round(xy).astype('=i4')
+    p = run(build, 'eikonal', f'recs={rpi}', f'ref={cp}', *base, vp, out=work / 'ek6_r.rsf')
+    check('eikonal E6 refuses an int recs=', p.returncode != 0 and len(p.stderr.splitlines()) == 1,
+          p.stderr)
 
     ## E2, METHODS item 3 in virtual mode: a homogeneous 1000 m/s medium,
     ## 100 stations 200 m apart, symmetric arrivals at r/c, 4 Hz. The
