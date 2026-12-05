@@ -755,7 +755,7 @@ def main(argv):
             with open(opt['textout'], 'w') as o:
                 o.write(restamp(text_from(res['textout']), line))
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 
