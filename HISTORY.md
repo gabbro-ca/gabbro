@@ -103,6 +103,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d8663b06` (2026-12-04) codegen: tools.c and tools.json regenerated after the merges of batch D
+- `69d8e952` (2026-12-04) Merge fix-277-apipage: api: the python page shows every public name of gabbro.flow, and each class its fields and constructor (#363); HISTORY kept newest first
+- `91277262` (2026-12-04) Merge fix-276-siteurl: site: the 404 page of a version loads its files from its own directory (#360); HISTORY kept newest first
+- `b7948230` (2026-12-04) Merge wording: wording: no printed message or tool manual says a thing lands, sits or survives (#332); HISTORY kept newest first
+- `f8fe37a5` (2026-12-04) Merge fix-273-examples: manuals: every example's command is a line per command, none over 80 characters (#392); HISTORY kept newest first
+- `b121246d` (2026-12-04) Merge fix-258-needs: cli: an example that needs a python module says so in gb doc, on its page and in --describe (#350); HISTORY kept newest first
+- `d864b018` (2026-12-04) Merge fix-293-keywords: python: gabbro.tools says that in and from= take a trailing underscore (#370); HISTORY kept newest first
+- `f3ce6844` (2026-12-04) Merge fix-275-keyformula: docs: the task key formula fits a phone, and check_site measures every display formula against its column (#347); HISTORY kept newest first
+- `18e6634f` (2026-12-04) Merge fix-273-codewidth: docs: no shell line of the reader's pages is wider than a code box, and output blocks wrap on the site (#345); HISTORY kept newest first
+- `4f8c67c1` (2026-12-04) Merge docs-newuser: docs: the documentation fixes of the new-user trial of 2026-12-03 (#323); HISTORY kept newest first
+- `d1463ac1` (2026-12-04) Merge fix-252-datapath-note: cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set (#348); HISTORY kept newest first
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
