@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bed01d58` (2026-12-04) eikonal: the comment on the double buffers says dmap is held for double runs only
 - `78285d8c` (2026-12-04) eikonal: a double volume, recs= or ref= gives double maps and times, computed in double; hitsout= stays float
 - `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
