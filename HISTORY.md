@@ -134,6 +134,7 @@ Newest entries appear at the top of each section.
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `c5e758fc` (2026-12-03) install: make uninstall, no stale tool link, and the modulefile names the install-time prefix
+- `d365053f` (2026-12-03) test_reference: --only runs the reference checks of the tools named
 - `4f24a29b` (2026-12-03) check_seam: a run() the function suite never takes fails the gate by name
 - `5dbdb28a` (2026-12-03) stamp_headers: a python file's banner above its docstring is left as written
 - `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds

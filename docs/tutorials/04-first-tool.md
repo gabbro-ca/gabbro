@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 22:36 MST
+Updated 2026-12-03 22:38 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -479,7 +479,9 @@ back an array in numpy order, so `axes=[6, 4, 2]` is an array of shape
 `0` it is a different computation that happens to have the same shape.
 In the tree, this check becomes a function in
 `tests/tools/test_reference.py`, called from its `main()`, which is
-where `make reference` and ci find it.
+where `make reference` and ci find it. While it is being written,
+`python3 tests/tools/test_reference.py --build build-make --only runsum`
+runs that function alone, and every `test_runsum_*` beside it.
 
 ## Use it from a flow
 
