@@ -128,6 +128,7 @@ Newest entries appear at the top of each section.
 - `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `ef78457f` (2026-12-03) find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss
+- `68b6d668` (2026-12-03) flow: an interrupted gb run says so in a line and leaves no output without its record
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds

@@ -73,6 +73,36 @@ class ActionError(RuntimeError):
         self.task = task
 
 
+class Interrupted(KeyboardInterrupt):
+    '''a run stopped from the keyboard (issue #238): the tasks that
+    were running when the interrupt came, and those of them still
+    running when the engine stopped waiting (their outputs removed),
+    so the cli says what was stopped in a line and not a traceback.'''
+
+    def __init__(self, running, abandoned=()):
+        super().__init__()
+        self.running   = list(running)
+        self.abandoned = list(abandoned)
+
+
+class _Pool(ThreadPoolExecutor):
+    '''the wavefront's threads. a with block left by an interrupt does
+    not wait at its end for every thread with nothing said, as the
+    base class does: it raises what on_interrupt returns, which the
+    wavefront sets, and shuts down without waiting (issue #238).'''
+    on_interrupt = None
+
+    def __exit__(self, kind, exc, tb):
+        if (kind is not None and issubclass(kind, KeyboardInterrupt)
+                and self.on_interrupt is not None):
+            try:
+                err = self.on_interrupt()
+            finally:
+                self.shutdown(wait=False, cancel_futures=True)
+            raise err from None
+        return super().__exit__(kind, exc, tb)
+
+
 def run_action(task):
     '''call a task's action in-process; what it raises is named, and
     what it left at its output is removed as a failed tool's is
@@ -1729,8 +1759,15 @@ class Flow:
             g     = max(0, res.gpus)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor, lease,
-                                  1 if res.takes_all else None)
+            try:
+                extra = self._execute(task, executor, lease,
+                                      1 if res.takes_all else None)
+            except KeyboardInterrupt:
+                ## the task took the interrupt where it was; what it
+                ## wrote is partial (issue #238)
+                from .proc import ProcExecutor
+                ProcExecutor._discard(task.output)
+                raise Interrupted([task.name], [task.name]) from None
             wall_ms = int((time.time() - t0) * 1000)
             self._record(task, parts, t0, wall_ms, extra)
             done += 1
@@ -1837,7 +1874,8 @@ class Flow:
         used         = 0                   # cpus in flight
         free_gpu     = list(gpu_tokens or ())
 
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
+        with _Pool(max_workers=jobs) as pool:
+            pool.on_interrupt = lambda: self._interrupted(running)
             while pending or running:
                 before = len(pending)
                 if first_err is None:
@@ -1901,6 +1939,38 @@ class Flow:
         if first_err is not None:
             raise first_err
         return ran
+
+    def _interrupted(self, running):
+        '''what an interrupt of the wavefront leaves (issue #238). a
+        tool took the interrupt with the process group and fails, its
+        output removed; a python action cannot be stopped in its
+        thread, so the tasks running are waited for, said in a line,
+        and recorded when they finish. a second interrupt ends the
+        wait, and what is still running has its output removed.
+        returns the Interrupted the cli reports.'''
+        names = [t.name for t, *_ in running.values()]
+        left  = dict(running)
+        if not all(f.done() for f in left):
+            print(f'interrupted; waiting for the task(s) running to '
+                  f'finish: {" ".join(names)} (interrupt again to stop '
+                  f'without them)', file=sys.stderr, flush=True)
+        try:
+            for fut in list(left):
+                t, t0, _, _, parts = left[fut]
+                try:
+                    extra = fut.result()
+                except Exception:
+                    del left[fut]
+                    continue
+                self._record(t, parts, t0, int((time.time() - t0) * 1000),
+                             extra)
+                del left[fut]
+        except KeyboardInterrupt:
+            pass
+        from .proc import ProcExecutor
+        for t, *_ in left.values():
+            ProcExecutor._discard(t.output)
+        return Interrupted(names, [t.name for t, *_ in left.values()])
 
     def _write_prov(self, task, parts, out_hash, t0, wall_ms, extra=None):
         '''one .prov.json sidecar per output, schema gabbro.prov/1.
