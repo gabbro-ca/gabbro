@@ -10,17 +10,35 @@ use rayon::prelude::*;
 use crate::{bail, Error, Real, Result};
 
 /// Rows of one line a task runs its sums over. A task starts its sums
-/// afresh (2r samples) at the top of its range, so the ranges depend only
-/// on the line's length and the box, and the result is the same however
-/// the array is laid out or how many threads run it.
-fn rows_per_task(r: usize) -> usize {
-    (4 * r).max(1 << 12)
+/// afresh (2m samples, m the reduced box of [`Boxes`]) at the top of its
+/// range, so the ranges depend only on the line's length and the box, and
+/// the result is the same however the array is laid out or how many
+/// threads run it. A box longer than the mirrored line's period takes the
+/// whole line, which it sums anyway.
+fn rows_per_task(n: usize, r: usize) -> usize {
+    let b = Boxes::new(n, r);
+    if b.q > 0 { n } else { b.m.saturating_mul(4).max(1 << 12).min(n) }
 }
 
-/// Columns of a strided pass one task carries, at most, with a ring of r
+/// Columns of a strided pass one task carries, at most, with a ring of m
 /// rows of sums for each.
-fn lanes(stride: usize, r: usize) -> usize {
-    stride.min(512).min(((1 << 15) / r).max(1))
+fn lanes(stride: usize, n: usize, r: usize) -> usize {
+    stride.min(512).min(((1 << 15) / Boxes::new(n, r).m.max(1)).max(1))
+}
+
+/// A box of `r` samples on a mirrored line of `n`, which repeats every 2n:
+/// `q` whole periods and a box of the `m` samples left over.
+#[derive(Debug, Clone, Copy)]
+struct Boxes {
+    q: usize,
+    m: usize,
+}
+
+impl Boxes {
+    fn new(n: usize, r: usize) -> Boxes {
+        let p = 2 * n;
+        if r >= p { Boxes { q: r / p, m: r % p } } else { Boxes { q: 0, m: r } }
+    }
 }
 
 /// Mirror an index into 0..n-1 about the half-sample outside each end
@@ -33,39 +51,87 @@ fn reflect(i: isize, n: isize) -> usize {
     (if m < n { m } else { p - 1 - m }) as usize
 }
 
-/// `s + c += x` without losing what `s` can't hold (Knuth's two-sum, `c`
-/// carries the error).
-#[inline(always)]
-fn add(s: &mut f64, c: &mut f64, x: f64) {
-    let t = *s + x;
-    let z = t - *s;
-    *c += (*s - (t - z)) + (x - z);
-    *s = t;
+/// A running sum of finite values kept with its rounding error (Knuth's
+/// two-sum), and how many NaNs, +infinities and -infinities it holds,
+/// which never go into the sum (taking an infinity back out would leave a
+/// NaN behind).
+#[derive(Debug, Clone, Copy, Default)]
+struct Acc {
+    s: f64,
+    c: f64,
+    bad: [u32; 3],
+}
+
+impl Acc {
+    #[inline(always)]
+    fn add_finite(&mut self, x: f64) {
+        let t = self.s + x;
+        let z = t - self.s;
+        self.c += (self.s - (t - z)) + (x - z);
+        self.s = t;
+    }
+
+    /// Add `x / scale` (or count it), or take it away when `sign` is -1.
+    #[inline(always)]
+    fn push(&mut self, x: f64, scale: f64, sign: i32) {
+        if x.is_finite() {
+            self.add_finite(sign as f64 * (x / scale));
+        } else {
+            let k = if x.is_nan() { 0 } else if x > 0.0 { 1 } else { 2 };
+            self.bad[k] = self.bad[k].wrapping_add_signed(sign);
+        }
+    }
+
+    /// Add or take away another sum's value and counts.
+    #[inline(always)]
+    fn push_acc(&mut self, v: f64, bad: [u32; 3], sign: i32) {
+        self.add_finite(sign as f64 * v);
+        for (a, b) in self.bad.iter_mut().zip(bad) {
+            *a = if sign > 0 { a.wrapping_add(b) } else { a.wrapping_sub(b) };
+        }
+    }
+
+    fn value(&self) -> f64 {
+        self.s + self.c
+    }
+
+    /// What a sum with these values and these non-finite ones comes to.
+    fn total(&self) -> f64 {
+        match self.bad {
+            [0, 0, 0] => self.value(),
+            [0, _, 0] => f64::INFINITY,
+            [0, 0, _] => f64::NEG_INFINITY,
+            _ => f64::NAN,
+        }
+    }
 }
 
 /// The sums of one task, reused from task to task.
 #[derive(Default)]
 struct Sums {
-    s1: Vec<f64>,
-    c1: Vec<f64>,
-    s2: Vec<f64>,
-    c2: Vec<f64>,
-    b: Vec<f64>,
-    ring: Vec<f64>,
+    s1: Vec<Acc>,
+    s2: Vec<Acc>,
+    period: Vec<Acc>,
+    b: Vec<Acc>,
+    ring: Vec<Acc>,
     out: Vec<f64>,
 }
 
 impl Sums {
-    fn reset(&mut self, w: usize, r: usize) -> Result<()> {
+    fn reset(&mut self, w: usize, m: usize) -> Result<()> {
         let oom = |_| Error::out_of_memory("out of memory for the running sums");
-        for v in [&mut self.s1, &mut self.c1, &mut self.s2, &mut self.c2, &mut self.b, &mut self.out] {
+        for v in [&mut self.s1, &mut self.s2, &mut self.period, &mut self.b, &mut self.ring] {
             v.clear();
-            v.try_reserve(w).map_err(oom)?;
-            v.resize(w, 0.0);
         }
-        self.ring.clear();
-        self.ring.try_reserve(w * r).map_err(oom)?;
-        self.ring.resize(w * r, 0.0);
+        self.out.clear();
+        self.ring.try_reserve(w * m).map_err(oom)?;
+        self.ring.resize(w * m, Acc::default());
+        for v in [&mut self.s1, &mut self.s2, &mut self.period, &mut self.b] {
+            v.try_reserve(w).map_err(oom)?;
+            v.resize(w, Acc::default());
+        }
+        self.out.try_reserve(w).map_err(oom)?;
+        self.out.resize(w, 0.0);
         Ok(())
     }
 }
@@ -78,8 +144,17 @@ impl Sums {
 /// `sum_l (r-|l|)/r^2 x[mirror(i+l)]`. Each box is a running sum (add the
 /// sample coming in, take away the one going out) carried with its
 /// rounding error, so the cost is O(1) per sample whatever r is and a long
-/// line does not drift. `row(m)` is the `w` samples at line index m;
-/// `put(i, v)` takes output row i.
+/// line does not drift. Every sample is divided by r on the way into each
+/// box, so the sums stay the size of the samples.
+///
+/// The mirrored line repeats every 2n, so a box of r = q 2n + m samples is
+/// q whole periods (sum P) and a box of m: `B = q P + B_m`, and
+/// `out = (q P (r + m) + sum_{c<m} B_m[i+c]) / r^2`. Only the m-box runs,
+/// so a box longer than the line costs no more than one as long as it.
+///
+/// A NaN or infinity is counted, not summed, so it reaches the 2r-1
+/// outputs whose triangle holds it and no others. `row(k)` is the `w`
+/// samples at line index k; `put(i, v)` takes output row i.
 fn stream<'a, T: Real + 'a>(
     row: impl Fn(usize) -> &'a [T],
     n: usize,
@@ -89,43 +164,75 @@ fn stream<'a, T: Real + 'a>(
     mut put: impl FnMut(usize, &[f64]),
 ) {
     let ni = n as isize;
-    let lag = r as isize - 1;
     let x = |j: isize| row(reflect(j, ni));
-    let Sums { s1, c1, s2, c2, b, ring, out } = sums;
-    let rr = (r * r) as f64;
-    for a in 0..r as isize {
-        for ((s, c), v) in s1.iter_mut().zip(c1.iter_mut()).zip(x(i0 as isize + a - lag)) {
-            add(s, c, v.as_());
+    let Boxes { q, m } = Boxes::new(n, r);
+    let rf = r as f64;
+    let Sums { s1, s2, period, b, ring, out } = sums;
+    let w = b.len();
+    // q whole periods: every sample twice per period, q (r + m) / r of
+    // them in each output once both boxes have divided by r
+    if q > 0 {
+        for k in 0..n {
+            for (p, &v) in period.iter_mut().zip(row(k)) {
+                p.push(v.as_(), rf, 1);
+                p.push(v.as_(), rf, 1);
+            }
+        }
+        // (only whether a period holds a NaN or an infinity matters, so a
+        // huge q can't wrap the counts)
+        let times = q as f64 * ((r + m) as f64 / rf);
+        for p in period.iter_mut() {
+            let (v, bad) = (p.value() * times, p.bad.map(|b| u32::from(b > 0)));
+            *p = Acc::default();
+            p.push_acc(v, bad, 1);
         }
     }
-    let w = b.len();
-    for j in i0..i1 + r - 1 {
+    let emit = |out: &mut Vec<f64>, s2: &[Acc], period: &[Acc]| {
+        for ((o, s), p) in out.iter_mut().zip(s2).zip(period) {
+            let mut t = *s;
+            t.push_acc(p.value(), p.bad, 1);
+            *o = t.total();
+        }
+    };
+    if m == 0 {
+        // whole periods only: every output is the same
+        emit(out, s2, period);
+        for i in i0..i1 {
+            put(i, out);
+        }
+        return;
+    }
+    let lag = m as isize - 1;
+    for a in 0..m as isize {
+        for (s, v) in s1.iter_mut().zip(x(i0 as isize + a - lag)) {
+            s.push(v.as_(), rf, 1);
+        }
+    }
+    for j in i0..i1 + m - 1 {
         let ji = j as isize;
         if j > i0 {
-            // B[j] = B[j-1] + x[j] - x[j-r]
-            for (((s, c), v), u) in s1.iter_mut().zip(c1.iter_mut()).zip(x(ji)).zip(x(ji - r as isize)) {
-                add(s, c, v.as_());
-                add(s, c, -u.as_());
+            // B[j] = B[j-1] + x[j] - x[j-m]
+            for ((s, v), u) in s1.iter_mut().zip(x(ji)).zip(x(ji - m as isize)) {
+                s.push(v.as_(), rf, 1);
+                s.push(u.as_(), rf, -1);
             }
         }
-        for ((bv, s), c) in b.iter_mut().zip(s1.iter()).zip(c1.iter()) {
-            *bv = s + c;
+        for (bv, s) in b.iter_mut().zip(s1.iter()) {
+            *bv = Acc { s: s.value() / rf, c: 0.0, bad: s.bad };
         }
-        let k = (j - i0) % r;
+        let k = (j - i0) % m;
         let slot = &mut ring[k * w..(k + 1) * w];
-        let full = j - i0 >= r;
-        for (((s, c), bv), old) in s2.iter_mut().zip(c2.iter_mut()).zip(b.iter()).zip(slot.iter_mut()) {
+        let full = j - i0 >= m;
+        for ((s, bv), old) in s2.iter_mut().zip(b.iter()).zip(slot.iter_mut()) {
             if full {
-                add(s, c, -*old);
+                s.push_acc(old.s, old.bad, -1);
             }
-            add(s, c, *bv);
+            s.push_acc(bv.s, bv.bad, 1);
             *old = *bv;
         }
-        if j - i0 + 1 >= r {
-            for ((o, s), c) in out.iter_mut().zip(s2.iter()).zip(c2.iter()) {
-                *o = (s + c) / rr;
-            }
-            put(j + 1 - r, out);
+        if j - i0 + 1 >= m {
+            emit(out, s2, period);
+            put(j + 1 - m, out);
         }
     }
 }
@@ -134,7 +241,8 @@ fn stream<'a, T: Real + 'a>(
 /// are `stride` apart, `src` into `dst`.
 fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) -> Result<()> {
     let blk = stride * n;
-    let rows = rows_per_task(r).min(n);
+    let rows = rows_per_task(n, r);
+    let m = Boxes::new(n, r).m;
     if stride == 1 {
         // every task is a run of one line, contiguous in `dst`
         let tasks: Vec<(usize, usize, &mut [T])> = dst
@@ -143,22 +251,21 @@ fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) ->
             .flat_map(|(l, d)| d.chunks_mut(rows).enumerate().map(move |(q, d)| (l * n, q * rows, d)))
             .collect();
         return tasks.into_par_iter().try_for_each_init(Sums::default, |sums, (base, i0, d)| {
-            sums.reset(1, r)?;
-            let row = |m: usize| &src[base + m..base + m + 1];
+            sums.reset(1, m)?;
+            let row = |k: usize| &src[base + k..base + k + 1];
             stream(row, n, r, (i0, i0 + d.len()), sums, |i, v| d[i - i0] = T::of_f64(v[0]));
             Ok(())
         });
     }
     // a strided axis: every task is a run of rows of a few columns, each
     // row its own slice of `dst`
-    let w = lanes(stride, r);
+    let w = lanes(stride, n, r);
     let mut tasks: Vec<(usize, usize, usize, Vec<&mut [T]>)> = Vec::new();
     for (bk, block) in dst.chunks_mut(blk).enumerate() {
         for (q, run) in block.chunks_mut(rows * stride).enumerate() {
             let first = tasks.len();
-            for (t, j0) in (0..stride).step_by(w).enumerate() {
+            for j0 in (0..stride).step_by(w) {
                 tasks.push((bk * blk + j0, q * rows, run.len() / stride, Vec::new()));
-                debug_assert_eq!(tasks[first + t].0 % stride, j0 % stride);
             }
             for line in run.chunks_mut(stride) {
                 for (t, cols) in line.chunks_mut(w).enumerate() {
@@ -169,8 +276,8 @@ fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) ->
     }
     tasks.into_par_iter().try_for_each_init(Sums::default, |sums, (base, i0, len, mut out)| {
         let cols = out[0].len();
-        sums.reset(cols, r)?;
-        let row = |m: usize| &src[base + m * stride..base + m * stride + cols];
+        sums.reset(cols, m)?;
+        let row = |k: usize| &src[base + k * stride..base + k * stride + cols];
         stream(row, n, r, (i0, i0 + len), sums, |i, v| {
             for (o, &a) in out[i - i0].iter_mut().zip(v) {
                 *o = T::of_f64(a);
@@ -337,7 +444,7 @@ mod tests {
             assert!((a - b).abs() < 1e-9, "{a} vs {b}");
         }
         // across the seam where one task's run ends and the next begins
-        let seam = rows_per_task(37);
+        let seam = rows_per_task(n, 37);
         let want = brute(&x[seam - 200..seam + 200], &[400], &[37]);
         for (a, b) in d[seam - 100..seam + 100].iter().zip(&want[100..300]) {
             assert!((a - b).abs() < 1e-9, "{a} vs {b}");
@@ -348,15 +455,65 @@ mod tests {
     fn many_columns_split_across_tasks() {
         // more columns than one task carries, and a box wide enough to
         // narrow the tasks further
-        for (shape, rect) in [([600, 9], [1, 4]), ([70, 3], [1, 9000])] {
+        for (shape, rect) in [([600, 9], [1, 4]), ([70, 400], [1, 700])] {
             let x: Vec<f64> = (0..shape[0] * shape[1]).map(|k| ((k * 7919) % 101) as f64 - 50.0).collect();
-            assert!(lanes(shape[0], rect[1]) < shape[0]);
+            assert!(lanes(shape[0], shape[1], rect[1]) < shape[0]);
             let mut d = x.clone();
             smooth(&mut d, &shape, &rect, 1).unwrap();
             for (a, b) in d.iter().zip(brute(&x, &shape, &rect)) {
                 assert!((a - b).abs() < 1e-11, "{shape:?} {rect:?}: {a} vs {b}");
             }
         }
+    }
+
+    #[test]
+    fn a_bad_sample_stays_inside_its_triangle() {
+        // a NaN or an infinity reaches the 2r-1 samples around it, as the
+        // direct sum has it, and no further along the running sums
+        for (bad, at, want) in [(f64::NAN, 10, f64::NAN), (f64::INFINITY, 10, f64::INFINITY), (f64::NEG_INFINITY, 500, f64::NEG_INFINITY)] {
+            for (shape, rect) in [(vec![1000], vec![3]), (vec![4, 1000], vec![1, 3])] {
+                let lanes = if shape.len() == 1 { 1 } else { shape[0] };
+                let mut x = vec![1.0f64; shape.iter().product()];
+                x[at * lanes] = bad;
+                let want_all = brute(&x, &shape, &rect);
+                let mut d = x.clone();
+                smooth(&mut d, &shape, &rect, 1).unwrap();
+                for (k, (a, b)) in d.iter().zip(&want_all).enumerate() {
+                    let same = (a.is_nan() && b.is_nan()) || a == b || (a - b).abs() < 1e-12;
+                    assert!(same, "{bad} {shape:?} sample {k}: {a} vs {b}");
+                }
+                assert_eq!(d.iter().filter(|v| !v.is_finite()).count(), 5, "{bad} {shape:?}");
+                assert!(d[at * lanes].is_nan() == want.is_nan());
+            }
+        }
+        // +inf and -inf in one triangle make a NaN, as the sum does
+        let mut x = vec![0.0f64; 20];
+        (x[5], x[6]) = (f64::INFINITY, f64::NEG_INFINITY);
+        smooth(&mut x, &[20], &[2], 1).unwrap();
+        assert!(x[5].is_nan() && x[4] == f64::INFINITY && x[7] == f64::NEG_INFINITY);
+    }
+
+    #[test]
+    fn a_box_longer_than_the_line_is_whole_periods_and_the_rest() {
+        // r = q 2n + m with m = 0 and m > 0, on axis 1 and a strided axis
+        for (shape, rect) in [(vec![7], vec![30]), (vec![7], vec![28]), (vec![3, 5], vec![1, 9000]), (vec![4, 6], vec![13, 25])] {
+            let x: Vec<f64> = (0..shape.iter().product()).map(|k| ((k * 7919) % 101) as f64 - 50.0).collect();
+            let mut d = x.clone();
+            smooth(&mut d, &shape, &rect, 1).unwrap();
+            for (a, b) in d.iter().zip(brute(&x, &shape, &rect)) {
+                assert!((a - b).abs() < 1e-11, "{shape:?} {rect:?}: {a} vs {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn huge_samples_do_not_overflow_the_sums() {
+        let mut x = vec![1e306f64; 100];
+        smooth(&mut x, &[100], &[50], 1).unwrap();
+        assert!(x.iter().all(|&v| (v / 1e306 - 1.0).abs() < 1e-12), "{}", x[0]);
+        let mut y = vec![2.0f32; 3];
+        smooth(&mut y, &[3], &[1 << 33], 1).unwrap();
+        assert!(y.iter().all(|&v| (v - 2.0).abs() < 1e-5), "{y:?}");
     }
 
     #[test]
