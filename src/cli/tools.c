@@ -2734,14 +2734,14 @@ static const char desc_hypoloc[] =
     "centimetres: a smaller h=, a smaller steptol=, or both find it, each\n"
     "at a cost (see h= and steptol= below, and D13 of the spec). Runs in\n"
     "the python package (numpy only), the fields read as a memory map; the\n"
-    "outputs are named files. Float data only.\n";
+    "outputs are named files. Float or double data.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
 };
 static const gb_input inputs_hypoloc[] = {
-    { "picks.rsf", "one", "float",
-      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+    { "picks.rsf", "one", "float or double",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type" },
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",

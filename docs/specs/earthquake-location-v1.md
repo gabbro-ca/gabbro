@@ -1,6 +1,18 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 21:17 MST
+Updated 2026-12-04 17:52 MST
+
+**Changed 2026-12-04 17:52 MST, issue #195: double picks or fields
+give double output.** `hypoloc` read double picks and fields and computed in
+float64, but narrowed its locations and `residout=` to float32 at the
+write. The picks, `ttp=` and `tts=` are its data: when one of them is
+double, both outputs are now written as `native_double`, computed in
+double throughout as before; otherwise they are float, the same to the
+byte. `ground=` and `hypo=` are tables and do not decide: the cube is
+read for which nodes are air, and the starts are where the search
+begins, not values that reach the output. A double `ground=` is now
+held in double for that test, where it was narrowed to float32 first
+(sect. 3 item 1). L25 (sect. 6) is the test.
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -438,8 +450,10 @@ each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
 (0), `residout=`, `boot=` (none, sect. 4 item 9). Output: float,
-n1 = 13 (x, y, depth, origin shift, weighted rms, median absolute
-residual, picks with weight, iterations, converged, held at the
+double when the picks, `ttp=` or `tts=` are double (as is
+`residout=`; `ground=` and `hypo=` do not decide, #195), n1 = 13
+(x, y, depth, origin shift, weighted rms, median absolute residual,
+picks with weight, iterations, converged, held at the
 ground, start kept, shallowest and deepest near-best depth), n2 =
 events.
 
@@ -991,6 +1005,17 @@ this spec, and `tests/tools/parity_location.py` for the source:
   deep with one at 6510 m. With `below=1700` and the `ground=` of L23
   whose surface is 500 m deeper over the cluster, every event is
   written on the last node, 1900 m deep.
+- **L25, double through** (#195, 2026-12-04 17:52 MST): the three
+  events of L3, their picks with 10 ms of noise, and L3's fields moved by 1 to 2 ns,
+  each value one float32 cannot hold. `hypoloc` with double picks, a
+  double `ttp=`, a double `tts=`, and double picks and fields, the
+  others float: the locations and `residout=` are `native_double`,
+  each pick's residual equals the fields read trilinearly in float64
+  (sect. 4 item 1) at the location written, less its origin shift, to
+  $10^{-12}$ of the times, and column 6 equals the median of their
+  absolute values to a relative $10^{-12}$. A double `ground=` and a
+  double `hypo=` of the same values, with float picks and fields,
+  write `native_float`, the float run to the byte [control].
 
 ## 7. Out of scope, on purpose
 

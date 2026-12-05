@@ -8691,6 +8691,69 @@ def test_hypoloc(build, work):
             check('hypoloc L20 the summary line counts the events beside a column with no ground as not converged',
                   '; converged 1,' in p.stderr and '; 2 beside a column with no ground, not marked converged' in p.stderr, p.stderr)
 
+    ## L25: double through (issue #195). the picks, ttp= and tts= are the
+    ## data: one of them double gives the locations and residout= as
+    ## double, computed in double; ground= and hypo= are tables and do not
+    ## decide. the events of L3 with 10 ms of noise on their picks, and
+    ## fields moved by a nanosecond or two, values float32 cannot hold;
+    ## each pick's residual is held to a trilinear reading of the fields
+    ## in float64 at the location written, and column 6 to their median
+    a25  = list(rsf.open(ttp).axes)
+    r25  = np.array(eq_picks(f, zax, events, tau))
+    r25[:, 3] += np.random.default_rng(25).normal(0, 0.01, len(r25))
+    pk64 = work / 'eq_pk64.rsf'
+    write_double(pk64, r25, [rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(r25), 1.0, 0.0, None, None)])
+    pk32 = eq_table(work, 'pk32', r25)
+    g64  = f + 1e-9 * np.random.default_rng(26).uniform(1.0, 2.0, f.shape)
+    tp64 = work / 'eq_ttp64.rsf'
+    ts64 = work / 'eq_tts64.rsf'
+    write_double(tp64, g64, a25)
+    write_double(ts64, 1.75 * g64, a25)
+    check('hypoloc L25 the double picks and fields hold values float32 cannot',
+          bool(np.isfinite(g64).all() and (r25[:, 3] != r25[:, 3].astype('=f4')).all()
+               and (g64 != g64.astype('=f4')).all()))
+    t32 = r25[:, 3].astype('=f4').astype('=f8')
+    for name, pk, tt, args, gp, gs in (
+            ('double picks',              pk64, r25[:, 3], [f'ttp={ttp}', 'vpvs=1.75'],        f,   None),
+            ('a double ttp=',             pk32, t32,       [f'ttp={tp64}', 'vpvs=1.75'],       g64, None),
+            ('a double tts=',             pk32, t32,       [f'ttp={ttp}', f'tts={ts64}'],      f,   1.75 * g64),
+            ('double picks and fields',   pk64, r25[:, 3], [f'ttp={tp64}', f'tts={ts64}'],     g64, 1.75 * g64)):
+        out, rso = work / 'eq_abs64.rsf', work / 'eq_res64.rsf'
+        p = run(build, 'hypoloc', *args, f'ground={cube}', f'hypo={hypo}', f'residout={rso}', pk, out=out)
+        check(f'hypoloc L25 {name} writes the locations and residout= as native_double',
+              p.returncode == 0 and out_format(out) == 'native_double' and out_format(rso) == 'native_double',
+              p.stderr + ' '.join(out_format(x) for x in (out, rso) if x.exists()))
+        if p.returncode != 0:
+            continue
+        h   = read_output(out).reshape(3, 13).astype('=f8')
+        got = read_output(rso).astype('=f8')
+        ref = np.empty(len(r25))
+        for k, (e, s, ph) in enumerate(r25[:, :3].astype(int)):
+            x, y, z = h[e, :3]
+            tq      = eq_trilinear(gp, a25, x, y, z)[s] if ph == 0 or gs is None else eq_trilinear(gs, a25, x, y, z)[s]
+            ref[k]  = tt[k] - h[e, 3] - (1.75 * tq if ph == 1 and gs is None else tq)
+        check(f'hypoloc L25 {name}: each residual equals the fields read in float64 at the location written, '
+              'to 1e-12 of the times', bool(np.abs(got - ref).max() <= 1e-12 * np.abs(tt).max()),
+              f'{np.abs(got - ref).max()}')
+        mis = np.array([np.median(np.abs(ref[r25[:, 0] == e])) for e in range(3)])
+        check(f'hypoloc L25 {name}: the median absolute residual of each event equals theirs to 1e-12',
+              bool(np.abs(h[:, 5] / mis - 1).max() < 1e-12), f'{h[:, 5]} against {mis}')
+    ## [control] a double ground= and a double hypo= of the same values,
+    ## with float picks and fields: native_float, the float run to the byte
+    gd = work / 'eq_cube64.rsf'
+    hd = work / 'eq_start64.rsf'
+    write_double(gd, read_output(cube), list(rsf.open(cube).axes))
+    write_double(hd, read_output(hypo), list(rsf.open(hypo).axes))
+    outs = []
+    for gnd, hyp, tag in ((cube, hypo, '32'), (gd, hd, '64')):
+        out, rso = work / f'eq_ctl{tag}.rsf', work / f'eq_ctlr{tag}.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={gnd}', f'hypo={hyp}', f'residout={rso}', pk32, out=out)
+        outs.append((p.returncode, p.stderr, out_format(out) if out.exists() else '', read_output(out).tobytes()
+                     if out.exists() else b'', read_output(rso).tobytes() if rso.exists() else b''))
+    check('hypoloc L25 [control] a double ground= and hypo= with float picks and fields write native_float, '
+          'the float run to the byte', outs[0][0] == 0 and outs[1] == outs[0] and outs[1][2] == 'native_float',
+          f'{outs[1][:3]} against {outs[0][:3]}')
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -8865,6 +8928,16 @@ def test_ddreloc(build, work):
         check(f'ddreloc L18 {arg} is refused in one line',
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
 
+
+
+def eq_trilinear(g, axes, x, y, depth):
+    """the times of every station at one place, read from the fields g
+    (station, y, x, depth) by trilinear interpolation in float64, from
+    the text of sect. 3 item 2"""
+    fx, fy, fz = (x - axes[1].o) / axes[1].d, (y - axes[2].o) / axes[2].d, (depth - axes[0].o) / axes[0].d
+    i, j, k    = int(np.floor(fx)), int(np.floor(fy)), int(np.floor(fz))
+    u, v, w    = fx - i, fy - j, fz - k
+    return np.einsum('sabc,a,b,c->s', g[:, j:j + 2, i:i + 2, k:k + 2], [1 - v, v], [1 - u, u], [1 - w, w])
 
 
 def eq_boot_mult(iev, n_ev, seed):

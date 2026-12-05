@@ -72,13 +72,13 @@ grid, is found to one or two metres where a deeper one is found to
 centimetres: a smaller h=, a smaller steptol=, or both find it, each
 at a cost (see h= and steptol= below, and D13 of the spec). Runs in
 the python package (numpy only), the fields read as a memory map; the
-outputs are named files. Float data only.
+outputs are named files. Float or double data.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `picks.rsf` | one | float | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type |
 
 ## Parameters
 

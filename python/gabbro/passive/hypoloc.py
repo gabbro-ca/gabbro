@@ -49,6 +49,7 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 from . import hypocore as hc
+from .corrpairs import out_type
 
 PROG    = 'hypoloc'
 NCOL    = 13
@@ -209,7 +210,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         boot     (int):          a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9); the full data when None
 
     Returns:
-        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them and hypoloc_boot the seed of a replicate; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1
+        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them and hypoloc_boot the seed of a replicate; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1; both float64 when picks, ttp or tts is double (ground and hypo do not decide)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -249,7 +250,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         model = hc.open_model(opt, typed, air)
         ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
         model.onesided = True
-        pk    = hc.read_picks(path(picks, 'picks'), model)
+        ppk   = path(picks, 'picks')
+        pk    = hc.read_picks(ppk, model)
+        ## the picks and the fields are the data, issue #195: one double among them gives double
+        odt   = out_type(*(rsf.open(v) for v in (ppk, opt['ttp'], opt.get('tts')) if v is not None))
         tab   = hc.read_table(path(hypo, 'hypo'), 3, 'hypo=')
         n_ev  = len(tab)
         if pk['iev'].max() >= n_ev:
@@ -290,8 +294,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
     if len(starts) > 1:
         msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
     log.info(msg)
-    return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
-            'residout': store.MemoryStore(res['resid'].astype('=f4'),
+    return {'out': store.MemoryStore(row.astype(odt), axes, header=keys, history=[line]),
+            'residout': store.MemoryStore(res['resid'].astype(odt),
                                           [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
                                           history=[line])}
 
