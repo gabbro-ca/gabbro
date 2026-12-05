@@ -285,7 +285,7 @@ int gb_tool_eikonal(int argc, char **argv)
     gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *sides, *modes, *noises, *opath[NSIDE];
     float       *xy = NULL, *crv = NULL, *slab = NULL, *map[NMAP + 1], *times = NULL;
-    double      *dxy = NULL, *dcrv = NULL, *dslab = NULL, *dmap[NMAP + 1];  /* double input's */
+    double      *dxy = NULL, *dcrv = NULL, *dslab = NULL, *dmap[NMAP + 1];  /* double runs only */
     double      *dtimes = NULL;
     double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL, *dsrc = NULL;
     double      *tg = NULL, *tp = NULL, *accp = NULL, *accg = NULL, *fs = NULL, *fpsi = NULL;
