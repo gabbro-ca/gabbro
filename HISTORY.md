@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `de252106` (2026-12-04) check_site: the import of re once, after the merges of #360 and #363
 - `d8663b06` (2026-12-04) codegen: tools.c and tools.json regenerated after the merges of batch D
 - `69d8e952` (2026-12-04) Merge fix-277-apipage: api: the python page shows every public name of gabbro.flow, and each class its fields and constructor (#363); HISTORY kept newest first
 - `91277262` (2026-12-04) Merge fix-276-siteurl: site: the 404 page of a version loads its files from its own directory (#360); HISTORY kept newest first

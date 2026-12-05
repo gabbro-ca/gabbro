@@ -390,16 +390,16 @@ def load_examples(t, where):
     return out
 
 
-def needs_doc(needs):
+def needs_doc(needs, pkg=PKG_NAME):
     '''what an example that needs python modules says to its reader:
     each module and how to install it, the extra that brings it named
-    when the package has one.'''
+    when the package has one. pkg is the package's name as written.'''
     out = []
     for m in needs:
         extra = EXTRAS.get(m.lower())
         how   = f'pip install {m}'
         if extra:
-            how += f', or the {extra} extra: pip install {PKG_NAME}[{extra}]'
+            how += f', or the {extra} extra: pip install {pkg}[{extra}]'
         out.append(f'{m} ({how})')
     return '; '.join(out) or None
 
@@ -485,6 +485,13 @@ def cprefixed(s):
 
 def c_or_null(s):
     return 'NULL' if s is None else cstr(s)
+
+
+def c_named(s):
+    '''a c literal, or NULL, in which each NUL of s becomes the GB_NAME
+    macro by literal concatenation, so the package name is never
+    hardcoded in the generated c.'''
+    return 'NULL' if s is None else ' GB_NAME '.join(cstr(p) for p in s.split(chr(0)))
 
 
 def param_rows(params, indent, choices=None):
@@ -584,7 +591,7 @@ def gen_tools_c(tools, universal, root):
             out.append(f'      {cprefixed(e["expect"])}, '
                        f'{1 if e["refuses"] else 0},')
             out.append(f'      {c_or_null(",".join(e["needs"]) or None)}, '
-                       f'{c_or_null(needs_doc(e["needs"]))} }},')
+                       f'{c_named(needs_doc(e["needs"], chr(0)))} }},')
         out.append('};')
         if t['references']:
             out.append(f'static const char *const refs_{name}[] = {{')

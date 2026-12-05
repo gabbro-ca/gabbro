@@ -577,7 +577,7 @@ static const gb_example examples_convert[] = {
     { "A zarr store carries the cube, its keys, and its history",
       "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&\n" GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < zb.rsf |\nhead -1",
       "0:             3            3            3            3            3", 0,
-      "zarr", "zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr])" },
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
       "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1,
@@ -2847,7 +2847,7 @@ static const gb_example examples_in[] = {
     { "A chunkstore answers the same question in the same shape",
       "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&\n" GB_CLI_PREFIX "in c.zarr",
       "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0,
-      "zarr", "zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr])" },
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
 };
 
 static const gb_param params_inmo[] = {
@@ -3473,7 +3473,7 @@ static const gb_example examples_membrane[] = {
     { "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf &&\n" GB_CLI_PREFIX "dd type=float < g.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
       "0:            40", 0,
-      "scipy", "scipy (pip install scipy, or the sim extra: pip install gabbro[sim])" },
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The stations must be said",
       "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
       "membrane: recs= must be given", 1,
@@ -3713,7 +3713,7 @@ static const gb_example examples_noisecorr[] = {
     { "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 \\\n    result=1000 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf\n" GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
       "0:          1600", 0,
-      "scipy", "scipy (pip install scipy, or the sim extra: pip install gabbro[sim])" },
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The source table must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr g.rsf c.rsf",
       "noisecorr: srcs= must be given", 1,
