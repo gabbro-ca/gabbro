@@ -248,8 +248,8 @@ fn an_empty_axis_1_gives_an_empty_output() {
 }
 
 #[test]
-fn chain_transp_reads_stray_axis_keys_as_gb_transp_does() {
-    // d3=, o3= and label3= with no n3=: gb transp swaps that axis in whole
+fn transp_drops_stray_axis_keys_and_swaps_in_a_unit_axis() {
+    // d3=, o3= and label3= with no n3=: keys of no axis, which a reader drops
     let dir = workdir("stray");
     let mut v = format!("n1={N1}\nn2={N2}\nd3=0.5\no3=7\nlabel3=\"depth\"\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
     v.extend_from_slice(SEP);
@@ -264,7 +264,7 @@ fn chain_transp_reads_stray_axis_keys_as_gb_transp_does() {
         (k, data)
     };
     let (a, b) = (keys("a.rsf"), keys("b.rsf"));
-    assert!(a.0.iter().any(|l| l == "d1=0.5") && a.0.iter().any(|l| l == "label1=\"depth\""), "{:?}", a.0);
+    assert!(a.0.iter().any(|l| l == "d1=1") && !a.0.iter().any(|l| l.starts_with("label1=")), "{:?}", a.0);
     assert_eq!(a, b);
 }
 

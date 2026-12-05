@@ -271,8 +271,6 @@ impl Pipeline {
             let started = e.spec.start(&m, f).map_err(|err| blame(err, &e.name))?;
             steps.push((started.run, Stage { counts: m.counts(), fmt: f }));
             m = started.meta;
-            // a written header never carries stray keys past its last axis
-            m.beyond.clear();
             m.history.push(e.stamp.clone());
             f = started.fmt;
         }

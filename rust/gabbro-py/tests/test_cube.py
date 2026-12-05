@@ -182,8 +182,9 @@ def test_replace_and_copies():
     assert r.axes[0].label == "Time" and r.keys == {"line": 7} and c.axes[0].label is None
     with pytest.raises(ValueError, match="axes count"):
         c.replace(data=np.zeros((2, 4)))
-    with pytest.raises(ValueError, match="not as a key"):
-        Cube(np.zeros(3), keys={"n1": 4})
+    odd = Cube(np.zeros(3, "f4"), keys={"n1": 4})  # any key in a cube; RSF refuses its own names
+    with pytest.raises(ValueError, match="can't be a free key"):
+        odd.write("odd.rsf", pack=True)
 
 
 def test_keys_set_in_python_are_written_like_gb_writes_them(work):

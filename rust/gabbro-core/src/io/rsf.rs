@@ -21,23 +21,44 @@ use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
 use crate::io::format::{Format, Precision};
 use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
-use crate::meta::{is_reserved, Kv, Meta, Value, AXIS_KEYS};
+use crate::meta::{Kv, Meta, Value};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
+/// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
+const AXIS_KEYS: [&str; 5] = ["n", "d", "o", "label", "unit"];
+
+/// The keys an RSF header uses for the shape and the binary (`n1`, `d1`,
+/// `o1`, `label1`, `unit1` and the rest of an axis's keys, `esize`,
+/// `data_format` and `in`). A reader leaves them out of the free keys, and
+/// a writer refuses a free key with one of these names.
+pub fn is_reserved(k: &str) -> bool {
+    if k == "esize" || k == "data_format" || k == "in" {
+        return true;
+    }
+    AXIS_KEYS.iter().any(|stem| {
+        k.strip_prefix(stem)
+            .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
+            .unwrap_or(false)
+    })
+}
+
 /// The most axes a header holds: a key names its axis with one digit
 /// (`n1` to `n9`), as the C tools have it.
 pub const MAX_DIM: usize = 9;
 
 /// Refuse a cube RSF can't hold: more than MAX_DIM axes, an axis with more
-/// samples than the C tools' int holds, or double complex samples (RSF has
-/// no format for them). A writer checks this when it is made, before
-/// anything is created.
+/// samples than the C tools' int holds, double complex samples (RSF has no
+/// format for them), or a free key named like one RSF uses for the shape.
+/// A writer checks this when it is made, before anything is created.
 pub fn check_writable(m: &Meta, fmt: Format) -> Result<()> {
     if fmt == Format::NativeDoubleComplex {
         bail!("RSF has no double complex format; write a zarr store instead (or narrow the samples to complex64 first)");
     }
     if m.axes.len() > MAX_DIM {
         bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
+    }
+    if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
+        bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key; rename it, or write a zarr store", kv.key);
     }
     if let Some((i, a)) = m.axes.iter().enumerate().find(|(_, a)| a.n > i32::MAX as usize) {
         bail!("axis {} has {} samples, past the {} an RSF header holds; write a zarr store instead", i + 1, a.n, i32::MAX);
@@ -565,19 +586,11 @@ impl Header {
 }
 
 impl Header {
-    /// The format-free part of this header: its axes, its free keys (text,
-    /// which a tool's output writes back quoted, as the C tools do) and its
-    /// history.
+    /// The format-free part of this header: its axes, its free keys (as
+    /// text) and its history. Axis keys past the last axis (a stray `d3=`
+    /// with no `n3=`) are dropped.
     pub fn meta(&self) -> Meta {
-        let nd = self.ndim();
-        let stray = |i: usize| AXIS_KEYS[1..].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
-        let last = (nd + 1..=MAX_DIM).rev().find(|&i| stray(i)).unwrap_or(nd);
-        Meta {
-            axes: self.axes(),
-            keys: self.keys().map(|(k, v)| Kv::new(k, v)).collect(),
-            history: self.history.clone(),
-            beyond: (nd + 1..=last).map(|i| self.axis(i)).collect(),
-        }
+        Meta { axes: self.axes(), keys: self.keys().map(|(k, v)| Kv::new(k, v)).collect(), history: self.history.clone() }
     }
 
     /// Write `m`'s axes, keys and history into this (fresh output) header:
@@ -1310,6 +1323,9 @@ mod tests {
         assert!(check_writable(&Meta::of_shape(&[2; 10]), f).is_err());
         assert!(check_writable(&Meta::of_shape(&[1 << 31]), f).is_err());
         assert!(check_writable(&Meta::of_shape(&[4]), Format::NativeDoubleComplex).is_err());
+        let mut keyed = Meta::of_shape(&[4]);
+        keyed.set("d1", 0.5).unwrap();
+        assert!(check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key")));
         let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
         let path = dir.join("ten.rsf");
         let ten = Meta::of_shape(&[2; 10]);

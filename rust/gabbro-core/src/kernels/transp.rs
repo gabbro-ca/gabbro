@@ -19,7 +19,7 @@
 
 use rayon::prelude::*;
 
-use crate::{bail, Meta};
+use crate::{bail, Axis, Meta};
 
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
 /// on each side, comfortably inside L1.
@@ -74,8 +74,7 @@ pub fn parse_plane(plane: usize) -> crate::Result<(usize, usize)> {
 }
 
 /// The header after swapping axes `a` and `b` (1-based): they trade
-/// places whole. An axis past the last is a unit one, with whatever stray
-/// keys the input header gave it (`Meta::beyond`), as `gb transp` reads it.
+/// places whole, and an axis past the last is a unit one.
 /// The row names `key1..keyN` go when the swap moves axis 1, whose rows
 /// they name.
 pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
@@ -84,10 +83,8 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
         out.rename_rows(&[]);
     }
     let nd = out.axes.len();
-    let pad = (nd..a.max(b)).map(|k| m.beyond.get(k - nd).cloned().unwrap_or_default());
-    out.axes.extend(pad.collect::<Vec<_>>());
+    out.axes.extend((nd..a.max(b)).map(|_| Axis::default()));
     out.axes.swap(a - 1, b - 1);
-    out.beyond.clear();
     out
 }
 

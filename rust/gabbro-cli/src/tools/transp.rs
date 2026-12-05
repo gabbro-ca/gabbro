@@ -67,10 +67,9 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let (inputs, output) = a.common.files(1)?;
     let mut inp = Reader::open(inputs[0].as_deref())?;
     let (meta, fmt) = (inp.meta(), inp.format());
-    // an axis named past the input's last is read as the header gave it
-    // (a stray d3= without n3= still counts), or as a unit axis
+    // an axis named past the input's last is a unit one
     let mut shape = meta.counts();
-    shape.extend((shape.len()..pb).map(|k| meta.beyond.get(k - meta.axes.len()).map_or(1, |a| a.n)));
+    shape.resize(shape.len().max(pb), 1);
     let esize = fmt.esize();
     if shape.iter().product::<usize>() == 0 || esize == 0 {
         bail!("the input holds nothing to move");

@@ -107,11 +107,6 @@ pub struct Meta {
     pub axes: Vec<Axis>,
     pub keys: Vec<Kv>,
     pub history: Vec<String>,
-    /// Axes past the last one that the header still gave keys for (a
-    /// stray `d3=` with no `n3=`), as the C tools read them. Never
-    /// written: only `transp`, swapping in an axis past the last, uses
-    /// them, and a tool's output drops them.
-    pub beyond: Vec<Axis>,
 }
 
 impl Meta {
@@ -157,19 +152,16 @@ impl Meta {
         self.keys.iter().any(|kv| row_key(&kv.key).is_some())
     }
 
-    /// Rewrite the row names: the other keys keep their order, the free
-    /// keys that start with "key" but name no row go after them, and then
-    /// `names[m]` becomes `key<m+1>` (a `None` writes no name), as the C
-    /// tools rewrite a header table. An empty `names` drops the row names.
+    /// Rewrite the row names: the old `key1..keyN` go, the other keys keep
+    /// their places, and `names[m]` becomes `key<m+1>` at the end (a `None`
+    /// writes no name). An empty `names` drops the row names.
     pub fn rename_rows(&mut self, names: &[Option<Value>]) {
-        let (keyish, mut keys): (Vec<Kv>, Vec<Kv>) = self.keys.drain(..).partition(|kv| kv.key.starts_with("key"));
-        keys.extend(keyish.into_iter().filter(|kv| row_key(&kv.key).is_none()));
+        self.keys.retain(|kv| row_key(&kv.key).is_none());
         for (m, name) in names.iter().enumerate() {
             if let Some(val) = name {
-                keys.push(Kv::new(format!("key{}", m + 1), val.clone()));
+                self.keys.push(Kv::new(format!("key{}", m + 1), val.clone()));
             }
         }
-        self.keys = keys;
     }
 
     /// Check the axes against an array's counts (axis 1 first).
@@ -179,24 +171,6 @@ impl Meta {
         }
         Ok(())
     }
-}
-
-/// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
-pub(crate) const AXIS_KEYS: [&str; 5] = ["n", "d", "o", "label", "unit"];
-
-/// The keys the axes and the data set (`n1`, `d1`, `o1`, `label1`, `unit1`
-/// and the rest of an axis's keys, `esize`, `data_format` and `in`), which
-/// a caller can't set as a free key. An RSF writer emits them last, so they
-/// win over any stray binding of the same name.
-pub fn is_reserved(k: &str) -> bool {
-    if k == "esize" || k == "data_format" || k == "in" {
-        return true;
-    }
-    AXIS_KEYS.iter().any(|stem| {
-        k.strip_prefix(stem)
-            .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
-            .unwrap_or(false)
-    })
 }
 
 /// Whether `line` can be a history line: one line, with no newline in it.
@@ -235,14 +209,14 @@ pub fn parse_double(s: &str) -> Option<f64> {
     Some(v)
 }
 
-/// The row a header key names: `k` for `key<k>` (digits, no leading
-/// zero, within a C int), None for any other key, `keyword` included.
+/// The row a key names: `k` for `key<k>` (digits, no leading zero), None
+/// for any other key, `keyword` included.
 pub fn row_key(key: &str) -> Option<usize> {
     let digits = key.strip_prefix("key")?;
-    if !digits.starts_with(|c: char| ('1'..='9').contains(&c)) {
+    if !digits.starts_with(|c: char| ('1'..='9').contains(&c)) || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    parse_int(digits).map(|k| k as usize)
+    digits.parse().ok()
 }
 
 #[cfg(test)]
@@ -253,29 +227,20 @@ mod tests {
     fn only_key_and_a_number_names_a_row() {
         assert_eq!(row_key("key1"), Some(1));
         assert_eq!(row_key("key12"), Some(12));
-        for not in ["key", "key0", "key01", "key-1", "key+1", "keyword", "key1a", "key99999999999", "akey1"] {
+        assert_eq!(row_key("key99999999999"), Some(99999999999));
+        for not in ["key", "key0", "key01", "key-1", "key+1", "keyword", "key1a", "akey1"] {
             assert_eq!(row_key(not), None, "{not}");
         }
     }
 
     #[test]
-    fn renaming_rows_puts_other_key_names_first_and_the_rows_last() {
+    fn renaming_rows_keeps_the_other_keys_in_place_and_puts_the_rows_last() {
         let mut m = Meta { keys: vec![Kv::new("key1", "a"), Kv::new("keyword", "w"), Kv::new("x", "1"), Kv::new("key2", "b")], ..Meta::default() };
         m.rename_rows(&[Some("b".into()), None, Some("c".into())]);
         let got: Vec<_> = m.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val.as_str().unwrap())).collect();
-        assert_eq!(got, ["x=1", "keyword=w", "key1=b", "key3=c"]);
+        assert_eq!(got, ["keyword=w", "x=1", "key1=b", "key3=c"]);
         m.rename_rows(&[]);
         assert!(!m.has_row_names());
-    }
-
-    #[test]
-    fn the_axes_and_data_keys_are_reserved_and_others_are_free() {
-        for k in ["n1", "d9", "o3", "label2", "unit1", "esize", "data_format", "in"] {
-            assert!(is_reserved(k), "{k}");
-        }
-        for k in ["n0", "n10", "n", "label", "key1", "title", "input"] {
-            assert!(!is_reserved(k), "{k}");
-        }
     }
 
     #[test]

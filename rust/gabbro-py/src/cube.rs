@@ -8,7 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::meta::{history_line_ok, is_reserved};
+use gabbro_core::io::rsf::is_reserved;
+use gabbro_core::meta::history_line_ok;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
@@ -126,9 +127,6 @@ pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
     };
     let mut m = Meta::default();
     for (k, v) in pairs {
-        if is_reserved(&k) {
-            return Err(PyValueError::new_err(format!("'{k}' is set by the axes and the data, not as a key")));
-        }
         m.set(&k, value_from(&v)?).map_err(err)?;
     }
     Ok(m.keys)
@@ -224,7 +222,7 @@ fn shortcut(
 ) -> PyResult<Cube> {
     let history = history.unwrap_or_default();
     check_history(&history)?;
-    let meta = Meta { axes: axes_from(&axes)?, keys: keys_from(keys)?, history, beyond: Vec::new() };
+    let meta = Meta { axes: axes_from(&axes)?, keys: keys_from(keys)?, history };
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;
     let dt = match dtype {
@@ -320,7 +318,7 @@ impl Cube {
         };
         let history = history.or_else(|| base.map(|m| m.history)).unwrap_or_default();
         check_history(&history)?;
-        Cube::make(&arr, Meta { axes, keys, history, beyond: Vec::new() })
+        Cube::make(&arr, Meta { axes, keys, history })
     }
 
     #[getter]
@@ -480,7 +478,6 @@ impl Cube {
             },
             keys: if keys.is_some() { keys_from(keys)? } else { self.meta.keys.clone() },
             history: history.unwrap_or_else(|| self.meta.history.clone()),
-            beyond: self.meta.beyond.clone(),
         };
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
     }
@@ -534,7 +531,7 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
         }
         let history = history.map(|h| h.extract::<Vec<String>>()).transpose()?.unwrap_or_default();
         let data = py.import("numpy")?.call_method1("asarray", (x,))?;
-        return Ok(Some((data, Meta { axes, keys, history, beyond: Vec::new() })));
+        return Ok(Some((data, Meta { axes, keys, history })));
     }
     Ok(None)
 }
