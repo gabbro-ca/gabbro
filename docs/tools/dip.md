@@ -34,14 +34,16 @@ method; p0= is where to say what you know. A start outside
 |p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
 Axes beyond the
 second index panels. The whole input is held in memory, and the
-slope field beside it. Float data only; run dd first for
-anything else.
+slope field beside it. Float or double data, and the output keeps
+the input's type: a double input is computed and its slopes are
+carried in double between passes, where a float one stores them
+as float, as it always has. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | time on axis 1, trace on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | time on axis 1, trace on axis 2; stdin when no file is named |
 
 ## Parameters
 

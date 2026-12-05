@@ -67,19 +67,20 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `curves.rsf` | one | float | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
+| `curves.rsf` | one | float or double | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given |
+| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given |
 | `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
 | `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |
