@@ -127,6 +127,7 @@ Newest entries appear at the top of each section.
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `935e1de9` (2026-12-03) python: gabbro.tools says that in and from= take a trailing underscore
 - `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py
 - `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)

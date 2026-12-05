@@ -62,6 +62,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import tomllib
 from pathlib import Path
 
@@ -878,6 +879,20 @@ def gen_python(tools, universal):
     out.append('verbose, binary) are accepted by every function. Tools')
     out.append('with open parameters (put, math) take extra keywords')
     out.append('as-is.')
+    ## the names python reserves, spelled with the pep8 trailing
+    ## underscore, listed from the inventory so the list stays whole
+    kw_tools  = [t['name'] for t in tools if keyword.iskeyword(t['name'])]
+    kw_params = [(t['name'], p[0]) for t in tools for p in t['params']
+                 if keyword.iskeyword(p[0])]
+    if kw_tools or kw_params:
+        said = [f'the {n} tool is {n}_()' for n in kw_tools] + \
+               [f"{t}'s {n}= is {t}({n}_=...)" for t, n in kw_params]
+        text = ('A tool or a parameter named like a python keyword takes '
+                'a trailing underscore here and keeps its own name on '
+                'the command line: ' + ', '.join(said[:-1]) +
+                (' and ' if len(said) > 1 else '') + said[-1] + '.')
+        out.append('')
+        out += textwrap.wrap(text, 60)
     out.append("\'\'\'")
     out.append('import numbers')
     out.append('import re')
@@ -1006,7 +1021,12 @@ def gen_python(tools, universal):
             if open_:
                 out.append('    **extra')
             out.append('):')
-        out.append(f"    \'\'\'{summary} see docs/tools/{name}.md.\'\'\'")
+        renamed = [p[0] for p in params if keyword.iskeyword(p[0])]
+        note    = ''.join(f' The parameter {n}= is {n}_ here, as {n} is '
+                          f'a python keyword.' for n in renamed)
+        if fname != name:
+            note = f' Named {fname} here, as {name} is a python keyword.' + note
+        out.append(f"    \'\'\'{summary} see docs/tools/{name}.md.{note}\'\'\'")
         out.append(f"    return _pack('{name}', {{")
         for p in params:
             arg = p[0] + '_' if keyword.iskeyword(p[0]) else p[0]
