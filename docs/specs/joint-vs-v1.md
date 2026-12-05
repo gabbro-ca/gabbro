@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-04 21:52 MST
+Updated 2026-12-04 22:52 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 (the rows the Kilauea start column fits) not yet ruled, which we haven't clarified yet; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -480,7 +480,7 @@ frozen vector no longer holds; on its seven fjdisp rows `fit_column`
 picks 100 and another column. `--rows frozen` makes the column with
 the same settings on those rows instead (the c15 refraction left out
 as above): `jointvs` picks 100 there too. That column is the second
-of the comparison D4 point 2 waits on, not a parity check; the script
+of the comparison D4 point 2 was ruled on, not a parity check; the script
 then reports how far it lies from the start of record and fails only
 when the tool does. The script writes packed files (the table, the
 column and the ladder, kept with `--work`).
@@ -574,10 +574,16 @@ methods, tested against disba as a black box").
   frozen vector's array rows (a new start, and a new model).
   *Ruled 2026-12-03 by the maintainer, point 1:* `startrule=powerlaw`
   and `alphav=` go in as named; the amendment is no longer a proposal
-  on that point. *Note 2026-12-04 21:44 MST:* point 2, which array rows
-  the Kilauea start column fits, waits for the maintainer's ruling,
-  which we haven't clarified yet; it follows a comparison of the two
-  columns, each made by `startrule=powerlaw` with P6's settings.
+  on that point. *Ruled 2026-12-04 by the maintainer, point 2 (recorded
+  2026-12-04 22:52 MST):* the Kilauea start column fits the array rows of
+  2026-10-07, P6's rows, so the flow starts where the model of record
+  started and P2, P3 and P5 still hold; the frozen vector's array rows
+  are not used for it. The ruling followed a comparison of the two
+  columns, each made by `startrule=powerlaw` with P6's settings: on the
+  frozen vector's seven rows, whose $\lambda/3$ points all lie below
+  1194 m, the column differs from the start of record by more than 5
+  per cent in 18 of 22 layers and fits the rows of 2026-10-07 at an rms
+  of 4.28, where the column made on them gives 0.70.
 - **D5, the gathers of `refrhead`.** `offgather` bins every pair; the
   in-line selection about a persistent source (azimuth tolerance,
   master distance from the source, even and odd halves) is the
