@@ -1675,6 +1675,19 @@ void gb_discard(gb_file *f)
     remove_output(f->hdr_fp, f->hdr_path, f->hdr_made, f->hdr_keep);
     if (f->bin_path != NULL) {
         remove_output(f->bin_fp, f->bin_path, f->bin_made, -1);
+        /* the binary's own stream is closed before its directories
+         * are taken back. on NFS a file unlinked while a process
+         * holds it open is not removed: the client keeps it in the
+         * same directory under another name until the last close, so
+         * the directory is not empty yet and the rmdir of
+         * prune_mirror fails at its first step, leaving the mirror
+         * directories behind (issue #234). a discarded handle writes
+         * nothing more, and a write tried on it is refused for want
+         * of a stream. */
+        if (f->own_bin && f->bin_fp != NULL && f->bin_fp != f->hdr_fp) {
+            fclose(f->bin_fp);
+            f->bin_fp = NULL;
+        }
         prune_mirror(f->bin_path, f->mirror_root);
     }
 }
