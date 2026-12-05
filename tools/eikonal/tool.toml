@@ -86,7 +86,8 @@ scatters, hitsout= the sources in each cell's phase sums, anisout=,
 fastout=, groupanisout= and groupfastout= the anisotropy and fast
 azimuth where the fit was made, zero elsewhere. The sources run in
 sequence, a master's slab at a time, and their stations in parallel
-(OpenMP) with the same bytes at any thread count. Float data only.
+(OpenMP) with the same bytes at any thread count. Float or double;
+double in, double out.
 """
 
 references = [
@@ -97,7 +98,7 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
 [[example]]
@@ -120,12 +121,12 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does"
 
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given"
+doc  = "the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given"
 
 [[param]]
 name = "block"
@@ -391,7 +392,7 @@ doc  = "where to write the group slowness's standard deviation over the sources 
 [[param]]
 name = "hitsout"
 type = "string"
-doc  = "where to write the sources in each cell's phase sums, the map's axes"
+doc  = "where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input"
 
 [[param]]
 name = "anisout"

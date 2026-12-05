@@ -1617,12 +1617,14 @@ static const char *const refs_dix[] = {
 
 static const gb_param params_eikonal[] = {
     { "recs",            "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given; a double one makes "
+      "the outputs double, as a double volume does", NULL },
     { "ref",             "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, the near field, the "
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency, a double one making the outputs "
+      "double; it chooses the phase cycle, the near field, the "
       "stack's moveout, the continuity's reduced time and the "
       "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
@@ -1750,7 +1752,7 @@ static const gb_param params_eikonal[] = {
       "the sources over its mean", NULL },
     { "hitsout",         "string", NULL,
       "where to write the sources in each cell's phase sums, the "
-      "map's axes", NULL },
+      "map's axes; a count, float whatever the input", NULL },
     { "anisout",         "string", NULL,
       "where to write the phase anisotropy amplitude over the "
       "isotropic slowness, zero where no fit was made", NULL },
@@ -1828,13 +1830,14 @@ static const char desc_eikonal[] =
     "fastout=, groupanisout= and groupfastout= the anisotropy and fast\n"
     "azimuth where the fit was made, zero elsewhere. The sources run in\n"
     "sequence, a master's slab at a time, and their stations in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. Float data only.\n";
+    "(OpenMP) with the same bytes at any thread count. Float or double;\n"
+    "double in, double out.\n";
 static const char *const usage_eikonal[] = {
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
 };
 static const gb_input inputs_eikonal[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_eikonal[] = {
