@@ -48,8 +48,13 @@ target_link_libraries(gb_launcher PRIVATE gb_cli gb_flags)
 ## made by the program the Makefile runs too: the tool's folder, the
 ## shared code, the cmake files and the configuration below, into a
 ## table only the launcher links. it runs on every build and rewrites
-## tool_hashes.c only when its text changes. -Werror is left out, as
-## the Makefile leaves it out: it fails a build or changes nothing.
+## tool_hashes.c only when its text changes, and then removes the
+## table's object and gb (-d), so the launcher's own step, a make of
+## its own, compiles and links them again whatever the times say: a
+## make that compares whole seconds (macOS's 3.81) can take an object
+## made in the second its source was rewritten to be current. -Werror
+## is left out, as the Makefile leaves it out: it fails a build or
+## changes nothing.
 add_executable(gb_toolhash ${CMAKE_SOURCE_DIR}/src/toolhash/toolhash.c)
 target_link_libraries(gb_toolhash PRIVATE gb_flags)
 target_compile_definitions(gb_toolhash PRIVATE GB_NAME="${GB_NAME}")
@@ -89,6 +94,8 @@ add_custom_target(gb_tool_hashes
             -o ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
             -s src/libgb -s src/cli -s third_party/pocketfft
             -s meta/project.toml -s CMakeLists.txt
+            -d ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/gb_launcher.dir/tool_hashes.c.o
+            -d ${CMAKE_CURRENT_BINARY_DIR}/${GB_CLI_PREFIX}
             ${_gb_toolhash_args}
     BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
     VERBATIM)

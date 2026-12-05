@@ -27,11 +27,17 @@
  * configuration file (-c: compiler, version, target, flags). it is
  * built and run by the Makefile and by cmake alike, with no python.
  *
- *     toolhash -r ROOT -c CONFIG -o OUT [-s PATH]... [-t NAME]...
+ *     toolhash -r ROOT -c CONFIG -o OUT [-s PATH]... [-t NAME]... [-d FILE]...
  *
  * OUT is a c file of {name, hash} rows and gb_tool_build_hash(). it
  * is written only when its text changes, so a build with no change
- * compiles nothing again on its account. */
+ * compiles nothing again on its account. when it does change, every
+ * FILE named with -d (the object compiled from OUT, and gb) is
+ * removed, so a later step of the build makes it again whatever the
+ * times say: a make that compares whole seconds took an object
+ * compiled in the second OUT was rewritten to be current, and linked
+ * the old table (the cmake build; the Makefile compiles the table in
+ * the link's own recipe instead). */
 
 #define HEX_CUT 32                  /* 128 bits of the digest, as hex */
 #define FORMAT  GB_NAME ".toolhash/1"   /* GB_NAME from meta/project.toml */
@@ -368,6 +374,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[a], "-o") == 0) outpath = argv[++a];
         else if (strcmp(argv[a], "-s") == 0) { a++; }
         else if (strcmp(argv[a], "-t") == 0) names[nnames++] = argv[++a];
+        else if (strcmp(argv[a], "-d") == 0) { a++; }
         else die("unknown flag", argv[a]);
     }
     if (root == NULL || cfgpath == NULL || outpath == NULL)
@@ -461,6 +468,10 @@ int main(int argc, char **argv)
             die("cannot write", tmp);
         if (rename(tmp, outpath) != 0) die("cannot write", outpath);
         free(tmp);
+        for (a = 1; a < argc; a += 2)
+            if (strcmp(argv[a], "-d") == 0 && remove(argv[a + 1]) == 0)
+                fprintf(stderr, "%s: removed %s, to be made again\n",
+                        prog, argv[a + 1]);
         fprintf(stderr, "%s: wrote %s (%.2f s)\n", prog, outpath,
                 (double)(clock() - t0) / CLOCKS_PER_SEC);
     }

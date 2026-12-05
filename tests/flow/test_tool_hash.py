@@ -44,6 +44,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -58,6 +59,10 @@ COPY  = ('Makefile', 'meta', 'src', 'tools', 'third_party/pocketfft')
 SHARED = ('src/libgb', 'src/cli', 'third_party/pocketfft',
           'meta/project.toml', 'Makefile')
 ROW   = re.compile(r'\{ "([^"]+)", "([0-9a-f]{32})" \}')
+## make 3.81, macOS's, compares file times in whole seconds, so an edit
+## in the second of the last build can be missed by any object of the
+## tree; each build here waits as long as a person editing would
+TICK  = 1.1                     # [s] wait before each build
 ## the project's name, which leads the digest's text
 NAME  = re.search(r'^name\s*=\s*"([^"]+)"',
                   (ROOT / 'meta' / 'project.toml').read_text(), re.M).group(1)
@@ -144,6 +149,7 @@ def make(tree, build, *extra):
     Returns:
         (dict): tool name to build hash
     '''
+    time.sleep(TICK)
     p = subprocess.run(['make', '-C', str(tree), f'BUILD={build}', '-j8',
                         'tools', *extra], capture_output=True, text=True,
                        env=build_env())
@@ -151,7 +157,13 @@ def make(tree, build, *extra):
         print(p.stdout[-3000:])
         print(p.stderr[-3000:])
         sys.exit('tool_hash: the build failed')
-    return dict(ROW.findall((build / 'tool_hashes.c').read_text()))
+    table = dict(ROW.findall((build / 'tool_hashes.c').read_text()))
+    desc  = json.loads(subprocess.run([str(build / 'gbwindow'), '--describe'],
+                                      capture_output=True, text=True).stdout)
+    check(f'the gb of {build.name} links the table it wrote',
+          desc.get('build_hash') == table.get('window'),
+          f'{desc.get("build_hash")} vs {table.get("window")}')
+    return table
 
 
 def sha(data):

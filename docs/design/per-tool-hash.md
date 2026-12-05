@@ -1,6 +1,6 @@
 # A tool's identity from what it is built from (issue #240)
 
-Updated 2026-12-04 17:41 MST
+Updated 2026-12-04 19:35 MST
 
 **Status:** design, written before the code as the maintainer's
 ruling of 2026-12-04 14:16 MST on #240 asks; ADR 0076 (proposed) is
@@ -153,6 +153,17 @@ every record made before misses once.
 - An edit made to a source file after `gb` was built and before the
   flow runs: the hash describes the build, and the build describes
   what was compiled. Rebuild after editing, as before.
+- An edit in the same second as the last build, under make 3.81
+  (macOS's), which compares file times in whole seconds: make then
+  leaves the edited file's object and `gb` as they were, as it always
+  has for every object of the tree. The hash stays true to the `gb`
+  that runs, since the table is part of the same link: the Makefile
+  compiles the table in the link's own recipe, so every link takes
+  the table as it is, and the cmake build removes the table's object
+  and `gb` whenever the table changes (`toolhash -d`), so its next
+  step makes both again. A table compiled by a rule of its own was
+  once taken to be current in that second, and `gb` linked new code
+  with the old hashes (the first ci run of the change, on macOS).
 
 ## 7. Tests
 

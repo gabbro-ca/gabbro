@@ -220,8 +220,14 @@ $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 
 $(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
 
-$(CLI_BIN): $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB)
+## the table is compiled in the link's own recipe, never by a rule of
+## its own: make 3.81 (macOS's) compares whole seconds, and took a
+## table object compiled in the second the table was rewritten to be
+## current, so gb was linked with new code and the old hashes. so
+## every link takes the table as it is now.
+$(CLI_BIN): $(CLI_OBJ) $(TOOLHASH_C) $(LIB)
 	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -Isrc/cli $(ALL_CFLAGS) -c $(TOOLHASH_C) -o $(TOOLHASH_OBJ)
 	$(CC) $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB) $(LDLIBS) -o $@
 
 $(TOOLHASH): src/toolhash/toolhash.c
@@ -246,8 +252,6 @@ $(TOOLHASH_C): $(TOOLHASH) FORCE
 	@$(TOOLHASH) -r . -c $(TOOLHASH_CFG) -o $@ \
 	    $(TOOLHASH_SRC:%=-s %) $(TOOL_NAMES:%=-t %)
 
-$(TOOLHASH_OBJ): $(TOOLHASH_C)
-	$(CC) $(CPPFLAGS) -Isrc/cli $(ALL_CFLAGS) -c $< -o $@
 
 FORCE:
 
