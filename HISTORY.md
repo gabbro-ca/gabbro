@@ -127,6 +127,7 @@ Newest entries appear at the top of each section.
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `052a0ffa` (2026-12-03) flow: a local run names every task that failed and gb status keeps saying failed
 - `4a71c9a1` (2026-12-03) flow: gb why names the file and function of an action's code that changed
 - `ef78457f` (2026-12-03) find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss
 - `68b6d668` (2026-12-03) flow: an interrupted gb run says so in a line and leaves no output without its record

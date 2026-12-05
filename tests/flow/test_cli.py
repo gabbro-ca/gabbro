@@ -623,6 +623,79 @@ def interrupts(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## two tasks that fail a second apart in a pool of two, beside one
+## that is sound and never started (issue #290).
+FAILTWO = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def far(inputs, output, params):
+    if not os.path.exists('fixed'):
+        raise ValueError('the first failure')
+    Path(output).write_text('far')
+
+def late(inputs, output, params):
+    time.sleep(1)
+    if not os.path.exists('fixed'):
+        raise ValueError('the second failure')
+    Path(output).write_text('late')
+
+def ok(inputs, output, params):
+    Path(output).write_text('ok')
+
+def build(f):
+    f.add(Task(name='far', tool='py', inputs=[], output='far.txt',
+               action=far))
+    f.add(Task(name='late', tool='py', inputs=[], output='late.txt',
+               action=late))
+    f.add(Task(name='sm', tool='py', inputs=[], output='sm.txt', action=ok))
+'''
+
+
+def local_failures(gb, env):
+    '''a local run names every task that failed in it, and gb status,
+    gb plan and gb why keep saying so until the task succeeds, while a
+    task that was never started stays stale.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-fail-'))
+    try:
+        (work / 'flow.py').write_text(FAILTWO)
+
+        def gbv(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        p = gbv('run', '--jobs', '2')
+        check('a pooled run names both tasks that failed',
+              p.returncode == 1 and
+              'error: task far: ValueError: the first failure\n' in p.stderr
+              and 'error: task late: ValueError: the second failure\n'
+              in p.stderr, p.stderr)
+        p    = gbv('status', '--json')
+        rows = {r['task']: r for r in json.loads(p.stdout)}
+        check('gb status shows the two failed and the one never started '
+              'stale', [rows[n]['state'] for n in ('far', 'late', 'sm')]
+              == ['failed', 'failed', 'stale']
+              and rows['late']['detail'].endswith(
+                  ': ValueError: the second failure'), p.stdout)
+        p = gbv('status')
+        check('and says so in its table', '2 failed, 1 stale' in p.stdout,
+              p.stdout)
+        p = gbv('why', 'late')
+        check('gb why says the task failed in the last run',
+              'it failed in the last run, at ' in p.stdout
+              and 'ValueError: the second failure' in p.stdout, p.stdout)
+        (work / 'fixed').write_text('')
+        p = gbv('run', '--jobs', '2')
+        p = gbv('status')
+        check('a task that succeeds is no longer failed',
+              p.stdout.rstrip().endswith('3 done')
+              and not (work / '.gabbro' / 'failed.json').exists(), p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a flow of its own, kept in a subdirectory of another's.
 NESTFLOW = '''\
 from pathlib import Path
@@ -1576,6 +1649,7 @@ def main():
     why_code(gb, env)
     stores_and_failures(gb, env)
     action_slips(gb, env)
+    local_failures(gb, env)
     every_upstream(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
