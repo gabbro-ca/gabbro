@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d6003529` (2026-12-04) joint-vs-v1: D4 point 1 is ruled, startrule= and alphav= as named; point 2 waits for its ruling
 - `4fa1cc3f` (2026-12-04) jointvs: without alphav= the operators are those before it, and under vpfix= alphav= still pulls ln Vs toward the start
 - `40d9bac5` (2026-12-04) codegen: the generated files carry jointvs startrule= and alphav=
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
