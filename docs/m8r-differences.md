@@ -425,7 +425,7 @@ constructs in words and quotes none of its build-file syntax, the
 rule the migration guide keeps (the maintainer, 2026-09-26).
 Amended again 2026-12-03 by the maintainer: a page may show a build
 file beside its `flow.py`, written for the page and copied from no
-file of the other package; `migrating/sconstruct-to-flow.md` does.*
+file of the other package; `migrating/build-file-to-flow.md` does.*
 
 A pipeline string there is a `pipeline=[...]` list here, still one
 DAG node, still one shell pipe, intermediates still never on disk.

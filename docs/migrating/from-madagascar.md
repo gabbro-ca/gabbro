@@ -192,7 +192,7 @@ engine imports the module and calls `build` with a flow object, and
 we declare tasks on that object (ADR 0010). Here we show the move on
 two flows of our own: the shot gather example of this repository, run
 step by step, and the passive chain of the sibling package, the larger
-case. [From an SConstruct to a flow.py](sconstruct-to-flow.md) shows a
+case. [From an SConstruct to a flow.py](build-file-to-flow.md) shows a
 small project written both ways, line by line.
 
 ### The shot gather example
