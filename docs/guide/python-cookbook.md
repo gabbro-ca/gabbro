@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-03 19:30 MST
+Updated 2026-12-05 01:59 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -333,7 +333,7 @@ gb run --jobs 1 | tail -n 1
 <!-- expect -->
 ```text
 tgain will rebuild because:
-  tool changed
+  the action's code changed: flow.py (tgain)
 reached and not followed, the environment (installed packages, the standard library, gabbro):
 1 task(s) ran, 2 up to date
 ```
@@ -391,7 +391,7 @@ gb run --jobs 1 | tail -n 1
 <!-- expect -->
 ```text
 tgain will rebuild because:
-  tool changed
+  the action's code changed: flow.py (ramp)
 1 task(s) ran, 2 up to date
 ```
 
