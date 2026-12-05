@@ -125,6 +125,9 @@ Newest entries appear at the top of each section.
 - `8672142c` (2026-12-04) pickheatmap: a ref= of pairs' picks, a reference built for pickdisp, or two rows is refused (issue #369)
 - `85798b4b` (2026-12-04) fix: eventmask and winselect refuse the windows segment writes on axis 2 and say to run transp plane=23 first (issue #366)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `9d78339b` (2026-12-03) pickdisp: the conversion example runs pickdisp on the converted curve, as an example of a tool must
+- `c04f84a1` (2026-12-03) pickdisp: the conversion of pickpanel's curve is an example, so the description fits C99's 4095
+- `e682c12c` (2026-12-03) pickdisp: D14 amended for ref= alone, S15 updated, and the manual says how pickpanel's curve becomes a ref=
 - `0a4d492d` (2026-12-03) in: gbin --json of an rsf file carries its free keys and history, as a store's report does
 - `671a7604` (2026-12-03) cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
@@ -136,6 +139,7 @@ Newest entries appear at the top of each section.
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `825e3cbd` (2026-12-03) slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64
 - `4dfd3e8f` (2026-12-03) window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names
+- `ef9fb88e` (2026-12-03) pickdisp: a ref= of one axis is refused in ftan's words, not read as pairs
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as

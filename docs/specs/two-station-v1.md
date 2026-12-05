@@ -1,6 +1,18 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-03 03:48 MST
+Updated 2026-12-03 23:19 MST
+
+**Changed 2026-12-03 23:19 MST, issue #271: a `ref=` of one axis is
+refused.** The reader of `ref=` took one axis of an even count as
+(frequency, velocity) pairs in order, the rule D14 of the
+source-location spec made for station lists. `pickpanel` writes its
+curve on one axis, a velocity per frequency bin, and this spec named
+it as one way to make the reference, so a curve whose velocities rise
+was read as points such as 920 m/s at 920 Hz, at exit 0. The
+maintainer's ruling of 2026-12-03: `ref=` must have $n_1 = 2$, as in
+`ftan` and `eikonal`, and one axis is refused in one line, in their
+words, with the file and its count (sect. 2). Every `ref=` of
+$n_1 = 2$ is read as before. D9 has the case and T4 the test.
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -196,7 +208,9 @@ Inputs:
 - `ref=`: float, `n1 = 2` (frequency in Hz, phase velocity in m/s),
   `n2` = points, frequency strictly increasing. Required in v1
   (D2); `pickpanel` on a `dispersion` panel of the virtual-shot
-  gather is one way to make it.
+  gather picks one, on one axis of a velocity per frequency bin,
+  which is refused (D9) and becomes pairs by `math result=x1`,
+  `cat axis=2` of the frequencies and the curve, and `transp`.
 
 Parameters: `dmin=`, `dmax=` (metres, default 0 and unbounded),
 `minlam=` (the shortest distance kept at each frequency, in
@@ -500,7 +514,10 @@ arithmetic the reference repeats, exact where it moves values:
   one percent of $c_0$; a curve five branches fast moves back onto
   the reference exactly, and one within a cycle is left as picked;
   without `repick=` every output is as before, byte for byte on
-  wa_dnr's 192 windows.
+  wa_dnr's 192 windows. Added 2026-12-03 23:19 MST (#271): a `ref=`
+  of one axis, twenty velocities rising, twenty falling and nineteen,
+  is refused in one line that names the file and its count, and
+  $n_1 = 2$ with a trailing axis of one is still read as a curve.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\thinspace J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
@@ -884,3 +901,21 @@ sweeps are the maintainer's own.
   the floor together: both are set in the wa_dnr flow's configuration
   only, `repick=y` and `minlam=0.383`, and neither default changes;
   D7's "off by default" stands (ADR 0066).
+- **D9, a `ref=` of one axis** (#271, 2026-12-03 23:19 MST; ruled by
+  the maintainer 2026-12-03). The issue's script picks a panel whose
+  ridge rises from 920 to 1010 m/s over 1 to 5.75 Hz with
+  `pickpanel`, which writes twenty velocities on one axis of
+  frequency. Before, `pickdisp` read them as ten points, 920 m/s at
+  920 Hz, 930 m/s at 930 Hz and so on, at exit 0 and without a word;
+  nineteen velocities, an odd count, were refused, and twenty falling
+  were refused for a frequency that does not increase. `ftan` refused
+  all three in one line. Now `pickdisp` refuses all three in `ftan`'s
+  words: "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity
+  in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values".
+  The curve becomes pairs by `math result=x1`, `cat axis=2` and
+  `transp` (sect. 2). **Flagged for a later version**: a one-axis
+  `ref=` holds a curve on its frequency axis, so it could be read as
+  that curve, the frequency of bin $i$ being $o_1 + i\,d_1$, which is
+  what someone passing `pickpanel`'s output means. That reading would
+  have to come to `ftan` and `eikonal` at the same time, so that the
+  three tools take the same files; it is issue #358.
