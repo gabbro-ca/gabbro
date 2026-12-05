@@ -103,8 +103,21 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
+- `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
+- `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
+- `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
+- `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
+- `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
+- `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
+- `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
+- `1a360aba` (2026-12-03) jointvs: a negative zero given to run() or on the command line reaches the numerics as -0, as it did before the conversion
+- `f9ebd533` (2026-12-03) jointvs: run() is the tool as a function, returning the volume and its eleven side outputs by name; main parses, runs and writes
+- `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both

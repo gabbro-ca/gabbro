@@ -93,7 +93,8 @@ Hutchinson probes, written last, else block-Jacobi); sdbjout= the
 block-Jacobi one, biased low; sensout= and senskout= the column norm
 of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
 and residual of every row; ladderout= the rungs; ckpt= a directory of
-rung models. The header carries the weights, the rms (and the rms of
+rung models. Side outputs are made when named; see funcout=,
+compout=. The header carries the weights, the rms (and the rms of
 each data type), the objective, whether the pick was selected, and
 the polish or init= that made the model; stderr the counts, every iteration, rung and pick,
 and the H/V gate. Runs in the python package (numpy only), the cells
@@ -450,7 +451,7 @@ doc     = "the floor on each preconditioner block, relative to its largest diago
 name    = "nprobe"
 type    = "int"
 default = "256"
-doc     = "Hutchinson probes for sdout= and sdkout=; 0 writes the block-Jacobi estimate there"
+doc     = "Hutchinson probes for sdout= and sdkout=, run only when one of them is named; 0 writes the block-Jacobi estimate there"
 
 [[param]]
 name    = "hutmaxit"
@@ -522,7 +523,7 @@ doc  = "where to write the sensitivity of Vs, the volume's axes"
 [[param]]
 name = "senskout"
 type = "string"
-doc  = "where to write the sensitivity of Vp/Vs, the volume's axes"
+doc  = "where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own"
 
 [[param]]
 name = "topout"
@@ -537,7 +538,7 @@ doc  = "where to write the prediction and the residual of every input row: n1 = 
 [[param]]
 name = "compout"
 type = "string"
-doc  = "companion=y: where to write the companion's Vs, the volume's axes"
+doc  = "companion=y: where to write the companion's Vs, the volume's axes; companion=y runs the companion whether or not this is named"
 
 [[param]]
 name = "ladderout"
@@ -573,7 +574,7 @@ doc  = "linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side
 [[param]]
 name = "funcout"
 type = "string"
-doc  = "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol="
+doc  = "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol=; funcs= solves the functionals, and prints their lines, whether or not this is named"
 
 [[param]]
 name = "vpfix"
