@@ -451,17 +451,25 @@ int main(int argc, char **argv)
     if (old != NULL && nold == len && memcmp(old, text, len) == 0) {
         fprintf(stderr, "%s: %s unchanged (%.2f s)\n", prog, outpath,
                 (double)(clock() - t0) / CLOCKS_PER_SEC);
-        return 0;
+    } else {
+        tmp = malloc(strlen(outpath) + 5);
+        if (tmp == NULL) die("out of memory", outpath);
+        strcpy(tmp, outpath);
+        strcat(tmp, ".tmp");
+        fp = fopen(tmp, "wb");
+        if (fp == NULL || fwrite(text, 1, len, fp) != len || fclose(fp) != 0)
+            die("cannot write", tmp);
+        if (rename(tmp, outpath) != 0) die("cannot write", outpath);
+        free(tmp);
+        fprintf(stderr, "%s: wrote %s (%.2f s)\n", prog, outpath,
+                (double)(clock() - t0) / CLOCKS_PER_SEC);
     }
-    tmp = malloc(strlen(outpath) + 5);
-    if (tmp == NULL) die("out of memory", outpath);
-    strcpy(tmp, outpath);
-    strcat(tmp, ".tmp");
-    fp = fopen(tmp, "wb");
-    if (fp == NULL || fwrite(text, 1, len, fp) != len || fclose(fp) != 0)
-        die("cannot write", tmp);
-    if (rename(tmp, outpath) != 0) die("cannot write", outpath);
-    fprintf(stderr, "%s: wrote %s (%.2f s)\n", prog, outpath,
-            (double)(clock() - t0) / CLOCKS_PER_SEC);
+
+    /* everything freed, so a sanitized build's leak check passes. */
+    free(old);
+    free(text);
+    while (shared.n > 0) free(shared.v[--shared.n].path);
+    free(shared.v);
+    free(names);
     return 0;
 }
