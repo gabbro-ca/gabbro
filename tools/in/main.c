@@ -317,7 +317,7 @@ static void report_json(gb_file *f, const char *name)
     }
 
     /* the free keys and the history, under the names the store's
-     * report gives them (python/gabbro/io/info.py), so one reader
+     * report gives them (the python package's io/info.py), so one reader
      * serves both (issue #283). a key is reported as its last
      * binding, the one a reader takes. */
     fputs("],\"keys\":{", stdout);
