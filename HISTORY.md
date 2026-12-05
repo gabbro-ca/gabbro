@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e4f7f494` (2026-12-04) surface-wave spec: the Updated line and the dispersion change note carry times taken from date
 - `664c08a1` (2026-12-04) dispersion: the test of axis-2 offsets on a double gather uses an o2 and d2 that float32 cannot hold
 - `7691eb97` (2026-12-04) dispersion: a double gather is held, its panel kept and fnorm= divided in double, and written as double
 - `a25c1c1e` (2026-12-04) beamsteer: a double input is held and its panels summed in double, and written as double
