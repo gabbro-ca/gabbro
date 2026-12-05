@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 21:03 MST
+Updated 2026-12-03 21:17 MST
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -68,6 +68,16 @@ write in the reference suite, in the examples of their manuals and in
 `examples/earthquake_location` is the same to the byte (D16).
 `ddreloc` reads the limit in a routine of its own, which is changed
 with #112. L23 (sect. 6) is the test.
+
+**Changed 2026-12-03 13:14 MST: the rows of the double difference given.**
+`ddreloc` takes `pairs=`, the rows as a table of pick indices, in
+place of finding them (sect. 5 item 6), and `pairsout=`, where it
+writes the rows it used. The matched-filter detections of the Kilauea
+relocation are tied to their template events and to each other by
+cross-correlation times, rows that no distance rule finds; their
+caller builds those rows and adds them to the catalogue's, which
+`pairsout=` writes. Without the options nothing changes. Written on
+2026-11-30 as draft #110, where the test was L13.
 
 **Changed 2026-12-03 13:03 MST: the bootstrap of the arrivals.** Sect. 7 left
 it out of scope; the Kilauea relocation of record quotes its errors
@@ -474,7 +484,8 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 `c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
 (8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
 `h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
-`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5.
+`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5;
+`pairs=` (none) and `pairsout=` (none), sect. 5 item 6.
 Output: float, n1 = 6 (x, y, depth, origin shift, relocated, rows of
 weight), n2 = events; the header keys `ddreloc_rms=` and
 `ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
@@ -496,7 +507,13 @@ seed of a replicate.
 - a `hypo=` whose events off the grid of `ttp=` leave no pair of
   events without one, with their count (#112);
 - a negative `boot=`, as `hypoloc`, and a `pairhypo=` that holds
-  another number of events than `hypo=` (sect. 5 item 5).
+  another number of events than `hypo=` (sect. 5 item 5);
+- a `pairs=` that is not n1 = 2, holds no row, an index that is not a
+  whole number or is outside the picks table, or a row of two picks of
+  one event or of different stations or phases; `pairs=` with
+  `pairhypo=`; and `pairsout=` with $2^{24}$ picks or more, which
+  float32 indices do not hold exactly, before anything is written
+  (sect. 5 item 6).
 
 An event of `hypo=` off the grid of `ttp=`, its x or y before the
 first or past the last node or its depth below the last node, is not
@@ -754,6 +771,15 @@ grid and which had too few rows.
    The bootstrap of a relocation is then one `hypoloc` and one
    `ddreloc` per seed, the latter with `pairhypo=` the full-data
    `hypoloc` table; the spread of the replicates is the caller's.
+6. **Given rows.** With `pairs=` (float, n1 = 2: pick $a$, pick $b$,
+   indices into the picks table) the rows are those, in that order,
+   and item 1 is not run (`maxsep=`, `maxngh=`, `minlnk=`,
+   `pairhypo=` unused; `pairhypo=` with it is refused). A row's two
+   picks must be of two events and of one station and phase; a pair
+   is the two events of its rows, counted in `ddreloc_pairs=`. With
+   `pairsout=` the rows used, found or given, are written in that
+   layout, so the rows of one run can be given to another with rows
+   added.
 
 ## 6. Verification, the plan this spec is
 
@@ -922,6 +948,12 @@ this spec, and `tests/tools/parity_location.py` for the source:
   event 5 km off, that event has no pair and keeps its start (6 pairs
   against 10); a `pairhypo=` of another length and a negative seed
   are refused.
+- **L22, given rows** (`test_locpairs`, 2026-11-30): on the five events of L5
+  with 5 ms of noise, the 160 rows `pairsout=` writes, given back
+  with `pairs=`, give the same relocation to the bit; the rows
+  without the fifth event leave it at its start (6 pairs); a row of
+  one event, of two stations or beyond the table, a table of n1 = 3,
+  and `pairs=` with `pairhypo=` are refused.
 - **L23, a `below=` deeper than the fields** (#122, 2026-12-03): on
   L3's inputs, whose ground is at depth 0 and whose last node is
   1900 m deep. `below=5000` and `below=1901` are each refused in one

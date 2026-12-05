@@ -228,3 +228,13 @@ doc  = "a bootstrap replicate: the picks drawn as hypoloc's boot= with the same 
 name = "pairhypo"
 type = "string"
 doc  = "an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap"
+
+[[param]]
+name = "pairs"
+type = "string"
+doc  = "the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused"
+
+[[param]]
+name = "pairsout"
+type = "string"
+doc  = "where to write the rows used, found or given: float, n1 = 2 (pick a, pick b), the layout of pairs="

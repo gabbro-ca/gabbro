@@ -803,6 +803,14 @@
     {
      "name": "pairhypo",
      "type": "string"
+    },
+    {
+     "name": "pairs",
+     "type": "string"
+    },
+    {
+     "name": "pairsout",
+     "type": "string"
     }
    ],
    "page": "ddreloc.md"

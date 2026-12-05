@@ -8000,6 +8000,64 @@ def test_locboot(build, work):
     check('locboot L21 hypoloc refuses a negative seed', p.returncode != 0 and 'boot= takes a seed' in p.stderr, p.stderr)
 
 
+
+def test_locpairs(build, work):
+    """L22: the rows of the double difference given (sect. 5 item 6)"""
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('locpairs L22 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f     = read_output(ttp).astype('=f8')
+    ev5   = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+             (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    rows  = np.array(eq_picks(f, zax, ev5, [0.0] * 5))
+    rows[:, 3] += np.random.default_rng(13).normal(0, 0.005, len(rows))
+    pk    = eq_table(work, 'ppicks', rows)
+    off   = np.random.default_rng(5).uniform(-40, 40, (5, 3))
+    off  -= off.mean(0)
+    dst   = np.c_[np.array(ev5) + off, np.zeros(5)]
+    hyp   = eq_table(work, 'pstart', dst)
+    args  = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hyp}', 'mindt=4', 'niter=12']
+
+    ## the rows a run found, given back, give the same run
+    a, ra = work / 'eq_pa.rsf', work / 'eq_prows.rsf'
+    p = run(build, 'ddreloc', *args, f'pairsout={ra}', pk, out=a)
+    b = work / 'eq_pb.rsf'
+    q = run(build, 'ddreloc', *args, f'pairs={ra}', pk, out=b)
+    check('locpairs L22 pairsout= then pairs= run', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        r = read_output(ra).reshape(-1, 2)
+        ok = bool((r[:, 0] != r[:, 1]).all() and (rows[r[:, 0].astype(int), 0] != rows[r[:, 1].astype(int), 0]).all())
+        check('locpairs L22 pairsout= writes a row per differential time, each of two events',
+              ok and len(r) == 10 * 16, f'{len(r)} rows')
+        check('locpairs L22 the found rows given back give the same relocation to the bit',
+              bool((read_output(a) == read_output(b)).all())
+              and str(rsf.open(b).header.get('ddreloc_pairs')).strip('"') == '10', f'{rsf.open(b).header}')
+
+        ## rows that leave the fifth event out: it is not relocated
+        r5 = r[(rows[r[:, 0].astype(int), 0] != 4) & (rows[r[:, 1].astype(int), 0] != 4)]
+        sub = eq_table(work, 'prsub', r5)
+        c = work / 'eq_pc.rsf'
+        p = run(build, 'ddreloc', *args, f'pairs={sub}', pk, out=c)
+        check('locpairs L22 pairs= without the fifth event runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(c).reshape(5, 6).astype('=f8')
+            check('locpairs L22 an event in no given row keeps its start; the six pairs of the others',
+                  h[4, 4] == 0 and bool(np.abs(h[4, :3] - dst[4, :3]).max() < 1e-3)
+                  and str(rsf.open(c).header.get('ddreloc_pairs')).strip('"') == '6', f'{h[4]} {rsf.open(c).header}')
+
+    ## refusals
+    for name, bad, said in (('two picks of one event', [(0, 1)], 'two picks of one event'),
+                            ('two stations', [(0, 18)], 'different stations or phases'),
+                            ('a pick beyond the table', [(0, len(rows))], 'outside the'),
+                            ('n1 = 3', [(0, 16, 0)], 'n1 = 2')):
+        t = eq_table(work, 'prbad', bad)
+        p = run(build, 'ddreloc', *args, f'pairs={t}', pk, out=work / 'eq_x.rsf')
+        check(f'locpairs L22 pairs= refuses {name}', p.returncode != 0 and said in p.stderr, p.stderr)
+    p = run(build, 'ddreloc', *args, f'pairs={ra}', f'pairhypo={hyp}', pk, out=work / 'eq_x.rsf')
+    check('locpairs L22 refuses pairs= with pairhypo=', p.returncode != 0 and 'not both' in p.stderr, p.stderr)
+
+
 ## ---- ftan ----------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 3 and 4 in numpy, from the text:
 ## the sides muted at zero lag, the gaussian band made analytic, the
@@ -11367,6 +11425,7 @@ def main():
         test_hypoloc(build, work)
         test_ddreloc(build, work)
         test_locboot(build, work)
+        test_locpairs(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

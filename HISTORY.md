@@ -358,6 +358,7 @@ Newest entries appear at the top of each section.
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
 - `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
 - `2d6444b` (2026-11-30) jointvs: Vp held fixed (vpfix=, kfloor=): ln Vs alone, the Jacobian along the fixed-Vp direction, per-cell bounds from the Vp/Vs floor (spec sect. 4, J11)
+- `a6d0ed8` (2026-11-30) ddreloc: pairs= (the rows given, in place of finding them) and pairsout= (the rows used), for the matched-filter detections' cross-correlation rows (spec sect. 5 item 6, L13)
 - `eba3ffd` (2026-11-30) hypoloc, ddreloc: the bootstrap of the arrivals (boot=, a seed) and ddreloc pairhypo= (the pairs of the full-data run); a drawn pick is that many copies (spec sect. 4 item 7, sect. 5 item 5, D12, L12)
 - `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
 - `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written

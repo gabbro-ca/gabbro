@@ -1026,32 +1026,40 @@ def location(build, work):
               and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
-    ## ---- ddreloc: the absolute locations in, the relocations out -------
+    ## ---- ddreloc: a side output, so a mapping out ----------------------
     base  = dict(ttp=ttp, ground=vel, hypo=absl, minlnk=5, mindt=1)
     bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={absl}', 'minlnk=5', 'mindt=1']
     calls = [
-        ('the manual\'s pair', base, bargv),
+        ('the manual\'s pair', base, bargv, False),
         ('with every constant given', dict(base, maxsep=1500, maxngh=3, niter=6, cut=0.4, iterc6=2, iterc4=4,
                                            c6=5, c4=3, wcon=50, damp=0.02, densemax=4, madfloor=0.05,
                                            below=30, maxstep=300, h=40, vpvs=1.7),
          bargv + ['maxsep=1500', 'maxngh=3', 'niter=6', 'cut=0.4', 'iterc6=2', 'iterc4=4', 'c6=5', 'c4=3',
                   'wcon=50', 'damp=0.02', 'densemax=4', 'madfloor=0.05', 'below=30', 'maxstep=300', 'h=40',
-                  'vpvs=1.7']),
+                  'vpvs=1.7'], False),
         ('a bootstrap replicate on the pairs of the full data', dict(base, boot=7, pairhypo=absl),
-         bargv + ['boot=7', f'pairhypo={absl}']),
+         bargv + ['boot=7', f'pairhypo={absl}'], False),
+        ('the rows used written', base, bargv + ['pairsout=ddr3.rsf'], True),
+        ('the rows given, those of the manual\'s pair', dict(base, pairs='ddr3.rsf'),
+         bargv + ['pairs=ddr3.rsf', 'pairsout=ddr4.rsf'], True),
     ]
-    for i, (what, kw, argv) in enumerate(calls):
+    for i, (what, kw, argv, side) in enumerate(calls):
         out = f'dd{i}.rsf'
         p   = shell(build, 'ddreloc', *argv, picks, out)
         check(f'ddreloc {what}: the command line runs', p.returncode == 0, p.stderr)
         res, printed, heard = hear('ddreloc', ddreloc.run, picks, **kw)
-        same_as_file(f'ddreloc {what}', res, out, rsf, np)
-        rewritten(f'ddreloc {what}', res, out, work, store)
+        check(f'ddreloc {what}: run() returns the relocations, then the rows used, by name',
+              list(res) == ['out', 'pairsout'] and ddreloc.OUTPUTS == ('pairsout',), str(list(res)))
+        same_as_file(f'ddreloc {what}', res['out'], out, rsf, np)
+        rewritten(f'ddreloc {what}', res['out'], out, work, store)
+        if side:
+            same_as_file(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', rsf, np)
+            rewritten(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', work, store)
         check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
-              list(res.header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+              list(res['out'].header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
               + (['ddreloc_boot'] if 'boot' in kw else [])
-              and res.header == {k: v for k, v in rsf.open(out).header.items() if k in res.header},
-              str(res.header))
+              and res['out'].header == {k: v for k, v in rsf.open(out).header.items() if k in res['out'].header},
+              str(res['out'].header))
         check(f'ddreloc {what}: run() prints nothing and reports the command line\'s stderr line',
               printed == '' and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
@@ -1063,19 +1071,26 @@ def location(build, work):
     res, _, _ = hear('ddreloc', ddreloc.run, held_copy(picks, rsf, store, np),
                      **dict(base, ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
                             hypo=held_copy(absl, rsf, store, np)))
-    same_as_file('ddreloc from stores held in memory', res, 'dd0.rsf', rsf, np)
+    same_as_file('ddreloc from stores held in memory', res['out'], 'dd0.rsf', rsf, np)
     check('ddreloc: the result says where it came from',
-          len(res.history) == 1 and res.history[0].startswith('# ddreloc ')
-          and 'hypo:(memory)' in res.history[0] and 'minlnk:5' in res.history[0]
-          and res.history[0].endswith('< (memory)'), str(res.history))
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# ddreloc ')
+          and 'hypo:(memory)' in res['out'].history[0] and 'minlnk:5' in res['out'].history[0]
+          and res['out'].history[0].endswith('< (memory)')
+          and res['pairsout'].history == res['out'].history, str(res['out'].history))
     res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, boot=7, pairhypo=held_copy(absl, rsf, store, np)))
-    same_as_file('ddreloc with pairhypo= held in memory', res, 'dd2.rsf', rsf, np)
+    same_as_file('ddreloc with pairhypo= held in memory', res['out'], 'dd2.rsf', rsf, np)
     check('ddreloc: the result names a pairhypo= held in memory and the seed',
-          'pairhypo:(memory)' in res.history[0] and 'boot:7' in res.history[0], str(res.history))
+          'pairhypo:(memory)' in res['out'].history[0] and 'boot:7' in res['out'].history[0],
+          str(res['out'].history))
+    res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, pairs=held_copy('ddr3.rsf', rsf, store, np)))
+    same_as_file('ddreloc with pairs= held in memory', res['out'], 'dd4.rsf', rsf, np)
+    same_as_file('ddreloc with pairs= held in memory, pairsout', res['pairsout'], 'ddr4.rsf', rsf, np)
     for what, kw, argv in [
             ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
             ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1']),
-            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1'])]:
+            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1']),
+            ('pairs= with pairhypo=', dict(base, pairs='ddr3.rsf', pairhypo=absl),
+             bargv + ['pairs=ddr3.rsf', f'pairhypo={absl}'])]:
         got = refused(ddreloc.run, picks, **kw)
         p   = shell(build, 'ddreloc', *argv, picks, 'ddbad.rsf')
         check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
