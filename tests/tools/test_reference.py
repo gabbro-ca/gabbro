@@ -9055,7 +9055,6 @@ def test_ddreloc(build, work):
                   and read_output(a).tobytes() == read_output(b).tobytes(), p.stderr + q.stderr)
 
 
-
 def eq_trilinear(g, axes, x, y, depth):
     """the times of every station at one place, read from the fields g
     (station, y, x, depth) by trilinear interpolation in float64, from
