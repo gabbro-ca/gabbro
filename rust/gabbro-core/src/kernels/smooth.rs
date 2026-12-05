@@ -2,29 +2,25 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/smooth/main.c.
+// Provenance: port of tools/smooth/main.c (the sums are new: two running
+// boxes in place of the C tool's direct sum over every lag).
 
 use rayon::prelude::*;
 
 use crate::{bail, Error, Real, Result};
 
-/// Samples of one row the strided pass accumulates at a time.
-const TILE: usize = 512;
+/// Rows of one line a task runs its sums over. A task starts its sums
+/// afresh (2r samples) at the top of its range, so the ranges depend only
+/// on the line's length and the box, and the result is the same however
+/// the array is laid out or how many threads run it.
+fn rows_per_task(r: usize) -> usize {
+    (4 * r).max(1 << 12)
+}
 
-/// `acc + w * x` as the C tool's build computes it. Apple clang
-/// contracts `acc += w * x` into one fused multiply-add on aarch64
-/// (`-ffp-contract=on`), and compilers for x86-64 without `-mfma`
-/// round the product first; the bits follow the platform's C build.
-#[inline(always)]
-fn fmac(acc: f64, w: f64, x: f64) -> f64 {
-    #[cfg(target_arch = "aarch64")]
-    {
-        w.mul_add(x, acc)
-    }
-    #[cfg(not(target_arch = "aarch64"))]
-    {
-        acc + w * x
-    }
+/// Columns of a strided pass one task carries, at most, with a ring of r
+/// rows of sums for each.
+fn lanes(stride: usize, r: usize) -> usize {
+    stride.min(512).min(((1 << 15) / r).max(1))
 }
 
 /// Mirror an index into 0..n-1 about the half-sample outside each end
@@ -37,57 +33,151 @@ fn reflect(i: isize, n: isize) -> usize {
     (if m < n { m } else { p - 1 - m }) as usize
 }
 
-/// One pass along axis 1 (stride 1): every line of `n` is independent.
-/// `wk` is the whole kernel, `w[|l|]` for l = -(r-1)..=r-1. The interior
-/// of a line, where every lag is in range, walks `s.windows(2r-1)`
-/// against `wk`, so no index is checked per sample or per lag; only the
-/// r-1 mirrored samples at each end index the line.
-fn pass_fast<T: Real>(src: &[T], dst: &mut [T], n: usize, wk: &[f64]) {
-    let span = wk.len();
-    let half = span / 2; // r - 1
-    let ni = n as isize;
-    dst.par_chunks_mut(n).zip(src.par_chunks(n)).with_min_len((1 << 14) / n.max(1) + 1).for_each(|(d, s)| {
-        // the lags summed in ascending order, as the C tool sums them
-        let sum = |acc: f64, (&w, x): (&f64, f64)| fmac(acc, w, x);
-        let (a, b) = if n >= span { (half, n - half) } else { (n, n) };
-        // one window per interior sample; the zip stops at the shorter side
-        debug_assert_eq!(s.len().saturating_sub(span - 1).min(b - a), b - a, "smooth: interior windows short");
-        for (out, win) in d[a..b].iter_mut().zip(s.windows(span)) {
-            *out = T::of_f64(wk.iter().zip(win.iter().map(|x| x.as_())).fold(0.0, sum));
-        }
-        for i in (0..a).chain(b..n) {
-            let lags = (i as isize - half as isize..).map(|j| s[reflect(j, ni)].as_());
-            d[i] = T::of_f64(wk.iter().zip(lags).fold(0.0, sum));
-        }
-    });
+/// `s + c += x` without losing what `s` can't hold (Knuth's two-sum, `c`
+/// carries the error).
+#[inline(always)]
+fn add(s: &mut f64, c: &mut f64, x: f64) {
+    let t = *s + x;
+    let z = t - *s;
+    *c += (*s - (t - z)) + (x - z);
+    *s = t;
 }
 
-/// One pass along an axis of length `n` whose samples are `stride`
-/// apart (stride > 1). Output row t (`stride` contiguous samples) is
-/// sample t % n of block t / n; its samples are independent, so each
-/// keeps its own accumulator and sums the lags in the C tool's order.
-fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: &[f64]) {
-    let half = (wk.len() / 2) as isize; // r - 1
+/// The sums of one task, reused from task to task.
+#[derive(Default)]
+struct Sums {
+    s1: Vec<f64>,
+    c1: Vec<f64>,
+    s2: Vec<f64>,
+    c2: Vec<f64>,
+    b: Vec<f64>,
+    ring: Vec<f64>,
+    out: Vec<f64>,
+}
+
+impl Sums {
+    fn reset(&mut self, w: usize, r: usize) -> Result<()> {
+        let oom = |_| Error::out_of_memory("out of memory for the running sums");
+        for v in [&mut self.s1, &mut self.c1, &mut self.s2, &mut self.c2, &mut self.b, &mut self.out] {
+            v.clear();
+            v.try_reserve(w).map_err(oom)?;
+            v.resize(w, 0.0);
+        }
+        self.ring.clear();
+        self.ring.try_reserve(w * r).map_err(oom)?;
+        self.ring.resize(w * r, 0.0);
+        Ok(())
+    }
+}
+
+/// Rows `i0..i1` of `w` side-by-side lines of length `n`, smoothed by a
+/// triangle of half-width `r`: two boxes of length r, one after the other.
+///
+/// `B[j] = sum_{a=0}^{r-1} x[mirror(j+a-(r-1))]` and
+/// `out[i] = sum_{c=0}^{r-1} B[i+c] / r^2`, which is the triangle
+/// `sum_l (r-|l|)/r^2 x[mirror(i+l)]`. Each box is a running sum (add the
+/// sample coming in, take away the one going out) carried with its
+/// rounding error, so the cost is O(1) per sample whatever r is and a long
+/// line does not drift. `row(m)` is the `w` samples at line index m;
+/// `put(i, v)` takes output row i.
+fn stream<'a, T: Real + 'a>(
+    row: impl Fn(usize) -> &'a [T],
+    n: usize,
+    r: usize,
+    (i0, i1): (usize, usize),
+    sums: &mut Sums,
+    mut put: impl FnMut(usize, &[f64]),
+) {
     let ni = n as isize;
-    let rows_per_task = (1 << 14) / (stride * wk.len()).max(1) + 1;
-    dst.par_chunks_mut(stride).enumerate().with_min_len(rows_per_task).for_each(|(t, d)| {
-        let block = (t / n) * stride * n;
-        let i = (t % n) as isize;
-        let mut acc = [0.0f64; TILE];
-        for (j0, out) in (0..stride).step_by(TILE).zip(d.chunks_mut(TILE)) {
-            let acc = &mut acc[..out.len()];
-            acc.fill(0.0);
-            for (l, &wl) in (-half..).zip(wk) {
-                let row = block + reflect(i + l, ni) * stride + j0;
-                for (a, &x) in acc.iter_mut().zip(&src[row..row + out.len()]) {
-                    *a = fmac(*a, wl, x.as_());
-                }
-            }
-            for (o, &a) in out.iter_mut().zip(acc.iter()) {
-                *o = T::of_f64(a);
+    let lag = r as isize - 1;
+    let x = |j: isize| row(reflect(j, ni));
+    let Sums { s1, c1, s2, c2, b, ring, out } = sums;
+    let rr = (r * r) as f64;
+    for a in 0..r as isize {
+        for ((s, c), v) in s1.iter_mut().zip(c1.iter_mut()).zip(x(i0 as isize + a - lag)) {
+            add(s, c, v.as_());
+        }
+    }
+    let w = b.len();
+    for j in i0..i1 + r - 1 {
+        let ji = j as isize;
+        if j > i0 {
+            // B[j] = B[j-1] + x[j] - x[j-r]
+            for (((s, c), v), u) in s1.iter_mut().zip(c1.iter_mut()).zip(x(ji)).zip(x(ji - r as isize)) {
+                add(s, c, v.as_());
+                add(s, c, -u.as_());
             }
         }
-    });
+        for ((bv, s), c) in b.iter_mut().zip(s1.iter()).zip(c1.iter()) {
+            *bv = s + c;
+        }
+        let k = (j - i0) % r;
+        let slot = &mut ring[k * w..(k + 1) * w];
+        let full = j - i0 >= r;
+        for (((s, c), bv), old) in s2.iter_mut().zip(c2.iter_mut()).zip(b.iter()).zip(slot.iter_mut()) {
+            if full {
+                add(s, c, -*old);
+            }
+            add(s, c, *bv);
+            *old = *bv;
+        }
+        if j - i0 + 1 >= r {
+            for ((o, s), c) in out.iter_mut().zip(s2.iter()).zip(c2.iter()) {
+                *o = (s + c) / rr;
+            }
+            put(j + 1 - r, out);
+        }
+    }
+}
+
+/// One pass of the triangle `r` along an axis of length `n` whose samples
+/// are `stride` apart, `src` into `dst`.
+fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) -> Result<()> {
+    let blk = stride * n;
+    let rows = rows_per_task(r).min(n);
+    if stride == 1 {
+        // every task is a run of one line, contiguous in `dst`
+        let tasks: Vec<(usize, usize, &mut [T])> = dst
+            .chunks_mut(n)
+            .enumerate()
+            .flat_map(|(l, d)| d.chunks_mut(rows).enumerate().map(move |(q, d)| (l * n, q * rows, d)))
+            .collect();
+        return tasks.into_par_iter().try_for_each_init(Sums::default, |sums, (base, i0, d)| {
+            sums.reset(1, r)?;
+            let row = |m: usize| &src[base + m..base + m + 1];
+            stream(row, n, r, (i0, i0 + d.len()), sums, |i, v| d[i - i0] = T::of_f64(v[0]));
+            Ok(())
+        });
+    }
+    // a strided axis: every task is a run of rows of a few columns, each
+    // row its own slice of `dst`
+    let w = lanes(stride, r);
+    let mut tasks: Vec<(usize, usize, usize, Vec<&mut [T]>)> = Vec::new();
+    for (bk, block) in dst.chunks_mut(blk).enumerate() {
+        for (q, run) in block.chunks_mut(rows * stride).enumerate() {
+            let first = tasks.len();
+            for (t, j0) in (0..stride).step_by(w).enumerate() {
+                tasks.push((bk * blk + j0, q * rows, run.len() / stride, Vec::new()));
+                debug_assert_eq!(tasks[first + t].0 % stride, j0 % stride);
+            }
+            for line in run.chunks_mut(stride) {
+                for (t, cols) in line.chunks_mut(w).enumerate() {
+                    tasks[first + t].3.push(cols);
+                }
+            }
+        }
+    }
+    tasks.into_par_iter().try_for_each_init(Sums::default, |sums, (base, i0, len, mut out)| {
+        let cols = out[0].len();
+        sums.reset(cols, r)?;
+        let row = |m: usize| &src[base + m * stride..base + m * stride + cols];
+        stream(row, n, r, (i0, i0 + len), sums, |i, v| {
+            for (o, &a) in out[i - i0].iter_mut().zip(v) {
+                *o = T::of_f64(a);
+            }
+        });
+        Ok(())
+    })
 }
 
 /// Triangle smoothing of `data`, a contiguous array in RSF order (axis 1
@@ -96,16 +186,15 @@ fn pass_strided<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, wk: 
 /// For each axis `k` whose `rect[k]` (r) is above 1, every line along
 /// that axis becomes
 ///
-/// `out[i] = (T) sum_{l=-(r-1)}^{r-1} w[|l|] * (f64) in[mirror(i+l)]`
+/// `out[i] = sum_{l=-(r-1)}^{r-1} (r-|l|)/r^2 * in[mirror(i+l)]`
 ///
-/// with `w[l] = (r-l)/(r*r)` in f64, the lags summed in ascending order
-/// into an f64 accumulator, one rounding to `T` per sample (none for
-/// f64). The edges
-/// mirror about the half-sample outside each end (-1 is 0, n is n-1,
-/// periodic with period 2n), so a constant stays constant. Axes run 1,
-/// 2, ... in turn, each on the previous result, and the whole sweep is
-/// applied `repeat` times. For `T = f32` the bits match the C tool
-/// `gb smooth`; `T = f64` is the same arithmetic without the rounding.
+/// computed in f64 as two boxes of length r (see [`stream`]), O(1) per
+/// sample whatever r is, and rounded to `T` once per sample per axis. The
+/// edges mirror about the half-sample outside each end (-1 is 0, n is
+/// n-1, periodic with period 2n), so a constant stays constant. Axes run
+/// 1, 2, ... in turn, each on the previous result, and the whole sweep is
+/// applied `repeat` times. The C tool `gb smooth` sums the 2r-1 lags
+/// directly, so the two agree to rounding.
 ///
 /// `rect` may be shorter than `shape` (missing axes are 1). Refused: an
 /// empty array, a length that is not the product of `shape`, more
@@ -133,35 +222,23 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
         return Ok(());
     }
 
-    let maxrect = rect.iter().copied().max().unwrap_or(1);
-    let mut wk: Vec<f64> = Vec::new();
     let mut work: Vec<T> = Vec::new();
-    if wk.try_reserve_exact(2 * maxrect - 1).is_err() || work.try_reserve_exact(data.len()).is_err() {
+    if work.try_reserve_exact(data.len()).is_err() {
         return Err(Error::out_of_memory("out of memory for the working copy"));
     }
     work.resize(data.len(), T::zero());
 
-    // the C tool smooths into a working copy and copies it back after
-    // every axis; swapping which buffer holds the current result is the
-    // same arithmetic without the copy
+    // each pass reads one buffer and writes the other
     let mut in_data = true;
     for _ in 0..repeat {
         for (k, &r) in rect.iter().enumerate() {
             if r == 1 {
                 continue;
             }
-            // the whole kernel, w[|l|] for l = -(r-1)..=r-1, with w[l] = (r-l)/r^2
-            let w = |l: usize| (r - l) as f64 / (r as f64 * r as f64);
-            wk.clear();
-            wk.extend((1..r).rev().map(w).chain((0..r).map(w)));
             let n = shape[k];
             let stride: usize = shape[..k].iter().product();
             let (src, dst): (&[T], &mut [T]) = if in_data { (&*data, &mut work[..]) } else { (&work[..], &mut *data) };
-            if stride == 1 {
-                pass_fast(src, dst, n, &wk);
-            } else {
-                pass_strided(src, dst, stride, n, &wk);
-            }
+            pass(src, dst, stride, n, r)?;
             in_data = !in_data;
         }
     }
@@ -213,6 +290,73 @@ mod tests {
         smooth(&mut t, &[n2, n1], &[4], 3).unwrap();
         for (k, x) in t.iter().enumerate() {
             assert_eq!(b[(k % n2) * n1 + k / n2].to_bits(), x.to_bits());
+        }
+    }
+
+    /// The triangle straight from its definition: every lag, mirrored edges.
+    fn brute(x: &[f64], shape: &[usize], rect: &[usize]) -> Vec<f64> {
+        let mut cur = x.to_vec();
+        for (k, &r) in rect.iter().enumerate() {
+            let n = shape[k];
+            let stride: usize = shape[..k].iter().product();
+            let rr = r as isize;
+            let mut out = vec![0.0; cur.len()];
+            for (p, o) in out.iter_mut().enumerate() {
+                let (i, base) = ((p / stride) % n, p - ((p / stride) % n) * stride);
+                *o = (1 - rr..rr)
+                    .map(|l| (rr - l.abs()) as f64 / (r * r) as f64 * cur[base + reflect(i as isize + l, n as isize) * stride])
+                    .sum();
+            }
+            cur = out;
+        }
+        cur
+    }
+
+    #[test]
+    fn matches_the_triangle_on_every_axis_and_any_rect() {
+        let shape = [7, 5, 4];
+        let x: Vec<f64> = (0..140).map(|k| ((k * 7919) % 101) as f64 / 7.0 - 6.0).collect();
+        for rect in [vec![3], vec![1, 4], vec![2, 1, 3], vec![9, 12, 1], vec![1, 1, 6]] {
+            let mut d = x.clone();
+            smooth(&mut d, &shape, &rect, 1).unwrap();
+            for (a, b) in d.iter().zip(brute(&x, &shape, &rect)) {
+                assert!((a - b).abs() < 1e-13, "rect {rect:?}: {a} vs {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_line_does_not_drift() {
+        // a big offset under small wiggles, along a line much longer than
+        // the box: the running sums must not lose the wiggles
+        let n = 200_000;
+        let x: Vec<f64> = (0..n).map(|k| 1e6 + ((k * 7919) % 1009) as f64 * 1e-3).collect();
+        let mut d = x.clone();
+        smooth(&mut d, &[n], &[37], 1).unwrap();
+        let want = brute(&x[n - 400..], &[400], &[37]);
+        for (a, b) in d[n - 300..n - 100].iter().zip(&want[100..300]) {
+            assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+        }
+        // across the seam where one task's run ends and the next begins
+        let seam = rows_per_task(37);
+        let want = brute(&x[seam - 200..seam + 200], &[400], &[37]);
+        for (a, b) in d[seam - 100..seam + 100].iter().zip(&want[100..300]) {
+            assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn many_columns_split_across_tasks() {
+        // more columns than one task carries, and a box wide enough to
+        // narrow the tasks further
+        for (shape, rect) in [([600, 9], [1, 4]), ([70, 3], [1, 9000])] {
+            let x: Vec<f64> = (0..shape[0] * shape[1]).map(|k| ((k * 7919) % 101) as f64 - 50.0).collect();
+            assert!(lanes(shape[0], rect[1]) < shape[0]);
+            let mut d = x.clone();
+            smooth(&mut d, &shape, &rect, 1).unwrap();
+            for (a, b) in d.iter().zip(brute(&x, &shape, &rect)) {
+                assert!((a - b).abs() < 1e-11, "{shape:?} {rect:?}: {a} vs {b}");
+            }
         }
     }
 
