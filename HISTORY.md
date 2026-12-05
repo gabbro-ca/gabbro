@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fab5dd88` (2026-12-04) rayleigh: the manual says what solver=fe and kernelout= compute
 - `4ef35f11` (2026-12-04) ferayleigh: the fundamental by finite elements runs on numpy alone, the pencil solved densely through the Cholesky factor of the mass matrix and the root by Brent's method written out
 - `97723d55` (2026-12-04) rayleigh: solver= and fdstep= are arguments of run(), and the kernels of kernelout= come back by name, made when first read
 - `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
