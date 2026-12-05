@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-12-03 10:56 MST
+Updated 2026-12-04 17:46 MST
 
 ## Context
 
@@ -74,11 +74,12 @@ engine), with one knob and one variable:
 - **`gb orphans`** walks the root, inverts every `<name>@`, and
   reports `orphan` (header gone), `detached` (header exists but its
   `in=` names another binary), `misplaced` (a header or sidecar
-  living under the root), and `foreign` (anything else), with sizes.
-  `--remove` deletes the orphan and detached binaries and nothing
-  else. No flow file. Together with `gbin` (one file's `in=`) and
-  `gb lineage` (how a file was made) this is the recovery kit the
-  layout exists to make possible.
+  living under the root), and `foreign` (anything else, a `<name>@`
+  that is a symbolic link among them; amended 2026-12-04 17:46 MST,
+  below), with sizes. `--remove` deletes the orphan and detached
+  binaries and nothing else. No flow file. Together with `gbin` (one
+  file's `in=`) and `gb lineage` (how a file was made) this is the
+  recovery kit the layout exists to make possible.
 - **Work never lives under the root.** A header written inside
   `GB_DATAPATH` is placed by the same rule, and the writer attaches a
   caution the cli prints on stderr: binaries live there, work does
@@ -257,3 +258,35 @@ working directory or under the missing home, and `--remove --yes`
 deleted it unless a header under the working tree named it (the
 amendment of 2026-09-26). `tests/flow/test_recovery.py` asks `home`
 itself, and `gb orphans`, with the passwd entry replaced.
+
+## Amendment, 2026-12-04 17:46 MST: a `<name>@` that is a symbolic link is foreign
+
+Both writers refuse to write a binary through a symbolic link at its
+name, since such a link was put there by someone else
+(`src/libgb/file.c`, `gb_flush_header`; `python/gabbro/io/rsf.py`,
+`RsfWriter._map_binary`), so a `<name>@` under the root that is a link
+is no binary gabbro made. `datapath.invert` resolved the binary's path
+before it took it relative to the root, which followed such a link to
+its target. A link to a file outside the root, or a dangling one whose
+target path is outside it, then ended `gb orphans`, its `--json` and
+its `--remove` in a `ValueError` traceback before a line was printed
+(issue #327). A link to a binary under the root read back as its
+target: it was reported under the target's header with the target's
+status, and `--remove --yes` deleted the link whenever the target was
+stale, even where a live header's `in=` named the link (issue #339).
+
+`invert` now reads a binary by its own path: its directory is
+resolved and its name is kept, so a link reads back to the header its
+own path names; `gb repro`, the other caller, reads a link in the
+mirror of its scratch tree the same way, and removes only the link.
+`gb orphans` reports a `<name>@` that is a symbolic
+link `foreign`, with no header, before it inverts anything, wherever
+the link points. It is never stale, so `--remove` never lists it and
+`--remove --yes` never deletes it or what it points at. A target under
+the root is reported and removed by its own path where the walk finds
+it, as on a root with no link, and `--remove` keeps it when a header
+under the working tree names it, through the link or not (the
+amendment of 2026-09-26). A root with no `<name>@` link reports as it
+did, to the byte. `tests/flow/test_recovery.py` plants links to a
+binary in place, to an orphan a live header reads through the link,
+to a file outside the root and to nothing.

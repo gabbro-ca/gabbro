@@ -158,6 +158,12 @@ jobs:
           python3 scripts/check_hardcoded_name.py --self-test
           python3 scripts/check_hardcoded_name.py
 
+      ## the sweep the Makefile runs before each suite removes only a
+      ## suite's stale folders of the user's own, never a fresh one,
+      ## a slurm step's cache or another program's (#389).
+      - name: the temp sweep removes only stale suite folders
+        run: python3 scripts/sweep_tmp.py --self-test
+
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.
       - name: check for m8r identifiers (§7.4 gate 6)
@@ -571,7 +577,9 @@ jobs:
       ## against an independent numpy reference, never another
       ## implementation's committed output.
       - name: tools match their numpy references
-        run: python3 -B tests/tools/test_reference.py --build build-make
+        run: |
+          python3 -B tests/tools/test_reference.py --build build-make --self-test
+          python3 -B tests/tools/test_reference.py --build build-make
 
       ## the review's fixtures: each tool against an analytic or
       ## hand-worked answer, not a transcription of its loop.
@@ -580,6 +588,12 @@ jobs:
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
+
+      ## make install into a temporary prefix over a stale link, then
+      ## make uninstall (issues 267, 310); ctest above does the same
+      ## for cmake --install --prefix (issue 300).
+      - name: make install takes away stale links and make uninstall what it placed
+        run: python3 -B tests/install/test_install.py --build build-make
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of

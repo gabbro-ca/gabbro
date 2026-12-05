@@ -103,6 +103,24 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
+- `f9f7c55b` (2026-12-04) Merge fix-tmp-leak: tests: the suites sweep the folders failed or stopped runs left under the temp root (#389) (#390); HISTORY kept newest first
+- `7e95e14f` (2026-12-04) Merge fix-309-only: test_reference: --only runs the reference checks of the tools named (#309) (#383); HISTORY kept newest first
+- `48d8d652` (2026-12-04) Merge fix-311-stamp: stamp_headers: a python file's banner above its docstring is left as written (#311) (#379); HISTORY kept newest first
+- `e1d1799e` (2026-12-04) Merge fix-304-seamtest: check_seam: a run() the function suite never takes fails the gate by name (#304) (#364); HISTORY kept newest first
+- `2f9bbbbd` (2026-12-04) Merge fix-267-300-310-install: install: make uninstall, no stale tool link, and the modulefile names the install-time prefix (#267, #300, #310) (#357); HISTORY kept newest first
+- `b69f5b9d` (2026-12-04) Merge fix-290-failures: flow: a local run names every task that failed and gb status keeps saying failed (#356); HISTORY kept newest first
+- `afe7e746` (2026-12-04) Merge fix-292-why-code: flow: gb why names the file and function of an action's code that changed (#355); HISTORY kept newest first
+- `512f1bcc` (2026-12-04) Merge fix-238-interrupt: flow: an interrupted gb run says so in a line and leaves no output without its record (#354); HISTORY kept newest first
+- `bbc684cc` (2026-12-04) Merge fix-236-cancel: flow: gb cancel cancels and counts only the jobs the queue still holds (#352); HISTORY kept newest first
+- `a9fe9238` (2026-12-04) Merge fix-233: flow: a finished job's record waits two minutes for its output to be seen (NFS) (#342); HISTORY kept newest first
+- `413971eb` (2026-12-04) Merge fix-253-find: find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss (#387); HISTORY kept newest first
+- `b106379d` (2026-12-04) Merge fix-251: gb doc and gb find take a tool's name as gb list prints it (#318); HISTORY kept newest first
+- `e9aa04b6` (2026-12-04) Merge fix-orphans-link: orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed (#327, #339) (#400); HISTORY kept newest first
+- `fdbf3925` (2026-12-04) Merge fix-334: docs: PLAN.md sect. 6.4 states the stat tier's whole-second time rule, and the flow suite tour names all 43 adversarial scenarios (#334) (#396); HISTORY kept newest first
+- `d4e0743d` (2026-12-04) Merge fix-sf3d-r6: specfem3d: a step count past 2^31 - 1 warns, deck.json is RFC 8259 json, and cubes not on one grid are refused before any folder (#329, #328, #330) (#401); HISTORY kept newest first
+- `f73092ec` (2026-12-04) Merge fix-326: mtuq: fit_ok is read by its json form, and what is no flag is left out and said (#326) (#399); HISTORY kept newest first
+- `4f5ad671` (2026-12-04) Merge rulings-r5: The maintainer's round-5 rulings: sac.write refuses a non-finite b and writes other non-finite floats unset (#216), a NaN survey limit is refused with every other reason (#220), ADR 0008 stands (#221) (#335); HISTORY kept newest first
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
@@ -116,20 +134,42 @@ Newest entries appear at the top of each section.
 - `0a789abd` (2026-12-04) Merge coverage-main: coverage: the workflow runs on main only, not on a pull request (ruling of 2026-12-04 14:15 MST) (#394); HISTORY kept newest first
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
+- `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
+- `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
+- `bc4dd02a` (2026-12-04) orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed
+- `c4fe0bda` (2026-12-04) specfem3d: a step count above 2^31 - 1 builds with a warning naming NSTEP, t_rec and dt
+- `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
+- `223f8756` (2026-12-04) docs: PLAN.md sect. 6.4 states the whole-second time rule of the stat tier, and the flow suite tour names every adversarial scenario
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `be804fcc` (2026-12-04) tests: the suites sweep the folders failed or stopped runs left under the temp root (#389)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
+- `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
+- `052a0ffa` (2026-12-03) flow: a local run names every task that failed and gb status keeps saying failed
+- `4a71c9a1` (2026-12-03) flow: gb why names the file and function of an action's code that changed
+- `ef78457f` (2026-12-03) find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss
+- `68b6d668` (2026-12-03) flow: an interrupted gb run says so in a line and leaves no output without its record
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
+- `c5e758fc` (2026-12-03) install: make uninstall, no stale tool link, and the modulefile names the install-time prefix
+- `d365053f` (2026-12-03) test_reference: --only runs the reference checks of the tools named
+- `4f24a29b` (2026-12-03) check_seam: a run() the function suite never takes fails the gate by name
+- `5dbdb28a` (2026-12-03) stamp_headers: a python file's banner above its docstring is left as written
+- `2f8c243b` (2026-12-03) flow: gb cancel cancels and counts only the jobs the queue still holds
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `879c1b32` (2026-12-03) flow: a finished job's record waits two minutes for its output to be seen
+- `611be926` (2026-12-03) adr 0008: the maintainer ruled that it stands, the engine keeping its own core, with the finding of #221 fixed
+- `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
+- `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
 - `38db18e6` (2026-12-03) reviews: U12 times a header by the least of seven reads, and a line read in under 10 ms is not the defect
 - `00c416e4` (2026-12-03) flow: a tool that is not found is told apart by whose tool it is (#242)
+- `7c2b2786` (2026-12-03) gb doc and gb find take a tool's name as gb list prints it (#251)
 - `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is

@@ -1150,6 +1150,36 @@ static void row_head(char *head, size_t sz, const gb_param *p,
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
+int gbcli_param_row(const struct gb_tool *tool, int i, char *head,
+                    size_t hsz, char *doc, size_t dsz)
+{
+    const gb_param *p = tool->params;
+    const char     *da, *dz;
+    int             run, pos;
+    size_t          k = 0;
+
+    run = fam_run(p, tool->nparams, i, &pos);
+    if (run > 1)
+        snprintf(head, hsz, "%.*s[%c-%c]%s", pos, p[i].name,
+                 p[i].name[pos], (char)(p[i].name[pos] + run - 1),
+                 p[i].name + pos + 1);
+    else
+        snprintf(head, hsz, "%s", p[i].name);
+    /* the doc of the first member, the varying digit widened to the
+     * family's range, as usage_rows prints it. */
+    da = p[i].doc;
+    dz = p[i + run - 1].doc;
+    for (; *da != '\0' && k + 4 < dsz; da++, dz++) {
+        if (*da != *dz) {
+            doc[k++] = *da;
+            doc[k++] = '-';
+        }
+        doc[k++] = *dz;
+    }
+    if (dsz > 0) doc[k < dsz ? k : dsz - 1] = '\0';
+    return run;
+}
+
 static void usage_rows(FILE *fp, const gb_param *params, int nparams)
 {
     int i, run, pos;

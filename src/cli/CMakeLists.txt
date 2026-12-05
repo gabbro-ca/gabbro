@@ -44,28 +44,30 @@ add_executable(gb_launcher main.c)
 set_target_properties(gb_launcher PROPERTIES OUTPUT_NAME ${GB_CLI_PREFIX})
 target_link_libraries(gb_launcher PRIVATE gb_cli gb_flags)
 
-## argv[0] dispatch: one binary, one symlink per tool.
-foreach(t IN LISTS GB_TOOL_NAMES)
-    add_custom_command(TARGET gb_launcher POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E create_symlink
-                $<TARGET_FILE_NAME:gb_launcher>
-                $<TARGET_FILE_DIR:gb_launcher>/${GB_CLI_PREFIX}${t}
-        VERBATIM)
-endforeach()
+## argv[0] dispatch: one binary, one symlink per tool, and the link of
+## a tool since removed taken away (links.cmake).
+add_custom_command(TARGET gb_launcher POST_BUILD
+    COMMAND ${CMAKE_COMMAND}
+            -D GB_LINK_DIR=$<TARGET_FILE_DIR:gb_launcher>
+            -D GB_CLI_PREFIX=${GB_CLI_PREFIX}
+            "-DGB_LINK_NAMES=${GB_TOOL_NAMES}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/links.cmake
+    VERBATIM)
 
 install(TARGETS gb_launcher RUNTIME DESTINATION bin)
 
-## the same links at install time. the Makefile's install target does
-## the same by hand; a change here belongs there too. the prefix is
-## escaped so it is read when the install runs, not when cmake
-## configures: `cmake --install build --prefix X` overrides it then,
-## and an unescaped one put the links under the configure-time prefix
-## while bin/ under X held gb alone (the 2026-09-26 review, d01).
-foreach(t IN LISTS GB_TOOL_NAMES)
-    install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink
-        ${GB_CLI_PREFIX}
-        \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/${GB_CLI_PREFIX}${t})")
-endforeach()
+## the same links at install time, each recorded in the manifest. the
+## Makefile's install target does the same by hand; a change here
+## belongs there too. the prefix is escaped so it is read when the
+## install runs, not when cmake configures: `cmake --install build
+## --prefix X` overrides it then, and an unescaped one put the links
+## under the configure-time prefix while bin/ under X held gb alone
+## (the 2026-09-26 review, d01).
+install(CODE "set(GB_LINK_DIR \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
+    set(GB_CLI_PREFIX    ${GB_CLI_PREFIX})
+    set(GB_LINK_NAMES    \"${GB_TOOL_NAMES}\")
+    set(GB_LINK_MANIFEST \"\${CMAKE_INSTALL_PREFIX}/bin\")")
+install(SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/links.cmake)
 
 if(GB_BUILD_TESTS)
     add_executable(test_cli tests/test_cli.c)
@@ -81,4 +83,17 @@ if(GB_BUILD_TESTS)
                      ${GB_CLI_PREFIX}
                      ${CMAKE_BINARY_DIR}/scratch-tools
                      ${GB_NAME})
+
+    ## this build installed into a temporary prefix with `cmake
+    ## --install --prefix`: the modulefile names that prefix (issue
+    ## 300), a stale link goes, and the manifest names every file and
+    ## link placed (issue 267). needs a python 3; skipped without one.
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME install_prefix
+                 COMMAND ${Python3_EXECUTABLE} -B
+                         ${CMAKE_SOURCE_DIR}/tests/install/test_install.py
+                         --cmake ${CMAKE_BINARY_DIR} --cmake-bin ${CMAKE_COMMAND}
+                         --no-make)
+    endif()
 endif()

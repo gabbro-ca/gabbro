@@ -47,6 +47,15 @@ To use it from anywhere, install it and put one directory on PATH:
 make install PREFIX=$HOME/.local    # or cmake --install build --prefix ...
 ```
 
+An install over an older one takes away the link of a tool removed
+or renamed since, and leaves alone a link to any other launcher.
+`make uninstall PREFIX=$HOME/.local` (the same `PREFIX` and `DESTDIR`
+as the install) takes out what the install placed and nothing else:
+`gb` and every link to it, `lib/gabbro`, the completion file
+`share/bash-completion/completions/gb`, this version's modulefile,
+`include/gb`, `lib/libgb.a` and `share/doc/gabbro`. After a cmake
+install, `xargs rm -f < build/install_manifest.txt` does the same.
+
 Either one places `gb` and a link per tool (`gb list | wc -l` counts
 them) in `$PREFIX/bin`, the python package in
 `$PREFIX/lib/gabbro/python`, where the launcher looks for it on its
@@ -242,11 +251,18 @@ work; if it's about the toolbox or a flow, it's `gb <verb>` only.
 ```sh
 gb list                         # every tool and its summary
 gb doc window                   # the manual: usage, what it reads, parameters, examples
-gb find triangle                # search names, summaries, parameters
+gb find triangle                # search names, summaries, parameters, descriptions
 gbwindow --help                 # usage, then the reference
 gbwindow --describe             # the same reference as json
 source completions/gb.bash      # tab completion (zsh: bashcompinit)
 ```
+
+`gb find` reads all its words as one pattern, a case-insensitive
+extended regular expression (`gb find 'agc|gain'` finds either), and
+lists a tool whose name matches before one whose summary, parameters
+or description do; a parameter that matched prints its row, and a
+description the line that matched. When nothing matches it says so,
+and where the programs gabbro does not have are listed.
 
 The same manuals live in `docs/tools/` as markdown. All of it is
 generated from each tool's `tool.toml`, so none of it can drift from

@@ -49,7 +49,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from . import keys
-from .cache import Cache, digester, rsf_binary
+from .cache import Cache, await_visible, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -71,6 +71,36 @@ class ActionError(RuntimeError):
             f'{type(exc).__name__}: {exc}'
         super().__init__(f'task {task}: {what}')
         self.task = task
+
+
+class Interrupted(KeyboardInterrupt):
+    '''a run stopped from the keyboard (issue #238): the tasks that
+    were running when the interrupt came, and those of them still
+    running when the engine stopped waiting (their outputs removed),
+    so the cli says what was stopped in a line and not a traceback.'''
+
+    def __init__(self, running, abandoned=()):
+        super().__init__()
+        self.running   = list(running)
+        self.abandoned = list(abandoned)
+
+
+class _Pool(ThreadPoolExecutor):
+    '''the wavefront's threads. a with block left by an interrupt does
+    not wait at its end for every thread with nothing said, as the
+    base class does: it raises what on_interrupt returns, which the
+    wavefront sets, and shuts down without waiting (issue #238).'''
+    on_interrupt = None
+
+    def __exit__(self, kind, exc, tb):
+        if (kind is not None and issubclass(kind, KeyboardInterrupt)
+                and self.on_interrupt is not None):
+            try:
+                err = self.on_interrupt()
+            finally:
+                self.shutdown(wait=False, cancel_futures=True)
+            raise err from None
+        return super().__exit__(kind, exc, tb)
 
 
 def run_action(task):
@@ -143,6 +173,12 @@ def max_positional_inputs(inputs):
         else:
             return None
     return n
+
+
+## what the plan says of a task whose job completed while its output is
+## not yet visible here (issue #233)
+HELD_REASON = ('its job completed, and its output is not visible here '
+               'yet; the record is kept for two minutes, so ask again')
 
 
 @dataclass
@@ -343,6 +379,32 @@ def _source_name(obj, file, root):
     if fp.parent == root or root in fp.parents:
         return str(fp.relative_to(root))
     return f'module {getattr(obj, "__module__", "?")}'
+
+
+class _Ledger:
+    '''the identity digest of an action, and beside it one digest per
+    function or class the walk folded, under the name gb why gives it
+    (issue #292): every byte goes to both, the second filed under the
+    code being walked when it was folded. the identity is the first
+    alone, so a key is what it was.'''
+
+    def __init__(self):
+        self.h   = digester()
+        self.cur = 'the action'
+        self.per = {}
+
+    def update(self, data):
+        self.h.update(data)
+        if self.cur not in self.per:
+            self.per[self.cur] = digester()
+        self.per[self.cur].update(data)
+
+    def hexdigest(self):
+        return self.h.hexdigest()
+
+    def sources(self):
+        '''{name: digest} of each part of the code folded.'''
+        return {k: v.hexdigest() for k, v in sorted(self.per.items())}
 
 
 def _label(obj):
@@ -767,6 +829,10 @@ class Flow:
         ## walk reached and did not follow); _skipped collects the
         ## latter while environment_of asks for them.
         self._action_ids    = {}
+        ## an action identity's digests per function and class, what
+        ## a record keeps beside its key so gb why can name the code
+        ## that moved (issue #292)
+        self._action_srcs   = {}
         self._skipped       = None
         ## a python-backed tool's package digest, per package directory
         ## and tier: a plan asks per task, and the package is the same.
@@ -778,6 +844,10 @@ class Flow:
         ## f.result: name -> [output paths], the reporting surface
         ## gb status reads (PLAN sect. 6.3). never a plot.
         self.results  = {}
+        ## the errors of the tasks that failed in this run, in the
+        ## order they failed: the first is raised, and the cli names
+        ## the others (issue #290)
+        self.run_errors = []
 
     ## ---- construction ---------------------------------------------
 
@@ -1279,7 +1349,7 @@ class Flow:
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
         root    = Path(file).resolve().parent
-        h       = digester()
+        h       = _Ledger()
         seen    = set()
         skipped = set()
         stack   = [fn]
@@ -1294,6 +1364,7 @@ class Flow:
                 continue
             seen.add(id(obj))
             if isinstance(obj, functools.partial):
+                h.cur = 'the partial arguments'
                 _fold('partial', (obj.args, obj.keywords), h, code, root)
                 stack.append(obj.func)
             elif inspect.ismethod(obj):
@@ -1305,9 +1376,11 @@ class Flow:
             else:
                 ## a callable instance, or the instance behind a bound
                 ## method: its state now, its class through the walk.
+                h.cur = f'the state of its {type(obj).__name__}'
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
+        self._action_srcs[ident] = h.sources()
         if memo_key is not None:
             self._action_ids[memo_key] = (ident, frozenset(skipped))
         if self._skipped is not None:
@@ -1337,7 +1410,9 @@ class Flow:
             src = inspect.getsource(obj.__code__ if fn else obj)
         except (OSError, TypeError):
             return
-        h.update(f'{_source_name(obj, f, root)}\0{src}\0'.encode())
+        name  = _source_name(obj, f, root)
+        h.cur = f'{name} ({obj.__qualname__})'
+        h.update(f'{name}\0{src}\0'.encode())
         if fn:
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
@@ -1385,15 +1460,29 @@ class Flow:
         statement that helps nobody.'''
         row = self.cache.get_recent(task.output)
         if row is None:
+            fail = self.failure(task, parts)
+            if fail is not None:
+                return (f'it failed in the last run, at {fail["when"]}: '
+                        f'{fail["error"]}')
             return 'this task has not run before'
         try:
             old = json.loads(row[1])
         except (TypeError, ValueError):
             return 'the previous result cannot be read'
-        changed = keys.explain_difference(old, parts, inputs=task.inputs)
+        changed = keys.explain_difference(old, parts, inputs=task.inputs,
+                                          sources=self._code_sources(parts))
         if not changed:
             return 'the task key changed'
         return '; '.join(changed)
+
+    def _code_sources(self, parts):
+        '''the digests per function and class of an action-backed
+        task's code, for its record and gb why (issue #292); None for
+        any other task.'''
+        tool = parts.get('tool')
+        if not isinstance(tool, dict):
+            return None
+        return self._action_srcs.get(tool.get('binary'))
 
     def _reason(self, task, will_rebuild, verify):
         '''why this task must run, or None if it need not.'''
@@ -1572,6 +1661,10 @@ class Flow:
             reason = self._reason(t, will_rebuild, verify)
             if reason is not None:
                 will_rebuild.add(t.name)
+                ## a record kept because its output is not visible here
+                ## yet (issue #233) is said for what it is
+                if t.name in self.cache.held:
+                    reason = HELD_REASON
             out.append((t, reason is not None, reason))
         return out
 
@@ -1686,6 +1779,7 @@ class Flow:
         itself) and the pure-action flows'.
         '''
         self.cache.absorb_pending(self._reconcile)
+        self.run_errors = []
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
@@ -1719,8 +1813,18 @@ class Flow:
             g     = max(0, res.gpus)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor, lease,
-                                  1 if res.takes_all else None)
+            try:
+                extra = self._execute(task, executor, lease,
+                                      1 if res.takes_all else None)
+            except KeyboardInterrupt:
+                ## the task took the interrupt where it was; what it
+                ## wrote is partial (issue #238)
+                from .proc import ProcExecutor
+                ProcExecutor._discard(task.output)
+                raise Interrupted([task.name], [task.name]) from None
+            except Exception as exc:
+                self._failed(task, parts, exc)
+                raise
             wall_ms = int((time.time() - t0) * 1000)
             self._record(task, parts, t0, wall_ms, extra)
             done += 1
@@ -1777,11 +1881,78 @@ class Flow:
         if out_hash is not None:
             self.cache.remember(task.output, out_hash)
         else:
+            ## an srun step writes on another node, and on NFS the
+            ## output can be out of sight here for a while (issue #233)
+            await_visible(task.output)
             out_hash = self.cache.file_digest(task.output, verify='hash')
+        ## the record keeps an action's digests per source beside the
+        ## parts, outside the key (issue #292)
+        srcs   = self._code_sources(parts)
+        stored = parts if srcs is None else {**parts, 'sources': srcs}
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
-            json.dumps(parts, sort_keys=True, default=str), wall_ms)
+            json.dumps(stored, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
+        d = self.failures()
+        if d.pop(task.name, None) is not None:
+            self._write_failures(d)
+
+    ## ---- failures (issue #290) ---------------------------------------
+
+    def _failures_file(self):
+        return self.workdir / 'failed.json'
+
+    def failures(self):
+        '''{task name: {output, key, when, error}} of the tasks whose
+        last run failed and that have not succeeded since: what gb
+        status and gb why say of a local failure, which leaves no job
+        and no log behind it.'''
+        try:
+            d = json.loads(self._failures_file().read_text())
+        except (OSError, ValueError):
+            return {}
+        return d if isinstance(d, dict) else {}
+
+    def failure(self, task, parts=None, verify='stat'):
+        '''the failure on record for a task, or None: none is kept, or
+        the task now names another output or has another key (its
+        code, parameters or inputs moved since). a key that cannot be
+        taken now (an input missing) leaves the record standing.'''
+        fail = self.failures().get(task.name)
+        if not isinstance(fail, dict) or fail.get('output') != task.output:
+            return None
+        if fail.get('key') is None:
+            return fail
+        if parts is None:
+            try:
+                parts = self._parts(task, verify)
+            except (OSError, FlowError):
+                return fail
+        return fail if self._key(parts) == fail['key'] else None
+
+    def _write_failures(self, d):
+        f   = self._failures_file()
+        tmp = f.with_name(f'{f.name}.{os.getpid()}.tmp')
+        if not d:
+            f.unlink(missing_ok=True)
+            return
+        tmp.write_text(json.dumps(d, sort_keys=True, indent=1) + '\n')
+        os.replace(tmp, f)
+
+    def _failed(self, task, parts, exc):
+        '''a task failed: its error joins this run's, and is kept under
+        the workdir until the task next succeeds or its key moves.'''
+        self.run_errors.append(exc)
+        text = str(exc)
+        pre  = f'task {task.name}: '
+        d    = self.failures()
+        d[task.name] = {
+            'output': task.output,
+            'key':    self._key(parts) if parts is not None else None,
+            'when':   time.strftime('%Y-%m-%d %H:%M:%S'),
+            'error':  text[len(pre):] if text.startswith(pre) else text,
+        }
+        self._write_failures(d)
 
     def _run_pool(self, verify, executor, jobs, gpu_tokens=None):
         '''the wavefront: admit any task whose producers are settled,
@@ -1824,7 +1995,8 @@ class Flow:
         used         = 0                   # cpus in flight
         free_gpu     = list(gpu_tokens or ())
 
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
+        with _Pool(max_workers=jobs) as pool:
+            pool.on_interrupt = lambda: self._interrupted(running)
             while pending or running:
                 before = len(pending)
                 if first_err is None:
@@ -1872,6 +2044,7 @@ class Flow:
                             extra = fut.result()
                         except Exception as exc:
                             failed.add(t.name)
+                            self._failed(t, parts, exc)
                             if first_err is None:
                                 first_err = exc
                             continue
@@ -1888,6 +2061,38 @@ class Flow:
         if first_err is not None:
             raise first_err
         return ran
+
+    def _interrupted(self, running):
+        '''what an interrupt of the wavefront leaves (issue #238). a
+        tool took the interrupt with the process group and fails, its
+        output removed; a python action cannot be stopped in its
+        thread, so the tasks running are waited for, said in a line,
+        and recorded when they finish. a second interrupt ends the
+        wait, and what is still running has its output removed.
+        returns the Interrupted the cli reports.'''
+        names = [t.name for t, *_ in running.values()]
+        left  = dict(running)
+        if not all(f.done() for f in left):
+            print(f'interrupted; waiting for the task(s) running to '
+                  f'finish: {" ".join(names)} (interrupt again to stop '
+                  f'without them)', file=sys.stderr, flush=True)
+        try:
+            for fut in list(left):
+                t, t0, _, _, parts = left[fut]
+                try:
+                    extra = fut.result()
+                except Exception:
+                    del left[fut]
+                    continue
+                self._record(t, parts, t0, int((time.time() - t0) * 1000),
+                             extra)
+                del left[fut]
+        except KeyboardInterrupt:
+            pass
+        from .proc import ProcExecutor
+        for t, *_ in left.values():
+            ProcExecutor._discard(t.output)
+        return Interrupted(names, [t.name for t, *_ in left.values()])
 
     def _write_prov(self, task, parts, out_hash, t0, wall_ms, extra=None):
         '''one .prov.json sidecar per output, schema gabbro.prov/1.

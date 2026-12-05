@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 22:29 MST
+Updated 2026-12-03 22:50 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -30,6 +30,17 @@ input does not yet have the content it will have. At run time the
 engine decides again after each upstream task finishes, so a producer
 that rebuilds to byte-identical output spares its consumers (an
 example below shows it).
+
+A run can be interrupted at any time, with Ctrl-C or a SIGINT to its
+process group, and `gb run` again continues from where it stopped:
+every task that finished is recorded, and no output is left without
+its record. A tool that was running takes the interrupt and its
+output is removed. A python action cannot be stopped in the middle
+of a pool, so the run says which tasks it waits for and records each
+as it finishes; a second interrupt ends the wait and removes their
+outputs. One task at a time, the action takes the interrupt where it
+is and its output is removed. The run says in a line or two that it
+was interrupted and what was running, and exits with status 130.
 
 ## The task key
 
@@ -574,9 +585,13 @@ def build(f):
 ```
 
 Editing the constant in the helper module the flow imports, which
-the action reaches only through `steps.summary`, rebuilds the task;
-the change shows as the tool, and the action's `Path` is the standard
-library's, reached and not followed:
+the action reaches only through `steps.summary`, rebuilds the task.
+`gb why` says that the action's code changed and names the file and
+the function whose digest moved, here `steps.summary`, which reads
+the constant (the record keeps a digest per function and class the
+walk followed, beside the key; a record made before it kept them is
+answered with the first half of the sentence alone). The action's
+`Path` is the standard library's, reached and not followed:
 
 <!-- run -->
 ```sh
@@ -594,7 +609,7 @@ local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 2.0 a
 report will rebuild because:
-  tool changed
+  the action's code changed: steps.py (summary)
 reached and not followed, the environment (installed packages, the standard library, gabbro):
   /usr/lib/python3.11/pathlib.py
 local pool: 1 cpus (--jobs)
@@ -603,7 +618,7 @@ peak 3.0 a
 ```
 <!-- expect: peak 2.0 a -->
 <!-- expect: report will rebuild because: -->
-<!-- expect:   tool changed -->
+<!-- expect:   the action's code changed: steps.py (summary) -->
 <!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
 <!-- expect: /pathlib -->
 <!-- expect: peak 3.0 a -->

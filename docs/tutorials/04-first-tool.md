@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 22:38 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -294,6 +294,9 @@ stamped 2 of 2 files
 <!-- REUSE-IgnoreEnd -->
 
 The stamp keeps our first line below the header as the file's banner.
+A python file's purpose is read from the first sentence of its
+docstring instead, and a comment line above the docstring stays as
+written, unless it is that same sentence, which then goes.
 The attribution names us, the author of a new file, from git's
 `user.name` (or `--author`), in the form the maintainer's ruling of
 2026-09-04 gives every file (`scripts/gbheader.py`); a file that
@@ -476,7 +479,9 @@ back an array in numpy order, so `axes=[6, 4, 2]` is an array of shape
 `0` it is a different computation that happens to have the same shape.
 In the tree, this check becomes a function in
 `tests/tools/test_reference.py`, called from its `main()`, which is
-where `make reference` and ci find it.
+where `make reference` and ci find it. While it is being written,
+`python3 tests/tools/test_reference.py --build build-make --only runsum`
+runs that function alone, and every `test_runsum_*` beside it.
 
 ## Use it from a flow
 

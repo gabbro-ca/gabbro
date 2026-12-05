@@ -1,6 +1,6 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-10-12 00:02 MDT
+Updated 2026-12-03 22:37 MST
 
 In this tutorial we take the `flow.py` as tutorial 2 left it and run
 it, unchanged, on a SLURM cluster: we submit it and let the driver
@@ -269,9 +269,16 @@ gb cancel --targets rec2.rsf
 ```text
 cancelled 3 job(s): 175 178_1 179
 ```
-<!-- expect: cancelled 3 job(s): -->
+<!-- expect: cancel -->
 
 Three jobs: the recording, its element of the array, and the mean.
+`gb cancel` asks the queue first and cancels only what it still
+holds. On an idle cluster the jobs may have ended before we typed the
+command; it then cancels nothing and says so, `nothing to cancel;
+every job has ended: 175 178_1 179`, the status below reads `done`
+for every task, and the resume has nothing to submit. A job that had
+ended beside others that had not is named on a line of its own,
+`already ended, not cancelled`.
 The scheduler then goes one step further than the three we asked for.
 The array waits on all four recordings as one dependency, so when
 `rec2` is gone the array's dependency can never be met and
