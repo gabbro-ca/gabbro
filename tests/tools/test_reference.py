@@ -5689,6 +5689,143 @@ def test_dispersion(build, work):
     check('pickpanel qmin= above the panel ends the curve at once',
           p.returncode == 0 and np.count_nonzero(read_output(pk)) <= 1)
 
+    ## float64 in, float64 out (issue #195): a double gather is held,
+    ## transformed and its panel kept in double, fnorm= dividing in
+    ## double, where a float gather's panel is float. the gather and the
+    ## offsets hold values float32 cannot, so a narrowing anywhere fails
+    ## the double tolerance
+    x64 = x + 1e-7 * np.arange(nx) ** 2                    # [m]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ph64 = np.exp(-1j * 2 * np.pi * f[None, :] * x64[:, None]
+                      / np.where(c > 0, c, 1.0)[None, :])
+    u64  = np.fft.irfft(w[None, :] * ph64, n, axis=-1)
+    ax64 = [rsf.Axis(n, d, 0.0, 'Time', 's'),
+            rsf.Axis(nx, dx, 0.0, 'Offset', 'm')]
+    src8 = work / 'disp_in64.rsf'
+    write_double(src8, u64, ax64)
+    xf8  = work / 'disp_x64.rsf'
+    write_double(xf8, x64, [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    out8 = work / 'disp_out64.rsf'
+    for extra, norm, fn in [([], True, False), (['fnorm=y'], True, True),
+                            (['norm=n'], False, False),
+                            (['norm=n', 'fnorm=y'], False, True)]:
+        name = ' '.join(['x= double'] + extra)
+        p = run(build, 'dispersion', *args, f'x={xf8}', *extra, src8,
+                out=out8)
+        check(f'dispersion {name} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref, _, _ = dispersion_ref(u64, d, x64, vmin, vmax, nv, 5.0, 38.0,
+                                   norm=norm)
+        if fn:
+            ref = ref / ref.max(axis=0)
+        g8 = read_output(out8)
+        check(f'dispersion {name} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'dispersion {name} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == ref.shape and
+              np.allclose(g8, ref, rtol=DTOL, atol=DTOL * ref.max()),
+              f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
+
+    ## offsets from axis 2 are computed in double for a double gather.
+    ## o2 and d2 hold values float32 cannot, so narrowing the offsets
+    ## fails the double tolerance
+    o2a, d2a = 3.000000001, 12.345678912                   # [m]
+    xa  = o2a + np.arange(nx) * d2a                        # [m]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        pha = np.exp(-1j * 2 * np.pi * f[None, :] * xa[:, None]
+                     / np.where(c > 0, c, 1.0)[None, :])
+    ua  = np.fft.irfft(w[None, :] * pha, n, axis=-1)
+    srca = work / 'disp_in64a.rsf'
+    write_double(srca, ua, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                            rsf.Axis(nx, d2a, o2a, 'Offset', 'm')])
+    p = run(build, 'dispersion', *args, srca, out=out8)
+    if p.returncode == 0:
+        ref, _, _ = dispersion_ref(ua, d, xa, vmin, vmax, nv, 5.0, 38.0)
+        check('dispersion axis-2 offsets on double match numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion axis-2 offsets on double runs', False, p.stderr)
+
+    ## a two-sided double x= and offsets=causal keep the positive
+    ## branch, its traces moved in double
+    xs8  = np.concatenate([-x64[1:6][::-1], x64])
+    us8  = np.concatenate([u64[1:6][::-1] * 0.5, u64])
+    srcs = work / 'disp_in64s.rsf'
+    write_double(srcs, us8, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                             rsf.Axis(len(xs8), 1.0, 0.0, 'Trace', None)])
+    xfs  = work / 'disp_x64s.rsf'
+    write_double(xfs, xs8, [rsf.Axis(len(xs8), 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xfs}', 'offsets=causal', srcs,
+            out=out8)
+    if p.returncode == 0:
+        keep = xs8 > 0
+        ref, _, _ = dispersion_ref(us8[keep], d, xs8[keep], vmin, vmax, nv,
+                                   5.0, 38.0)
+        check('dispersion offsets=causal on double matches numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion offsets=causal on double runs', False, p.stderr)
+
+    ## x= is a table of offsets, not samples: the output's type follows
+    ## the gather. a double gather with a float x= is double, the
+    ## offsets widened exactly; a float gather with a double x= is float
+    xf4 = work / 'disp_x32.rsf'
+    write_input(xf4, x64.astype('=f4'), [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf4}', src8, out=out8)
+    if p.returncode == 0:
+        ref, _, _ = dispersion_ref(u64, d, x64.astype('=f4').astype('=f8'),
+                                   vmin, vmax, nv, 5.0, 38.0)
+        check('dispersion double gather, float x= is double and matches '
+              'numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'{out_format(out8)} max diff '
+              f'{np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion double gather, float x= runs', False, p.stderr)
+    p = run(build, 'dispersion', *args, f'x={xf8}', src, out=out8)
+    check('dispersion float gather, double x= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(xf8, x, [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf8}', src, out=out8)
+    check('dispersion [control] a double x= of float32 values gives a '
+          'float gather its float bytes',
+          p.returncode == 0 and
+          read_output(out8).tobytes() == got.tobytes(), p.stderr)
+    p = run(build, 'dispersion', *args, src, out=out8)
+    check('dispersion [control] a float gather still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## a float gather and its panel stay float (#195): the double run's
+    ## peak exceeds the float run's by at least half of the 4 bytes a
+    ## sample the gather gains
+    peaks = []
+    rngm  = np.random.default_rng(20261204)
+    big   = rngm.standard_normal((8, 200_000))
+    for name, fmt in (('disp_mem32', 'native_float'),
+                      ('disp_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 10.0, 10.0, 'Offset', 'm')],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'dispersion',
+                           ['vmin=100', 'vmax=500', 'nv=5', 'fmin=10',
+                            'fmax=10.01'], msrc, work / f'{name}_out.rsf')
+        check(f'dispersion {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('dispersion holds a float gather as float: its peak memory is '
+          'below the double run\'s by the gather',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 def beamsteer_ref(win, d, xy, x0, pmax, npnt, flo=None, fhi=None):
     n  = win.shape[-1]
@@ -5782,6 +5919,115 @@ def test_beamsteer(build, work):
     check('beamsteer refuses an even np=', p.returncode != 0)
     p = run(build, 'beamsteer', f'pmax={pmax}', src, out=out)
     check('beamsteer refuses a missing recs=', p.returncode != 0)
+
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## its panels summed in double, where a float input's stack=y sums
+    ## float panels. the windows are numpy's float64 irfft and the
+    ## receivers lie at UTM size, values float32 cannot hold
+    xy8  = xy + [500000.123456789, 4100000.987654321]       # [m]
+    x08  = xy8.mean(axis=0)
+    arr8 = np.stack(wins)
+    src8 = work / 'bs_in64.rsf'
+    write_double(src8, arr8, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Window', None)])
+    rf8  = work / 'bs_recs64.rsf'
+    write_double(rf8, xy8, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    out8 = work / 'bs_out64.rsf'
+    grid = [f'pmax={pmax}', f'np={npnt}']
+    for extra, xr, kw in [([], x08, {}), (['ref=0'], xy8[0], {}),
+                          (['fmin=8', 'fmax=20'], x08,
+                           dict(flo=8.0, fhi=20.0))]:
+        name = ' '.join(['recs= double'] + extra)
+        p = run(build, 'beamsteer', f'recs={rf8}', *grid, *extra, src8,
+                out=out8)
+        check(f'beamsteer {name} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([beamsteer_ref(a8, d, xy8, xr, pmax, npnt, **kw)[0]
+                        for a8 in arr8])
+        g8  = read_output(out8)
+        check(f'beamsteer {name} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'beamsteer {name} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == ref.shape and
+              np.allclose(g8, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, 'stack=y', src8,
+            out=out8)
+    if p.returncode == 0:
+        ref = sum(beamsteer_ref(a8, d, xy8, x08, pmax, npnt)[0]
+                  for a8 in arr8)
+        check('beamsteer stack=y on double sums the panels in double',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer stack=y on double runs', False, p.stderr)
+
+    ## recs= is a table of coordinates, not samples: the output's type
+    ## follows the input. a double input with a float recs= is double,
+    ## the coordinates widened exactly; a float input with a double
+    ## recs= is float
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, src8, out=out8)
+    if p.returncode == 0:
+        ref = np.stack([beamsteer_ref(a8, d, xy, x0, pmax, npnt)[0]
+                        for a8 in arr8])
+        check('beamsteer double input, float recs= is double and matches '
+              'numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'{out_format(out8)} max diff '
+              f'{np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer double input, float recs= runs', False, p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer float input, double recs= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(rf8, xy, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer [control] a double recs= of float32 values gives a '
+          'float input its float bytes',
+          p.returncode == 0 and
+          read_output(out8).tobytes() == got.tobytes(), p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, 'stack=y', src,
+            out=out8)
+    check('beamsteer [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## a float input and its panels stay float (#195): the double run's
+    ## peak exceeds the float run's by at least half of the 4 bytes a
+    ## sample the input gains
+    peaks = []
+    rngm  = np.random.default_rng(20261204)
+    big   = rngm.standard_normal((8, 200_000))
+    rfm   = work / 'bs_mem_recs.rsf'
+    write_input(rfm, (np.arange(16).reshape(8, 2) * 10.0).astype('=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(8, 1.0, 0.0, 'Receiver', None)])
+    for name, fmt in (('bs_mem32', 'native_float'),
+                      ('bs_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, 'Receiver', None)],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'beamsteer',
+                           [f'recs={rfm}', 'pmax=1e-3', 'np=3', 'fmin=10',
+                            'fmax=10.01'], msrc, work / f'{name}_out.rsf')
+        check(f'beamsteer {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('beamsteer holds a float input as float: its peak memory is '
+          'below the double run\'s by the input',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
 ## ---- pickdisp --------------------------------------------------------
