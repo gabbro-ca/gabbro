@@ -17,15 +17,18 @@ a seed are identical, so give each realisation its own
 (seed=1, seed=2, ...). The generator is splitmix64, the 64-bit
 form of the splittable generator of Steele, Lea and Flood
 (2014), and the normal variates come from Marsaglia's polar
-method (Marsaglia and Bray, 1964). Float data only; run dd
-first for anything else. The input streams block by block;
-nothing is held whole.
+method (Marsaglia and Bray, 1964). Float or double data; run
+dd first for anything else. The noise is drawn in double either
+way, and the output keeps the input's type: a double input takes
+the draws whole, a float one takes them narrowed to float, so one
+seed gives the same noise to both. The input streams block by
+block; nothing is held whole.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -62,6 +63,20 @@ static float interp(const float *src, int n, double p)
     return (float)((1.0 - f) * (double)src[k] + f * (double)src[k + 1]);
 }
 
+/* the same on a double trace, for a double input. */
+static double interp_d(const double *src, int n, double p)
+{
+    int    k;
+    double f;
+
+    if (p < 0.0)             p = 0.0;
+    if (p > (double)(n - 1)) p = (double)(n - 1);
+    k = (int)p;
+    if (k > n - 2) k = n - 2;
+    f = p - (double)k;
+    return (1.0 - f) * src[k] + f * src[k + 1];
+}
+
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "stretch: %s\n", msg);
@@ -96,11 +111,13 @@ int gb_tool_stretch(int argc, char **argv)
     gb_file    *out  = NULL;
     float      *data = NULL;
     float      *res  = NULL;
+    double     *ddat = NULL;    /* a double input's samples */
+    double     *dres = NULL;    /* and its output */
     gb_axis     ax1, oax;
     const char *rule_s, *s;
     char        label_buf[160], num_buf[64];
     double      power, dval;
-    int         rule, inverse, nin, nout, j, ival;
+    int         rule, inverse, nin, nout, j, ival, dbl;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -152,12 +169,11 @@ int gb_tool_stretch(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("stretch", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     nin = ax1.n;
@@ -177,7 +193,8 @@ int gb_tool_stretch(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to stretch");
         goto done;
     }
@@ -217,13 +234,20 @@ int gb_tool_stretch(int argc, char **argv)
             goto done;
         }
 
-        data = malloc((size_t)total * sizeof *data);
-        res  = malloc((size_t)ntr * (size_t)nout * sizeof *res);
-        if (data == NULL || res == NULL) {
+        if (dbl) {
+            ddat = malloc((size_t)total * sizeof *ddat);
+            dres = malloc((size_t)ntr * (size_t)nout * sizeof *dres);
+        } else {
+            data = malloc((size_t)total * sizeof *data);
+            res  = malloc((size_t)ntr * (size_t)nout * sizeof *res);
+        }
+        if (dbl ? ddat == NULL || dres == NULL
+                : data == NULL || res == NULL) {
             rc = fail_msg("out of memory");
             goto done;
         }
-        got = gb_read_floats(in, data, (size_t)total, &e);
+        got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+                  : gb_read_floats(in, data, (size_t)total, &e);
         if (got < 0) { rc = gbcli_fail("stretch", &e); goto done; }
         if (got < (ssize_t)total) {
             rc = fail_msg("the input ended early");
@@ -231,13 +255,18 @@ int gb_tool_stretch(int argc, char **argv)
         }
 
         for (tr = 0; tr < ntr; tr++) {
-            const float *srcp = data + tr * nin;
-            float       *dst  = res  + tr * nout;
+            const int64_t at = tr * nin;
+            const int64_t to = tr * nout;
 
             for (j = 0; j < nout; j++) {
                 double t = map_inv(rule, power, s0 + (double)j * ds);
 
-                dst[j] = interp(srcp, nin, (t - ax1.o) / ax1.d);
+                if (dbl)
+                    dres[to + j] = interp_d(ddat + at, nin,
+                                            (t - ax1.o) / ax1.d);
+                else
+                    res[to + j]  = interp(data + at, nin,
+                                          (t - ax1.o) / ax1.d);
             }
         }
 
@@ -350,13 +379,20 @@ int gb_tool_stretch(int argc, char **argv)
             goto done;
         }
 
-        data = malloc((size_t)total * sizeof *data);
-        res  = malloc((size_t)ntr * (size_t)nout * sizeof *res);
-        if (data == NULL || res == NULL) {
+        if (dbl) {
+            ddat = malloc((size_t)total * sizeof *ddat);
+            dres = malloc((size_t)ntr * (size_t)nout * sizeof *dres);
+        } else {
+            data = malloc((size_t)total * sizeof *data);
+            res  = malloc((size_t)ntr * (size_t)nout * sizeof *res);
+        }
+        if (dbl ? ddat == NULL || dres == NULL
+                : data == NULL || res == NULL) {
             rc = fail_msg("out of memory");
             goto done;
         }
-        got = gb_read_floats(in, data, (size_t)total, &e);
+        got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+                  : gb_read_floats(in, data, (size_t)total, &e);
         if (got < 0) { rc = gbcli_fail("stretch", &e); goto done; }
         if (got < (ssize_t)total) {
             rc = fail_msg("the input ended early");
@@ -364,14 +400,19 @@ int gb_tool_stretch(int argc, char **argv)
         }
 
         for (tr = 0; tr < ntr; tr++) {
-            const float *srcp = data + tr * nin;
-            float       *dst  = res  + tr * nout;
+            const int64_t at = tr * nin;
+            const int64_t to = tr * nout;
 
             for (j = 0; j < nout; j++) {
                 double t  = t0 + (double)j * td;
                 double sj = map_fwd(rule, power, t);
 
-                dst[j] = interp(srcp, nin, (sj - ax1.o) / ax1.d);
+                if (dbl)
+                    dres[to + j] = interp_d(ddat + at, nin,
+                                            (sj - ax1.o) / ax1.d);
+                else
+                    res[to + j]  = interp(data + at, nin,
+                                          (sj - ax1.o) / ax1.d);
             }
         }
 
@@ -382,6 +423,12 @@ int gb_tool_stretch(int argc, char **argv)
             goto done;
         }
         if (gb_copy_meta_skip(in, out, "stretch_", &e) != 0) {
+            rc = gbcli_fail("stretch", &e);
+            goto done;
+        }
+        /* the copy leaves the format behind: a float input is restored
+         * as native_float, as it always was, a double one as double */
+        if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
             rc = gbcli_fail("stretch", &e);
             goto done;
         }
@@ -397,7 +444,8 @@ int gb_tool_stretch(int argc, char **argv)
         }
     }
 
-    if (gb_write_floats(out, res, (size_t)ntr * (size_t)nout, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)ntr * (size_t)nout, &e)
+             : gb_write_floats(out, res, (size_t)ntr * (size_t)nout, &e)) < 0) {
         rc = gbcli_fail("stretch", &e);
         goto done;
     }
@@ -405,6 +453,8 @@ int gb_tool_stretch(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("stretch", &e);

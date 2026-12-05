@@ -1,0 +1,63 @@
+{
+ "box": {
+  "Lx": 100.0,
+  "Ly": 80.0,
+  "xmin": 0.0,
+  "xmax": 100.0,
+  "ymin": 0.0,
+  "ymax": 80.0,
+  "zbot": 120.0,
+  "z_sem_bottom": -120.0,
+  "margin": 0.0,
+  "zmargin": 0.0
+ },
+ "time": {
+  "m": 4,
+  "DT": 0.0005,
+  "NSTEP": 404,
+  "sample": 2,
+  "n_samples": 202,
+  "dt_courant": 0.0006553061276888478
+ },
+ "mesh": {
+  "hsem": 20.0,
+  "nex": 5,
+  "ney": 4,
+  "nz_solid": 6,
+  "nz_water": 0,
+  "elements": 120,
+  "nz_pml": 0
+ },
+ "clean_until": 0.03795362891645088,
+ "ppw": [
+  8.0
+ ],
+ "aspect_package": [
+  1.0
+ ],
+ "stations": [
+  {
+   "name": "G000000",
+   "x": 55.0,
+   "y": 47.0,
+   "depth": 0.0
+  },
+  {
+   "name": "G000001",
+   "x": 81.0,
+   "y": 21.0,
+   "depth": 0.0
+  },
+  {
+   "name": "G000002",
+   "x": 63.0,
+   "y": 52.0,
+   "depth": 30.0
+  }
+ ],
+ "source": {
+  "x": 37.0,
+  "y": 33.0,
+  "depth": 40.0
+ }
+}

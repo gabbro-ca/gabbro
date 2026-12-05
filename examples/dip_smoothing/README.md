@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-11-30 12:17 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -26,8 +26,8 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 ## The flow
 
 `math` makes four 25 Hz Ricker events on parallel lines
-$t = \tau + p\,x$ with $p = 0.12$ s/km, on 60 traces 25 m apart
-sampled at 4 ms, so the slope is $p\,\Delta x / \Delta t = 0.75$
+$t = \tau + p\thinspace x$ with $p = 0.12$ s/km, on 60 traces 25 m apart
+sampled at 4 ms, so the slope is $p\thinspace\Delta x / \Delta t = 0.75$
 samples per trace; `noise` adds seeded noise of rms 0.2. `dip`
 estimates the slope field from the noisy panel alone. `f.map` then
 runs `pwsmooth rect=5` along the estimated dip over the noise-free
@@ -82,8 +82,8 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   is whole and 0.46 in the four traces at each side, where it clips.
 - **Across traces, the events are filtered in time, exactly as
   predicted.** For events on parallel lines, trace $j + l$ is trace
-  $j$ delayed by $l\,p\,\Delta x$, so a triangle across traces is a
-  filter in time with the triangle's response at $f\,p\,\Delta x$:
+  $j$ delayed by $l\thinspace p\thinspace\Delta x$, so a triangle across traces is a
+  filter in time with the triangle's response at $f\thinspace p\thinspace\Delta x$:
   $\left[\sin(\pi f r p \Delta x) / (r \sin(\pi f p \Delta x))\right]^2$.
   `check.py` applies that filter to the noise-free panel itself and
   requires `smooth`'s output to match it within $10^{-5}$ of the

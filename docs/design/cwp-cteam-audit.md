@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-17 09:43 MST.**
+**Updated 2026-12-03 14:26 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -117,7 +117,9 @@ citation hygiene plus one licensing constraint on the ANT work
    and the list has its own document:
    `docs/design/authorship-offers.md`**, the running record of
    who is owed what, on what it hinges, and where each offer
-   stands. Owed, on the adopted test: Daniel O'Connell (and
+   stands. Owed, on the adopted test: Daniel O'Connell (**offered
+   and accepted 2026-11-30**, the fourth author; noted here
+   2026-12-03 14:26 MST) (and
    whether the Garvey and others TLE authors join him), Cullen
    Young, Adesh Pandey, Madeleine Pels, Daniel Davis, Can Oren,
    Cameron Powell, and Ahmed Ahmed, whose offer was **sent and accepted 2026-09-25**, the first of the eight to close. Citation only, confirmed 2026-09-14: Sjoerd
@@ -528,7 +530,7 @@ instead of a regular $\Delta s$ grid. So the four collapse to one
 tool with two parameters: receiver rank, and delay model.
 
 $$p = \frac{\sin\theta}{v_0}, \qquad \text{out}(\omega, r) =
-\sum_s \text{in}(\omega, r, s)\, e^{\,i 2\pi\omega t_s}$$
+\sum_s \text{in}(\omega, r, s)\thinspace e^{\thinspace i 2\pi\omega t_s}$$
 
 | program | delay model | receiver rank | notes |
 |---|---|---|---|
@@ -568,7 +570,7 @@ carries three separate index errors.
    origin. Correct only when $\Delta s = \Delta x$ and $o_x = 0$.
 4. **Off-by-one delay, and the source origin never enters.**
    `tx += xdt` fires before first use, so shot 0 receives
-   $\Delta s\,p$ rather than 0, and `os` is read and then unused.
+   $\Delta s\thinspace p$ rather than 0, and `os` is read and then unused.
    The encoded gather is referenced to an origin one shot spacing
    from the survey's.
 5. **$v_0$ is unrecoverable from the output.** Axis 3 is written in
@@ -774,7 +776,9 @@ Applied to the live cases:
   an offer to Claerbout, Thomson, Konno and Ohmachi, and everyone
   else it cites.
 - **Daniel O'Connell: offer**, unchanged. `hvsr/` carries a real
-  `Provenance:` line. Top row.
+  `Provenance:` line. Top row. (Offered and accepted 2026-11-30: he
+  is the fourth author, `docs/design/authorship-offers.md`. Noted
+  here 2026-12-03 14:26 MST.)
 - **The maintainer's own work** triggers nothing, being his.
 
 The test for the middle row is factual: **is that author's
@@ -944,7 +948,9 @@ costs nothing to comply with.
 2. The authorship offer to Daniel O'Connell (Harvard, MIT, LANL per
    the Zenodo record), and whether the Garvey and others authors
    join it. Relicensing consent is not needed, CC-BY already
-   grants it; the offer is still owed.
+   grants it; the offer is still owed. (Offered and accepted
+   2026-11-30: he is the fourth author,
+   `docs/design/authorship-offers.md`. Noted here 2026-12-03 14:26 MST.)
 3. Resolve the bracketed placeholder citation once the TLE paper is
    out.
 4. The verification anchor of `passive-suite.md` sect. 4 stands:
@@ -1233,7 +1239,9 @@ literature:
   convergence curve. `agirard/Mxcorr_allcomp_rms_gpu.cu` cites it
   in-source with equation numbers ("eqs 8-9") and reproduces the
   formula, so the derivation is already anchored:
-  $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\,\overline{x_{j,n}}\Big|^2}$$
+
+    $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\thinspace\overline{x_{j,n}}\Big|^2}$$
+
 - **Girard, A.J. (2020). Direct migration of ambient seismic data.
   *Geophysical Prospecting* 68. doi:10.1111/1365-2478.12792.**
   Same volume, adjacent DOI.
@@ -1324,7 +1332,7 @@ rotation is per-pair: the file states
 so swapping receiver and master turns the azimuth by $180°$, giving
 $R \to -R$ and $T \to -T$ while $Z$ and $P$ are unchanged. Hence
 
-$$C_{ij}(A,B) = (-1)^{h}\,\overline{C_{ji}(B,A)}, \qquad h = \#\{\text{horizontal components in } (i,j)\}$$
+$$C_{ij}(A,B) = (-1)^{h}\thinspace\overline{C_{ji}(B,A)}, \qquad h = \text{#}\lbrace\text{horizontal components in } (i,j)\rbrace$$
 
 So RR, TT, RT, TR, ZZ, PP, PZ, ZP carry $+$, and the mixed
 horizontal-scalar blocks RZ, ZR, TZ, ZT, RP, PR, TP, PT carry
@@ -1351,7 +1359,7 @@ the same file, which is narrower than the directive implies. The
 spec must say so, and the cpu/gpu agreement gate must cover the
 decon-on case where no symmetry shortcut exists.
 
-**Recommended shape: one tool.** Component count $n \in \{1,3,4\}$
+**Recommended shape: one tool.** Component count $n \in \lbrace 1,3,4\rbrace$
 inferred from the number of inputs, $n^2$ outputs, rotation
 optional for $n \ge 3$, multi-GPU unconditional, Hermitian symmetry
 used whenever the two input sets are the same file. That replaces
@@ -1367,7 +1375,7 @@ lines today, nearly all of it duplicated.
   tool, not a separate program.
 - `claude/Mxcorr_ellipticity.cu` (543 lines) computes Rayleigh-wave
   ellipticity from ambient noise,
-  $\alpha(f) = (-i\,C_{ZR} + i\,C_{RZ})/C_{ZZ}$, water-level
+  $\alpha(f) = (-i\thinspace C_{ZR} + i\thinspace C_{RZ})/C_{ZZ}$, water-level
   regularized, entirely in the frequency domain with no inverse
   FFT, radial defined by per-pair azimuth. It consumes the
   nine-component output rather than competing with it. **In phase 7
@@ -1650,7 +1658,7 @@ correlated ambient ZZ virtual-shot-gather volume:
    (1993) and Meyer and others (2003), with embedded and intrinsic
    metric variants.
 3. **Sloth ratio** (`ifdg_ratio.c` 114):
-   $s^2 = V^*\,\nabla^2 V / [(i\omega)^2(|V|^2 + \epsilon|V|^2_{ref})]$
+   $s^2 = V^*\thinspace\nabla^2 V / [(i\omega)^2(|V|^2 + \epsilon|V|^2_{ref})]$
    with a median-scaled confidence mask. `Mifdg.c` fuses stages 2
    and 3; `Mifdg_pseudospectral.c` is a regular-grid reference twin
    that swaps the cotangent stencil for the exact spectral symbol
@@ -1711,6 +1719,21 @@ files stay unread. Davis's authorship offer stands on the adopted
 test, his unpublished code being in the tree, and is already on
 the ledger's offer list.
 
+**RULED 2026-11-30, added 2026-11-30 12:15 MST: the mode
+isolation cites Pels and others (2027).** The maintainer's word:
+the f-k polydip tool uses the Pels manuscript, soon to be
+submitted, Pels, Shragge and Girard (2027) with probably one to
+three more authors, its title on 2026-11-30 12:16 MST
+"Polynomial *f-k* Mode Separation". The three polydip rows below
+therefore read
+`Algorithm: Pels and others (2027)`; until this ruling they read
+`Algorithm: Davis and others (2026)` through "as above".
+`gridded_nufft_core.c`, the transform of the nonuniform variant,
+follows them through its own "as above"; the ruling did not name
+that row. Davis and others (2026) remains the anchor of the rest
+of the directory. The tool is not specified before the paper is
+out (issue #104).
+
 | file | lines | header | derivation | verdict | provenance |
 |---|---|---|---|---|---|
 | `Mifdg.c` | 485 | none, **flagged** | none declared | reimplement | `original work.` + `Algorithm: Davis and others (2026)` |
@@ -1718,7 +1741,7 @@ the ledger's offer list.
 | `Mlapcot.c` | 221 | none, **flagged** | none declared | reimplement | as above, + Pinkall and Polthier (1993), Meyer and others (2003) |
 | `lapcot_core.c`, `.h` | 745 | CSM 2026, GPL block; `.h` names Shragge | none declared | reimplement | as above |
 | `ifdg_ratio.c` | 114 | CSM 2026, GPL block | none declared | reimplement | `Algorithm: Davis and others (2026)` |
-| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | as above |
+| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | `Algorithm: Pels and others (2027)`, ruled 2026-11-30 |
 | `Mpolydipfilter3d_nonuniform.c` | 807 | CSM 2026, no GPL text | none declared | reimplement | as above |
 | `polydip_core.c`, `.h` | 720 | CSM 2026, GPL block; `.h` generated | none declared | reimplement | as above |
 | `gridded_nufft_core.c` | 416 | CSM 2026, GPL block | none declared | reimplement | as above, + Greengard and Lee (2004) |
@@ -2363,3 +2386,40 @@ pull requests do not touch the same lines.
 crosses, and the tools do not call it. scikit-fmm, which the programs
 call, is BSD-3; the tools do not call it either, and its source was
 not read: how its marcher behaves was learned by running it.
+
+## `sem3d_bridge`, read 2026-12-01 and 2026-12-02
+
+Added 2026-12-02 10:16 MST. Ahmed M. Ahmed's SPECFEM3D survey helper,
+the 3-D counterpart of his `m8r_specfem2d/` above. It is not in
+CWP_CTEAM: he sent it to the maintainer as tarballs,
+`sem3d_bridge_2026-11-29.tgz` (read on 2026-12-01 for the port's
+plan) and `sem3d_bridge_2026-12-02.tgz` (sha256
+`79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`,
+the version ported), which adds land topography, a C-PML, and a
+`LICENSE` (the Apache-2.0 text) and `NOTICE` ("sem3d_bridge
+(sfspecfem3d), Copyright 2026 Ahmed Ahmed") at its top. Its python
+files carry no header of their own; the `NOTICE` says the licence
+"applies to every file of the package except the two below", the
+two SPECFEM3D templates. The maintainer ruled on 2026-12-02 at 09:40
+MST (issue #194) that its RSF route joins the SPECFEM3D bridge as its
+survey mode (ADR 0075, `docs/specs/specfem3d-bridge-v1.md` sect. 11).
+
+| file | header | read | verdict | crossing as | owner |
+|---|---|---|---|---|---|
+| `bridge/sfspecfem3d.py`, `sem3_deck.py`, `sem3_io.py`, `selftest.py`, `example/make_model.py`, `example/run.sh`, `example/from_arrays.py` | none; the package's `LICENSE` and `NOTICE` (Apache-2.0) cover them | in full, 2026-12-01 and 2026-12-02 | **A, port** | `python/gabbro/bridge/specfem3d_survey.py`, `tests/bridge/test_specfem3d_survey.py`, `tests/bridge/data/make_sf3d_survey.py` | Ahmed M. Ahmed, by his statement |
+| `bridge/rsf_io.py` | none; by `bridge/README.md` "verbatim from caewave2d v3 m8r/rsf_io.py", its author's earlier RSF reader | not opened | **does not cross** (`gabbro.io.rsf` replaces it) | n/a | the author's |
+| `bridge/sem3_bridge.py` | none; the command of another wave code's input files | not opened | **does not cross** | n/a | the author's |
+| `bridge/templates/Par_file`, `Mesh_Par_file`, `LICENSE-GPL-3.0.txt` | SPECFEM3D's own files, GPL-3.0-or-later, by the package's `NOTICE` | the two templates by their key lines only | **C, do not cross**: the caller's templates are patched instead | n/a | SPECFEM3D's authors |
+| `build_specfem3d.sh` | none; a cluster build script | in full | **does not cross** | n/a | the author's |
+| `LICENSE`, `NOTICE` | the Apache-2.0 text; the attribution | in full | **carried** byte for byte in `third_party/sem3d_bridge/` | n/a | the author's |
+| `README.md`, `bridge/README.md`, `MANIFEST.md5` | none | in full | reference only | n/a | the author's |
+
+His statement on Slack, 2026-12-02 08:32 MST, is quoted in
+`third_party/sem3d_bridge/MANIFEST.toml`: the licence, that the two
+templates are not his and are not to be carried, and "No other
+SPECFEM3D text or code is in the package." Its `bridge/README.md`
+says the facts it states of SPECFEM3D's behaviour were read from
+SPECFEM3D's source at the commit its templates come from; facts are
+not expression, the port carries none of SPECFEM3D's text, and its
+statement covers the code. The package's own RSF reader stays
+unopened: gabbro has its own reader, and the port has no use for it.

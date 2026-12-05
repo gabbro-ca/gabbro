@@ -1,6 +1,6 @@
 # Response to the internal review of 2026-09-26
 
-Updated 2026-09-26 12:56 MDT
+Updated 2026-11-30 12:17 MST
 
 We thank the reviewer for the second pass. Every finding arrived as a
 script that exits 1 while its defect is present, so each answer below
@@ -136,7 +136,7 @@ names the item. "Ruling n" is row n of the triage's sect. 9a.
 | 4.11 S1, S2, S3 | S1: gabbro-passive ci now runs the cuda job on a card; S2: `ellipticity` refuses `o1 != 0` under `side=`; S3: `fft3` writes a zero centred origin as `0` | (p) `50d1e20`, (p) `a4c66fe`, `80db8e5` |
 
 The wa_dnr synthetic of `make_synthetic.py --nt 3000 --nwin 64 --nsta
-8`, whose curve is $c(f) = 800 + 1200\, e^{-f/2}$ m/s, moved as
+8`, whose curve is $c(f) = 800 + 1200\thinspace e^{-f/2}$ m/s, moved as
 follows between the builds the review saw and batch 2:
 
 | quantity | before | after |
@@ -182,7 +182,7 @@ and c01 now drive `scripts/test_examples.py` and the mutant steps of
 `ci.yml` as written; e16 crashed on the refusal it asked for and now
 reports it; n04 accepts a refusal by name under both `sym=` settings,
 since we refuse coincident receivers rather than sign them (ruling
-27); f11's verdict is restated as $0.7\, n_2 / n_{\mathrm{live}}$, the
+27); f11's verdict is restated as $0.7\thinspace n_2 / n_{\mathrm{live}}$, the
 scale `norm=y` now writes. Each still fails on the unfixed tree. n02,
 t11 and u22 were amended to the ruled behavior of `quantile`, an empty
 output and `stretch`'s sentence.

@@ -22,7 +22,8 @@ Nothing is padded unless asked. n1= zero-pads the trace to that
 length first (it never cuts: run window for that), and opt=y
 rounds the length up to the next one whose prime factors are
 2, 3, 5, 7, and 11, which is worth doing for a prime length and
-for little else. The forward transform records the length it
+for little else; past 2146636800, the last such length an int
+holds, it is refused. The forward transform records the length it
 used, and the origin, interval, label, and unit it replaced, as
 fft1_ keys in the header.
 
@@ -30,8 +31,9 @@ inv=y takes a half spectrum back to a real trace of the recorded
 length (or n1=, or twice the spectrum's length less two when the
 file says nothing), restoring the recorded origin, label, unit,
 and interval as typed, so a round trip gives back the axis it
-started from. The imaginary parts of the zero and Nyquist bins
-are ignored, since a real trace has none.
+started from. A half spectrum of more than 1073741824 bins has no
+real length an int holds, and is refused. The imaginary parts of
+the zero and Nyquist bins are ignored, since a real trace has none.
 
 norm= names which direction carries the 1/n: backward (the
 default) leaves the forward sum unscaled and divides the

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -13,10 +14,18 @@ the pieces membrane, noisecorr, noisesrc, velbody and recovery share
 (docs/specs/noise-synthetics-v1.md sect. 2): the parameter readers
 with the tools' refusals, the gridded field on x, y and a third axis,
 its cell centres, and the source table. numpy only.
+
+Each of these tools is a function first (ADR 0046, the amendment of
+2026-12-01): run() refuses through refusal(prog), which raises
+gabbro.ToolError, and reads each input through read_field or
+read_table, which take a path or a store. Tool is the command line's
+side: it turns the strings of main(argv) into the typed arguments.
 '''
 import numpy as np
 
+from .. import ToolError
 from ..io import rsf
+from ..io.store import as_store
 
 
 class Tool:
@@ -81,6 +90,21 @@ class Tool:
         return val
 
 
+def refusal(prog):
+    '''the refusal of a tool's function: fail(msg) raises ToolError
+    with the sentence the command line prints after the tool's name.'''
+    def fail(msg):
+        raise ToolError(prog, msg)
+    return fail
+
+
+def given(fail, name, val):
+    '''an argument that has no default must be given.'''
+    if val is None:
+        fail(f'{name}= must be given')
+    return val
+
+
 def centres(ax):
     '''sample coordinates of one axis.'''
     return ax.o + ax.d * np.arange(ax.n)
@@ -92,14 +116,14 @@ def read_field(path, fail, what='the input'):
     layer or elevation) on axis 3.
 
     Args:
-        path (str):      rsf file
+        path:            rsf file, or a store
         fail (callable): the tool's refusal
         what (str):      the field's name in a refusal
 
     Returns:
         tuple: values [n3, ny, nx] float64, the three axes
     '''
-    src = rsf.open(path)
+    src = as_store(path)
     ax  = list(src.axes)
     if len(ax) > 3 and int(np.prod([a.n for a in ax[3:]])) > 1:
         fail(f'{what} has more than three axes')
@@ -108,7 +132,7 @@ def read_field(path, fail, what='the input'):
         i = len(ax) + 1
         ax.append(rsf.Axis(1, float(hdr.get(f'd{i}', 1.0)), float(hdr.get(f'o{i}', 0.0)),
                            hdr.get(f'label{i}'), hdr.get(f'unit{i}')))
-    if src.data_format == 'native_complex':
+    if np.dtype(src.dtype).kind == 'c':
         fail(f'{what} must be real')
     val = np.asarray(src.array, dtype='=f8').reshape(ax[2].n, ax[1].n, ax[0].n)
     return val, ax[:3]
@@ -126,8 +150,9 @@ def same_plane(ax, bx, tol=1e-6):
 
 
 def read_table(path, ncol, fail, what):
-    '''a float table with at least ncol columns on axis 1, rows on axis 2.'''
-    src = rsf.open(path)
+    '''a float table with at least ncol columns on axis 1, rows on axis 2,
+    from a path or a store.'''
+    src = as_store(path)
     n1  = src.axes[0].n
     if n1 < ncol:
         fail(f'{what} needs n1 >= {ncol}, not {n1}')

@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-11-15 14:03 MST
+Updated 2026-12-03 14:56 MST
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -101,9 +101,9 @@ traces at the same offset, is refused.
 
 The transform (Park, Miller and Xia 1998):
 
-$$U_j(\omega) = \sum_t u_j(t)\,e^{-i\omega t}\,\Delta t, \qquad
-A(\omega, c) = \frac{1}{m(\omega)}\left|\sum_{j:\,|U_j(\omega)| > 0}
-\frac{U_j(\omega)}{|U_j(\omega)|}\,e^{+i\omega |x_j| / c}\right|,$$
+$$U_j(\omega) = \sum_t u_j(t)\thinspace e^{-i\omega t}\thinspace\Delta t, \qquad
+A(\omega, c) = \frac{1}{m(\omega)}\left|\sum_{j:\thinspace|U_j(\omega)| > 0}
+\frac{U_j(\omega)}{|U_j(\omega)|}\thinspace e^{+i\omega |x_j| / c}\right|,$$
 
 with $m(\omega)$ the count of traces whose spectrum is nonzero at
 $\omega$ (changed 2026-09-26, the 2026-09-26 review's 4.3; it was
@@ -169,8 +169,8 @@ reference: `ref=` a receiver index, default the array's centroid
 recording array"). The beam at $\vec p$ undoes that delay in the
 frequency domain, exactly for fractional delays,
 
-$$B(\omega, \vec p) = \frac{1}{n_2}\sum_j U_j(\omega)\,
-e^{+i\omega\,\vec p\cdot(\vec x_j - \vec x_0)},$$
+$$B(\omega, \vec p) = \frac{1}{n_2}\sum_j U_j(\omega)\thinspace
+e^{+i\omega\thinspace\vec p\cdot(\vec x_j - \vec x_0)},$$
 
 and the panel is the semblance over the window (Neidell and Taner
 1971, the "stacking semblance" of Cole 1995),
@@ -444,7 +444,7 @@ maintainers are the authors of the usage papers.
   that is picked and plotted in velocity. Harmonising them would
   make one of the two worse.
 - **D6, record the convention in the output header. Suggested
-  2026-09-24, not decided; the maintainer likes it.** Conventions
+  2026-09-24; ruled 2026-12-03: adopted, for 1.1.** Conventions
   that live only in a description are conventions a downstream
   consumer can misread in silence, and this project has already
   paid for one: the WA DNR comparison found the reference naming
@@ -469,8 +469,17 @@ maintainers are the authors of the usage papers.
   WA DNR comparison found differing between gabbro and the
   reference, and for ZZ that difference does not show.
 
+  **Ruled 2026-12-03 14:56 MST, the maintainer (issue #69): adopted, for
+  1.1.** A tool whose output depends on a directional convention
+  writes it into the header as a key. The key names, the tools that
+  carry them and what a consumer does with an older file that lacks
+  the key are fixed in the pull request that adds them. A new key is
+  a minor by `docs/versioning.md` sect. 3, so nothing changes in
+  1.0.0 and nothing written against 1.0.0 breaks.
+
 - **D7, `qmin=` is a fraction of the panel maximum, not a
-  coherence. Raised 2026-09-25, not decided.** `pickpanel` ends a
+  coherence. Raised 2026-09-25; ruled 2026-12-03: `qmin=` stays, and
+  a second parameter is added beside it in 1.1.** `pickpanel` ends a
   curve where the corridor maximum falls below `qmin=` times the
   panel's *global* maximum. That is self-scaling, which sounds
   safe and is not: on a uniformly weak panel the floor scales down
@@ -497,6 +506,15 @@ maintainers are the authors of the usage papers.
   `dispersion_live=` gives; the WA DNR numbers above were read on
   the old scale and want measuring again. The decision itself is
   unchanged and still open.
+
+  **Ruled 2026-12-03 14:56 MST, the maintainer (issue #70): `qmin=` keeps
+  its meaning, and a second parameter beside it gives the floor in
+  units of the panel's own noise floor, in 1.1.** Replacing `qmin=`
+  after 1.0.0 would change what a parameter means, a major by
+  `docs/versioning.md` sect. 3; a new parameter whose default keeps
+  today's behaviour is a minor. Its name, its default multiple of
+  the noise floor and what a panel with `norm=n` does are fixed in
+  the pull request that adds it.
 
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.

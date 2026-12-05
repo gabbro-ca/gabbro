@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-11-15 13:30 MST
+Updated 2026-12-03 03:48 MST
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -26,7 +26,7 @@ the maintainer (sect. 8); ruled 2026-09-27 12:16 MDT, D8.
 
 **Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
 of the 2026-09-26 triage: "unpick a column whose arrival
-$r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag,
+$r\thinspace \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag,
 counted and said". Past the last lag the fold holds no arrival, and
 what the image finds there is not the mode: on `n07`'s 10.5 km pair,
 whose arrival passes the fixture's 8 s above 4.38 Hz, tier 1 under
@@ -64,7 +64,7 @@ one at the other. The same constant, doubled, decided whether the
 flat sweeps are skipped after the reference seed; that test is now
 the same measure at two, one cycle. Only this tolerance changed:
 tier 2 is the maintainer's pinned Wendian design, and its presets,
-step schedule, seeds, score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$
+step schedule, seeds, score $n_{\mathrm{picks}}\thinspace e^{-\mathrm{RMS}/0.5}$
 and refinement are as they were. **`n07` still fails on tier 2**,
 and the 08:27 note's reading of why does not hold for it: on its
 10.5 km pair the reference-seeded picker returns no pick at any
@@ -253,22 +253,22 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    transform's $e^{-i\omega t}$ sign, the far-field term of item 3),
    whichever branch the field's energy is on. **The symmetric trace**
    $u_s(\tau) = \tfrac12(u(\tau) + u(-\tau))$, velocity-filtered to
-   $[r/v_{f\max},\, r/v_{f\min}]$ with seislib's 5 percent cosine
+   $[r/v_{f\max},\thinspace r/v_{f\min}]$ with seislib's 5 percent cosine
    ends, mirrored to negative lag; its real spectrum
-   $\mathrm{Re}\,S_s(f)$ is the Bessel-shaped cross-spectrum of a
+   $\mathrm{Re}\thinspace S_s(f)$ is the Bessel-shaped cross-spectrum of a
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
 
-   $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+    $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
 
-   on `nv=` velocities from `vmin=` to `vmax=` and the frequency
-   grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
-   or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
-   first review's 3.1) undoes the far-field phase of the causal
-   branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
-   at $c(f)$ is a ridge of value one at $c(f)$ and not
-   $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
-   beside it, one cycle apart in $1/c$.
+    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
+    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
+    or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
+    first review's 3.1) undoes the far-field phase of the causal
+    branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
+    at $c(f)$ is a ridge of value one at $c(f)$ and not
+    $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
+    beside it, one cycle apart in $1/c$.
 4. **The cycle jump** at $(f, v)$:
    $\Delta v = \big|v - 1/(1/(r f) + 1/v)\big|$, the velocity
    difference of one cycle in $r f / c$.
@@ -277,7 +277,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    first column and afterwards the last pick plus the reference
    curve's change since the last picked frequency; the proximity
    width is
-   $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\, \min(\texttt{sigmin}, \Delta v),\, \texttt{sigma})$, its floor
+   $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\thinspace \min(\texttt{sigmin}, \Delta v),\thinspace \texttt{sigma})$, its floor
    never above one cycle (changed 2026-09-26, the 2026-09-26
    review's 4.2; the floor was `sigmin=` alone); every local
    maximum of the column above `amin=` times the column's maximum
@@ -288,12 +288,12 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    reference cannot choose the cycle and the column is refused,
    the count said per pair on stderr (added 2026-09-26); otherwise
    the best is the pick unless it sits more than `jump=`
-   $\times\,\sigma$ from the last pick, in which case the column is
+   $\times\thinspace\sigma$ from the last pick, in which case the column is
    skipped. Under `repick=y` (added 2026-09-27, rulings 33 and 34) a
    best more than half a cycle, $\tfrac12 \Delta v(f, c_{\mathrm{ref}})$,
    from the reference is set aside and the column chosen again with
    $v_\mathrm{pred} = c_{\mathrm{ref}}(f)$, as at the first column,
-   the pick held to `jump=` $\times\,\sigma$ from the reference
+   the pick held to `jump=` $\times\thinspace\sigma$ from the reference
    rather than from the last pick; the count of such columns is said
    per pair. Fewer than `minpicks=` picks fails the pair. A pair of
    stations at one point ($r = 0$) is dropped, counted, and named
@@ -304,7 +304,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    columns between the first and last pick are linearly
    interpolated; outside the picked span the curve is zero (D3).
 7. **Zero crossings** (diagnostic, Kästle's enumeration as seislib
-   does it): the sign changes of $\mathrm{Re}\,S_s$ between `fmin=`
+   does it): the sign changes of $\mathrm{Re}\thinspace S_s$ between `fmin=`
    and `fmax=`, linearly interpolated in frequency; a crossing
    with a positive left value (the curve falling through zero, as
    $J_0$ does at its first zero) matches the odd-numbered zeros of
@@ -324,38 +324,38 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
 
-   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+    $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
 
-   over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
-   folded trace's length, so the window spans nine independent
-   frequencies, along the reference's shape through the pick. It
-   lies in $[-1, 1]$ and is near one on a ridge. The image at the
-   pick's own frequency is one by construction, for noise too, so
-   no statistic of one column separates the two; away from it
-   noise's phase is random, the image there has mean zero and
-   variance one half, and $q$ for noise sits near $1/9$ with a
-   spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
-   the columns of six noise-only pairs, the columns being
-   correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
-   percent of its peak). A floor on $q$ is D6's and stays deferred.
-   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
-   `qfloor=`, set by the user and off by default; a tier 1 pair whose
-   mean* $q$ *over its picks is under it is dropped and named (D6).*
+    over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
+    folded trace's length, so the window spans nine independent
+    frequencies, along the reference's shape through the pick. It
+    lies in $[-1, 1]$ and is near one on a ridge. The image at the
+    pick's own frequency is one by construction, for noise too, so
+    no statistic of one column separates the two; away from it
+    noise's phase is random, the image there has mean zero and
+    variance one half, and $q$ for noise sits near $1/9$ with a
+    spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
+    the columns of six noise-only pairs, the columns being
+    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
+    percent of its peak). A floor on $q$ is D6's and stays deferred.
+    *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
+    `qfloor=`, set by the user and off by default; a tier 1 pair whose
+    mean* $q$ *over its picks is under it is dropped and named (D6).*
 9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
 
-   $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+    $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
 
-   with $c_\mathrm{ref}$ linear between the points of `ref=` and held
-   beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
-   the fold holds, $(n_s - 1)\, d_1$ with
-   $n_s = \min(i_0 + 1,\, n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
-   on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
-   column there is zeroed, so the ridge never picks it, and both
-   tiers' curves are cut there as `minlam=` cuts (D7); a tier left
-   with fewer than `minpicks=` columns is not tried. The count per
-   pair is said on stderr.
+    with $c_\mathrm{ref}$ linear between the points of `ref=` and held
+    beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
+    the fold holds, $(n_s - 1)\thinspace d_1$ with
+    $n_s = \min(i_0 + 1,\thinspace n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+    on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
+    column there is zeroed, so the ridge never picks it, and both
+    tiers' curves are cut there as `minlam=` cuts (D7); a tier left
+    with fewer than `minpicks=` columns is not tried. The count per
+    pair is said on stderr.
 
 ## 3b. Tier 2, pinned
 
@@ -402,10 +402,10 @@ Two layers, with two provenances:
   at the head of this spec*), else
   sweeps flat references, each constant over $\max(0.1, f_{\min})$
   to $\min(f_{\max}, 5)$ Hz, from `vmin=` to
-  $\max(\min(v_{\max}, 1.5\, v_{\mathrm{ref},0}),\ v_{\min} + 0.3)$ in 0.3 km/s steps, at most
+  $\max(\min(v_{\max}, 1.5\thinspace v_{\mathrm{ref},0}),\ v_{\min} + 0.3)$ in 0.3 km/s steps, at most
   29 of them, where $v_{\mathrm{ref},0}$ is the reference's first value,
   at its lowest frequency, and keeps the best score
-  $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
+  $n_{\mathrm{picks}}\thinspace e^{-\mathrm{RMS}/0.5}$; then
   `maxiter=` refinements, each the first preset and step that yields
   four picks, with the reference replaced by the binned median of
   the picks (0.05 Hz bins, Savitzky-Golay), blended as 0.35 of that
@@ -445,7 +445,7 @@ arithmetic the reference repeats, exact where it moves values:
 
 - **T1, a non-dispersive pair** (fixture changed 2026-09-26, the
   first review's 3.1): the diffuse-field correlation whose
-  symmetric spectrum is $w(f)\,J_0(2\pi f r / c_0)$ (Aki 1957),
+  symmetric spectrum is $w(f)\thinspace J_0(2\pi f r / c_0)$ (Aki 1957),
   whose causal branch carries the far-field $\pi/4$ a delayed pulse
   lacks, through the tool with a flat reference at $c_0$: the curve
   equals $c_0$ within one velocity sample of the image across the
@@ -461,7 +461,7 @@ arithmetic the reference repeats, exact where it moves values:
   is asserted as such (the pair is dropped or the curve is the
   alias), so nobody mistakes v1 for v2.
 - **T3, the zero crossings**: on a synthetic
-  $\mathrm{Re}\,S_s = J_0(2\pi f r / c_0)$ built from a numpy
+  $\mathrm{Re}\thinspace S_s = J_0(2\pi f r / c_0)$ built from a numpy
   series, the crossings sit at the Bessel zeros within one
   transform bin, the branch-0 velocities equal $c_0$ within one
   percent, and the zeros of $J_0$ agree with scipy's when scipy is
@@ -502,7 +502,7 @@ arithmetic the reference repeats, exact where it moves values:
   without `repick=` every output is as before, byte for byte on
   wa_dnr's 192 windows.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
-  correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
+  correlation has the spectrum $w(f)\thinspace J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
   delayed pulse is not one, its cosine zeros sit an eighth of a
   cycle off the Bessel zeros) through `tier=2` with a reference 5 percent
@@ -847,7 +847,7 @@ sweeps are the maintainer's own.
   1650, and the tomography then builds its map on that. The
   literature's rule is a distance of at least two or three
   wavelengths (Bensen and others 2007 use three). Proposal: a
-  `minlam=` parameter, pairs with $r < \mathrm{minlam}\, c_\mathrm{ref}(f) / f$
+  `minlam=` parameter, pairs with $r < \mathrm{minlam}\thinspace c_\mathrm{ref}(f) / f$
   unpicked at that frequency, the reference curve giving
   $c_\mathrm{ref}$; until then the flow sets `dmin=` by hand.
   **Ruled 2026-09-17 and built:** the maintainer accepted it with
@@ -872,7 +872,7 @@ sweeps are the maintainer's own.
   $-2$. The two volumes disagree below 0.383, since the near-field
   phase of the fold depends on the band and the dispersion, so a
   model of it would not carry to real data. A floor at the first
-  zero of $J_0$, $r = z_1 \lambda / 2\pi = 0.383\,\lambda$, is where
+  zero of $J_0$, $r = z_1 \lambda / 2\pi = 0.383\thinspace\lambda$, is where
   tier 2 finds no zero crossing either. Under `repick=y` it takes
   wa_dnr's map at 0.5 Hz from $-6.8$ to $+2.0$ percent at 192
   windows and from $-8.2$ to $-1.5$ at 64, and removes 53 picks, none

@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-10-20 13:26 MDT
+Updated 2026-12-03 03:48 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -157,7 +157,7 @@ except where the tool changes an axis (`psd`, sect. 6;
 Per window (each index of the window axis), with $x_j(t)$ the
 trace of receiver $j$ and $n_2$ receivers:
 
-1. $e_j(t) = |x_j + i\,\mathcal{H}x_j|$, the envelope of each
+1. $e_j(t) = |x_j + i\thinspace\mathcal{H}x_j|$, the envelope of each
    trace, computed exactly as the `envelope` tool computes it
    (the trace's own discrete transform, circular in time).
 2. $S(t) = \frac{1}{n_2}\sum_j e_j(t)$, the stacked envelope
@@ -171,7 +171,7 @@ trace of receiver $j$ and $n_2$ receivers:
    excess is clipped at zero first, $S_1^{+}(t) = \max(S_1(t), 0)$,
    and the first and last `len=` samples of $S_1^{+}$ (default
    150) are then multiplied by the raised cosine the `taper` tool
-   uses, $w(i) = \sin^2\!\big(\pi (i+1) / (2(L+1))\big)$, so the
+   uses, $w(i) = \sin^2\negthinspace\big(\pi (i+1) / (2(L+1))\big)$, so the
    excess falls to nothing at the window ends and the mask leaves
    the ends untouched in **every** window, quiet or
    event-dominated (the thesis's "forestall introduction of edge
@@ -194,12 +194,12 @@ trace of receiver $j$ and $n_2$ receivers:
    are read as counted from the top).
 7. The mask
 
-   $$m(t) = \left\lbrace\matrix{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\thinspace\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}\right.$$
+    $$m(t) = \left\lbrace\matrix{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\thinspace\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}\right.$$
 
-   and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
-   excess is flat over the ramp, a dead window for one), the ramp
-   collapses to a step at that value.
-8. Output: $x_j(t)\,m(t)$ for every trace of the window. The mask
+    and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
+    excess is flat over the ramp, a dead window for one), the ramp
+    collapses to a step at that value.
+8. Output: $x_j(t)\thinspace m(t)$ for every trace of the window. The mask
    itself goes to `maskout=` when asked, float, `n1` = samples,
    `n2` = windows, one trace per window, so a QC panel can show
    what was removed.
@@ -295,30 +295,30 @@ to the selected value without clipping", those below are
 (D3), applied to a nonnegative amplitude series $a$ and returned
 as a gain on the trace so that no sample is ever clipped:
 
-$$g = \min\!\big(1,\, R / a\big), \qquad (g = 1 \text{ where } a = 0),$$
+$$g = \min\negthinspace\big(1,\thinspace R / a\big), \qquad (g = 1 \text{ where } a = 0),$$
 
-so $a\,g = \min(a, R)$: exactly $R$ above the threshold, exactly
+so $a\thinspace g = \min(a, R)$: exactly $R$ above the threshold, exactly
 $a$ below. That is `clip=hard`, the default. `clip=soft` (ruling
 of 2026-09-16 on D3) uses Claerbout's soft clip itself,
 
 $$g = \frac{1}{\sqrt{1 + (a/R)^2}},$$
 
-so $a\,g = a / \sqrt{1 + (a/R)^2}$: $0.71\,R$ at $a = R$,
+so $a\thinspace g = a / \sqrt{1 + (a/R)^2}$: $0.71\thinspace R$ at $a = R$,
 approaching $R$ from below as $a$ grows, and a little below $a$
 under the threshold (4 percent at $a = 0.3R$, 11 percent at
 $0.5R$). Hard is the thesis's sentence taken literally; soft is
 the penalty function the thesis cites. The two differ only near
 $R$; a burst ten times $R$ comes out at $R$ under hard and
-$0.995\,R$ under soft. Soft is one pass by construction and
+$0.995\thinspace R$ under soft. Soft is one pass by construction and
 ignores `niter=`.
 
-**`domain=time`.** $a(t) = |x + i\,\mathcal{H}x|$, the envelope
+**`domain=time`.** $a(t) = |x + i\thinspace\mathcal{H}x|$, the envelope
 (as `envelope`). $R$ is the `pct=`-th percentile of $a$ over the
 trace (default 70), or `thresh=` in amplitude units when given
-(overrides `pct=`). $x \leftarrow x\,g$, one pass. A trace whose envelope is nowhere
+(overrides `pct=`). $x \leftarrow x\thinspace g$, one pass. A trace whose envelope is nowhere
 above $R$ passes through bit-identical. `niter=` (default 1)
 repeats the pass on its own output with $R$ held from the first,
-stopping early once $\max_t a(t) \le R\,(1 + \texttt{tol})$
+stopping early once $\max_t a(t) \le R\thinspace(1 + \texttt{tol})$
 (`tol=` default $10^{-3}$).
 
 *Correction 1, 2026-09-16.* The draft iterated by default until
@@ -335,7 +335,7 @@ passes are a choice, and `--help` says so.
 **`domain=freq`.** $X = \mathcal{F}x$ (real-to-complex, `n1/2+1`
 bins), $a(f) = |X(f)|$, the thesis's eq 3.10; $R$ is the
 `pct=`-th percentile of $a$ over all bins, or `thresh=`;
-$X_D = X\,g$, which is $a\,g\,e^{i\Phi}$ with the phase $\Phi$ of
+$X_D = X\thinspace g$, which is $a\thinspace g\thinspace e^{i\Phi}$ with the phase $\Phi$ of
 eq 3.11 untouched by construction, and $x_D = \mathcal{F}^{-1}X_D$
 (eq 3.12), real because the half spectrum is. One pass is exact
 in this domain and `niter=` is ignored with a note in `--help`.
@@ -364,7 +364,7 @@ Memory: one trace's length of workspace; streamed trace by trace.
 Per trace along axis 1, $N = n_1$, $\Delta t = d_1$:
 
 $$
-P_k = \frac{2\,\Delta t}{N\,U}\,|X_k|^2, \quad
+P_k = \frac{2\thinspace\Delta t}{N\thinspace U}\thinspace|X_k|^2, \quad
 X_k = \sum_{n=0}^{N-1} w_n x_n e^{-2\pi i k n / N}, \quad
 U = \frac{1}{N}\sum_n w_n^2,
 $$
@@ -372,7 +372,7 @@ $$
 for $0 < k < N/2$, and without the factor 2 at $k = 0$ and at the
 Nyquist bin when $N$ is even: the one-sided periodogram of a
 tapered window, in $(\text{amplitude})^2$/Hz, so that
-$\sum_k P_k\,\Delta f$ equals the mean square of $w x / \sqrt{U}$
+$\sum_k P_k\thinspace\Delta f$ equals the mean square of $w x / \sqrt{U}$
 over the window (Parseval). The taper $w$ is `taper=hann`, the
 full-length raised cosine $w_n = \sin^2(\pi (n+1)/(N+1))$ (the
 `taper` tool's weight with both ends' lengths meeting at the
@@ -437,7 +437,7 @@ commit (build the gate first).
   a spike burst of ten times the noise RMS. At `niter=1` and
   `niter=5`, against the numpy iteration of sect. 5 at
   `rtol=1e-6`; every sample whose envelope exceeded $R$ is
-  $x\,R/a$ to `rtol=1e-6` and every sample below $R$ at every
+  $x\thinspace R/a$ to `rtol=1e-6` and every sample below $R$ at every
   pass is exact; the burst's envelope after one pass sits within
   one percent of $R$; a trace entirely below $R$ is bit-identical;
   the same trace through `thresh=` at the percentile value matches
@@ -457,7 +457,7 @@ commit (build the gate first).
   ten bins alone; a missing `rect=` and `back=local` in the time
   domain refuse.
 - **Q5, `psd`**: a sinusoid of amplitude $A$ at a bin-centered
-  frequency under `taper=none` gives $P\,\Delta f = A^2/2$ at
+  frequency under `taper=none` gives $P\thinspace\Delta f = A^2/2$ at
   that bin and zero elsewhere (to `rtol=1e-6` of the peak);
   white noise of variance $\sigma^2$ under `taper=hann` integrates
   to $\sigma^2$ within the fixture's own sampling error, and the

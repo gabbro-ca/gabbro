@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -47,9 +48,10 @@ int gb_tool_mutter(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
     gb_axis   ax1, ax2;
     double    t0, slope, x0, tlen;
-    int       inner, have_v0;
+    int       inner, have_v0, dbl;
     int64_t   total, nrest, rest;
     int       n1, n2, i, j;
     ssize_t   got;
@@ -131,13 +133,12 @@ int gb_tool_mutter(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("mutter", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "mutter: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "mutter: " GB_REAL_REFUSE "\n");
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         fprintf(stderr, "mutter: the input has no axis 2 to carry "
                 "offsets\n");
@@ -151,20 +152,23 @@ int gb_tool_mutter(int argc, char **argv)
     n2  = ax2.n;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         fprintf(stderr, "mutter: the input holds nothing to mute\n");
         rc = 1;
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    if (data == NULL) {
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
+    if (data == NULL && ddat == NULL) {
         fprintf(stderr, "mutter: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("mutter", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "mutter: the input ended early\n");
@@ -174,7 +178,7 @@ int gb_tool_mutter(int argc, char **argv)
 
     for (rest = 0; rest < nrest; rest++) {
         for (j = 0; j < n2; j++) {
-            float  *trace = data + (rest * n2 + j) * n1;
+            int64_t at    = (rest * n2 + j) * n1;
             double  x     = ax2.o + (double)j * ax2.d;
             double  tmute = t0 + slope * fabs(x - x0);
 
@@ -190,7 +194,8 @@ int gb_tool_mutter(int argc, char **argv)
                 } else {
                     w = s >= 0.0 ? 1.0 : 0.0;
                 }
-                trace[i] = (float)((double)trace[i] * w);
+                if (dbl) ddat[at + i] = ddat[at + i] * w;
+                else     data[at + i] = (float)((double)data[at + i] * w);
             }
         }
     }
@@ -205,13 +210,15 @@ int gb_tool_mutter(int argc, char **argv)
         rc = gbcli_fail("mutter", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("mutter", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("mutter", &e);

@@ -33,7 +33,13 @@ concurrency:
 ## arm64 mac, wendian (rocky 9, label rocky9, an hpc login node with
 ## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
 ## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
-## 2.28 and gcc 8.5). the day the repository is public, every job
+## 2.28 and gcc 8.5). the jobs that need no machine of their own run
+## on the label pool, which agirard-gpu and the two instances on gpu2
+## (ubuntu 24.04, a shared workstation without root, label pool only)
+## carry (the maintainer's word of 2026-12-03, when the queue on
+## agirard-gpu alone ran to hours); the slurm job and the ubuntu24
+## leg of c-core stay on agirard-gpu, which holds the one-node slurm
+## cluster and gh. the day the repository is public, every job
 ## moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
@@ -83,6 +89,18 @@ on:
         default: false
 
 jobs:
+  ## on a self-hosted runner every job's first step points TMPDIR at
+  ## the runner's own temporary folder, RUNNER_TEMP, which the runner
+  ## empties at the start and end of every job: what a step leaves in
+  ## the temp root goes with the job, where in /tmp it stayed and filled
+  ## wendian's login node (#207). runner is not a context a job's env
+  ## may read, so the step writes it to GITHUB_ENV. the rocky9 leg's
+  ## steps carry it to the compute node (srun --export=ALL), which sees
+  ## RUNNER_TEMP already, since each step's script is written there.
+  ## github's runners are thrown away after each job and keep their
+  ## default, so the step is skipped there. c-core, flow and slurm end
+  ## by checking that their suites left nothing there.
+
   ## the lint hooks of .pre-commit-config.yaml on every file: python
   ## lint, spelling in the reader's pages, the workflows' mistakes and
   ## security holes, stray whitespace. red here means: run
@@ -90,8 +108,12 @@ jobs:
   ## by hand what it only reports (CONTRIBUTING.md sect. 4).
   lint:
     name: lint
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -109,8 +131,12 @@ jobs:
 
   policy-gates:
     name: policy gates
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
@@ -197,19 +223,22 @@ jobs:
           python3 scripts/check_history.py
 
       ## the pull-request tooling's scripts, proven able to fail
-      ## (docs/maintaining.md): the changelog check and the weekly
-      ## maintainer issue.
-      - name: the changelog check and the weekly checklist
+      ## (docs/maintaining.md): the changelog check, the weekly
+      ## maintainer issue and the nightly run's issue.
+      - name: the changelog check, the weekly checklist and the nightly report
         run: |
           python3 scripts/check_pr_changelog.py --self-test
           python3 scripts/maintainer_week.py --self-test
+          python3 scripts/nightly_report.py --self-test
 
       ## the release's own scripts, proven able to fail before a tag
       ## needs them (.github/workflows/release.yml).
-      - name: the release gate and the bill of materials
+      - name: the release gate, the bill of materials, the rulesets of main and the sibling pin check
         run: |
           python3 scripts/release_check.py --self-test
           python3 scripts/sbom.py --self-test
+          python3 scripts/main_ruleset.py --self-test
+          python3 scripts/check_pin.py --self-test
 
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
@@ -247,6 +276,18 @@ jobs:
         run: |
           python3 scripts/check_citations.py --self-test
           python3 scripts/check_citations.py
+
+      ## a python-backed tool is a function first, and python never
+      ## starts python through a shim (ADR 0046, the amendment of
+      ## 2026-12-01): the engine's table says what the launcher calls
+      ## say, every converted module's run() takes its page's
+      ## parameters, the list of modules not yet converted only
+      ## shrinks, and nothing a python-backed tool imports starts a
+      ## program. the self-test breaks a copy each way.
+      - name: a python-backed tool is a function first, and no shim is run from python
+        run: |
+          python3 scripts/check_seam.py --self-test
+          python3 scripts/check_seam.py
 
       ## every source file carries the uniform header of
       ## scripts/gbheader.py, its months true to git history. the
@@ -356,6 +397,12 @@ jobs:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## on the runner, before the checkout the slurm wrapper is read from
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        shell: bash -e {0}
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## a container leg starts from the bare system: its own compiler,
       ## glibc and cmake, and its python 3.12 as python3, as the
       ## self-hosted legs have; git first, so the checkout is a clone.
@@ -525,6 +572,12 @@ jobs:
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
 
+      ## each converted python-backed tool's run() against its own
+      ## command line, byte for byte (ADR 0046, the amendment of
+      ## 2026-12-01). skips out loud where numpy is not installed.
+      - name: python-backed tools as functions write what their command lines write
+        run: python3 -B tests/tools/test_functions.py --build build-make
+
       ## the device story's codegen gate: the [device] refusals fire
       ## and the shipped registry stays cpu-only in --describe
       ## (docs/design/gpu-device-story.md).
@@ -590,8 +643,17 @@ jobs:
       ## scratch tree of links and every output held to its sidecar;
       ## nondeterminism, a moved input, and a rebuilt tool are named,
       ## and the flow directory is digested before and after each call.
+      ## it runs in the temp root whatever times that keeps: since #221
+      ## the stat tier and gb repro's watch tell a rewrite at the same
+      ## size in the second of a whole-second time, and this suite and
+      ## the tutorials below pass with their temp root on HFS+. the
+      ## step still says which the temp root keeps: where it keeps
+      ## whole seconds the engine reads back an output it hashed as it
+      ## wrote it (ADR 0019, amended for #221).
       - name: gb repro reruns apart and holds outputs to their sidecars
-        run: python3 -B tests/flow/test_repro.py --build build-make
+        run: |
+          python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
+          python3 -B tests/flow/test_repro.py --build build-make
 
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
@@ -609,6 +671,23 @@ jobs:
           test -n "$cmake_bin"
           "$cmake_bin" --version
           ./build-make/gb list
+
+      ## a suite removes what it made under the temp root once it
+      ## passes, and keeps it, naming it, only when a check failed
+      ## (#207). one that leaves a folder there after all, or one added
+      ## with a bare mkdtemp, fails here instead of filling a runner's
+      ## disk. RUNNER_TEMP holds the runner's own files and the ones
+      ## this job names as well, so the check looks for the names the
+      ## suites give their folders, and python's own. github's runners
+      ## keep their default temp root and skip it.
+      - name: the suites left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suites above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
 
       ## the compute node back to the cluster, whatever happened above,
       ## a cancelled run included.
@@ -628,8 +707,12 @@ jobs:
   ## flow engine and its verbs, and every tutorial and guide page.
   python-floor:
     name: python 3.11 (the floor)
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## full history: codegen --check reads each generated file's
       ## months out of git log.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
@@ -671,6 +754,7 @@ jobs:
         run: |
           python3 -B tests/tools/test_reference.py --build build-make
           python3 -B tests/tools/test_fixtures.py --build build-make
+          python3 -B tests/tools/test_functions.py --build build-make
           python3 scripts/codegen.py --check
           python3 -B scripts/test_examples.py --build build-make
 
@@ -694,8 +778,12 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -806,6 +894,18 @@ jobs:
           fi
           echo "ok: rejected, every scenario, by the suite's own count."
 
+      ## as at the end of c-core (#207). the mutant runs above fail by
+      ## design and keep their work in the folders their --workdir
+      ## names, which the check does not look for.
+      - name: the suites left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suites above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
+
   ## the executors against real slurm: the runner itself becomes a
   ## one-node cluster (slurm-wlm from apt, no containers), and the
   ## same test a real site runs drives a real array, real afterok,
@@ -825,6 +925,10 @@ jobs:
     name: real slurm end to end
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -873,6 +977,16 @@ jobs:
       - name: a real array, real afterok, and a clean resume
         run: python3 -B tests/flow/test_slurm_real.py --build build-make
 
+      ## as at the end of c-core (#207).
+      - name: the suite left nothing under the temp root
+        if: runner.environment == 'self-hosted'
+        run: |
+          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
+          if [ -n "$left" ]; then
+            printf 'left under %s by the suite above:\n%s\n' "$TMPDIR" "$left" >&2
+            exit 1
+          fi
+
       - name: slurm daemon logs on failure
         if: failure()
         run: |
@@ -896,8 +1010,12 @@ jobs:
   ## linux-only, so this job never moves to the mac.
   sanitizers:
     name: asan + ubsan
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
@@ -925,8 +1043,12 @@ jobs:
   ## scripts/check_commits.py, which first proves it can fail.
   dco:
     name: DCO sign-off, and no AI assistant credited
-    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","pool"]') }}
     steps:
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false

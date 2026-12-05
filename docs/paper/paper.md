@@ -16,16 +16,24 @@ authors:
   - name: Jeffrey Shragge
     orcid: 0000-0002-1986-0399
     affiliation: 2
+  - name: Ahmed M. Ahmed
+    orcid: 0009-0007-4462-8173
+    affiliation: 1
+  - name: Daniel R. H. O'Connell
+    orcid: 0000-0001-6189-2274
+    affiliation: 3
 affiliations:
   - name: Center for Wave Phenomena, Colorado School of Mines
     index: 1
   - name: Colorado School of Mines
     index: 2
+  - name: Retired
+    index: 3
 date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-10-20 11:14 MDT. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-11-30 23:13 MST. A draft for the maintainers; see README.md. -->
 
 # Summary
 
@@ -68,7 +76,7 @@ def build(f):
 ```
 
 A task runs when its key is absent from the cache, or when the output recorded under it is missing or no longer hashes to the record. The key is
-$$\mathrm{key} = H\left(\text{tool} \,\|\, \text{params} \,\|\, \text{inputs} \,\|\, \text{env} \,\|\, \text{engine version} \,\|\, \text{output}\right),$$
+$$\mathrm{key} = H\left(\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \thinspace\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output}\right),$$
 where $H$ is a 128-bit content digest, the tool includes a digest of its binary, parameters include resolved defaults, and the environment is an allowlist, empty by default. Hashing a 200 GB input on every plan is not affordable, so a stat fingerprint is trusted while it matches and content is rehashed when it misses or under `--verify hash`. `gb why` names the cause, for example `param rect1 changed (3 -> 5)`. Beside every output a JSON sidecar records each stage's tool and binary digest, the parameters, input and output digests, and timings. The same file runs locally, as SLURM batch jobs and arrays, or as steps in an allocation. We note that the decision to build was close: an existing task runner already offered tiered hashing, so it rests on zero runtime dependencies and control of the key's semantics.
 
 ## Reproduction as a command
@@ -79,7 +87,7 @@ This section describes the check the provenance exists for. `gb repro` reruns a 
 
 This section presents ambient-noise processing, the first release's focus, since the project's verification datasets are continuous recordings. The chain comprises window quality control [@girard2019; @girard2020], cross-correlation with deconvolution [@girard2019] or spectral whitening [@bensen2007], offset gathers [@girard2024], phase-shift dispersion [@park1998], two-station picking [@aki1957; @kastle2016] with three routines translated from SeisLib [@magrini2022], and straight-ray tomography under a per-frequency L-curve [@boschi1999; @paige1982; @hansen1992; @shragge2026]. The H/V tool derives from the CC-BY-4.0 multitaper workflow of @oconnell2026code [see also @thomson1982; @nakamura1989; @konno1998; @oconnell2026], with attribution in each source header. The correlator, H/V and ellipticity [@girard2023] tools carry a CPU backend as the reference for a CUDA one. The passive programs port earlier unpublished codes, largely the first author's, after a per-file provenance audit, or are written from the literature.
 
-The chain ran on the Washington Department of Natural Resources (WA DNR) Horse Heaven Hills array: 144 three-component nodes, 1200 one-hour windows, three 124 GB input cubes and 119 tasks to a velocity map. Three runs (one cancelled at 117 tasks) gave identical digests for every output they share, and a fourth, under SLURM, matched 118 of 119, the map differing only by grid. On a 64-window, eight-station synthetic with phase velocity $c(f) = 800 + 1200\,e^{-f/2}$ m/s, `gb repro` reproduced 119 of 119 targets bit for bit in 60 s.
+The chain ran on the Washington Department of Natural Resources (WA DNR) Horse Heaven Hills array: 144 three-component nodes, 1200 one-hour windows, three 124 GB input cubes and 119 tasks to a velocity map. Three runs (one cancelled at 117 tasks) gave identical digests for every output they share, and a fourth, under SLURM, matched 118 of 119, the map differing only by grid. On a 64-window, eight-station synthetic with phase velocity $c(f) = 800 + 1200\thinspace e^{-f/2}$ m/s, `gb repro` reproduced 119 of 119 targets bit for bit in 60 s.
 
 An interesting question is what that says about correctness. Those builds gave the synthetic map a 72.8 percent mean bias against the true curve over 46 frequencies; numerical fixes from review cut it to 29.8 percent. We traced the residue to the picks: above 2 Hz they slipped whole cycles, and on pairs shorter than 0.383 wavelengths the far-field phase read slow. Re-picking on the reference's branch, without those pairs, brings the bias to 2.7 percent. We stress that bit-for-bit reproduction shows a result can be made again, not that it is right.
 

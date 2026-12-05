@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,7 +33,9 @@ masters on axis 3, blocks on axis 4, every station a master (n3 =
 n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
-and dmax=, the correlation is band passed and its envelope formed as
+and dmax= (a pair of stations at one point, whose lag is zero for
+every source, is dropped and counted on stderr, as pairasym drops
+it), the correlation is band passed and its envelope formed as
 pairasym forms them (flo=, fhi=, taper=), and the pair is kept when
 the envelope's peak at lags within d/vlo= of zero stands at least
 smin= times above the rms of the band-passed trace beyond d/vlo= +
@@ -55,7 +58,8 @@ peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
 kept envelopes are held whole, pairs times lags in float32, and the
 stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Float data only.
+terminal; the outputs are named files. Real data (float, double or
+int); complex is refused.
 """
 
 references = [
@@ -66,7 +70,7 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float, double or int"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
 [[example]]
@@ -83,7 +87,7 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "block"
@@ -177,7 +181,7 @@ doc  = "the most pairs stacked; more are subsampled without replacement"
 name = "seed"
 type = "int"
 default = "2"
-doc  = "the seed of the subsample's generator"
+doc  = "the seed of the subsample's generator, zero or more; used only when a subset is drawn"
 
 [[param]]
 name = "sign"

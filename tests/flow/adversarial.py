@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,8 +17,9 @@ The 28 perturbation scenarios check the polite failure modes. The Phase
 release-blocking and says to test it adversarially, so these scenarios
 attack the engine the way an unlucky filesystem or a hostile user
 would: binaries edited behind unchanged headers, content swaps that
-preserve size and mtime, clocks that run backwards, binaries replaced
-in place, and the cache database corrupted or deleted mid-run.
+preserve size and mtime, rewrites in the second of a whole-second
+time, clocks that run backwards, binaries replaced in place, and the
+cache database corrupted or deleted mid-run.
 
 Unlike scenarios.py, this suite imports the shipped engine directly:
 several attacks aim at rsf header/binary semantics and at the
@@ -33,10 +34,12 @@ and not merely as a wrong verdict.
 '''
 import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +50,7 @@ from scenarios import Result                                  # noqa: E402
 from spec import ENV_ALLOWLIST                                # noqa: E402
 from gabbro.flow import Flow, FlowError, ProcExecutor, Task, ToolInfo  # noqa: E402
 from gabbro.flow.cli import load_flow                         # noqa: E402
+from gabbro.flow.graph import run_action                      # noqa: E402
 
 
 ## ---- the engine under test ----------------------------------------------
@@ -63,8 +67,8 @@ class Engine:
     def plan_set(self, flow, verify='stat'):
         return flow.stale(verify=verify)
 
-    def run(self, flow):
-        return flow.run()
+    def run(self, flow, executor=None):
+        return flow.run(executor=executor)
 
     def why(self, flow, name):
         return flow.why(name)
@@ -294,6 +298,190 @@ def a07_binary_swapped_same_size_and_mtime(eng, root):
     return Result(r.name, True, note)
 
 
+def _whole_second():
+    '''the whole second the clock is in, in ns: the time a filesystem
+    that keeps whole seconds (HFS+) gives a write made now.'''
+    return time.time_ns() // 10**9 * 10**9
+
+
+def _rewrite_in_its_second(eng, root, flow):
+    '''the raw binary given the whole second the clock is in, as such
+    a filesystem gives its write; a plan, which fingerprints it in that
+    second; then the binary rewritten in place at its own size and
+    given the same second, as that filesystem gives the rewrite. the
+    content did not change at the first plan, so nothing may rebuild
+    there: a [control] message when something did, else None.'''
+    pay = Path(root) / 'raw' / 'seed.rsf@'
+    sec = _whole_second()
+    os.utime(pay, ns=(sec, sec))
+    got = set(eng.plan_set(flow))
+    if got:
+        return f'[control] the time alone rebuilt {sorted(got)}'
+    pay.write_bytes(bytes(reversed(range(64))))
+    os.utime(pay, ns=(sec, sec))
+    return None
+
+
+def _rsf_digest(hdr):
+    '''the digest the engine keys an rsf pair by (Cache.file_digest:
+    the header's blake2b at 128 bits, a +, the binary's), recomputed
+    independently of any engine.'''
+    def b2(data):
+        return hashlib.blake2b(data, digest_size=16).hexdigest()
+    return f'{b2(Path(hdr).read_bytes())}+{b2(read_binary(hdr))}'
+
+
+def a38_rewritten_in_the_second_of_its_time(eng, root):
+    '''a filesystem that keeps whole seconds (HFS+) gives every write
+    in one second that second's time, so a raw binary rewritten in
+    place at its own size in the second the stat tier fingerprinted
+    it keeps size, inode and time with nothing put back (issue #221;
+    the suite with its temp root on HFS+ missed s01, a01, a03 and
+    more this way). simulated on any filesystem by giving the binary,
+    and then its rewrite, the whole second the clock is in. a02 and
+    a07, the stat tier's stated blind spot, rewrite a file and then
+    put back the time it had, which the filesystem would not give the
+    rewrite where times are finer than a second; here nothing is put
+    back, the rewrite has the time a filesystem that keeps whole
+    seconds gives any write in that second, and a fingerprint taken
+    while a later write could still share its time is no evidence:
+    both tasks rebuild, and b.rsf is made from the bytes on disk.'''
+    name = 'a38 binary rewritten at its size in its whole second'
+    flow = _steady(eng, root)
+    ctl  = _rewrite_in_its_second(eng, root, flow)
+    if ctl:
+        return Result(name, False, ctl)
+    r = _cmp(name, eng.plan_set(flow), {'t1', 't2'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    want = b'filt' + _digest_of(root, 'raw/seed.rsf', {'a': 1})
+    ok   = read_binary(Path(root) / 'work' / 'b.rsf') == want
+    return Result(name, ok, '' if ok else 'b.rsf is not made from the '
+                                          'bytes on disk', critical=not ok)
+
+
+def a39_rebuilt_output_records_the_bytes_on_disk(eng, root):
+    '''a38, with b.rsf deleted after the rewrite, so its task rebuilds
+    for that reason whatever the stat tier says (issue #221). the run
+    must key it, and its sidecar record it, by the raw binary on disk,
+    not by the bytes the rewrite replaced: a sidecar describes the run
+    that produced the bytes beside it (docs/specs/gabbro-prov-1.md),
+    and a key taken from the stale fingerprint would call b.rsf current
+    at every later plan.'''
+    name = 'a39 a rebuild after it records the bytes on disk'
+    root = Path(root)
+    flow = _steady(eng, root)
+    ctl  = _rewrite_in_its_second(eng, root, flow)
+    if ctl:
+        return Result(name, False, ctl)
+    (root / 'work' / 'b.rsf').unlink()
+    r = _cmp(name, eng.plan_set(flow), {'t1', 't2'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    side = json.loads((root / 'work' / 'b.rsf.prov.json').read_text())
+    have = side['inputs'][0]['hash']
+    want = _rsf_digest(root / 'raw' / 'seed.rsf')
+    if have != want:
+        return Result(name, False, f'the sidecar of b.rsf records seed.rsf '
+                                   f'as {have}, the file on disk is {want}',
+                      critical=True)
+    left = set(eng.plan_set(flow, verify='hash'))
+    return Result(name, not left, '' if not left else
+                  f'--verify hash still rebuilds {sorted(left)}: the record '
+                  f'is keyed by bytes no longer on disk', critical=bool(left))
+
+
+def act_packed(tool):
+    '''act(), writing one self-contained file instead of a pair, as a
+    packed pipeline output is.'''
+    def action(inputs, output, params):
+        h = hashlib.blake2b(digest_size=16)
+        for p in inputs:
+            h.update(Path(p).read_bytes())
+            h.update(read_binary(p))
+        h.update(repr(sorted(params.items())).encode())
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+        Path(output).write_bytes(tool.encode() + h.digest())
+    return action
+
+
+class HashedAsWritten:
+    '''an executor that plays a packed pipeline's copy loop (ADR 0019)
+    on a filesystem that keeps whole seconds: the action writes its
+    one self-contained output, the output is given the whole second
+    the clock is in, as such a filesystem gives the write, and its
+    digest goes back to the engine as one taken from the bytes as
+    they were written, which the engine records through
+    Cache.remember with no read.'''
+
+    def run(self, task, gpus=None, cpus=None):
+        run_action(task)
+        out = Path(task.output)
+        sec = _whole_second()
+        os.utime(out, ns=(sec, sec))
+        return {'output_hash': hashlib.blake2b(out.read_bytes(),
+                                               digest_size=16).hexdigest()}
+
+
+def a40_output_rewritten_in_the_second_it_was_written(eng, root):
+    '''the output side of a38 (issue #221). an output whose digest the
+    executor took as it was written is recorded through Cache.remember
+    with the fingerprint the file has then. on a filesystem that keeps
+    whole seconds that fingerprint's time is the second of the write,
+    and a rewrite of the output in place at its own size in that
+    second keeps size, inode and time with nothing put back, so a
+    fingerprint kept with that time would call the rewritten output
+    the cached result. simulated on any filesystem by HashedAsWritten
+    and by giving the rewrite the same second: t1 must rebuild, and
+    the run leave the bytes t1 makes.'''
+    name = 'a40 output rewritten at its size in the second it was written'
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    for d in ('raw', 'bin', 'work'):
+        (root / d).mkdir(parents=True)
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(64)))
+    (root / 'bin' / 'gbfilt').write_bytes(b'fake filt binary v1' + b'\0' * 45)
+    out  = root / 'work' / 'b.bin'
+    flow = eng.new_flow(root / '.flow')
+    flow.tool(ToolInfo(name='filt', tool_id='filt@1',
+                       binary=str(root / 'bin' / 'gbfilt')))
+    flow.add(Task(name='t1', tool='filt',
+                  inputs=[str(root / 'raw' / 'seed.rsf')], output=str(out),
+                  params={'a': 1}, action=act_packed('filt')))
+    took = []
+    keep = flow.cache.remember
+
+    def remember(path, digest):
+        took.append(path)
+        return keep(path, digest)
+
+    flow.cache.remember = remember
+    eng.run(flow, executor=HashedAsWritten())
+    if str(out) not in took:
+        return Result(name, False, '[control] the engine read b.bin back '
+                                   'instead of recording the digest it was '
+                                   'given (Cache.remember)')
+    got = set(eng.plan_set(flow))
+    if got:
+        return Result(name, False, f'[control] the run alone rebuilt '
+                                   f'{sorted(got)}')
+    sec = out.stat().st_mtime_ns
+    with open(out, 'r+b') as f:         # in place, at its own size
+        f.write(b'tlif')
+    os.utime(out, ns=(sec, sec))
+    r = _cmp(name, eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow, executor=HashedAsWritten())
+    want = b'filt' + _digest_of(root, 'raw/seed.rsf', {'a': 1})
+    ok   = out.read_bytes() == want
+    return Result(name, ok, '' if ok else 'b.bin is not the bytes t1 makes',
+                  critical=not ok)
+
+
 def a08_cache_db_corrupted(eng, root):
     '''the cache database is garbage. losing the cache may cost time;
     it may never cost correctness and it may never be fatal: the honest
@@ -365,7 +553,7 @@ def a09_cache_db_deleted_mid_run(eng, root):
 def a10_coincidental_text_is_not_a_header(eng, root):
     '''a text input that happens to bind in= is not an rsf header
     unless it also binds the structure a real header cannot lack
-    (n1 and esize or data_format, the phase 3 gate's ruling). the
+    (an axis, the phase 3 gate's ruling as amended 2026-12-02). the
     task here reads only the text file itself, so editing the file
     the text merely mentions must not rebuild anything.'''
     root = Path(root)
@@ -412,8 +600,9 @@ def a10_coincidental_text_is_not_a_header(eng, root):
 
 def a11_header_without_esize_still_folds(eng, root):
     '''a header binding n1 and data_format but no esize is still a
-    header: the classifier needs esize OR data_format, not both.
-    the binary edit behind it must rebuild.'''
+    header: the classifier needs an axis and in=, and neither esize
+    nor data_format (a37 holds the header with neither). the binary
+    edit behind it must rebuild.'''
     flow = _steady(eng, root)
     hdr  = Path(root) / 'raw' / 'seed.rsf'
     pay  = Path(f'{hdr}@')
@@ -435,6 +624,21 @@ def a12_header_without_data_format_still_folds(eng, root):
     eng.run(flow)
     pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
     return _cmp('a12 header without data_format still folds',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a37_header_without_esize_or_data_format_still_folds(eng, root):
+    '''an axis and in=, and neither esize nor data_format: both
+    readers read it, as native_float, so the key must follow its
+    binary (outside review 2026-12-01, issue #164, ruled that the
+    engine follows the readers).'''
+    flow = _steady(eng, root)
+    hdr  = Path(root) / 'raw' / 'seed.rsf'
+    pay  = Path(f'{hdr}@')
+    hdr.write_text(f'n1={pay.stat().st_size // 4}\nin="{hdr.name}@"\n')
+    eng.run(flow)
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a37 header without esize or data_format still folds',
                 eng.plan_set(flow), {'t1', 't2'})
 
 
@@ -1338,6 +1542,67 @@ def a33_getattr_dispatch(eng, root):
         _out))
 
 
+def a36_one_function_two_arrays(eng, root):
+    '''two tasks of one function, each a partial over a 2000-element
+    array of its own, and then an array changed in place inside one
+    Flow object (outside review 2026-12-01, issue #163). the memo of
+    an action's identity was keyed by repr(), which numpy shortens
+    past 1000 elements: the second task took the first's identity,
+    and an edit to the middle of an array was not seen. numpy is
+    optional here: without it the arrays are lists, and the scenario
+    says so.'''
+    root = _fresh_root(root)
+    try:
+        import numpy                                          # noqa: F401
+        pre, arr, note = 'import numpy as np\n', 'np.zeros(2000)', ''
+    except ImportError:
+        pre, arr = '', '[0.0] * 2000'
+        note     = 'numpy absent: the arrays are lists'
+    steps = ("from pathlib import Path\n"
+             "def save(arr, inputs, output, params):\n"
+             "    Path(output).write_text(str(float(sum(arr))))\n")
+    flow  = ("import functools\n"
+             "from pathlib import Path\n"
+             "from gabbro.flow import Task\n"
+             "from steps import save\n"
+             "%(pre)s"
+             "A = %(arr)s\n"
+             "B = %(arr)s\n"
+             "B[1000] = %%s\n"
+             "def build(f):\n"
+             "    for name, arr in (('ta', A), ('tb', B)):\n"
+             "        f.add(Task(name=name, tool='py', inputs=[],\n"
+             "                   output=str(Path(%(work)r) / (name + '.txt')),\n"
+             "                   action=functools.partial(save, arr)))\n"
+             ) % dict(pre=pre, arr=arr, work=str(root / 'work'))
+    name = 'a36 one function, two arrays'
+
+    def out(task):
+        return (root / 'work' / f'{task}.txt').read_text()
+
+    _write(root, {'steps.py': steps, 'flow.py': flow % '1'})
+    eng.run(_load(root))
+    _write(root, {'flow.py': flow % '9'})
+    f = _load(root)
+    r = _cmp(f'{name}: the second array edited', eng.plan_set(f), {'tb'})
+    if not r.passed:
+        return r
+    eng.run(f)
+    if out('tb') != '9.0':
+        return Result(name, False, f'tb.txt holds {out("tb")!r}, not 9.0',
+                      critical=True)
+    f.by_name['ta'].action.args[0][1000] = 7
+    r = _cmp(f'{name}: an array changed in place in one Flow object',
+             eng.plan_set(f), {'ta'})
+    if not r.passed:
+        return r
+    eng.run(f)
+    if out('ta') != '7.0':
+        return Result(name, False, f'ta.txt holds {out("ta")!r}, not 7.0',
+                      critical=True)
+    return Result(name, True, note)
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -1388,4 +1653,9 @@ ALL = [
     a33_getattr_dispatch,
     a34_non_ascii_header_still_folds,
     a35_prose_in_binds_nothing,
+    a36_one_function_two_arrays,
+    a37_header_without_esize_or_data_format_still_folds,
+    a38_rewritten_in_the_second_of_its_time,
+    a39_rebuilt_output_records_the_bytes_on_disk,
+    a40_output_rewritten_in_the_second_it_was_written,
 ]

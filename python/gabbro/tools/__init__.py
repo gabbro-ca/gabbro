@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,18 +17,28 @@ typed wrappers over the tool inventory, PLAN sect. 5.1.
 Each function checks its keyword arguments against the
 tool's declared parameters, by name and by type, and
 returns the (name, params) pair the flow api and its
-pipelines consume: an int or float parameter refuses a
-value of another type (a bool is never a number), save
-that an int takes a string of digits and becomes an int,
-and a float takes a string that parses as one, passed on
-as given; a bool takes True, False or y/n and becomes y
-or n; a string parameter passes through as given. The
-universal options (input, output, out, pack, verbose,
-binary) are accepted by every function. Tools with open
-parameters (put, math) take extra keywords as-is.
+pipelines consume. A value is taken where the tool's own
+parser takes it as the flow sends it (src/libgb/fmt.c,
+src/cli/gbcli.c), so a wrong one is found as the flow is
+planned: an int or float parameter refuses a value of
+another type (a bool, python's or numpy's, is never a
+number); an int takes an integer, python's or numpy's,
+or a string of digits, within the 32-bit int the tools
+read, and becomes an int; a float takes a number or a
+string whose text the tools read whole as one (decimal
+or hexadecimal, inf or nan, finite in a double), passed
+on as given; a bool takes True or False, python's or
+numpy's, and becomes y or n, or takes one of the tools'
+spellings y, n, yes, no, true, false, 1, 0 in any case,
+passed on as given; a string parameter passes through as
+given. The universal options (input, output, out, pack,
+verbose, binary) are accepted by every function. Tools
+with open parameters (put, math) take extra keywords
+as-is.
 '''
 import numbers
 import re
+import sys
 
 ## the cli prefix from meta/project.toml: what a tool name
 ## becomes on disk (window -> the prefixed binary). the flow
@@ -37,36 +47,78 @@ import re
 CLI_PREFIX = 'gb'
 
 
+## the tools' own grammar (src/libgb/fmt.c, src/cli/gbcli.c):
+## an int is digits with an optional sign, within the 32-bit
+## int (the int returned drops a plus sign, which the tools
+## refuse as typed); a float is a token strtod reads whole in the C
+## locale, blanks other than a newline about it; a bool is
+## one of eight spellings, in any case.
 _INT   = re.compile(r'[+-]?[0-9]+')
+_FLOAT = re.compile(r'[ \t\v\f\r]*[+-]?(?:'
+                    r'(?P<hex>0[xX](?:[0-9a-fA-F]+\.?[0-9a-fA-F]*|\.[0-9a-fA-F]+)'
+                    r'(?:[pP][+-]?[0-9]+)?)'
+                    r'|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
+                    r'|(?P<word>(?i:inf(?:inity)?|nan(?:\([0-9A-Za-z_]*\))?)))'
+                    r'[ \t\v\f\r]*')
 _BOOLS = {'y', 'n', 'yes', 'no', 'true', 'false', '1', '0'}
+_I32   = 1 << 31
+
+
+def _npbool(val):
+    '''numpy's bool, which can exist only once numpy is
+    loaded: the wrappers import nothing past the standard
+    library.'''
+    np = sys.modules.get('numpy')
+    return np is not None and isinstance(val, np.bool_)
+
+
+def _number(val):
+    '''whether the tools read str(val), the text a flow sends,
+    as a float: all of it, finite unless it spells inf or nan.'''
+    try:
+        text = str(val)
+    except ValueError:
+        return False
+    m = _FLOAT.fullmatch(text)
+    if m is None:
+        return False
+    if m['word']:
+        return True
+    text = text.strip(' \t\v\f\r')
+    try:
+        num = float.fromhex(text) if m['hex'] else float(text)
+    except (OverflowError, ValueError):
+        return False
+    return abs(num) != float('inf')
 
 
 def _coerce(name, key, val, kind):
     if kind == 'bool':
-        if isinstance(val, bool):
+        if isinstance(val, bool) or _npbool(val):
             return 'y' if val else 'n'
-        if isinstance(val, str) and val in _BOOLS:
+        if isinstance(val, str) and val.isascii() and \
+                val.lower() in _BOOLS:
             return val
         raise TypeError(f'{name}(): {key}= is a bool, not {val!r}')
     if kind not in ('int', 'float'):
         return val
-    if isinstance(val, bool):
+    if isinstance(val, bool) or _npbool(val):
         raise TypeError(f'{name}(): {key}= is {kind}, not a bool')
     if kind == 'int':
-        if isinstance(val, numbers.Integral):
-            return int(val)
-        if isinstance(val, str) and _INT.fullmatch(val):
-            return int(val)
+        if isinstance(val, numbers.Integral) or (
+                isinstance(val, str) and _INT.fullmatch(val)):
+            try:
+                num = int(val)
+            except ValueError:
+                num = _I32
+            if -_I32 <= num < _I32:
+                return num
+            raise TypeError(f'{name}(): {key}={val!r} is outside '
+                            f'the 32-bit int the tools read')
         raise TypeError(f'{name}(): {key}= is an int, not {val!r}')
     if kind == 'float':
-        if isinstance(val, numbers.Real):
+        if isinstance(val, (numbers.Real, str)) and _number(val):
             return val
-        if isinstance(val, str):
-            try:
-                float(val)
-                return val
-            except ValueError:
-                pass
         raise TypeError(f'{name}(): {key}= is a float, not {val!r}')
     return val
 
@@ -935,6 +987,10 @@ def ddreloc(
     maxstep=None,
     h=None,
     air=None,
+    boot=None,
+    pairhypo=None,
+    pairs=None,
+    pairsout=None,
     input=None,
     output=None,
     out=None,
@@ -967,6 +1023,10 @@ def ddreloc(
         'maxstep': maxstep,
         'h': h,
         'air': air,
+        'boot': boot,
+        'pairhypo': pairhypo,
+        'pairs': pairs,
+        'pairsout': pairsout,
         'input': input,
         'output': output,
         'out': out,
@@ -997,6 +1057,10 @@ def ddreloc(
         'maxstep': 'float',
         'h': 'float',
         'air': 'float',
+        'boot': 'int',
+        'pairhypo': 'string',
+        'pairs': 'string',
+        'pairsout': 'string',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -2055,6 +2119,7 @@ def hypoloc(
     h=None,
     air=None,
     residout=None,
+    boot=None,
     input=None,
     output=None,
     out=None,
@@ -2082,6 +2147,7 @@ def hypoloc(
         'h': h,
         'air': air,
         'residout': residout,
+        'boot': boot,
         'input': input,
         'output': output,
         'out': out,
@@ -2107,6 +2173,7 @@ def hypoloc(
         'h': 'float',
         'air': 'float',
         'residout': 'string',
+        'boot': 'int',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -2222,8 +2289,6 @@ def jointvs(
     kappa0=None,
     alphak=None,
     alphaknop=None,
-    alphav=None,
-    startrule=None,
     arraypall=None,
     ksmooth=None,
     rnb=None,
@@ -2285,6 +2350,13 @@ def jointvs(
     compout=None,
     ladderout=None,
     ckpt=None,
+    polish=None,
+    init=None,
+    initk=None,
+    funcs=None,
+    funcout=None,
+    vpfix=None,
+    kfloor=None,
     input=None,
     output=None,
     out=None,
@@ -2305,8 +2377,6 @@ def jointvs(
         'kappa0': kappa0,
         'alphak': alphak,
         'alphaknop': alphaknop,
-        'alphav': alphav,
-        'startrule': startrule,
         'arraypall': arraypall,
         'ksmooth': ksmooth,
         'rnb': rnb,
@@ -2368,6 +2438,13 @@ def jointvs(
         'compout': compout,
         'ladderout': ladderout,
         'ckpt': ckpt,
+        'polish': polish,
+        'init': init,
+        'initk': initk,
+        'funcs': funcs,
+        'funcout': funcout,
+        'vpfix': vpfix,
+        'kfloor': kfloor,
         'input': input,
         'output': output,
         'out': out,
@@ -2386,8 +2463,6 @@ def jointvs(
         'kappa0': 'float',
         'alphak': 'float',
         'alphaknop': 'float',
-        'alphav': 'float',
-        'startrule': 'enum',
         'arraypall': 'bool',
         'ksmooth': 'float',
         'rnb': 'float',
@@ -2449,6 +2524,13 @@ def jointvs(
         'compout': 'string',
         'ladderout': 'string',
         'ckpt': 'string',
+        'polish': 'int',
+        'init': 'string',
+        'initk': 'string',
+        'funcs': 'string',
+        'funcout': 'string',
+        'vpfix': 'string',
+        'kfloor': 'float',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -5007,6 +5089,138 @@ def velbody(
         'amax': 'float',
         'coord': 'string',
         'col': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
+def volgrid(
+    *,
+    top=None,
+    dem=None,
+    x0=None,
+    y0=None,
+    dx=None,
+    nx=None,
+    ny=None,
+    ztop=None,
+    zbot=None,
+    dz=None,
+    rbf=None,
+    sig=None,
+    maskr=None,
+    demsig=None,
+    rawrbf=None,
+    hang=None,
+    log=None,
+    fillout=None,
+    surfout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation. see docs/tools/volgrid.md.'''
+    return _pack('volgrid', {
+        'top': top,
+        'dem': dem,
+        'x0': x0,
+        'y0': y0,
+        'dx': dx,
+        'nx': nx,
+        'ny': ny,
+        'ztop': ztop,
+        'zbot': zbot,
+        'dz': dz,
+        'rbf': rbf,
+        'sig': sig,
+        'maskr': maskr,
+        'demsig': demsig,
+        'rawrbf': rawrbf,
+        'hang': hang,
+        'log': log,
+        'fillout': fillout,
+        'surfout': surfout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'top': 'string',
+        'dem': 'string',
+        'x0': 'float',
+        'y0': 'float',
+        'dx': 'float',
+        'nx': 'int',
+        'ny': 'int',
+        'ztop': 'float',
+        'zbot': 'float',
+        'dz': 'float',
+        'rbf': 'float',
+        'sig': 'float',
+        'maskr': 'float',
+        'demsig': 'float',
+        'rawrbf': 'float',
+        'hang': 'string',
+        'log': 'bool',
+        'fillout': 'string',
+        'surfout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
+def vsgate(
+    *,
+    ref=None,
+    top=None,
+    reftop=None,
+    sens=None,
+    floor=None,
+    at=None,
+    tol=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Two shear-velocity volumes compared at elevations: the gates of a joint inversion. see docs/tools/vsgate.md.'''
+    return _pack('vsgate', {
+        'ref': ref,
+        'top': top,
+        'reftop': reftop,
+        'sens': sens,
+        'floor': floor,
+        'at': at,
+        'tol': tol,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'ref': 'string',
+        'top': 'string',
+        'reftop': 'string',
+        'sens': 'string',
+        'floor': 'float',
+        'at': 'string',
+        'tol': 'float',
         'input': 'string',
         'output': 'string',
         'out': 'string',

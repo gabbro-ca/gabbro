@@ -11,7 +11,9 @@ gbtransp plane=13 < in.rsf > out.rsf
 ```
 
 The axes trade places whole: n, d, o, label, and unit move
-together. Naming an axis past the input's last treats it as
+together. The row names key1=, key2=, ... of a header table name
+the rows of axis 1, so a swap that moves axis 1 drops them, and
+one that leaves it in place keeps them. Naming an axis past the input's last treats it as
 length one, so plane=13 on a 2-D file makes a 3-D one. An
 input that fits mem= is read in one sequence, from a file or a
 pipe. A larger one is read out of order from a file in tiles

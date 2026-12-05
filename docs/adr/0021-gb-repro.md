@@ -1,8 +1,9 @@
 # ADR 0021: gb repro reruns a flow in a scratch tree and holds every output to its sidecar
 
-**Status:** proposed
+**Status:** accepted (the maintainer's ruling of 2026-11-30 12:22 MST)
 **Date:** 2026-09-26 08:16 MDT (proposed), 2026-09-26 08:30 MDT
-(revised: files a parameter names are copied, not linked)
+(revised: files a parameter names are copied, not linked),
+2026-11-30 12:22 MST (accepted)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6 and 6.7, ADR 0008 (stdlib only),
 ADR 0010 (the verbs and the reserved names), ADR 0013 (where a
@@ -11,7 +12,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-09-26 08:30 MDT
+Updated 2026-12-03 13:03 MST
 
 ## Context
 
@@ -135,7 +136,11 @@ for a reason that says nothing about the computation.
   task, reason), then `repro: N of M reproduced`; `--json` is a list
   of per-target records on stdout, the rerun's own chatter on stderr.
   When the rerun wrote files parameters name, one line names them:
-  they have no sidecars, so gb repro does not compare them.
+  they have no sidecars, so gb repro does not compare them. A copy
+  whose time a later write could still share (below) is given a time
+  two whole seconds behind the clock as it is made, so every write the
+  rerun makes to it moves that time, one of its own bytes again
+  included (amended for issue #221).
   Exit 0 when every target reproduced, 1 when any differs or is not
   recorded, 2 for a refusal or a usage error (a flow that does not
   load is one).
@@ -146,8 +151,15 @@ for a reason that says nothing about the computation.
   inspected beside the records.
 - **Watching the flow directory.** Every file and link under the flow
   directory (less the work directory and the scratch tree) is listed
-  by size, mtime, and inode before the rerun and after it. Any change
-  is named on stderr and makes the exit 1.
+  by size, mtime, and inode before the rerun and after it, and one
+  whose time a later write could still share by its content as well,
+  a file by a digest of its bytes and a link by its target. A
+  filesystem that keeps whole seconds gives every write in one second
+  that second's time, so a whole-second time is taken to tell a later
+  write only once the clock is two seconds past it, and a time with a
+  fraction of a second at once (amended for issue #221; what that
+  leaves is under "What gb repro cannot prove"). Any change is named
+  on stderr and makes the exit 1.
 - **`gb lock` is not built.** The sidecar tree is the lock: it records
   every tool by id and digest, every parameter in canonical form, and
   every input and output by path and digest, per output and beside
@@ -207,6 +219,41 @@ for a reason that says nothing about the computation.
   parameter has no sidecar, so the rerun's copy is named in the
   report and not held to anything; only what a downstream task makes
   of it is.
+- **A write that leaves a file as it was.** A write through a link
+  that keeps a file's bytes, size, inode, and time (its own bytes
+  again, in the second of its whole-second time) changes nothing a
+  later read can see, and no comparison of the file can tell it, so
+  it is not named. The watch takes a filesystem's clock to be within
+  a second of the machine's: on one further behind, a rewrite at the
+  same size in the second of a file's time can go unnamed. It also
+  takes a time with a fraction of a second to come from a clock that
+  steps finer than the gap between two writes: on a filesystem that
+  steps coarser (exFAT keeps 10 ms), the rerun's rewrite at the same
+  size of a file last written in the same 10 ms can go unnamed.
 - **What the key leaves out.** The environment beyond the allowlist,
   the libraries a tool links, the machine: a repro on the machine that
   made the record proves less than one on another.
+
+## Amended 2026-12-03 11:20 MST: whole-second file times (issue #221)
+
+Ruled on #221, 2026-12-03 07:29 MST: on a filesystem that keeps whole
+seconds, the watch must name a write the rerun makes into the flow
+directory in the second of a file's time; it named none, since size,
+time, and inode were all it compared, and the side-output line left
+out copies the rerun wrote in their originals' second. The census now
+holds a file whose time a later write could still share by its
+content too (`_census` and `_content` in `python/gabbro/flow/repro.py`),
+and a copy of a side output whose time could be shared is given one
+no later write can share (`_unshared`). Neither waits for the clock,
+and nothing changes where times have a fraction of a second; on a
+filesystem that keeps whole seconds the census reads each file whose
+time is within two seconds of the clock twice, before the rerun and
+after it, and writes nothing there. The one
+write no comparison can tell, a file's own bytes again in the second
+of its time, is stated under "What gb repro cannot prove", with the
+window a time with a fraction of a second leaves where the clock
+steps coarser than the writes. The `whole` case of
+`tests/flow/test_repro.py` simulates whole-second times on any
+filesystem and fails without the change; its `slow` case, a rerun
+that outlasts the two seconds, fails unless the census after the
+rerun holds by content the files the census before it held.

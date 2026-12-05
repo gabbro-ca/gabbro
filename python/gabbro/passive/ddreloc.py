@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -18,27 +19,184 @@
 '''
 the ddreloc tool: docs/specs/earthquake-location-v1.md sect. 5.
 
-The C shim (tools/ddreloc) validates the call against the registry and
-execs this module. From the absolute locations of hypoloc, each event
-is paired with its nearest neighbours that share enough station-phase
-picks, every shared pick a differential time, and the events are moved
-together by damped least squares on those differences through the
-travel-time fields, four weighted rows tying the mean change of the
-events in the system to zero, the weights cut and then reweighted
-by Tukey's biweight. An event left with too few differences keeps its
-absolute position. numpy only.
+run() is the tool: typed arguments in, the relocations and the rows
+used out as stores held in memory (ADR 0046, the amendment of
+2026-12-01). main(argv) is its command line, which the C shim
+(tools/ddreloc) execs after validating the call against the registry:
+it parses, calls run() and writes. From the absolute locations of
+hypoloc, each event is paired with its nearest neighbours that share
+enough station-phase picks, every shared pick a differential time, and
+the events are moved together by damped least squares on those
+differences through the travel-time fields, four weighted rows tying
+the mean change of the events in the system to zero, the weights cut
+and then reweighted by Tukey's biweight. An event left with too few
+differences keeps its absolute position. No event in the system leaves
+the grid of the fields, and an event that hypo= gives off the grid is
+left out and written as given. With pairs= the rows are given, in
+place of finding them. numpy only.
+
+run() reports each iteration on the logger at DEBUG and the summary
+at INFO; the command line prints the first with verbose=y, and the
+second always. Its inputs reach the arithmetic (hypocore) as hypoloc's
+do: by path, a store held elsewhere written to a temporary folder of
+the call's own first.
 '''
+import contextlib
+import logging
 import sys
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import hypocore as hc
-from .hypoloc import getf, geti, loc_par
+from .hypoloc import getf, geti, input_paths, loc_par, refusals, typed
 
-PROG = 'ddreloc'
-NCOL = 6
+PROG    = 'ddreloc'
+NCOL    = 6
+OUTPUTS = ('pairsout',)
+
+## the numbers of the command line, in the order it always read them
+NUMBERS = (('air', 'f'), ('below', 'f'), ('maxstep', 'f'), ('madfloor', 'f'), ('maxsep', 'f'),
+           ('maxngh', 'i'), ('minlnk', 'i'), ('niter', 'i'), ('cut', 'f'), ('iterc6', 'i'),
+           ('iterc4', 'i'), ('c6', 'f'), ('c4', 'f'), ('wcon', 'f'), ('damp', 'f'), ('mindt', 'i'),
+           ('densemax', 'i'))
+
+
+def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=2000.0, maxngh=10,
+        minlnk=8, niter=10, cut=0.5, iterc6=4, iterc4=7, c6=6.0, c4=4.0, wcon=100.0, damp=0.01,
+        mindt=8, densemax=6000, madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0, boot=None,
+        pairhypo=None, pairs=None):
+    '''
+    Double-difference relocation in 3D travel-time fields, the
+    cluster's mean tied to the absolute one.
+
+    Args:
+        picks    (str or Store): the picks: n1 = 5 (event, station, phase 0 P or 1 S, travel time [s], uncertainty [s]), n2 = picks
+        ttp      (str or Store): the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4
+        tts      (str or Store): the S travel-time fields, the grid and stations of ttp; none when None
+        vpvs     (float):        S times as this times the P times when there is no tts; off when None
+        ground   (str or Store): the velocity cube the fields were made from, for its ground surface
+        hypo     (str or Store): the absolute locations: n1 at least 4 (x, y, depth [m], origin shift [s]), one column per event, as hypoloc writes
+        maxsep   (float):        a neighbour farther than this is not paired [m]
+        maxngh   (int):          the nearest neighbours paired with each event at most
+        minlnk   (int):          the station-phase picks two events must share to be paired
+        niter    (int):          the iterations of the relocation
+        cut      (float):        before iterc6, a differential time whose residual is larger than this is left out [s]
+        iterc6   (int):          the first iteration reweighted by the biweight with cutoff c6
+        iterc4   (int):          the first iteration reweighted with cutoff c4
+        c6       (float):        the biweight's first cutoff in normalised median absolute deviations
+        c4       (float):        the biweight's later cutoff in normalised median absolute deviations
+        wcon     (float):        the weight of the four rows that hold the mean change at zero, in median row weights
+        damp     (float):        the damping, in median row weights
+        mindt    (int):          an event with fewer weighted rows leaves the system and keeps its absolute position
+        densemax (int):          unknowns (four an event) up to which the normal equations are solved dense
+        madfloor (float):        the floor on the normalised median absolute deviation of the weighted residuals
+        below    (float):        the least depth below the ground surface an event may take [m]; the last node of the fields where they end above it, and refused when deeper than the fields under every column
+        maxstep  (float):        a longer step is shortened to this [m]
+        h        (float):        the central-difference step of the travel-time gradient [m]
+        air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
+        boot     (int):          a bootstrap replicate: the picks drawn as hypoloc's boot with the same seed, a row weighed by the root of its two counts (sect. 5 item 5); the full data when None
+        pairhypo (str or Store): an event table (n1 at least 3: x, y, depth [m]) the pairs are found from in place of hypo, the full-data positions of a bootstrap; hypo when None
+        pairs    (str or Store): the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each (sect. 5 item 6); maxsep, maxngh, minlnk and pairhypo unused; found when None
+
+    Returns:
+        (dict): out, the relocations, float32, n1 = 6 (x, y, depth, tau, active, ndt), events on axis 2, ddreloc_columns naming them, ddreloc_rms and ddreloc_pairs, and ddreloc_boot the seed of a replicate; then pairsout, the rows used, found or given, float32, n1 = 2 (pick a, pick b), rows on axis 2, the layout of pairs, left out when the picks are 2^24 or more, beyond the indices float32 holds exactly
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    log  = cliargs.notes(PROG)
+    call = dict(ttp=None if ttp is None else cliargs.name_of(ttp),
+                tts=None if tts is None else cliargs.name_of(tts), vpvs=vpvs,
+                ground=None if ground is None else cliargs.name_of(ground),
+                hypo=None if hypo is None else cliargs.name_of(hypo), maxsep=maxsep, maxngh=maxngh,
+                minlnk=minlnk, niter=niter, cut=cut, iterc6=iterc6, iterc4=iterc4, c6=c6, c4=c4,
+                wcon=wcon, damp=damp, mindt=mindt, densemax=densemax, madfloor=madfloor, below=below,
+                maxstep=maxstep, h=h, air=air, boot=boot,
+                pairhypo=None if pairhypo is None else cliargs.name_of(pairhypo),
+                pairs=None if pairs is None else cliargs.name_of(pairs))
+    with refusals(PROG), contextlib.ExitStack() as stack:
+        path = input_paths(stack, PROG)
+        if hypo is None:
+            hc.fail('hypo= must be given, the absolute locations of hypoloc')
+        air = float(air)
+        pl  = loc_par(below=below, maxstep=maxstep, madfloor=madfloor)
+        par = dict(max_sep_km=float(maxsep) / 1e3, max_ngh=int(maxngh), min_lnk=int(minlnk),
+                   n_iter=int(niter), cut_abs_s=float(cut), iter_c6=int(iterc6), iter_c4=int(iterc4),
+                   c6=float(c6), c4=float(c4), w_con=float(wcon), damp=float(damp), min_dt=int(mindt),
+                   mad_floor=pl['mad_floor'], dense_max=int(densemax))
+        if not (par['max_sep_km'] > 0 and par['cut_abs_s'] > 0 and par['c6'] > 0 and par['c4'] > 0
+                and par['w_con'] > 0 and par['damp'] >= 0):
+            hc.fail('need maxsep, cut, c6, c4 and wcon positive and damp not negative')
+        if par['max_ngh'] < 1 or par['min_lnk'] < 1 or par['n_iter'] < 1 or par['min_dt'] < 1:
+            hc.fail('need maxngh, minlnk, niter and mindt at least 1')
+        if boot is not None:
+            boot = int(boot)
+            if boot < 0:
+                hc.fail('boot= takes a seed, 0 or more')
+
+        opt = {k: path(v, k) for k, v in (('ttp', ttp), ('tts', tts), ('ground', ground))
+               if v is not None}
+        if vpvs is not None:
+            opt['vpvs'] = float(vpvs)
+        opt['h'] = float(h)
+        model = hc.open_model(opt, typed, air)
+        pk    = hc.read_picks(path(picks, 'picks'), model)
+        tab   = hc.read_table(path(hypo, 'hypo'), 4, 'hypo=')
+        n_ev  = len(tab)
+        if pk['iev'].max() >= n_ev:
+            hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
+        pos0  = np.stack([tab[:, 0], tab[:, 1], -tab[:, 2]], -1)
+        tau0  = tab[:, 3]
+        if pairs is not None and pairhypo is not None:
+            hc.fail('give pairs= or pairhypo=, not both')
+        if pairs is not None:
+            ## the rows as given (cross-correlation times, rows of another run)
+            prs = hc.given_pairs(path(pairs, 'pairs'), pk)
+        else:
+            ## the pairs are found from pairhypo's positions when given (the full-data run of a bootstrap)
+            if pairhypo is not None:
+                ptab = hc.read_table(path(pairhypo, 'pairhypo'), 3, 'pairhypo=')
+                if len(ptab) != n_ev:
+                    hc.fail(f'pairhypo= holds {len(ptab)} events, hypo= {n_ev}')
+                ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
+            else:
+                ppos = pos0
+            prs = hc.make_pairs(ppos, pk, n_ev, par)
+        mult  = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
+        if prs['n_pairs'] == 0:
+            hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
+
+        def say(st):
+            log.debug(f'iteration {st["it"]}, {st["n_act"]} events, {st["n_rows"]} rows, '
+                      f'rms {st["rms_s"]:.4f} s, median step {st["step_med_m"]:.1f} m')
+
+        dc  = hc.relocate_dd(model, pk, pos0, tau0, prs, par, pl, verbose=say, mult=mult)
+        act = dc['active']
+        ps  = np.where(act[:, None], dc['pos'], pos0)
+        ts  = np.where(act, dc['tau'], tau0)
+        row = np.stack([ps[:, 0], ps[:, 1], -ps[:, 2], ts, act, dc['n_dt']], -1)
+        hc.finite_rows(row)
+    line = cliargs.stamp_call(PROG, call, [picks])
+    axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
+    keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
+            'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(prs['n_pairs'])}
+    if boot is not None:
+        keys['ddreloc_boot'] = str(boot)
+    n_off = int(dc['off'].sum())
+    gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
+    log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
+             f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
+    res = {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])}
+    ## the rows as float32 pick indices, exact below 2^24 picks
+    if len(pk['iev']) < 2 ** 24:
+        rows = np.stack([prs['ka'], prs['kb']], -1).astype('=f4')
+        res['pairsout'] = store.MemoryStore(rows, [rsf.Axis(2, 1.0, 0.0, None, None),
+                                                   rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
+                                            history=[line])
+    return res
 
 
 def main(argv):
@@ -55,54 +213,28 @@ def main(argv):
             hc.fail('one picks table, named: the input is read whole')
         if out in (None, '-', ''):
             hc.fail('the relocations are written to a named file: out=dd.rsf or a second positional')
-        if 'hypo' not in opt:
-            hc.fail('hypo= must be given, the absolute locations of hypoloc')
-        air = getf(opt, 'air', 0.0)
-        pl  = loc_par(opt)
-        par = dict(max_sep_km=getf(opt, 'maxsep', 2000.0) / 1e3, max_ngh=geti(opt, 'maxngh', 10),
-                   min_lnk=geti(opt, 'minlnk', 8), n_iter=geti(opt, 'niter', 10),
-                   cut_abs_s=getf(opt, 'cut', 0.5), iter_c6=geti(opt, 'iterc6', 4),
-                   iter_c4=geti(opt, 'iterc4', 7), c6=getf(opt, 'c6', 6.0), c4=getf(opt, 'c4', 4.0),
-                   w_con=getf(opt, 'wcon', 100.0), damp=getf(opt, 'damp', 0.01),
-                   min_dt=geti(opt, 'mindt', 8), mad_floor=pl['mad_floor'],
-                   dense_max=geti(opt, 'densemax', 6000))
-        if not (par['max_sep_km'] > 0 and par['cut_abs_s'] > 0 and par['c6'] > 0 and par['c4'] > 0
-                and par['w_con'] > 0 and par['damp'] >= 0):
-            hc.fail('need maxsep, cut, c6, c4 and wcon positive and damp not negative')
-        if par['max_ngh'] < 1 or par['min_lnk'] < 1 or par['n_iter'] < 1 or par['min_dt'] < 1:
-            hc.fail('need maxngh, minlnk, niter and mindt at least 1')
-
-        model = hc.open_model(opt, getf, air)
-        picks = hc.read_picks(files[0], model)
-        tab   = hc.read_table(opt['hypo'], 4, 'hypo=')
-        n_ev  = len(tab)
-        if picks['iev'].max() >= n_ev:
-            hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
-        pos0  = np.stack([tab[:, 0], tab[:, 1], -tab[:, 2]], -1)
-        tau0  = tab[:, 3]
-        pairs = hc.make_pairs(pos0, picks, n_ev, par)
-        if pairs['n_pairs'] == 0:
-            hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
-
-        def say(h):
-            print(f'{PROG}: iteration {h["it"]}, {h["n_act"]} events, {h["n_rows"]} rows, '
-                  f'rms {h["rms_s"]:.4f} s, median step {h["step_med_m"]:.1f} m', file=sys.stderr)
-
-        dc  = hc.relocate_dd(model, picks, pos0, tau0, pairs, par, pl, verbose=say if verb else None)
-        act = dc['active']
-        ps  = np.where(act[:, None], dc['pos'], pos0)
-        ts  = np.where(act, dc['tau'], tau0)
-        row = np.stack([ps[:, 0], ps[:, 1], -ps[:, 2], ts, act, dc['n_dt']], -1)
+        kw = {k: opt[k] for k in ('ttp', 'tts', 'ground', 'hypo') if k in opt}
+        kw.update({k: opt[k] for k in ('pairhypo', 'pairs') if opt.get(k)})
+        kw.update({k: (getf(opt, k) if how == 'f' else geti(opt, k, None))
+                   for k, how in NUMBERS if k in opt})
+        if opt.get('boot') not in (None, ''):
+            kw['boot'] = geti(opt, 'boot', None)
+        kw.update({k: getf(opt, k) for k in ('vpvs', 'h') if k in opt})
+        with cliargs.notes_on_stderr(PROG) as log:
+            ## the line of each iteration, when asked
+            if verb:
+                log.setLevel(logging.DEBUG)
+                for hd in log.handlers:
+                    hd.setLevel(logging.DEBUG)
+            res = run(files[0], **kw)
+        if opt.get('pairsout') and 'pairsout' not in res:
+            hc.fail('pairsout= holds pick indices as float32: at most 2^24 picks')
         line = cliargs.stamp(PROG, opt, files)
-        axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
-        keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
-                'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(pairs['n_pairs'])}
-        with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
-            g.array[:] = row.astype('=f4')
-        print(f'{PROG}: {int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
-              f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s', file=sys.stderr)
+        store.write(out, res['out'], history=line, pack=pack)
+        if opt.get('pairsout'):
+            store.write(opt['pairsout'], res['pairsout'], history=line, pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, ToolError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

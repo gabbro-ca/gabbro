@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated November 2026.
+## Updated December 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -40,7 +40,15 @@ string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 ## literal and pyproject.toml's are held equal to it by
 ## scripts/check_version.py in the policy gates, since neither cmake
 ## nor setuptools reads a C header on its own.
-project(${GB_NAME} VERSION 1.0.0 LANGUAGES C)
+project(${GB_NAME} VERSION 0.1.0 LANGUAGES C)
+
+## a single-config generator given no build type compiles with no -O
+## flag at all; take the type ci names, which is the Makefile's -O2 -g.
+get_property(GB_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT GB_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "the build type" FORCE)
+    message(STATUS "no build type given: building RelWithDebInfo (-DCMAKE_BUILD_TYPE= overrides)")
+endif()
 
 set(CMAKE_C_STANDARD          99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
