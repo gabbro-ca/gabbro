@@ -21,7 +21,12 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   on the site is absent from git;
 - links: every relative href and src of every page resolves to a file
   of the site, and every #fragment to an id on its page. External
-  links are not fetched; the site is checked offline;
+  links are not fetched; the site is checked offline. 404.html, the
+  one page written with addresses that start at the host, is read too:
+  its addresses must start with the path the site is served from
+  (--base, by default the path of mkdocs.yml's site_url, which must be
+  set) and resolve below it, so a 404 page inside a version directory
+  of mike loads its own files (issue #276);
 - the tool index: tools.json lists every tool once with a page on the
   site, the query "crop" finds window under the rule tool-index.js
   states, and, given --build, each entry agrees with what its binary's
@@ -36,7 +41,8 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   engine of the index step is.
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
-                          [--build build-make] [--untracked-ok]
+                          [--build build-make] [--untracked-ok] [--base /dev/]
+    scripts/check_site.py --self-test   the link gate fails each case it should
 
 --untracked-ok accepts a page whose source exists but is not yet
 committed, for a check before the commit; ci never passes it.
@@ -51,6 +57,7 @@ import re
 import shutil
 import subprocess
 import sys
+import re
 import tempfile
 import threading
 from html import unescape
@@ -113,33 +120,51 @@ def check_pages(site, manifest, untracked_ok, problems):
     return len(pages)
 
 
-def resolve(site, page_rel, url):
-    '''the site file a relative url names from page_rel, or None.'''
+def site_url_path():
+    '''the path of mkdocs.yml's site_url, or None when it sets none.'''
+    text = (repo_root / 'mkdocs.yml').read_text()
+    m    = re.search(r'^site_url:\s*(\S+)', text, re.M)
+    if not m:
+        return None
+    path = urlsplit(m.group(1)).path or '/'
+    return path if path.endswith('/') else path + '/'
+
+
+def resolve(site, page_rel, url, base='/'):
+    '''the site file a url names from page_rel, or None; a url that
+    starts at the host is resolved below base, the path the site is
+    served from, and names nothing when it leaves it.'''
     path = unquote(urlsplit(url).path)
-    base = posixpath.dirname(page_rel)
-    target = posixpath.normpath(posixpath.join(base, path)) if path else page_rel
+    if path.startswith('/'):
+        if not path.startswith(base) and path + '/' != base:
+            return None
+        page_rel, path = '', path[len(base):]
+        if not path:
+            path = './'
+    dirn = posixpath.dirname(page_rel)
+    target = posixpath.normpath(posixpath.join(dirn, path)) if path else page_rel
     cand = site / target
     if path.endswith('/') or cand.is_dir():
         cand = cand / 'index.html'
     return cand if cand.is_file() else None
 
 
-def check_links(site, problems):
+def check_links(site, problems, base='/'):
     parsed = {p: parse(p) for p in site.rglob('*.html')}
     n = 0
     for html, page in sorted(parsed.items()):
         rel = html.relative_to(site).as_posix()
-        if rel == '404.html':
-            continue
         for tag, url in page.links:
             parts = urlsplit(url)
             if parts.scheme or url.startswith(('//', 'mailto:', 'javascript:')):
                 continue
             n += 1
-            target = resolve(site, rel, url)
+            target = resolve(site, rel, url, base)
             if target is None:
-                problems.append(f'link {rel}: <{tag}> {url} names no file of '
-                                f'the site')
+                where = (f'names no file below {base}, where the site is '
+                         f'served from' if url.startswith('/') else
+                         'names no file of the site')
+                problems.append(f'link {rel}: <{tag}> {url} {where}')
                 continue
             if parts.fragment and target.suffix == '.html':
                 ids = parsed.get(target, parse(target)).ids
@@ -174,6 +199,36 @@ def check_titles(site, manifest, problems):
             problems.append(f'titles {rel}: its source {src} marks the '
                             f'files {want}, the page titles {have}')
     return n
+
+
+def self_test():
+    '''a site of two pages and a 404 page, served from /dev/: each bad
+    address is caught, and the good ones pass.'''
+    cases = [('a relative link',                 'install/', 0),
+             ('an address below the base',       '/dev/install/', 0),
+             ('the base itself',                 '/dev/', 0),
+             ('an address at the host root',     '/install/', 1),
+             ('an address below the base, absent', '/dev/nothing/', 1),
+             ('a relative link, absent',         'nothing/', 1)]
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp)
+        (site / 'install').mkdir()
+        (site / 'index.html').write_text('<p>home</p>')
+        (site / 'install/index.html').write_text('<p>install</p>')
+        for what, url, want in cases:
+            (site / '404.html').write_text(f'<a href="{url}">x</a>')
+            problems = []
+            check_links(site, problems, '/dev/')
+            if len(problems) != want:
+                print(f'self-test failed: {what} ({url}): {len(problems)} '
+                      f'problems, expected {want}', file=sys.stderr)
+                bad += 1
+    if bad:
+        return 1
+    print(f'ok: self-test: {len(cases)} cases, each bad address of 404.html '
+          f'caught and each good one passed.')
+    return 0
 
 
 def matches(tool, query, synonyms):
@@ -418,7 +473,15 @@ def main():
                     help='a build directory, to hold the index to --describe')
     ap.add_argument('--untracked-ok', action='store_true',
                     help='accept a page whose source is not yet committed')
+    ap.add_argument('--base',     default=None,
+                    help='the path the site is served from, as /dev/ for '
+                         'a version mike built; default the path of '
+                         'mkdocs.yml\'s site_url')
+    ap.add_argument('--self-test', action='store_true',
+                    help='hold the link gate to cases it must fail')
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
 
     site = (repo_root / args.site).resolve()
     if not (site / 'index.html').is_file():
@@ -429,8 +492,15 @@ def main():
     build    = (repo_root / args.build).resolve() if args.build else None
 
     problems = []
+    base = args.base or site_url_path()
+    if base is None:
+        problems.append('mkdocs.yml sets no site_url, so 404.html is written '
+                        'with addresses at the host root, outside the '
+                        'version directory mike serves it from')
+        base = '/'
+    base = base if base.endswith('/') else base + '/'
     npages = check_pages(site, manifest, args.untracked_ok, problems)
-    nlinks = check_links(site, problems)
+    nlinks = check_links(site, problems, base)
     ntitle = check_titles(site, manifest, problems)
     tools, found, ndesc = check_index(site, build, problems)
     nform, why = check_formulas(site, problems)
@@ -440,7 +510,8 @@ def main():
         print(f'check_site: {len(problems)} problem(s)', file=sys.stderr)
         return 1
     print(f'ok   {npages} pages, each from a file git tracks')
-    print(f'ok   {nlinks} relative links and their fragments resolve')
+    print(f'ok   {nlinks} links and their fragments resolve, those of '
+          f'404.html below {base}')
     print(f'ok   {ntitle} blocks marked as files show the file name as '
           f'their title')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
