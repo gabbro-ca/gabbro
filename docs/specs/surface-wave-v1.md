@@ -1,8 +1,8 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-04 17:55 MST
+Updated 2026-12-04 18:23 MST
 
-**Change of 2026-12-04 17:55 MST, issue #195: `dispersion` takes
+**Change of 2026-12-04 17:54 MST, issue #195: `dispersion` takes
 double.** Its gather and `x=` may be float or double (sect. 2). A
 double gather is held, its offsets and panel kept, and `fnorm=`
 divided, in double, and the output is double; a float gather keeps
