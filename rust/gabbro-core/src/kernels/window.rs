@@ -8,6 +8,9 @@
 use crate::axis::{snap, Axis};
 use crate::{bail, Meta, Result};
 
+/// How close to a sample, in samples, a coordinate counts as on it, at
+/// the least. The rounding of `(c - o) / d` adds to this (see
+/// [`coord_index`]).
 const COORD_EPS: f64 = 1e-9;
 
 /// What was asked of one axis. Indices are 0-based; a negative `f`
@@ -46,7 +49,11 @@ fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<isize
     if t.is_nan() {
         bail!("{key}{ax}={c} cannot be placed on axis {ax}");
     }
-    let t = if up { (t - COORD_EPS).ceil() } else { (t + COORD_EPS).floor() };
+    // c and o carry a rounding of their own size, which the division
+    // scales by 1/d: far from zero on a fine axis (eastings in meters at a
+    // millimeter) that is far more than COORD_EPS of a sample
+    let tol = COORD_EPS.max(4.0 * f64::EPSILON * (c.abs() + a.o.abs()) / a.d.abs());
+    let t = if up { (t - tol).ceil() } else { (t + tol).floor() };
     // `as` saturates a coordinate far off the axis to isize's range
     Ok(t as isize)
 }
@@ -244,6 +251,22 @@ pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_coordinate_on_a_sample_picks_it_far_from_the_origin() {
+        // eastings in meters at a millimeter (and tenth of a millimeter)
+        // spacing: (c - o) / d is off by more than 1e-9 of a sample
+        for (o, d, lo, hi, f, last) in [
+            (1e6, 0.001, 1000000.001, 1000000.004, 1, 4),
+            (5e5, 0.01, 500000.02, 500000.05, 2, 5),
+            (1e7, 0.1, 10000000.1, 10000000.3, 1, 3),
+            (1e6, 1e-4, 1000000.0001, 1000000.0007, 1, 7),
+        ] {
+            let a = Axis { n: 100, d, o, ..Axis::default() };
+            let w = axis_window(1, &a, &AxisSel { min: Some(lo), max: Some(hi), ..AxisSel::default() }).unwrap();
+            assert_eq!((w.f, w.f + w.n - 1), (f, last), "o={o} d={d}");
+        }
+    }
 
     #[test]
     fn index_and_coordinate_windows() {
