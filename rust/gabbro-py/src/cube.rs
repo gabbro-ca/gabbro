@@ -9,8 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use gabbro_core::fmt::{fmt_double, parse_double};
-use gabbro_core::io::rsf::grammar::value_ok;
-use gabbro_core::io::rsf::is_reserved;
+use gabbro_core::meta::{history_line_ok, is_reserved};
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta};
 use numpy::{PyArray1, PyUntypedArray};
@@ -184,7 +183,7 @@ fn attribute_of<'py>(py: Python<'py>, meta: &Meta) -> PyResult<Bound<'py, PyAny>
 }
 
 fn check_history(history: &[String]) -> PyResult<()> {
-    match history.iter().find(|h| !value_ok(h)) {
+    match history.iter().find(|h| !history_line_ok(h)) {
         Some(h) => Err(PyValueError::new_err(format!("a history line is one line: {h:?}"))),
         None => Ok(()),
     }

@@ -1,0 +1,1229 @@
+// RSF: the header text grammar and the ordered dictionary it binds into,
+// the Header and its conversion to and from Meta, where a split binary goes
+// under GB_DATAPATH, and reading and writing RSF files and pipes.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of src/libgb/hdr.c, src/libgb/dict.c, src/libgb/file.c
+// and gb_copy_meta in src/cli/gbutil.c; implements docs/specs/rsf-v1.md
+// and ADR 0013.
+
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{self, BufWriter, Read, Seek, Write};
+use std::ops::Range;
+use std::path::{Component, Path, PathBuf, Prefix};
+
+use memmap2::Mmap;
+use same_file::Handle;
+
+use crate::axis::{Axis, MAX_DIM};
+use crate::fmt::{fmt_double, parse_double, parse_int};
+use crate::io::format::{Format, Precision};
+use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
+use crate::meta::{is_reserved, Kv, Meta, AXIS_KEYS};
+use crate::{bail, Error, Result};
+// ---- the header grammar --------------------------------------------------
+/// The bytes that separate header text from a binary in the same stream.
+pub const SEP: &[u8] = b"\x0c\x0c\x04";
+/// The longest header a reader accepts.
+pub const HDR_MAX: usize = 1 << 20;
+/// A key this long or longer is prose, not a key (rsf-v1).
+const KEY_MAX: usize = 256;
+
+/// The bindings of a header: iteration is in first-assignment order,
+/// while each value follows last-assignment-wins.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Dict {
+    items: Vec<Kv>,
+    index: HashMap<String, usize>,
+}
+
+impl Dict {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set(&mut self, key: &str, val: &str, quoted: bool) {
+        match self.index.get(key) {
+            Some(&i) => {
+                self.items[i].val = val.to_string();
+                self.items[i].quoted = quoted;
+            }
+            None => {
+                self.index.insert(key.to_string(), self.items.len());
+                self.items.push(Kv { key: key.into(), val: val.into(), quoted });
+            }
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.index.get(key).map(|&i| self.items[i].val.as_str())
+    }
+
+    pub fn quoted(&self, key: &str) -> bool {
+        self.index.get(key).map(|&i| self.items[i].quoted).unwrap_or(false)
+    }
+
+    pub fn remove(&mut self, key: &str) -> bool {
+        let Some(i) = self.index.remove(key) else { return false };
+        self.items.remove(i);
+        for v in self.index.values_mut() {
+            if *v > i {
+                *v -= 1;
+            }
+        }
+        true
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Kv> {
+        self.items.iter()
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+}
+
+fn is_key_start(c: u8) -> bool {
+    c.is_ascii_alphabetic() || c == b'_'
+}
+fn is_key_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_'
+}
+fn is_blank(c: u8) -> bool {
+    c == b' ' || c == b'\t'
+}
+
+/// C-locale whitespace, which ends a bare value: Rust's ASCII whitespace
+/// leaves out the vertical tab.
+fn is_space(c: u8) -> bool {
+    c.is_ascii_whitespace() || c == b'\x0b'
+}
+
+/// What a line of header text is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineKind {
+    /// No binding anywhere: ignored.
+    Prose,
+    /// Opens with a binding: every token on it binds.
+    Keys,
+    /// Opens with `# `, or with prose followed by a binding: kept
+    /// verbatim, binds nothing.
+    History,
+}
+
+/// The index just past the `=` of a binding that starts at `s[i]`, or 0.
+fn token_at(s: &[u8], mut i: usize) -> usize {
+    if i >= s.len() || !is_key_start(s[i]) {
+        return 0;
+    }
+    while i < s.len() && is_key_char(s[i]) {
+        i += 1;
+    }
+    while i < s.len() && is_blank(s[i]) {
+        i += 1;
+    }
+    if i >= s.len() || s[i] != b'=' {
+        return 0;
+    }
+    i + 1
+}
+
+pub fn line_kind(s: &[u8]) -> LineKind {
+    let mut i = 0;
+    while i < s.len() && is_blank(s[i]) {
+        i += 1;
+    }
+    if i + 1 < s.len() && s[i] == b'#' && s[i + 1] == b' ' {
+        return LineKind::History;
+    }
+    if token_at(s, i) != 0 {
+        return LineKind::Keys;
+    }
+    if has_binding(s) {
+        return LineKind::History;
+    }
+    LineKind::Prose
+}
+
+/// Whether a binding starts anywhere in `s`: some `=` with, before it
+/// (past any blanks), a run of key characters that holds a key start,
+/// the same as `token_at` succeeding at some position, in one pass rather
+/// than a scan from every position (which was quadratic in the length of
+/// a line, minutes for a hostile 1 MiB one).
+fn has_binding(s: &[u8]) -> bool {
+    // the run of key characters just read, or just before the blanks
+    // being read, and whether it holds a key start
+    let (mut in_run, mut started) = (false, false);
+    for &c in s {
+        if is_key_char(c) {
+            if !in_run {
+                (in_run, started) = (true, false);
+            }
+            started |= is_key_start(c);
+        } else if is_blank(c) {
+            in_run = false;
+        } else if c == b'=' && started {
+            return true;
+        } else {
+            (in_run, started) = (false, false);
+        }
+    }
+    false
+}
+
+/// The closing quote of a token opening at `s[0]`, honouring escapes.
+fn find_close(s: &[u8], quote: u8) -> Option<usize> {
+    let mut i = 1;
+    while i < s.len() {
+        if s[i] == b'\\' {
+            i += 2;
+            continue;
+        }
+        if s[i] == quote {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// A quoted body with `\\` and `\<quote>` resolved; any other backslash
+/// is kept with the byte after it.
+fn unescape(src: &[u8], quote: u8) -> Vec<u8> {
+    let mut out = Vec::with_capacity(src.len());
+    let mut i = 0;
+    while i < src.len() {
+        if src[i] == b'\\' && i + 1 < src.len() && (src[i + 1] == b'\\' || src[i + 1] == quote) {
+            out.push(src[i + 1]);
+            i += 2;
+        } else {
+            out.push(src[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn text(b: &[u8]) -> String {
+    match std::str::from_utf8(b) {
+        Ok(s) => s.to_string(),
+        Err(_) => b.iter().map(|&c| c as char).collect(), // latin-1 fallback
+    }
+}
+
+fn parse_line(d: &mut Dict, s: &[u8]) -> Result<()> {
+    let len = s.len();
+    let mut i = 0;
+    while i < len {
+        if !is_key_start(s[i]) {
+            i += 1;
+            continue;
+        }
+        let kbeg = i;
+        while i < len && is_key_char(s[i]) {
+            i += 1;
+        }
+        let kend = i;
+        while i < len && is_blank(s[i]) {
+            i += 1;
+        }
+        if i >= len || s[i] != b'=' {
+            i = kend;
+            continue;
+        }
+        i += 1;
+        while i < len && is_blank(s[i]) {
+            i += 1;
+        }
+        if i >= len {
+            break;
+        }
+        if kend - kbeg >= KEY_MAX {
+            i = kend;
+            continue;
+        }
+        let key = text(&s[kbeg..kend]);
+        if s[i] == b'"' || s[i] == b'\'' {
+            let quote = s[i];
+            match find_close(&s[i..], quote) {
+                Some(close) => {
+                    let val = text(&unescape(&s[i + 1..i + close], quote));
+                    d.set(&key, &val, true);
+                    i += close + 1;
+                    continue;
+                }
+                None => bail!("the value of '{key}' opens a quote that never closes"),
+            }
+        }
+        let vbeg = i;
+        while i < len && !is_space(s[i]) {
+            i += 1;
+        }
+        if i > vbeg {
+            d.set(&key, &text(&s[vbeg..i]), false);
+        }
+    }
+    Ok(())
+}
+
+/// Bind every key=value token of `text` into `d`, later assignments
+/// winning, and return the history lines in order.
+pub fn parse(d: &mut Dict, text_: &[u8]) -> Result<Vec<String>> {
+    let mut hist = Vec::new();
+    for line in text_.split(|&c| c == b'\n') {
+        if line.is_empty() {
+            continue;
+        }
+        match line_kind(line) {
+            LineKind::Keys => parse_line(d, line)?,
+            LineKind::History => hist.push(text(line)),
+            LineKind::Prose => {}
+        }
+    }
+    Ok(hist)
+}
+
+/// One line, without the binary separator: what any header value must be.
+pub fn value_ok(v: &str) -> bool {
+    !v.contains('\n') && !v.as_bytes().windows(3).any(|w| w == SEP)
+}
+
+/// A value a tool may take as a parameter: one line, no double quote,
+/// and no backslash before another or at the end.
+pub fn value_plain(v: &str) -> bool {
+    if !value_ok(v) {
+        return false;
+    }
+    let b = v.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        if c == b'"' {
+            return false;
+        }
+        if c == b'\\' && (i + 1 == b.len() || b[i + 1] == b'\\') {
+            return false;
+        }
+    }
+    true
+}
+
+/// The quoted form of a value: a quote is escaped, and so is a backslash
+/// before a backslash, a quote, or the closing quote.
+pub fn quote(val: &str) -> String {
+    let b = val.as_bytes();
+    let mut out = Vec::with_capacity(b.len() + 2);
+    out.push(b'"');
+    for (i, &c) in b.iter().enumerate() {
+        let next = b.get(i + 1).copied();
+        if c == b'"' || (c == b'\\' && matches!(next, None | Some(b'\\') | Some(b'"'))) {
+            out.push(b'\\');
+        }
+        out.push(c);
+    }
+    out.push(b'"');
+    String::from_utf8(out).expect("quoting keeps utf-8")
+}
+
+// ---- the header ----------------------------------------------------------
+
+/// A header's bindings, its history lines, and its element format.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Header {
+    pub dict: Dict,
+    pub history: Vec<String>,
+    pub format: Format,
+}
+
+impl Default for Header {
+    fn default() -> Self {
+        let mut h = Header { dict: Dict::new(), history: Vec::new(), format: Format::NativeFloat };
+        h.set_format(Format::NativeFloat);
+        h
+    }
+}
+
+impl Header {
+    /// The keys that are not the axes, the format or `in=`, in order:
+    /// what a tool carries from input to output.
+    pub fn keys(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| (kv.key.as_str(), kv.val.as_str()))
+    }
+
+    /// The highest axis with a count bound.
+    pub fn ndim(&self) -> usize {
+        (1..=MAX_DIM)
+            .filter(|i| {
+                self.dict
+                    .get(&format!("n{i}"))
+                    .and_then(parse_int)
+                    .map(|n| n >= 0)
+                    .unwrap_or(false)
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Axis `i` (1-based); an axis inside ndim with no binding is one sample.
+    pub fn axis(&self, i: usize) -> Axis {
+        let mut ax = Axis::default();
+        // a negative count is refused by guard when the header is read
+        if let Some(n) = self.dict.get(&format!("n{i}")).and_then(parse_int).and_then(|n| usize::try_from(n).ok()) {
+            ax.n = n;
+        }
+        if let Some(d) = self.dict.get(&format!("d{i}")).and_then(parse_double) {
+            ax.d = d;
+        }
+        if let Some(o) = self.dict.get(&format!("o{i}")).and_then(parse_double) {
+            ax.o = o;
+        }
+        ax.label = self.dict.get(&format!("label{i}")).map(str::to_string);
+        ax.unit = self.dict.get(&format!("unit{i}")).map(str::to_string);
+        ax
+    }
+
+    pub fn axes(&self) -> Vec<Axis> {
+        (1..=self.ndim()).map(|i| self.axis(i)).collect()
+    }
+
+    /// Elements in the file, or None when the product overflows.
+    pub fn size(&self) -> Option<i64> {
+        self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
+    }
+
+    pub fn esize(&self) -> usize {
+        self.format.esize()
+    }
+
+    fn set_axis(&mut self, i: usize, ax: &Axis) -> Result<()> {
+        if !(1..=MAX_DIM).contains(&i) {
+            bail!("axis {i} outside 1..{MAX_DIM}");
+        }
+        // the header's count is the C tools' int
+        if ax.n > i32::MAX as usize {
+            bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
+        }
+        for s in [&ax.label, &ax.unit].into_iter().flatten() {
+            if !value_ok(s) {
+                bail!("the label or unit of axis {i} holds a newline or the binary separator");
+            }
+        }
+        self.dict.set(&format!("n{i}"), &ax.n.to_string(), false);
+        self.dict.set(&format!("d{i}"), &fmt_double(ax.d), false);
+        self.dict.set(&format!("o{i}"), &fmt_double(ax.o), false);
+        for (stem, v) in [("label", &ax.label), ("unit", &ax.unit)] {
+            let key = format!("{stem}{i}");
+            match v {
+                Some(s) => self.dict.set(&key, s, true),
+                None => {
+                    self.dict.remove(&key);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Drop axis `i` and every axis key above it.
+    fn truncate_axes(&mut self, nd: usize) {
+        for i in nd + 1..=MAX_DIM {
+            for stem in AXIS_KEYS {
+                self.dict.remove(&format!("{stem}{i}"));
+            }
+        }
+    }
+
+    pub fn set_format(&mut self, f: Format) {
+        self.format = f;
+        self.dict.set("data_format", f.name(), true);
+        self.dict.set("esize", &f.esize().to_string(), false);
+    }
+
+    fn put_string(&mut self, key: &str, val: &str) -> Result<()> {
+        if !value_ok(val) {
+            bail!("the value of '{key}' holds a newline or the binary separator");
+        }
+        self.dict.set(key, val, true);
+        Ok(())
+    }
+
+    /// The checks every reader makes once, at open (rsf-v1, hostile headers).
+    pub(crate) fn guard(&self) -> Result<()> {
+        for i in 1..=MAX_DIM {
+            if let Some(v) = self.dict.get(&format!("n{i}")) {
+                match parse_int(v) {
+                    None => bail!("axis {i} has n={v}, not a count"),
+                    Some(n) if n < 0 => bail!("axis {i} has n={n}"),
+                    _ => {}
+                }
+            }
+        }
+        let Some(size) = self.size() else { bail!("the product of n1..n{} overflows int64", self.ndim()) };
+        if self.format != Format::AsciiFloat {
+            if let Some(n) = self.dict.get("esize").and_then(parse_int)
+                && n as usize != self.format.esize() {
+                    bail!("esize={n} disagrees with {}", self.format.name());
+                }
+            if size.checked_mul(self.esize() as i64).is_none() {
+                bail!("the byte count of the shape overflows int64");
+            }
+        }
+        Ok(())
+    }
+
+    /// The header text as a writer emits it: history, free keys, then
+    /// the shape keys, esize, data_format and in, which win.
+    pub(crate) fn compose(&self, stamp: Option<&str>) -> Vec<u8> {
+        let mut b = Vec::with_capacity(512);
+        for line in self.history.iter().map(String::as_str).chain(stamp) {
+            if line.starts_with("# ") {
+                b.extend(line.bytes().map(|c| if c == b'"' { b'\'' } else { c }));
+            } else {
+                b.extend_from_slice(line.as_bytes());
+            }
+            b.push(b'\n');
+        }
+        let kv = |b: &mut Vec<u8>, key: &str, val: &str, quoted: bool| {
+            b.extend_from_slice(key.as_bytes());
+            b.push(b'=');
+            if quoted {
+                b.extend_from_slice(quote(val).as_bytes());
+            } else {
+                b.extend_from_slice(val.as_bytes());
+            }
+            b.push(b'\n');
+        };
+        for item in self.dict.iter().filter(|kv| !is_reserved(&kv.key)) {
+            kv(&mut b, &item.key, &item.val, item.quoted);
+        }
+        let key_line = |b: &mut Vec<u8>, key: &str| {
+            if let Some(v) = self.dict.get(key) {
+                kv(b, key, v, self.dict.quoted(key));
+            }
+        };
+        for i in 1..=self.ndim() {
+            for stem in AXIS_KEYS {
+                key_line(&mut b, &format!("{stem}{i}"));
+            }
+        }
+        for key in ["esize", "data_format", "in"] {
+            key_line(&mut b, key);
+        }
+        b
+    }
+}
+
+impl Header {
+    /// The format-free part of this header: its axes, its free keys (as a
+    /// tool's output carries them, quoted) and its history.
+    pub fn meta(&self) -> Meta {
+        let nd = self.ndim();
+        let stray = |i: usize| AXIS_KEYS[1..].iter().any(|s| self.dict.get(&format!("{s}{i}")).is_some());
+        let last = (nd + 1..=MAX_DIM).rev().find(|&i| stray(i)).unwrap_or(nd);
+        Meta {
+            axes: self.axes(),
+            keys: self.keys().map(|(k, v)| Kv { key: k.into(), val: v.into(), quoted: true }).collect(),
+            history: self.history.clone(),
+            beyond: (nd + 1..=last).map(|i| self.axis(i)).collect(),
+        }
+    }
+
+    /// Write `m`'s axes, keys and history into this (fresh output) header,
+    /// each key quoted or bare as `m` says.
+    pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
+        for (i, ax) in m.axes.iter().enumerate() {
+            self.set_axis(i + 1, ax)?;
+        }
+        self.truncate_axes(m.axes.len());
+        for kv in &m.keys {
+            if kv.quoted {
+                self.put_string(&kv.key, &kv.val)?;
+            } else if value_ok(&kv.val) {
+                self.dict.set(&kv.key, &kv.val, false);
+            } else {
+                bail!("the value of '{}' holds the binary separator", kv.key);
+            }
+        }
+        for line in &m.history {
+            if !value_ok(line) {
+                bail!("a history line is one line, without the binary separator");
+            }
+        }
+        self.history.extend(m.history.iter().cloned());
+        Ok(())
+    }
+}
+
+// ---- where a split binary goes under GB_DATAPATH -------------------------
+pub(crate) const HOME_TAG: &str = "myhome";
+
+/// Where a binary for a header in the absolute, resolved directory `dir`
+/// goes under GB_DATAPATH, relative to it (ADR 0013): `myhome/<rest>`
+/// under the home directory, else the whole path without its root. A
+/// Windows drive becomes its letter (`D:\data` -> `D/data`), and a share
+/// `unc/<server>/<share>`, so the result is always relative and joining
+/// it never replaces the root.
+pub(crate) fn mirror_rel(dir: &Path, home: Option<&Path>) -> PathBuf {
+    if let Some(rest) = home.and_then(|h| dir.strip_prefix(h).ok()) {
+        return Path::new(HOME_TAG).join(rest);
+    }
+    let mut rel = PathBuf::new();
+    for c in dir.components() {
+        match c {
+            Component::Prefix(p) => match p.kind() {
+                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => rel.push(char::from(d).to_ascii_uppercase().to_string()),
+                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                    rel.push("unc");
+                    rel.push(server);
+                    rel.push(share);
+                }
+                Prefix::Verbatim(x) | Prefix::DeviceNS(x) => rel.push(x),
+            },
+            Component::Normal(n) => rel.push(n),
+            Component::RootDir | Component::CurDir | Component::ParentDir => {}
+        }
+    }
+    rel
+}
+
+// ---- reading -------------------------------------------------------------
+
+enum Source {
+    /// The whole binary, mapped, and how far sequential reads got.
+    Mapped(Mapped, usize),
+    /// A pipe: the bytes already read past the header, then the rest of
+    /// the stream, chained into one reader.
+    Stream(Box<dyn Read>),
+}
+
+/// A file mapped whole (None for an empty one, which can't be mapped) and
+/// where its binary is in it.
+struct Mapped {
+    map: Option<Mmap>,
+    binary: Range<usize>,
+}
+
+impl Mapped {
+    fn bytes(&self) -> &[u8] {
+        self.map.as_deref().map_or(&[], |m| &m[self.binary.clone()])
+    }
+}
+
+/// An RSF file open for reading.
+pub struct RsfIn {
+    pub header: Header,
+    /// The header's path, or None for stdin.
+    pub path: Option<PathBuf>,
+    /// Where the binary is on disk, as a file and a byte offset (the
+    /// header itself for a packed file), when it is a file at all; another
+    /// program can map it from there (numpy's memmap, say).
+    pub binary: Option<(PathBuf, usize)>,
+    src: Source,
+}
+
+/// Read header text from `r` up to the separator or the end. Returns the
+/// text and, for an inline binary, the bytes already taken past it.
+fn slurp(r: &mut dyn Read) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
+    let mut buf = Vec::with_capacity(8192);
+    let mut chunk = vec![0u8; 65536];
+    loop {
+        let got = r.read(&mut chunk)?;
+        if got == 0 {
+            return Ok((buf, None));
+        }
+        let from = buf.len().saturating_sub(SEP.len() - 1);
+        buf.extend_from_slice(&chunk[..got]);
+        if let Some(at) = buf[from..].windows(SEP.len()).position(|w| w == SEP) {
+            let at = from + at;
+            let rest = buf.split_off(at + SEP.len());
+            buf.truncate(at);
+            if buf.len() > HDR_MAX {
+                bail!("header exceeds 1 MiB, the cap, before any binary separator");
+            }
+            return Ok((buf, Some(rest)));
+        }
+        if buf.len() > HDR_MAX {
+            bail!("header exceeds 1 MiB, the cap, before any binary separator");
+        }
+    }
+}
+
+fn map_file(f: &File) -> Result<Option<Mmap>> {
+    if f.metadata()?.len() == 0 {
+        return Ok(None);
+    }
+    // SAFETY: the map is read-only; like every mmap reader (numpy's
+    // included) we accept that another process truncating the file under
+    // us is undefined behaviour rather than defend against it.
+    Ok(Some(unsafe { Mmap::map(f)? }))
+}
+
+impl crate::io::Source for RsfIn {
+    fn read(&mut self, buf: &mut [u8]) -> Result<()> {
+        self.read_exact(buf)
+    }
+}
+
+impl RsfIn {
+    /// Open `path`, or stdin when None. The binary is located and, when
+    /// it can be measured, held to the size the header declares.
+    pub fn open(path: Option<&Path>) -> Result<RsfIn> {
+        Self::open_after(path, Vec::new())
+    }
+
+    /// [`RsfIn::open`] of a pipe whose first bytes, `head`, were already
+    /// read off it (to tell RSF from an arrow stream).
+    pub(crate) fn open_after(path: Option<&Path>, head: Vec<u8>) -> Result<RsfIn> {
+        let name = path.map(|p| p.display().to_string()).unwrap_or_else(|| "stdin".into());
+        // a named file is opened and owned; stdin is borrowed through a
+        // handle that never closes it
+        let owned;
+        let stdin;
+        let (file, stream_path, seekable): (&File, Option<PathBuf>, bool) = match path {
+            Some(p) => {
+                owned = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
+                let regular = owned.metadata().map(|m| m.is_file()).unwrap_or(false);
+                (&owned, Some(p.to_path_buf()), regular)
+            }
+            None => {
+                stdin = Handle::stdin()?;
+                (stdin.as_file(), stream_path(Std::In, &stdin), std_is_file(Std::In, &stdin))
+            }
+        };
+        let start = if seekable { (&mut &*file).stream_position()? } else { 0 };
+        let (text, rest) = slurp(&mut io::Cursor::new(head).chain(file))?;
+        if let Some(nul) = text.iter().position(|&c| c == 0) {
+            bail!("header holds a NUL byte at offset {nul}");
+        }
+        let mut header = Header::default();
+        header.dict = Dict::new();
+        header.history = parse(&mut header.dict, &text)?;
+        header.format = match header.dict.get("data_format") {
+            Some(f) => Format::parse(f)?,
+            None => Format::NativeFloat,
+        };
+        header.guard()?;
+        if header.ndim() == 0 {
+            if text.is_empty() && rest.is_none() {
+                bail!("'{name}' is empty (0 bytes); an output redirected onto its input is the usual cause");
+            }
+            bail!("'{name}' is not an RSF header (no n1= line)");
+        }
+        if header.format == Format::AsciiFloat {
+            bail!("ascii_float is not supported by the rust spike; run dd first");
+        }
+        let want = (header.size().unwrap() as usize) * header.esize();
+
+        let mut binary = None;
+        let src = match rest {
+            Some(rest) if seekable => {
+                // packed and seekable: map the whole file, binary after the separator
+                let off = start as usize + text.len() + SEP.len();
+                let map = map_file(file)?;
+                let have = map.as_ref().map(|m| m.len()).unwrap_or(0).saturating_sub(off);
+                if have != want {
+                    bail!("{name}: packed binary holds {have} bytes, header declares {want}");
+                }
+                drop(rest);
+                binary = stream_path.clone().map(|p| (p, off));
+                Source::Mapped(Mapped { map, binary: off..off + want }, 0)
+            }
+            Some(rest) => Source::Stream(Box::new(io::Cursor::new(rest).chain(io::stdin().lock()))),
+            None => {
+                let in_val = header.dict.get("in").ok_or_else(|| Error::new("header has no in= key"))?;
+                if in_val == "stdin" {
+                    bail!("in=stdin but the stream holds no binary separator");
+                }
+                let resolve = |base: Option<&Path>| -> PathBuf {
+                    let v = Path::new(in_val);
+                    match base.and_then(Path::parent) {
+                        Some(dir) if v.is_relative() && !dir.as_os_str().is_empty() => dir.join(v),
+                        _ => v.to_path_buf(),
+                    }
+                };
+                let mut bin_path = resolve(stream_path.as_deref());
+                let bf = match File::open(&bin_path) {
+                    Ok(f) => f,
+                    Err(_) if path.is_none() => {
+                        bin_path = PathBuf::from(in_val);
+                        File::open(&bin_path).map_err(|e| {
+                            Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))
+                        })?
+                    }
+                    Err(e) => bail!("cannot open binary '{}': {e}", bin_path.display()),
+                };
+                let have = bf.metadata()?.len() as usize;
+                if have != want {
+                    bail!(
+                        "{name}: binary holds {have} bytes, header declares {want} ({})",
+                        bin_path.display()
+                    );
+                }
+                binary = Some((bin_path, 0));
+                Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..want }, 0)
+            }
+        };
+        Ok(RsfIn { header, path: path.map(Path::to_path_buf), binary, src })
+    }
+
+    /// The whole binary as one slice, when it is memory-mapped.
+    pub fn mapped(&self) -> Option<&[u8]> {
+        match &self.src {
+            Source::Mapped(m, _) => Some(m.bytes()),
+            Source::Stream(_) => None,
+        }
+    }
+
+    /// Fill `buf` with the next bytes of the binary, or fail if it ends.
+    pub fn read_exact(&mut self, buf: &mut [u8]) -> Result<()> {
+        match &mut self.src {
+            Source::Mapped(m, pos) => {
+                let got = m.bytes().get(*pos..*pos + buf.len()).ok_or_else(|| Error::new("the input ended early"))?;
+                buf.copy_from_slice(got);
+                *pos += buf.len();
+                Ok(())
+            }
+            Source::Stream(r) => r.read_exact(buf).map_err(|e| match e.kind() {
+                io::ErrorKind::UnexpectedEof => Error::new("the input ended early"),
+                _ => Error::io(format!("cannot read binary: {e}")),
+            }),
+        }
+    }
+
+    /// Skip `n` bytes of the binary.
+    pub fn skip(&mut self, n: usize) -> Result<()> {
+        match &mut self.src {
+            Source::Mapped(m, pos) => {
+                if *pos + n > m.binary.len() {
+                    bail!("the input ended early");
+                }
+                *pos += n;
+                Ok(())
+            }
+            Source::Stream(r) => {
+                let got = io::copy(&mut r.by_ref().take(n as u64), &mut io::sink())
+                    .map_err(|e| Error::io(format!("cannot read binary: {e}")))?;
+                if got < n as u64 {
+                    bail!("the input ended early");
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// The precision of a real-valued input (f32 for native and xdr
+    /// floats, f64 for doubles), or an error naming the format.
+    pub fn precision(&self) -> Result<Precision> {
+        let fmt = self.header.format;
+        Precision::of(fmt).ok_or_else(|| {
+            Error::new(format!("real data only (float or double); run dd first (data_format is {})", fmt.name()))
+        })
+    }
+}
+
+// ---- writing -------------------------------------------------------------
+/// Where a named output's binary goes (ADR 0013).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    /// Split under GB_DATAPATH for a named output, packed for a pipe.
+    Auto,
+    /// One self-contained file: header, separator, binary.
+    Packed,
+    /// Always split; a pipe is refused.
+    Split,
+    /// `<header>@` beside the header.
+    Beside,
+}
+
+/// Where an output's samples go.
+enum Binary {
+    /// After the header and the separator, in the same stream (`in="stdin"`).
+    Packed,
+    /// A file of its own, named by `in=` as `in_val`. Under GB_DATAPATH it
+    /// sits in a mirror of the header's directory below `mirror_root`,
+    /// whose emptied directories a discarded output removes again.
+    File { path: PathBuf, in_val: String, mirror_root: Option<PathBuf> },
+}
+
+/// A file an output writes, and whether it was there before: one it
+/// made is removed if the output is discarded, one it overwrote is emptied.
+struct Target {
+    path: PathBuf,
+    made: bool,
+}
+
+type Stream = BufWriter<Box<dyn Write>>;
+
+/// How far the writer has got.
+enum Stage {
+    /// Nothing written yet: the header goes to this stream first.
+    Header(Stream),
+    /// The header is out. Samples go to `bin`, or after the header in its
+    /// own stream when packed.
+    Samples { hdr: Stream, bin: Option<Stream> },
+    /// Finished, or discarded.
+    Done,
+}
+
+/// An RSF file open for writing. Set the header, then write the binary;
+/// the header goes out on the first write. Dropped without `finish`, it
+/// removes what it made, so a failed run leaves nothing plausible behind.
+pub struct RsfOut {
+    pub header: Header,
+    stamp: Option<String>,
+    /// The header's file, unless it is a pipe.
+    hdr_file: Option<Target>,
+    binary: Binary,
+    /// The binary's file once the header is out (a split output only).
+    bin_file: Option<Target>,
+    stage: Stage,
+    /// A caution about where the output landed, for the tool to print.
+    pub note: Option<String>,
+}
+
+fn mkdir_parents(p: &Path) -> Result<()> {
+    if let Some(dir) = p.parent() {
+        fs::create_dir_all(dir).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", dir.display())))?;
+    }
+    Ok(())
+}
+
+fn stream(w: impl Write + 'static) -> Stream {
+    BufWriter::with_capacity(1 << 20, Box::new(w))
+}
+
+impl RsfOut {
+    /// Plan `path`'s binary (or stdout's, when None) by `layout` and
+    /// create the header file.
+    pub fn create(path: Option<&Path>, layout: Layout) -> Result<RsfOut> {
+        Self::create_guarded(path, layout, &[])
+    }
+
+    /// [`RsfOut::create`], refusing first an output whose header or binary
+    /// is one of `inputs` (a tool cannot read a file and overwrite it; a
+    /// mapped input would be cut from under its reader). Every check is
+    /// made before the output exists, so a refusal leaves nothing to
+    /// clean up and touches no file.
+    pub fn create_guarded(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<RsfOut> {
+        let mut note = None;
+        let (hdr_file, binary, hdr): (Option<Target>, Binary, Stream) = match path {
+            None => match Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
+                // stdout redirected to a file: placed by that file's name
+                Some(r) => {
+                    if is_stdin(&r) {
+                        bail!(
+                            "standard output is redirected onto '{}', the file on standard input, which the \
+                             shell emptied before the tool ran; write to another name, then mv",
+                            r.display()
+                        );
+                    }
+                    let binary = if layout == Layout::Packed { Binary::Packed } else { plan_binary(&r, layout, &mut note)? };
+                    refuse(&r, &binary, inputs)?;
+                    (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
+                }
+                None => {
+                    if layout == Layout::Split {
+                        bail!("a pipe has no name to place a split binary by; name the output, or pack it");
+                    }
+                    (None, Binary::Packed, stream(io::stdout()))
+                }
+            },
+            Some(p) => {
+                if is_stdin(p) {
+                    bail!(
+                        "'{}' is the file on standard input; a tool cannot read and overwrite one file. \
+                         write to another name, then mv",
+                        p.display()
+                    );
+                }
+                let meta = fs::metadata(p).ok();
+                let special = meta.as_ref().is_some_and(|m| !m.is_file());
+                let binary =
+                    if layout == Layout::Packed || special { Binary::Packed } else { plan_binary(p, layout, &mut note)? };
+                refuse(p, &binary, inputs)?;
+                let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
+                (Some(Target { path: p.to_path_buf(), made: meta.is_none() }), binary, stream(f))
+            }
+        };
+        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), note })
+    }
+
+    /// This writer's own history line, emitted after the inherited ones.
+    pub fn set_stamp(&mut self, line: &str) -> Result<()> {
+        if !value_ok(line) {
+            bail!("a history line is one line, without the binary separator");
+        }
+        self.stamp = Some(line.to_string());
+        Ok(())
+    }
+
+    /// Write the header, if it is not out yet, and open the binary.
+    fn start_samples(&mut self) -> Result<()> {
+        let Stage::Header(hdr) = &mut self.stage else { return Ok(()) };
+        let in_val = match &self.binary {
+            Binary::Packed => "stdin",
+            Binary::File { in_val, .. } => in_val,
+        };
+        self.header.dict.set("in", in_val, true);
+        if self.header.ndim() == 0 {
+            bail!("no axes set");
+        }
+        let packed = matches!(self.binary, Binary::Packed);
+        let mut text = self.header.compose(self.stamp.as_deref());
+        if text.len() + if packed { 1 + SEP.len() } else { 1 } > HDR_MAX {
+            bail!("header would be {} bytes, past the 1 MiB cap", text.len());
+        }
+        if packed {
+            text.push(b'\n');
+            text.extend_from_slice(SEP);
+        }
+        hdr.write_all(&text).map_err(|e| Error::io(format!("cannot write header: {e}")))?;
+        let bin = match &self.binary {
+            Binary::Packed => None,
+            Binary::File { path, .. } => {
+                hdr.flush().map_err(|e| Error::io(format!("cannot write header: {e}")))?;
+                self.bin_file = Some(Target { path: path.clone(), made: !path.exists() });
+                let f = File::create(path)
+                    .map_err(|e| Error::io(format!("cannot create binary '{}': {e}", path.display())))?;
+                Some(stream(f))
+            }
+        };
+        // everything that can fail is done; the header stream moves on
+        if let Stage::Header(hdr) = std::mem::replace(&mut self.stage, Stage::Done) {
+            self.stage = Stage::Samples { hdr, bin };
+        }
+        Ok(())
+    }
+
+    /// Write raw binary bytes, emitting the header first if it is not out.
+    pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        self.start_samples()?;
+        let Stage::Samples { hdr, bin } = &mut self.stage else { bail!("the output is closed") };
+        bin.as_mut().unwrap_or(hdr).write_all(bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))
+    }
+
+    /// Flush and close; the output is kept.
+    pub fn finish(mut self) -> Result<()> {
+        self.start_samples()?;
+        if let Stage::Samples { hdr, bin } = &mut self.stage {
+            for w in bin.iter_mut().chain([hdr]) {
+                w.flush().map_err(|e| Error::io(format!("cannot flush output: {e}")))?;
+            }
+        }
+        self.stage = Stage::Done;
+        Ok(())
+    }
+
+    /// Close the streams and remove (or empty) what this output wrote,
+    /// and the mirror directories it made empty.
+    fn discard(&mut self) {
+        fn remove(t: &Target) {
+            let Ok(m) = fs::symlink_metadata(&t.path) else { return };
+            let ft = m.file_type();
+            if !(ft.is_file() || ft.is_symlink()) {
+                return;
+            }
+            if t.made && fs::remove_file(&t.path).is_ok() {
+                return;
+            }
+            let _ = fs::OpenOptions::new().write(true).open(&t.path).and_then(|f| f.set_len(0));
+        }
+        self.stage = Stage::Done;
+        if let Some(t) = &self.hdr_file {
+            remove(t);
+        }
+        if let Binary::File { path, mirror_root, .. } = &self.binary {
+            // a binary planned but not yet opened was there before, if at all
+            remove(self.bin_file.as_ref().unwrap_or(&Target { path: path.clone(), made: false }));
+            if let Some(root) = mirror_root {
+                let mut dir = path.parent();
+                while let Some(d) = dir {
+                    if d == root.as_path() || !d.starts_with(root) || fs::remove_dir(d).is_err() {
+                        break;
+                    }
+                    dir = d.parent();
+                }
+            }
+        }
+    }
+}
+
+impl crate::io::Sink for RsfOut {
+    fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
+        // RSF has no double complex: it is written as native_complex, each
+        // part rounded once, as gb fft1 writes a double input's spectrum
+        let fmt = if fmt == crate::io::Format::NativeDoubleComplex { crate::io::Format::NativeComplex } else { fmt };
+        self.header.set_format(fmt);
+        self.header.set_meta(m)?;
+        Ok(fmt)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        RsfOut::write(self, bytes)
+    }
+}
+
+impl Drop for RsfOut {
+    fn drop(&mut self) {
+        if !matches!(self.stage, Stage::Done) {
+            self.discard();
+        }
+    }
+}
+
+/// Refuse when the header at `target`, or the binary planned for it, is
+/// the same file as one of `inputs`.
+fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
+    let bin = match binary {
+        Binary::Packed => None,
+        Binary::File { path, .. } => Some(path.as_path()),
+    };
+    for t in [Some(target), bin].into_iter().flatten() {
+        if inputs.iter().any(|i| same_file::is_same_file(i, t).unwrap_or(false)) {
+            bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", t.display());
+        }
+    }
+    Ok(())
+}
+
+/// Where `path`'s binary goes by `layout`: beside it, or in the
+/// GB_DATAPATH mirror of its directory (made here), with a note when the
+/// header itself is under GB_DATAPATH.
+fn plan_binary(path: &Path, layout: Layout, note: &mut Option<String>) -> Result<Binary> {
+    let base = path.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default();
+    if layout == Layout::Beside {
+        let mut bin = path.as_os_str().to_owned();
+        bin.push("@");
+        return Ok(Binary::File { path: PathBuf::from(bin), in_val: format!("{base}@"), mirror_root: None });
+    }
+    let root = std::env::var("GB_DATAPATH").unwrap_or_default();
+    if root.is_empty() {
+        bail!(
+            "no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or --pack for one \
+             self-contained file (--binary beside puts it beside '{}')",
+            path.display()
+        );
+    }
+    if !Path::new(&root).is_absolute() {
+        bail!("GB_DATAPATH must be an absolute path, not '{root}'");
+    }
+    fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{root}': {e}")))?;
+    let rroot = resolve(Path::new(&root)).map_err(|e| Error::io(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
+    let dir = match path.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => std::env::current_dir()?,
+    };
+    let rdir = resolve(&dir)
+        .map_err(|e| Error::io(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display())))?;
+    if rdir.starts_with(&rroot) {
+        *note = Some(format!(
+            "note: '{}' is under GB_DATAPATH, where binaries live and work does not; keep headers and scripts in \
+             a backed-up directory",
+            path.display()
+        ));
+    }
+    let rhome = home_dir().and_then(|h| resolve(&h).ok());
+    let mut bin = rroot.join(mirror_rel(&rdir, rhome.as_deref())).join(&base).into_os_string();
+    bin.push("@");
+    let bin = PathBuf::from(bin);
+    mkdir_parents(&bin)?;
+    Ok(Binary::File { in_val: bin.to_string_lossy().into_owned(), path: bin, mirror_root: Some(rroot) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A binding starts at some position: the definition `has_binding`
+    /// computes in one pass.
+    fn has_binding_by_scan(s: &[u8]) -> bool {
+        (0..s.len()).any(|j| token_at(s, j) != 0)
+    }
+
+    #[test]
+    fn one_pass_binding_search_agrees_with_the_scan() {
+        // every short line over an alphabet with each class in it, and
+        // pseudo-random longer ones
+        let alpha = b"a_1 \t=x#.";
+        let mut lines: Vec<Vec<u8>> = vec![vec![]];
+        for _ in 0..5 {
+            lines = lines.iter().flat_map(|l| alpha.iter().map(move |&c| [l.clone(), vec![c]].concat())).collect();
+            for l in &lines {
+                assert_eq!(has_binding(l), has_binding_by_scan(l), "{:?}", String::from_utf8_lossy(l));
+            }
+        }
+        let mut x = 0x2545_f491u32;
+        for _ in 0..20000 {
+            let n = (x % 40) as usize;
+            let l: Vec<u8> = (0..n)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    alpha[(x % alpha.len() as u32) as usize]
+                })
+                .collect();
+            assert_eq!(has_binding(&l), has_binding_by_scan(&l), "{:?}", String::from_utf8_lossy(&l));
+        }
+    }
+
+    #[test]
+    fn a_long_line_is_linear() {
+        // 1 MiB of key characters with no '=': the scan took minutes
+        let line = vec![b'a'; 1 << 20];
+        let t = std::time::Instant::now();
+        assert_eq!(line_kind(&line), LineKind::Prose);
+        assert!(t.elapsed().as_secs_f64() < 1.0, "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn grammar() {
+        let mut d = Dict::new();
+        let h = parse(
+            &mut d,
+            b"# spike 0.1.0 n1:3\nsfspike n1=9 out=x\n\tn1=3 d1=0.5\nlabel1=\"Time \\\"s\\\"\" o1 = 2\nn1=4\nprose here\n",
+        )
+        .unwrap();
+        assert_eq!(h.len(), 2);
+        assert_eq!(d.get("n1"), Some("4"));
+        assert_eq!(d.get("o1"), Some("2"));
+        assert_eq!(d.get("label1"), Some("Time \"s\""));
+        assert_eq!(d.iter().next().unwrap().key, "n1");
+        assert!(d.quoted("label1"));
+        assert_eq!(quote("a\"b\\"), "\"a\\\"b\\\\\"");
+    }
+
+    #[test]
+    fn unterminated_quote_refused() {
+        let mut d = Dict::new();
+        assert!(parse(&mut d, b"label1=\"oops\n").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mirror_unix() {
+        let home = Path::new("/home/me");
+        assert_eq!(mirror_rel(Path::new("/home/me/proj/a"), Some(home)), Path::new("myhome/proj/a"));
+        assert_eq!(mirror_rel(Path::new("/home/me"), Some(home)), Path::new("myhome"));
+        assert_eq!(mirror_rel(Path::new("/data/survey"), Some(home)), Path::new("data/survey"));
+        assert_eq!(mirror_rel(Path::new("/home/meet"), Some(home)), Path::new("home/meet"));
+        assert_eq!(mirror_rel(Path::new("/"), None), Path::new(""));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn mirror_windows() {
+        let home = Path::new(r"\\?\C:\Users\me");
+        assert_eq!(mirror_rel(Path::new(r"\\?\C:\Users\me\proj"), Some(home)), Path::new(r"myhome\proj"));
+        assert_eq!(mirror_rel(Path::new(r"\\?\D:\data\survey"), Some(home)), Path::new(r"D\data\survey"));
+        assert_eq!(mirror_rel(Path::new(r"d:\data"), None), Path::new(r"D\data"));
+        assert_eq!(mirror_rel(Path::new(r"\\?\UNC\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
+        assert_eq!(mirror_rel(Path::new(r"\\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
+        for d in [r"\\?\D:\data", r"\\?\UNC\srv\share\x"] {
+            assert!(mirror_rel(Path::new(d), None).is_relative());
+        }
+    }
+}

@@ -130,6 +130,29 @@ impl Meta {
     }
 }
 
+/// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
+pub(crate) const AXIS_KEYS: [&str; 5] = ["n", "d", "o", "label", "unit"];
+
+/// The keys the axes and the data set (`n1`, `d1`, `o1`, `label1`, `unit1`
+/// and the rest of an axis's keys, `esize`, `data_format` and `in`), which
+/// a caller can't set as a free key. An RSF writer emits them last, so they
+/// win over any stray binding of the same name.
+pub fn is_reserved(k: &str) -> bool {
+    if k == "esize" || k == "data_format" || k == "in" {
+        return true;
+    }
+    AXIS_KEYS.iter().any(|stem| {
+        k.strip_prefix(stem)
+            .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
+            .unwrap_or(false)
+    })
+}
+
+/// Whether `line` can be a history line: one line, with no newline in it.
+pub fn history_line_ok(line: &str) -> bool {
+    !line.contains('\n')
+}
+
 /// The row a header key names: `k` for `key<k>` (digits, no leading
 /// zero, within a C int), None for any other key, `keyword` included.
 pub fn row_key(key: &str) -> Option<usize> {
@@ -170,5 +193,21 @@ mod tests {
         assert!(Meta::of_shape(&[i32::MAX as usize]).is_ok());
         assert!(Meta::of_shape(&[1 << 31]).is_err());
         assert!(Meta::of_shape(&[(1usize << 32) + 5]).is_err());
+    }
+
+    #[test]
+    fn the_axes_and_data_keys_are_reserved_and_others_are_free() {
+        for k in ["n1", "d9", "o3", "label2", "unit1", "esize", "data_format", "in"] {
+            assert!(is_reserved(k), "{k}");
+        }
+        for k in ["n0", "n10", "n", "label", "key1", "title", "input"] {
+            assert!(!is_reserved(k), "{k}");
+        }
+    }
+
+    #[test]
+    fn a_history_line_is_one_line() {
+        assert!(history_line_ok("gb window --n1 5 in.rsf"));
+        assert!(!history_line_ok("gb window\ngb smooth"));
     }
 }
