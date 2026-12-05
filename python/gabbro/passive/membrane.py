@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,8 +24,11 @@
 '''
 the membrane tool: docs/specs/noise-synthetics-v1.md sect. 3.
 
-The C shim (tools/membrane) validates the call against the registry
-and execs this module. Per frequency of the input maps the scalar
+run() is the tool: typed arguments in, the Green's functions out as a
+store held in memory (ADR 0046, the amendment of 2026-12-01).
+main(argv) is its command line, which the C shim (tools/membrane)
+execs after validating the call against the registry: it parses, calls
+run() and writes. Per frequency of the input maps the scalar
 Helmholtz equation
 
     div(grad u) + k_h^2 u = -delta,   k_h^2 = 4 (1 - J0(k h)) / h^2,
@@ -38,17 +42,26 @@ source at a station, read at a target, is G(station, target).
 
 Needs numpy and scipy (the sparse LU, the ordinary interpolation of
 the map, and J0); the tool refuses without scipy.
+
+run() reports the line of each frequency (its grid, factor and
+residual) on the logger at DEBUG and the summary at INFO; the command
+line prints the first with verbose=y or on a terminal, and the second
+always.
 '''
+import logging
 import sys
 import time
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 from . import simgrid as sg
 
-PROG = 'membrane'
+PROG   = 'membrane'
+FLOATS = ('ppw', 'hmax', 'margin', 'xc', 'yc', 'half', 'pmlwl', 'rpml')
+INTS   = ('pmlmin', 'leaf', 'chunk', 'nproc')
 
 
 def need_scipy(fail):
@@ -294,6 +307,108 @@ def _solve_k(k):
                         j['xc'], j['yc'], j['half'], j['par'], j['mods'])
 
 
+def run(c, *, recs=None, srcs=None, ppw=12.0, hmax=200.0, margin=500.0, xc=None, yc=None,
+        half=None, pmlwl=1.0, pmlmin=12, rpml=1e-6, leaf=64, chunk=64, nproc=1):
+    '''
+    Green's functions of the 2D membrane wave equation on local
+    phase-velocity maps.
+
+    Args:
+        c      (str or Store): the phase velocity [m/s]: x and y on axes 1 and 2 [m], frequency on axis 3 [Hz]
+        recs   (str or Store): the stations: n1 = 2 (x, y [m]), n2 = stations
+        srcs   (str or Store): the targets: n1 >= 2 (x, y [m], as noisesrc writes them)
+        ppw    (float):        grid steps per slowest wavelength, at least 4
+        hmax   (float):        the coarsest grid step [m]
+        margin (float):        interior beyond the farthest station or target when half is None [m]
+        xc     (float):        x of the grid's centre [m]; the middle of the stations' and targets' box when None
+        yc     (float):        y of the grid's centre [m]; the middle of the stations' and targets' box when None
+        half   (float):        the interior's half width [m]; the farthest station or target plus margin when None
+        pmlwl  (float):        the absorbing layer's thickness in background wavelengths
+        pmlmin (int):          the absorbing layer's least thickness in grid steps
+        rpml   (float):        the absorbing layer's nominal reflection, between 0 and 1
+        leaf   (int):          nodes in a leaf of the nested-dissection order
+        chunk  (int):          stations solved together
+        nproc  (int):          frequencies solved at once, each in its own forked process
+
+    Returns:
+        (MemoryStore): complex64, stations on axis 1, targets on axis 2, the input's frequencies on axis 3; a result over half of gabbro.io.store.mem_budget() is held in a temporary file, not in memory
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    fail = sg.refusal(PROG)
+    log  = cliargs.notes(PROG)
+    call = dict(recs=None if recs is None else cliargs.name_of(recs),
+                srcs=None if srcs is None else cliargs.name_of(srcs),
+                ppw=ppw, hmax=hmax, margin=margin, xc=xc, yc=yc, half=half, pmlwl=pmlwl,
+                pmlmin=pmlmin, rpml=rpml, leaf=leaf, chunk=chunk, nproc=nproc)
+    sg.given(fail, 'recs', recs)
+    sg.given(fail, 'srcs', srcs)
+    par = dict(ppw=float(ppw), hmax=float(hmax), pmlwl=float(pmlwl), pmlmin=int(pmlmin),
+               rpml=float(rpml), leaf=int(leaf), chunk=int(chunk))
+    nproc  = int(nproc)
+    margin = float(margin)
+    if par['ppw'] < 4 or par['hmax'] <= 0 or par['pmlwl'] <= 0 or par['pmlmin'] < 1:
+        fail('need ppw >= 4, hmax > 0, pmlwl > 0 and pmlmin >= 1')
+    if not (0 < par['rpml'] < 1) or par['leaf'] < 4 or par['chunk'] < 1 or nproc < 1:
+        fail('need 0 < rpml < 1, leaf >= 4, chunk >= 1 and nproc >= 1')
+    if margin < 0:
+        fail('need margin >= 0')
+    mods = need_scipy(fail)
+
+    cv, ax = sg.read_field(c, fail, 'the phase-velocity volume')
+    if ax[0].d <= 0 or ax[1].d <= 0 or ax[0].n < 2 or ax[1].n < 2:
+        fail('axes 1 and 2 must be x and y, at least 2 cells each with d > 0')
+    f = sg.centres(ax[2])
+    if not (np.all(f > 0) and np.all(np.isfinite(f))):
+        fail('axis 3 must be frequency, every sample above 0 Hz')
+    cv = np.where(sg.modelled(cv), cv, np.nan)
+    for k in range(len(f)):
+        if not np.isfinite(cv[k]).any():
+            fail(f'no modelled cell at {f[k]:g} Hz: a map of zeros')
+    sxy = sg.read_table(recs, 2, fail, 'recs=')[:, :2]
+    txy = sg.read_table(srcs, 2, fail, 'srcs=')[:, :2]
+    allxy = np.vstack([sxy, txy])
+    xc = 0.5 * (allxy[:, 0].min() + allxy[:, 0].max()) if xc is None else float(xc)
+    yc = 0.5 * (allxy[:, 1].min() + allxy[:, 1].max()) if yc is None else float(yc)
+    reach = float(np.max(np.abs(allxy - [xc, yc])))
+    half  = reach + margin if half is None else float(half)
+    if half < reach:
+        fail(f'half={half:g} leaves a station or target outside the '
+             f'grid\'s interior: it needs at least {reach:g} m')
+
+    axes = [rsf.Axis(len(sxy), 1.0, 0.0, 'Station', None),
+            rsf.Axis(len(txy), 1.0, 0.0, 'Target', None),
+            rsf.Axis(len(f), ax[2].d, ax[2].o, 'Frequency', 'Hz')]
+    _JOB.update(c=cv, f=f, xax=ax[0], yax=ax[1], sxy=sxy, txy=txy, xc=xc, yc=yc,
+                half=half, par=par, mods=mods)
+    order = sorted(range(len(f)), key=lambda k: -f[k])
+    t0    = time.time()
+    G     = store.result_array((len(f), len(txy), len(sxy)), np.complex64)
+    if nproc == 1:
+        it   = map(_solve_k, order)
+        pool = None
+    else:
+        import multiprocessing as mp
+        pool = mp.get_context('fork').Pool(nproc, maxtasksperchild=1)
+        it   = pool.imap_unordered(_solve_k, order, chunksize=1)
+    worst = 0.0
+    for k, (gk, d) in it:
+        G[k]  = gk
+        worst = max(worst, d['resid'])
+        log.debug(f'{d["f"]:.4g} Hz  h {d["h"]:.4g} m  n {d["n"]}  '
+                  f'nnz {d["nnz"]:.3g}  factor {d["t_factor"]:.1f} s  '
+                  f'solve {d["t_solve"]:.1f} s  resid {d["resid"]:.1e}')
+    if pool is not None:
+        pool.close()
+        pool.join()
+    log.info(f'{len(f)} frequencies, {len(sxy)} stations, {len(txy)} '
+             f'targets in {time.time() - t0:.0f} s; largest solve residual '
+             f'{worst:.1e}')
+    line = cliargs.stamp_call(PROG, call, [c])
+    return store.MemoryStore(G, axes, history=[line])
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
@@ -310,77 +425,19 @@ def main(argv):
         if out in (None, '-', ''):
             t.fail('the Green\'s functions are written to a named file: out=g.rsf '
                    'or a second positional')
-        for name in ('recs', 'srcs'):
-            if name not in opt:
-                t.fail(f'{name}= must be given')
-        par = dict(ppw=t.f('ppw', 12.0), hmax=t.f('hmax', 200.0),
-                   pmlwl=t.f('pmlwl', 1.0), pmlmin=t.i('pmlmin', 12),
-                   rpml=t.f('rpml', 1e-6), leaf=t.i('leaf', 64),
-                   chunk=t.i('chunk', 64))
-        nproc  = t.i('nproc', 1)
-        margin = t.f('margin', 500.0)
-        if par['ppw'] < 4 or par['hmax'] <= 0 or par['pmlwl'] <= 0 or par['pmlmin'] < 1:
-            t.fail('need ppw >= 4, hmax > 0, pmlwl > 0 and pmlmin >= 1')
-        if not (0 < par['rpml'] < 1) or par['leaf'] < 4 or par['chunk'] < 1 or nproc < 1:
-            t.fail('need 0 < rpml < 1, leaf >= 4, chunk >= 1 and nproc >= 1')
-        if margin < 0:
-            t.fail('need margin >= 0')
-        mods = need_scipy(t.fail)
-
-        c, ax = sg.read_field(files[0], t.fail, 'the phase-velocity volume')
-        if ax[0].d <= 0 or ax[1].d <= 0 or ax[0].n < 2 or ax[1].n < 2:
-            t.fail('axes 1 and 2 must be x and y, at least 2 cells each with d > 0')
-        f = sg.centres(ax[2])
-        if not (np.all(f > 0) and np.all(np.isfinite(f))):
-            t.fail('axis 3 must be frequency, every sample above 0 Hz')
-        c = np.where(sg.modelled(c), c, np.nan)
-        for k in range(len(f)):
-            if not np.isfinite(c[k]).any():
-                t.fail(f'no modelled cell at {f[k]:g} Hz: a map of zeros')
-        sxy = sg.read_table(opt['recs'], 2, t.fail, 'recs=')[:, :2]
-        txy = sg.read_table(opt['srcs'], 2, t.fail, 'srcs=')[:, :2]
-        allxy = np.vstack([sxy, txy])
-        xc = t.f('xc', 0.5 * (allxy[:, 0].min() + allxy[:, 0].max()))
-        yc = t.f('yc', 0.5 * (allxy[:, 1].min() + allxy[:, 1].max()))
-        reach = float(np.max(np.abs(allxy - [xc, yc])))
-        half = t.f('half', reach + margin)
-        if half < reach:
-            t.fail(f'half={half:g} leaves a station or target outside the '
-                   f'grid\'s interior: it needs at least {reach:g} m')
-
-        line = cliargs.stamp(PROG, opt, files)
-        axes = [rsf.Axis(len(sxy), 1.0, 0.0, 'Station', None),
-                rsf.Axis(len(txy), 1.0, 0.0, 'Target', None),
-                rsf.Axis(len(f), ax[2].d, ax[2].o, 'Frequency', 'Hz')]
-        _JOB.update(c=c, f=f, xax=ax[0], yax=ax[1], sxy=sxy, txy=txy, xc=xc, yc=yc,
-                    half=half, par=par, mods=mods)
-        order = sorted(range(len(f)), key=lambda k: -f[k])
-        t0 = time.time()
-        with rsf.create(out, axes, dtype='complex64', history=line, pack=pack) as g:
-            if nproc == 1:
-                it = map(_solve_k, order)
-                pool = None
-            else:
-                import multiprocessing as mp
-                pool = mp.get_context('fork').Pool(nproc, maxtasksperchild=1)
-                it = pool.imap_unordered(_solve_k, order, chunksize=1)
-            worst = 0.0
-            for k, (gk, d) in it:
-                g.array[k] = gk
-                worst = max(worst, d['resid'])
-                if verb or sys.stderr.isatty():
-                    print(f'{PROG}: {d["f"]:.4g} Hz  h {d["h"]:.4g} m  n {d["n"]}  '
-                          f'nnz {d["nnz"]:.3g}  factor {d["t_factor"]:.1f} s  '
-                          f'solve {d["t_solve"]:.1f} s  resid {d["resid"]:.1e}',
-                          file=sys.stderr)
-            if pool is not None:
-                pool.close()
-                pool.join()
-        print(f'{PROG}: {len(f)} frequencies, {len(sxy)} stations, {len(txy)} '
-              f'targets in {time.time() - t0:.0f} s; largest solve residual '
-              f'{worst:.1e}', file=sys.stderr)
+        kw = {name: opt[name] for name in ('recs', 'srcs') if name in opt}
+        kw.update({name: t.f(name) for name in FLOATS if name in opt})
+        kw.update({name: t.i(name) for name in INTS if name in opt})
+        with cliargs.notes_on_stderr(PROG) as log:
+            ## the line of each frequency, on a terminal or when asked
+            if verb or sys.stderr.isatty():
+                log.setLevel(logging.DEBUG)
+                for h in log.handlers:
+                    h.setLevel(logging.DEBUG)
+            res = run(files[0], **kw)
+        store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,6 +29,20 @@ contract, which is that verify='hash' must catch what verify='stat'
 may not. Pretending the blind spot does not exist would be worse than
 having it.
 
+A filesystem gives every write in one step of its clock the same
+time, and the step is its own: nanoseconds on APFS, 10 ms on exFAT,
+a whole second on HFS+. A fingerprint taken in the step of the file's
+time is kept through a rewrite in place at the same size in that
+step, with nothing put back, a false-negative rebuild (issue #221,
+ADR 0008). A whole-second time is therefore kept in a fingerprint
+only once the clock is two seconds past it (settled()); until then
+the row holds the digest without a time, which no stat matches, so
+the next look reads the file and stores its fingerprint afresh. A
+time with a fraction of a second is kept at once, which takes the
+step to be finer than the gap between a fingerprint and a later
+write; where it is coarser (exFAT), such a rewrite is still missed
+until verify='hash'.
+
 BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
 enough that it has not earned one yet.
@@ -40,9 +54,9 @@ header becomes a stale result nobody is told about. file_digest()
 therefore resolves the sidecar and folds it in: the header in full,
 the binary through the same tiering as any input (PLAN sect. 6.4).
 Detection is conservative and structural: a small all-text file
-binding in= alongside n1 and esize or data_format, so an opaque
-binary input costs one bounded read and a coincidental in= in prose
-classifies nothing. Structure is the only gate; binary state never
+binding in= alongside an axis, as the readers ask of a header, so an
+opaque binary input costs one bounded read and a coincidental in= in
+prose classifies nothing. Structure is the only gate; binary state never
 declassifies a header (the phase 3 gate's size-equality ruling).
 '''
 import hashlib
@@ -58,6 +72,31 @@ from ..header import HEADER_MAX, SEPARATOR, decode, is_header, parse_header
 CHUNK     = 1 << 20
 HDR_MAX   = HEADER_MAX       # GB_HDR_MAX in src/libgb/hdr.h: a header the
                              # library reads is a header the key follows
+SETTLE_NS = 2 * 10**9        # [ns] how far the clock passes a whole-second
+                             # time before that time tells a later write
+
+
+def settled(mtime_ns, now_ns):
+    '''whether a fingerprint taken at now_ns may keep the file's time
+    mtime_ns, that is, whether a write after now_ns would move that
+    time (issue #221). a filesystem that keeps whole seconds gives
+    every write in one second the same time, so a whole-second time
+    may be kept only once the clock is SETTLE_NS past it: the second
+    it names, and one more for a filesystem clock up to a second
+    behind this one or a filesystem that keeps two-second times. a
+    time with a fraction of a second may be kept at once, which takes
+    the filesystem's clock to step finer than the gap between the
+    fingerprint and a later write; where it steps coarser (exFAT keeps
+    10 ms), a write in the step of mtime_ns keeps that time.'''
+    return mtime_ns % 10**9 != 0 or mtime_ns + SETTLE_NS <= now_ns
+
+
+def _kept(st, now_ns):
+    '''the time a fingerprint row keeps for a stat taken at now_ns:
+    the file's, or None while that time could still be shared by a
+    later write (settled). no stat matches a row without a time, so
+    the next look at the file reads it.'''
+    return st.st_mtime_ns if settled(st.st_mtime_ns, now_ns) else None
 
 
 def digester():
@@ -95,10 +134,10 @@ def rsf_binary(path):
     ## a key binds only as the first token of a line, and a non-ascii
     ## byte in a unit or a label is a character, not a reason to leave
     ## the binary out of the key (review 2026-10-10, P1 and P2). the
-    ## structural test is is_header: an axis, esize or data_format,
-    ## and in=, so a coincidental in= in prose classifies nothing, and
-    ## binary state never declassifies a header (the phase 3 gate's
-    ## size-equality ruling).
+    ## structural test is is_header: an axis and in=, what the readers
+    ## ask of a header (issue #164), so a coincidental in= in prose
+    ## classifies nothing, and binary state never declassifies a
+    ## header (the phase 3 gate's size-equality ruling).
     hdr = parse_header(decode(head))
     if not is_header(hdr):
         return None
@@ -202,7 +241,10 @@ class Cache:
         verify='restat' is the trust_stat tier's answer to
         --verify=hash: the file is stat'ed and never read; one whose
         fingerprint still matches keeps its recorded digest, one
-        that moved gets a fresh stat digest.'''
+        that moved gets a fresh stat digest. a fingerprint is stored
+        with its time only once settled() allows it; until then it is
+        stored without one, and the stat tier reads the file at its
+        next look (issue #221).'''
         memo_key = (path, 'stat')
         if verify not in ('hash', 'restat') and memo_key in self._memo:
             return self._memo[memo_key]
@@ -214,6 +256,7 @@ class Cache:
                 self._memo[memo_key] = row[0]
                 return row[0]
 
+        now = time.time_ns()
         st  = os.stat(path)
         row = self.conn.execute(
             'SELECT dev,inode,size,mtime_ns,content_hash '
@@ -241,7 +284,7 @@ class Cache:
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
             (path, _i64(st.st_dev), _i64(st.st_ino),
-             st.st_size, st.st_mtime_ns, digest))
+             st.st_size, _kept(st, now), digest))
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
         return digest
@@ -250,15 +293,17 @@ class Cache:
         '''record a digest taken from the bytes as the file was
         written (ADR 0019) under the file's current fingerprint,
         exactly as content_hash would have after reading it back, so
-        the next stat-tier lookup hits without a read. the caller
-        vouches that every byte of the file passed through its
-        digest and that the file is self-contained (no binary to
-        fold in).'''
-        st = os.stat(path)
+        the next stat-tier lookup hits without a read; like
+        content_hash, without the time until settled() allows it,
+        when the next lookup reads the file. the caller vouches that
+        every byte of the file passed through its digest and that the
+        file is self-contained (no binary to fold in).'''
+        now = time.time_ns()
+        st  = os.stat(path)
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
             (path, _i64(st.st_dev), _i64(st.st_ino),
-             st.st_size, st.st_mtime_ns, digest))
+             st.st_size, _kept(st, now), digest))
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
 

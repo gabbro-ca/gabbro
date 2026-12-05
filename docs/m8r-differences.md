@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-10-12 00:02 MDT
+Updated 2026-12-03 00:15 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -239,7 +239,8 @@ verified black-box during development.
   `DATAPATH`. `GB_DATAPATH` is a scratch root of our own for split
   outputs (`/scratch/$USER/gabbro`), and under it the layout mirrors
   the header's own location (`myhome/<rest>/<name>@`, or `<real
-  absolute dir>/<name>@`), so a binary names its header, never
+  absolute dir>/<name>@`, where a top-level `myhome`, `myhome_` and so
+  on takes one underscore more), so a binary names its header, never
   collides, and inverts exactly: `gb orphans` walks the root and
   lists what is stale. No random names.
 - **A named output with nothing set is refused**, naming

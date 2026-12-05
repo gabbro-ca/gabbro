@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -47,7 +47,9 @@ convolution of a trace that starts or ends away from zero still has
 an edge transient from that truncation; detrend or taper first for
 that. pad=n, the default, keeps the circular product. Traces
 stream through block by block, so the input may be larger than
-memory. Float data only; run dd first for anything else.
+memory. Float or double data; run dd first for anything else.
+The transform is double either way, and the output keeps the
+input's type: double in, double out.
 """
 
 references = [
@@ -57,7 +59,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1"
 
 [[example]]

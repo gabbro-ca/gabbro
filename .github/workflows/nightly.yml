@@ -64,6 +64,12 @@ jobs:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## TMPDIR is the runner's temporary folder, as in ci.yml (#207)
+      - name: TMPDIR is the runner's temporary folder
+        if: runner.environment == 'self-hosted'
+        shell: bash -e {0}
+        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
+
       ## as in ci.yml's c-core: a container leg's toolchain, git first.
       - name: the container's toolchain
         if: matrix.image != ''
@@ -137,15 +143,16 @@ jobs:
   ##
   ## always() keeps the job when the run is cancelled, which is how
   ## the next night ends one still waiting for a runner. only the
-  ## schedule files: a run started by hand has someone watching it. on
-  ## github's ubuntu-latest, private or public, as housekeeping.yml's
-  ## jobs are: it needs gh, and it has to run on the night the
-  ## self-hosted runners do not answer.
+  ## schedule files: a run started by hand has someone watching it. it
+  ## needs gh, so it runs where housekeeping.yml's jobs do: the
+  ## self-hosted ubuntu24 runner while the repository is private, and
+  ## github's ubuntu-latest once it is public. on a night agirard-gpu
+  ## does not answer, the report waits for it with the leg it missed.
   report:
     name: a night that is not green files an issue
     needs: examples
     if: always() && github.event_name == 'schedule' && needs.examples.result != 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     permissions:
       contents: read
       actions: read

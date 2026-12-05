@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -70,6 +71,12 @@ class Field:
         iz = np.floor(fz).astype(int)
         return ix, iy, iz, fx - ix, fy - iy, fz - iz
 
+    def box(self):
+        '''the first and the last node of each axis [m], as (x, y, elevation)'''
+        lo = np.array([self.x0, self.y0, self.z0 - (self.nz - 1) * self.dz])
+        hi = np.array([self.x0 + (self.nx - 1) * self.dx, self.y0 + (self.ny - 1) * self.dy, self.z0])
+        return lo, hi
+
     def time(self, ista, x, y, z):
         '''
         Times at points for the stations ista.
@@ -95,7 +102,8 @@ class Field:
         times and their gradient [s/m] by central differences of step h on
         the interpolant; given the ground top zt, the vertical one is the
         backward difference from the point where its upper point would be
-        above zt
+        above zt, and a difference with a point off the grid is taken
+        from the point itself and the point h from it on the grid
         '''
         t  = self.time(ista, x, y, z)
         gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
@@ -104,6 +112,16 @@ class Field:
         if zt is not None:
             up = z + h > zt
             gz[up] = (t[up] - self.time(ista[up], x[up], y[up], z[up] - h)) / h
+            lo, hi = self.box()
+            q      = [x, y, z]
+            for a, g in ((0, gx), (1, gy), (2, gz)):
+                for s, e in ((-1.0, q[a] + h > hi[a]), (1.0, q[a] - h < lo[a])):
+                    if a == 2:
+                        e = e & ~up
+                    if e.any():
+                        d    = [c[e] for c in q]
+                        d[a] = d[a] + s * h
+                        g[e] = s * (self.time(ista[e], *d) - t[e]) / h
         return t, gx, gy, gz
 
 
@@ -134,7 +152,9 @@ class Model:
     Travel times of one velocity model: P from its field, S from its own
     field or vpvs times the P field. onesided, off until the caller sets
     it, takes the vertical derivative from points in the ground where the
-    central difference would reach above the ground top (sect. 4 item 1).
+    central difference would reach above the ground top, and any
+    derivative from points on the grid where it would reach past a face
+    (sect. 4 item 1).
     '''
 
     def __init__(self, fp, fs=None, ratio=None, top=None, h=50.0):
@@ -143,17 +163,19 @@ class Model:
 
     def time_grad(self, ista, iph, x, y, z):
         zt = self.z_top(x, y) if self.onesided else None
-        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
-        s = iph == 1
-        if self.fs is not None and s.any():
-            zs = zt[s] if self.onesided else None
-            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
-            t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
-        elif self.ratio is not None and s.any():
-            t[s] *= self.ratio
-            gx[s] *= self.ratio
-            gy[s] *= self.ratio
-            gz[s] *= self.ratio
+        ## an inf in a field gives nan here, which finite_times refuses in a line of its own: numpy's warning is not wanted
+        with np.errstate(invalid='ignore'):
+            t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
+            s = iph == 1
+            if self.fs is not None and s.any():
+                zs = zt[s] if self.onesided else None
+                ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
+                t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
+            elif self.ratio is not None and s.any():
+                t[s] *= self.ratio
+                gx[s] *= self.ratio
+                gy[s] *= self.ratio
+                gz[s] *= self.ratio
         return t, gx, gy, gz
 
     def z_top(self, x, y):
@@ -163,9 +185,37 @@ class Model:
         iy = np.clip(np.rint((y - y0) / dy).astype(int), 0, zt.shape[0] - 1)
         return zt[iy, ix]
 
+    def beside(self, x, y):
+        '''
+        whether positions are within one cell plus h of a column with no
+        ground: the point itself, or a point h from it along x or y that
+        is on the grid, lies in a cell of the fields with a corner over
+        such a column, so that a time or a difference reads its nodes,
+        which hold no travel time (sect. 4 item 5)
+        '''
+        out = np.zeros(len(x), bool)
+        if np.isfinite(self.top[4]).all():
+            return out
+        f      = self.fp
+        lo, hi = f.box()
+        for sx, sy in ((0.0, 0.0), (self.h, 0.0), (-self.h, 0.0), (0.0, self.h), (0.0, -self.h)):
+            px, py = x + sx, y + sy
+            on     = (px >= lo[0]) & (px <= hi[0]) & (py >= lo[1]) & (py <= hi[1])
+            ix, iy = f.index(px, py, np.full(len(x), f.z0))[:2]
+            for cx in (0, 1):
+                for cy in (0, 1):
+                    out |= on & ~np.isfinite(self.z_top(f.x0 + (ix + cx) * f.dx, f.y0 + (iy + cy) * f.dy))
+        return out
+
 
 def open_model(opt, getf, air):
-    '''the model of ttp=, tts= or vpvs=, and ground=, from the options'''
+    '''
+    the model of ttp=, tts= or vpvs=, and ground=, from the options; an
+    air= that is not finite or that leaves no ground is refused, and an
+    h= that is not finite or is more than half an axis of the fields
+    '''
+    if not np.isfinite(air):
+        fail('air= must be finite')
     if 'ttp' not in opt:
         fail('ttp= must be given, the P travel-time fields of ttfield')
     if 'ground' not in opt:
@@ -178,12 +228,25 @@ def open_model(opt, getf, air):
                            or any((a.n, a.d, a.o) != (b.n, b.d, b.o) for a, b in zip(fs.axes, fp.axes))):
         fail('tts= must have the stations and the grid of ttp=')
     ratio = getf(opt, 'vpvs', 0.0) or None
+    if ratio is not None and not np.isfinite(ratio):
+        fail('vpvs= must be finite')
     if ratio is not None and not ratio > 0:
         fail('vpvs= must be positive')
     top = ground_top(opt['ground'], air)
+    if not np.isfinite(top[4]).any():
+        fail('every node of ground= is air: no velocity above air=')
     h   = getf(opt, 'h', 50.0)
+    if not np.isfinite(h):
+        fail('h= must be finite')
     if not h > 0:
         fail('h= must be positive')
+    ## past half an axis there are positions with no point h away on the grid on either side
+    lo, hi = fp.box()
+    ext    = hi - lo
+    k      = int(np.argmin(ext))
+    if h > 0.5 * ext[k]:
+        fail(f'h= is {h:g} m, more than half the {ext[k]:g} m of ttp= along {("x", "y", "depth")[k]}: '
+             'no difference of that step fits there')
     return Model(fp, fs, ratio, top, h)
 
 
@@ -216,6 +279,37 @@ def read_picks(path, model):
     return pk
 
 
+def finite_times(model, picks, pos, t, gx, gy, gz):
+    '''
+    Refuse a time or a derivative that is nan or inf: ttfield writes
+    none, so ttp= or tts= holds such a value where an event reads it.
+    The line names the file, the event, the station and the place.
+
+    Args:
+        model     (Model): travel times
+        picks     (dict):  iev, ista, iph
+        pos       (array): (n_ev, 3) the positions the times were read at [m], z elevation
+        t, gx, gy, gz (array): the times [s] and their derivatives [s/m] of every pick
+    '''
+    bad = ~(np.isfinite(t) & np.isfinite(gx) & np.isfinite(gy) & np.isfinite(gz))
+    if bad.any():
+        k    = int(np.argmax(bad))
+        e    = int(picks['iev'][k])
+        what = 'tts' if picks['iph'][k] == 1 and model.fs is not None else 'ttp'
+        fail(f'{what}= holds a value that is nan or inf where event {e} reads it: station {int(picks["ista"][k])}, '
+             f'about x = {pos[e, 0]:g} m, y = {pos[e, 1]:g} m, depth {-pos[e, 2]:g} m')
+
+
+def finite_rows(row):
+    '''
+    refuse rows about to be written that hold a nan or an inf, naming the
+    first such event: no location that is not finite reaches an output
+    '''
+    fin = np.isfinite(row).all(axis=1)
+    if not fin.all():
+        fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
+
+
 def read_table(path, ncol, what):
     '''an event table, float, n1 >= ncol, one column per event'''
     f = rsf.open(path)
@@ -236,16 +330,19 @@ def biweight(r, c):
     return np.where(np.abs(u) < 1.0, (1.0 - u * u) ** 2, 0.0)
 
 
-def group_mad(vals, grp, n_grp):
-    '''per-group median and normalized MAD (1.4826 times the median absolute deviation)'''
+def group_mad(vals, grp, n_grp, mult=None):
+    '''per-group median and normalized MAD (1.4826 times the median absolute deviation), each value taken mult times'''
     order  = np.argsort(grp, kind='stable')
     g      = grp[order]
     v      = vals[order]
+    k      = None if mult is None else np.asarray(mult, int)[order]
     bounds = np.searchsorted(g, np.arange(n_grp + 1))
     out    = np.full(n_grp, np.nan)
     med    = np.full(n_grp, np.nan)
     for e in range(n_grp):
         s = v[bounds[e]:bounds[e + 1]]
+        if k is not None:
+            s = np.repeat(s, k[bounds[e]:bounds[e + 1]])
         if len(s) == 0:
             continue
         m = np.median(s)
@@ -254,49 +351,147 @@ def group_mad(vals, grp, n_grp):
     return med, out
 
 
-def misfit(resid, iev, n_ev):
-    '''median absolute residual of each event's picks [s]'''
+def misfit(resid, iev, n_ev, mult=None):
+    '''median absolute residual of each event's picks [s], each pick taken mult times'''
     out = np.full(n_ev, np.nan)
     for k in range(n_ev):
-        r = resid[iev == k]
+        if mult is None:
+            r = resid[iev == k]
+        else:
+            s = (iev == k) & (mult > 0)
+            r = np.repeat(resid[s], mult[s])
         if len(r):
             out[k] = np.median(np.abs(r))
     return out
 
 
+def boot_mult(iev, n_ev, seed):
+    '''
+    The multiplicity of each pick in one bootstrap replicate, sect. 4
+    item 9: every event's picks drawn with replacement, as many as it has,
+    by numpy's default generator seeded with seed.
+
+    Returns:
+        array: (n_picks,) int, 0 for a pick not drawn
+    '''
+    rng    = np.random.default_rng(seed)
+    order  = np.argsort(iev, kind='stable')
+    bounds = np.searchsorted(iev[order], np.arange(n_ev + 1))
+    mult   = np.zeros(len(iev), int)
+    for e in range(n_ev):
+        k = order[bounds[e]:bounds[e + 1]]
+        if len(k) == 0:
+            continue
+        draw = rng.integers(0, len(k), len(k))
+        np.add.at(mult, k[draw], 1)
+    return mult
+
+
 ## ---- absolute locations, sect. 4 ----------------------------------------
 
-def locate_abs(model, picks, x0, par, n_ev):
+def edge_cut(lo, hi, pos, dm):
+    '''
+    The share of each step that stays in the box lo to hi, the step
+    shortened along its direction. An event already on a face loses the
+    part of its step across that face, in dm, and keeps the rest.
+
+    Args:
+        lo, hi (array): (3,) the box [m]
+        pos    (array): (n_ev, 3) positions [m], inside the box
+        dm     (array): (n_ev, 3 or 4) steps, the first three [m]; changed in place
+
+    Returns:
+        array: (n_ev,) the share of each step to take, 0 to 1
+    '''
+    fr = np.ones(len(pos))
+    for a in range(3):
+        d    = dm[:, a]
+        room = np.where(d > 0, hi[a] - pos[:, a], pos[:, a] - lo[a])
+        out  = np.abs(d) > room
+        fa   = np.where(out, np.clip(room / np.where(out, np.abs(d), 1.0), 0.0, 1.0), 1.0)
+        on   = out & (fa < 1e-6)
+        dm[on, a] = 0.0
+        fa[on]    = 1.0
+        fr = np.minimum(fr, fa)
+    return fr
+
+
+def ground_limit(model, x, y, below):
+    '''
+    The ground limit of the columns at positions: the ground top less
+    below, or the last node of the fields where that would be under it.
+    The fields hold no time past their last node, so the limit never
+    moves an event off the grid.
+
+    Args:
+        model (Model): travel times, with the ground top
+        x, y  (array): positions [m]
+        below (float): the least depth below the ground top [m]
+
+    Returns:
+        array: elevations [m]; -inf over a column with no ground
+    '''
+    zl = model.z_top(x, y) - below
+    return np.where(np.isfinite(zl), np.maximum(zl, model.fp.box()[0][2]), zl)
+
+
+def below_fits(model, below):
+    '''
+    Refuse a below that puts the ground limit under the last node of
+    the fields in every column: no event could be placed (D16). One
+    that is too deep under some columns only is taken, and the limit
+    there is the last node (ground_limit).
+
+    Args:
+        model (Model): travel times, with the ground top
+        below (float): the least depth below the ground top [m]
+    '''
+    zt    = model.top[4]
+    reach = float(zt[np.isfinite(zt)].max() - model.fp.box()[0][2])
+    if below > reach:
+        fail(f'below= is {below:g} m, deeper than the fields under every column: their last node is {reach:g} m '
+             'under the ground at most')
+
+
+def locate_abs(model, picks, x0, par, n_ev, mult=None):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
     from iteration rw_from, a step cap, step halving where the misfit
-    grows, and the ground rule.
+    grows, and the ground rule. No event leaves the grid of the fields
+    or the columns that hold ground: the ground limit is never under
+    the last node of the fields, and a below_m that would put it there
+    in every column is refused.
 
     Args:
         model (Model): travel times
         picks (dict):  iev, ista, iph, tt [s], unc [s]
-        x0    (array): (n_ev, 3) start positions [m], z elevation
+        x0    (array): (n_ev, 3) start positions [m], z elevation, over ground
         par   (dict):  max_iter, step_tol_m, rw_from, biweight_c, below_m, max_step_m, mad_floor
         n_ev  (int):   number of events
+        mult  (array): optional multiplicity of each pick (a bootstrap replicate), 0 drops it
 
     Returns:
-        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, resid, w
+        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
+    below_fits(model, par['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
-    m       = np.ones(len(iev))
+    m       = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     use     = m > 0
     w0      = np.where(use, np.sqrt(m) / unc, 0.0)
+    ## the reweighting reads each drawn copy's residual over its uncertainty
+    wu      = np.where(use, 1.0 / unc, 0.0)
     pos     = np.array(x0, float).copy()
     tau     = np.zeros(n_ev)
     active  = np.ones(n_ev, bool)
-    clamped = np.zeros(n_ev, bool)
     conv    = np.zeros(n_ev, bool)
     ## a start above the ground limit is put on it
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
     hi0 = pos[:, 2] > zt0
     pos[hi0, 2] = zt0[hi0]
-    clamped |= hi0
+    blo, bhi = model.fp.box()
+    np.clip(pos, blo, bhi, out=pos)
+    void = model.beside(pos[:, 0], pos[:, 1])
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
     mad_floor = par['mad_floor']
@@ -308,11 +503,12 @@ def locate_abs(model, picks, x0, par, n_ev):
 
     for it in range(1, par['max_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r = tt - t - tau[iev]
         if it >= par['rw_from']:
-            med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
+            med, mad = group_mad(wu * r, iev, n_ev, mult)
             mad = np.where(np.isfinite(mad), np.maximum(mad, mad_floor), np.inf)
-            rw  = biweight(w0 * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
+            rw  = biweight(wu * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
         w = (w0 * rw) ** 2
         ## position columns in s/km so that all four columns have comparable scale
         J = np.stack([1e3 * gx, 1e3 * gy, 1e3 * gz, np.ones_like(gx)], -1)
@@ -329,8 +525,18 @@ def locate_abs(model, picks, x0, par, n_ev):
         cap = np.where(step > par['max_step_m'], par['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dm *= cap[:, None]
         dm[~active] = 0.0
+        ## the step is shortened along its direction where it would leave the grid of the fields
+        dm *= edge_cut(blo, bhi, pos, dm)[:, None]
+        ## a step that would end over a column with no ground is halved (at most 5 times), then not taken
+        off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
+        for _ in range(5):
+            if not off.any():
+                break
+            dm[off] *= 0.5
+            off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
+        dm[off] = 0.0
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
+        zl = ground_limit(model, pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1], par['below_m'])
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
         fr = np.where(up, np.clip((zl - pos[:, 2]) / np.where(dm[:, 2] > 0, dm[:, 2], 1.0), 0.0, 1.0), 1.0)
         ## an event already on the limit keeps its horizontal and time step, the vertical part removed
@@ -338,7 +544,6 @@ def locate_abs(model, picks, x0, par, n_ev):
         dm[on, 2] = 0.0
         fr[on] = 1.0
         dm *= fr[:, None]
-        clamped |= up
         ## halve the step (at most 5 times) where the weighted misfit would grow
         f0 = np.bincount(iev, w * r * r, n_ev)
         sc = np.ones(n_ev)
@@ -352,28 +557,34 @@ def locate_abs(model, picks, x0, par, n_ev):
         step = np.linalg.norm(dm[:, :3], axis=1)
         pos += dm[:, :3]
         tau += dm[:, 3]
-        zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+        np.clip(pos, blo, bhi, out=pos)
+        zt = ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
         hi = pos[:, 2] > zt
         pos[hi, 2] = zt[hi]
-        clamped |= hi
         n_it[active] = it
         done = active & (step_full < par['step_tol_m']) & (it > par['rw_from'])
         conv   |= done
         active &= ~done
         if not active.any():
             break
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r   = tt - t - tau[iev]
     wf  = (w0 * rw) ** 2
     num = np.bincount(iev, wf * r * r, n_ev)
     den = np.bincount(iev, wf, n_ev)
     n_used = np.bincount(iev, (wf > 0).astype(float), n_ev).astype(int)
     rms = np.sqrt(num / np.maximum(den, 1e-30))
+    ## held at the ground: the solution is on the ground limit of its column
+    clamped = pos[:, 2] >= ground_limit(model, pos[:, 0], pos[:, 1], par['below_m'])
+    ## an event that starts or ends beside a column with no ground is not marked converged: nothing else of it changes
+    void |= model.beside(pos[:, 0], pos[:, 1])
+    conv &= ~void
     return dict(pos=pos, tau=tau, n_used=n_used, rms_s=rms, n_iter=n_it, clamped=clamped,
-                conv=conv, resid=r, w=wf)
+                conv=conv, void=void, resid=r, w=wf)
 
 
-def locate_multi(model, picks, xy, starts, par, n_ev, tol):
+def locate_multi(model, picks, xy, starts, par, n_ev, tol, mult=None):
     '''
     Absolute locations from several starts, sect. 4 item 6: per event the
     converged start of lowest misfit (median absolute residual), the
@@ -382,6 +593,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
 
     Args:
         starts (list): (n_ev,) start elevations [m], one array per start
+        mult  (array): optional multiplicity of each pick, as locate_abs
 
     Returns:
         dict: the chosen start's locate_abs fields, plus start (index),
@@ -389,11 +601,11 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     '''
     P, R, C, U, runs = [], [], [], [], []
     for z in starts:
-        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev)
+        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev, mult)
         P.append(ab['pos'])
         U.append(ab['tau'])
         C.append(ab['conv'])
-        R.append(misfit(ab['resid'], picks['iev'], n_ev))
+        R.append(misfit(ab['resid'], picks['iev'], n_ev, mult))
         runs.append(ab)
     P, R, C, U = np.array(P), np.array(R), np.array(C), np.array(U)
     key  = np.where(C, R, R + 1e3)
@@ -401,7 +613,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     e    = np.arange(n_ev)
     near = (R <= R[ib, e][None, :] + tol) & (C | ~C[ib, e][None, :])
     out  = {k: np.array([runs[ib[i]][k][i] for i in range(n_ev)])
-            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv')}
+            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv', 'void')}
     out['pos']      = P[ib, e]
     out['tau']      = U[ib, e]
     out['start']    = ib
@@ -466,6 +678,36 @@ def make_pairs(pos, picks, n_ev, par):
                 kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs))
 
 
+def given_pairs(path, picks):
+    '''
+    The rows of the double difference as given: float, n1 = 2
+    (pick a, pick b, indices into the picks table), one row each; a pair
+    is the two events of its rows.
+
+    Returns:
+        dict: as make_pairs
+    '''
+    f = rsf.open(path)
+    if f.axes[0].n != 2:
+        fail('pairs= must be n1 = 2 (pick a, pick b)')
+    a = np.asarray(f.array).reshape(-1, 2)
+    if not np.isfinite(a).all() or (a != np.round(a)).any():
+        fail('pairs= holds a pick index that is not a whole number')
+    ka, kb = a[:, 0].astype(np.int64), a[:, 1].astype(np.int64)
+    n_pk = len(picks['iev'])
+    if len(ka) == 0:
+        fail('pairs= holds no row')
+    if (ka < 0).any() or (kb < 0).any() or (ka >= n_pk).any() or (kb >= n_pk).any():
+        fail(f'pairs= names a pick outside the {n_pk} of the picks table')
+    ei, ej = picks['iev'][ka], picks['iev'][kb]
+    if (ei == ej).any():
+        fail('pairs= holds a row of two picks of one event')
+    if ((picks['ista'][ka] != picks['ista'][kb]) | (picks['iph'][ka] != picks['iph'][kb])).any():
+        fail('pairs= holds a row of two picks of different stations or phases')
+    pp, rp = np.unique(np.stack([np.minimum(ei, ej), np.maximum(ei, ej)], -1), axis=0, return_inverse=True)
+    return dict(pi=pp[:, 0], pj=pp[:, 1], ka=ka, kb=kb, rp=rp.ravel(), n_pairs=len(pp))
+
+
 def _normal(gc, gv, d, na, wc, lam):
     '''
     the damped normal equations of the double difference, dense: G'G from
@@ -520,27 +762,55 @@ def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
     return x
 
 
-def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
+def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
     the mean change of the active events at zero, the reweighting
-    schedule, and the step cap and ground rule of the absolute locations.
+    schedule, and the step cap, the rule of the faces and the ground
+    rule of the absolute locations: a step is cut at a face of the
+    grid of the fields, and no event in the system leaves the grid.
+    An event given off the grid is out of the system from the start,
+    its rows without weight: it is not active and is not moved. A
+    below_m under the last node of the fields in every column is
+    refused, as in locate_abs.
+    With mult (the multiplicity of each pick, a bootstrap replicate) a
+    row of picks a and b stands for its m_a m_b copies: it weighs
+    sqrt(m_a m_b) more and counts m_a m_b times in the median and the
+    deviation of the reweighting, 0 dropping it.
 
     Returns:
-        dict: pos, tau, active, n_dt, rms_dt, history, resid, w
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
+              (n_ev,) whether each event was given off the grid
     '''
+    below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     n_ev = len(pos0)
     ka, kb = pairs['ka'], pairs['kb']
     ei, ej = iev[ka], iev[kb]
     dt_obs = tt[ka] - tt[kb]
-    m   = np.ones(len(iev))
+    m   = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
-    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-    hi0 = pos[:, 2] > zt0
+    ## an event given off the grid of the fields, its x or y past a face or its depth below the last node by more than
+    ## the rounding of a float table, is out of the system: its rows carry no weight and it is left where it was given
+    blo, bhi = model.fp.box()
+    eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
+    off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
+                | (pos[:, 2] < blo[2] - eps[2]))
+    ong      = ~off
+    w0[off[ei] | off[ej]] = 0.0
+    if off.any() and not (w0 > 0).any():
+        fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
+             'nothing to relocate')
+    ## the reweighting's scale and counts, from the weights left once the events off the grid are out
+    wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
+    cnt = np.where(w0 > 0, m[ka] * m[kb], 0.0).astype(np.int64)
+    ## the others are held to the grid, and a start above the ground limit is put on it
+    pos[ong] = np.clip(pos[ong], blo, bhi)
+    zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+    hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
     hist = []
     rw   = np.ones(len(ka))
@@ -548,8 +818,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     n_dt = np.zeros(n_ev)
     for it in range(1, par['n_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
-        rw_ = w0 * r
+        rw_ = wu * r
         if it < par['iter_c6']:
             rw = (np.abs(r) <= par['cut_abs_s']).astype(float)
         else:
@@ -557,8 +828,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
             sel = (w0 > 0) & (rw > 0)
             if not sel.any():
                 fail('every differential time was cut: raise cut= or check the picks')
-            med = np.median(rw_[sel])
-            mad = max(MAD_K * np.median(np.abs(rw_[sel] - med)), par['mad_floor'])
+            v   = rw_[sel] if mult is None else np.repeat(rw_[sel], cnt[sel])
+            med = np.median(v)
+            mad = max(MAD_K * np.median(np.abs(v - med)), par['mad_floor'])
             rw  = biweight(rw_ - med, c * mad)
         w = w0 * rw
         ## events with too few rows leave the system
@@ -594,8 +866,12 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        ## the step is shortened along its direction where it would leave the grid of the fields
+        fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
+        dx   *= fe[:, None]
+        dtau *= fe
         ## the step is shortened along its direction where it would cross the ground limit
-        zl = model.z_top(pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1]) - par_loc['below_m']
+        zl = ground_limit(model, pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1], par_loc['below_m'])
         hi = (pos[:, 2] + dx[:, 2] > zl) & (dx[:, 2] > 0)
         fr = np.where(hi, np.clip((zl - pos[:, 2]) / np.where(dx[:, 2] > 0, dx[:, 2], 1.0), 0.0, 1.0), 1.0)
         on = hi & (fr < 1e-6)
@@ -605,8 +881,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         dtau *= fr
         pos += dx
         tau += dtau
-        zt  = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
-        hi2 = pos[:, 2] > zt
+        pos[ong] = np.clip(pos[ong], blo, bhi)
+        zt  = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+        hi2 = ong & (pos[:, 2] > zt)
         pos[hi2, 2] = zt[hi2]
         hi |= hi2
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
@@ -615,7 +892,8 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
                          n_clamped=int(hi.sum())))
         if verbose is not None:
             verbose(hist[-1])
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w)
+                history=hist, resid=r, w=w, off=off)

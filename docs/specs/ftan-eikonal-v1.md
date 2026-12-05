@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-02 14:43 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -105,8 +105,8 @@ zero, band centre $f_k$, transform length $N$.
    $t = 0 \ldots n_+ - 1$. With `mutev=` zero, $w$ is 0 for
    $t <$ `t0mute`, $\tfrac12\lbrace 1 - \cos[\pi(t - t_0 + \tfrac12)/t_0]\rbrace$
    for $t_0 \le t < 2t_0$, and 1 beyond. With `mutev=` positive,
-   $w = 1 - \exp(-t^2/2\sigma^2)$, $\sigma = \min(\sigma_{max},
-   (r_i - r_0)/v_{mute})/\Delta t$ samples, and the fixed mute where
+   $w = 1 - \exp(-t^2/2\sigma^2)$, $\sigma = \min(\sigma_{max}, (r_i - r_0)/v_{mute})/\Delta t$
+   samples, and the fixed mute where
    $\sigma \le 0$.
 2. **The analytic band.** $X = \mathcal{F}[x_\pm]$ over $N$ samples
    (forward transform with the negative exponent);
@@ -117,8 +117,8 @@ zero, band centre $f_k$, transform length $N$.
    $A\cos[2\pi f_k(\tau - t_p) + 2\pi\phi_0]$ then has phase
    $\Phi(\tau) = 2\pi f_k(\tau - t_p) + 2\pi\phi_0$.
 3. **Window energies and the side.** The window is samples
-   $[\lfloor r_i/v_{max}/\Delta t \rfloor, \min(\lfloor r_i/v_{min}
-   /\Delta t \rfloor, n_+ - 1)]$; $E_\pm = \sum |a_\pm|^2$ over it
+   $[\lfloor r_i/v_{max}/\Delta t \rfloor, \min(\lfloor r_i/v_{min} /\Delta t \rfloor, n_+ - 1)]$;
+   $E_\pm = \sum |a_\pm|^2$ over it
    (zero for an empty window); the asymmetry
    $\alpha = (E_+ - E_-)/(E_+ + E_- + 10^{-300})$. The side is
    $+$ (`pos`), $-$ (`neg`), the fold $a_s = \tfrac12(a_+ + a_-)$
@@ -132,8 +132,8 @@ zero, band centre $f_k$, transform length $N$.
    stack about receiver $i$ sums $i$ and every receiver $j$ within
    $R$ of $i$ whose distance to $m$ is at least $r_{nb}$, on $i$'s
    side, each advanced by $\delta_j = (r_j - r_i)/c_{stk}$: a
-   whole-sample shift $n_j = \lfloor \delta_j/\Delta t + \tfrac12
-   \rfloor$ (lags shifted past either end are dropped) and the
+   whole-sample shift $n_j = \lfloor \delta_j/\Delta t + \tfrac12 \rfloor$
+   (lags shifted past either end are dropped) and the
    rotation $\exp[i 2\pi f_k(\delta_j - n_j \Delta t)]$; the count
    of traces summed is the stack count. With $R = 0$ the stack is
    $i$ alone.
@@ -151,8 +151,8 @@ zero, band centre $f_k$, transform length $N$.
    $\Phi(t_g)$ linear between $t_b$ and its neighbour on $\epsilon$'s
    side after their difference is brought into $[-\pi, \pi]$;
    $t_p^{(0)} = t_g - [\Phi(t_g) - 2\pi\phi_0]/(2\pi f_k)$ and
-   $t_p = t_p^{(0)} + N/f_k$ with $N = \lfloor (t_{ref} -
-   t_p^{(0)}) f_k + \tfrac12 \rfloor$; rejected when $t_p \le 0$;
+   $t_p = t_p^{(0)} + N/f_k$ with
+   $N = \lfloor (t_{ref} - t_p^{(0)}) f_k + \tfrac12 \rfloor$; rejected when $t_p \le 0$;
    the cycle margin $|t_p - t_{ref}| f_k$, 0 to 0.5.
 6. **No trace.** The master's own trace, a trace of zeros, and a
    trace holding a sample that is not finite are no trace: their
@@ -171,8 +171,8 @@ This section pins what `ftan` does with sect. 3, after
    spectra of both sides of every receiver formed once.
 3. **Per band** $f_k = f_{min} + k\Delta f$: $c_r$ = `ref=` at
    $f_k$ (linear between points, the end values beyond);
-   $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
-   \texttt{stackwl}\thinspace\lambda)$, or 0 when `stackr=0`;
+   $\lambda = c_r/f_k$; $R = \min(\texttt{stackr}, \texttt{stackwl}\thinspace\lambda)$,
+   or 0 when `stackr=0`;
    $r_{nb} = \tfrac12 n_{wl}\lambda$; then the band signals,
    energies, weights and sides of every receiver, `pos` and `neg`
    exchanged for the receivers below the master (item 4).
@@ -222,7 +222,11 @@ This section pins what `eikonal` does with sect. 3, after
 (sect. 2), `noise=` among them, and
 `nx=`, `ny=` (must be given), `dx=`, `dy=`, `ox=`, `oy=` with
 `raytomo`'s defaults (the stations' box over $n_x - 2$ and $n_y - 2$
-cells, one cell of margin), `radius=800`, `nfit=6`, `tres=0.25`,
+cells, one cell of margin; an `nx=` or `ny=` of 1 or 2 with neither
+its `d` nor its `o` given is refused in one line asking for them,
+since the margin takes three cells; added 2026-12-02 14:43 MST,
+issue #156, where the defaults had left stations outside the grid
+at exit 0), `radius=800`, `nfit=6`, `tres=0.25`,
 `nmin=10`, `cov=0.5`, `vwin=0`, `srcmode=virtual` with `xsrc=`,
 `ysrc=`, `az=`, `sign=1`, `cone=0`, `msub=1`, `moff=0`, `master=`.
 Output: $x$ on axis 1 and $y$ on axis 2 at the cell centres,
@@ -233,10 +237,10 @@ frequency on axis 3, `raytomo`'s layout: the phase velocity, and
 $n_3 = 4$ (group time, phase time, phase time after the continuity,
 the velocity of the station's phase fit), zero where none.
 
-1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} =
-   \texttt{moff}$, or the one `master=`, in index order.
-2. **Per band**, $c_r$ = `ref=` at $f_k$; $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
-   \texttt{stackwl}\thinspace\lambda)$; the model time $t^{mod}_i = r_i/c_r$
+1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} = \texttt{moff}$,
+   or the one `master=`, in index order.
+2. **Per band**, $c_r$ = `ref=` at $f_k$; $\lambda = c_r/f_k$;
+   $R = \min(\texttt{stackr}, \texttt{stackwl}\thinspace\lambda)$; the model time $t^{mod}_i = r_i/c_r$
    in virtual mode, $\sigma (d_m - d_i)/c_r$ in the source-aware
    modes, $d$ the distance from (`xsrc`, `ysrc`) (`point`) or the
    coordinate along `az=` (`plane`), $\sigma$ = `sign`, 1 for
@@ -252,10 +256,10 @@ the velocity of the station's phase fit), zero where none.
    period when narrower, and $t_p \le 0$ is rejected. In the
    source-aware modes the whole two-sided trace is used (muted about
    zero lag, one band signal, the weight of its energy, no side
-   rule); a station with $|t^{mod}_i| f_k < 1/2$ is skipped;
-   $r_{nb} = 0$; the window is $t^{mod}_i \pm (|t^{mod}_i|/2 +
-   2/f_k)$, clipped to $\pm(r_i/v_{min} + 1/f_k)$; $t_{ref} =
-   t^{mod}_i$; the times are signed lags.
+   rule); a station with $|t_i^{mod}| f_k < 1/2$ is skipped;
+   $r_{nb} = 0$; the window is $t_i^{mod} \pm (|t_i^{mod}|/2 + 2/f_k)$,
+   clipped to $\pm(r_i/v_{min} + 1/f_k)$;
+   $t_{ref} = t_i^{mod}$; the times are signed lags.
 4. **The reference slowness** $s_{ref} = 1/c_r$.
 5. **Continuity.** In order of distance from $m$ (ties by index),
    each station with a phase time and at least two nearer stations
@@ -317,8 +321,8 @@ Numpy constructions and synthetics with known velocities
   carrier of phase velocity 1000 m/s under a gaussian envelope at
   group velocity 500, 700 and 1000 m/s, 2 km from the source,
   $\phi_0 = 0$, a reference of 1100 m/s (0.18 cycle off at 1 Hz):
-  $U$ and $c$ within 0.5 percent. Observed: within $4 \times
-  10^{-4}$ percent and $2 \times 10^{-5}$ percent. Each pair is
+  $U$ and $c$ within 0.5 percent. Observed: within $4 \times 10^{-4}$
+  percent and $2 \times 10^{-5}$ percent. Each pair is
   measured in both gathers, the trace in the second the first's
   reverse, one trace in each: the count is 2.
 - **F2, the side rule** (item 2): the same traces on the negative
@@ -404,7 +408,9 @@ Numpy constructions and synthetics with known velocities
 - **E5, the refusals**: a missing grid, a missing `ref=`, `vwin=`
   outside virtual mode, `cone=` under `srcmode=plane`,
   `srcmode=point` without `xsrc=`, and `timesout=` without
-  `master=`.
+  `master=`; and an `nx=` or `ny=` of 1 or 2 with neither its `d`
+  nor its `o` given, in one line asking for them, a run with either
+  given going as before (added 2026-12-02 14:43 MST, issue #156).
 - **E6, the methods' cubes at full size** (item 7), run once and not
   in the suite (it takes minutes on two cores): 400 random stations
   in a 6 km box, a 900 m/s disk of 1 km radius in 1000 m/s, a 2 Hz

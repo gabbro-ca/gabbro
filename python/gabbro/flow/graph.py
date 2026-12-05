@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -198,8 +198,20 @@ PYTHON_SEAM = {
     'refrhead':    'passive.refrhead',
     'srclocate':   'passive.srclocate',
     'velbody':     'passive.velbody',
+    'vsgate':      'passive.vsgate',
+    'volgrid':     'passive.volgrid',
     'wiggle':      'plot.cli',
 }
+
+## the tools of the table whose module serves several and is handed
+## the tool's own name ahead of its arguments (the 1 in their
+## gbcli_python_tool call), and the one whose binary does its own
+## work and only reaches python for a chunk store. the engine starts
+## every other tool of the table as its module, never through the
+## shim (ADR 0046, the amendment of 2026-12-01; proc.seam_start);
+## scripts/check_seam.py holds both sets to tools/*/main.c.
+SEAM_NAMED  = frozenset(('graph', 'grey', 'wiggle'))
+SEAM_BINARY = frozenset(('in',))
 
 _PACKAGE = __name__.split('.')[0]
 
@@ -273,6 +285,13 @@ def _label(obj):
     '''how code is named inside a folded value: the stand-in the
     digest sees where the walk later hashes the code itself.'''
     return {'__code__': keys._name(obj)}
+
+
+def _in_process(obj):
+    '''code met inside a value the action memo folds: its name and
+    its identity in this process, which is all the memo ever told two
+    functions apart by. the memo lives no longer than its Flow.'''
+    return {'__code__': keys._name(obj), 'id': id(obj)}
 
 
 _MISSING = object()
@@ -864,11 +883,18 @@ class Flow:
 
         for i, (tool, params) in enumerate(stages):
             if tool not in self.tools:
+                ## what a new user can act on (issue #169): the package
+                ## runs the C tools and does not carry them.
                 if self.resolver is None:
                     raise FlowError(
                         f'pipeline names tool {tool!r}, which is not '
-                        f'registered and there is no resolver; '
-                        f'f.tool(describe(<binary>)) registers it')
+                        f'registered and this flow has no resolver. the '
+                        f'python package runs the C tools and does not '
+                        f'carry them: build and install them with make '
+                        f'install (docs/install.md) and put them on PATH, '
+                        f'then run the flow with gb run, which finds them '
+                        f'itself, or set f.resolver = gabbro.flow.resolve; '
+                        f'f.tool(describe(<binary>)) registers one by hand')
                 self.tool(self.resolver(tool))
             ## out= is every tool's universal option, not a declared
             ## param: the last stage may name the task's output with it
@@ -1102,21 +1128,32 @@ class Flow:
         __file__ say, is folded the same way (_place). a callable
         with no retrievable
         source, or one that reaches a value the encoder cannot fold,
-        is refused at plan time. memoized per code object, closure,
-        and instance state: getsource tokenizes, and a plan asks per
-        task.'''
+        is refused at plan time. memoized per code object, partial
+        arguments, closure, and instance state: getsource tokenizes,
+        and a plan asks per task. the memo folds those values as the
+        key does (keys.canonical: an array by its bytes, an object by
+        its state), never by repr(), which numpy shortens past 1000
+        elements, so a second task of the same function never takes
+        the first's identity and an array changed in place is seen
+        (outside review 2026-12-01, issue #163).'''
         target = _unwrap_action(fn)
         inst   = _instance_of(fn)
-        extra  = ''
-        part   = fn
+        partials = []
+        part     = fn
         while isinstance(part, functools.partial):
-            extra += repr((part.args, sorted(part.keywords.items())))
+            partials.append((part.args, part.keywords))
             part = part.func
         closure  = _closure_values(target)
         state    = keys._state(inst) if inst is not None else None
-        memo_key = (getattr(target, '__code__', target), extra,
-                    repr(sorted(closure.items())),
-                    repr(sorted((state or {}).items())))
+        try:
+            memo_key = (getattr(target, '__code__', target),
+                        json.dumps(keys.canonical([partials, closure, state],
+                                                  code=_in_process,
+                                                  label='action'),
+                                   sort_keys=True))
+        except keys.Unfoldable:
+            ## the walk below refuses the same value, naming it
+            memo_key = None
         memo = self._action_ids.get(memo_key)
         if memo is not None:
             if self._skipped is not None:
@@ -1164,7 +1201,8 @@ class Flow:
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
-        self._action_ids[memo_key] = (ident, frozenset(skipped))
+        if memo_key is not None:
+            self._action_ids[memo_key] = (ident, frozenset(skipped))
         if self._skipped is not None:
             self._skipped.update(skipped)
         return ident

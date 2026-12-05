@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-12-03 04:44 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -44,9 +44,103 @@ and the recorded reasoning is thin.
 
 - zarr-python 3 (MIT) is an optional extra, imported only by
   `io/zarr_store.py`, so the core works without it.
-- The store holds what RSF cannot (float64, 64-bit integers), which is
-  where the SEG-Y sample formats the RSF conversion refuses go.
+- The store holds what RSF cannot (64-bit integers), which is where
+  the SEG-Y sample formats the RSF conversion refuses go. RSF does
+  hold float64 (`native_double`, `docs/specs/rsf-v1.md`); which tools
+  take it, and in what order, is the addendum below (2026-12-03).
 - There is no HDF5 reader or writer. HDF5-based formats, such as the
   vendor DAS formats `docs/design/ecosystem-interop.md` mentions,
   reach gabbro, if at all, through other libraries.
 - Pipes still force RSF (`PLAN.md` sect. 4.4).
+
+## Addendum (2026-12-03 03:45 MST): float64 through the tools, the order
+
+The consequence above said float64 is something "RSF cannot" hold.
+The format can: `native_double` is in `docs/specs/rsf-v1.md`, and
+`dd` converts to and from it. What could not was the tools: 41 of the
+44 tool pages the issue lists, and `math`, refused double ("float
+data only; run dd first"); the other three, `backproject`, `pairasym`
+and `srclocate`, already read it (their pages say so since issue
+#130) and write float32. So float64 work was narrowed to float32 at
+the first tool of a chain (issue #195, raised in the outside review
+of 2026-12-01 as part of #187). The maintainer ruled on 2026-12-01
+12:30 MST that this goes ahead now; the in-memory hypercube type of
+#187 waits for the trial of #188 and is not part of it.
+
+The order is recorded here, beside the line it corrects, rather than
+in an ADR of its own: it is the same fact (what RSF holds) seen from
+the tools, and one number fewer avoids a clash with the ADRs other
+streams are writing at the same time.
+
+**The contract of a converted tool.** It reads float32
+(`native_float`, `xdr_float`, `ascii_float`) or float64
+(`native_double`). Double in gives double out, computed in double
+throughout; float in gives float out, the same to the byte as before.
+A tool whose output type is its own (`mask` writes int) keeps it. A
+tool with two data inputs of different types promotes to double,
+since every converted tool computes in double and the promotion
+loses nothing; no call that ran before is refused. Anything else is
+refused in one line, "float or double data only; run dd first". The
+shared reading and writing is `src/cli/gbreal.h` (`gb_real_kind`,
+`gb_read_reals`, `gb_write_reals`), so no tool repeats it. Each
+converted tool gets a double case in `tests/tools/test_reference.py`
+against numpy in float64 at a double tolerance, and a check that its
+output is `native_double`.
+
+**Tranche 1: tools that only move, scale or filter samples.** First,
+because their float output can be proved unchanged byte for byte.
+Most stream a sample or a trace at a time; `sort`, `threshold`,
+`mutter`, `envelope`, `filter`, `resamp` and `stretch` hold the whole
+input in memory, as they did before.
+`math`, `clip`, `gain`, `mask`, `threshold`, `cut`, `mutter`,
+`noise`, `sort`, `agc`, `envelope`, `bandpass`, `filter`, `detrend`,
+`resamp`, `stretch`.
+
+**Tranche 2: tools that compute in double already and narrow only at
+the read and the write.** The change is the read, the write and the
+buffers that carry samples between them. In C: `stack`, `histogram`,
+`quantile`, `correlate`, `psd`, `deco`, `dix`, `nmo`, `inmo`,
+`velan`, `dip`, `pwd`, `pwsmooth`, `winselect`, `ftan`, `eikonal`,
+`ttfield`. In python, whose numpy work is float64 and which narrow
+when they write: `backproject`, `pairasym`, `raytomo`, `refrhead`,
+`srclocate`. These were placed from where their arithmetic happens
+(float buffers against double accumulators), not from a reading of
+every line: a conversion reads its tool first, and a tool found to do
+float32 arithmetic on a buffer it has already narrowed moves to
+tranche 3.
+
+**Tranche 3: the rest.** `slant`, `beamsteer` and `dispersion` do
+float32 arithmetic on a buffer they have already narrowed: `slant`
+sums each line into its float output, `beamsteer` with stack=y sums
+its panels in float, and `dispersion` with fnorm=y divides its float
+panel by the float maximum of each frequency. Holding those buffers
+as double would change their float output, so each needs a double
+branch beside its unchanged float path, as `clip` and `sort` have.
+`smooth` waits for #172, which waits for the trial of #188.
+`rayleigh`, `hypoloc` and `ddreloc` wait until the Kilauea drafts
+that change their modules (`rayleigh.py`, `hypocore.py`) are merged.
+The python tools of tranches 2 and 3 also follow the work of #197,
+which is rewriting their modules as functions a flow calls;
+converting one before that work is merged would conflict with it.
+No tool is ruled to stay float32 yet; a tool whose conversion finds a
+reason to (a float32 file format it writes, a table it must match)
+says so on its page, and that page closes its part of #195.
+
+The first pull request converts tranche 1, `math` (the example the
+issue gives) among it. A converted tool's page says it takes float or
+double; the others keep their "float data only" line until their own
+pull request.
+
+Corrected on review of the first pull request:
+
+- 2026-12-03 04:42 MST: `slant`, `beamsteer` and `dispersion` move
+  from tranche 2 to tranche 3, since they narrow inside their
+  arithmetic and not only at the read and the write.
+- 2026-12-03 04:43 MST: 41 of the issue's 44 pages refused double,
+  not 44; three read it already (issue #130).
+- 2026-12-03 04:43 MST: tranche 1 is named for what its tools do, not
+  as streaming tools; seven of them hold the whole input.
+- 2026-12-03 04:44 MST: the first pull request converts all of
+  tranche 1, not only `math`.
+- 2026-12-03 04:44 MST: the python tools of tranches 2 and 3 follow
+  #197.

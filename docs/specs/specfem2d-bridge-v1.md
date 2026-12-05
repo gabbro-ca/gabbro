@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 14:11 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -35,7 +35,7 @@ audit's verdict C): the user's own templates are patched instead
 | input | convention |
 |:--|:--|
 | `vp`, `vs`, `rho` | 2-D RSF, $n_1 = x$, $n_2 = z$, one field per file, every field on the same grid ($n$, $o$, $d$ equal). Depth is positive down, $o_2 = 0$ at the sea surface, and the model starts there. A file labelled $(z, x)$ is transposed on read; `axes='zx'` says so for an unlabelled file, and labels contradicting `axes` are refused. |
-| units | SI: m, m/s, kg/m$^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, g/cm$^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
+| units | SI: m, m/s, $\text{kg/m}^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
 | water | $v_s = 0$ and homogeneous, above a single-valued sea floor: water below solid is refused. |
 | `interfaces` | $n_1 = x$ samples, $n_2$ = horizons top-down, values depth [m]; horizon 1 is the sea floor. These are the mesher's curves. Without them the sea floor is the first $v_s > 0$ sample of each column and the solid is one layer. Written in double: a four-byte horizon moves by about $10^{-6}$ m. |
 | `eps`, `delta`, `theta` | Thomsen's $\epsilon$ and $\delta$ (Thomsen, 1986) and the symmetry axis's tilt [deg], positive for a bed deepening with $x$; each constant within a layer, with `vp`, `vs` and `rho`. The solver takes anisotropy per material only, so gridded anisotropy is refused, not approximated. |
@@ -82,7 +82,13 @@ $Z_{\rm top}$ the box bottom plus the slab.
 horizons, held constant into the pads at the curves' own $x$
 sampling, plus the flat bottom, the slab's top and the surface;
 `Settings.rows` gives the element rows per layer, water first, or
-rows are chosen for roughly square elements.
+rows are chosen for roughly square elements. The mesher spreads a
+layer's $n$ rows over its thickness $t$ at every $x$, so between
+interfaces with relief its elements run from
+$h_z^{\rm lo} = t_{\min} / n$ tall at its thinnest point to
+$h_z^{\rm hi} = t_{\max} / n$ at its thickest (the bottom layer's
+thickness is measured down to `zbot`); rows chosen for it are chosen
+at its thinnest point.
 
 **The materials.** The water, the tomography material when a layer is
 tomographic, the homogeneous layers top-down, then, for each
@@ -95,9 +101,10 @@ interpolation never mixes water or a homogeneous layer into a
 tomographic element.
 
 **The time step.** The Courant rule per layer,
-$\Delta t_C = 0.5\thinspace g\thinspace\min(h_x, h_z) / v_{\max}$ with
+$\Delta t_C = 0.5\thinspace g\thinspace\min(h_x, h_z^{\rm lo}) / v_{\max}$ with
 $g = (1 - \sqrt{3/7})/2$, the smallest GLL spacing per element size
-for five GLL points (Komatitsch and Tromp, 1999); then the solver's
+for five GLL points (Komatitsch and Tromp, 1999), on the layer's
+smallest element height; then the solver's
 step is $\Delta t / m$, $m = \lceil \Delta t / \Delta t_C \rceil$,
 with $m$ solver steps per output sample, so the seismograms land
 exactly on $\Delta t$. `USER_T0` is $1.5 / f_{\rm peak}$, so $t = 0$
@@ -130,24 +137,83 @@ input path, and this spec's path.
 
 Refusals: an input not SI or not in the axis order its labels say;
 grids that differ; a depth axis that does not start at 0 or
-decreases; water that is not homogeneous, or below solid; gridded
-anisotropy; interfaces that cross, or do not span the model; the
+decreases; no water at all (no sample above the sea floor: the
+bridge builds marine models, and a land model is refused in one
+sentence, issue #147 of 2026-12-01); water that is not homogeneous,
+or below solid; gridded
+anisotropy; interfaces that cross, or do not span the model; a layer
+with no thickness at some column, its top and bottom meeting there
+(a layer that pinches out cannot hold its element rows; the sentence
+names the layer and the first such x; issue #190, where it ended in a
+ZeroDivisionError, changed 2026-12-01 14:11 MST); the
 gridded sea floor more than a depth step from the sea-floor curve; a
 flat bottom above the deepest interface; `hx` not dividing the model's
 length; a C-PML that does not fit the pad; `rows` of the wrong length;
 an anisotropic bottom layer with a C-PML; a source or receiver outside
 the box; a wavelet whose length disagrees with `nt`.
 
-**Resolution and cost, per layer.** With $N = 5$ GLL points per
-element edge, the coarser element dimension $h = \max(h_x, h_z)$,
-and $v_{\min}$ the layer's $v_p$ in the fluid and its smallest $v_s$
-in a solid:
+A value that is not finite (a NaN or an infinity) in a model field,
+in the interfaces, in a source or receiver coordinate or in the
+wavelet is refused where the input is read, in one sentence that
+names the file, how many of its values are not finite and where the
+first one is: its indices, counted from 0, with its $x$ and depth for
+a model sample, its $x$ for a horizon, and its time for a wavelet
+sample.
+
+**Changed 2026-12-01 10:40 MST (issue #144).** Such a value was not
+checked for: the checks of this section are comparisons, and a
+comparison is false for a NaN. One NaN in `vp` turned a homogeneous
+basement into a tomographic layer and was written into
+`tomo_file.xyz`, as was an infinite `vs`; a NaN receiver depth was
+written into `STATIONS`, and one NaN wavelet sample made every line
+of `stf.txt` a NaN, each without a warning. An infinite `vp` stopped
+the build at a division by zero, and a NaN in `eps`, `delta`, `theta`
+or a horizon was refused by a check made for something else (as
+gridded anisotropy, or as water with $v_s$ not 0 for the sea floor).
+Each is now refused as above. An input holding only finite values is
+read as before.
+
+A `Settings` value that cannot work is refused in one sentence that
+names it, before any file of the deck is written: `nt` not finite or
+under 2; `dt`, `fpeak`, `hx` or `courant` not finite or not above
+zero; `pad` or `pad_sem` not finite, or negative under a C-PML;
+`zbot`, `pml_elems` (under a C-PML) or an entry of `rows` not finite;
+and a wavelet whose $d_1$ is not finite or not above zero, since it
+becomes `dt`. The six limits are only compared and `seismos_every` is
+clamped to the solver steps per output sample, so they are not
+tested.
+
+**Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
+error of python's own or in a wrong file: `hx = 0`, a zero or
+infinite `courant` and a wavelet with $d_1 = 0$ and no `fpeak` in a
+ZeroDivisionError; a NaN `dt`, `hx`, `pad`, `pad_sem`, `nt`,
+`courant`, `zbot`, `pml_elems` or entry of `rows` in a ValueError,
+and an infinite `dt`, `pad`, `nt` or `zbot` in an OverflowError, each
+from a conversion to an integer; a NaN `fpeak` was written into
+`SOURCE` and `USER_T0`, a `courant` of $-0.01$ gave a negative
+`NSTEP` and `DT`, and a NaN `zbot` under `rows` given by hand was
+written into `interfaces.dat` before the source was refused as
+outside the box. A negative `hx` or `pad` under a C-PML was refused
+as a C-PML that does not fit the pad, and a `dt`, `fpeak` or `nt` too
+small by one sentence for the three; each now has the sentence of its
+own value. No value that built a correct deck is refused: without a
+C-PML a negative `pad` builds a box inside the model, as it did.
+
+**Resolution and cost, per layer.** The two element heights of a
+layer (sect. 3) go to different checks: the Courant rule takes the
+smallest, $h_z^{\rm lo}$, and the resolution the largest,
+$h_z^{\rm hi}$, because the layer's tallest elements are the ones
+that sample a wavelength most coarsely. With $N = 5$ GLL points per
+element edge, the coarser element dimension
+$h = \max(h_x, h_z^{\rm hi})$, and $v_{\min}$ the layer's $v_p$ in
+the fluid and its smallest $v_s$ in a solid:
 
 $$ n_\lambda = \frac{(N - 1)\thinspace\lambda_{\min}}{h}, \qquad
    \lambda_{\min} = \frac{v_{\min}}{2.5\thinspace f_{\rm peak}}, $$
 
 the GLL points per minimum wavelength at the Ricker's shoulder, with
-the element aspect ratio $\max(h_x, h_z) / \min(h_x, h_z)$ and the
+the element aspect ratio $\max(h_x, h_z) / \min(h_x, h_z)$, the
+worse of $h_z = h_z^{\rm lo}$ and $h_z = h_z^{\rm hi}$, and the
 solver steps per output sample $m$. Below `ppw_warn` (5) warns, below
 `ppw_refuse` (2.5) refuses, naming the layer; so does an aspect ratio
 past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
@@ -156,7 +222,23 @@ reports the refusals as warnings and builds the same deck byte for
 byte. The Courant rule guards stability; these guard a deck that runs
 cleanly and quietly disagrees with whatever it is compared against.
 The limits are the usual five-point rules of thumb, not measurements
-of the solver, and `deck.json` prints every number.
+of the solver, and `deck.json` prints every number: per layer `hz`
+($h_z^{\rm lo}$), `hz_max` ($h_z^{\rm hi}$), `h_eff` ($h$), `ppw`
+($n_\lambda$) and `aspect`.
+
+**Changed 2026-12-01 10:36 MST (issue #140).** The resolution and the
+aspect ratio were taken on $h_z^{\rm lo}$ alone, so a layer with
+relief passed the guard on its thinnest elements while its tallest
+were under-resolved: three rows of water over a sea floor deepening
+from 60 m to 600 m were reported at 12 points and built without a
+warning, with 200 m elements holding 1.2. They are now taken as
+above, and that deck is refused, naming the water. The limits, the
+Courant step and every file under `DATA/` are unchanged; a layer of
+one thickness is reported with the numbers it had; `hz_max` is new in
+`deck.json`. One sentence changes with them: elements past
+`aspect_refuse` because they are tall are refused as far taller than
+wide, where the sentence said the layer was far thinner than an
+element.
 
 ## 5. The run
 
@@ -219,9 +301,18 @@ stiffness helpers against closed forms, with a perturbation the
 checks must catch; a three-layer marine deck from stand-in templates
 written for the suite (`tests/bridge/data/sf2d_templates`), file by
 file; the refusals of sect. 4, each a one-thing-wrong copy of that
-deck, and a template missing a key or holding one twice; the
+deck, and a template missing a key or holding one twice; a value
+that is not finite in each model field, the interfaces, the source,
+the receivers and the wavelet, refused naming the file and the place,
+with the control that the same sample set to its own value builds the
+same deck; `Settings` values that cannot work, each refused
+naming the value, with the controls that values at the edge of what
+works build; the
 resolution guard's warning, refusal, override and its byte-identical
-good deck; a $(z, x)$ model building the same deck, with the control
+good deck; a sea floor with relief, refused on its tallest elements
+while its shortest set the time step, with the control that the same
+rows over a flat sea floor build; a $(z, x)$ model building the same
+deck, with the control
 that the same bytes unlabelled do not; `wav`; two shots; the
 installation refused three ways; a run through stand-in programs and
 a failing one; synthetic seismograms imported sample for sample in
@@ -257,14 +348,21 @@ with `factor` $-10^9$ against the `fpeak` run: relative $L_2$ under
 package's own example): 2.4 km by 1.0 km, water over a VTI sediment
 ($\epsilon$ 0.10, $\delta$ 0.05) with 40 m of sea-floor relief over an
 isotropic basement, a 10 Hz source and 80 receivers. The suite writes
-its deck from the stand-in templates and holds its box and time axis.
+its deck from the stand-in templates and holds its box, its time axis
+and its resolution. The sea floor runs from 260 m to 340 m, so the
+water's 13 rows are 20 m to 26.2 m tall and the sediment's 16 rows
+19.4 m to 24.4 m: 9.18 GLL points per minimum wavelength in the water
+and 4.92 in the sediment, which is under `ppw_warn`, so the deck is
+written with one warning, naming the sediment.
 
 **Run here.** 2026-11-16, SPECFEM2D 8.1.0 (`abf3196`, built serially
 with gfortran in a folder outside the repository, its own `DATA/Par_file` and
 `DATA/SOURCE` the templates): the suite's real-run leg, 84 checks, 0
 failed; the worked example, 200 by 67 = 13,400 elements, 4,000
 solver steps of 0.5 ms (two per output sample), 6.00 GLL points per
-minimum wavelength in the sediment, the eight taper materials read by
+minimum wavelength in the sediment as the guard then counted them, at
+the layer's thinnest point (4.92 at its thickest since issue #140,
+for the same deck byte for byte), the eight taper materials read by
 the mesher as anisotropic, 98 s on one core, and a gather of 80
 receivers, three components and 2,000 samples, every value finite.
 The element and step counts are those m8r_specfem2d's README gives for

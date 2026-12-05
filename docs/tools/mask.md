@@ -12,14 +12,16 @@ gbmask max=0.5 < in.rsf > out.rsf
 
 The output is int data, one per element inside the bounds
 and zero per element outside; at least one bound must be
-given. Float data only; run dd first for anything else. The
-input streams block by block; nothing is held whole.
+given. Float or double data; run dd first for anything else.
+Each value is compared in double with the bounds, so a double
+input is masked at its own precision. The input streams block
+by block; nothing is held whole.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -588,6 +588,102 @@ def test_unsigned_rows(tmp_path):
           f'rev {g.revision}')
 
 
+def test_swapped_revision(tmp_path):
+    ## a little-endian writer put rev 1.0 on bytes 3501-3502 as 0, 1
+    ## and rev 2.0 as 0, 2: both read as they were meant (issue #162).
+    ## [control] the four revisions the SEG published read as written.
+    for pair, want in (((0, 1), (1, 0)), ((0, 2), (2, 0)),
+                       ((0, 0), (0, 0)), ((1, 0), (1, 0)),
+                       ((2, 0), (2, 0)), ((2, 1), (2, 1))):
+        path = tmp_path / f'rev{pair[0]}{pair[1]}.sgy'
+        build_plain(path, rev=pair)
+        f = segy.open(path)
+        check(f.revision == want,
+              f'revision bytes {pair} read as {f.revision}, want {want}')
+        check(f.rev2 == (want >= (2, 0)),
+              f'revision bytes {pair}: rev2 is {f.rev2}')
+        check((f.reel['rmajor'], f.reel['rminor']) == pair,
+              f'revision bytes {pair} not carried as read')
+
+
+def test_unsigned_8_byte(tmp_path):
+    ## format 12 holds 0 to 2^64 - 1: a sample at or above 2^63 has no
+    ## int64, so its range test runs on the unsigned values, and both
+    ## ends are written and read back (issue #161).
+    big  = np.array([[0, 2 ** 63 - 1, 2 ** 63, 2 ** 64 - 1]], dtype=np.uint64)
+    path = tmp_path / 'u8.sgy'
+    segy.write(path, big, fmt=12)
+    f = segy.open(path)
+    check(f.format == 12 and f.data.dtype == np.uint64
+          and np.array_equal(f.data, big),
+          f'format 12 read back {f.data.dtype} {f.data.tolist()}')
+    check(path.read_bytes()[-16:] == bytes([0x80] + [0] * 7 + [0xff] * 8),
+          'format 12 did not write 2^63 and 2^64 - 1 as their eight bytes')
+    ## the same values as whole floats, and with no fmt= at all.
+    segy.write(path, np.array([[0.0, 2.0 ** 63]]), fmt=12)
+    check(segy.open(path).data.tolist() == [[0, 2 ** 63]],
+          'format 12 from whole floats read back wrong')
+    segy.write(path, big)
+    check(segy.open(path).format == 12, 'uint64 data is not format 12')
+    ## [control] the ranges still refuse: a negative sample and 2^64
+    ## under format 12, 2^63 under the signed format 9, and a uint64
+    ## above a narrow format.
+    for data, fmt, what in ((np.array([[-1, 5]]), 12, 'a negative sample'),
+                            (np.array([[2.0 ** 64]]), 12, '2^64'),
+                            (big, 9, '2^63 under format 9'),
+                            (np.array([[2.0 ** 63]]), 9, 'float 2^63 under format 9'),
+                            (big, 11, 'a uint64 above uint16')):
+        refuses(lambda: segy.write(tmp_path / 'w.sgy', data, fmt=fmt),
+                f'format {fmt}, {what}', 'outside')
+    ## [control] format 9 keeps both of its ends.
+    ends = np.array([[-2 ** 63, 2 ** 63 - 1]], dtype=np.int64)
+    segy.write(path, ends, fmt=9)
+    check(np.array_equal(segy.open(path).data, ends),
+          'format 9 did not keep the ends of int64')
+
+
+def test_carried_table(tmp_path):
+    ## the ns and dt rows of a carried table are derived as hns and hdt
+    ## are: an array windowed and resampled, written with the headers
+    ## of the full file, reads back (issue #160).
+    full = tmp_path / 'full.sgy'
+    segy.write(full, np.arange(300, dtype=np.float32).reshape(3, 100),
+               reel={'hdt': 4000})
+    f     = segy.open(full)
+    table = f.headers.copy()
+    win   = tmp_path / 'win.sgy'
+    segy.write(win, f.data[:, :50:2], headers=f.headers, reel={'hdt': 8000})
+    try:
+        hdr = segy.open(win).headers
+    except segy.SegyError as exc:
+        check(False, f'a windowed write with the full table: {exc}')
+        return
+    rest = [k for k in range(92) if k not in (38, 39)]
+    check((hdr[:, 38] == 25).all() and (hdr[:, 39] == 8000).all(),
+          f'carried ns, dt rows are {hdr[0, 38]}, {hdr[0, 39]}, not 25, 8000')
+    check(np.array_equal(hdr[:, rest], table[:, rest]),
+          'a row other than ns and dt changed')
+    check(np.array_equal(f.headers, table),
+          'the table given to the writer was changed in place')
+    ## [control] a row that states nothing stays zero; with no interval
+    ## given the dt rows are the only statement and are kept; a count
+    ## past two bytes leaves the row stating nothing.
+    zero = table.copy()
+    zero[:, 38:40] = 0
+    segy.write(win, f.data[:, :50], headers=zero, reel={'hdt': 8000})
+    hz = segy.open(win).headers
+    check((hz[:, 38:40] == 0).all(), 'ns, dt rows of zero were filled')
+    segy.write(win, f.data[:, :50], headers=table)
+    hn = segy.open(win).headers
+    check((hn[:, 38] == 50).all() and (hn[:, 39] == 4000).all(),
+          f'with no interval given the rows are {hn[0, 38]}, {hn[0, 39]}')
+    segy.write(win, np.zeros((1, 70000), dtype=np.float32),
+               headers=table[:1], reel={'hdt': 4000})
+    g = segy.open(win)
+    check(g.ns == 70000 and g.headers[0, 38] == 0 and g.headers[0, 39] == 4000,
+          f'70000 samples wrote ns row {g.headers[0, 38]}')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -604,6 +700,9 @@ def main():
         test_refusals(tmp_path)
         test_fresh_write(tmp_path)
         test_unsigned_rows(tmp_path)
+        test_swapped_revision(tmp_path)
+        test_unsigned_8_byte(tmp_path)
+        test_carried_table(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,15 +24,17 @@ lower= and upper= do the same one side at a time, for an
 asymmetric range or a one-sided one; either alone leaves the
 other side untouched. One grammar per call: clip= with lower= or
 upper= is refused, as is a lower above the upper, and a call with
-neither says nothing and is refused. Float data only; run dd
-first for anything else. The input streams through 65536
-samples at a time, so it may be larger than memory.
+neither says nothing and is refused. Float or double data; run
+dd first for anything else. The output keeps the input's type,
+and a double input is clipped at the bounds as given. The input
+streams through 65536 samples at a time, so it may be larger
+than memory.
 """
 
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]
