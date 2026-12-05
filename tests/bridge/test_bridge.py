@@ -72,8 +72,9 @@ SPECFEM3D or MTUQ installed.
   does not read as a json object; samples that cannot be placed or
   weighted dropped and counted, a complex one among them; a value of
   the summary that is not a finite number, a best_full or a
-  dbic_at_zbest that is not a json object, or a family whose name
-  makes no header key, left out of the header and said.
+  dbic_at_zbest that is not a json object, a fit_ok that is not a
+  flag by its json form, or a family whose name makes no header key,
+  left out of the header and said.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -1853,6 +1854,23 @@ def test_mtuq(tmp, gf):
                          ('fitnone', {x: v for x, v in res.items() if x != 'fit_ok'}, 0)):
         k = refine(name, js, g3, d3, l3)()
         check(k.get('fit_ok') == ok, f'[control] {name}: fit_ok {k.get("fit_ok")}, not {ok}')
+    ## fit_ok is read by its json form, not by python's truth (issue
+    ## #326): a json boolean, the numbers 1 and 0, and text that reads as
+    ## one of them in any case, blanks around it set aside, are that
+    ## flag, with nothing said; anything else is left out and said
+    for name, v, ok in (('fitone', 1, 1), ('fitzero', 0, 0), ('fitfone', 1.0, 1), ('fitfzero', 0.0, 0),
+                        ('fitttrue', 'true', 1), ('fittfalse', 'false', 0), ('fittcase', 'False', 0),
+                        ('fittblank', ' TRUE ', 1), ('fittone', '1', 1), ('fittzero', '0', 0),
+                        ('fittfone', '1.0', 1)):
+        said = []
+        k    = refine(name, dict(res, fit_ok=v), g3, d3, l3, log=said.append)()
+        check(k.get('fit_ok') == ok and not said, f'{name}: fit_ok {json.dumps(v)} written '
+              f'{k.get("fit_ok")}, not {ok}, said {said}')
+    summary('fitlist', dict(res, fit_ok=[False]), ('fit_ok',), 'fit_ok is [false], not a flag')
+    summary('fitobj', dict(res, fit_ok={'ok': False}), ('fit_ok',), 'fit_ok is {"ok": false}, not a flag')
+    summary('fitnan', dict(res, fit_ok=nan), ('fit_ok',), 'fit_ok is NaN, not a flag')
+    summary('fitno', dict(res, fit_ok='no'), ('fit_ok',), 'fit_ok is "no", not a flag')
+    summary('fittwo', dict(res, fit_ok=2), ('fit_ok',), 'fit_ok is 2, not a flag')
 
     ## text that reads as a number is that number: the header holds the
     ## lines the stand-in's numbers give, not quoted text

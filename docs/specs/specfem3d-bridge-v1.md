@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 21:46 MST
+Updated 2026-12-04 17:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -603,8 +603,17 @@ not a json object, or a family whose name makes no header key
 (letters, digits and underscores, a dot written `p`) is left out of
 the header and said once through `log`, naming the file, the key and
 the value, since the histogram does not need them. `fit_ok` is a
-flag, written 1 when the json's `fit_ok` is true by python's truth
-and 0 otherwise, absent and `null` among them. Changed 2026-12-03 11:34 MST
+flag, read by its json form: a json boolean, the numbers 1 and 0,
+and text that reads as one of them (`"true"` or `"false"` in any
+case, or a number as above, blanks around it set aside) are written
+as that flag, 1 or 0, and `null` or no `fit_ok` as 0; anything else
+(a list, an object, NaN, other text or another number) is left out
+of the header and said once through `log` in the same way. Nothing
+of it is refused. Changed 2026-12-04 17:41 MST (issue #326, ruled by
+the maintainer 2026-12-03 23:16 MST): `fit_ok` was written 1 when it
+was true by python's truth, so the text `"false"` or `"0"`, a
+nonempty list or object, NaN and any number but 0 were written 1
+without a note. Changed 2026-12-03 11:34 MST
 (issue #217): the summary was written as the json gave it: text
 quoted and a boolean as 1 or 0, NaN and the infinities as `nan` and
 `inf`, and a `null` left out, so a `delta_95` of text, a boolean,
