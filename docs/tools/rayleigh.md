@@ -8,6 +8,7 @@ Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered 
 ```sh
 gbrayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf
 gbrayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf
+gbrayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf
 ```
 
 The forward model of the joint shear-velocity inversion
@@ -30,6 +31,19 @@ that ellipticity on ne= log-spaced frequencies from fmin= to fmax=,
 refined by a parabola in log frequency through the log magnitudes of
 the three samples about the largest (the largest sample itself at
 either end of the grid), which is the H/V datum of the inversion.
+
+solver=fe computes the fundamental mode's phase or group velocity by
+finite elements instead, an independent check of the method below
+(after Lysmer 1970): quadratic elements, 60 to the local S wavelength,
+the base held rigid six half-space S wavelengths below the half-space
+top, the pencil reduced through the Cholesky factor of the mass matrix
+and solved densely, the wavenumber found by Brent's method; the group
+velocity is variational. kernelout= writes d ln v / d ln p of each
+layer's Vp, Vs and density, the other two held: float64, n1 = 3 (Vp,
+Vs, density), n2 = layers, then the output's axes; variational under
+solver=fe, forward differences of fdstep= in the log otherwise. Both
+are of the fundamental's phase or group velocity alone; another kind
+or mode is refused.
 
 The method: in each layer the motion-stress vector obeys a real
 first-order system whose propagator is written from the hyperbolic
@@ -72,6 +86,9 @@ python package (numpy only). Float data only.
 | `clo=` | float | 0.85 | the scan starts at this fraction of the least Vs of the column |
 | `garda=` | float | 0.31 | with n1 = 3, Gardner's factor: density in g/cm^3 is garda (Vp in m/s)^gardb |
 | `gardb=` | float | 0.25 | with n1 = 3, Gardner's exponent |
+| `solver=` | enum | kernel | kernel (the propagator of surfwave.py) or fe (the fundamental by finite elements, an independent check; kind=phase&#124;group, mode=0) |
+| `kernelout=` | string | `-` | where to write d ln v / d ln p of each layer's Vp, Vs and density (n1 = 3, n2 = layers, then frequency and the columns): variational under solver=fe, forward differences of fdstep= otherwise |
+| `fdstep=` | float | 0.02 | the step in the log of each parameter of the forward-difference kernels (the joint inversion's fdvs=) |
 
 ## Examples
 
@@ -108,5 +125,7 @@ rayleigh: fmin= must be given
 - Dunkin, J. W., 1965, Computation of modal solutions in layered, elastic media at high frequencies: Bulletin of the Seismological Society of America, 55, 335-358, doi:10.1785/BSSA0550020335.
 - Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd edition: University Science Books.
 - Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.
+- Lysmer, J., 1970, Lumped mass method for Rayleigh waves: Bulletin of the Seismological Society of America, 60, 89-104, doi:10.1785/BSSA0600010089.
+- Brent, R. P., 1973, Algorithms for Minimization without Derivatives: Prentice-Hall, ch. 4.
 
 Every tool also takes the universal options (`gbrayleigh --help` lists them); `gbrayleigh --describe` emits this whole reference as json, `gb doc rayleigh` prints it.

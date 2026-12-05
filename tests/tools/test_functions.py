@@ -1491,16 +1491,28 @@ def surface_waves(build, work, rsf, store, np):
         ('the H/V peak under Gardner\'s own factor', m3,
          dict(kind='hvpeak', fmin=0.3, fmax=3, ne=12, garda=0.3, gardb=0.26),
          ['kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=12', 'garda=0.3', 'gardb=0.26']),
+        ('the group velocity\'s forward-difference kernels', m3, dict(kind='group', fmin=0.5, fmax=3, nf=6, fdstep=0.05),
+         ['kind=group', 'fmin=0.5', 'fmax=3', 'nf=6', 'fdstep=0.05', 'kernelout=ryk4.rsf']),
+        ('the group velocity by finite elements and its variational kernels', m4,
+         dict(kind='group', fmin=0.5, fmax=1, nf=2, solver='fe'),
+         ['kind=group', 'fmin=0.5', 'fmax=1', 'nf=2', 'solver=fe', 'kernelout=ryk5.rsf']),
     ]
     for i, (what, src, kw, argv) in enumerate(calls):
         out = f'ry{i}.rsf'
+        ker = f'ryk{i}.rsf' if f'kernelout=ryk{i}.rsf' in argv else None
         p   = shell(build, 'rayleigh', *argv, src, out)
         check(f'rayleigh {what}: the command line runs', p.returncode == 0, p.stderr)
         res, printed, heard = by_tool('rayleigh', rayleigh.run, src, **kw)
         if res is None:
             continue
-        same_as_file(f'rayleigh {what}', res, out, rsf, np)
-        rewritten(f'rayleigh {what}', res, out, work, store)
+        names = ['out', 'kernelout'] if kw.get('kind', 'phase') in ('phase', 'group') and kw.get('mode', 0) == 0 else ['out']
+        check(f'rayleigh {what}: run() returns the curves, then the kernels of the fundamental\'s phase or group '
+              f'velocity, by name', list(res) == names and rayleigh.OUTPUTS == ('kernelout',), str(list(res)))
+        same_as_file(f'rayleigh {what}', res['out'], out, rsf, np)
+        rewritten(f'rayleigh {what}', res['out'], out, work, store)
+        if ker is not None:
+            same_as_file(f'rayleigh {what}, kernelout', res['kernelout'], ker, rsf, np)
+            rewritten(f'rayleigh {what}, kernelout', res['kernelout'], ker, work, store)
         check(f'rayleigh {what}: run() prints nothing and reports the command line\'s stderr lines',
               printed == '' and [f'rayleigh: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
@@ -1508,19 +1520,23 @@ def surface_waves(build, work, rsf, store, np):
           'without the mode' in shell(build, 'rayleigh', *calls[1][3], m3, 'ryc.rsf').stderr)
     res, _, _ = by_tool('rayleigh', rayleigh.run, held_copy(m3, rsf, store, np), **calls[0][2])
     if res is not None:
-        same_as_file('rayleigh from a store held in memory', res, 'ry0.rsf', rsf, np)
+        same_as_file('rayleigh from a store held in memory', res['out'], 'ry0.rsf', rsf, np)
         check('rayleigh: the result carries its kind and unit and says where it came from',
-              res.header == {'rayleigh_kind': 'phase', 'rayleigh_unit': 'm/s'}
-              and len(res.history) == 1 and res.history[0].startswith('# rayleigh ')
-              and 'kind:phase fmin:0.5 fmax:3 nf:6' in res.history[0]
-              and res.history[0].endswith('< (memory)'), f'{res.header} {res.history}')
+              res['out'].header == {'rayleigh_kind': 'phase', 'rayleigh_unit': 'm/s'}
+              and len(res['out'].history) == 1 and res['out'].history[0].startswith('# rayleigh ')
+              and 'kind:phase fmin:0.5 fmax:3 nf:6' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
     bad = put('ry_bad.rsf', [[1000, 2000, 2000]], [rsf.Axis(3), rsf.Axis(1, 1.0, 0.0, 'layer', None)])
     for what, src, kw, argv in [
             ('an ellipticity of mode 1', m3, dict(kind='ellipticity', mode=1, fmin=1, fmax=2, nf=3),
              ['kind=ellipticity', 'mode=1', 'fmin=1', 'fmax=2', 'nf=3']),
             ('a call without fmin=', m3, dict(fmax=2, nf=3), ['fmax=2', 'nf=3']),
             ('Vp at 2/sqrt(3) Vs or below, naming the column', bad, dict(fmin=1, fmax=1, nf=1),
-             ['fmin=1', 'fmax=1', 'nf=1'])]:
+             ['fmin=1', 'fmax=1', 'nf=1']),
+            ('finite elements off the fundamental', m3, dict(kind='ellipticity', solver='fe', fmin=1, fmax=2, nf=3),
+             ['kind=ellipticity', 'solver=fe', 'fmin=1', 'fmax=2', 'nf=3']),
+            ('a step of the kernels of 0.6', m3, dict(fdstep=0.6, fmin=1, fmax=2, nf=3),
+             ['fdstep=0.6', 'fmin=1', 'fmax=2', 'nf=3'])]:
         got = refused(rayleigh.run, src, **kw)
         p   = shell(build, 'rayleigh', *argv, src, 'rybad.rsf')
         check(f'rayleigh refuses {what} as ToolError in the command line\'s words, printing nothing',

@@ -133,6 +133,10 @@ Newest entries appear at the top of each section.
 - `43990e8d` (2026-12-04) Merge fix-296: reviews: the U12 check times a header by the least of seven reads, so a loaded machine gives the verdict of an idle one (#296) (#298); HISTORY kept newest first
 - `0a789abd` (2026-12-04) Merge coverage-main: coverage: the workflow runs on main only, not on a pull request (ruling of 2026-12-04 14:15 MST) (#394); HISTORY kept newest first
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
+- `fab5dd88` (2026-12-04) rayleigh: the manual says what solver=fe and kernelout= compute
+- `4ef35f11` (2026-12-04) ferayleigh: the fundamental by finite elements runs on numpy alone, the pencil solved densely through the Cholesky factor of the mass matrix and the root by Brent's method written out
+- `97723d55` (2026-12-04) rayleigh: solver= and fdstep= are arguments of run(), and the kernels of kernelout= come back by name, made when first read
+- `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
 - `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
@@ -420,6 +424,7 @@ Newest entries appear at the top of each section.
 - `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
 - `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
+- `19e0903` (2026-11-30) rayleigh: solver=fe (the fundamental by finite elements, ferayleigh.py) and kernelout= (variational or forward-difference kernels), the two sides of the F1 kernel check (spec sect. 3, K7, K8)
 - `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
 - `2d6444b` (2026-11-30) jointvs: Vp held fixed (vpfix=, kfloor=): ln Vs alone, the Jacobian along the fixed-Vp direction, per-cell bounds from the Vp/Vs floor (spec sect. 4, J11)
 - `a6d0ed8` (2026-11-30) ddreloc: pairs= (the rows given, in place of finding them) and pairsout= (the rows used), for the matched-filter detections' cross-correlation rows (spec sect. 5 item 6, L13)
