@@ -93,7 +93,12 @@ refuses = true
 
 [[example]]
 title   = "A window of axis 4 that kept every block name is refused"
-cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | {gb}put xcorr_blocks=ZZ,RR | {gb}window n4=1 f4=1 | {gb}zerocross recs=r.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 > r.rsf
+{gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+{gb}put xcorr_blocks=ZZ,RR |
+{gb}window n4=1 f4=1 |
+{gb}zerocross recs=r.rsf'''
 expect  = "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept"
 refuses = true
 

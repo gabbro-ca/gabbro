@@ -54,8 +54,9 @@ it is asked for more, with Homebrew's libomp:
 
 ```sh
 brew install libomp               # a Mac only
-make clean && make OPENMP=y       # and OPENMP=y on every later make of this tree
-cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"   # the same, with CMake
+make clean && make OPENMP=y       # OPENMP=y on every later make too
+# the same, with CMake
+cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"
 ```
 
 Each build says in one line which it is, `openmp: on` or `openmp: off`,

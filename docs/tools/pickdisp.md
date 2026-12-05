@@ -150,7 +150,11 @@ prints:
 **A curve of one axis, one velocity per frequency as pickpanel writes it, is refused**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf; gbspike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | gbpickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 out=curves.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf
+gbspike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |
+gbpickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    out=curves.rsf
 ```
 
 refuses with:
@@ -162,7 +166,15 @@ pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >
 **The same curve made into (frequency, velocity) pairs, which ref= takes**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf; gbmath result=x1 < curve.rsf > freq.rsf; gbcat axis=2 freq.rsf curve.rsf | gbtransp > ref.rsf; gbspike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | gbbandpass fhi=8 | gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && gbdisfil pairs.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbmath n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf
+gbmath result=x1 < curve.rsf > freq.rsf
+gbcat axis=2 freq.rsf curve.rsf | gbtransp > ref.rsf
+gbspike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+gbbandpass fhi=8 |
+gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null &&
+gbdisfil pairs.rsf
 ```
 
 prints:
@@ -188,7 +200,12 @@ pickdisp: ref= must be given
 **A block given by index meets the kernel of its name**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | gbput xcorr_blocks=ZZ,RR | gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 block=1 out=curves.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 |
+gbput xcorr_blocks=ZZ,RR |
+gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    block=1 out=curves.rsf
 ```
 
 refuses with:

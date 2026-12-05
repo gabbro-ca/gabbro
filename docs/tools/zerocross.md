@@ -116,7 +116,11 @@ zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field 
 **A window of axis 4 that kept every block name is refused**
 
 ```sh
-gbspike n1=2 n2=2 > r.rsf; gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | gbput xcorr_blocks=ZZ,RR | gbwindow n4=1 f4=1 | gbzerocross recs=r.rsf
+gbspike n1=2 n2=2 > r.rsf
+gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+gbput xcorr_blocks=ZZ,RR |
+gbwindow n4=1 f4=1 |
+gbzerocross recs=r.rsf
 ```
 
 refuses with:

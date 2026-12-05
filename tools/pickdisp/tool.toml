@@ -131,13 +131,27 @@ expect  = "0:             0            1            0            0         1000"
 
 [[example]]
 title   = "A curve of one axis, one velocity per frequency as pickpanel writes it, is refused"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; {gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | {gb}pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 out=curves.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}math n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf
+{gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |
+{gb}pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    out=curves.rsf'''
 expect  = "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values"
 refuses = true
 
 [[example]]
 title   = "The same curve made into (frequency, velocity) pairs, which ref= takes"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf; {gb}math result=x1 < curve.rsf > freq.rsf; {gb}cat axis=2 freq.rsf curve.rsf | {gb}transp > ref.rsf; {gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | {gb}bandpass fhi=8 | {gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && {gb}disfil pairs.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}math n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf
+{gb}math result=x1 < curve.rsf > freq.rsf
+{gb}cat axis=2 freq.rsf curve.rsf | {gb}transp > ref.rsf
+{gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+{gb}bandpass fhi=8 |
+{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null &&
+{gb}disfil pairs.rsf'''
 expect  = "0:             0            1            0            0         1000"
 
 [[example]]
@@ -151,7 +165,13 @@ refuses = true
 
 [[example]]
 title   = "A block given by index meets the kernel of its name"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | {gb}put xcorr_blocks=ZZ,RR | {gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 block=1 out=curves.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+{gb}spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 |
+{gb}put xcorr_blocks=ZZ,RR |
+{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    block=1 out=curves.rsf'''
 expect  = "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0"
 refuses = true
 

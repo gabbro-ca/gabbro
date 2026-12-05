@@ -20,7 +20,8 @@ The name lives in a single constant (`meta/project.toml`), and
 A C99 compiler and make, nothing else:
 
 ```sh
-# on a Mac the threaded tools run on one thread unless asked: brew install libomp, then make OPENMP=y
+# on a Mac the threaded tools run on one thread unless asked:
+# brew install libomp, then make OPENMP=y
 make                            # builds build-make/gb and the gb* links
 make test                       # optional: the smoke suite and the C suites,
                                 # no python needed

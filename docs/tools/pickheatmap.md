@@ -131,7 +131,11 @@ pickheatmap: give curves= or ref=, not both
 **A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency**
 
 ```sh
-gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=4 n2=2 | gbdd type=complex | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=4 n2=2 |
+gbdd type=complex |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf
 ```
 
 refuses with:
@@ -143,7 +147,12 @@ pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, veloci
 **Picks of several pairs are not one reference**
 
 ```sh
-gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf; gbspike n1=21 n2=4 | gbput label2=Pair > picks.rsf; gbspike n1=4 n2=2 | gbdd type=complex | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf
+gbspike n1=21 n2=4 |
+gbput label2=Pair > picks.rsf
+gbspike n1=4 n2=2 |
+gbdd type=complex |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf
 ```
 
 refuses with:
