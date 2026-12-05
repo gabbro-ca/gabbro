@@ -171,7 +171,9 @@ static const gb_param params_backproject[] = {
       "receivers; must be given", NULL },
     { "block",   "string", NULL,
       "the block stacked, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "or by index (default 0); a volume whose xcorr_blocks= holds "
+      "another count of names than it has blocks, as a window of "
+      "axis 4 leaves, is refused", NULL },
     { "flo",     "float",  "none",
       "the band's low corner, Hz; must be given", NULL },
     { "fhi",     "float",  "none",
@@ -1614,7 +1616,9 @@ static const gb_param params_eikonal[] = {
       "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "or by index (default 0); a volume whose xcorr_blocks= holds "
+      "another count of names than it has blocks, as a window of "
+      "axis 4 leaves, is refused", NULL },
     { "fmin",            "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL },
     { "fmax",            "float",  "none",
@@ -2216,7 +2220,9 @@ static const gb_param params_ftan[] = {
       "radius; must be given", NULL },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "or by index (default 0); a volume whose xcorr_blocks= holds "
+      "another count of names than it has blocks, as a window of "
+      "axis 4 leaves, is refused", NULL },
     { "fmin",      "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL },
     { "fmax",      "float",  "none",
@@ -3834,7 +3840,9 @@ static const gb_param params_pairasym[] = {
       "receivers; must be given", NULL },
     { "block",  "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "or by index (default 0); a volume whose xcorr_blocks= holds "
+      "another count of names than it has blocks, as a window of "
+      "axis 4 leaves, is refused", NULL },
     { "flo",    "float",  "none",
       "the band's low corner, Hz; must be given", NULL },
     { "fhi",    "float",  "none",
@@ -3984,8 +3992,10 @@ static const gb_param params_pickdisp[] = {
       "xcorr_blocks= must match its kernel: ZR and RZ (J1) are "
       "refused, their sign following the Rayleigh wave's "
       "ellipticity, which both tiers need, and RT, TR, ZT and TZ "
-      "vanish in a diffuse field; a block given by index is the "
-      "user's to match. The curves' header records pickdisp_kernel=", "j0,dj1" },
+      "vanish in a diffuse field; a block given by index meets the "
+      "rule of its name in the list, and one the list does not name "
+      "(self, an unrotated block, or no list) is the user's to "
+      "match. The curves' header records pickdisp_kernel=", "j0,dj1" },
     { "tier",     "enum",   "auto",
       "auto follows the ridge and falls back to the kernel-density "
       "picker; 1 or 2 forces one", "auto,1,2" },
@@ -4001,7 +4011,10 @@ static const gb_param params_pickdisp[] = {
       "a pair with fewer picks is dropped", NULL },
     { "block",    "string", NULL,
       "the block picked, by name from xcorr_blocks= (default ZZ) or "
-      "by index (default 0)", NULL },
+      "by index (default 0); a block given by index meets the "
+      "kernel of its name in the list; a volume whose xcorr_blocks= "
+      "holds another count of names than it has blocks, as a window "
+      "of axis 4 leaves, is refused", NULL },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
       "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "
@@ -4128,6 +4141,9 @@ static const gb_example examples_pickdisp[] = {
     { "The reference curve must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
       "pickdisp: ref= must be given", 1 },
+    { "A block given by index meets the kernel of its name",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 block=1 out=curves.rsf",
+      "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0", 1 },
 };
 static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -6685,8 +6701,11 @@ static const gb_param params_zerocross[] = {
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "block",     "string", "ZZ when the blocks are named, else 0",
-      "the block, by its name in xcorr_blocks= or by index; RT, TR, "
-      "ZT and TZ are refused, having no diffuse-field kernel", NULL },
+      "the block, by its name in xcorr_blocks= or by index; a block "
+      "given by index takes the kernel of its name in the list; RT, "
+      "TR, ZT and TZ are refused, having no diffuse-field kernel; a "
+      "volume whose xcorr_blocks= holds another count of names than "
+      "it has blocks, as a window of axis 4 leaves, is refused", NULL },
     { "kernel",    "enum",   "j0",
       "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - "
       "J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a "
@@ -6803,6 +6822,9 @@ static const gb_example examples_zerocross[] = {
     { "A block that vanishes in a diffuse field has no kernel",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT | " GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
       "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1 },
+    { "A window of axis 4 that kept every block name is refused",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR | " GB_CLI_PREFIX "window n4=1 f4=1 | " GB_CLI_PREFIX "zerocross recs=r.rsf",
+      "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept", 1 },
 };
 static const char *const refs_zerocross[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",

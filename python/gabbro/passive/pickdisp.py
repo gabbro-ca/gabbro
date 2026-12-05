@@ -680,32 +680,23 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     if not (0 <= i0 < n1):
         fail('the zero lag lies outside axis 1')
     tlast = (min(i0 + 1, n1 - i0) - 1) * dt  # [s] the last lag the fold holds
-    names = src.header.get('xcorr_blocks')
-    names = [s.strip() for s in names.split(',')] if names else None
-    blk   = ('ZZ' if names else '0') if block is None else str(block)
-    if names and blk in names:
-        ib = names.index(blk)
-    else:
-        try:
-            ib = int(blk)
-        except ValueError:
-            fail(f'block={blk} is not among {names}')
-    if not (0 <= ib < nblk):
-        fail(f'block index {ib} outside {nblk} blocks')
-    ## a rotated block named in the header has one kernel; a
-    ## block given by index, xcorr's single-component 'self',
-    ## or an unrotated one is the user's to match (ADR 0072)
-    if names and blk in names:
+    ib, name = cp.block_of(src, block, nblk, fail)
+    ## a rotated block the header names has one kernel, whether
+    ## block= gives its name or its index (ADR 0072, amended for
+    ## issue #368); xcorr's single-component 'self', an unrotated
+    ## block, or a volume with no list is the user's to match
+    if name is not None:
         if horizontal and block is None:
             fail('kernel=dj1 reads RR or TT: name the block with block=')
-        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(blk)
-        if blk in ('ZR', 'RZ'):
-            fail(f'block {blk} reads with J1, which is not read yet: its sign '
+        lbl  = name if block is None or str(block) == name else f'{block} ({name})'
+        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(name)
+        if name in ('ZR', 'RZ'):
+            fail(f'block {lbl} reads with J1, which is not read yet: its sign '
                  "follows the Rayleigh wave's ellipticity (ADR 0072)")
-        if blk in ('RT', 'TR', 'ZT', 'TZ'):
-            fail(f'block {blk} vanishes in a diffuse field; no kernel reads it')
+        if name in ('RT', 'TR', 'ZT', 'TZ'):
+            fail(f'block {lbl} vanishes in a diffuse field; no kernel reads it')
         if want is not None and want != kernel:
-            fail(f'block {blk} reads with kernel={want}, not kernel={kernel}')
+            fail(f'block {lbl} reads with kernel={want}, not kernel={kernel}')
     if horizontal and minlam < 1.5:
         log.info('kernel=dj1: the other wave type adds J0 + J2, which falls '
                  'as (kr)^-3/2, a tenth of the signal at 1.5 wavelengths; '

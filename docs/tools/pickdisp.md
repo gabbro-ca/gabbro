@@ -111,13 +111,13 @@ data only.
 | `jump=` | float | 0.65 | a pick further than this many widths from the last is skipped |
 | `amin=` | float | 0.25 | a column's local maxima below this fraction of its maximum are ignored |
 | `mute=` | float | 0.2 | the zero-lag mute's cosine roll-on, as a fraction of the mute length |
-| `kernel=` | enum | j0 | the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; dj1, J0 - J2, for RR and TT, the form of their Love and radial Rayleigh waves (Kastle and others 2016), whose far-field phase is J0's, so tier 1 reads them as it reads ZZ and tier 2 matches the crossings to the zeros of J0 - J2. The other wave type adds J0 + J2, a tenth of the signal at 1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from tier 1, and stderr says so below it. A block named in xcorr_blocks= must match its kernel: ZR and RZ (J1) are refused, their sign following the Rayleigh wave's ellipticity, which both tiers need, and RT, TR, ZT and TZ vanish in a diffuse field; a block given by index is the user's to match. The curves' header records pickdisp_kernel= |
+| `kernel=` | enum | j0 | the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; dj1, J0 - J2, for RR and TT, the form of their Love and radial Rayleigh waves (Kastle and others 2016), whose far-field phase is J0's, so tier 1 reads them as it reads ZZ and tier 2 matches the crossings to the zeros of J0 - J2. The other wave type adds J0 + J2, a tenth of the signal at 1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from tier 1, and stderr says so below it. A block named in xcorr_blocks= must match its kernel: ZR and RZ (J1) are refused, their sign following the Rayleigh wave's ellipticity, which both tiers need, and RT, TR, ZT and TZ vanish in a diffuse field; a block given by index meets the rule of its name in the list, and one the list does not name (self, an unrotated block, or no list) is the user's to match. The curves' header records pickdisp_kernel= |
 | `tier=` | enum | auto | auto follows the ridge and falls back to the kernel-density picker; 1 or 2 forces one |
 | `xstep=` | float | 0.05 | tier 2: the smallest x-step of the schedule, in zero-crossing spacings |
 | `nstep=` | int | 6 | tier 2: steps in the geometric x-step schedule |
 | `maxiter=` | int | 4 | tier 2: refinement passes with the reference blended toward the picks |
 | `minpicks=` | int | 4 | a pair with fewer picks is dropped |
-| `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0); a block given by index meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `qout=` | string | `-` | the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/&#124;S_k&#124; exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside |
 | `qfloor=` | float | off | drop a tier 1 pair whose mean quality over its picks (qout=) is under this, named on stderr, without trying the fallback on it; between -1 and 1. There is no default floor: on the synthetics of docs/design/critic-review-2026-09-26.md, noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 and above, which is guidance for choosing one, not a value to copy |
 | `repick=` | bool | false | re-pick a tier 1 column more than half a cycle from ref= on the reference's branch, held to jump= against it, and move a fallback curve more than a cycle from it to the zero-crossing branch nearest it, rather than keep the walked picks; stderr counts both. Only for a reference within half a cycle of the pair's true curve, as one picked from these data can be; a poorer one pulls correct picks onto its own branch, so it is off by default |
@@ -175,6 +175,18 @@ refuses with:
 
 ```
 pickdisp: ref= must be given
+```
+
+**A block given by index meets the kernel of its name**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | gbput xcorr_blocks=ZZ,RR | gbpickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 block=1 out=curves.rsf
+```
+
+refuses with:
+
+```
+pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0
 ```
 
 ## References

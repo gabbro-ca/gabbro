@@ -1,6 +1,24 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-04 00:07 MST
+Updated 2026-12-04 00:11 MST
+
+**Changed 2026-12-04 00:11 MST, issue #368: `zerocross` takes the kernel of a
+block given by index from its name, and refuses a list that no longer
+matches its blocks.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). A numeric `block=` that the list names now
+takes the kernel of its name as the name does (D14): RR by index
+reads with `dj1` unless `kernel=` says otherwise, which is
+refused, and RT, TR, ZT and TZ by index are refused. A volume whose
+list holds another count of names than it has blocks is refused in
+one line that names the file and both counts. Z10 is the test.
 
 **Changed 2026-12-04 00:07 MST, issue #369: `ref=` refuses three
 layouts it used to read as rows.** It picked rows by their count
@@ -376,7 +394,10 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
 - **D14, the kernel from a named block.** ZZ is read with `j0`, RR and
   TT with `dj1`, ZR and RZ with `j1` (the delivered build's map), and
   another `kernel=` for a named block is refused; RT, TR, ZT and TZ
-  are refused, as `pickdisp` refuses them (ADR 0072). ZR and RZ come
+  are refused, as `pickdisp` refuses them (ADR 0072). A block given
+  by index that the list names is held to the same map, and a list
+  with another count of names than the volume has blocks is refused
+  (issue #368, ADR 0072 as amended 2026-12-04). ZR and RZ come
   in here, where `pickdisp` defers them: every crossing is matched to
   every zero, so the sign of $J_1$ never enters (ADR 0072 decision 6,
   ADR 0073).
@@ -507,6 +528,12 @@ $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
 - **Z9**: the fold warning, and the refusals: no `recs=`; block RT;
   `kernel=dj1` for a block named ZZ; `fmax=` past Nyquist; `ncross=`
   above 256; `fmin=` above `fmax=`.
+- **Z10** (issue #368, added 2026-12-04): `block=1` where the list
+  names RT is refused, and `block=1` where it names RR is refused
+  under `kernel=j0`; RR by name, by index, and by index with
+  `kernel=dj1` on a volume with no list give Z5's bytes; a list of
+  two names over one block, as `window n4=1` leaves it, is refused
+  for the default block and for `block=RR`.
 
 By hand, the program itself: the maintainer's repository carries
 `DELIVERABLES/src/bessel_disp.c`, the same program moved onto libgb

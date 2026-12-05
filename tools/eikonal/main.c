@@ -132,27 +132,56 @@ static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
     return 0;
 }
 
-/* the block named or numbered by blk among nblk, pickdisp's rule: a name
- * from the comma-separated list names, else an index; -1 said */
-static int block_index(const char *names, const char *blk, int nblk)
+/* the name at idx of a comma-separated list, trimmed of spaces: its
+ * start in *p and its length, or 0 past the end */
+static size_t list_item(const char *names, int idx, const char **p)
+{
+    const char *s = names;
+    const char *c;
+    size_t      ln;
+    int         q;
+
+    for (q = 0; q < idx; q++) {
+        c = strchr(s, ',');
+        if (c == NULL) { *p = s; return 0; }
+        s = c + 1;
+    }
+    c  = strchr(s, ',');
+    ln = c ? (size_t)(c - s) : strlen(s);
+    while (ln > 0 && *s == ' ') { s++; ln--; }
+    while (ln > 0 && s[ln - 1] == ' ') ln--;
+    *p = s;
+    return ln;
+}
+
+/* the block named or numbered by blk among nblk, pickdisp's rule; a
+ * list whose count of names is not nblk, as a window of axis 4
+ * leaves, is refused (issue #368). bname gets the block's name in
+ * the list, or "" when the volume has none */
+static int block_index(const char *src, const char *names, const char *blk, int nblk,
+                       int n4, char *bname, size_t nbn)
 {
     int ib = -1;
 
+    if (bname != NULL && nbn > 0) bname[0] = '\0';
     if (names != NULL) {
-        const char *p   = names;
-        size_t      lb  = strlen(blk);
-        int         idx = 0;
+        const char *p;
+        size_t      lb = strlen(blk);
+        int         nn = 1, idx;
 
-        for (;;) {
-            const char *c  = strchr(p, ',');
-            size_t      ln = c ? (size_t)(c - p) : strlen(p);
+        for (p = names; *p != '\0'; p++) if (*p == ',') nn++;
+        if (nn != nblk) {
+            fprintf(stderr, PROG ": %s names %d blocks in xcorr_blocks= but holds %d (n4=%d): "
+                    "the list no longer matches its blocks, as after a window of axis 4; select the "
+                    "block with block= on the whole volume, or put xcorr_blocks= to name the "
+                    "blocks kept\n",
+                    src, nn, nblk, n4);
+            return -1;
+        }
+        for (idx = 0; idx < nn; idx++) {
+            size_t ln = list_item(names, idx, &p);
 
-            while (ln > 0 && *p == ' ') { p++; ln--; }
-            while (ln > 0 && p[ln - 1] == ' ') ln--;
             if (ln == lb && strncmp(p, blk, lb) == 0) { ib = idx; break; }
-            if (c == NULL) break;
-            p = c + 1;
-            idx++;
         }
     }
     if (ib < 0) {
@@ -173,6 +202,14 @@ static int block_index(const char *names, const char *blk, int nblk)
     if (ib >= nblk) {
         fprintf(stderr, PROG ": block %s is index %d, outside %d blocks\n", blk, ib, nblk);
         return -1;
+    }
+    if (names != NULL && bname != NULL && nbn > 0) {
+        const char *p;
+        size_t      ln = list_item(names, ib, &p);
+
+        if (ln >= nbn) ln = nbn - 1;
+        memcpy(bname, p, ln);
+        bname[ln] = '\0';
     }
     return ib;
 }
@@ -499,7 +536,8 @@ int gb_tool_eikonal(int argc, char **argv)
     }
     (void)gb_get_string(in, "xcorr_blocks", &names);
     blk = gbcli_str(&a, "block", names ? "ZZ" : "0");
-    ib  = block_index(names, blk, nblk);
+    ib  = block_index(gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin", names, blk, nblk,
+                      nd >= 4 ? gb_axis_get(in, 4).n : 1, NULL, 0);
     if (ib < 0) { rc = 1; goto done; }
 
     /* ---- the stations, the reference curve and the grid ---- */

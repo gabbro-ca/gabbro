@@ -1,6 +1,23 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-03 23:19 MST
+Updated 2026-12-04 00:11 MST
+
+**Changed 2026-12-04 00:11 MST, issue #368: a block by index takes the kernel of
+its name, and a list that no longer matches its blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). A numeric `block=` that the list names now meets
+the rule of its name, and a volume whose list holds another count
+of names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). A volume with no list, `self`, or
+an unrotated block reads by index as before, with the same bytes.
+K5 and K6 are the tests.
 
 **Changed 2026-12-03 23:19 MST, issue #271: a `ref=` of one axis is
 refused.** The reader of `ref=` took one axis of an even count as
@@ -201,7 +218,11 @@ Inputs:
   the zero lag at index $-o_1/d_1$), `n2` = receivers, `n3` =
   masters, `n4` = blocks (one for a single component; `block=`
   names the block by the header's `xcorr_blocks=` list or by
-  index, default `ZZ` when named blocks exist, else 0). v1 requires
+  index, default `ZZ` when named blocks exist, else 0; a block given
+  by index meets the kernel of its name in the list, and a list with
+  another count of names than the volume has blocks, as a window of
+  axis 4 leaves, is refused: ADR 0072 item 5 and its amendment of
+  2026-12-04). v1 requires
   `n3 = n2` (every station a master) and refuses otherwise.
 - `recs=`: float, `n1 = 2` (x, y in metres), `n2` = receivers, as
   `xcorr` and `beamsteer` take it.
@@ -541,7 +562,7 @@ arithmetic the reference repeats, exact where it moves values:
   numpy-2 shim for its `np.in1d`); skipped out loud otherwise. The
   velocity filter is not compared, since the taper is ours by
   design.
-- **K1 to K5, the horizontal kernel** (ADR 0072, added
+- **K1 to K6, the horizontal kernel** (ADR 0072, added
   2026-11-15): the azimuthal averages of plane waves, by quadrature,
   are $J_0$, $\tfrac12(J_0 - J_2)$ for in-line motion and
   $\tfrac12(J_0 + J_2)$ across it (K1); the zeros of $J_0 - J_2$
@@ -553,7 +574,12 @@ arithmetic the reference repeats, exact where it moves values:
   $c(f)$ within one image sample through tier 1 and within two
   percent through tier 2, and the header records the kernel (K4);
   a named block that does not match its kernel, `kernel=j1`, ZR
-  and RT are refused (K5).
+  and RT are refused, ZR and RT by index too (K5); RR by index
+  under `kernel=j0` is refused, RR by name, by index and by index
+  on a volume with no list give the same bytes under `kernel=dj1`,
+  and a list of two names over one block, as `window n4=1` leaves
+  it, is refused for the default block and for `block=RR` (K6,
+  issue #368, added 2026-12-04).
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through

@@ -130,7 +130,7 @@ doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "fmin"
