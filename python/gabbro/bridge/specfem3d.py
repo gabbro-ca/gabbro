@@ -92,6 +92,7 @@ NGLL     = 5                                  # GLL points per element edge
 GLL_GAP  = (1.0 - math.sqrt(3.0 / 7.0)) / 2.0 # smallest GLL spacing per element size
 DYNE_CM  = 1.0e7                              # [dyne cm] per [N m]
 SOLVED   = 'End of the simulation'            # the solver's closing line
+INT4     = 2 ** 31 - 1                        # the largest four-byte signed integer
 SURVEY   = ('SurveySettings', 'SurveyModel', 'read_survey_model', 'check_survey',
             'write_survey', 'import_survey', 'survey_records')
 
@@ -828,7 +829,8 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     that only the runs read and that cannot work (_run_values: f_unit
     or force_stf for the force runs, a zero m0_unit for the moment
     runs) is not refused here: it warns, and write_source refuses the
-    runs that read it.
+    runs that read it. A step count above INT4 builds and warns,
+    naming NSTEP, t_rec and dt (issue #329).
 
     Args:
         mesh      (Mesh)    : the block
@@ -947,6 +949,13 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     ## the run's time axes
     if ok('dt', 't_rec') and settings.nstep < 1:
         bad.append(f'dt={settings.dt} and t_rec={settings.t_rec} give no time step')
+    ## a step count above a four-byte integer builds with a warning: what
+    ## the solver reads NSTEP into we haven't clarified yet (issue #329)
+    elif ok('dt', 't_rec') and settings.nstep > INT4:
+        warn.append(f'NSTEP = {settings.nstep}, the steps of t_rec = {settings.t_rec!r} s at '
+                    f'dt = {settings.dt!r} s, written as NSTEP and NTSTEP_BETWEEN_OUTPUT_SEISMOS '
+                    f'of both Par_files, is above 2^31 - 1 = {INT4}, the largest four-byte '
+                    f'signed integer; whether xspecfem3D reads it into one we haven\'t clarified yet')
     if ok('dt', 'dt_sample') and (abs(settings.nsample * settings.dt - settings.dt_sample)
                                   > 1e-9 * settings.dt_sample):
         bad.append(f'dt_sample={settings.dt_sample} is not a multiple of '

@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-03 21:46 MST
+Updated 2026-12-04 17:45 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -320,7 +320,13 @@ written.
   `check_deck` applies the rule to the stations and to the positions
   given to `write_deck`, and `write_source` to the position of its
   run (below).
-- **Time**: `dt_sample` a multiple of `dt`.
+- **Time**: `dt_sample` a multiple of `dt`. A step count
+  $\mathrm{round}(t_{\rm rec} / \Delta t)$ above $2^{31} - 1 = 2147483647$,
+  the largest four-byte signed integer, builds and warns, naming
+  `NSTEP` and `NTSTEP_BETWEEN_OUTPUT_SEISMOS`, which both `Par_file`s
+  carry it as, `t_rec` and `dt`: what xspecfem3D reads `NSTEP` into we
+  haven't clarified yet. Nothing is refused for it, and a count of
+  $2^{31} - 1$ or fewer warns of nothing.
 - **Resolution and stability, per layer.** With $N = 5$ GLL points per
   element edge, the largest element dimension $h_{\max}$ (horizontal
   size, doubled below each doubling; vertical size from the layer's
@@ -476,6 +482,16 @@ ended in python's `TypeError`, is refused as not a number. The deck
 files of every case of `tests/bridge/test_bridge.py` before this
 change, and the files of every survey of
 `tests/bridge/test_specfem3d_survey.py`, are the same to the byte.
+
+**Changed 2026-12-04 17:45 MST (issue #329, ruled by the maintainer
+2026-12-03 23:16 MST).** A step count of any size a double holds was
+written into `NSTEP` and `NTSTEP_BETWEEN_OUTPUT_SEISMOS` with no word:
+$t_{\rm rec} = 2$ s at $\Delta t = 10^{-10}$ s built with
+`NSTEP = 20000000000`, and $t_{\rm rec} = 10^{290}$ s one of 301
+digits. Such a deck still builds with the same files, and its checks
+now warn of the step count (**Time**); if the solver's integer is
+later shown to be four bytes, the warning becomes a refusal by a
+ruling of its own.
 
 ## 5. The run
 
@@ -746,7 +762,11 @@ origins and spacings, a far corner, a depth, a moment) written as
 their decimals always were, the tomography files the same to the
 byte as the one-decimal formats give; a count or a zone given as a
 whole float, and a zone given as bytes, giving the deck of the
-integers; the installation
+integers; step counts of $2^{31}$, $2 \times 10^{10}$ and $10^{300}$
+built into both `Par_file`s with a warning naming `NSTEP`,
+`NTSTEP_BETWEEN_OUTPUT_SEISMOS`, `t_rec` and `dt` (issue #329), with
+the controls that $2^{31} - 1$ steps and the suite's 400 warn of
+nothing; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample, and its header's station positions as the
@@ -1196,7 +1216,15 @@ the Stacey faces, `clean_until` inside the record, the earliest time
 a side or bottom face's reflection can reach a receiver (straight
 rays at the fastest speed, a lower bound); a C-PML thinner than half
 the fastest P wavelength at $f_{\rm peak}$; a model that starts
-below the highest ground.
+below the highest ground; a step count
+`NSTEP` $= (n_t + 1)\thinspace m$ above $2^{31} - 1 = 2147483647$, the
+largest four-byte signed integer, naming `NSTEP` and
+`NTSTEP_BETWEEN_OUTPUT_SEISMOS`, which the `Par_file` carries it as,
+the wavelet's $n_t$ and $\Delta t$, and $m$, as sect. 4 warns of an
+earthquake deck's (**Time**).
+Changed 2026-12-04 17:45 MST (issue #329, ruled by the maintainer
+2026-12-03 23:16 MST): such a step count was planned with no word; it
+still is, and the survey's files are the same.
 
 ### 11.6 The run
 
@@ -1260,7 +1288,9 @@ one-thing-wrong copy of a good survey, with the controls that values
 at the edge of what works build; `check_survey` called alone with a
 `dt` that cannot work, refused by its one sentence with `fpeak` given
 and not, the wavelet's own interval, as a number and as text, the
-control; a value that is not finite in each
+control; `check_survey` alone at a Courant number of $10^{-8}$,
+planning more than $2^{31} - 1$ steps with a note naming `NSTEP`,
+$n_t$, $\Delta t$ and $m$, the suite's plan the control; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
 together and no file written, each check limit given as NaN, `None`
 or text among them, beside a hydrophone outside the model and beside

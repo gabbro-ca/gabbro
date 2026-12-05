@@ -667,6 +667,30 @@ def test_settings(tmp, base):
             check(False, f'[control] check_survey at dt = {dt!r}: {type(exc).__name__}: {exc}')
     check(len(plans) == 2 and plans[0]['DT'] == plans[1]['DT'] and plans[0]['dt'] == DTS,
           '[control] the wavelet\'s interval given as text made another plan')
+    ## a step count above 2^31 - 1, the largest four-byte signed integer,
+    ## is planned with a note naming NSTEP, NTSTEP_BETWEEN_OUTPUT_SEISMOS,
+    ## the wavelet's nt and dt and m, and nothing is refused (issue #329,
+    ## ruled 2026-12-03 23:16 MST); the suite's plan notes nothing of it
+    i4 = 2 ** 31 - 1
+    for cour, big in ((0.4, False), (1e-8, True)):
+        what = f'check_survey at courant = {cour}'
+        lg   = Log()
+        try:
+            plan = sv.check_survey(mdl, sou, ricker(), DTS,
+                                   sf.SurveySettings(fpeak=F0, hsem=20.0, courant=cour, msub_warn=inf,
+                                                     msub_refuse=inf), rec=rec, log=lg)
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        n    = plan['NSTEP']
+        said = [w for w in plan['warnings'] if 'NSTEP' in w]
+        if not big:
+            check(n <= i4 and not said and not lg.has('NSTEP'), f'[control] {what}: NSTEP {n}, {said}')
+            continue
+        check(n > i4 and len(said) == 1 and lg.has(said[0])
+              and all(k in said[0] for k in (f'NSTEP = {n}', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS', f'nt = {NTS}',
+                                             f'dt = {DTS!r} s', f'm = {plan["m"]}', f'2^31 - 1 = {i4}')),
+              f'{what}: NSTEP {n} and no note naming it, nt, dt and m in {plan["warnings"]}')
 
 
 ## ---------------------------------------------------------------- R: the RSF route

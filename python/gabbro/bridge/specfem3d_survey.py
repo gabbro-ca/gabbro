@@ -60,7 +60,7 @@ import numpy as np
 
 from . import specfem2d as _sf2
 from . import specfem3d as _sf3
-from .specfem3d import GLL_GAP, NGLL, Specfem3dError, _limit, _num, _slack
+from .specfem3d import GLL_GAP, INT4, NGLL, Specfem3dError, _limit, _num, _slack
 
 SHOULDER     = 2.5                        # [x fpeak] the wavelet's high-frequency shoulder
 COURANT      = 0.4                        # of the smallest GLL spacing over the fastest vp
@@ -943,6 +943,14 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     m   += m % 2
     m    = max(m, 2)
     DT   = dt / m
+    ## a step count above a four-byte integer is noted: what the solver
+    ## reads NSTEP into we haven't clarified yet (issue #329)
+    if (nt + 1) * m > INT4:
+        notes.append(f'NSTEP = {(nt + 1) * m}, the steps of the wavelet\'s nt = {nt} samples at '
+                     f'dt = {dt!r} s in m = {m} solver steps each, written as NSTEP and '
+                     f'NTSTEP_BETWEEN_OUTPUT_SEISMOS of the Par_file, is above 2^31 - 1 = {INT4}, '
+                     f'the largest four-byte signed integer; whether xspecfem3D reads it into one '
+                     f'we haven\'t clarified yet')
     rows, warn, refuse = _resolution(layers, hsem, fpeak, m, s, off)
     for w_ in warn:
         log(f'warning, resolution: {w_}')

@@ -1146,6 +1146,61 @@ def test_values(tmp):
     edit()
 
 
+def test_steps(tmp):
+    '''
+    a step count above 2^31 - 1, the largest four-byte signed integer,
+    builds with a warning naming NSTEP, NTSTEP_BETWEEN_OUTPUT_SEISMOS,
+    t_rec and dt, and both Par_files carry it; one at 2^31 - 1 and the
+    suite's 400 steps warn of nothing (issue #329, ruled 2026-12-03
+    23:16 MST).
+    '''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    i4  = 2 ** 31 - 1
+
+    def deck(name, settings):
+        m = small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+
+    def steps(name):
+        '''NSTEP and NTSTEP_BETWEEN_OUTPUT_SEISMOS of both Par_files.'''
+        out = []
+        for fn in ('Par_file', 'Par_file.force'):
+            pf = (tmp / name / 'DATA' / fn).read_text().splitlines()
+            out += [l.split('=')[1].split()[0] for l in pf
+                    if l.split('=')[0].strip() in ('NSTEP', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS')]
+        return out
+
+    def said(man):
+        return [w for w in man['checks']['warnings'] if 'NSTEP' in w]
+    for name, what, s, n, warns in (('st_base', '[control] the suite\'s deck, 400 steps', SET, 400, False),
+                                    ('st_edge', '[control] t_rec = 2147483.647 s at dt = 0.001 s, 2^31 - 1 steps',
+                                     dc.replace(SET, t_rec=2147483.647, dt=0.001), i4, False),
+                                    ('st_over', 't_rec = 2147483.648 s at dt = 0.001 s, 2^31 steps',
+                                     dc.replace(SET, t_rec=2147483.648, dt=0.001), i4 + 1, True),
+                                    ('st_big', 't_rec = 2 s at dt = 1e-10 s',
+                                     dc.replace(SET, dt=1e-10), 20000000000, True),
+                                    ('st_huge', 't_rec = 1e290 s at dt = 1e-10 s',
+                                     dc.replace(SET, t_rec=1e290, dt=1e-10), int(round(1e290 / 1e-10)), True)):
+        try:
+            man = deck(name, s)
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        check(steps(name) == [str(n)] * 4, f'{what}: the Par_files hold {steps(name)}, not {n}')
+        w = said(man)
+        if not warns:
+            check(not w, f'{what}: a warning of its steps {w}')
+            continue
+        check(len(w) == 1 and all(k in w[0] for k in (f'NSTEP = {n}', 'NTSTEP_BETWEEN_OUTPUT_SEISMOS',
+                                                      f't_rec = {s.t_rec!r} s', f'dt = {s.dt!r} s',
+                                                      f'2^31 - 1 = {i4}')),
+              f'{what}: no warning naming NSTEP, t_rec and dt in {man["checks"]["warnings"]}')
+        check(json.loads((tmp / name / 'deck.json').read_text())['checks']['warnings'] == man['checks']['warnings'],
+              f'{what}: deck.json does not record the warning')
+
+
 def test_numbers(tmp):
     '''a number the decimals of its file cannot hold is written in full.'''
     import dataclasses as dc
@@ -1978,6 +2033,7 @@ def main():
         test_deck(tmp)
         test_refusals(tmp)
         test_values(tmp)
+        test_steps(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)
