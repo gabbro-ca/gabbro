@@ -129,6 +129,8 @@ Newest entries appear at the top of each section.
 - `671a7604` (2026-12-03) cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe
 - `b8ebf4d7` (2026-12-03) site: a block a page marks as a file shows the file's name as its title
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
+- `3c63c33c` (2026-12-03) segment: the generated manual page and registry carry the epoch sentence (codegen)
+- `64e45803` (2026-12-03) segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)

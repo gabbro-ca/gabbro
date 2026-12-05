@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +19,32 @@
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* gb_copy_meta, with epoch<k> moved to epoch<k+1>: the record's time
+ * (and its epoch) becomes axis 2, the window starts, and every axis
+ * above moves up by one. axis 1, the time within a window, carries no
+ * epoch (issue #337). a free key that only starts with epoch is
+ * copied as it is. */
+static int copy_meta(const gb_file *in, gb_file *out, gb_error *e)
+{
+    char        key[32];
+    const char *val;
+    int         k, i;
+
+    if (gb_format_set(out, gb_format_get(in), e) != 0 ||
+        gb_copy_meta_skip(in, out, "epoch", e) != 0) return -1;
+    for (k = 0; k < gb_key_count(in); k++) {
+        const char *name = gb_key_at(in, k);
+
+        if (strncmp(name, "epoch", 5) != 0 ||
+            !gb_get_string(in, name, &val)) continue;
+        if (name[5] >= '1' && name[5] <= '9' && gb_parse_int(name + 5, &i)) {
+            snprintf(key, sizeof key, "epoch%d", i + 1);
+            if (gb_put_string(out, key, val, e) != 0) return -1;
+        } else if (gb_put_string(out, name, val, e) != 0) return -1;
+    }
+    return 0;
+}
 
 int gb_tool_segment(int argc, char **argv)
 {
@@ -98,7 +125,7 @@ int gb_tool_segment(int argc, char **argv)
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("segment", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("segment"), &a, 1, &e) != 0 ||
-        gb_copy_meta(in, out, &e) != 0) {
+        copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("segment", &e);
         goto done;
     }

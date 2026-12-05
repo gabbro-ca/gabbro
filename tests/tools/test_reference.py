@@ -292,6 +292,40 @@ def test_segment(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## the record's epoch moves with its time to axis 2, the window
+    ## starts, and an epoch above moves up by one; axis 1, the time
+    ## within a window, carries none (issue #337).
+    esrc = work / 'seg_epoch.rsf'
+    t0   = '2025-09-22T22:31:04.770Z'
+    with rsf.create(esrc, axes=[rsf.Axis(20, 0.5, -1.0, 'Time', 's'),
+                                rsf.Axis(4, 2.0, 10.0, None, None)],
+                    data_format='native_float',
+                    keys={'epoch1': t0, 'epoch2': '2020-01-01T00:00:00Z',
+                          'epochal': 'kept'}) as w:
+        w.array[:] = arr[0]
+    out3 = work / 'seg_epoch_out.rsf'
+    p = run(build, 'segment', 'len=8', 'hop=4', esrc, out=out3)
+    check('segment of a file with epochs runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f    = rsf.RsfFile(out3)
+        hdr  = {k: v.strip('"') for k, v in f.header.items()}
+        ax   = f.axes[1]
+        ref  = np.datetime64(t0[:-1]) + np.array(
+            [int(round((-1.0 + 4 * 0.5 * s) * 1e9)) for s in range(4)],
+            dtype='timedelta64[ns]')
+        got  = f.epochs[1] + np.array(
+            [int(round((ax.o + s * ax.d) * 1e9)) for s in range(ax.n)],
+            dtype='timedelta64[ns]')
+        check('segment moves epoch1 to epoch2, none on axis 1, epoch2 to '
+              'epoch3, and keeps a key that only starts with epoch',
+              'epoch1' not in hdr and hdr.get('epoch2') == t0
+              and hdr.get('epoch3') == '2020-01-01T00:00:00Z'
+              and hdr.get('epochal') == 'kept' and f.epochs[0] is None,
+              f'{hdr}, epochs {f.epochs}')
+        check('segment: the windows\' absolute starts read back through '
+              'RsfFile.epochs', f.epochs[1] is not None
+              and np.array_equal(got, ref), f'{got} vs {ref}')
+
     p = run(build, 'segment', 'len=25', 'hop=4', src, out=work / 'seg_bad.rsf')
     check('segment refuses a segment longer than the axis',
           p.returncode != 0 and 'more than' in p.stderr, p.stderr)

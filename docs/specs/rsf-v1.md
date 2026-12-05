@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-02 21:39 MST
+Updated 2026-12-03 22:31 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -507,11 +507,14 @@ and `numpy.datetime64` count it, without leap seconds.
 - Keeping $o_i$ relative is what lets a tool that knows nothing of
   epochs stay correct: a window or a shift updates `o<i>` and carries
   `epoch<i>` forward as one of its input's free keys.
-- A tool that moves axes (`transp`) must move `epoch<i>` with the
-  axis keys. A reader honours `epoch<i>` only when `unit<i>` is
-  `"s"` and ignores it, with a warning, otherwise, which catches an
-  epoch left behind on an axis that is no longer time and one that a
-  transform to frequency made meaningless.
+- A tool that moves axes (`transp`, `segment`) must move `epoch<i>`
+  with the axis keys. `segment` turns the record's time into the
+  window starts on axis 2, so the input's `epoch1` becomes `epoch2`
+  and axis 1, the time within a window, carries none. A reader
+  honours `epoch<i>` only when `unit<i>` is `"s"` and ignores it,
+  with a warning, otherwise, which catches an epoch left behind on
+  an axis that is no longer time and one that a transform to
+  frequency made meaningless.
 - `o<i>` is never an epoch: the reference writer formats header
   floats at six significant digits (the third pass above), which
   would round a present-day epoch to tens of seconds.
