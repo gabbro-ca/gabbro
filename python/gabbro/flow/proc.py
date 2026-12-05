@@ -315,6 +315,29 @@ def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
 
 
+## the tools of the passive sibling (ADR 0014), which the core's pages
+## send a reader to: the tools a flow most often names and does not find
+SIBLING_TOOLS = {'xcorr':       'gabbro-passive',
+                 'hvsr':        'gabbro-passive',
+                 'ellipticity': 'gabbro-passive',
+                 'arraybeam':   'gabbro-passive'}
+
+
+def core_tool(tool):
+    '''is the name one of the core's own tools? read from the
+    generated wrappers, which hold one function per registry tool (a
+    name that is a python keyword takes an underscore there); None
+    when the wrappers cannot be imported and it cannot be said.'''
+    try:
+        from .. import tools as wrappers
+    except ImportError:
+        return None
+    if not tool or tool.startswith('_'):
+        return False
+    return callable(getattr(wrappers, tool, None)
+                    or getattr(wrappers, f'{tool}_', None))
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -339,6 +362,24 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a reader can act on differs with whose tool it is (issue
+    ## #242): the sentence of #169 below tells one who has built the
+    ## core to build the core, which is no help for a tool of another
+    ## package or for a name that is no tool at all.
+    where = f'looked for {name} in $GB_BIN and on PATH'
+    pkg   = SIBLING_TOOLS.get(tool)
+    if pkg is not None:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: it is one of '
+                        f'the tools of {pkg}, a package of its own. build '
+                        f'that package beside the core and put its build '
+                        f'directory on PATH (docs/install.md)')
+    if core_tool(tool) is False:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: gb list names '
+                        f'those and gb find <word> searches them. a tool '
+                        f'of another package is found once that package '
+                        f'is built and its tools are on PATH')
     ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
                     f'{name} in $GB_BIN and on PATH. the python package '
