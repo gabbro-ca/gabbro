@@ -88,7 +88,7 @@ outputs are named files. Float or double data.
 | `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
-| `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
+| `hypo=` | string | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |
