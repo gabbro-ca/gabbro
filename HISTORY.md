@@ -103,6 +103,23 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e8345d61` (2026-12-04) pickheatmap: the generated manual page carries the merged curves= and ref= rows (codegen)
+- `940ec512` (2026-12-04) test_file: the expected GB_DATAPATH messages have room for the longest root, path and output, so gcc's -Wformat-truncation passes (the c core legs of #325)
+- `6a65cc0c` (2026-12-04) Merge fix-261-methods: manuals: the noise= rows of eikonal and ftan point at a file the repository holds (#346); HISTORY kept newest first
+- `51be1126` (2026-12-04) Merge fix-262-missing: launcher: a python-backed tool refuses an old python, a missing package and a missing file in one line, never a traceback (#385); HISTORY kept newest first
+- `10b171e0` (2026-12-04) Merge fix-block-index-kernel: a block given by index meets the kernel of its name, and a block list that no longer matches n4 is refused (#368; amends ADR 0072 item 5) (#382); HISTORY kept newest first
+- `d3d8622f` (2026-12-04) Merge fix-transp-epoch: transp, spray, window: epoch<i>, coord<i> and coord_<name>_axis move with their axes, as rsf-v1.md says (#367) (#381); HISTORY kept newest first
+- `bc3c4aa8` (2026-12-04) Merge perf-171-172: smooth: the time no longer grows with rect, under mem=; and a Mac builds with OpenMP when asked (#230); HISTORY kept newest first
+- `9db2b0d1` (2026-12-04) Merge fix-249-datapath: libgb: a GB_DATAPATH that cannot be written is refused with the variable, its value and the output named (#249) (#325); HISTORY kept newest first
+- `37ca20e6` (2026-12-04) Merge fix-271-pickdisp-ref: pickdisp: a ref= of one axis is refused, as in ftan and eikonal, and D14 is amended for ref= alone (#271) (#362); HISTORY kept newest first
+- `8af44bfe` (2026-12-04) Merge fix-337-segment: segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none (#361); HISTORY kept newest first
+- `4a2df8f1` (2026-12-04) Merge fix-283-inkeys: in: gbin --json of an rsf file carries its free keys and history, as a store's report does (part of #283) (#386); HISTORY kept newest first
+- `5d2e4887` (2026-12-04) Merge fix-256-outonce: cli: a tool's own parameter replaces the universal option of the same name in its help, gb doc and --describe (part of #256) (#384); HISTORY kept newest first
+- `9a5d0555` (2026-12-04) Merge fix-heatmap-ref-layout: pickheatmap: a ref= of pickdisp, ftan or pickheatmap picks, a pickdisp-style pair list, or two rows is refused, not read by row count (#369) (#380); HISTORY kept newest first
+- `ef808b22` (2026-12-04) Merge fix-qc-window-axis: eventmask, winselect: the windows segment writes on axis 2 are refused, with transp plane=23 named (#366) (#377); HISTORY kept newest first
+- `b38a243f` (2026-12-04) Merge fix-265-slant: slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64 (#265) (#322); HISTORY kept newest first
+- `af3457bc` (2026-12-04) Merge fix-268-294-origins: window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names (#268, #294) (#321); HISTORY kept newest first
+- `cf160be3` (2026-12-04) Merge perf-173-transp-math: transp, math: the swap gathers the writes of four slices in one pass, and the expression runs a step at a time over a block; the outputs are the same bytes (two boxes of #173) (#297); HISTORY kept newest first
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
