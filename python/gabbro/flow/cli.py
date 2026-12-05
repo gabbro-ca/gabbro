@@ -402,7 +402,7 @@ def _status_rows(flow, verify):
     jobs = _jobs_of(flow)
     q    = queue_state(jobs.values())
     rows = []
-    for t, need, _ in plan:
+    for t, need, reason in plan:
         jid  = jobs.get(t.name)
         info = q.get(jid, {}) if jid else {}
         st   = info.get('state', '')
@@ -412,7 +412,10 @@ def _status_rows(flow, verify):
         if not need:
             row['state'] = 'done'
         elif jid is None:
-            row['state'], row['detail'] = 'stale', 'not submitted'
+            ## the plan's reason (issue #244): where nothing was ever
+            ## submitted, "not submitted" tells the reader nothing
+            row['state']  = 'stale'
+            row['detail'] = f'not submitted; {reason}' if jobs else reason
         elif st == 'RUNNING':
             row['state'] = 'running'
         elif st == 'PENDING' and info.get('reason') == \
