@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3438a062` (2026-12-04) ddreloc: two blank lines after the group, before the L25 helpers
 - `7e358fc2` (2026-12-04) hypoloc: the spec says the picks are float or double, and the tables float32 in a float run only
 - `332e89ed` (2026-12-04) hypoloc: L25 holds a double run to a known location and origin shift
 - `1a342c72` (2026-12-04) ddreloc: the page says hypo= and pairs= are float or double
