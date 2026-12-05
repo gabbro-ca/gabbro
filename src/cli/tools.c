@@ -5951,8 +5951,8 @@ static const gb_example examples_transp[] = {
 
 static const gb_param params_ttfield[] = {
     { "stations", "string", NULL,
-      "the station coordinates: float, n1 = 3 (x, y, depth in "
-      "metres), n2 = stations; must be given", NULL },
+      "the station coordinates: float or double, n1 = 3 (x, y, "
+      "depth in metres), n2 = stations; must be given", NULL },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
       "air, m/s", NULL },
@@ -6000,7 +6000,7 @@ static const char desc_ttfield[] =
     "in metres, every spacing positive. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
-    "float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
+    "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
     "stations. By reciprocity each station is a source: its field is the\n"
     "first-arrival time from the station to every node, which is the time\n"
     "from an event at that node to the station. The times are solved by\n"
@@ -6046,20 +6046,21 @@ static const char desc_ttfield[] =
     "height at its slowness, so that the field interpolates smoothly up to\n"
     "the surface; a node without a time otherwise (a column with no ground,\n"
     "air below the ground, ground the march cannot reach) takes the field's\n"
-    "largest time, and stderr counts them. Output: float, the cube's axes\n"
-    "1 to 3 sampled every step= nodes, the station on axis 4, seconds.\n"
+    "largest time, and stderr counts them. Output: float (double when the\n"
+    "cube or stations= is), the cube's axes 1 to 3 sampled every step=\n"
+    "nodes, the station on axis 4, seconds.\n"
     "The cube, its slowness, and one set of marcher arrays per thread\n"
     "(about 25 bytes a node, more with fine=) are held in memory, with the\n"
     "output; the stations run in parallel, as many at once as mem= allows,\n"
     "the same bytes at any thread count. A station whose column has no\n"
     "ground, or whose start finds none, refuses the run and is named.\n"
-    "Float data only.\n";
+    "Float or double data.\n";
 static const char *const usage_ttfield[] = {
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf [air=0] [r0=10] [fine=0] [boxh=50] [boxup=10] [boxdown=60] [r0f=3] [frac=0.8] [order=2] [step=1] [mem=...] vel.rsf tt.rsf",
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf",
 };
 static const gb_input inputs_ttfield[] = {
-    { "vel.rsf", "one", "float",
+    { "vel.rsf", "one", "float or double",
       "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_ttfield[] = {

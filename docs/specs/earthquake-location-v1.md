@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 21:17 MST
+Updated 2026-12-04 17:45 MST
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -422,12 +422,16 @@ its axis 1. The tables are float32, so coordinates are kept local:
 a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m (D1).
 
 **`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
-n3 = y, every spacing positive. `stations=` must be given: float,
-n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
+n3 = y, every spacing positive. `stations=` must be given: float
+or double, n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
 `r0=` (10), `fine=` (0, off), `boxh=` (50), `boxup=` (10),
 `boxdown=` (60), `r0f=` (3), `frac=` (0.8), `step=` (1), `mem=`.
 Output: float, axes 1 to 3 of the cube sampled every `step=` nodes,
-the station on axis 4, seconds.
+the station on axis 4, seconds. The velocity and `stations=` are
+read as float or double (`native_double`) and the fields are computed
+in double either way: both float give float, the same bytes as
+before, and either double gives the fields as double (added
+2026-12-04 17:45 MST, issue #195, where `ttfield` took float only).
 
 **`hypoloc`**: the input is the picks, named: float, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's

@@ -8180,6 +8180,50 @@ def eq_gradient_time(zs, zr, rh, v0, g):
     return np.arccosh(1.0 + g * g * (rh ** 2 + (zr - zs) ** 2) / (2.0 * vs * vr)) / g
 
 
+def eq_start_ref(v, z0, d, src, r0n=10.0):
+    """the times ttfield keeps inside its start level (sect. 3 item 2),
+    in numpy float64: each ground node within r0 + 2 d of the station
+    gets its length times the mean slowness of 24 midpoints, read
+    trilinearly from the slowness, the air above a column's ground
+    given that ground's slowness; the level is the earliest such time
+    on the shell r0 to r0 + d, and the nodes earlier than it keep
+    theirs. v is (y, x, depth), every spacing d, depth from z0, x and
+    y from 0, ground under air in every column. returns the times
+    and the mask of the nodes inside the level."""
+    n3, n2, n1 = v.shape
+    gnd = np.isfinite(v) & (v > 0)
+    top = np.argmax(gnd, axis=2)
+    slo = np.where(gnd, 1.0 / np.where(gnd, v, 1.0), 0.0)
+    slo = np.where(np.arange(n1) < top[..., None], np.take_along_axis(slo, top[..., None], axis=2), slo)
+
+    def interp(x, y, z):
+        fx = np.clip(x / d, 0.0, n2 - 1.000001)
+        fy = np.clip(y / d, 0.0, n3 - 1.000001)
+        fz = np.clip((z - z0) / d, 0.0, n1 - 1.000001)
+        ix, iy, iz = np.floor(fx).astype(int), np.floor(fy).astype(int), np.floor(fz).astype(int)
+        ax, ay, az = fx - ix, fy - iy, fz - iz
+        out = 0.0
+        for a in (0, 1):
+            for b in (0, 1):
+                for c in (0, 1):
+                    out = out + ((az if a else 1 - az) * (ay if b else 1 - ay) * (ax if c else 1 - ax)
+                                 * slo[iy + b, ix + c, iz + a])
+        return out
+
+    sx, sy, sz = src
+    yg, xg, zg = np.meshgrid(d * np.arange(n3), d * np.arange(n2), z0 + d * np.arange(n1), indexing='ij')
+    r   = np.sqrt((xg - sx) ** 2 + (yg - sy) ** 2 + (zg - sz) ** 2)
+    col = gnd[int(np.clip(np.rint(sy / d), 0, n3 - 1)), int(np.clip(np.rint(sx / d), 0, n2 - 1))]
+    r0  = max(r0n * d, (z0 + d * np.argmax(col) - sz) + d)
+    u   = (np.arange(24) + 0.5) / 24
+    t   = np.full(v.shape, np.inf)
+    near = gnd & (r < r0 + 2 * d)
+    t[near] = r[near] * np.mean([interp(sx + q * (xg[near] - sx), sy + q * (yg[near] - sy),
+                                        sz + q * (zg[near] - sz)) for q in u], axis=0)
+    tc = t[gnd & (r >= r0) & (r < r0 + d)].min()
+    return t, near & (t < tc)
+
+
 def test_ttfield(build, work):
     d   = 50.0
     src = (1000.0, 1000.0, 0.0)
@@ -8265,8 +8309,8 @@ def test_ttfield(build, work):
                     dtype='int32', data_format='native_int') as wr:
         wr.array[:] = np.array([[1000, 1000, 0]], dtype='=i4')
     p = run(build, 'ttfield', f'stations={ints}', cube, out=work / 'eq_bad.rsf')
-    check('ttfield L6 a stations= that is not float is refused as that, not as ended early',
-          p.returncode != 0 and 'stations= is not float data' in p.stderr and 'ended early' not in p.stderr,
+    check('ttfield L6 a stations= that is not float or double is refused as that, not as ended early',
+          p.returncode != 0 and 'stations= is not float or double data' in p.stderr and 'ended early' not in p.stderr,
           p.stderr)
 
     ## sect. 3 item 6: stderr counts the nodes given the largest time, those
@@ -8329,6 +8373,77 @@ def test_ttfield(build, work):
             check(f'ttfield L11 cells finer in {lab}, {lev}: every time within 5 ms and 2 per cent of the exact',
                   bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
                   f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
+
+    ## float64 in, float64 out (issue #195): a gradient cube and a buried
+    ## station of values float32 cannot hold; the times inside the start
+    ## level against eq_start_ref to DTOL, the cube and stations= double,
+    ## each double with the other float, and both float as the control
+    zd  = -2 * d + d * np.arange(41)
+    v64 = np.broadcast_to(np.where(zd >= 0, 3000.123456789 + 0.4321234567 * np.clip(zd, 0, None), 0.0),
+                          (41, 41, 41)).copy()
+    s64 = np.array([[1000.0000001234, 999.9999996543, 100.0000000123]])
+    eax = [rsf.Axis(41, d, float(zd[0]), 'Depth', 'm'), rsf.Axis(41, d, 0.0, 'x', 'm'), rsf.Axis(41, d, 0.0, 'y', 'm')]
+    sax = [rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)]
+    write_double(work / 'eq_v64.rsf', v64, eax)
+    write_input(work / 'eq_v32.rsf', v64.astype('=f4'), eax)
+    write_double(work / 'eq_s64.rsf', s64, sax)
+    write_input(work / 'eq_s32.rsf', s64.astype('=f4'), sax)
+    v32w, s32w = v64.astype('=f4').astype('=f8'), s64.astype('=f4').astype('=f8')
+    for lab, vin, sin, vref, sref, fmt, tol in (
+            ('a double cube and stations=', 'v64', 's64', v64, s64, 'native_double', DTOL),
+            ('a float cube and a double stations=', 'v32', 's64', v32w, s64, 'native_double', DTOL),
+            ('a double cube and a float stations=', 'v64', 's32', v64, s32w, 'native_double', DTOL),
+            ('[control] a float cube and stations=', 'v32', 's32', v64, s64, 'native_float', None)):
+        out = work / 'eq_tt64.rsf'
+        p   = run(build, 'ttfield', f'stations={work / f"eq_{sin}.rsf"}', work / f'eq_{vin}.rsf', out=out)
+        check(f'ttfield on {lab} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'ttfield on {lab} writes {fmt}', out_format(out) == fmt, out_format(out))
+        ref, inner = eq_start_ref(vref, zd[0], d, tuple(sref[0]))
+        got = read_output(out)[0].astype('=f8')
+        err = np.abs(got[inner] - ref[inner])
+        far = ref[inner] > 1e-3
+        rel = (err[far] / ref[inner][far]).max()
+        if tol is None:
+            check(f'ttfield {lab}: narrowed, so its start misses the float64 times by more than 1e-9',
+                  bool(inner.sum() > 100 and rel > 1e-9), f'{inner.sum()} nodes, max relative {rel:.3g}')
+        else:
+            check(f'ttfield on {lab}: the {inner.sum()} times inside the start level match numpy float64 to {tol:g}',
+                  bool(inner.sum() > 100 and np.all(err <= tol * ref[inner])), f'max relative {rel:.3g}')
+
+    ## the whole field in double: L1's gradient cube widened to double
+    ## gives, narrowed, the float run's bytes on one level and on two,
+    ## and holds times float32 cannot
+    gcube, _ = eq_cube(work, 'gradient', cases[1][1])
+    with rsf.create(work / 'eq_gradient64.rsf', axes=rsf.open(gcube).axes, data_format='native_double') as wr:
+        wr.array[:] = read_output(gcube)
+    for lab, extra in (('one level', []), ('two levels', ['fine=10', 'boxh=15', 'boxup=4', 'boxdown=20'])):
+        o32, o64 = work / 'eq_ttg32.rsf', work / 'eq_ttg64.rsf'
+        p1 = run(build, 'ttfield', f'stations={sta}', *extra, gcube, out=o32)
+        p2 = run(build, 'ttfield', f'stations={sta}', *extra, work / 'eq_gradient64.rsf', out=o64)
+        check(f'ttfield {lab} on the gradient cube, float and double, runs',
+              p1.returncode == 0 and p2.returncode == 0, p1.stderr + p2.stderr)
+        if p1.returncode != 0 or p2.returncode != 0:
+            continue
+        a, b = read_output(o32), read_output(o64)
+        check(f'ttfield {lab}: the double field narrowed is the float field to the byte, and holds times float32 cannot',
+              b.dtype == np.float64 and np.array_equal(b.astype('=f4'), a) and bool(np.any(b != b.astype('=f4'))),
+              f'{b.dtype}, {int(np.sum(b.astype("=f4") != a))} nodes differ')
+        check(f'ttfield {lab}: the double run counts on stderr what the float run counts',
+              p1.stderr.split(' s on ')[-1] == p2.stderr.split(' s on ')[-1], p1.stderr + p2.stderr)
+
+    ## a float run holds its fields as float (#195): forty stations of
+    ## 41 x 41 x 41 nodes, and the double run's peak above the float
+    ## run's by at least half the four bytes a node more it holds
+    many = eq_table(work, 'sta40', [(200.0 + 40.0 * k, 300.0 + 30.0 * k, 0.0) for k in range(40)])
+    peaks = []
+    for c in (cube, work / 'eq_gradient64.rsf'):
+        rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
+        check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('ttfield holds a float run\'s fields as float: its peak memory is below the double run\'s',
+          peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
 def eq_located_setup(build, work):
