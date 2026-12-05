@@ -35,6 +35,8 @@
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
 ##     make checklink              no fftw, gsl, or readline in the link map
 ##     make checkvendor            third_party/ matches its manifests
+##     make linkrepro              on macOS, a rebuild with no change
+##                                 gives the same gb
 ##     make benchfft               time the vendored fft
 ##     make install PREFIX=<dir>   gb, the gb* links, the python package,
 ##                                 the completion file, a modulefile,
@@ -88,6 +90,15 @@ endif
 ## compiles with ALL_CFLAGS; CFLAGS alone is the caller's word.
 ALL_CFLAGS = $(CSTD) $(OPT) $(WARN) $(CFLAGS)
 LDLIBS    += -lm
+
+## on macOS the linker writes each object's modification time into the
+## debug map of a -g link, so an object compiled again from unchanged
+## source gave a gb with other bytes, and every tool task of every flow
+## ran again (#240). ZERO_AR_DATE=1 in the linker's environment writes
+## zero there instead. elsewhere the variable is empty.
+ifeq ($(shell uname -s),Darwin)
+LINK_ENV ?= env ZERO_AR_DATE=1
+endif
 
 ## openmp when the compiler has it (gcc; clang with libomp): the
 ## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
@@ -207,7 +218,7 @@ TOOLHASH_SRC = src/libgb src/cli third_party/pocketfft meta/project.toml Makefil
 toolhash_q   = '$(subst ','\'',$(1))'
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: FORCE all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean
+.PHONY: FORCE all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -228,7 +239,7 @@ $(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
 $(CLI_BIN): $(CLI_OBJ) $(TOOLHASH_C) $(LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -Isrc/cli $(ALL_CFLAGS) -c $(TOOLHASH_C) -o $(TOOLHASH_OBJ)
-	$(CC) $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB) $(LDLIBS) -o $@
+	$(LINK_ENV) $(CC) $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB) $(LDLIBS) -o $@
 
 $(TOOLHASH): src/toolhash/toolhash.c
 	@mkdir -p $(dir $@)
@@ -296,7 +307,7 @@ test: all
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
-       exampleflows checkcite checkseam
+       exampleflows checkcite checkseam linkrepro
 	@echo "check: every suite passed"
 
 asan:
@@ -491,6 +502,14 @@ checkheaders:
 ## gsl, or readline. reads every binary under $(BUILD) with nm and ldd.
 checklink: all
 	@$(PYTHON) -B scripts/check_link_map.py --build $(BUILD)
+
+## a rebuild with no source change gives a gb of the same bytes (#240):
+## the tools built afresh in a scratch build, one object removed and
+## compiled again, the build removed and made again. macOS only; it
+## skips elsewhere and says why.
+linkrepro:
+	@$(PYTHON) -B tests/link/test_link_repro.py --make $(MAKE) \
+	    --scratch $(SCRATCH)/linkrepro
 
 ## PLAN sect. 7.4 gate 5, in the form the tree enforces: every vendored
 ## file is byte for byte what its MANIFEST.toml says, under a permitted

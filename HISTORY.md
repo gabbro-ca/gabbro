@@ -110,6 +110,7 @@ Newest entries appear at the top of each section.
 - `c394ea4a` (2026-12-04) build: every link of gb takes the table of build hashes as it is, so make 3.81 cannot link new code with the old hashes (#240)
 - `974f82cf` (2026-12-04) toolhash: everything it allocates is freed before it returns, so the sanitized builds' leak check passes (#240)
 - `d08c9721` (2026-12-04) flow, build: each tool is keyed by a hash of what it is built from, not by the digest of gb (#240)
+- `42714ea3` (2026-12-04) build: gb is linked with ZERO_AR_DATE=1 on macOS, so a rebuild with no change gives the same gb (#240)
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `cf0f59fd` (2026-12-03) ci: the jobs that need no machine of their own run on the label pool, which agirard-gpu and two runner instances on gpu2 carry
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)

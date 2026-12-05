@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-04 17:46 MST
+Updated 2026-12-04 23:19 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -125,8 +125,13 @@ which file a tool includes: an edit to anything in `src/libgb` or
 and every tool task reruns. A `tool.toml` edit does the same, since
 it regenerates the shared registry `src/cli/tools.c`. A rebuild with
 no change gives the same hashes, and so does a build of the same tree
-in another directory; on macOS the link also gives the same `gb`
-then, since it takes `ZERO_AR_DATE=1` (#240).
+in another directory, although that `gb` has other bytes (its debug
+map holds the path of each object). On macOS a rebuild with no change
+also gives the same `gb`, since the link takes `ZERO_AR_DATE=1` and
+writes no object times into it (`make linkrepro` checks it; #240). A
+rebuild with another compiler or other flags reruns every tool task of
+a finished project; an installed build kept for the length of a
+project avoids that.
 
 ## What `gb why` says, case by case
 
