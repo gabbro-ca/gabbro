@@ -2837,7 +2837,8 @@ static const gb_example examples_interleave[] = {
 static const gb_param params_jointvs[] = {
     { "start",     "string", NULL,
       "the start column: Vs in m/s per layer, the half space last; "
-      "every cell starts there with Vp/Vs kappa0=; must be given", NULL },
+      "every cell starts there with Vp/Vs kappa0=; must be given "
+      "unless startrule=powerlaw", NULL },
     { "cells",     "string", NULL,
       "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), "
       "n2 = cells; without it the array rows are one column", NULL },
@@ -2862,6 +2863,16 @@ static const gb_param params_jointvs[] = {
       "with a P datum", NULL },
     { "alphaknop", "float",  "alphak",
       "the same in a cell without one", NULL },
+    { "alphav",    "float",  "0",
+      "the weight of (ln Vs - ln start)^2 per layer, the pull "
+      "toward the start column; 0 is none", NULL },
+    { "startrule", "enum",   "file",
+      "file reads start=; powerlaw makes the start of a single "
+      "column (no cells=, no start=): ln Vs linear in ln depth "
+      "through its fundamental phase velocities, each c at f put at "
+      "Vs = c/0.92 and depth c/(3f), taken at the layers' "
+      "mid-depths and 500 m below the half space's top, within "
+      "vmin= and vmax= (spec sect. 4, D4)", "file,powerlaw" },
     { "arraypall", "bool",   "y",
       "an array-scale P refraction counts as a P datum in every "
       "cell", NULL },
@@ -3063,7 +3074,8 @@ static const char desc_jointvs[] =
     "or sigma, or a refraction without a depth, is refused with the row\n"
     "named. cells= holds n1 = 5 (ix, iy, x m, y m, surface elevation m) on\n"
     "a regular grid; without it the array rows are one column with its\n"
-    "surface at zsurf=. start= is the start column, Vs in m/s per layer.\n"
+    "surface at zsurf=. start= is the start column, Vs in m/s per layer,\n"
+    "or startrule=powerlaw makes it (D4).\n"
     "\n"
     "Unknowns: ln Vs and ln(Vp/Vs) per layer per cell, the layers th= and\n"
     "ndeep= of thdeep= (m) over a half space, hung from each cell's surface\n"
@@ -3071,12 +3083,11 @@ static const char desc_jointvs[] =
     "density. The objective: the squared residuals (ln data - ln\n"
     "prediction) over sigma, betalat times the squared lateral Laplacian\n"
     "over cells within rnb= cells, betaver times the squared vertical\n"
-    "second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln\n"
+    "second difference (Vp/Vs weighted ksmooth=), alphak= times (ln\n"
     "Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P\n"
-    "datum). The forward is rayleigh's kernel; the H/V peak is searched\n"
-    "within the measured peak over and times fewin=, grown fegrow= times\n"
-    "by fewin= on the side where the largest ellipticity sits at an end of\n"
-    "the window; a refraction is the\n"
+    "datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward\n"
+    "is rayleigh's kernel; the H/V peak is searched within the measured\n"
+    "peak over and times fewin=, grown by fegrow=; a refraction is the\n"
     "thickness-weighted mean Vs or Vp over the layer holding the depth and\n"
     "refrpm= layers either side; an array row is the mean of the cells'\n"
     "predictions. A cell with fewer than mindisp= dispersion rows is\n"
@@ -3121,6 +3132,7 @@ static const char *const usage_jointvs[] = {
     "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
+    "" GB_CLI_PREFIX "jointvs startrule=powerlaw alphav=0.3 zsurf=1090 table.rsf column.rsf",
 };
 static const gb_input inputs_jointvs[] = {
     { "table.rsf", "one", "float",
@@ -3132,7 +3144,7 @@ static const gb_example examples_jointvs[] = {
       "jointvs_beta_ver=\"1\"", 0 },
     { "The start column must be said",
       "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; " GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
-      "jointvs: start= must be given: the start column, Vs in m/s per layer", 1 },
+      "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)", 1 },
 };
 static const char *const refs_jointvs[] = {
     "Marquardt, D. W., 1963, An algorithm for least-squares estimation of nonlinear parameters: Journal of the Society for Industrial and Applied Mathematics, 11, 431-441, doi:10.1137/0111030.",
