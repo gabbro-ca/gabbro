@@ -124,6 +124,9 @@ Newest entries appear at the top of each section.
 - `6f7dc39d` (2026-12-03) flow: gb status gives a stale row the plan's reason, not "not submitted"
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `611be926` (2026-12-03) adr 0008: the maintainer ruled that it stands, the engine keeping its own core, with the finding of #221 fixed
+- `2f4476c0` (2026-12-03) specfem3d survey: a check limit given as NaN is refused with every other reason, its own check alone left out
+- `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
