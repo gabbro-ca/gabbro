@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 22:29 MST
+Updated 2026-12-04 23:22 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -35,7 +35,7 @@ example below shows it).
 
 The key is a digest of six components:
 
-$$\text{key} = H(\text{tool identity} \thinspace\Vert\thinspace \text{canonical params} \thinspace\Vert\thinspace \text{input digests} \thinspace\Vert\thinspace \text{env subset} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output})$$
+$$\text{key} = H(\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \thinspace\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})$$
 
 - **Tool identity**: the tool's name and version (`window@0.1.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
@@ -472,7 +472,7 @@ local pool: 2 cpus (--jobs)
 
 The stat tier missed the edit, as designed, and `--verify hash`
 caught it. The run then shows the decision made again at run time:
-the flipped byte sits in sample 1000 of the last trace, which
+the flipped byte is in sample 1000 of the last trace, which
 `window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
 bytes and `smooth2`, planned to run, was spared.
 

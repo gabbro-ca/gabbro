@@ -1,9 +1,11 @@
 # The Python API
 
-Updated 2026-12-03 18:10 MST
+Updated 2026-12-04 23:22 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
+Worked recipes for these names are in
+[the python cookbook](../guide/python-cookbook.md).
 
 ## RSF files
 

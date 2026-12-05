@@ -125,24 +125,59 @@ Newest entries appear at the top of each section.
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `0c5ab3c8` (2026-12-03) migrating: one small project written as an SConstruct and as a flow.py
+- `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `2ddc77ec` (2026-12-03) housekeeping, maintainer, nightly: the jobs that call github's api run on the self-hosted ubuntu24 runner while the repository is private, on github's runners once it is public
 - `c587a5db` (2026-12-03) check_seam: rule 4 reads a Manager, a Process subclass, a context by position or on an attribute, and passes the thread pools of multiprocessing.dummy
+- `b0c87bf9` (2026-12-03) migrating: the guide quotes the shot-gather flow as it is now, with pad=True
 - `041735ca` (2026-12-03) check_seam: rule 4 judges a pool, a process or a context under whatever name it is imported as
+- `68dce27e` (2026-12-03) docs: which digests a reader can expect to match, across processors and releases
+- `dfefbcbe` (2026-12-03) docs: the data-model guide's path example, and the scripts' python version
 - `38db18e6` (2026-12-03) reviews: U12 times a header by the least of seven reads, and a line read in under 10 ms is not the defect
 - `00c416e4` (2026-12-03) flow: a tool that is not found is told apart by whose tool it is (#242)
 - `7bf34a14` (2026-12-03) check_seam: rule 4 also fails on a pool that starts a new interpreter
+- `0033e7d8` (2026-12-03) examples: shot_gather filters with pad=y, and its check holds the wrap (closes #264)
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
+- `c4d1b494` (2026-12-03) site: the copy button of a shell block leaves the comments out (part of #272)
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
 - `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `fcad20c0` (2026-12-03) migrating: each build-file habit beside what replaces it, and the jobs with no tool
+- `9a580249` (2026-12-03) docs: the tool-writing page's last check holds in a tree with other changes
 - `899815d8` (2026-12-03) plot: a pdf or an svg is the same bytes on every run (#235)
+- `5c1076b0` (2026-12-03) contributing: the declaration's placeholder shows on the rendered page
+- `d77387d5` (2026-12-03) docs: writing a tool of our own, and a reference for the calls it is written with
 - `68033668` (2026-12-03) libgb: a discard closes its binary before taking back its directories (#234)
+- `adc15b07` (2026-12-03) docs: a user's make test carries no WERROR=1
+- `b6cfc151` (2026-12-03) guide: a python cookbook, with the python task of a flow explained
 - `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
 - `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
+- `a0defb12` (2026-12-03) guide: the task key formula fits the page
 - `cfb8df90` (2026-12-03) flow: an input the first tool of a pipeline does not read is refused (#232)
 - `1a360aba` (2026-12-03) jointvs: a negative zero given to run() or on the command line reaches the numerics as -0, as it did before the conversion
+- `1a482254` (2026-12-03) guide: formats, what is read and written, and bringing in data of our own
+- `1bcb8ab4` (2026-12-03) docs: twenty-five sentences of the user pages reworded
+- `fc4d53b4` (2026-12-03) differences page: 8-byte floats convert to RSF, and a row for the scheduler
+- `8be98802` (2026-12-03) docs: a page for help, citing, what changed, and known limits
+- `259d8870` (2026-12-03) docs: where the passive tools are, and how to build them beside the core
+- `8e46b303` (2026-12-03) tutorial 3: what a shared cluster adds that the page did not say
+- `84b97cda` (2026-12-03) examples: the index shows the gate's output for all eleven flows
+- `6efb4823` (2026-12-03) docs: getting started's flow no longer writes over the file made by hand
+- `7acc2acb` (2026-12-03) guide: looking at data, a page for the first question after the first pipeline
+- `2f5b0bcb` (2026-12-03) site: links are blue on the light scheme, and the dark palette stays off paper
+- `1bab8448` (2026-12-03) site: the home page has ways out, and every page links the repository
+- `563d5128` (2026-12-03) docs: zsh completion, where CMake puts the tools, and the clone line
+- `b7968f5d` (2026-12-03) site: make site says at once which extra it needs, and the pages name it
+- `eb1b3bee` (2026-12-03) guide: axis ordering says once what a refused write leaves behind
+- `0192f623` (2026-12-03) docs: getting started shows a flow run from a script, and where the cache is
 - `f9ebd533` (2026-12-03) jointvs: run() is the tool as a function, returning the volume and its eleven side outputs by name; main parses, runs and writes
+- `c9317e21` (2026-12-03) tutorials: the times are those a first reading takes
+- `3de1809c` (2026-12-03) docs: a laptop's data directory, and make check after the venv it needs
+- `680f1ced` (2026-12-03) examples: seven pages show the graph gb plan --tree prints today
+- `d5b43d31` (2026-12-03) examples: earthquake_location's page shows its graph and its check output
+- `2f860dc7` (2026-12-03) docs: the pages count 90 tools and eleven examples, as the tree does
 - `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
+- `73cafc1c` (2026-12-03) docs: the reading map holds each row once and counts the tree as it is
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both

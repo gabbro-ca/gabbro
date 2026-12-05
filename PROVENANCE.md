@@ -1524,3 +1524,41 @@ have their line here too.
 - by:        aaronjgirard
 - what:      nothing external beyond the entry above.
 - copied?:   no.
+
+### docs/m8r-differences.md ("Parameters with another name"), docs/migrating/from-madagascar.md (the table of names and the jobs with no tool)
+- source:    the `--help` output (the text each program prints when run
+             with no arguments on a terminal) of the Madagascar 4.2
+             binaries installed on the maintainer's Mac, read only, as
+             CLEANROOM.md sect. 2 allows and as the maintainer ruled
+             for this use on 2026-12-03. The binaries read: `sfadd`, `sfagc`, `sfattr`, `sfbandpass`,
+             `sfcat`, `sfclip`, `sfconvolve`, `sfcp`,
+             `sfcut`, `sfdd`, `sfdip`, `sfdisfil`, `sfdix`,
+             `sfenvelope`, `sffft1`, `sffft3`,
+             `sfheadermath`, `sfhistogram`, `sfin`,
+             `sfinmo`, `sfinterleave`, `sfmask`, `sfmath`,
+             `sfmutter`, `sfnmo`, `sfnoise`, `sfpad`,
+             `sfput`, `sfpwd`, `sfpwsmooth`, `sfquantile`,
+             `sfresamp`, `sfreverse`, `sfrotate`, `sfscale`,
+             `sfslant`, `sfsmooth`, `sfsort`, `sfspike`,
+             `sfspray`, `sfstack`, `sfstretch`,
+             `sfthreshold`, `sftransp`, `sfvelan`,
+             `sfwindow`, `sfgrey`, `sfwiggle`, `sfgraph`.
+             No source, selfdoc HTML, wiki or reference manual was
+             opened. Five names of the migration table were looked up
+             and are not installed there: `sfcorrelate`, `sfdeco`,
+             `sffilter`, `sfgain`, `sfwavelet`. The names of the
+             programs in the table of jobs with no tool were looked up
+             on the path only (`command -v`), not read.
+- consulted: 2026-12-03
+- by:        aaronjgirard
+- what:      each program's parameter names and defaults, compared
+             with the parameters of its gabbro tool; and, for the
+             parameters that decide a counterpart (`sfbandpass` nplo,
+             nphi, phase; `sfnmo` and `sfinmo` velocity, half, offset;
+             `sfmutter` slope0, slopep, tp, half, hyper, abs;
+             `sfheadermath` output, key, segy; `sfdd` format, line, ibm;
+             `sfdisfil` col; `sfenvelope` hilb, phase; `sffft1` sym;
+             `sfslant` adj, p0, dp, np; `sfsort` ascmode; `sfhistogram`
+             o1, d1; `sfquantile` pclip), what each one does.
+- copied?:   no. the pages name the parameters and say in our own words
+             what each corresponds to here; no help text is quoted.
