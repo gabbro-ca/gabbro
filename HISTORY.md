@@ -117,6 +117,7 @@ Newest entries appear at the top of each section.
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
 - `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `899815d8` (2026-12-03) plot: a pdf or an svg is the same bytes on every run (#235)
 - `68033668` (2026-12-03) libgb: a discard closes its binary before taking back its directories (#234)
 - `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
 - `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
