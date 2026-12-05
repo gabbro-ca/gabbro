@@ -25,7 +25,7 @@ use crate::cli;
                   records the length it used, and the origin, interval, label and unit it replaced, as fft1_ \
                   keys in the header.\n\n\
                   --n1 zero-pads each trace to that length first (it never cuts: run window for that), and \
-                  --opt rounds the length up to the next one whose prime factors are 2, 3, 5, 7 and 11.\n\n\
+                  --opt rounds the length up to the next even one with no prime factor beyond 31.\n\n\
                   --inv takes a half spectrum back to a real trace of the recorded length (or --n1, or twice \
                   the spectrum's length less two when the file says nothing), restoring the recorded axis. The \
                   imaginary parts of the zero and Nyquist bins are ignored.\n\n\
@@ -45,7 +45,7 @@ pub struct Args {
     /// does not say
     #[arg(long, value_parser = cli::count(1))]
     pub n1: Option<usize>,
-    /// forward: round the length up to the next one whose prime factors are 2, 3, 5, 7, 11
+    /// forward: round the length up to the next even one with no prime factor beyond 31
     #[arg(long)]
     pub opt: bool,
     #[command(flatten)]

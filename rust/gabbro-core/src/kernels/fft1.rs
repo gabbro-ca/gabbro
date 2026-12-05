@@ -210,12 +210,18 @@ pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
     }
 }
 
-/// The next length at or above `n` with no prime factor beyond 11.
+/// The next even length at or above `n` with no prime factor beyond 31 (1
+/// stays 1). Those lengths transform about as fast as powers of two with
+/// realfft, where any other even length is about 3x slower and an odd one
+/// slower again.
 pub fn good_size(n: usize) -> usize {
-    let mut n = n.max(1);
+    if n <= 1 {
+        return 1;
+    }
+    let mut n = n + n % 2;
     loop {
         let mut m = n;
-        for p in [2, 3, 5, 7, 11] {
+        for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
             while m.is_multiple_of(p) {
                 m /= p;
             }
@@ -223,7 +229,7 @@ pub fn good_size(n: usize) -> usize {
         if m == 1 {
             return n;
         }
-        n += 1;
+        n += 2;
     }
 }
 
@@ -373,7 +379,10 @@ mod tests {
         assert_eq!(good_size(13), 14);
         assert_eq!(good_size(1), 1);
         assert_eq!(good_size(17), 18);
-        assert_eq!(good_size(2 * 13), 27);
+        assert_eq!(good_size(2 * 13), 26);
+        assert_eq!(good_size(63), 64);
+        assert_eq!(good_size(2 * 37), 76);
+        assert_eq!(good_size(2 * 31 * 31), 2 * 31 * 31);
         assert_eq!(opt_len(2146636801).unwrap(), good_size(2146636801));
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
