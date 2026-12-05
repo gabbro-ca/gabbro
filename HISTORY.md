@@ -121,6 +121,7 @@ Newest entries appear at the top of each section.
 - `d6010e1d` (2026-12-04) in: gbin's text report lists the free keys after the axes, each at its last binding
 - `ee2d5afb` (2026-12-04) grey, wiggle, graph: help, gb doc and the manual say pack= and binary= are ignored
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
+- `754b1a29` (2026-12-04) manuals: pickheatmap and zerocross say in words what their method follows
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `b836b79e` (2026-12-04) flow: the engine starts a python-backed tool with the launcher's new bootstrap and names the tool in GB_TOOL
 - `5b87f451` (2026-12-04) passive: a block given by index meets the kernel of its name in xcorr_blocks=, and a list that no longer matches its blocks is refused (issue #368)
@@ -140,6 +141,7 @@ Newest entries appear at the top of each section.
 - `64e45803` (2026-12-03) segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
+- `aa3178d7` (2026-12-03) manuals: the noise= rows of eikonal and ftan point at a file the repository holds
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
 - `825e3cbd` (2026-12-03) slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64
 - `4dfd3e8f` (2026-12-03) window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names
