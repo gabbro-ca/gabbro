@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-03 18:58 MST
+Updated 2026-12-04 20:12 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -102,26 +102,28 @@ buffers that carry samples between them. In C: `stack`, `histogram`,
 `quantile`, `correlate`, `psd`, `deco`, `dix`, `nmo`, `inmo`,
 `velan`, `pwd`, `pwsmooth`, `winselect`, `ftan`, `eikonal`,
 `ttfield`. In python, whose numpy work is float64 and which narrow
-when they write: `backproject`, `pairasym`, `raytomo`, `refrhead`,
-`srclocate`. These were placed from where their arithmetic happens
+when they write: `pairasym`, `raytomo`, `refrhead`, `srclocate`,
+`hypoloc`, `ddreloc`. These were placed from where their arithmetic happens
 (float buffers against double accumulators), not from a reading of
 every line: a conversion reads its tool first, and a tool found to do
 float32 arithmetic on a buffer it has already narrowed moves to
 tranche 3.
 
-**Tranche 3: the rest.** `slant`, `beamsteer`, `dispersion` and
-`dip` do float32 arithmetic on a buffer they have already narrowed:
-`slant` sums each line into its float output, `beamsteer` with
-stack=y sums its panels in float, `dispersion` with fnorm=y divides
-its float panel by the float maximum of each frequency, and `dip`
+**Tranche 3: the rest.** `slant`, `beamsteer`, `dispersion`, `dip`
+and `backproject` do float32 arithmetic on a buffer they have already
+narrowed: `slant` sums each line into its float output, `beamsteer`
+with stack=y sums its panels in float, `dispersion` with fnorm=y
+divides its float panel by the float maximum of each frequency, `dip`
 stores each pass's slope field as float and adds the next pass's step
-to the stored value. Holding those buffers as double would change
-their float output, so each needs a double branch beside its
-unchanged float path, as `clip` and `sort` have (`dip` has one since
-the second pull request).
-`smooth` waits for #172, which waits for the trial of #188.
-`rayleigh`, `hypoloc` and `ddreloc` wait until the Kilauea drafts
-that change their modules (`rayleigh.py`, `hypocore.py`) are merged.
+to the stored value, and `backproject` narrows its envelopes to
+float32 before it sums them in float64. Holding those buffers as
+double would change their float output, so each needs a double branch
+beside its unchanged float path, as `clip` and `sort` have (`dip` and
+`backproject` have one since the second pull request, `beamsteer` and
+`dispersion` since the third).
+`slant` waits for #322 and `smooth` for #230, which change their
+files. `rayleigh` waits until the Kilauea draft #120, which changes
+`rayleigh.py`, is merged.
 The python tools of tranches 2 and 3 also follow the work of #197,
 which is rewriting their modules as functions a flow calls;
 converting one before that work is merged would conflict with it.
@@ -167,3 +169,34 @@ Corrected on review of the second pull request:
   it forms its source spectrum through `tools/ftan/ftan_core.h`,
   which reads a double trace (`ftan_src_spectrum_x`) only from this
   pull request on.
+
+Corrected on review of the third pull request:
+
+- 2026-12-04 20:12 MST: the third pull request converts the rest of tranche 2,
+  `eikonal` and `ttfield`, and the python tools `hypoloc` and
+  `ddreloc`. `eikonal` computed in double already and narrowed only
+  at the read and the store; `hitsout=`, a count, stays float.
+  `ttfield` held no float between its read and its write, so its
+  march is unchanged and only the edges read and write double.
+- 2026-12-04 20:12 MST: `hypoloc` and `ddreloc` move from tranche 3 to tranche 2:
+  they read their picks and fields in float64 and computed in
+  float64, and only the write narrowed the locations, the residuals
+  and `pairsout=` to float32. They did not wait for the Kilauea
+  drafts after all, since their conversion leaves `hypocore.py` as it
+  was.
+- 2026-12-04 20:12 MST: the third pull request converts `beamsteer` and `dispersion`
+  the tranche 3 way, each with a double branch beside its unchanged
+  float path. `beamsteer` adds each panel value, narrowed, into a
+  float panel, so under stack=y its windows are summed in float32.
+  `dispersion` narrows each panel value to float and, under fnorm=y,
+  divides the float panel in place by its float maximum.
+- 2026-12-04 20:12 MST: `backproject` moves from tranche 2 to tranche 3 (ruled by
+  Aaron Girard on 2026-12-04), since it narrows its envelopes to
+  float32 before summing them in float64. The second pull request
+  already converted it with a double branch beside its float path, so
+  only the record changes.
+- 2026-12-04 20:12 MST: what is left of #195: `slant` waits for #322 and `smooth`
+  for #230, each of which changes the tool's file, and `rayleigh` for
+  the Kilauea draft #120, which changes `rayleigh.py`. No tool of the
+  third pull request was left unconverted, and none was found to have
+  a reason to stay float32.
