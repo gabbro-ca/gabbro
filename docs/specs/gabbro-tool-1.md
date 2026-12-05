@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-09-26 11:20 MDT
+Updated 2026-12-03 19:21 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -41,6 +41,13 @@ remove or retype one, without bumping the version.
   `one or more`, `two or more`, `any number`. `format` is prose:
   `float`, `any`, `int or float`, and what several inputs must
   share. A generator has one input with count `none`.
+- `inputs[].name` says how the input reaches the tool. A name of the
+  form `key=file` (`vel=vrms.rsf`, `name=file.rsf`) is read through
+  that parameter; any other is read by position. The counts of the
+  positional ones say how many positionals the tool takes as inputs
+  before its output, and the flow engine holds the first tool of a
+  pipeline to that number: `one` and `one or none` are one each,
+  `none` is none, and the other counts set no limit.
 - `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or
