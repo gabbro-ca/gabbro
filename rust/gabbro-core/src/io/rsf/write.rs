@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 
 use same_file::Handle;
 
-use crate::io::datapath::mirror_rel;
-use crate::io::grammar::{self, HDR_MAX, SEP};
-use crate::io::header::Header;
+use super::datapath::mirror_rel;
+use super::grammar::{self, HDR_MAX, SEP};
+use super::header::Header;
 use crate::io::stream::{home_dir, is_stdin, resolve, stream_path, Std};
 use crate::{bail, Error, Result};
 
@@ -244,7 +244,7 @@ impl RsfOut {
     }
 }
 
-impl super::Sink for RsfOut {
+impl crate::io::Sink for RsfOut {
     fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
         // RSF has no double complex: it is written as native_complex, each
         // part rounded once, as gb fft1 writes a double input's spectrum

@@ -12,7 +12,7 @@
 use crate::axis::{Axis, MAX_DIM};
 use crate::fmt::{fmt_double, parse_double, parse_int};
 use crate::io::format::Format;
-use crate::io::grammar::{self, Dict};
+use super::grammar::{self, Dict};
 use crate::meta::{Kv, Meta};
 use crate::{bail, Result};
 

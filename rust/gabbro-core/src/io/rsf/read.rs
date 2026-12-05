@@ -14,8 +14,8 @@ use memmap2::Mmap;
 use same_file::Handle;
 
 use crate::io::format::{Format, Precision};
-use crate::io::grammar::{self, Dict, HDR_MAX, SEP};
-use crate::io::header::Header;
+use super::grammar::{self, Dict, HDR_MAX, SEP};
+use super::header::Header;
 use crate::io::stream::{std_is_file, stream_path, Std};
 use crate::{bail, Error, Result};
 
@@ -91,7 +91,7 @@ fn map_file(f: &File) -> Result<Option<Mmap>> {
     Ok(Some(unsafe { Mmap::map(f)? }))
 }
 
-impl super::Source for RsfIn {
+impl crate::io::Source for RsfIn {
     fn read(&mut self, buf: &mut [u8]) -> Result<()> {
         self.read_exact(buf)
     }

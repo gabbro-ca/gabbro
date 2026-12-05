@@ -9,8 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use gabbro_core::fmt::{fmt_double, parse_double};
-use gabbro_core::io::grammar::value_ok;
-use gabbro_core::io::is_reserved;
+use gabbro_core::io::rsf::grammar::value_ok;
+use gabbro_core::io::rsf::is_reserved;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta};
 use numpy::{PyArray1, PyUntypedArray};
