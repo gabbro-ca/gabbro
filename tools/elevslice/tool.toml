@@ -46,7 +46,12 @@ doc    = "the column model: x and y on axes 1 and 2 in metres, layers from the t
 
 [[example]]
 title   = "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s"
-cmd     = "{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; {gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; {gb}spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; {gb}elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf && {gb}disfil < s.rsf"
+cmd     = '''
+{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf
+{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf
+{gb}spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf
+{gb}elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf &&
+{gb}disfil < s.rsf'''
 expect  = "0:          1000         2000         3000"
 
 [[example]]

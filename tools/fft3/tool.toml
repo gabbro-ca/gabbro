@@ -78,7 +78,12 @@ expect  = "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" uni
 
 [[example]]
 title   = "The inverse restores the axis the forward replaced"
-cmd     = "{gb}spike n1=1 n2=8 d2=0.5 o2=3 | {gb}dd type=complex | {gb}fft3 | {gb}fft3 inv=y | {gb}in"
+cmd     = '''
+{gb}spike n1=1 n2=8 d2=0.5 o2=3 |
+{gb}dd type=complex |
+{gb}fft3 |
+{gb}fft3 inv=y |
+{gb}in'''
 expect  = "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\""
 
 [[example]]

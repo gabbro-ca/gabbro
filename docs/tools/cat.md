@@ -42,7 +42,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **Join two traces side by side on a new axis**
 
 ```sh
-gbspike n1=3 > a.rsf; gbspike n1=3 mag=2 > b.rsf; gbcat axis=2 a.rsf b.rsf | gbin
+gbspike n1=3 > a.rsf
+gbspike n1=3 mag=2 > b.rsf
+gbcat axis=2 a.rsf b.rsf |
+gbin
 ```
 
 prints:
@@ -54,7 +57,10 @@ n2=2           d2=1           o2=0
 **A pipe joins where - names it**
 
 ```sh
-gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbcat axis=1 - b.rsf | gbdisfil
+gbspike n1=3 mag=2 > b.rsf
+gbspike n1=3 |
+gbcat axis=1 - b.rsf |
+gbdisfil
 ```
 
 prints:

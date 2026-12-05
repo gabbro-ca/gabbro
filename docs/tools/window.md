@@ -112,7 +112,11 @@ window: n1=5 wants more than the axis holds
 **Header rows by name, kept in the order asked**
 
 ```sh
-gbspike n1=4 n2=2 d1=1 | gbmath expr=x1 | gbput key1=year key2=day key3=hour key4=minute | gbwindow rows=hour,minute | gbdisfil
+gbspike n1=4 n2=2 d1=1 |
+gbmath expr=x1 |
+gbput key1=year key2=day key3=hour key4=minute |
+gbwindow rows=hour,minute |
+gbdisfil
 ```
 
 prints:

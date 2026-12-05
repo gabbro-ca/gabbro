@@ -51,7 +51,9 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbnmo v=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |
+gbnmo v=1 |
+gbdisfil
 ```
 
 prints:

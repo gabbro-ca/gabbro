@@ -91,7 +91,11 @@ n2=4           d2=0.5         o2=-1         label2="Wavenumber" unit2="1/km"
 **The inverse restores the axis the forward replaced**
 
 ```sh
-gbspike n1=1 n2=8 d2=0.5 o2=3 | gbdd type=complex | gbfft3 | gbfft3 inv=y | gbin
+gbspike n1=1 n2=8 d2=0.5 o2=3 |
+gbdd type=complex |
+gbfft3 |
+gbfft3 inv=y |
+gbin
 ```
 
 prints:

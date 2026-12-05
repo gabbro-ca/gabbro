@@ -1256,6 +1256,29 @@ void gbcli_usage(const gb_tool *tool, int full)
     if (full) usage_tail(stderr, tool);
 }
 
+/* an example's command after the prompt, one line of it per line: a
+ * line after the first is set under the first, six spaces in, unless
+ * the line before ends a word in a backslash (a value list broken
+ * mid-word), where a space would split the word when pasted. */
+static void doc_cmd(const char *cmd)
+{
+    const char *s    = cmd;
+    int         glue = 0;
+
+    fputs("    $ ", stdout);
+    for (;;) {
+        const char *nl = strchr(s, '\n');
+        size_t      n  = (nl != NULL) ? (size_t)(nl - s) : strlen(s);
+
+        if (s != cmd && !glue) fputs("      ", stdout);
+        fwrite(s, 1, n, stdout);
+        fputc('\n', stdout);
+        if (nl == NULL) break;
+        glue = n >= 2 && s[n - 1] == '\\' && s[n - 2] != ' ';
+        s    = nl + 1;
+    }
+}
+
 void gbcli_doc(const gb_tool *tool)
 {
     int i;
@@ -1273,7 +1296,8 @@ void gbcli_doc(const gb_tool *tool)
             printf("\n  %s\n", e->title);
             if (e->needs_doc != NULL)
                 printf("    needs: %s\n", e->needs_doc);
-            printf("    $ %s\n    %s %s\n", e->cmd,
+            doc_cmd(e->cmd);
+            printf("    %s %s\n",
                    e->refuses ? "refuses:" : "prints:  ", e->expect);
         }
     }

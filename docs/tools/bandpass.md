@@ -65,7 +65,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **A cosine exactly at the high corner drops to 1/sqrt(2)**
 
 ```sh
-gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbbandpass fhi=0.25 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" |
+gbbandpass fhi=0.25 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

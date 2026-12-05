@@ -70,7 +70,8 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **The layer tops must be given**
 
 ```sh
-gbspike n1=2 n2=3 n3=3 > v.rsf; gbvolgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf
+gbspike n1=2 n2=3 n3=3 > v.rsf
+gbvolgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf
 ```
 
 refuses with:

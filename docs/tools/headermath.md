@@ -37,7 +37,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **Double a named header row and add the trace index**
 
 ```sh
-gbspike n1=2 n2=3 | gbput key1=offset key2=cdp | gbheadermath expr="offset*2+N" | gbdisfil
+gbspike n1=2 n2=3 |
+gbput key1=offset key2=cdp |
+gbheadermath expr="offset*2+N" |
+gbdisfil
 ```
 
 prints:

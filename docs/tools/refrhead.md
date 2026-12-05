@@ -100,7 +100,12 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf && gbwindow n1=1 < r.rsf | gbdisfil
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 \
+    result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' |
+gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 \
+    nbootc=5 out=r.rsf &&
+gbwindow n1=1 < r.rsf |
+gbdisfil
 ```
 
 prints:
@@ -112,7 +117,8 @@ prints:
 **The velocity window must be said**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' |
+gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
 ```
 
 refuses with:

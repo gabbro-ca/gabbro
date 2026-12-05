@@ -52,7 +52,12 @@ refuses = true
 
 [[example]]
 title   = "Header rows by name, kept in the order asked"
-cmd     = "{gb}spike n1=4 n2=2 d1=1 | {gb}math expr=x1 | {gb}put key1=year key2=day key3=hour key4=minute | {gb}window rows=hour,minute | {gb}disfil"
+cmd     = '''
+{gb}spike n1=4 n2=2 d1=1 |
+{gb}math expr=x1 |
+{gb}put key1=year key2=day key3=hour key4=minute |
+{gb}window rows=hour,minute |
+{gb}disfil'''
 expect  = "0:             2            3            2            3"
 
 [[example]]

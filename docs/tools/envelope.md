@@ -55,7 +55,10 @@ prints:
 **The quadrature of that cosine is the sine**
 
 ```sh
-gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbenvelope hilbert=y | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" |
+gbenvelope hilbert=y |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

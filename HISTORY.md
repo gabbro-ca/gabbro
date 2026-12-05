@@ -117,6 +117,8 @@ Newest entries appear at the top of each section.
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
+- `de7fbac4` (2026-12-04) manuals: every example's command is a line per command, none over 80 characters
+- `0d5ed74d` (2026-12-04) cli: gb doc sets a multi-line example under its prompt
 - `39d7488b` (2026-12-04) manuals: no example sends its stderr to /dev/null
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `6d6c6139` (2026-12-04) docs: no shell line of the reader's pages is wider than a code box, and output blocks wrap on the site

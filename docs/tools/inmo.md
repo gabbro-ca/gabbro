@@ -45,7 +45,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | gbinmo v=1 | gbwindow f2=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 |
+gbinmo v=1 |
+gbwindow f2=1 |
+gbdisfil
 ```
 
 prints:

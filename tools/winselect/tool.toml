@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -67,17 +67,26 @@ doc    = "the windowed volume, one window per index of axis 3; stdin when no fil
 
 [[example]]
 title   = "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive"
-cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect keep=50 | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+{gb}winselect keep=50 |
+{gb}disfil'''
 expect  = "0:             1            1            2            2"
 
 [[example]]
 title   = "An absolute level keeps only what sits below it"
-cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=1.5 | {gb}in"
+cmd     = '''
+{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+{gb}winselect thresh=1.5 |
+{gb}in'''
 expect  = "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\""
 
 [[example]]
 title   = "stat=stalta judges each window against its neighbours"
-cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect stat=stalta lta=3 thresh=1 | {gb}in"
+cmd     = '''
+{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+{gb}winselect stat=stalta lta=3 thresh=1 |
+{gb}in'''
 expect  = "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\""
 
 [[example]]

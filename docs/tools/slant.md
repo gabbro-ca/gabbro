@@ -52,7 +52,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **A linear event of three spikes stacks to 3 at its intercept and slope**
 
 ```sh
-gbspike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | gbslant p0=0 dp=1 np=2 | gbwindow f2=1 f1=2 n1=1 | gbdisfil
+gbspike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 |
+gbslant p0=0 dp=1 np=2 |
+gbwindow f2=1 f1=2 n1=1 |
+gbdisfil
 ```
 
 prints:

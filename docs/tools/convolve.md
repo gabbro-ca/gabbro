@@ -36,7 +36,10 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **A delta passes the filter through at its lag**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | gbconvolve a.rsf - | gbdisfil
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 |
+gbconvolve a.rsf - |
+gbdisfil
 ```
 
 prints:
@@ -48,7 +51,9 @@ prints:
 **A filter off the data's grid is refused**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=2 d1=1 o1=0.5 | gbconvolve a.rsf -
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=2 d1=1 o1=0.5 |
+gbconvolve a.rsf -
 ```
 
 refuses with:
