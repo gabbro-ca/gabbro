@@ -103,6 +103,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
+- `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
+- `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
+- `197b05d8` (2026-12-04) Merge fix-291-task-inputs: flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does (#351); HISTORY kept newest first
+- `fdc8886c` (2026-12-04) Merge fix-280-action-output: flow: a python action that writes no output or changes directory is refused in one line (#349); HISTORY kept newest first
+- `078aa4ac` (2026-12-04) Merge fix-242: flow: a tool that is not found is told apart by whose tool it is (#319); HISTORY kept newest first
+- `f64eef8d` (2026-12-04) Merge fix-figure-repro: plot: a pdf or an svg is the same bytes on every run (#317); HISTORY kept newest first
+- `97d37f1f` (2026-12-04) Merge fix-234: libgb: a discard closes its binary before taking back its directories (#316); HISTORY kept newest first
+- `5aa4493c` (2026-12-04) Merge fix-232: flow: an input the first tool of a pipeline does not read is refused (#315); HISTORY kept newest first
+- `43990e8d` (2026-12-04) Merge fix-296: reviews: the U12 check times a header by the least of seven reads, so a loaded machine gives the verdict of an idle one (#296) (#298); HISTORY kept newest first
+- `0a789abd` (2026-12-04) Merge coverage-main: coverage: the workflow runs on main only, not on a pull request (ruling of 2026-12-04 14:15 MST) (#394); HISTORY kept newest first
 - `a912505c` (2026-12-04) Merge ci-slurm-tiers: ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only for a backlog (#402); HISTORY kept newest first
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
