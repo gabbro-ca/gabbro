@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b99be82e` (2026-12-04) docs: the side-by-side page is migrating/build-file-to-flow.md, so no file name of the site's menu names the other project's build file (clean-room gate)
 - `5de0d3b9` (2026-12-04) codegen: an example's needs names the package by the GB_NAME macro in tools.c, so the hardcoded-name gate passes (#258)
 - `de252106` (2026-12-04) check_site: the import of re once, after the merges of #360 and #363
 - `d8663b06` (2026-12-04) codegen: tools.c and tools.json regenerated after the merges of batch D
