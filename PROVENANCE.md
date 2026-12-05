@@ -8,6 +8,7 @@ Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
 Updated 2026-12-03 14:56 MST
+Updated 2026-12-05 00:32 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -744,8 +745,8 @@ have their line here too.
              the textbook form loses precision.
 - consulted: 2026-10-20
 - by:        aaronjgirard, through an agentic session
-- what:      the update $\bar{x}_k = \bar{x}_{k-1} + (x_k - \bar{x}_{k-1})/k$,
-             $M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)$, and the
+- what:      the update $\bar x_k = \bar x_{k-1} + (x_k - \bar x_{k-1})/k$,
+             $M_k = M_{k-1} + (x_k - \bar x_{k-1})(x_k - \bar x_k)$, and the
              variance $M_n / (n - 1)$, in place of the sum of squares
              less $n\bar{x}^2$, which reported zero for 4000 values of
              $10^7 + (0, 1, 2, 3)$ (the response to the outside review of
