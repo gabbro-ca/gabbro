@@ -79,6 +79,10 @@ Float data only.
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |
+| `boot=` | int | `-` | a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5) |
+| `pairhypo=` | string | `-` | an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap |
+| `pairs=` | string | `-` | the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
+| `pairsout=` | string | `-` | where to write the rows used, found or given: float, n1 = 2 (pick a, pick b), the layout of pairs= |
 
 ## Examples
 
