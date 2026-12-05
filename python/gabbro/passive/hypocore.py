@@ -678,6 +678,36 @@ def make_pairs(pos, picks, n_ev, par):
                 kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs))
 
 
+def given_pairs(path, picks):
+    '''
+    The rows of the double difference as given: float, n1 = 2
+    (pick a, pick b, indices into the picks table), one row each; a pair
+    is the two events of its rows.
+
+    Returns:
+        dict: as make_pairs
+    '''
+    f = rsf.open(path)
+    if f.axes[0].n != 2:
+        fail('pairs= must be n1 = 2 (pick a, pick b)')
+    a = np.asarray(f.array).reshape(-1, 2)
+    if not np.isfinite(a).all() or (a != np.round(a)).any():
+        fail('pairs= holds a pick index that is not a whole number')
+    ka, kb = a[:, 0].astype(np.int64), a[:, 1].astype(np.int64)
+    n_pk = len(picks['iev'])
+    if len(ka) == 0:
+        fail('pairs= holds no row')
+    if (ka < 0).any() or (kb < 0).any() or (ka >= n_pk).any() or (kb >= n_pk).any():
+        fail(f'pairs= names a pick outside the {n_pk} of the picks table')
+    ei, ej = picks['iev'][ka], picks['iev'][kb]
+    if (ei == ej).any():
+        fail('pairs= holds a row of two picks of one event')
+    if ((picks['ista'][ka] != picks['ista'][kb]) | (picks['iph'][ka] != picks['iph'][kb])).any():
+        fail('pairs= holds a row of two picks of different stations or phases')
+    pp, rp = np.unique(np.stack([np.minimum(ei, ej), np.maximum(ei, ej)], -1), axis=0, return_inverse=True)
+    return dict(pi=pp[:, 0], pj=pp[:, 1], ka=ka, kb=kb, rp=rp.ravel(), n_pairs=len(pp))
+
+
 def _normal(gc, gv, d, na, wc, lam):
     '''
     the damped normal equations of the double difference, dense: G'G from

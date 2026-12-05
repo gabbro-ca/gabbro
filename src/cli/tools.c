@@ -1077,6 +1077,13 @@ static const gb_param params_ddreloc[] = {
       "an event table (n1 >= 3: x, y, depth) the pairs are found "
       "from in place of hypo=, the full-data positions of a "
       "bootstrap", NULL },
+    { "pairs",    "string", NULL,
+      "the rows as given in place of finding them: float, n1 = 2 "
+      "(pick a, pick b, indices into the picks table), one row "
+      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+    { "pairsout", "string", NULL,
+      "where to write the rows used, found or given: float, n1 = 2 "
+      "(pick a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
