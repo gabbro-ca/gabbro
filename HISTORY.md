@@ -103,6 +103,23 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f9f7c55b` (2026-12-04) Merge fix-tmp-leak: tests: the suites sweep the folders failed or stopped runs left under the temp root (#389) (#390); HISTORY kept newest first
+- `7e95e14f` (2026-12-04) Merge fix-309-only: test_reference: --only runs the reference checks of the tools named (#309) (#383); HISTORY kept newest first
+- `48d8d652` (2026-12-04) Merge fix-311-stamp: stamp_headers: a python file's banner above its docstring is left as written (#311) (#379); HISTORY kept newest first
+- `e1d1799e` (2026-12-04) Merge fix-304-seamtest: check_seam: a run() the function suite never takes fails the gate by name (#304) (#364); HISTORY kept newest first
+- `2f9bbbbd` (2026-12-04) Merge fix-267-300-310-install: install: make uninstall, no stale tool link, and the modulefile names the install-time prefix (#267, #300, #310) (#357); HISTORY kept newest first
+- `b69f5b9d` (2026-12-04) Merge fix-290-failures: flow: a local run names every task that failed and gb status keeps saying failed (#356); HISTORY kept newest first
+- `afe7e746` (2026-12-04) Merge fix-292-why-code: flow: gb why names the file and function of an action's code that changed (#355); HISTORY kept newest first
+- `512f1bcc` (2026-12-04) Merge fix-238-interrupt: flow: an interrupted gb run says so in a line and leaves no output without its record (#354); HISTORY kept newest first
+- `bbc684cc` (2026-12-04) Merge fix-236-cancel: flow: gb cancel cancels and counts only the jobs the queue still holds (#352); HISTORY kept newest first
+- `a9fe9238` (2026-12-04) Merge fix-233: flow: a finished job's record waits two minutes for its output to be seen (NFS) (#342); HISTORY kept newest first
+- `413971eb` (2026-12-04) Merge fix-253-find: find: gb find reads all its words, lists a tool its pattern names first, shows why a description matched, and says so on a miss (#387); HISTORY kept newest first
+- `b106379d` (2026-12-04) Merge fix-251: gb doc and gb find take a tool's name as gb list prints it (#318); HISTORY kept newest first
+- `e9aa04b6` (2026-12-04) Merge fix-orphans-link: orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed (#327, #339) (#400); HISTORY kept newest first
+- `fdbf3925` (2026-12-04) Merge fix-334: docs: PLAN.md sect. 6.4 states the stat tier's whole-second time rule, and the flow suite tour names all 43 adversarial scenarios (#334) (#396); HISTORY kept newest first
+- `d4e0743d` (2026-12-04) Merge fix-sf3d-r6: specfem3d: a step count past 2^31 - 1 warns, deck.json is RFC 8259 json, and cubes not on one grid are refused before any folder (#329, #328, #330) (#401); HISTORY kept newest first
+- `f73092ec` (2026-12-04) Merge fix-326: mtuq: fit_ok is read by its json form, and what is no flag is left out and said (#326) (#399); HISTORY kept newest first
+- `4f5ad671` (2026-12-04) Merge rulings-r5: The maintainer's round-5 rulings: sac.write refuses a non-finite b and writes other non-finite floats unset (#216), a NaN survey limit is refused with every other reason (#220), ADR 0008 stands (#221) (#335); HISTORY kept newest first
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
