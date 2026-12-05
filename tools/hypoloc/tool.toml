@@ -214,3 +214,8 @@ doc     = "a node of ground= whose velocity is at most this, or not finite, is a
 name = "residout"
 type = "string"
 doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"
+
+[[param]]
+name = "boot"
+type = "int"
+doc  = "a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9)"

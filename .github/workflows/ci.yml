@@ -307,7 +307,8 @@ jobs:
             --from-c-library  libol
 
       ## the wrapper the rocky9 leg's steps run through, against stub
-      ## salloc, srun, squeue and scancel: each path, the fallbacks too.
+      ## salloc, srun, squeue and scancel: each path, the partitions'
+      ## order, the overflow, and each refusal to run on the runner.
       - name: the slurm step wrapper takes each path
         run: sh scripts/ci_slurm.sh self-test
 
@@ -340,15 +341,21 @@ jobs:
   ## leg waiting behind them (2026-10-09). only c-core needs to name the
   ## toolchain it is holding the code to.
   ##
-  ## the rocky9 leg's runner is wendian's login node, which ran the leg
-  ## in 26 min against 5 or 6 on the other machines, step for step the
-  ## same work. with matrix.slurm its steps go through
-  ## scripts/ci_slurm.sh: on a compute node, in one allocation, when the
-  ## runner's own environment names a partition (GB_CI_SLURM_PARTITION
-  ## and the rest, in the runner's .env file), and on the login node as
-  ## before when it does not or the cluster cannot serve in time. the
-  ## installs name bash -e and stay on the login node, which can reach
-  ## the package index. every other leg keeps the default shell.
+  ## the rocky9 leg's runner is wendian's login node, where no build or
+  ## test may run (the cluster's staff, 2026-12-04). with matrix.slurm
+  ## its steps go through scripts/ci_slurm.sh, on a compute node in one
+  ## allocation: the free partitions first (debug, then geop), compute
+  ## only when they keep the job waiting, as the runner's own .env names
+  ## them (GB_CI_SLURM_PARTITION, GB_CI_SLURM_OVERFLOW and the rest).
+  ## GB_CI_SLURM_REQUIRED, set below on that leg, makes a runner that
+  ## names no partition, or a cluster that gives no node, fail the job;
+  ## its steps never run on the login node. the checkout, the venv's
+  ## installs and the asks name bash -e and stay on the login node,
+  ## which can reach the package index; none builds or tests anything.
+  ## the leg asks for the labels rocky9 and slurm, which the wendian
+  ## runner alone carries, registered without the default labels, so no
+  ## job asking for self-hosted or Linux is ever given to it. every
+  ## other leg keeps the default shell.
   ##
   ## rhel8 is the portability gate ADR 0007's manylinux_2_28 floor
   ## actually names: glibc 2.28 and gcc 8.5, the oldest pair in the
@@ -385,7 +392,7 @@ jobs:
         {"leg": "macos",  "labels": "macos-latest",  "image": "", "soft": false, "slurm": false}]}')
         || fromJSON('{"include": [
         {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "soft": false, "slurm": false},
-        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "image": "", "soft": false, "slurm": true},
+        {"leg": "rocky9",   "labels": ["rocky9", "slurm"],         "image": "", "soft": false, "slurm": true},
         {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false},
         {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "soft": false, "slurm": false}]}') }}
     ## an empty image runs the leg on the runner itself. the two images
@@ -393,6 +400,8 @@ jobs:
     ## hand (docs/maintaining.md, every month).
     container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     continue-on-error: ${{ matrix.soft }}
+    env:
+      GB_CI_SLURM_REQUIRED: ${{ matrix.slurm && '1' || '' }}
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
@@ -451,9 +460,9 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_venv.sh --new numpy
 
-      ## the steps below on a compute node, where the runner offers one,
-      ## once it is seen to read this checkout and run its toolchain and
-      ## the venv's numpy; here otherwise.
+      ## the steps below on a compute node, once it is seen to read this
+      ## checkout and run its toolchain and the venv's numpy; with none
+      ## granted the job fails here, and nothing runs on the runner.
       - name: a compute node for the steps that follow
         if: matrix.slurm
         shell: bash -e {0}
