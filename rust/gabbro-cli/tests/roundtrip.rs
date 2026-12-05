@@ -114,11 +114,16 @@ fn redirected_stdout_splits_under_datapath() {
     let dir = workdir("redirect");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     let out = File::create(dir.join("out.rsf")).unwrap();
-    ok(gb(&dir, &["transp", "in.rsf"]).stdout(out).output().unwrap());
+    ok(gb(&dir, &["transp", "--format", "rsf", "in.rsf"]).stdout(out).output().unwrap());
 
     let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
     assert_under_datapath(&bin, &dir);
     assert_eq!(data, transposed(&samples()));
+
+    // the name stdout happens to point at doesn't pick the format
+    let out = File::create(dir.join("guess.rsf")).unwrap();
+    ok(gb(&dir, &["transp", "in.rsf"]).stdout(out).output().unwrap());
+    assert_eq!(&fs::read(dir.join("guess.rsf")).unwrap()[..4], &[0xff; 4]);
 }
 
 #[test]

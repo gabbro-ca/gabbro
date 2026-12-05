@@ -58,24 +58,6 @@ impl Container {
     }
 }
 
-/// Whether stdout is written as RSF when nobody named a container: an
-/// RSF layout asks for it, as does stdout redirected onto a `.rsf` file.
-fn stdout_rsf(layout: Layout) -> bool {
-    // RETIRE: the redirect guess (looking at the file stdout points to)
-    // exists for `gb x < in.rsf > out.rsf`, which is how the C tools are
-    // used. A container given outright (`--format rsf` on the command
-    // line) says the same without the guess, so drop it once the C tools
-    // are gone.
-    let redirected = || {
-        Handle::stdout()
-            .ok()
-            .as_ref()
-            .and_then(|h| stream_path(Std::Out, h))
-            .is_some_and(|r| r.extension().is_some_and(|e| e == "rsf"))
-    };
-    layout != Layout::Auto || redirected()
-}
-
 /// An opened input.
 #[allow(clippy::large_enum_variant, reason = "one per tool run")]
 pub enum Reader {
@@ -187,8 +169,8 @@ impl Writer {
     /// The output at `path` (stdout for None) as `container`, refused when
     /// it would overwrite one of `inputs`. Without a container, a named
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
-    /// stdout is an arrow stream unless an RSF layout is asked for or it
-    /// is redirected onto a `.rsf` file. Only RSF has
+    /// stdout is an arrow stream unless an RSF layout or `--format rsf`
+    /// asks for RSF. Only RSF has
     /// layouts, and a store can't go to stdout. RSF also refuses a cube
     /// it can't hold (see [`check_writable`]), before anything is created.
     pub fn create_as(path: Option<&Path>, meta: &Meta, fmt: Format, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
@@ -197,7 +179,7 @@ impl Writer {
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
             (None, Some(p)) if writes_store(p) => Container::Zarr,
             (None, Some(_)) => Container::Rsf,
-            (None, None) if stdout_rsf(layout) => Container::Rsf,
+            (None, None) if layout != Layout::Auto => Container::Rsf,
             (None, None) => Container::Arrow,
         };
         if layout != Layout::Auto && kind != Container::Rsf {
