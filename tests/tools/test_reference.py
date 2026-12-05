@@ -673,6 +673,50 @@ def test_transp(build, work):
               f'exit {p.returncode}, {p.stderr}, '
               f'{row_names(f.header) if f else None}')
 
+    ## the pieces a swap moves and the writes it gathers (issue #173).
+    ## a piece is the run of elements below the lower axis; where it is
+    ## 1, 2, 4, 8 or 16 bytes and mem= has room past the input, the
+    ## writes of four slices of the lower axis (never more than a
+    ## quarter of them) are gathered in one pass, with room for fewer,
+    ## fewer, and with none, or a piece of another width, one write at
+    ## a time. every element size in each of those cases equals numpy
+    ## to the byte, on samples of every bit pattern.
+    def bits(shape, fmt):
+        dt = rsf.DTYPES[fmt]
+        n  = int(np.prod(shape)) * dt.itemsize
+        return np.frombuffer(rng.integers(0, 256, n, dtype=np.uint8).tobytes(),
+                             dtype=dt).reshape(shape)
+
+    swaps = [(bits((3, 7, 18), fmt), fmt, plane)
+             for fmt in ('native_uchar', 'native_short', 'native_int',
+                         'native_complex', 'native_double')
+             for plane in (12, 13, 23)]
+    swaps.append((bits((4, 17, 2), 'native_double'), 'native_double', 23))
+    swaps.append((bits((4, 17, 3), 'native_float'),  'native_float',  23))
+    for cube, fmt, plane in swaps:
+        src = work / 'tr_bits.rsf'
+        with rsf.create(src, data_format=fmt,
+                        axes=[rsf.Axis(n, 1.0, 0.0, None, None)
+                              for n in cube.shape[::-1]]) as w:
+            w.array[:] = cube
+        a, b  = plane // 10, plane % 10
+        dims  = cube.shape[::-1]
+        piece = int(np.prod(dims[:a - 1])) * cube.dtype.itemsize
+        row   = piece * int(np.prod(dims[a:b - 1])) * dims[b - 1]
+        whole = row * dims[a - 1]
+        ref   = np.ascontiguousarray(np.swapaxes(cube, -a, -b))
+        for room, mem in [('for a group',    []),
+                          ('for two slices', [f'mem={(whole + 2 * row + 1) / 2 ** 30!r}']),
+                          ('for none',       [f'mem={(whole + 1) / 2 ** 30!r}'])]:
+            out = work / 'tr_bits_out.rsf'
+            p = run(build, 'transp', f'plane={plane}', *mem, src, out=out)
+            got = read_output(out) if p.returncode == 0 else None
+            check(f'transp plane={plane} of {fmt}, pieces of {piece} bytes, '
+                  f'room {room}, equals numpy swapaxes to the byte',
+                  got is not None and got.shape == ref.shape and
+                  got.tobytes() == ref.tobytes(),
+                  f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- pad -----------------------------------------------------------
 
@@ -888,6 +932,79 @@ def test_math(build, work):
     p = run(build, 'math', 'result=input*2+1', work / 'ma_in.rsf', out=out)
     check('math [control] a float input still writes native_float',
           p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
+
+    ## past three samples the expression runs over a block of axis 1 at
+    ## a time, each step of the program a loop over the block, and a
+    ## shorter trace runs a sample at a time as it always did (issue
+    ## #173). a trace of two blocks and part of a third, and a trace of
+    ## three samples, with every kind of step (a number, the input, a
+    ## coordinate and a bound file on either side of an operator, a
+    ## function, a power, the unary minus), against numpy in float64,
+    ## for float files and for double ones.
+    steps = [
+        ('x1',                       lambda a, y, x1, x2: x1 + 0 * a),
+        ('2*input+1',                lambda a, y, x1, x2: 2 * a + 1),
+        ('input*y+sin(input)-x1/3',  lambda a, y, x1, x2: a * y + np.sin(a) - x1 / 3),
+        ('(input-y)/(abs(y)+1)^2',   lambda a, y, x1, x2: (a - y) / (np.abs(y) + 1) ** 2),
+        ('-x2*exp(-input^2)+y*x1',   lambda a, y, x1, x2: -x2 * np.exp(-a ** 2) + y * x1),
+        ('y-(input-(x1-(y*input)))', lambda a, y, x1, x2: y - (a - (x1 - (y * a)))),
+    ]
+    long = {}
+    for n1, what in [(2500, 'several blocks'), (3, 'the three samples')]:
+        lax = [rsf.Axis(n1, 0.004, 0.1, 'Time', 's'),
+               rsf.Axis(3, 2.0, 10.0, None, None)]
+        lx1 = 0.1 + 0.004 * np.arange(n1)
+        lx2 = (10.0 + 2.0 * np.arange(3))[:, None]
+        sam = {'double': (fine64(rng, (3, n1)), fine64(rng, (3, n1)))}
+        sam['float'] = tuple(v.astype('=f4') for v in sam['double'])
+        long[n1] = sam
+        for kind, (a, y) in sam.items():
+            put = write_double if kind == 'double' else write_input
+            put(work / f'ma_long_{kind}.rsf', a, lax)
+            put(work / f'ma_longy_{kind}.rsf', y, lax)
+        for expr, fn in steps:
+            for kind, (a, y) in sam.items():
+                tol = DTOL if kind == 'double' else 1e-6
+                ref = fn(a.astype('=f8'), y.astype('=f8'), lx1, lx2)
+                out = work / 'ma_long_out.rsf'
+                p = run(build, 'math', f'result={expr}',
+                        *([f'y={work / f"ma_longy_{kind}.rsf"}'] if 'y' in expr else []),
+                        work / f'ma_long_{kind}.rsf', out=out)
+                got = read_output(out) if p.returncode == 0 else None
+                check(f'math {expr} over {what} of a {kind} trace '
+                      f'matches numpy float64 to {tol:g}',
+                      got is not None and got.shape == ref.shape and
+                      got.dtype == a.dtype and
+                      np.allclose(got, ref, rtol=tol, atol=tol),
+                      f'exit {p.returncode}: {p.stderr}' if got is None else
+                      f'max diff {np.max(np.abs(got - ref))}')
+
+    ## a sample's value does not depend on its place in a block, nor on
+    ## which of the two loops ran it: the same samples as traces of
+    ## 2500, of 5 and of one sample give the same bytes. zeros in y
+    ## make infinities on the way.
+    n1   = 2500
+    expr = 'input*y+sin(input)/y-2^input'
+    for kind, (a, y) in long[n1].items():
+        put = write_double if kind == 'double' else write_input
+        y   = y.copy()
+        y[:, ::97] = 0.0
+        got = {}
+        for lay, shape in [('long', (3, n1)), ('five', (3 * n1 // 5, 5)),
+                           ('single', (3 * n1, 1))]:
+            axes = [rsf.Axis(n, 1.0, 0.0, None, None) for n in shape[::-1]]
+            put(work / 'ma_lay.rsf', a.reshape(shape), axes)
+            put(work / 'ma_layy.rsf', y.reshape(shape), axes)
+            out = work / 'ma_lay_out.rsf'
+            p = run(build, 'math', f'result={expr}',
+                    f'y={work / "ma_layy.rsf"}', work / 'ma_lay.rsf', out=out)
+            got[lay] = read_output(out).tobytes() if p.returncode == 0 else None
+        check(f'math gives a {kind} sample the same bytes in traces of '
+              f'{n1}, of 5 and of one',
+              got['long'] is not None and got['long'] == got['five'] and
+              got['long'] == got['single'] and
+              not np.all(np.isfinite(np.frombuffer(got['long'],
+                                                   dtype=a.dtype))))
 
 
 ## ---- stack ---------------------------------------------------------

@@ -134,12 +134,16 @@ Newest entries appear at the top of each section.
 - `81c1cb21` (2026-12-03) jointvs: the command line makes a side output only when it names it, as run() makes it only when read
 - `bf0dc61c` (2026-12-03) jointvs: senskout= under vpfix= is written, zero in every cell, as sdkout= is
 - `9d61a45b` (2026-12-03) passive: a missing input file is a one-line refusal in every python-backed tool, as backproject words it
+- `b512c4f7` (2026-12-03) math: a trace under four samples runs a sample at a time, as it did
 - `899815d8` (2026-12-03) plot: a pdf or an svg is the same bytes on every run (#235)
+- `9991420e` (2026-12-03) transp: one write alone keeps the loop it always had, and a group is at most a quarter of the tile
 - `68033668` (2026-12-03) libgb: a discard closes its binary before taking back its directories (#234)
 - `22f46081` (2026-12-03) jointvs and rayleigh: two blank lines before the main guard, and the assignments of the jointvs test block aligned
 - `fd2166e4` (2026-12-03) jointvs: a side output answers numpy, indexing, ndim and size as out does, from the store it holds
 - `cfb8df90` (2026-12-03) flow: an input the first tool of a pipeline does not read is refused (#232)
 - `1a360aba` (2026-12-03) jointvs: a negative zero given to run() or on the command line reaches the numerics as -0, as it did before the conversion
+- `67923488` (2026-12-03) math: the expression runs a step at a time over a block of samples
+- `566084b3` (2026-12-03) transp: the writes of four slices are gathered in one pass where the pieces are small
 - `f9ebd533` (2026-12-03) jointvs: run() is the tool as a function, returning the volume and its eleven side outputs by name; main parses, runs and writes
 - `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
