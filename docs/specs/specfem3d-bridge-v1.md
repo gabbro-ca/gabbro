@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-04 17:45 MST
+Updated 2026-12-04 17:49 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -239,7 +239,26 @@ Every source is a smoothed step of half duration `Settings.hdur`
 (`force_stf` 2 for the forces, the same Heaviside as the moments).
 
 **`deck.json`** records the settings, the mesh, the frame, the input
-paths, the tomography extremes, the checks, and this spec's path.
+paths, the tomography extremes, the checks, and this spec's path. It
+is json (RFC 8259), which has no number that is not finite, so such a
+float in a deck that builds (an infinite limit of sect. 4, `pml_m` and
+`pml_f0` under Stacey, an `f_unit` that only warns, a `t_min_s` of the
+checks from an infinite `ppw_warn`) is written as the json text that
+names it, `"NaN"`, `"Infinity"` or `"-Infinity"`, and never as a bare
+word. `write_source` reads that text back as the float where a number
+is expected (the settings but `network`, `absorbing`, `event_time`
+and `par`, the mesh, the frame, the checks and the tomography), and
+still takes a bare `NaN` or `Infinity` of a `deck.json` written
+before. A deck with no such value writes its `deck.json` the same to
+the byte as before.
+
+Changed 2026-12-04 17:49 MST (issue #328): python's `json` wrote such
+a float as the bare word `NaN`, `Infinity` or `-Infinity`, which RFC
+8259 json does not hold (its sect. 6), so a reader that holds to it
+refused the `deck.json` of a deck that builds: `cfl_refuse = inf`,
+`ppw_warn = -inf` (and the `t_min_s` it gives each layer), `pml_m`
+and `pml_f0` NaN under Stacey, and an `f_unit` of NaN. The survey
+mode's `deck.json` (sect. 11.4) did the same with its limits.
 
 ## 4. The checks (`check_deck`)
 
@@ -766,7 +785,14 @@ integers; step counts of $2^{31}$, $2 \times 10^{10}$ and $10^{300}$
 built into both `Par_file`s with a warning naming `NSTEP`,
 `NTSTEP_BETWEEN_OUTPUT_SEISMOS`, `t_rec` and `dt` (issue #329), with
 the controls that $2^{31} - 1$ steps and the suite's 400 warn of
-nothing; the installation
+nothing; the `deck.json` of decks that build with an infinite limit
+(a numpy `float32` one among them), with `pml_m` and `pml_f0` NaN
+under Stacey and with an `f_unit` of NaN, read as RFC 8259 json, each
+such value the text that names it, read back by `write_source` as the
+float, with the controls that a base `deck.json` is written as
+before, that a bare `NaN` of a `deck.json` written before is still
+read and that a `network` of `"NaN"` stays text (issue #328); the
+installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample, and its header's station positions as the
@@ -1113,7 +1139,14 @@ vp, vs and rho in the tomography file (`%.1f`, sect. 3).
 mesh, the sea floor or the ground and its misfit, the water, the
 solid, the source, the time axis and both clocks, the pair offsets,
 the resolution report, `clean_until`, every station, the warnings,
-the settings, every input path, and this spec's path.
+the settings, every input path, and this spec's path. A float that is
+not finite, an infinite limit of sect. 11.5 among them (which it
+records twice, in the settings and in the resolution report), is
+written as the json text that names it, as in sect. 3, and
+`import_survey` reads it back as the float where a number is
+expected (every part that holds numbers, and the settings but their
+text and `par`). Changed 2026-12-04 17:49 MST (issue #328):
+it was written as the bare word, which is not json.
 
 ### 11.5 The checks (`check_survey`)
 
@@ -1290,7 +1323,9 @@ at the edge of what works build; `check_survey` called alone with a
 and not, the wavelet's own interval, as a number and as text, the
 control; `check_survey` alone at a Courant number of $10^{-8}$,
 planning more than $2^{31} - 1$ steps with a note naming `NSTEP`,
-$n_t$, $\Delta t$ and $m$, the suite's plan the control; a value that is not finite in each
+$n_t$, $\Delta t$ and $m$, the suite's plan the control; the
+`deck.json` of a survey with infinite limits read as RFC 8259 json and
+read back as the floats, and one with none written as before; a value that is not finite in each
 input, refused naming the file and the place; several refusals raised
 together and no file written, each check limit given as NaN, `None`
 or text among them, beside a hydrophone outside the model and beside

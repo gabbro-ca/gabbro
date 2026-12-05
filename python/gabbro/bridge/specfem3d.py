@@ -74,7 +74,7 @@ import shlex
 import shutil
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -93,6 +93,7 @@ GLL_GAP  = (1.0 - math.sqrt(3.0 / 7.0)) / 2.0 # smallest GLL spacing per element
 DYNE_CM  = 1.0e7                              # [dyne cm] per [N m]
 SOLVED   = 'End of the simulation'            # the solver's closing line
 INT4     = 2 ** 31 - 1                        # the largest four-byte signed integer
+NONFIN   = ('NaN', 'Infinity', '-Infinity')   # deck.json's text of a float not finite
 SURVEY   = ('SurveySettings', 'SurveyModel', 'read_survey_model', 'check_survey',
             'write_survey', 'import_survey', 'survey_records')
 
@@ -1235,6 +1236,48 @@ def write_force(path, settings, x, y, depth_km, comp):
     Path(path).write_text('\n'.join(rows) + '\n')
 
 
+def _json_text(v):
+    '''
+    v as deck.json records it, RFC 8259 json: a float that is not
+    finite as the text that names it (NONFIN), through dicts, lists
+    and tuples; every other value as it is.
+    '''
+    if isinstance(v, dict):
+        return {k: _json_text(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_text(x) for x in v]
+    if isinstance(v, float) and not math.isfinite(v):
+        return NONFIN[0] if math.isnan(v) else NONFIN[1 if v > 0 else 2]
+    return v
+
+
+def _json_dumps(v, default):
+    '''the text of deck.json: v as _json_text records it, a value json
+    does not take through default and then _json_text.'''
+    return json.dumps(_json_text(v), indent=1, allow_nan=False,
+                      default=lambda o: _json_text(default(o))) + '\n'
+
+
+def _json_number(v):
+    '''
+    v of deck.json where a number is expected, read back: the text of
+    a float that is not finite (NONFIN) as that float, through dicts
+    and lists.
+    '''
+    if isinstance(v, dict):
+        return {k: _json_number(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_json_number(x) for x in v]
+    return float(v) if isinstance(v, str) and v in NONFIN else v
+
+
+def _numbers_of(cls, rec):
+    '''the fields of a dataclass cls that deck.json records in rec,
+    each read by _json_number but text and dicts.'''
+    text = {f.name for f in fields(cls) if f.type in (str, dict)}
+    return {k: v if k in text else _json_number(v) for k, v in rec.items()}
+
+
 def _settings_of(d):
     '''the settings, mesh and frame a deck.json records.'''
     man = json.loads(Path(d, 'deck.json').read_text())
@@ -1242,7 +1285,11 @@ def _settings_of(d):
         raise Specfem3dError(f'{d} holds a survey (the spec\'s sect. 11), whose source is '
                              f'written with it; write_source writes the earthquake mode\'s '
                              f'runs')
-    return Settings(**man['settings']), Mesh(**man['mesh']), Frame(**man['frame']), man
+    for part in ('checks', 'tomography'):
+        if part in man:
+            man[part] = _json_number(man[part])
+    return (Settings(**_numbers_of(Settings, man['settings'])), Mesh(**_numbers_of(Mesh, man['mesh'])),
+            Frame(**_numbers_of(Frame, man['frame'])), man)
 
 
 def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
@@ -1250,7 +1297,8 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     '''
     Check and write the deck of one model: the tomography file, the
     mesher files, STATIONS and its map, the two Par_files, and
-    deck.json, which records every input and the checks.
+    deck.json, which records every input and the checks, a float that
+    is not finite as the text NaN, Infinity or -Infinity (_json_text).
 
     Args:
         root              (str)     : the deck folder (DATA/ and
@@ -1308,7 +1356,7 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
            'stations': nsta, 'tomography': tomo, 'checks': rep,
            'conventions': 'docs/specs/specfem3d-bridge-v1.md',
            'seconds': round(time.time() - t0, 1)}
-    (root / 'deck.json').write_text(json.dumps(man, indent=1, default=float) + '\n')
+    (root / 'deck.json').write_text(_json_dumps(man, float))
     return man
 
 

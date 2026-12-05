@@ -609,6 +609,28 @@ def test_settings(tmp, base):
            msub_warn=10 ** 400)
     check(files_of(d / 'lims') == files_of(base / 'deck'),
           '[control] infinite limits built another survey')
+    ## its deck.json is RFC 8259 json, each infinite limit the text
+    ## Infinity or -Infinity, which _deck_of reads back as the float; a
+    ## survey with none is written as json.dumps wrote it before (issue
+    ## #328)
+    def no(word):
+        raise ValueError(word)
+    try:
+        js = json.loads((d / 'lims' / 'deck.json').read_text(), parse_constant=no)
+    except ValueError as exc:
+        js = None
+        check(False, f'infinite limits: deck.json is not RFC 8259 json ({exc})')
+    if js is not None:
+        keys = ('ppw_warn', 'ppw_refuse', 'aspect_warn')
+        rd   = sv._deck_of(d / 'lims')
+        got  = [js['settings'][k] for k in keys] + [js['resolution']['thresholds'][k] for k in keys]
+        back = [rd['settings'][k] for k in keys] + [rd['resolution']['thresholds'][k] for k in keys]
+        check(got == ['-Infinity', '-Infinity', 'Infinity'] * 2 and js['settings']['msub_warn'] == 10 ** 400,
+              f'infinite limits: deck.json records {got}')
+        check(back == [-inf, -inf, inf] * 2, f'infinite limits: _deck_of reads back {back}')
+    D0 = survey(d, fs, out='js0', hsem=20.0, margin=40.0)
+    check((d / 'js0' / 'deck.json').read_text() == json.dumps(D0, indent=1, default=sv._json) + '\n',
+          '[control] the deck.json of a survey with no such value is not written as before')
     ## a refused limit is read by its own check alone, so it stops no
     ## other: each limit given as NaN, None or text is refused beside a
     ## hydrophone outside the model, and beside the under-resolved

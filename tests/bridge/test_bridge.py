@@ -1201,6 +1201,88 @@ def test_steps(tmp):
               f'{what}: deck.json does not record the warning')
 
 
+def test_json(tmp):
+    '''
+    deck.json is RFC 8259 json: a float that is not finite in a deck
+    that builds (an infinite limit, pml_m and pml_f0 under Stacey, an
+    f_unit that only warns, a t_min_s of the checks) is written as the
+    text NaN, Infinity or -Infinity, which the bridge reads back as the
+    float, and a deck without one is written as before (issue #328).
+    '''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    nan = float('nan')
+    inf = float('inf')
+
+    def deck(name, settings):
+        m = small_model()
+        return sf.write_deck(tmp / name, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, settings,
+                             stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file', positions=[position()])
+
+    def strict(path):
+        '''deck.json read as RFC 8259 json, None when it holds a bare NaN or Infinity.'''
+        def no(word):
+            raise ValueError(word)
+        try:
+            return json.loads(Path(path).read_text(), parse_constant=no)
+        except ValueError:
+            return None
+
+    def same(a, b):
+        return a == b or (isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b))
+    ## the control: a deck with no such value is written as json.dumps
+    ## wrote it before
+    man = deck('js_base', SET)
+    check((tmp / 'js_base' / 'deck.json').read_text() == json.dumps(man, indent=1, default=float) + '\n',
+          '[control] the base deck.json is not written as before')
+    cases = (('cfl_refuse = inf', {'cfl_refuse': inf}, [('settings', 'cfl_refuse', 'Infinity')]),
+             ('cfl_refuse = numpy float32 inf', {'cfl_refuse': np.float32(inf)},
+              [('settings', 'cfl_refuse', 'Infinity')]),
+             ('ppw_warn = -inf', {'ppw_warn': -inf},
+              [('settings', 'ppw_warn', '-Infinity'), ('layer', 't_min_s', '-Infinity')]),
+             ("absorbing = 'stacey', pml_m = pml_f0 = nan", {'absorbing': 'stacey', 'pml_m': nan, 'pml_f0': nan},
+              [('settings', 'pml_m', 'NaN'), ('settings', 'pml_f0', 'NaN')]),
+             ('f_unit = nan', {'f_unit': nan}, [('settings', 'f_unit', 'NaN')]))
+    for i, (what, kw, keys) in enumerate(cases):
+        d = tmp / f'js{i}'
+        try:
+            deck(d.name, dc.replace(SET, **kw))
+        except Exception as exc:
+            check(False, f'{what}: {type(exc).__name__}: {exc}')
+            continue
+        js = strict(d / 'deck.json')
+        check(js is not None, f'{what}: deck.json is not RFC 8259 json')
+        if js is None:
+            continue
+        settings, _, _, man = sf._settings_of(d)
+        for part, key, text in keys:
+            got  = [r[key] for r in js['checks']['layers']] if part == 'layer' else [js[part][key]]
+            back = ([r[key] for r in man['checks']['layers']] if part == 'layer'
+                    else [getattr(settings, key)])
+            check(got and all(g == text for g in got), f'{what}: deck.json records {key} as {got}, not {text!r}')
+            check(all(same(b, float(text)) for b in back), f'{what}: {key} reads back as {back}')
+        run = None
+        try:
+            run = sf.write_source(d, position(), 'Mrr')
+        except Exception as exc:
+            check(False, f'{what}: write_source: {type(exc).__name__}: {exc}')
+        check(run is not None and (run / 'DATA' / 'CMTSOLUTION').read_bytes()
+              == (sf.write_source(tmp / 'js_base', position(), 'Mrr') / 'DATA' / 'CMTSOLUTION').read_bytes(),
+              f'{what}: the Mrr run differs from the base deck\'s')
+    ## the reader takes the text, and a bare NaN of a deck.json written
+    ## before, where a number is expected; text stays text
+    d   = tmp / 'js_base'
+    man = json.loads((d / 'deck.json').read_text())
+    man['settings'].update(f_unit='NaN', cfl_refuse='Infinity', network='NaN')
+    man['frame']['e0'] = nan
+    (d / 'deck.json').write_text(json.dumps(man))
+    settings, _, frame, _ = sf._settings_of(d)
+    check(same(settings.f_unit, nan) and settings.cfl_refuse == inf and settings.network == 'NaN'
+          and same(frame.e0, nan), f'deck.json read back as {settings}, {frame}')
+    refuses(lambda: sf.write_source(d, position(), 'Fz'), 'a force run of a deck.json whose f_unit is "NaN"',
+            'Settings.f_unit = nan: ', sf.Specfem3dError)
+
+
 def test_numbers(tmp):
     '''a number the decimals of its file cannot hold is written in full.'''
     import dataclasses as dc
@@ -2034,6 +2116,7 @@ def main():
         test_refusals(tmp)
         test_values(tmp)
         test_steps(tmp)
+        test_json(tmp)
         test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)
