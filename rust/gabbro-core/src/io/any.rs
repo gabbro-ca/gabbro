@@ -15,7 +15,7 @@ use same_file::Handle;
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
 use super::stream::{std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
-use super::{Block, Format, Input, Layout, Output, Sink, Source};
+use super::{Block, Format, RsfIn, Layout, RsfOut, Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, Error, Result};
 
@@ -78,7 +78,7 @@ fn stdout_rsf(layout: Layout) -> bool {
 /// An opened input.
 #[allow(clippy::large_enum_variant, reason = "one per tool run")]
 pub enum Reader {
-    Rsf(Input),
+    Rsf(RsfIn),
     Zarr(ZarrIn),
     Arrow(ArrowIn),
 }
@@ -98,7 +98,7 @@ impl Reader {
                     let f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                     return Ok(Reader::Arrow(ArrowIn::new(Box::new(io::BufReader::new(f)), &p.display().to_string())?));
                 }
-                Ok(Reader::Rsf(Input::open(Some(p))?))
+                Ok(Reader::Rsf(RsfIn::open(Some(p))?))
             }
             None => {
                 // the first bytes tell an arrow stream (its continuation
@@ -116,7 +116,7 @@ impl Reader {
                     let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::stdin()));
                     return Ok(Reader::Arrow(ArrowIn::new(r, "stdin")?));
                 }
-                Ok(Reader::Rsf(Input::open_after(None, head)?))
+                Ok(Reader::Rsf(RsfIn::open_after(None, head)?))
             }
         }
     }
@@ -169,7 +169,7 @@ impl Source for Reader {
 /// An output being written.
 #[allow(clippy::large_enum_variant, reason = "one per tool run")]
 pub enum Writer {
-    Rsf(Output),
+    Rsf(RsfOut),
     Zarr(ZarrOut),
     Arrow(ArrowOut),
 }
@@ -211,7 +211,7 @@ impl Writer {
             Ok(())
         };
         match (kind, path) {
-            (Container::Rsf, _) => Ok(Writer::Rsf(Output::create_guarded(path, layout, inputs)?)),
+            (Container::Rsf, _) => Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, inputs)?)),
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {
                 bail!("a zarr store is a directory, so it can't go to standard output; name the output")

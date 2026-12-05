@@ -43,7 +43,7 @@ impl Mapped {
 }
 
 /// An RSF file open for reading.
-pub struct Input {
+pub struct RsfIn {
     pub header: Header,
     /// The header's path, or None for stdin.
     pub path: Option<PathBuf>,
@@ -91,22 +91,22 @@ fn map_file(f: &File) -> Result<Option<Mmap>> {
     Ok(Some(unsafe { Mmap::map(f)? }))
 }
 
-impl super::Source for Input {
+impl super::Source for RsfIn {
     fn read(&mut self, buf: &mut [u8]) -> Result<()> {
         self.read_exact(buf)
     }
 }
 
-impl Input {
+impl RsfIn {
     /// Open `path`, or stdin when None. The binary is located and, when
     /// it can be measured, held to the size the header declares.
-    pub fn open(path: Option<&Path>) -> Result<Input> {
+    pub fn open(path: Option<&Path>) -> Result<RsfIn> {
         Self::open_after(path, Vec::new())
     }
 
-    /// [`Input::open`] of a pipe whose first bytes, `head`, were already
+    /// [`RsfIn::open`] of a pipe whose first bytes, `head`, were already
     /// read off it (to tell RSF from an arrow stream).
-    pub(crate) fn open_after(path: Option<&Path>, head: Vec<u8>) -> Result<Input> {
+    pub(crate) fn open_after(path: Option<&Path>, head: Vec<u8>) -> Result<RsfIn> {
         let name = path.map(|p| p.display().to_string()).unwrap_or_else(|| "stdin".into());
         // a named file is opened and owned; stdin is borrowed through a
         // handle that never closes it
@@ -196,7 +196,7 @@ impl Input {
                 Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..want }, 0)
             }
         };
-        Ok(Input { header, path: path.map(Path::to_path_buf), binary, src })
+        Ok(RsfIn { header, path: path.map(Path::to_path_buf), binary, src })
     }
 
     /// The whole binary as one slice, when it is memory-mapped.

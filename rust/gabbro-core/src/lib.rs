@@ -28,7 +28,7 @@ pub mod real;
 
 pub use axis::{Axis, MAX_DIM};
 pub use error::{Error, ErrorKind, Result};
-pub use io::{Format, Header, Input, Layout, Output, Precision, Sample};
+pub use io::{Format, Header, RsfIn, Layout, RsfOut, Precision, Sample};
 pub use meta::{Kv, Meta};
 pub use real::Real;
 

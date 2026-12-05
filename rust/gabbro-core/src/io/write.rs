@@ -64,7 +64,7 @@ enum Stage {
 /// An RSF file open for writing. Set the header, then write the binary;
 /// the header goes out on the first write. Dropped without `finish`, it
 /// removes what it made, so a failed run leaves nothing plausible behind.
-pub struct Output {
+pub struct RsfOut {
     pub header: Header,
     stamp: Option<String>,
     /// The header's file, unless it is a pipe.
@@ -88,19 +88,19 @@ fn stream(w: impl Write + 'static) -> Stream {
     BufWriter::with_capacity(1 << 20, Box::new(w))
 }
 
-impl Output {
+impl RsfOut {
     /// Plan `path`'s binary (or stdout's, when None) by `layout` and
     /// create the header file.
-    pub fn create(path: Option<&Path>, layout: Layout) -> Result<Output> {
+    pub fn create(path: Option<&Path>, layout: Layout) -> Result<RsfOut> {
         Self::create_guarded(path, layout, &[])
     }
 
-    /// [`Output::create`], refusing first an output whose header or binary
+    /// [`RsfOut::create`], refusing first an output whose header or binary
     /// is one of `inputs` (a tool cannot read a file and overwrite it; a
     /// mapped input would be cut from under its reader). Every check is
     /// made before the output exists, so a refusal leaves nothing to
     /// clean up and touches no file.
-    pub fn create_guarded(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<Output> {
+    pub fn create_guarded(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<RsfOut> {
         let mut note = None;
         let (hdr_file, binary, hdr): (Option<Target>, Binary, Stream) = match path {
             None => match Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
@@ -141,7 +141,7 @@ impl Output {
                 (Some(Target { path: p.to_path_buf(), made: meta.is_none() }), binary, stream(f))
             }
         };
-        Ok(Output { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), note })
+        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), note })
     }
 
     /// This writer's own history line, emitted after the inherited ones.
@@ -244,7 +244,7 @@ impl Output {
     }
 }
 
-impl super::Sink for Output {
+impl super::Sink for RsfOut {
     fn start(&mut self, m: &crate::meta::Meta, fmt: crate::io::Format) -> Result<crate::io::Format> {
         // RSF has no double complex: it is written as native_complex, each
         // part rounded once, as gb fft1 writes a double input's spectrum
@@ -255,11 +255,11 @@ impl super::Sink for Output {
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        Output::write(self, bytes)
+        RsfOut::write(self, bytes)
     }
 }
 
-impl Drop for Output {
+impl Drop for RsfOut {
     fn drop(&mut self) {
         if !matches!(self.stage, Stage::Done) {
             self.discard();

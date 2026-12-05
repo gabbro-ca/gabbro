@@ -54,5 +54,5 @@ pub use format::{decode, encode, Format, Precision, Sample};
 pub use header::{is_reserved, Header};
 pub use any::{Container, Reader, Writer};
 pub use block::Block;
-pub use read::Input;
-pub use write::{Layout, Output};
+pub use read::RsfIn;
+pub use write::{Layout, RsfOut};
