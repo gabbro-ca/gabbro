@@ -218,7 +218,7 @@ impl BandpassPlan {
 }
 
 /// Filter `data`, traces of `n1` samples at interval `d1` laid end to end
-/// (RSF order, axis 1 fastest), along axis 1 in place. See the module
+/// (axis 1 fastest), along axis 1 in place. See the module
 /// docs for the filter; the refusals are [`Bandpass::validate`]'s and
 /// [`BandpassPlan::new`]'s.
 pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: f64, params: &Bandpass) -> Result<()> {

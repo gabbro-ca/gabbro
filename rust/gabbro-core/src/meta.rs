@@ -99,7 +99,7 @@ impl Kv {
     }
 }
 
-/// The axes (RSF order, axis 1 first), the free header keys in order, and
+/// The axes (axis 1 first), the free header keys in order, and
 /// the history lines of a hypercube: its header without the format and
 /// where the samples are.
 #[derive(Debug, Clone, Default, PartialEq)]

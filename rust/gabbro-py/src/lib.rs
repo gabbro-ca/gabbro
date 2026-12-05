@@ -56,8 +56,8 @@ pub(crate) fn err(e: gabbro_core::Error) -> PyErr {
     }
 }
 
-/// RSF counts (axis 1 first) of a numpy shape.
-pub(crate) fn rsf_shape(shape: &[usize]) -> Vec<usize> {
+/// The axis counts (axis 1 first) of a numpy shape.
+pub(crate) fn counts_of_shape(shape: &[usize]) -> Vec<usize> {
     shape.iter().rev().copied().collect()
 }
 

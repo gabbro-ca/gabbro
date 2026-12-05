@@ -5,7 +5,7 @@
 // Provenance: port of tools/fft1/main.c; the transform is the realfft crate
 // in place of the vendored PocketFFT.
 
-//! Traces are contiguous slices in RSF order, axis 1 fastest: trace `t`
+//! Traces are contiguous slices, axis 1 fastest: trace `t`
 //! of a real input is `input[t * n1..(t + 1) * n1]`, and of a half
 //! spectrum `spec[t * nc..(t + 1) * nc]` with `nc = nfft / 2 + 1`.
 //!

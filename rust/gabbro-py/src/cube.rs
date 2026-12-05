@@ -18,7 +18,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
 use crate::io::{dtype_from, open, write_rsf};
-use crate::{err, rsf_shape};
+use crate::{err, counts_of_shape};
 
 /// Axis(n, d=1.0, o=0.0, label=None, unit=None)
 ///
@@ -132,9 +132,9 @@ pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
     Ok(m.keys)
 }
 
-/// The shape of an array-like (its `shape`), RSF order.
+/// The counts of an array-like's axes (its `shape` reversed), axis 1 first.
 pub(crate) fn counts_of(data: &Bound<'_, PyAny>) -> PyResult<Vec<usize>> {
-    Ok(rsf_shape(&data.getattr("shape")?.extract::<Vec<usize>>()?))
+    Ok(counts_of_shape(&data.getattr("shape")?.extract::<Vec<usize>>()?))
 }
 
 /// Whether `ob` can be a cube's storage as it is: anything with a `shape`,
@@ -273,7 +273,7 @@ fn shortcut(
 
 /// Cube(data, axes=None, keys=None, history=None)
 ///
-/// An array with what its header says: the axes (RSF order, axis 1 first,
+/// An array with what its header says: the axes (axis 1 first,
 /// numpy's last), the free keys and the history lines. What a `gb` tool
 /// reads and writes, held in memory or memory-mapped. Axes default to unit
 /// ones (d=1, o=0). The core's `Meta` and a numpy array; `keys` and

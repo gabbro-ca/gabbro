@@ -88,7 +88,7 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     out
 }
 
-/// Swap axes `a` and `b` (1-based, RSF order, axis 1 fastest) of `src`,
+/// Swap axes `a` and `b` (1-based, axis 1 fastest) of `src`,
 /// a cube of `esize`-byte elements with counts `shape`. The whole output
 /// is returned; see [`Plan::transpose_chunked`] to stream it instead.
 pub fn transp(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {

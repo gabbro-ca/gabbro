@@ -180,8 +180,7 @@ fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) ->
     })
 }
 
-/// Triangle smoothing of `data`, a contiguous array in RSF order (axis 1
-/// fastest) with axis lengths `shape`, in place.
+/// Triangle smoothing of `data`, a contiguous array with axis 1 fastest with axis lengths `shape`, in place.
 ///
 /// For each axis `k` whose `rect[k]` (r) is above 1, every line along
 /// that axis becomes

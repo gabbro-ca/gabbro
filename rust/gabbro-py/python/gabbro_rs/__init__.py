@@ -17,7 +17,7 @@ does, without a subprocess or an intermediate file.
 
 ``Cube`` and ``Axis`` are Rust types (the core's ``Meta`` and ``Axis``),
 so Python and the CLI share one implementation of every header rule.
-Axes are in RSF order (axis 1 first), which is numpy's last axis: a cube
+Axes are listed axis 1 first, and axis 1 is numpy's last axis: a cube
 of shape ``(n3, n2, n1)`` has ``axes == (axis1, axis2, axis3)``.
 
 A cube's samples can be any array-like: numpy, or a ``zarr.Array`` for a

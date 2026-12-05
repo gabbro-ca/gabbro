@@ -8,9 +8,10 @@
 //!
 //! * the model: an [`Axis`] and a hypercube's [`Meta`] (axes, free keys,
 //!   history), with no knowledge of any file format;
-//! * the kernels (`kernels`): plain functions over slices in RSF order
-//!   (axis 1 fastest), plus each tool's rule from one `Meta` to the next;
-//! * `io`: RSF files, their headers, the standard streams and GB_DATAPATH;
+//! * the kernels (`kernels`): plain functions over slices with axis 1
+//!   fastest, plus each tool's rule from one `Meta` to the next;
+//! * `io`: RSF files, Zarr stores and Arrow streams, the element types,
+//!   the standard streams and GB_DATAPATH;
 //! * `pipeline`: a chain of tools run in one pass, fusing the steps that
 //!   work on whole traces (it is the one layer that uses both of the above).
 //!
