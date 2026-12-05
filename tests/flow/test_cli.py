@@ -1366,11 +1366,20 @@ def main():
           and 'not submitted' not in out, f'{st} {det}: {out}')
     rrun('run')
     (rdir / 'flow.py').write_text(FLOWFILE % {'dd_type': 'bogus'})
-    rrun('run', expect=1)
     st, det, out = stale_detail('convert')
-    check('after a refused run a stale row says what changed',
+    check('after an edit a stale row says what changed',
           (st, det) == ('stale', 'param type changed (int -> bogus)')
           and 'upstream convert will rebuild' in out, f'{st} {det}: {out}')
+    ## once the run refuses it, the task reads failed with its error
+    ## (issue #290) and the task after it stays stale behind it.
+    rrun('run', expect=1)
+    st, det, out = stale_detail('convert')
+    cst, cdet, _ = stale_detail('copy')
+    check('after a refused run the row says failed, and the next stale',
+          st == 'failed' and det.startswith('in the run of ')
+          and 'type=bogus' in det and cst == 'stale'
+          and 'upstream convert will rebuild' in cdet,
+          f'{st} {det} / {cst} {cdet}: {out}')
 
     ## pet-peeve 15: one gb run at a time per flow. a lock file in
     ## the workdir names the holder; a second run or a clean is
