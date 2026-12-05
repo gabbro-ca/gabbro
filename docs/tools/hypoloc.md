@@ -102,6 +102,7 @@ outputs are named files. Float data only.
 | `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
+| `boot=` | int | `-` | a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9) |
 
 ## Examples
 
