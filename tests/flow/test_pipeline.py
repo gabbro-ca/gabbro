@@ -52,6 +52,7 @@ atexit.register(tidy, GB_DATAPATH_DIR)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
+from gabbro import tools as T                                      # noqa: E402
 from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
                          ProcExecutor, Task, ToolInfo, describe, resolve)
 
@@ -691,6 +692,71 @@ def main():
           and prov['output_hash'] ==
           fresh.file_digest(str(hw / 'big.rsf'), verify='hash'),
           f'ran {done}')
+
+    ## the universal options in a pipeline stage (issue #289): out= and
+    ## output= are taken on the last stage naming the task's output,
+    ## verbose= as a parameter like any other, which reaches the tool
+    ## and the key; input=, pack= and binary= are refused, the
+    ## engine's to set in a pipeline, in a sentence saying what to
+    ## write instead. out= is the control, taken before as now.
+    uw = work / 'universal'
+    uw.mkdir()
+
+    def uflow(**opt):
+        f = Flow(workdir=uw / '.gabbro')
+        f.resolver = resolve
+        raw = f.run(str(uw / 'raw.rsf'),
+                    pipeline=[T.spike(n1=100, n2=4, k1=50)])
+        f.run(str(uw / 'sm.rsf'), inputs=[raw],
+              pipeline=[T.smooth(rect1=5, **opt)])
+        return f
+
+    def refusal(**opt):
+        try:
+            uflow(**opt)
+            return 'no error'
+        except FlowError as exc:
+            return str(exc)
+
+    for opt in ('out', 'output'):
+        try:
+            f = uflow(**{opt: str(uw / 'sm.rsf')})
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'{opt}= naming the task output on the last stage is taken',
+              done == 2 and attr(build, 'max', uw / 'sm.rsf') == '0.2'
+              and f.stale() == set(), f'ran {done}: {err}')
+        shutil.rmtree(uw)
+        uw.mkdir()
+        got = refusal(**{opt: str(uw / 'other.rsf')})
+        check(f'{opt}= naming another file is refused',
+              got == f"smooth: {opt}= may only name the task output "
+                     f"{str(uw / 'sm.rsf')!r}, on the last stage", got)
+    try:
+        f = uflow()
+        f.run(executor=ProcExecutor(f))
+        fv = uflow(verbose=True)
+        stale = fv.stale()
+        done, err = fv.run(executor=ProcExecutor(fv)), ''
+    except (FlowError, ProcError) as exc:
+        stale, done, err = None, 0, str(exc)
+    side = json.loads((uw / 'sm.rsf.prov.json').read_text()) \
+        if (uw / 'sm.rsf.prov.json').exists() else {}
+    check('verbose= is taken, reaches the tool, and is part of the key',
+          stale == {'sm'} and done == 1
+          and side.get('stages', [{}])[0].get('params', {}).get('verbose')
+          == 'y', f'{stale} ran {done}: {err}')
+    for opt, val, instead in (
+            ('input', str(uw / 'raw.rsf'), 'list the file in inputs= instead'),
+            ('pack', True, "write f.run(..., pack=False) to split the "
+                           "task's output instead"),
+            ('binary', 'beside', "write f.run(..., pack=False) to split "
+                                 "the task's output instead")):
+        got = refusal(**{opt: val})
+        check(f'{opt}= in a stage is refused as the engine\'s to set',
+              got == f'smooth: {opt}= is a universal option the engine '
+                     f'sets in a pipeline; {instead}', got)
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

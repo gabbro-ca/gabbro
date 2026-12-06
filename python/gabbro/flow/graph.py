@@ -175,6 +175,17 @@ def max_positional_inputs(inputs):
     return n
 
 
+## the universal options a pipeline stage may not carry, the engine's
+## to set there, each with what to write instead (issue #289)
+_SPLIT       = "write f.run(..., pack=False) to split the task's output instead"
+_STAGE_SETS  = {'input':  'list the file in inputs= instead',
+                'pack':   _SPLIT,
+                'binary': _SPLIT}
+
+## universal options that are no parameter: each makes a tool say
+## something about itself instead of running
+_NOT_PARAMS  = frozenset(('help', 'version', 'describe'))
+
 ## what the plan says of a task whose job completed while its output is
 ## not yet visible here (issue #233)
 HELD_REASON = ('its job completed, and its output is not visible here '
@@ -192,6 +203,7 @@ class ToolInfo:
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
     layout:      bool  = False  # declares pack=; the engine may pass it
+    universal:   tuple = ()     # --describe's universal option names
     device:      dict  = None   # --describe's device object: kinds and
                                 # cuda_built; None means cpu-only
     max_inputs:  int   = None   # inputs read by position; None is no
@@ -1072,17 +1084,20 @@ class Flow:
                         f'itself, or set f.resolver = gabbro.flow.resolve; '
                         f'f.tool(describe(<binary>)) registers one by hand')
                 self.tool(self.resolver(tool))
-            ## out= is every tool's universal option, not a declared
-            ## param: the last stage may name the task's output with it
-            ## and write it by seek (the executor keeps the redirect)
-            if 'out' in params:
+            ## out= and output= are every tool's universal option, not
+            ## a declared param: the last stage may name the task's
+            ## output with either and write it by seek (the executor
+            ## keeps the redirect); issue #289 for output=
+            for opt in ('out', 'output'):
+                if opt not in params:
+                    continue
                 if i != len(stages) - 1 or \
-                        normpath(params['out']) != target:
-                    raise FlowError(f'{tool}: out= may only name the '
+                        normpath(params[opt]) != target:
+                    raise FlowError(f'{tool}: {opt}= may only name the '
                                     f'task output {target!r}, on the '
                                     f'last stage')
-                params = {k: v for k, v in params.items() if k != 'out'}
-            self._check_params(tool, self.tools[tool], params)
+                params = {k: v for k, v in params.items() if k != opt}
+            self._check_params(tool, self.tools[tool], params, stage=True)
 
         tname = name or Path(target).stem
         self._check_positionals(tname, stages, ins)
@@ -1125,16 +1140,28 @@ class Flow:
             f'not belong in inputs=')
 
     @staticmethod
-    def _check_params(tool, info, params):
+    def _check_params(tool, info, params, stage=False):
         '''plan-time validation: a typo fails here, not at hour six of
         a cluster job. only for tools that declare parameters; a tool
         declaring none (the open-parameter tools, and hand-built
-        ToolInfos) is checked by the tool itself at runtime.'''
+        ToolInfos) is checked by the tool itself at runtime. a
+        universal option the tool lists passes as a declared one does
+        (issue #289), except in a pipeline stage, where the engine
+        places the input and lays out the output: there input=,
+        pack= and binary= are refused, open tools included, saying
+        what to write instead.'''
+        uni = set(info.universal or ()) - _NOT_PARAMS
+        if stage:
+            for k in params:
+                if k in uni and k in _STAGE_SETS:
+                    raise FlowError(f'{tool}: {k}= is a universal option '
+                                    f'the engine sets in a pipeline; '
+                                    f'{_STAGE_SETS[k]}')
         known = info.param_names
         if not known:
             return
         for k in params:
-            if k not in known:
+            if k not in known and k not in uni:
                 close = difflib.get_close_matches(k, known, n=1)
                 hint  = f'; did you mean {close[0]!r}' if close else ''
                 raise FlowError(f'{tool} has no parameter {k!r}{hint}')

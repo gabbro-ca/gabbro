@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-03 19:27 MST
+Updated 2026-12-05 21:54 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -426,7 +426,7 @@ offset.rsf.prov.json
   `gbheadermath` read the table and not the data. A pipeline stage
   does not take `input=`, which is why `offset` is not a pipeline:
   `gb plan` answers
-  `headermath has no parameter 'input'`.
+  `headermath: input= is a universal option the engine sets in a pipeline; list the file in inputs= instead`.
 
 One warning, a known defect (issue 232): never list a second file in
 the `inputs=` of a pipeline whose first tool reads one input, unless a

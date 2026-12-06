@@ -917,7 +917,12 @@ def gen_python(tools, universal):
     out.append('spellings y, n, yes, no, true, false, 1, 0 in any case,')
     out.append('passed on as given; a string parameter passes through as')
     out.append('given. The universal options (input, output, out, pack,')
-    out.append('verbose, binary) are accepted by every function. Tools')
+    out.append('verbose, binary) are accepted by every function. As a')
+    out.append('stage of a pipeline a function may carry out= or output=')
+    out.append("on the last stage, naming the task's output, and")
+    out.append('verbose=; input=, pack= and binary= the engine sets')
+    out.append('there itself, and the plan refuses them: list the file')
+    out.append('in inputs=, or write f.run(..., pack=False). Tools')
     out.append('with open parameters (put, math) take extra keywords')
     out.append('as-is.')
     ## the names python reserves, spelled with the pep8 trailing
