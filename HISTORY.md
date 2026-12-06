@@ -135,6 +135,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7c7c0ddd` (2026-12-05) Merge docs-413-sigpipe: the guide says why a pipeline of gabbro tools inside a SLURM job prints Broken pipe and how to start it with the default (closes #413); HISTORY kept newest first
+- `433c476f` (2026-12-05) Merge fix-312-smoke: the smoke suite fails a check after which a stage printed on stderr, and runs with SIGPIPE at its default even where ci or SLURM ignores it (closes #312); HISTORY kept newest first
+- `0027320e` (2026-12-05) Merge fix-269-287: pickpanel refout= writes the picked curve as the pairs ref= reads (closes #269), and sac.read returns a version 6 header float as its shortest decimal (closes #287); HISTORY kept newest first
 - `c39fb983` (2026-12-05) docs: inside a SLURM job a pipeline of your own says Broken pipe when a later stage stops early, and the guide says why and how to start it with SIGPIPE's default
 - `d0fcba74` (2026-12-05) tests: the smoke suite runs with SIGPIPE at its default action, so a writer whose reader has gone says nothing to the guard
 - `2f2b8344` (2026-12-05) sac: read returns a float word of the header as the shortest decimal that names its four-byte float
