@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -22,7 +22,9 @@ description = """
 Values are printed in storage order, axis 1 varying fastest,
 each line prefixed with the index of its first element. A
 negative count and a number below one are refused. The input
-streams block by block; nothing is held whole.
+streams block by block; nothing is held whole. The listing is
+text on the standard output, or in the file output= (out=, -o)
+names. It is of one file: a second is refused.
 """
 
 [[input]]
@@ -35,6 +37,23 @@ doc    = "the file to print; stdin when no file is named"
 title   = "Print a short trace with its indices"
 cmd     = "{gb}spike n1=5 k1=3 | {gb}disfil"
 expect  = "0:             0            0            1            0            0"
+
+[[example]]
+title   = "The listing in a file, with output= (out= and -o do the same)"
+cmd     = '''
+{gb}spike n1=5 k1=3 pack=y > a.rsf
+{gb}disfil a.rsf output=values.txt
+cat values.txt'''
+expect  = "0:             0            0            1            0            0"
+
+[[example]]
+title   = "A second file is refused: a listing is of one file"
+cmd     = '''
+{gb}spike n1=5 pack=y > a.rsf
+{gb}spike n1=5 pack=y > b.rsf
+{gb}disfil a.rsf b.rsf'''
+expect  = "disfil: expected one input, got 2: a report is of one file, and output= names where it is written"
+refuses = true
 
 [[param]]
 name = "number"

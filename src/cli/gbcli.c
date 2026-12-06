@@ -11,6 +11,7 @@
  * Provenance: original work.
  */
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -813,6 +814,49 @@ gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err)
     return gb_open_write(path, err);
 }
 
+/* where a tool that prints a report (attr, disfil, in) writes it. a
+ * report is text, not rsf: no positional is its destination and
+ * gb_open_write does not serve. -o/--output or out= names the file,
+ * resolved by gbcli_output and held to its same-file rule, and *path
+ * is that name, or null for the standard output. with one set the
+ * tool reports on one file, and a second, which could get no answer,
+ * is refused rather than ignored (issue #282). nothing is created
+ * here. */
+int gbcli_report_output(const gb_args *a, int one, const char **path,
+                        gb_error *err)
+{
+    int n = a->npos + (gbcli_has(a, "input") ? 1 : 0);
+
+    *path = NULL;
+    if (one && n > 1)
+        return gb_error_set(err, GB_E_USAGE, "expected one input, got %d: a "
+                            "report is of one file, and output= names where "
+                            "it is written", n);
+    return gbcli_output(a, -1, path, err);
+}
+
+/* the report's file takes the place of the standard output, so the
+ * tool prints as it always did and a child it starts (the python side
+ * of in, for a store) writes there too. called once the tool has its
+ * input, so that a refusal leaves no file behind; a null path is the
+ * standard output and nothing is done. */
+int gbcli_report_begin(const char *path, gb_error *err)
+{
+    int fd, en;
+
+    if (path == NULL) return 0;
+    fflush(stdout);
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0 && dup2(fd, STDOUT_FILENO) >= 0) {
+        if (fd != STDOUT_FILENO) close(fd);
+        return 0;
+    }
+    en = errno;
+    if (fd >= 0) close(fd);
+    return gb_error_set(err, GB_E_IO, "cannot create '%s': %s", path,
+                        strerror(en));
+}
+
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err)
 {
@@ -957,10 +1001,50 @@ done:
     return gb_error_set(err, GB_E_NOMEM, "cannot compose the history line");
 }
 
-int gbcli_wants_usage(const gb_args *a, int argc)
+static int wants_usage(const gb_args *a, int argc)
 {
     if (a->help) return 1;
     return argc <= 1 && isatty(fileno(stdin));
+}
+
+/* whether a call that names no input reads the standard input, by
+ * the registry: the tool has one input to name, a row whose count is
+ * one or one or more. a row with an = in its name is a parameter's
+ * file and is not counted; a generator has none, math may have none,
+ * and a tool that wants two (convolve, correlate, interleave) refuses
+ * such a call before it reads anything. */
+static int reads_stdin_unnamed(const gb_tool *tool)
+{
+    int i, need = 0;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "one") == 0 ||
+            strcmp(in->count, "one or more") == 0) need += 1;
+        else if (strcmp(in->count, "two or more") == 0) need += 2;
+    }
+    return need == 1;
+}
+
+/* a call with parameters is not asking for the usage, and with no
+ * input named and a terminal on standard input it used to read the
+ * keyboard without a word. one line says where the input is looked
+ * for, and the read goes on as before, for whoever does type a
+ * header (issue #266). the line is printed here, before the tool
+ * checks its parameters, so it claims no read: a refusal may follow. */
+int gbcli_wants_usage(const gb_args *a, int argc)
+{
+    if (wants_usage(a, argc)) return 1;
+    if (a->npos == 0 && !gbcli_has(a, "input") && !a->describe &&
+        !a->version && reads_stdin_unnamed(gb_tool_find(a->prog)) &&
+        isatty(fileno(stdin)))
+        fprintf(stderr, "%s: no input is named and the standard input is "
+                "a terminal: name an rsf file or pipe one in, or type it "
+                "here\n", a->prog);
+    return 0;
 }
 
 static void json_str(const char *s)
@@ -1436,7 +1520,9 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
         gbcli_free(&a);
         return 0;
     }
-    if (gbcli_wants_usage(&a, argc)) {
+    /* the python side refuses a terminal for an input itself, so the
+     * usage test alone, without the line gbcli_wants_usage adds. */
+    if (wants_usage(&a, argc)) {
         gbcli_usage(gb_tool_find(name), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);

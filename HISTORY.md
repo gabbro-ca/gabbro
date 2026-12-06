@@ -135,11 +135,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `715edc54` (2026-12-06) attr, disfil, in: a second file is refused by attr and disfil, and output=, out= and -o write the report to the file named
 - `06615e1e` (2026-12-05) Merge fix-260-complex-refusal into f-batch-2: a complex file is refused with the truth, not with run dd first, and dd says when it drops an imaginary part (#260); HISTORY kept newest first
 - `e8abfe9c` (2026-12-05) tools: a complex file is refused with the truth, not with "run dd first", and dd says when it drops an imaginary part
 - `6f008fbe` (2026-12-05) Merge fix-segy-headers into f-batch-2: nmo, inmo, mutter, velan and slant say in one line that axis 2 is still a trace number (#284); HISTORY kept newest first
+- `8308f6c6` (2026-12-05) gb: the stale-link message names the launcher of a tool tree too, and the guide says what a --root header states
 - `aed62fb1` (2026-12-05) nmo, inmo, mutter, velan, slant: an axis 2 that is still a trace number is said so in one line on stderr
 - `156d70f0` (2026-12-05) Merge fix-239-orphans into f-batch-2: gb orphans --remove names the directories it read and warns of moved headers, and --read DIR adds to them (#239); HISTORY kept newest first
+- `0db395c5` (2026-12-05) cli: a tool given parameters and no input at a terminal says so in one line, then reads
 - `e6f58cf0` (2026-12-05) orphans: --remove names the directories it read and warns of moved headers, and --read DIR adds to them
 - `503c10bb` (2026-12-05) Merge fix-segy-headers into f-batch-1: writing SEG-Y or SU, convert places the rows of a header table by their names (#288); HISTORY kept newest first
 - `38596738` (2026-12-05) Merge fix-cli-inputs into f-batch-1: convert and the picture tools say a folder or an unreadable input in one line (#395), gb gives SIGPIPE its default action back (#418), --help is gb doc on stdout (#257), and cat, add and interleave say a stdin they do not read (#248); HISTORY kept newest first

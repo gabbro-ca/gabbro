@@ -297,9 +297,12 @@ int main(int argc, char **argv)
      * as outside one (issue #418). */
     signal(SIGPIPE, SIG_DFL);
 
-    /* argv[0] dispatch: <prefix>in resolves to the `in` tool. a link
-     * named after no tool (stale, from a removed one) says so, rather
-     * than falling through to the launcher and blaming argv[1]. */
+    /* argv[0] dispatch: <prefix>in resolves to the `in` tool. a name
+     * after no tool says so, rather than falling through to the
+     * launcher and blaming argv[1]: it is a link left by a removed
+     * tool, or the launcher of a tool tree outside the checkout that
+     * was given a name with the prefix, and the message names both
+     * (issue #308). */
     if (strncmp(base, GB_CLI_PREFIX, plen) == 0 && base[plen] != '\0') {
         tool = gb_tool_find(base + plen);
         if (tool != NULL) {
@@ -307,8 +310,10 @@ int main(int argc, char **argv)
                 return run_lineage(argc - 1, argv + 1);
             return tool->run(argc, argv);
         }
-        fprintf(stderr, "%s: no tool named '%s' (this link is stale). "
-                "try `%s list`.\n", GB_CLI_PREFIX, base + plen, GB_CLI_PREFIX);
+        fprintf(stderr, "%s: no tool named '%s': %s is a stale link, or a "
+                "tool tree's launcher, whose name must not begin with %s. "
+                "try `%s list`.\n", GB_CLI_PREFIX, base + plen, base,
+                GB_CLI_PREFIX, GB_CLI_PREFIX);
         return 1;
     }
 

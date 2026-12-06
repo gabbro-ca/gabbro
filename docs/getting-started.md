@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 23:28 MST
+Updated 2026-12-05 23:56 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -158,6 +158,17 @@ never litters scratch with `sfwindow349tgiuj5g`-style leftovers. A
 shell redirect (`> out.rsf`) has a file behind it and is treated as
 the named output it is.
 
+A terminal is treated as a pipe. A tool whose output goes to the
+screen, because the redirect was left off or a pipeline ends without
+one, writes the header and then the binary there, bytes that are not
+text, at exit 0 and without a message: end a pipeline with a
+redirect, or with `gbin`, `gbattr` or `gbdisfil`, which print text.
+On the input side a tool given parameters and no input, with a
+terminal for its standard input, says so in one line
+(`window: no input is named and the standard input is a terminal:
+name an rsf file or pipe one in, or type it here`) and then reads
+the terminal, as a tool with a pipe reads the pipe.
+
 Under `GB_DATAPATH` the binary's path mirrors the header's own
 location (`myhome/<path under home>/name@`, or the absolute directory
 elsewhere; home is the passwd entry and a symlinked spelling resolves
@@ -263,7 +274,12 @@ is how a tool in the middle of a pipe also takes a named file:
 `gbcat axis=2 - other.rsf`. Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
 `-` names it, and every positional of theirs is an input: their
-output is the redirect or `-o`.
+output is the redirect or `-o`. The three tools that print a report
+(`in`, `attr`, `disfil`) take inputs only as well: `in` reports on
+every file named, `attr` and `disfil` on one, and a second is refused
+(`attr: expected one input, got 2: a report is of one file, and
+output= names where it is written`). The report is text on stdout, or
+in the file `-o`, `output=` or `out=` names.
 
 Unknown parameters are refused at parse time, not bound and
 misread. One exception by design: `put` and `math` accept keys they

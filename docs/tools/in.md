@@ -22,7 +22,9 @@ number bare, anything else quoted. For either, --json also carries
 the free keys under "keys" and the history lines under "history".
 Describing a store needs a python3 with numpy and zarr on PATH;
 rsf files need nothing. Only the header is read; the binary is
-measured, never loaded.
+measured, never loaded. Every file named is reported on, in
+order, as text on the standard output, or in the file output=
+(out=, -o) names.
 
 ## Inputs
 
@@ -62,6 +64,20 @@ prints:
 
 ```
 note="field"
+```
+
+**The report in a file, with -o (output= and out= do the same)**
+
+```sh
+gbspike n1=100 d1=0.004 pack=y > a.rsf
+gbin a.rsf -o report.txt
+cat report.txt
+```
+
+prints:
+
+```
+n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
 ```
 
 **A chunkstore answers the same question in the same shape**

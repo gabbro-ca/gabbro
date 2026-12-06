@@ -1763,12 +1763,13 @@ onpty() {
     # pty.out and its stderr in pty.err. prints the exit status, or
     # "waits" when the tool was still reading after the seconds given
     # (it is stopped then), or "nopty" where the machine has no
-    # pseudo-terminal.
+    # pseudo-terminal. with eof for the seconds, the end of input
+    # (ctrl-d) is typed at the terminal, and the tool has 10 seconds.
     _wait=$1
     shift
     "$PY" -c '
 import os, subprocess, sys
-wait, work, argv = float(sys.argv[1]), sys.argv[2], sys.argv[3:]
+wait, work, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
 try:
     m, s = os.openpty()
 except (AttributeError, OSError):
@@ -1777,6 +1778,10 @@ except (AttributeError, OSError):
 with open(work + "/pty.out", "wb") as out, open(work + "/pty.err", "wb") as err:
     p = subprocess.Popen(argv, stdin=s, stdout=out, stderr=err)
     os.close(s)
+    if wait == "eof":
+        os.write(m, b"\x04")
+        wait = 10
+    wait = float(wait)
     try:
         print(p.wait(timeout=wait))
     except subprocess.TimeoutExpired:
@@ -1829,6 +1834,60 @@ else
     printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
     skips=$((skips + 1))
 fi
+# ---- parameters, no input, and a terminal on stdin ------------------
+# a tool given parameters and no input, at a terminal, read the
+# keyboard without a word. it now says so in one line and then reads
+# as before: the end of input typed at the terminal is refused as an
+# empty input is. a tool that reads no input (spike, math when it
+# generates), one whose input is named, and one that wants two files
+# (correlate, interleave) and so refuses the call say nothing more
+# than they did; a python-backed tool keeps its own refusal, and the
+# launcher adds no line to it (issue #266).
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+tty_line() {
+    printf '%s: no input is named and the standard input is a terminal: name an rsf file or pipe one in, or type it here\n' "$1"
+}
+for t in "window n1=2" "cat axis=2" "attr want=max" "in --json" "nmo v=2000"; do
+    "$GB"${t%% *} ${t#* } < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+    check "$t at a terminal says its one line, and then reads" "1 0" \
+        "$(onpty eof "$GB"${t%% *} ${t#* }) $( (tty_line "${t%% *}"; cat "$WORK/tty_null.err") | cmp -s - "$WORK/pty.err"; echo $?)"
+done
+check "window n1=2 at a terminal says its line before it waits" "waits 0 0" \
+    "$(onpty 2 "$GB"window n1=2) $(tty_line window | cmp -s - "$WORK/pty.err"; echo $?) $(wc -c < "$WORK/pty.out" | tr -d ' ')"
+check "spike n1=5 at a terminal says nothing" "0 0" \
+    "$(onpty 10 "$GB"spike n1=5 pack=y) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "math generating at a terminal says nothing" "0 0" \
+    "$(onpty 10 "$GB"math n1=5 result=x1 pack=y) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "window with its input named says nothing at a terminal" "0 0 0" \
+    "$(onpty 10 "$GB"window n1=2 pack=y "$WORK/a.rsf") $(wc -c < "$WORK/pty.err" | tr -d ' ') $(onpty 10 "$GB"window n1=2 pack=y -i "$WORK/a.rsf")"
+"$GB"correlate maxlag=3 < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+check "correlate with no file keeps its refusal alone at a terminal" "1 0" \
+    "$(onpty 10 "$GB"correlate maxlag=3) $(cmp -s "$WORK/tty_null.err" "$WORK/pty.err"; echo $?)"
+"$GB"interleave axis=1 < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+check "interleave with no file keeps its refusal alone at a terminal" "1 0" \
+    "$(onpty 10 "$GB"interleave axis=1) $(cmp -s "$WORK/tty_null.err" "$WORK/pty.err"; echo $?)"
+check "the launcher adds no line to a python-backed tool at a terminal" "0" \
+    "$(onpty 10 "$GB"grey out="$WORK/tty.png" > /dev/null; grep -c 'the standard input is a terminal' "$WORK/pty.err")"
+check "a tool with parameters and a pipe on stdin says nothing" "0" \
+    "$("$GB"cp < "$WORK/a.rsf" | "$GB"window n1=2 2>&1 > /dev/null | wc -c | tr -d ' ')"
+else
+    printf 'tools_smoke: skipping 13 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 13))
+fi
+# ---- a name that begins with the prefix and names no tool -----------
+# the launcher reads such a name as a tool's link. it is a link left
+# behind by a tool that is gone, or the launcher of a tool tree
+# outside the checkout that was given a name with the prefix, which
+# then answers every call this way; the message names both (issue
+# #308).
+ln -s "$BUILD/$PREFIX" "$WORK/${PREFIX}gonetool"
+cp "$BUILD/$PREFIX" "$WORK/${PREFIX}mine"
+check "a stale link says what it may be, and exits 1" \
+    "1 $PREFIX: no tool named 'gonetool': ${PREFIX}gonetool is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}gonetool" n1=3 > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
+check "a launcher named with the prefix is told so, whatever it is asked" \
+    "1 $PREFIX: no tool named 'mine': ${PREFIX}mine is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside
