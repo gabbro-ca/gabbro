@@ -80,7 +80,8 @@ cmd     = '''
 {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf
 {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf
 {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf
-{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf
+{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 |
+{gb}put vertical=elevation > r.rsf
 {gb}datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&
 grep datavec_rows t.rsf'''
 expect  = "datavec_rows=\"1\""
@@ -131,7 +132,7 @@ doc  = "one plane of eik='s grid, 1 where a cell without a station may enter on 
 [[param]]
 name = "recs"
 type = "string"
-doc  = "the stations: n1 = 3 (x m, y m, elevation m) in the grid's frame, n2 = stations; must be given"
+doc  = "the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr"
 
 [[param]]
 name = "hv"

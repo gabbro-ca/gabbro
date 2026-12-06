@@ -400,6 +400,29 @@ int gb_tool_ttfield(int argc, char **argv)
         rc = fail_msg("stations= must be n1=3 (x, y, depth) by n2=stations");
         goto done;
     }
+    /* the third column is depth, positive down, where datavec recs=
+     * reads elevation, positive up: the key vertical= says which one a
+     * table holds. the other quantity is refused, and a table that
+     * says nothing is read as before and said (issue #371, ruled
+     * 2026-12-05). */
+    {
+        const char *vert = NULL;
+
+        if (!gb_get_string(sf, "vertical", &vert) || vert[0] == '\0') {
+            fprintf(stderr, "ttfield: stations= does not say whether its third column is elevation or depth "
+                    "(no vertical= in its header) and is taken for depth, positive down\n");
+        } else if (strcmp(vert, "elevation") == 0) {
+            rc = fail_msg("stations= holds elevation, positive up (vertical=\"elevation\" in its header), and "
+                          "ttfield reads depth, positive down; give the stations' depths under "
+                          "vertical=\"depth\"");
+            goto done;
+        } else if (strcmp(vert, "depth") != 0) {
+            fprintf(stderr, "ttfield: stations= says vertical=\"%s\", which is neither \"elevation\" nor "
+                    "\"depth\"\n", vert);
+            rc = 1;
+            goto done;
+        }
+    }
     nsta = (int)(gb_size(sf) / 3);
     if (gb_real_kind(sf) == GB_REAL_DOUBLE) dsta = malloc((size_t)nsta * 3 * sizeof *dsta);
     else                                    sta  = malloc((size_t)nsta * 3 * sizeof *sta);
