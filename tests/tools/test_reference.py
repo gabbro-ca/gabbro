@@ -8221,6 +8221,89 @@ def ref_curve_checks(work, tool, go, o1, d1, vals):
           'needs two', pr.stderr[-400:])
 
 
+def ref_finite_checks(work, tool, go, rfq, rvl, o1, d1, vals, kbad):
+    '''a point of ref= that is not finite, in ftan and eikonal as in
+    pickdisp (part of issue #358): left out and counted on stderr, the
+    run that of the same reference written without the point by numpy.
+    go(ref) as in ref_curve_checks, on bands that lie between the three
+    points (rfq, rvl), so that each point left out moves the outputs;
+    vals is a curve with bins of zero in it, whose bin kbad is made a
+    nan. what is left is held as before, in the sentence the three
+    tools say.'''
+    nref  = f'{tool}: ref= needs increasing frequencies and positive velocities'
+    fnan  = float('nan')
+    finf  = float('inf')
+    refn  = work / f'rc_{tool}_notfinite.rsf'
+    refk  = work / f'rc_{tool}_kept.rsf'
+    where = ('at the first point', 'inside', 'at the last point')
+    drops = [(f'{bad} {where[k]}', k, col, val)
+             for bad, col, val in (('a nan velocity', 1, fnan), ('an infinite velocity', 1, finf),
+                                   ('a nan frequency', 0, fnan))
+             for k in range(3)]
+    drops += [('an infinite frequency at the last point', 2, 0, finf),
+              ('a frequency of minus infinity at the first point', 0, 0, -finf)]
+    stops = [('a velocity of zero', rfq, [rvl[0], 0.0, rvl[2]], 0),
+             ('a negative velocity', rfq, [rvl[0], rvl[1], -rvl[2]], 0),
+             ('a frequency that falls', [rfq[0], rfq[2], rfq[1]], rvl, 0),
+             ('one point left once two that are not finite are out', rfq, [rvl[0], fnan, finf], 2)]
+    base  = np.column_stack([rfq, rvl]).astype(float)
+    v     = np.asarray(vals, float).copy()
+    n, nz = len(v), int(np.sum(v == 0))
+    v[kbad] = fnan
+
+    def pairs(path, pts, dbl):
+        put = write_double if dbl else write_input
+        put(path, np.asarray(pts, dtype='=f8' if dbl else '=f4'),
+            [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(pts), 1.0, 0.0, 'Point', None)])
+
+    for kind, dbl in (('float', False), ('double', True)):
+        pairs(refk, base, dbl)
+        pf, gf = go(refk)
+        kept   = []
+        for k in range(3):
+            pairs(refk, np.delete(base, k, axis=0), dbl)
+            pk, gk = go(refk)
+            kept.append(gk)
+            check(f'[control] {tool} a {kind} ref= written without its point {where[k]} gives '
+                  'other bytes than the three points',
+                  pf.returncode == 0 and pk.returncode == 0 and gf is not None and gk is not None
+                  and not rc_same(gk, gf), pf.stderr[-300:] + pk.stderr[-300:])
+        for what, k, col, val in drops:
+            pts = base.copy()
+            pts[k, col] = val
+            pairs(refn, pts, dbl)
+            pn, gn = go(refn)
+            check(f'{tool} leaves {what} of a {kind} ref= out and counts it on stderr: every '
+                  'output holds the bytes of the same reference without the point',
+                  pn.returncode == 0 and rc_same(gn, kept[k])
+                  and f'{tool}: ref={refn}: 1 of its 3 points are not finite and left out'
+                  in pn.stderr.splitlines(), pn.stderr[-300:])
+        cur = rc_files(work, f'{tool}_notfinite_{kind}', o1, d1, v, dbl=dbl)[0]
+        fq  = (o1 + d1 * np.arange(n)).astype('=f8' if dbl else '=f4')     # [Hz]
+        on  = np.isfinite(v) & (v != 0)
+        pairs(refk, np.column_stack([fq[on], v[on]]), dbl)
+        pn, gn = go(cur)
+        pk, gk = go(refk)
+        said   = pn.stderr.splitlines()
+        zline  = f'{tool}: ref={cur}: {nz} of its {n} frequency bins are zero, outside the ' \
+                 'curve, and left out'
+        nline  = f'{tool}: ref={cur}: 1 of its {n} frequency bins are not finite and left out'
+        check(f'{tool} leaves a nan in a bin of a {kind} curve out and counts it on a line of '
+              'its own, after the bins of zero: every output holds the bytes of the pairs of '
+              'the bins left',
+              pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk) and nz > 0
+              and zline in said and nline in said and said.index(zline) < said.index(nline),
+              pn.stderr[-400:] + pk.stderr[-300:])
+        for what, sfq, svl, nout in stops:
+            pairs(refn, np.column_stack([sfq, svl]), dbl)
+            p, _ = go(refn)
+            said = p.stderr.strip().splitlines()
+            line = f'{tool}: ref={refn}: {nout} of its 3 points are not finite and left out'
+            check(f'{tool} refuses a {kind} ref= with {what} in the sentence it said before',
+                  p.returncode != 0 and said[-1:] == [nref] and (line in said) == (nout > 0),
+                  p.stderr[-300:])
+
+
 def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
@@ -12801,6 +12884,17 @@ def test_ftan(build, work):
         return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
 
     ref_curve_checks(work, 'ftan', ft_go, 0.3, 0.1, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where ftan refused the
+    ## reference: two bands about 1 Hz, between the three points, and
+    ## the curve above with a nan in its bin at 0.9 Hz
+    def ft_go2(rf):
+        p, g = ft_run(build, work, 'rn', vp, rp, f'ref={rf}', 'fmin=0.9', 'fmax=1.1', 'nf=2',
+                      'phi0=0', *win)
+        return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
+
+    ref_finite_checks(work, 'ftan', ft_go2, [0.8, 1.0, 1.2], [1150.0, 1080.0, 1070.0],
+                      0.3, 0.1, vb, 6)
     p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a missing ref=',
@@ -13057,6 +13151,14 @@ def test_eikonal(build, work):
     ref_curve_checks(work, 'eikonal',
                      lambda rf: ek_run(build, work, 'rc', vp, rp, *base, f'ref={rf}',
                                        'stackr=300'), 1.3, 0.4, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where eikonal refused
+    ## the reference: E1's bands, 3.5 and 4.5 Hz, lie between the three
+    ## points, and the curve above takes a nan in its bin at 3.7 Hz
+    ref_finite_checks(work, 'eikonal',
+                      lambda rf: ek_run(build, work, 'rn', vp, rp, *base, f'ref={rf}',
+                                        'stackr=300'),
+                      [3.0, 4.0, 5.0], [1075.0, 1060.0, 1052.0], 1.3, 0.4, vb, 6)
 
     ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
     ## reference 1e-9 m/s off float32's, each as native_double, alone and

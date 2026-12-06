@@ -1,6 +1,21 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-06 07:02 MST
+Updated 2026-12-06 13:04 MST
+
+**Changed 2026-12-06 13:04 MST, part of issue #358, ruled by the maintainer on
+2026-12-06: a point of `ref=` that is not finite is left out and
+counted.** `ftan` and `eikonal` refused a `ref=` with a point, or a
+bin of a curve, whose frequency or velocity is NaN or infinite, in
+"ref= needs increasing frequencies and positive velocities", while
+`pickdisp` leaves such a point out and counts it. The ruling makes
+the three alike: both tools now leave the point or bin out and say
+one line on stderr, "ref=ref.rsf: 1 of its 3 points are not finite
+and left out" ("frequency bins" for a curve, after the count of its
+bins of zero), and every output is that of the same reference written
+without the point, to the bit. What is left is held as before: fewer
+than two points, a frequency that does not rise or a velocity that is
+not positive is refused in the sentence above (sect. 2;
+docs/specs/two-station-v1.md D9). F5 and E1 hold it.
 
 **Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
 read as the curve on its frequency axis.** `ftan` and `eikonal` took
@@ -129,7 +144,11 @@ or one axis whose `unit1` is `Hz`, a velocity per frequency bin as
 $(o_1 + k\thinspace d_1, v_k)$ of the bins that are not zero, in
 the file's type, and held to the same two checks, with one axis of
 another unit or none refused (added 2026-12-06 01:25 MST, issue #358;
-docs/specs/two-station-v1.md D9).
+docs/specs/two-station-v1.md D9). A point of pairs or a bin of a curve
+whose frequency or velocity is not finite is left out and counted in
+one line on stderr, as `pickdisp` leaves it, and the points left,
+two at least, are held to the two checks (added 2026-12-06 13:04 MST,
+part of issue #358; both tools refused such a reference before).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
@@ -448,7 +467,17 @@ Numpy constructions and synthetics with known velocities
   and stderr counts the bins left out; the same velocities one bin up
   the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
   are read as pairs; one axis with no unit, or with `unit1=s`, and a
-  curve with one bin on it, are each refused in one line.
+  curve with one bin on it, are each refused in one line. Added
+  2026-12-06 13:04 MST (part of issue #358): on the same packets and
+  two bands, 0.9 and 1.1 Hz, between the three points of a reference,
+  a NaN or an infinite value in the frequency or the velocity of the
+  first point, the one inside or the last, float and double, gives
+  every output the bytes of the same reference written without the
+  point by numpy, which are not those of the three points, and
+  stderr counts it; a NaN in a bin of the curve above is counted on
+  a line of its own after the bins of zero; a velocity of zero or
+  below, a frequency that falls and a reference with one point left
+  are refused in the sentence.
 - **F6, real data**: the Kilauea `owills` ZZ cube, black-box on
   Wendian, against the program's outputs at `f868090` and against
   `METHODS.md` sect. 11 item 5 (phase velocities of pairs shorter
@@ -474,7 +503,10 @@ Numpy constructions and synthetics with known velocities
   the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
   are read as pairs; one axis with no unit, or with `unit1=s`, and a
   curve with one bin on it, are each refused in one line; the double
-  curve's maps are double.
+  curve's maps are double. Added 2026-12-06 13:04 MST (part of issue
+  #358): with three points of a reference about E1's two bands, and
+  with a NaN in a bin of the curve, the checks F5 makes of a point
+  that is not finite, float and double.
 - **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
   symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
   over a curved front averages its normals, so the map reads fast by

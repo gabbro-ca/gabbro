@@ -1760,11 +1760,13 @@ static const gb_param params_eikonal[] = {
       "one axis with unit1=Hz, a velocity per frequency bin (bin k "
       "at o1 + k d1), the curve pickpanel writes, where a bin of "
       "zero is outside the curve and is left out and counted on "
-      "stderr; one axis with another unit or none is refused, since "
-      "it cannot be told from pairs written in a row; a double one "
-      "making the outputs double; it chooses the phase cycle, the "
-      "near field, the stack's moveout, the continuity's reduced "
-      "time and the source-aware model; must be given", NULL },
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; a double one making the outputs "
+      "double; it chooses the phase cycle, the near field, the "
+      "stack's moveout, the continuity's reduced time and the "
+      "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -2401,10 +2403,12 @@ static const gb_param params_ftan[] = {
       "one axis with unit1=Hz, a velocity per frequency bin (bin k "
       "at o1 + k d1), the curve pickpanel writes, where a bin of "
       "zero is outside the curve and is left out and counted on "
-      "stderr; one axis with another unit or none is refused, since "
-      "it cannot be told from pairs written in a row; it chooses "
-      "the phase cycle, drops pairs shorter than nwl= wavelengths "
-      "and sets the stack's moveout and radius; must be given", NULL },
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; it chooses the phase cycle, "
+      "drops pairs shorter than nwl= wavelengths and sets the "
+      "stack's moveout and radius; must be given", NULL },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "

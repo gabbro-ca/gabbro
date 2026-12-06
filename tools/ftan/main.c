@@ -154,6 +154,26 @@ static int curve_pairs(float *cf, double *cd, int n, double o1, double d1)
     return np;
 }
 
+/* the np pairs of a reference, float (cf) or double (cd), without
+ * those whose frequency or velocity is not finite: the rest moved to
+ * the front in their order, as pickdisp leaves such a point out (part
+ * of issue #358). returns the count of pairs left. */
+static int finite_pairs(float *cf, double *cd, int np)
+{
+    int q, nk = 0;
+
+    for (q = 0; q < np; q++) {
+        const size_t j  = 2 * (size_t)q;
+        const double fq = grid_at(cf, cd, j), vq = grid_at(cf, cd, j + 1);
+
+        if (!isfinite(fq) || !isfinite(vq)) continue;
+        grid_put(cf, cd, 2 * (size_t)nk, fq);
+        grid_put(cf, cd, 2 * (size_t)nk + 1, vq);
+        nk++;
+    }
+    return nk;
+}
+
 /* n samples into a float buffer, or a double one when db is not NULL
  * (float data widened exactly), a short read refused */
 static int read_all(gb_file *f, float *buf, double *db, size_t n, gb_error *e)
@@ -548,12 +568,25 @@ int gb_tool_ftan(int argc, char **argv)
         rc = gbcli_fail(PROG, &e);
         goto done;
     }
-    for (q = 0; q < nrp; q++) {
-        size_t j  = 2 * (size_t)q;
-        double fq = grid_at(crv, dcrv, j), vq = grid_at(crv, dcrv, j + 1);
+    /* a point, or a bin of a curve, that is not finite is left out and
+     * counted, as a bin of zero is and as pickdisp does (part of issue
+     * #358); what is left is held as before */
+    {
+        const int nall = oneax ? axc.n : nrp, nfin = finite_pairs(crv, dcrv, nrp);
+        int       held = nfin >= 2;
 
-        if (!(vq > 0.0) || !isfinite(vq) || !isfinite(fq) ||
-            (q > 0 && !(fq > grid_at(crv, dcrv, j - 2)))) {
+        if (nfin < nrp)
+            fprintf(stderr, PROG ": ref=%s: %d of its %d %s are not finite and left out\n",
+                    gbcli_str(&a, "ref", NULL), nrp - nfin, nall,
+                    oneax ? "frequency bins" : "points");
+        nrp = nfin;
+        for (q = 0; q < nrp && held; q++) {
+            const size_t j  = 2 * (size_t)q;
+            const double fq = grid_at(crv, dcrv, j), vq = grid_at(crv, dcrv, j + 1);
+
+            held = vq > 0.0 && (q == 0 || fq > grid_at(crv, dcrv, j - 2));
+        }
+        if (!held) {
             rc = fail_msg("ref= needs increasing frequencies and positive velocities");
             goto done;
         }
