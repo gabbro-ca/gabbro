@@ -8649,15 +8649,62 @@ def test_ddreloc(build, work):
                 picks, out=work / 'eq_x.rsf')
         check(f'ddreloc L16 an air= {name} is refused in one line, in the words of hypoloc',
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
-    ## no ground in the column of event 0's hypo=: its depth was written as inf
+    ## no ground in the one column of event 0's node, which a step takes it to from a start 30 m east, over the next
+    ## column: its depth was written as inf. until #229 the column was the one under its hypo=, which is now left out
+    col = lambda q: (int(round(q[1] / 50.0)), int(round(q[0] / 50.0)))
     v = read_output(cube).copy()
-    v[int(round(start[0, 1] / 50.0)), int(round(start[0, 0] / 50.0)), :] = np.nan
+    v[col(events[0])] = np.nan
     hole = work / 'eq_hole.rsf'
     write_input(hole, v, list(rsf.open(cube).axes))
+    s = start.copy()
+    s[0, :2] = (events[0][0] + 30.0, events[0][1])
     out = work / 'eq_dd_hole.rsf'
-    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={hypo}', 'mindt=4', picks, out=out)
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={eq_table(work, "ddstep", s)}', 'mindt=4',
+            picks, out=out)
     check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
           p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+    ## an event of hypo= over a column with no ground (#229) met that guard too, after a line of numpy's warning, and
+    ## stopped the run. it is left out as an event off the grid is (L24): written as given, and counted. the start
+    ## errors of the other four have zero mean, so they come back as the five of L5 do
+    resth  = [1, 2, 3, 4]
+    offh   = off.copy()
+    offh[resth] -= offh[resth].mean(0)
+    s = np.c_[np.array(events) + offh, np.zeros(len(events))]
+    v = read_output(cube).copy()
+    v[col(s[0])] = np.nan
+    write_input(hole, v, list(rsf.open(cube).axes))
+    out = work / 'eq_dd_void.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={eq_table(work, "ddvoid", s)}', 'mindt=4',
+            'niter=12', picks, out=out)
+    check('ddreloc L16 runs with event 0 of hypo= over a column with no ground, and says one line',
+          p.returncode == 0 and p.stderr.count('\n') == 1, p.stderr)
+    if p.returncode == 0:
+        h   = read_output(out).reshape(len(events), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('ddreloc L16 an event of hypo= over a column with no ground is not relocated: written as given, with no row '
+              'of weight, and counted',
+              bool((h[:, 4] == (0, 1, 1, 1, 1)).all() and h[0, 5] == 0 and np.array_equal(h[0, :4], s[0].astype('=f4')))
+              and '4 of 5 events relocated' in p.stderr
+              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given'), f'{h} {p.stderr}')
+        check('ddreloc L16 with an event of hypo= over a column with no ground the other four are within 1 m of their '
+              'planted hypocentres', bool(err[resth].max() < 1.0), f'{err}')
+    ## every event of hypo= over such a column, and three of them with two off the grid: refused, and counted by kind
+    for name, deep, want in (('over a column with no ground', (), 'over a column of ground= with no ground'),
+                             ('over a column with no ground or off the grid', (1, 4),
+                              'off the grid of ttp= or over a column of ground= with no ground')):
+        v = read_output(cube).copy()
+        for q in s:
+            v[col(q)] = np.nan
+        write_input(hole, v, list(rsf.open(cube).axes))
+        t = s.copy()
+        t[list(deep), 2] = 1990.0
+        out = work / 'eq_dd_allvoid.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={eq_table(work, "ddallvoid", t)}',
+                'mindt=4', picks, out=out)
+        check(f'ddreloc L16 with every event of hypo= {name} the run is refused in one line that counts them, and nothing '
+              'is written',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and f'5 of the 5 events of hypo= are {want}, and no pair is left without one' in p.stderr, p.stderr)
 
     ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
     ## the depth at 1900 m. an event of hypo= off the grid took part with

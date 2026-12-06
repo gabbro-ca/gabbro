@@ -31,9 +31,10 @@ differences through the travel-time fields, four weighted rows tying
 the mean change of the events in the system to zero, the weights cut
 and then reweighted by Tukey's biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
-the grid of the fields, and an event that hypo= gives off the grid is
-left out and written as given. With pairs= the rows are given, in
-place of finding them. numpy only.
+the grid of the fields, and an event that hypo= gives off the grid,
+or over a column of ground= with no ground, is left out and written as
+given. With pairs= the rows are given, in place of finding them. numpy
+only.
 
 run() reports each iteration on the logger at DEBUG and the summary
 at INFO; the command line prints the first with verbose=y, and the
@@ -190,6 +191,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
+    if dc['void'].any():
+        gone += f'; {int(dc["void"].sum())} of hypo= over a column with no ground, written as given'
     ## an event relocated onto a face of the grid or onto the ground limit is held there, and counted
     for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
                      (int(dc['limit'].sum()), 'the ground limit')):

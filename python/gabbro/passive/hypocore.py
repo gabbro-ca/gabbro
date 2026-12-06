@@ -770,10 +770,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     schedule, and the step cap, the rule of the faces and the ground
     rule of the absolute locations: a step is cut at a face of the
     grid of the fields, and no event in the system leaves the grid.
-    An event given off the grid is out of the system from the start,
-    its rows without weight: it is not active and is not moved. A
-    below_m under the last node of the fields in every column is
-    refused, as in locate_abs.
+    An event given off the grid, or over a column with no ground, is
+    out of the system from the start, its rows without weight: it is
+    not active and is not moved. A below_m under the last node of the
+    fields in every column is refused, as in locate_abs.
     An event relocated onto a face of the grid, or onto the ground
     limit of its column, is held there: face and limit say which, from
     the solution, to the rounding of a float table.
@@ -783,11 +783,12 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     deviation of the reweighting, 0 dropping it.
 
     Returns:
-        dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
-              (n_ev,) whether each event was given off the grid, face
-              and limit (n_ev,) whether each active event ends on a
-              face of the grid (x, y or the last depth node), or else
-              on the ground limit of its column
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w; off
+              and void (n_ev,) whether each event was given off the
+              grid, or on it over a column with no ground; face and
+              limit (n_ev,) whether each active event ends on a face
+              of the grid (x, y or the last depth node), or else on
+              the ground limit of its column
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -805,10 +806,15 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
     off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
                 | (pos[:, 2] < blo[2] - eps[2]))
-    ong      = ~off
-    w0[off[ei] | off[ej]] = 0.0
-    if off.any() and not (w0 > 0).any():
-        fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
+    ## so is an event given over a column of ground= with no ground: no depth there is under the ground
+    void     = ~off & ~np.isfinite(model.z_top(pos[:, 0], pos[:, 1]))
+    out      = off | void
+    ong      = ~out
+    w0[out[ei] | out[ej]] = 0.0
+    if out.any() and not (w0 > 0).any():
+        what = ' or '.join(t for t, k in (('off the grid of ttp=', off), ('over a column of ground= with no ground', void))
+                           if k.any())
+        fail(f'{int(out.sum())} of the {n_ev} events of hypo= are {what}, and no pair is left without one: '
              'nothing to relocate')
     ## the reweighting's scale and counts, from the weights left once the events off the grid are out
     wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
@@ -908,4 +914,4 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, face=face, limit=lim)
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim)

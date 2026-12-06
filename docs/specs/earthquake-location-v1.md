@@ -1,6 +1,38 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-05 22:42 MST
+Updated 2026-12-05 22:47 MST
+
+**Changed 2026-12-05 22:47 MST, issue #229: `ddreloc` leaves out an event
+that `hypo=` gives over a column with no ground.** The ground limit of
+such a column is minus infinity. An event given over one was put on
+it, and the run ended at the last guard of #113, after a line of
+numpy's warning, with the words "event 0 has a location that is not
+finite": one event stopped the catalogue. Where a step took such an
+event out of its column it went on from the last node of the fields:
+with no ground under any of the five events of L5 and two of them
+given below the last node, the run exited 0 with 3 of 5 relocated,
+written 1201 to 1254 m from where they are. `hypoloc` refuses a start
+over such a column (sect. 4 item 8), and the notes of #113 and #116
+left a check like it with #112, which did not make it. The check is
+now that of #112 for an event off the grid, by the same steer ("a flag
+is fine, don't narrow or over-reject"): the event is out of the system
+from the start, its rows carry no weight, it is written as given with
+columns 5 and 6 at 0, and the summary line counts it, apart from the
+events off the grid (sect. 2, sect. 5 item 4, D17). When no pair is
+left without an event of either kind the run is refused in one line
+that counts them and names the kinds. On L5's inputs with no ground in
+the column under event 0 of `hypo=`, the run is taken and says one
+line, "4 of 5 events relocated", and the other four are found to
+0.00 m where their start errors have zero mean. Two things stay as
+they were: a step that takes an event over such a column is still
+taken, and that event still ends at the last guard (`ddreloc` has not
+the rule of #85); and times are still interpolated across such columns
+(D12). On valid input nothing changes: every file that the two tools
+write in the location group of the reference suite, in the examples of
+their manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte, and the one
+run of those that differs is L16's, which was refused and is taken.
+L16 (sect. 6) is the test.
 
 **Changed 2026-12-05 22:42 MST, issue #229: `ddreloc` says which events it
 holds.** Since #112 a step is cut at a face of the grid of the fields
@@ -530,8 +562,9 @@ seed of a replicate.
   half the extent of the fields on an axis, as `hypoloc` (#119, D14);
 - a `below=` deeper than the fields under every column, as `hypoloc`
   (#122, D16);
-- a `hypo=` whose events off the grid of `ttp=` leave no pair of
-  events without one, with their count (#112);
+- a `hypo=` whose events off the grid of `ttp=`, or over a column of
+  `ground=` with no ground, leave no pair of events without one, with
+  their count (#112, #229);
 - a negative `boot=`, as `hypoloc`, and a `pairhypo=` that holds
   another number of events than `hypo=` (sect. 5 item 5);
 - a `pairs=` that is not n1 = 2, holds no row, an index that is not a
@@ -545,9 +578,12 @@ An event of `hypo=` off the grid of `ttp=`, its x or y before the
 first or past the last node or its depth below the last node, is not
 refused. It is left out of the relocation and written as `hypo=` gives
 it, with column 5, relocated, at 0 and column 6, its rows of weight,
-at 0 (#112, sect. 5 item 4). The summary line on stderr counts the
-events relocated and, when there are any, those of `hypo=` off the
-grid; the others not relocated had too few rows of weight.
+at 0 (#112, sect. 5 item 4). So is an event of `hypo=` that is on the
+grid over a column of `ground=` with no ground, where no depth is
+under the ground (#229). The summary line on stderr counts the events
+relocated and, when there are any, those of `hypo=` off the grid and
+those over a column with no ground, apart; the others not relocated
+had too few rows of weight.
 
 An event relocated onto a face of the grid of `ttp=`, or onto the
 ground limit of its column, is held there: its picks may put it
@@ -798,11 +834,16 @@ is `below=` under the ground surface of its column (#229).
    last node of `ttp=`, or a depth below its last node, a coordinate
    within the rounding of the float table of a face being on it. An
    event above the grid's first depth node is above the ground and is
-   put on the ground limit. Where no pair is left without an event off
-   the grid, the run is refused (sect. 2). `ddreloc` does not keep an
-   event off a column with no ground (#85, D12). An event that ends at
-   a depth that is not finite is not written: the run is refused
-   (sect. 2, #113).
+   put on the ground limit. An event that `hypo=` gives on the grid
+   over a column of `ground=` with no ground, the nearest column as in
+   sect. 4 item 1, is out of the system from the start in the same
+   way, and written as given: no depth there is under the ground
+   (#229). Where no pair is left without an event off the grid or over
+   such a column, the run is refused (sect. 2). `ddreloc` does not
+   keep an event off a column with no ground (#85, D12): a step that
+   takes an event over one is taken. An event that ends at a depth
+   that is not finite is not written: the run is refused (sect. 2,
+   #113).
 5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
    of sect. 4 item 9 under the same seed (the same picks give the
    same counts in both tools); the row of picks $a$ and $b$ weighs
@@ -942,12 +983,26 @@ this spec, and `tests/tools/parity_location.py` for the source:
   was 1 before the change. An event 100 m deep, above the limit, ends
   at 200 m with column 10 = 1.
 - **L16, `ddreloc` and a `ground=` without ground** (#113,
-  2026-11-30): on L5's inputs, `air=nan` and `air=1e9` are each
+  2026-11-30; #229, 2026-12-05): on L5's inputs, `air=nan` and
+  `air=1e9` are each
   refused in one line, in the words of `hypoloc`; before the change
   both ran and wrote every depth as inf. With no ground in the one
-  column of `ground=` under event 0 of `hypo=`, the run is refused,
-  the event named, and nothing is written; before the change that
-  event was written with depth = inf, relocated.
+  column of `ground=` that a step takes event 0 to, from a start 30 m
+  away over the next column, the run is refused, the event named, and
+  nothing is written; before the change that event was written with
+  depth = inf, relocated. Until #229 the column was the one under
+  event 0 of `hypo=`. With no ground in that column (#229,
+  2026-12-05), and the start errors of the other four of zero mean,
+  the run is taken and says one line: event 0 is written as given with
+  columns 5 and 6 at 0, the
+  line counts 4 of 5 relocated and one of `hypo=` over a column with
+  no ground, and the other four are within 1 m of their planted
+  hypocentres; before #229 the run was refused at the last guard,
+  after a warning of numpy. With no ground under every event of
+  `hypo=`, and with two of those five given below the last node as
+  well, the run is refused in one line that counts the five and names
+  the kinds, and nothing is written; before #229 the first was refused
+  at the last guard and the second ran, exit 0.
 - **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
   fields with a block of nan, then of inf, about event 0 and its
   start, and L3's S fields with the nan: `hypoloc` refuses each in one
@@ -1701,6 +1756,16 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   of column 5 would change what "relocated" reads as (the check of
   `examples/earthquake_location` sums that column); a header key could
   carry the two counts, and is left for the maintainer to ask for.
+  **Changed 2026-12-05 22:47 MST** (#229), of (d): an event that
+  `hypo=` gives over a column with no ground is left out as one off
+  the grid is, and counted (sect. 5 item 4), where it stopped the run
+  at the guard of #113. The three ways of an event off the grid were
+  at hand again, and the reasons are the same: `hypoloc` refuses such
+  a start, the notes of #113 and #116 asked for a check like it, and
+  the steer takes the flag over the refusal, so that one event does
+  not stop a catalogue. The rest of (d) stands: `ddreloc` does not
+  keep an event off such a column on the way, and times are
+  interpolated across them.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

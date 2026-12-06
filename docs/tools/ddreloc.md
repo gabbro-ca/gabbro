@@ -36,8 +36,9 @@ kept below= metres under the ground, as in hypoloc, so no event in the
 system leaves the grid. An event relocated onto a face of the grid or
 onto the ground limit is held there: it is written as relocated, and
 the summary line on stderr counts the events held on a face and those
-held on the ground limit. An event that hypo= gives off the grid is left
-out of the system and written as given, not relocated. The equations
+held on the ground limit. An event that hypo= gives off the grid, or
+over a column of ground= with no ground, is left out of the system and
+written as given, not relocated, and the summary line counts it. The equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
