@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-05 23:37 MST
+Updated 2026-12-06 07:00 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -237,6 +237,31 @@ a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still 
 So after a project is moved, run `gb orphans --remove` from a
 directory that holds it, or name it with `--read`, and add `--yes`
 only once the listing names every place a header may have gone.
+
+A script reads the listing with `--json`: one record for each binary
+of the mirror on stdout, with its `binary`, `header`, `status` and
+`bytes`. With `--remove`, `--json` does what `--remove` does and each
+record says it in one more key, `action`: `would go` in the dry run
+and `removed` under `--yes` for a stale binary no header read names,
+`kept` for every other binary, and `failed`, with a `reason` beside
+it, for one that could not be removed. The lines that are not about
+one binary (the totals, the directories read, the sentence about a
+moved header) then go to stderr, so stdout is the list alone:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --json --read ../proj_moved 2> /dev/null) |
+    python3 -c "
+import json, sys
+for r in json.load(sys.stdin):
+    print(r['action'].ljust(9), r['binary'].rsplit('/', 1)[1])" | sort
+```
+
+<!-- expect -->
+```text
+kept      shot.rsf@
+would go  split.rsf@
+```
 
 Which layout a writer picks is one rule shared by every tool, by
 `rsf.create` in python, and by the flow engine: a pipe always packs;

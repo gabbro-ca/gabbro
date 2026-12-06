@@ -144,6 +144,7 @@ Newest entries appear at the top of each section.
 - `bd24e82a` (2026-12-06) site: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
 - `d71d950b` (2026-12-06) gb: help, --help and -h print the launcher's usage on stdout
+- `44122b42` (2026-12-06) orphans: --remove with --json removes what --remove does, and each record says what was done
 - `4443600b` (2026-12-06) libgb: a failed write keeps a link to nothing given as its output and empties the file it made through it, as the python writer does
 - `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `756bf0d1` (2026-12-06) flow verbs: an option is written in full, and the start of one is refused in a line that names it
