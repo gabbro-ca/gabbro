@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fd16d1b3` (2026-12-06) cli: two side outputs of one call that name one file are refused, in the sentence of a side output
 - `c0f1cc7f` (2026-12-06) tools: every file a tool writes through a parameter carries file = "out", curves= and ref= of pickheatmap carry file = "in", and a gate holds the key to the source
 - `f4cde54c` (2026-12-06) cli: a parameter that names a file says so with file = "in" or "out" in its tool.toml, and the same-file rule reads that key
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
