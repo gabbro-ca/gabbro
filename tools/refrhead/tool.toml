@@ -156,6 +156,7 @@ doc     = "pos the causal lags, neg the acausal lags reversed"
 [[param]]
 name = "fold"
 type = "string"
+file = "in"
 doc  = "pairs per offset bin: n1 = offsets; without it every bin is kept"
 
 [[param]]
@@ -215,6 +216,7 @@ doc     = "the shift gate's fraction"
 [[param]]
 name = "column"
 type = "string"
+file = "in"
 doc  = "the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued"
 
 [[param]]
@@ -226,11 +228,13 @@ doc     = "the column's velocities are multiplied by this (1.8 for a P refractor
 [[param]]
 name = "split"
 type = "string"
+file = "in"
 doc  = "two gathers of independent halves of the virtual sources on axis 3, the gather's axes below"
 
 [[param]]
 name = "splitfold"
 type = "string"
+file = "in"
 doc  = "their folds: n1 = offsets, n2 = 2"
 
 [[param]]

@@ -27,23 +27,51 @@ Standard library only, and nothing imported.
 
 FILE_PARAMS = {
     'backproject': {
+        'recs':    'in',
         'peakout': 'out',
+    },
+    'beamsteer': {
+        'recs': 'in',
     },
     'convert': {
         'bin': 'out',
     },
     'datavec': {
+        'eik':      'in',
+        'eikscat':  'in',
+        'eikhits':  'in',
+        'eikgroup': 'in',
+        'tomo':     'in',
+        'checker':  'in',
+        'holes':    'in',
+        'recs':     'in',
+        'hv':       'in',
+        'dem':      'in',
+        'array':    'in',
+        'mode1':    'in',
+        'lines':    'in',
         'cellsout': 'out',
         'agreeout': 'out',
         'textout':  'out',
     },
     'ddreloc': {
+        'ttp':      'in',
+        'tts':      'in',
+        'ground':   'in',
+        'hypo':     'in',
+        'pairhypo': 'in',
+        'pairs':    'in',
         'pairsout': 'out',
     },
     'detrend': {
         'trendout': 'out',
     },
+    'dispersion': {
+        'x': 'in',
+    },
     'eikonal': {
+        'recs':            'in',
+        'ref':             'in',
         'groupout':        'out',
         'scatterout':      'out',
         'groupscatterout': 'out',
@@ -54,10 +82,16 @@ FILE_PARAMS = {
         'groupfastout':    'out',
         'timesout':        'out',
     },
+    'elevslice': {
+        'th': 'in',
+        'zs': 'in',
+    },
     'eventmask': {
         'maskout': 'out',
     },
     'ftan': {
+        'recs':      'in',
+        'ref':       'in',
         'phaseout':  'out',
         'snrout':    'out',
         'asymout':   'out',
@@ -73,12 +107,18 @@ FILE_PARAMS = {
         'out': 'out',
     },
     'hypoloc': {
+        'ttp':      'in',
+        'tts':      'in',
+        'ground':   'in',
+        'hypo':     'in',
         'residout': 'out',
     },
     'inmo': {
         'vel': 'in',
     },
     'jointvs': {
+        'start':     'in',
+        'cells':     'in',
         'kappaout':  'out',
         'sdout':     'out',
         'sdkout':    'out',
@@ -90,24 +130,43 @@ FILE_PARAMS = {
         'compout':   'out',
         'ladderout': 'out',
         'ckpt':      'out',
+        'init':      'in',
+        'initk':     'in',
+        'funcs':     'in',
         'funcout':   'out',
+        'vpfix':     'in',
+    },
+    'membrane': {
+        'recs': 'in',
+        'srcs': 'in',
     },
     'nmo': {
         'vel': 'in',
     },
+    'noisecorr': {
+        'srcs': 'in',
+    },
     'offgather': {
+        'recs':     'in',
         'foldout':  'out',
         'stackout': 'out',
     },
+    'pairasym': {
+        'recs': 'in',
+    },
     'pickdisp': {
+        'recs':    'in',
+        'ref':     'in',
         'qout':    'out',
         'tierout': 'out',
         'pairout': 'out',
         'zcout':   'out',
     },
     'pickheatmap': {
+        'pairs':   'in',
         'curves':  'in',
         'ref':     'in',
+        'recs':    'in',
         'pairout': 'out',
         'qout':    'out',
         'refout':  'out',
@@ -128,32 +187,60 @@ FILE_PARAMS = {
         'kernelout': 'out',
     },
     'raytomo': {
+        'pairs':     'in',
         'slowout':   'out',
         'hitsout':   'out',
         'resout':    'out',
         'epsout':    'out',
         'lcurveout': 'out',
     },
+    'recovery': {
+        'ref':  'in',
+        'rec0': 'in',
+        'ref0': 'in',
+    },
     'refrhead': {
-        'stackout': 'out',
-        'beamout':  'out',
+        'fold':      'in',
+        'column':    'in',
+        'split':     'in',
+        'splitfold': 'in',
+        'stackout':  'out',
+        'beamout':   'out',
     },
     'srclocate': {
+        'recs':    'in',
         'vout':    'out',
         'bestout': 'out',
     },
+    'ttfield': {
+        'stations': 'in',
+    },
+    'velbody': {
+        'coord': 'in',
+        'col':   'in',
+    },
     'volgrid': {
+        'top':     'in',
+        'dem':     'in',
         'fillout': 'out',
         'surfout': 'out',
+    },
+    'vsgate': {
+        'ref':    'in',
+        'top':    'in',
+        'reftop': 'in',
+        'sens':   'in',
     },
     'wiggle': {
         'out': 'out',
     },
     'winselect': {
+        'drop':    'in',
         'keepout': 'out',
         'rmsout':  'out',
     },
     'zerocross': {
+        'recs':      'in',
         'curvesout': 'out',
         'maskout':   'out',
         'pairout':   'out',

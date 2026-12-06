@@ -121,6 +121,7 @@ refuses = true
 [[param]]
 name = "pairs"
 type = "string"
+file = "in"
 doc  = "the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given"
 
 [[param]]
@@ -138,6 +139,7 @@ doc  = "a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations"
 
 [[param]]

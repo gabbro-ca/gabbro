@@ -54,7 +54,7 @@ the type.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
+| `recs=` | string, file in | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
 | `dx=` | float | none | the grid step in x, metres; must be given |
 | `dy=` | float | dx | the grid step in y, metres |
 | `margin=` | float | 0 | metres the grid reaches beyond the stations' extent on every side |

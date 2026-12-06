@@ -127,6 +127,7 @@ refuses = true
 [[param]]
 name = "pairs"
 type = "string"
+file = "in"
 doc  = "the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given"
 
 [[param]]

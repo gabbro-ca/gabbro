@@ -1763,15 +1763,18 @@ def test_same_file_python(build, work):
     p   = call([build / 'gb', 'velbody', *full['velbody'], 'same_velbody.rsf', out])
     check('[control] velbody x out still writes out and leaves x',
           p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
-    ## [control] a file a parameter names is looked at where its
-    ## [[param]] carries the file key (issue #306). coord= of velbody
-    ## does not carry it yet: the tool reads it whole before it writes,
-    ## so this call gives the right result, and whether it is refused
-    ## waits on a ruling (WAITING of scripts/check_docs.py).
+    ## a file a parameter of a python tool names as an input is an
+    ## input: coord= says file = "in" in velbody's tool.toml (issue
+    ## #306). the call ran at exit 0 and left the scaled field where
+    ## the coordinates had been (test_file_key_tools holds every such
+    ## parameter of every tool).
+    keep = c.read_bytes()
     q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
               'coord=same_c.rsf', 'same_velbody.rsf', 'same_c.rsf'])
-    check('[control] an output that coord= also names is not refused by velbody',
-          q.returncode == 0, f'{q.stderr[-200:]!r}')
+    check('an output that coord= also names is refused by velbody, and coord= keeps its bytes',
+          q.returncode == 1 and q.stderr == 'velbody: ' + said and c.read_bytes() == keep,
+          f'exit {q.returncode}, coord {"kept" if c.read_bytes() == keep else "WRITTEN OVER"}: '
+          f'{q.stderr[-200:]!r}')
 
 
 def test_same_file_param(build, work):
@@ -2147,18 +2150,17 @@ def test_file_key(build, work):
 
 def test_file_key_tools(build, work):
     '''
-    Every parameter that carries the file key, of every tool, is held
-    to the same-file rule by it (issue #306): each side output of
-    every C tool and of every python-backed one, without the tool
-    calling anything, and the files read through a parameter that
-    carry the key. Those are the four an input row already named and
-    curves= and ref= of pickheatmap, which opens its output before it
-    reads them: a call that named one as its output emptied the file
-    it was about to read. The other files read through a parameter
-    are read whole before an output is opened, carry no key yet, and
-    wait on a ruling (WAITING of scripts/check_docs.py). the refusal
-    comes as the call is parsed, so the files here need not be ones
-    the tool could read.
+    Every parameter that names a file, of every tool, is held to the
+    same-file rule by its file key (issue #306). 14 such parameters
+    of 9 C tools and 55 of 17 python-backed tools had no input row
+    and were in no list, and a call that named one of them as its
+    output ran at exit 0 and wrote over the file: winselect drop=d
+    in d, velbody coord=c v c, datavec eik=e ... e. the refusal for
+    out=, -o and output= comes as the call is parsed, so the files
+    here need not be ones the tool could read; the destination a
+    positional names is refused by a python-backed tool as it parses
+    and by a C tool where it resolves its output, which five C tools
+    are driven to with calls that are complete.
     '''
     build = Path(build).resolve()        # the calls run in work
     env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
@@ -2167,9 +2169,11 @@ def test_file_key_tools(build, work):
     routes = ('input', 'output', 'out')
     n_in  = sum(v == 'in'  for t in keys.values() for k, v in t.items() if k not in routes)
     n_out = sum(v == 'out' for t in keys.values() for k, v in t.items() if k not in routes)
-    check('the parameters that carry the file key are found: six read and over 60 written, in over 20 tools',
-          n_in == 6 and n_out > 60 and len(keys) > 20, f'{n_in} in, {n_out} out, {len(keys)} tools')
-    for tool, key, kind in [('pickheatmap', 'curves', 'in'), ('pickheatmap', 'ref', 'in'), ('nmo', 'vel', 'in'),
+    check('the parameters that name a file are found: over 70 read and over 60 written, in over 30 tools',
+          n_in > 70 and n_out > 60 and len(keys) > 30, f'{n_in} in, {n_out} out, {len(keys)} tools')
+    for tool, key, kind in [('winselect', 'drop', 'in'), ('eikonal', 'recs', 'in'), ('eikonal', 'ref', 'in'),
+                            ('datavec', 'eik', 'in'), ('velbody', 'coord', 'in'), ('hypoloc', 'ttp', 'in'),
+                            ('jointvs', 'start', 'in'), ('ttfield', 'stations', 'in'),
                             ('eventmask', 'maskout', 'out'), ('pickdisp', 'qout', 'out'),
                             ('jointvs', 'ckpt', 'out'), ('convert', 'bin', 'out'), ('grey', 'out', 'out')]:
         check(f'{tool} {key}= is a file the tool {"reads" if kind == "in" else "writes"}, by --describe',
@@ -2335,6 +2339,45 @@ def test_file_key_tools(build, work):
     if cur.read_bytes() != held:
         cur.write_bytes(held)
 
+    ## five C tools in calls that are complete: before the key each ran
+    ## at exit 0 and left its output where the parameter's file had been
+    recs = work / 'ft_recs.rsf'
+    run(build, 'spike', 'n1=2', 'n2=2', 'nsp=1', 'k1=1', 'k2=2', 'mag=100', 'pack=y', out=recs)
+    made = {'winselect': (['keep=50', 'drop=ft_drop.rsf'], 'ft_win.rsf', 'ft_drop.rsf'),
+            'offgather': (['recs=ft_recs.rsf', 'doff=100'], 'ft_off.rsf', 'ft_recs.rsf'),
+            'beamsteer': (['recs=ft_recs.rsf', 'pmax=0.01', 'np=3'], 'ft_beam.rsf', 'ft_recs.rsf'),
+            'ttfield':   (['stations=ft_sta.rsf'], 'ft_vel.rsf', 'ft_sta.rsf'),
+            'dispersion': (['vmin=1', 'vmax=2', 'nv=2', 'fmin=0.125', 'fmax=0.125', 'x=ft_offs.rsf'], 'ft_disp.rsf', 'ft_offs.rsf')}
+    run(build, 'spike', 'n1=2', 'n2=1', 'n3=3', 'nsp=3', 'k3=1,2,3', 'mag=1,2,3', 'pack=y', out=work / 'ft_win.rsf')
+    ns_write(work / 'ft_drop.rsf', [0], [(1, 1.0, 0.0)], dtype='int32')
+    run(build, 'spike', 'n1=3', 'n2=2', 'n3=2', 'nsp=4', 'k1=2,2,2,2', 'k2=1,2,1,2', 'k3=1,1,2,2', 'mag=1,3,5,7',
+        'pack=y', out=work / 'ft_off.rsf')
+    run(build, 'spike', 'n1=2', 'n2=2', 'k1=1', 'd1=1', 'pack=y', out=work / 'ft_beam.rsf')
+    run(build, 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100', 'result=1000', 'pack=y',
+        out=work / 'ft_vel.rsf')
+    call(['sh', '-c', f'{build}/gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 | {build}/gbput vertical=depth pack=y > ft_sta.rsf'])
+    run(build, 'spike', 'n1=8', 'n2=2', 'nsp=2', 'k1=1,2', 'k2=1,2', 'd1=1', 'd2=1', 'pack=y', out=work / 'ft_disp.rsf')
+    run(build, 'spike', 'n1=2', 'nsp=2', 'k1=1,2', 'mag=1,2', 'pack=y', out=work / 'ft_offs.rsf')
+    for tool, (args, data, named) in sorted(made.items()):
+        f    = work / named
+        held = f.read_bytes()
+        out  = work / f'ft_{tool}_out.rsf'
+        p    = call([build / 'gb', tool, *args, data, out])
+        check(f'[control] {tool} {args[-1].split("=")[0]}= with another output runs and leaves the file',
+              p.returncode == 0 and out.exists() and f.read_bytes() == held, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        out.unlink(missing_ok=True)
+        for what, dst in [('the file', named), ('a link to the file', f'ft_{tool}_link.rsf')]:
+            (work / f'ft_{tool}_link.rsf').unlink(missing_ok=True)
+            (work / f'ft_{tool}_link.rsf').symlink_to(named)
+            p = call([build / 'gb', tool, *args, data, dst])
+            check(f'{tool} with its output {what} of {args[-1].split("=")[0]}= is refused in the sentence of a '
+                  f'positional input, and the file keeps its bytes',
+                  p.returncode == 1 and p.stdout == '' and p.stderr == f'{tool}: ' + s_out.replace('ft_x.rsf', dst)
+                  and f.read_bytes() == held,
+                  f'exit {p.returncode}, the file {"kept" if f.read_bytes() == held else "WRITTEN OVER"}: '
+                  f'{p.stderr[-300:]!r}')
+            if f.read_bytes() != held:
+                f.write_bytes(held)
 
 
 ## ---- a positional beside an output an option names -----------------

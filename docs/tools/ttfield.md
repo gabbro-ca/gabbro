@@ -82,7 +82,7 @@ Float or double data.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `stations=` | string | `-` | the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr |
+| `stations=` | string, file in | `-` | the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr |
 | `air=` | float | 0 | a node whose velocity is at most this, or not finite, is air, m/s |
 | `r0=` | float | 10 | the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only; give less where relief or a sharp change of velocity lies that close to a station |
 | `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone |

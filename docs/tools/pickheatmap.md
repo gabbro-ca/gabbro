@@ -66,10 +66,10 @@ dots volume is held in memory.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
+| `pairs=` | string, file in | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
 | `curves=` | string, file in | `-` | the diagonal-offset curves the reference is seeded from, as zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
 | `ref=` | string, file in | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2 |
-| `recs=` | string | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
+| `recs=` | string, file in | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
 | `fmin=` | float | `-` | the first pick frequency, Hz; must be given |
 | `fmax=` | float | `-` | the last pick frequency, Hz; must be given |
 | `nf=` | int | 40 | the pick frequencies, fmin= to fmax= evenly; at least 2 |

@@ -80,7 +80,7 @@ output but hitsout= (a count) as double. pairs= does not decide.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given |
+| `pairs=` | string, file in | `-` | the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given |
 | `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
 | `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |

@@ -122,9 +122,11 @@ doc  = "op=scale: the greatest coordinate scaled"
 [[param]]
 name = "coord"
 type = "string"
+file = "in"
 doc  = "op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's"
 
 [[param]]
 name = "col"
 type = "string"
+file = "in"
 doc  = "op=column: the column, float, n1 = the field's slices"

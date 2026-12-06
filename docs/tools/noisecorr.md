@@ -48,7 +48,7 @@ n_src^2 bytes. numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `srcs=` | string | `-` | the target table membrane was given: float, n1 >= 3 (x, y, group), n2 = the input's targets; must be given |
+| `srcs=` | string, file in | `-` | the target table membrane was given: float, n1 >= 3 (x, y, group), n2 = the input's targets; must be given |
 | `seed=` | int | 1 | the group of annulus sources summed; also seeds the cross terms |
 | `pow1=` | float | 0 | the local source's power at and below f1=, relative to the annulus total |
 | `pow2=` | float | pow1 | the local source's power at and above f2= |

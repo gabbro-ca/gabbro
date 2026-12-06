@@ -46,8 +46,8 @@ numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `top=` | string | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
-| `dem=` | string | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
+| `top=` | string, file in | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
+| `dem=` | string, file in | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
 | `x0=` | float | `-` | the first grid node's x, metres; must be given |
 | `y0=` | float | `-` | the first grid node's y, metres; must be given |
 | `dx=` | float | `-` | the grid step in x and y, metres; must be given |

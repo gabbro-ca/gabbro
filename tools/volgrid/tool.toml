@@ -75,11 +75,13 @@ refuses = true
 [[param]]
 name = "top"
 type = "string"
+file = "in"
 doc  = "jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given"
 
 [[param]]
 name = "dem"
 type = "string"
+file = "in"
 doc  = "the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given"
 
 [[param]]

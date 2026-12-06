@@ -91,8 +91,8 @@ data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference curve: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 = points, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; must be given, every velocity positive |
+| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `ref=` | string, file in | `-` | the reference curve: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 = points, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; must be given, every velocity positive |
 | `fmin=` | float | none | the lowest frequency picked, Hz; must be given and positive |
 | `fmax=` | float | none | the highest frequency picked, Hz; must be given |
 | `vmin=` | float | none | the lowest phase velocity searched, m/s; must be given |

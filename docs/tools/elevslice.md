@@ -36,8 +36,8 @@ float; a named file. numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `th=` | string | `-` | layer thicknesses, metres, the input's axes, the last layer a half space; must be given |
-| `zs=` | string | `-` | each cell's surface elevation, metres, one slice on the input's x and y; must be given |
+| `th=` | string, file in | `-` | layer thicknesses, metres, the input's axes, the last layer a half space; must be given |
+| `zs=` | string, file in | `-` | each cell's surface elevation, metres, one slice on the input's x and y; must be given |
 | `at=` | string | none | the elevations read, metres, separated by commas; must be given |
 
 ## Examples

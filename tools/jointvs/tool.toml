@@ -141,11 +141,13 @@ refuses = true
 [[param]]
 name = "start"
 type = "string"
+file = "in"
 doc  = "the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given unless startrule=powerlaw"
 
 [[param]]
 name = "cells"
 type = "string"
+file = "in"
 doc  = "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells; without it the array rows are one column"
 
 [[param]]
@@ -594,16 +596,19 @@ doc     = "the pick carried on at its weights for up to this many more iteration
 [[param]]
 name = "init"
 type = "string"
+file = "in"
 doc  = "the model to start from, at betalat= and betaver=: a rung of ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a run's Vs cube (with initk=)"
 
 [[param]]
 name = "initk"
 type = "string"
+file = "in"
 doc  = "init= a Vs cube: its Vp/Vs cube, the same axes"
 
 [[param]]
 name = "funcs"
 type = "string"
+file = "in"
 doc  = "linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' in the layer holding the elevation, a cell whose surface lies below it left out"
 
 [[param]]
@@ -615,6 +620,7 @@ doc  = "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations,
 [[param]]
 name = "vpfix"
 type = "string"
+file = "in"
 doc  = "a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0"
 
 [[param]]

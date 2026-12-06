@@ -54,8 +54,8 @@ and stops without it.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = stations; must be given |
-| `srcs=` | string | `-` | the targets: float, n1 >= 2 (x, y in metres, as noisesrc writes them), n2 = targets; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = stations; must be given |
+| `srcs=` | string, file in | `-` | the targets: float, n1 >= 2 (x, y in metres, as noisesrc writes them), n2 = targets; must be given |
 | `ppw=` | float | 12 | grid steps per slowest wavelength, at least 4 |
 | `hmax=` | float | 200 | the coarsest grid step, metres |
 | `margin=` | float | 500 | metres of interior beyond the farthest station or target, when half= is not given |

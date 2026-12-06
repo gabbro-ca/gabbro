@@ -140,6 +140,7 @@ doc  = "stat=stalta: windows in the long-term average, centred on each window an
 [[param]]
 name = "drop"
 type = "string"
+file = "in"
 doc  = "an int file of window indices to exclude before the level is set"
 
 [[param]]

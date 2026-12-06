@@ -188,7 +188,7 @@ static const char *const refs_attr[] = {
 static const gb_param params_backproject[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, NULL },
+      "receivers; must be given", NULL, "in" },
     { "block",   "string", NULL,
       "the block stacked, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -376,7 +376,7 @@ static const char *const refs_bandpass[] = {
 static const gb_param params_beamsteer[] = {
     { "recs",  "string", NULL,
       "receiver coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL, NULL },
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "pmax",  "float",  "none",
       "the grid's half-width in slowness, s/m; must be given and "
       "positive", NULL, NULL },
@@ -880,46 +880,46 @@ static const gb_example examples_cut[] = {
 static const gb_param params_datavec[] = {
     { "eik",      "string", NULL,
       "the eikonal phase velocity, m/s, zero where none: x, y, "
-      "band; must be given", NULL, NULL },
+      "band; must be given", NULL, "in" },
     { "eikscat",  "string", NULL,
       "the scatter of the phase slowness over the sources, a "
-      "fraction, on eik='s grid; must be given", NULL, NULL },
+      "fraction, on eik='s grid; must be given", NULL, "in" },
     { "eikhits",  "string", NULL,
-      "the sources per cell, on eik='s grid; must be given", NULL, NULL },
+      "the sources per cell, on eik='s grid; must be given", NULL, "in" },
     { "eikgroup", "string", NULL,
       "the eikonal group velocity, m/s, on eik='s grid; needed by "
-      "group=", NULL, NULL },
+      "group=", NULL, "in" },
     { "tomo",     "string", NULL,
       "the path-tomography phase velocity, m/s, non-positive where "
-      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL, NULL },
+      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL, "in" },
     { "checker",  "string", NULL,
       "the checkerboard recovery of each cell, recovered over true, "
-      "on eik='s grid; needed by holes=", NULL, NULL },
+      "on eik='s grid; needed by holes=", NULL, "in" },
     { "holes",    "string", NULL,
       "one plane of eik='s grid, 1 where a cell without a station "
-      "may enter on the tomography alone; none by default", NULL, NULL },
+      "may enter on the tomography alone; none by default", NULL, "in" },
     { "recs",     "string", NULL,
       "the stations: n1 = 3 (x m, y m, elevation m, positive up) in "
       "the grid's frame, n2 = stations; must be given; "
       "vertical=elevation in its header says the third column is "
       "elevation (put vertical=elevation sets it), a table that "
       "says vertical=depth is refused, and one that says neither is "
-      "taken for elevation, with one line on stderr", NULL, NULL },
+      "taken for elevation, with one line on stderr", NULL, "in" },
     { "hv",       "string", NULL,
       "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
       "where none; 1 inside the reference set, 0 outside); no H/V "
-      "row without it", NULL, NULL },
+      "row without it", NULL, "in" },
     { "dem",      "string", NULL,
       "the surface elevation, m, x on axis 1 and y on axis 2 in the "
-      "grid's frame, any spacing, nan where none", NULL, NULL },
+      "grid's frame, any spacing, nan where none", NULL, "in" },
     { "array",    "string", NULL,
       "array-scale rows in the table's form: n1 = 7, cell -1, "
-      "appended as given", NULL, NULL },
+      "appended as given", NULL, "in" },
     { "mode1",    "string", NULL,
       "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, "
-      "group), each error scaled by its group's size; needs lines=", NULL, NULL },
+      "group), each error scaled by its group's size; needs lines=", NULL, "in" },
     { "lines",    "string", NULL,
-      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL, NULL },
+      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL, "in" },
     { "phase",    "string", "every band of eik=",
       "the bands where the eikonal phase enters, Hz, separated by "
       "commas; each must be on eik='s axis 3", NULL, NULL },
@@ -1085,22 +1085,22 @@ static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote; must be given; a nan "
       "or an inf in them where an event reads it stops the run in "
-      "one line that names the event", NULL, NULL },
+      "one line that names the event", NULL, "in" },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL, NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, "in" },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
       "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL, NULL },
+      "surface; must be given", NULL, "in" },
     { "hypo",     "string", NULL,
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
       "hypoloc writes; must be given; an event off the grid of the "
       "fields, or over a column of ground= with no ground, is left "
-      "out, written as given and counted on stderr", NULL, NULL },
+      "out, written as given and counted on stderr", NULL, "in" },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL, NULL },
     { "maxngh",   "int",    "10",
@@ -1158,12 +1158,12 @@ static const gb_param params_ddreloc[] = {
     { "pairhypo", "string", NULL,
       "an event table (n1 >= 3: x, y, depth) the pairs are found "
       "from in place of hypo=, the full-data positions of a "
-      "bootstrap", NULL, NULL },
+      "bootstrap", NULL, "in" },
     { "pairs",    "string", NULL,
       "the rows as given in place of finding them: float or double, "
       "a table that does not decide the type, n1 = 2 (pick a, pick "
       "b, indices into the picks table), one row each; maxsep=, "
-      "maxngh=, minlnk= and pairhypo= unused", NULL, NULL },
+      "maxngh=, minlnk= and pairhypo= unused", NULL, "in" },
     { "pairsout", "string", NULL,
       "where to write the rows used, found or given: float, double "
       "in a double run (then for any count of picks), n1 = 2 (pick "
@@ -1604,7 +1604,7 @@ static const gb_param params_dispersion[] = {
       "a float or double file of one offset per trace, in place of "
       "o2 and d2; without it an axis 2 that carries no unit (a "
       "Receiver or Trace axis counts traces) is still read as the "
-      "offsets, and one line on stderr says so", NULL, NULL },
+      "offsets, and one line on stderr says so", NULL, "in" },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
@@ -1765,7 +1765,7 @@ static const gb_param params_eikonal[] = {
     { "recs",            "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
       "metres), n2 = receivers; must be given; a double one makes "
-      "the outputs double, as a double volume does", NULL, NULL },
+      "the outputs double, as a double volume does", NULL, "in" },
     { "ref",             "string", NULL,
       "the reference phase-velocity curve, pickdisp's: float or "
       "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
@@ -1777,7 +1777,7 @@ static const gb_param params_eikonal[] = {
       "it cannot be told from pairs written in a row; a double one "
       "making the outputs double; it chooses the phase cycle, the "
       "near field, the stack's moveout, the continuity's reduced "
-      "time and the source-aware model; must be given", NULL, NULL },
+      "time and the source-aware model; must be given", NULL, "in" },
     { "block",           "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -2024,10 +2024,10 @@ static const char *const refs_eikonal[] = {
 static const gb_param params_elevslice[] = {
     { "th", "string", NULL,
       "layer thicknesses, metres, the input's axes, the last layer "
-      "a half space; must be given", NULL, NULL },
+      "a half space; must be given", NULL, "in" },
     { "zs", "string", NULL,
       "each cell's surface elevation, metres, one slice on the "
-      "input's x and y; must be given", NULL, NULL },
+      "input's x and y; must be given", NULL, "in" },
     { "at", "string", "none",
       "the elevations read, metres, separated by commas; must be "
       "given", NULL, NULL },
@@ -2406,7 +2406,7 @@ static const char *const refs_filter[] = {
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL, NULL },
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "ref",       "string", NULL,
       "the reference phase-velocity curve, pickdisp's: float or "
       "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
@@ -2417,7 +2417,7 @@ static const gb_param params_ftan[] = {
       "stderr; one axis with another unit or none is refused, since "
       "it cannot be told from pairs written in a row; it chooses "
       "the phase cycle, drops pairs shorter than nwl= wavelengths "
-      "and sets the stack's moveout and radius; must be given", NULL, NULL },
+      "and sets the stack's moveout and radius; must be given", NULL, "in" },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -2831,10 +2831,10 @@ static const gb_param params_hypoloc[] = {
       "the P travel-time fields ttfield wrote: depth, x, y, station "
       "on axes 1 to 4; must be given; a nan or an inf in them where "
       "an event reads it stops the run in one line that names the "
-      "event", NULL, NULL },
+      "event", NULL, "in" },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL, NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, "in" },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
       "positive and finite", NULL, NULL },
@@ -2842,12 +2842,12 @@ static const gb_param params_hypoloc[] = {
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given; an event that starts or ends within "
       "a node spacing plus h= of a column with no ground is not "
-      "marked converged: the fields hold no travel time there", NULL, NULL },
+      "marked converged: the fields hold no travel time there", NULL, "in" },
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
       "column per event, each on the grid of ttp= or above it and "
-      "over a column with ground; must be given", NULL, NULL },
+      "over a column with ground; must be given", NULL, "in" },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
@@ -3123,10 +3123,10 @@ static const gb_param params_jointvs[] = {
     { "start",     "string", NULL,
       "the start column: Vs in m/s per layer, the half space last; "
       "every cell starts there with Vp/Vs kappa0=; must be given "
-      "unless startrule=powerlaw", NULL, NULL },
+      "unless startrule=powerlaw", NULL, "in" },
     { "cells",     "string", NULL,
       "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), "
-      "n2 = cells; without it the array rows are one column", NULL, NULL },
+      "n2 = cells; without it the array rows are one column", NULL, "in" },
     { "th",        "string", "30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400",
       "the upper layers' thicknesses, metres, separated by commas", NULL, NULL },
     { "thdeep",    "float",  "400",
@@ -3322,15 +3322,15 @@ static const gb_param params_jointvs[] = {
     { "init",      "string", NULL,
       "the model to start from, at betalat= and betaver=: a rung of "
       "ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a "
-      "run's Vs cube (with initk=)", NULL, NULL },
+      "run's Vs cube (with initk=)", NULL, "in" },
     { "initk",     "string", NULL,
-      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL, NULL },
+      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL, "in" },
     { "funcs",     "string", NULL,
       "linear functionals of ln Vs: n1 = 4 (functional, cell, "
       "elevation m, side +1 or -1), n2 = rows; each the mean over "
       "its elevations of the plus cells' mean less the minus cells' "
       "in the layer holding the elevation, a cell whose surface "
-      "lies below it left out", NULL, NULL },
+      "lies below it left out", NULL, "in" },
     { "funcout",   "string", NULL,
       "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
       "iterations, residual, elevations), n2 = functionals: the "
@@ -3342,7 +3342,7 @@ static const gb_param params_jointvs[] = {
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
-      "and betaver=, nprobe=0", NULL, NULL },
+      "and betaver=, nprobe=0", NULL, "in" },
     { "kfloor",    "float",  "kmin",
       "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at "
       "least Vp / kmax)", NULL, NULL },
@@ -3620,10 +3620,10 @@ static const gb_example examples_math[] = {
 static const gb_param params_membrane[] = {
     { "recs",   "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "stations; must be given", NULL, NULL },
+      "stations; must be given", NULL, "in" },
     { "srcs",   "string", NULL,
       "the targets: float, n1 >= 2 (x, y in metres, as noisesrc "
-      "writes them), n2 = targets; must be given", NULL, NULL },
+      "writes them), n2 = targets; must be given", NULL, "in" },
     { "ppw",    "float",  "12",
       "grid steps per slowest wavelength, at least 4", NULL, NULL },
     { "hmax",   "float",  "200",
@@ -3887,7 +3887,7 @@ static const char *const refs_noise[] = {
 static const gb_param params_noisecorr[] = {
     { "srcs",   "string", NULL,
       "the target table membrane was given: float, n1 >= 3 (x, y, "
-      "group), n2 = the input's targets; must be given", NULL, NULL },
+      "group), n2 = the input's targets; must be given", NULL, "in" },
     { "seed",   "int",    "1",
       "the group of annulus sources summed; also seeds the cross "
       "terms", NULL, NULL },
@@ -4026,7 +4026,7 @@ static const gb_example examples_noisesrc[] = {
 static const gb_param params_offgather[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, NULL },
+      "receivers; must be given", NULL, "in" },
     { "doff",     "float",  "the 10th percentile of the distances",
       "the offset bin width, metres", NULL, NULL },
     { "maxoff",   "float",  "the largest distance",
@@ -4162,7 +4162,7 @@ static const gb_example examples_pad[] = {
 static const gb_param params_pairasym[] = {
     { "recs",   "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, NULL },
+      "receivers; must be given", NULL, "in" },
     { "block",  "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -4263,7 +4263,7 @@ static const char *const refs_pairasym[] = {
 static const gb_param params_pickdisp[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, NULL },
+      "receivers; must be given", NULL, "in" },
     { "ref",      "string", NULL,
       "the reference curve: float or double, n1 = 2 (frequency Hz, "
       "velocity m/s), n2 = points, as pickpanel refout= writes it; "
@@ -4274,7 +4274,7 @@ static const gb_param params_pickdisp[] = {
       "finite is left out and counted on stderr too; one axis with "
       "another unit or none is refused, since it cannot be told "
       "from pairs written in a row; must be given, every velocity "
-      "positive", NULL, NULL },
+      "positive", NULL, "in" },
     { "fmin",     "float",  "none",
       "the lowest frequency picked, Hz; must be given and positive", NULL, NULL },
     { "fmax",     "float",  "none",
@@ -4518,7 +4518,7 @@ static const gb_param params_pickheatmap[] = {
       "the pair table: float, n1 = 6 (master, receiver, master x, "
       "y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in "
       "km, the program's pairs=), n2 = the dots' pairs; must be "
-      "given", NULL, NULL },
+      "given", NULL, "in" },
     { "curves",   "string", NULL,
       "the diagonal-offset curves the reference is seeded from, as "
       "zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 "
@@ -4535,7 +4535,7 @@ static const gb_param params_pickheatmap[] = {
       "and n2 = 2", NULL, "in" },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
-      "float, n1 = 2 (x, y in metres), n2 = stations", NULL, NULL },
+      "float, n1 = 2 (x, y in metres), n2 = stations", NULL, "in" },
     { "fmin",     "float",  NULL,
       "the first pick frequency, Hz; must be given", NULL, NULL },
     { "fmax",     "float",  NULL,
@@ -5257,7 +5257,7 @@ static const char *const refs_rayleigh[] = {
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
       "the pair geometry pickdisp wrote: float or double, n1 = 6, "
-      "n2 = pairs; must be given", NULL, NULL },
+      "n2 = pairs; must be given", NULL, "in" },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
       "or ox= is given, since the default grid takes three", NULL, NULL },
@@ -5411,13 +5411,13 @@ static const char *const refs_raytomo[] = {
 static const gb_param params_recovery[] = {
     { "ref",  "string", NULL,
       "the reference field, a true or an observed model, the "
-      "input's x and y; must be given", NULL, NULL },
+      "input's x and y; must be given", NULL, "in" },
     { "rec0", "string", NULL,
       "a recovered field whose anomaly is taken from the input's: "
-      "the inverted null model", NULL, NULL },
+      "the inverted null model", NULL, "in" },
     { "ref0", "string", NULL,
       "a reference field whose anomaly is taken from ref='s: the "
-      "true null model", NULL, NULL },
+      "true null model", NULL, "in" },
     { "xz",   "string", "none",
       "x of each zone's centre, metres, separated by commas; must "
       "be given", NULL, NULL },
@@ -5500,7 +5500,7 @@ static const gb_param params_refrhead[] = {
       "pos the causal lags, neg the acausal lags reversed", "pos,neg", NULL },
     { "fold",      "string", NULL,
       "pairs per offset bin: n1 = offsets; without it every bin is "
-      "kept", NULL, NULL },
+      "kept", NULL, "in" },
     { "minfold",   "float",  "3",    "the pairs a bin needs", NULL, NULL },
     { "fktaper",   "float",  "0.15",
       "the f-k window's edge width, a fraction of the slowness", NULL, NULL },
@@ -5518,15 +5518,15 @@ static const gb_param params_refrhead[] = {
     { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL, NULL },
     { "column",    "string", NULL,
       "the overburden for the depth: n1 = 2 (thickness m, velocity "
-      "m/s), n2 = layers, the last continued", NULL, NULL },
+      "m/s), n2 = layers, the last continued", NULL, "in" },
     { "vfac",      "float",  "1",
       "the column's velocities are multiplied by this (1.8 for a P "
       "refractor under a Vs column)", NULL, NULL },
     { "split",     "string", NULL,
       "two gathers of independent halves of the virtual sources on "
-      "axis 3, the gather's axes below", NULL, NULL },
+      "axis 3, the gather's axes below", NULL, "in" },
     { "splitfold", "string", NULL,
-      "their folds: n1 = offsets, n2 = 2", NULL, NULL },
+      "their folds: n1 = offsets, n2 = 2", NULL, "in" },
     { "stackout",  "string", NULL,
       "where to write the moveout stack: n1 = intercept s, n2 = "
       "moveout velocity m/s", NULL, "out" },
@@ -6112,7 +6112,7 @@ static const gb_example examples_spray[] = {
 static const gb_param params_srclocate[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "stations, those of the table; must be given", NULL, NULL },
+      "stations, those of the table; must be given", NULL, "in" },
     { "dx",      "float",  "none",
       "the grid step in x, metres; must be given", NULL, NULL },
     { "dy",      "float",  "dx",    "the grid step in y, metres", NULL, NULL },
@@ -6479,7 +6479,7 @@ static const gb_param params_ttfield[] = {
       "given; vertical=depth in its header says the third column is "
       "depth (put vertical=depth sets it), a table that says "
       "vertical=elevation is refused, and one that says neither is "
-      "taken for depth, with one line on stderr", NULL, NULL },
+      "taken for depth, with one line on stderr", NULL, "in" },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
       "air, m/s", NULL, NULL },
@@ -6692,9 +6692,9 @@ static const gb_param params_velbody[] = {
       "op=scale: the greatest coordinate scaled", NULL, NULL },
     { "coord", "string", NULL,
       "op=scale: a volume of the field's shape whose samples are "
-      "the coordinates amin= and amax= test, instead of axis 3's", NULL, NULL },
+      "the coordinates amin= and amax= test, instead of axis 3's", NULL, "in" },
     { "col",   "string", NULL,
-      "op=column: the column, float, n1 = the field's slices", NULL, NULL },
+      "op=column: the column, float, n1 = the field's slices", NULL, "in" },
 };
 static const char desc_velbody[] =
     "The true models of a synthetic recovery test\n"
@@ -6738,11 +6738,11 @@ static const gb_example examples_velbody[] = {
 static const gb_param params_volgrid[] = {
     { "top",     "string", NULL,
       "jointvs's layer tops (topout=), elevation in metres, the "
-      "field's axes; must be given", NULL, NULL },
+      "field's axes; must be given", NULL, "in" },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
       "field's frame, with a finite sample under the grid; must be "
-      "given", NULL, NULL },
+      "given", NULL, "in" },
     { "x0",      "float",  NULL,
       "the first grid node's x, metres; must be given", NULL, NULL },
     { "y0",      "float",  NULL,
@@ -6830,16 +6830,16 @@ static const char *const refs_volgrid[] = {
 
 static const gb_param params_vsgate[] = {
     { "ref",    "string", NULL,
-      "the volume compared against, the input's axes; must be given", NULL, NULL },
+      "the volume compared against, the input's axes; must be given", NULL, "in" },
     { "top",    "string", NULL,
       "the input's layer tops, elevation in metres, the input's "
-      "axes (jointvs topout=); must be given", NULL, NULL },
+      "axes (jointvs topout=); must be given", NULL, "in" },
     { "reftop", "string", NULL,
-      "ref='s layer tops, the input's axes; default top=", NULL, NULL },
+      "ref='s layer tops, the input's axes; default top=", NULL, "in" },
     { "sens",   "string", NULL,
       "the input's sensitivity, the input's axes (jointvs "
       "sensout=): the cells at or above floor= counted and "
-      "correlated apart", NULL, NULL },
+      "correlated apart", NULL, "in" },
     { "floor",  "float",  "the input's jointvs_sens_floor",
       "the sensitivity floor of sens=", NULL, NULL },
     { "at",     "string", "900,500,0,-500,-1000,-1500,-2000,-3000",
@@ -7168,7 +7168,7 @@ static const gb_param params_winselect[] = {
       "each window and clipped at the ends", NULL, NULL },
     { "drop",    "string", NULL,
       "an int file of window indices to exclude before the level is "
-      "set", NULL, NULL },
+      "set", NULL, "in" },
     { "keepout", "string", NULL,
       "where to write the kept windows' original indices: int, n1 = "
       "windows kept", NULL, "out" },
@@ -7261,7 +7261,7 @@ static const char *const refs_winselect[] = {
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, NULL },
+      "receivers; must be given", NULL, "in" },
     { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
       "the block, by its name in xcorr_blocks= or by index; a "
       "volume of several blocks, none of them ZZ, needs block= and "

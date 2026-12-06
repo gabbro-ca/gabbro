@@ -74,16 +74,19 @@ refuses = true
 [[param]]
 name = "ref"
 type = "string"
+file = "in"
 doc  = "the reference field, a true or an observed model, the input's x and y; must be given"
 
 [[param]]
 name = "rec0"
 type = "string"
+file = "in"
 doc  = "a recovered field whose anomaly is taken from the input's: the inverted null model"
 
 [[param]]
 name = "ref0"
 type = "string"
+file = "in"
 doc  = "a reference field whose anomaly is taken from ref='s: the true null model"
 
 [[param]]

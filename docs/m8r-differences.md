@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 14:41 MST
+Updated 2026-12-06 14:58 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -260,12 +260,16 @@ on both sides is left out, unless its meaning differs.
   header gets the value in positional form (`d1=0.001`).
 - **An output that is also an input is refused**, by every tool and by
   the flow engine at declaration, before anything is opened or
-  truncated; a file a parameter names is an input too where the
-  tool's manual marks the parameter `file in` (`nmo vel=`, `pwd
-  dip=`, `pickheatmap curves=`) or `math` binds it to a name, and a
+  truncated; a file a parameter names is an input too (the manual
+  marks the parameter `file in`: `nmo vel=`, `eikonal recs=`,
+  `velbody coord=`; or `math` binds it to a name), and a
   side output a parameter names, marked `file out` (`trendout=`,
   `residout=`), may be neither an input nor the output, nor the file
-  of another side output of the call.
+  of another side output of the call. Three parameters of `convert`
+  are read by one direction of a conversion and written by the
+  other, and are marked neither: `hdr=`, which `convert` holds to a
+  rule of its own, and `text=` and `xtext=`, which it does not
+  compare.
 
 - **`put` never resizes**: the axes it writes must multiply to the
   element count the binary holds, and the keys that describe the

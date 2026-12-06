@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-06 14:41 MST
+Updated 2026-12-06 14:58 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -96,19 +96,16 @@ remove or retype one, without bumping the version.
   parameter it stands for. The same key is on the entries of
   `universal` that name a file (`input`, `output`, `out`), which the
   grammar itself routes. Every parameter of the tree that names a
-  file its tool writes carries the key. Of the files read through a
-  parameter, those carry it that a call could empty before the tool
-  has read them: `vel=` of `nmo` and `inmo`, `dip=` of `pwd` and
-  `pwsmooth`, and `curves=` and `ref=` of `pickheatmap`. The others
-  are read whole before their tool opens an output, and carry none:
-  a call that names one as its output is not refused. The key has
-  two values, so a parameter read by one call and written by another
-  has none: `hdr=`, `text=` and `xtext=` of `convert`, which holds
-  `hdr=` to a rule of its own and does not compare the other two.
+  file carries the key, a file its tool reads whole before it opens
+  an output included (a table of stations): the output of such a
+  call would be right, and the file would be left empty by a call
+  that fails once its output is created. The key has two values, so
+  a parameter read by one call and written by another has none:
+  `hdr=`, `text=` and `xtext=` of `convert`, which holds `hdr=` to a
+  rule of its own and does not compare the other two.
   `scripts/check_docs.py` reads each tool's source and fails a
-  parameter it opens as a file that has neither the key of that
-  direction nor a line in that script's table of the files read
-  whole.
+  parameter it opens as a file that has not the key of that
+  direction.
 - `universal` lists the options every tool accepts; `pack` among
   them tells the flow engine the tool honours the layout knob.
 

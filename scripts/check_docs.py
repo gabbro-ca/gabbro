@@ -45,9 +45,7 @@ a store read, is read, and a name in the module's OUTPUTS is written.
 A parameter with that evidence and without the key of that direction
 fails by name. A key the source gives no evidence for is the author's
 statement and is let through (a picture's out=, a directory); a
-module with no run() gives none for what it reads (convert). The
-files read through a parameter that carry no key yet are named in
-WAITING below, with the reason.
+module with no run() gives none for what it reads (convert).
 
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
@@ -183,64 +181,15 @@ def file_evidence(root, tool_dir):
     return (*py_files(mods[0].read_text()), str(mods[0].relative_to(root)))
 
 
-## the files read through a parameter that carry no key yet, by
-## tool. each is read whole before its tool opens an output, so a call
-## that names one as its output gives the right result today, and the
-## key would refuse that call: whether it does waits on the
-## maintainer's word (asked 2026-12-06). the gate lets these through
-## by name, and fails a name here that has the key or that the source
-## no longer reads, so the table cannot outlive its reason.
-WAITING = {
-    'backproject': ('recs',),
-    'beamsteer':   ('recs',),
-    'datavec':     ('eik', 'eikscat', 'eikhits', 'eikgroup', 'tomo',
-                    'checker', 'holes', 'recs', 'hv', 'dem', 'array',
-                    'mode1', 'lines'),
-    'ddreloc':     ('ttp', 'tts', 'ground', 'hypo', 'pairhypo', 'pairs'),
-    'dispersion':  ('x',),
-    'eikonal':     ('recs', 'ref'),
-    'elevslice':   ('th', 'zs'),
-    'ftan':        ('recs', 'ref'),
-    'hypoloc':     ('ttp', 'tts', 'ground', 'hypo'),
-    'jointvs':     ('start', 'cells', 'init', 'initk', 'funcs', 'vpfix'),
-    'membrane':    ('recs', 'srcs'),
-    'noisecorr':   ('srcs',),
-    'offgather':   ('recs',),
-    'pairasym':    ('recs',),
-    'pickdisp':    ('recs', 'ref'),
-    'pickheatmap': ('pairs', 'recs'),
-    'raytomo':     ('pairs',),
-    'recovery':    ('ref', 'rec0', 'ref0'),
-    'refrhead':    ('fold', 'column', 'split', 'splitfold'),
-    'srclocate':   ('recs',),
-    'ttfield':     ('stations',),
-    'velbody':     ('coord', 'col'),
-    'volgrid':     ('top', 'dem'),
-    'vsgate':      ('ref', 'top', 'reftop', 'sens'),
-    'winselect':   ('drop',),
-    'zerocross':   ('recs',),
-}
-
-
 def check_files(root, toml_path, t, where):
     '''every parameter the source opens as a file carries the file key
-    of that direction, or is one of WAITING; the failures go to
-    fails.'''
+    of that direction; the failures go to fails.'''
     reads, writes, src = file_evidence(root, toml_path.parent)
-    wait = set(WAITING.get(toml_path.parent.name, ())) if root == repo_root else set()
-    have = {p.get('name'): p for p in t.get('param', [])}
-    for name in sorted(wait):
-        if name not in reads or 'file' in have.get(name, {}):
-            fail(where, f'param {name!r} is in WAITING of scripts/check_docs.py and '
-                        f'{"has the file key" if name in reads else "is not read as a file"}; '
-                        f'take it out of the table')
     for p in t.get('param', []):
         name = p.get('name')
         if p.get('type') != 'string' or (name in reads and name in writes):
             continue
         for kind, found, verb in (('in', reads, 'reads'), ('out', writes, 'writes')):
-            if kind == 'in' and name in wait and 'file' not in p:
-                continue
             if name in found and p.get('file') != kind:
                 has = f'file = "{p["file"]}"' if 'file' in p else 'no file key'
                 fail(where, f'param {name!r} names a file the tool {verb} ({src}) '

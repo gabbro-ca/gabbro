@@ -531,9 +531,9 @@ int main(void)
      * file = "in" (nmo's vel=): it is no destination and no side
      * output (found with issue #282). no tool of the tree has both
      * such a parameter and an output a parameter names, so the side
-     * output is a key bound here by hand. a parameter without the key
-     * (winselect's drop=, issue #306) is not looked at, and math's
-     * bound files reach the rule through gbcli_open_output_reads. */
+     * output is a key bound here by hand. winselect's drop= has the
+     * key and no input row (issue #306), and math's bound files reach
+     * the rule through gbcli_open_output_reads. */
     {
         char       *v[] = { "nmo", "vel=v.rsf", "in.rsf", "v.rsf" };
         char       *w[] = { "nmo", "vel=v.rsf", "in.rsf", "out.rsf" };
@@ -562,7 +562,15 @@ int main(void)
         gbcli_free(&a);
 
         CHECK_INT(gbcli_parse(&a, gb_tool_find("winselect"), 4, x, &e), 0);
-        CHECK_STR(output_of(&a, 1), "v.rsf");
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(gb_dict_set(&a.opt, "keepout", "v.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "keepout", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "keepout='v.rsf' is also an input "
+                                       "or the output; ") != NULL);
+        gb_error_clear(&e);
         gbcli_free(&a);
 
         CHECK_INT(gbcli_parse(&a, gb_tool_find("math"), 3, y, &e), 0);

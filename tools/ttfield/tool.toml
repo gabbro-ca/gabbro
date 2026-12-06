@@ -124,6 +124,7 @@ refuses = true
 [[param]]
 name = "stations"
 type = "string"
+file = "in"
 doc  = "the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr"
 
 [[param]]

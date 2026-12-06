@@ -65,19 +65,19 @@ stations and the rows each rule removed. Runs in the python package
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `eik=` | string | `-` | the eikonal phase velocity, m/s, zero where none: x, y, band; must be given |
-| `eikscat=` | string | `-` | the scatter of the phase slowness over the sources, a fraction, on eik='s grid; must be given |
-| `eikhits=` | string | `-` | the sources per cell, on eik='s grid; must be given |
-| `eikgroup=` | string | `-` | the eikonal group velocity, m/s, on eik='s grid; needed by group= |
-| `tomo=` | string | `-` | the path-tomography phase velocity, m/s, non-positive where the cell is not covered, on eik='s grid; needs tomoerr= |
-| `checker=` | string | `-` | the checkerboard recovery of each cell, recovered over true, on eik='s grid; needed by holes= |
-| `holes=` | string | `-` | one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone; none by default |
-| `recs=` | string | `-` | the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr |
-| `hv=` | string | `-` | per station, in recs='s order: n1 = 2 (site peak Hz, nan where none; 1 inside the reference set, 0 outside); no H/V row without it |
-| `dem=` | string | `-` | the surface elevation, m, x on axis 1 and y on axis 2 in the grid's frame, any spacing, nan where none |
-| `array=` | string | `-` | array-scale rows in the table's form: n1 = 7, cell -1, appended as given |
-| `mode1=` | string | `-` | grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each error scaled by its group's size; needs lines= |
-| `lines=` | string | `-` | the cells of each group: n1 = 3 (group, ix, iy), n2 = cells |
+| `eik=` | string, file in | `-` | the eikonal phase velocity, m/s, zero where none: x, y, band; must be given |
+| `eikscat=` | string, file in | `-` | the scatter of the phase slowness over the sources, a fraction, on eik='s grid; must be given |
+| `eikhits=` | string, file in | `-` | the sources per cell, on eik='s grid; must be given |
+| `eikgroup=` | string, file in | `-` | the eikonal group velocity, m/s, on eik='s grid; needed by group= |
+| `tomo=` | string, file in | `-` | the path-tomography phase velocity, m/s, non-positive where the cell is not covered, on eik='s grid; needs tomoerr= |
+| `checker=` | string, file in | `-` | the checkerboard recovery of each cell, recovered over true, on eik='s grid; needed by holes= |
+| `holes=` | string, file in | `-` | one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone; none by default |
+| `recs=` | string, file in | `-` | the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr |
+| `hv=` | string, file in | `-` | per station, in recs='s order: n1 = 2 (site peak Hz, nan where none; 1 inside the reference set, 0 outside); no H/V row without it |
+| `dem=` | string, file in | `-` | the surface elevation, m, x on axis 1 and y on axis 2 in the grid's frame, any spacing, nan where none |
+| `array=` | string, file in | `-` | array-scale rows in the table's form: n1 = 7, cell -1, appended as given |
+| `mode1=` | string, file in | `-` | grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each error scaled by its group's size; needs lines= |
+| `lines=` | string, file in | `-` | the cells of each group: n1 = 3 (group, ix, iy), n2 = cells |
 | `phase=` | string | every band of eik= | the bands where the eikonal phase enters, Hz, separated by commas; each must be on eik='s axis 3 |
 | `group=` | string | none | the bands where the eikonal group enters, Hz, separated by commas |
 | `tomoerr=` | string | none | band:error pairs separated by commas, the bands where the tomography is compared and its relative error there |

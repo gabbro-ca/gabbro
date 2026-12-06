@@ -96,7 +96,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -211,7 +212,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pmax",
@@ -550,55 +552,68 @@
    "params": [
     {
      "name": "eik",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikscat",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikhits",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikgroup",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tomo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "checker",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "holes",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hv",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dem",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "array",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "mode1",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "lines",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "phase",
@@ -711,11 +726,13 @@
    "params": [
     {
      "name": "ttp",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tts",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vpvs",
@@ -723,11 +740,13 @@
     },
     {
      "name": "ground",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "maxsep",
@@ -807,11 +826,13 @@
     },
     {
      "name": "pairhypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pairsout",
@@ -1011,7 +1032,8 @@
     },
     {
      "name": "x",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "offsets",
@@ -1057,11 +1079,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -1283,11 +1307,13 @@
    "params": [
     {
      "name": "th",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "zs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "at",
@@ -1426,11 +1452,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -1689,11 +1717,13 @@
    "params": [
     {
      "name": "ttp",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tts",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vpvs",
@@ -1701,11 +1731,13 @@
     },
     {
      "name": "ground",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "zstarts",
@@ -1819,11 +1851,13 @@
    "params": [
     {
      "name": "start",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "cells",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "th",
@@ -2130,15 +2164,18 @@
     },
     {
      "name": "init",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "initk",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "funcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "funcout",
@@ -2147,7 +2184,8 @@
     },
     {
      "name": "vpfix",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "kfloor",
@@ -2378,11 +2416,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "srcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ppw",
@@ -2531,7 +2571,8 @@
    "params": [
     {
      "name": "srcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "seed",
@@ -2633,7 +2674,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "doff",
@@ -2793,7 +2835,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -2846,11 +2889,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "fmin",
@@ -2991,7 +3036,8 @@
    "params": [
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "curves",
@@ -3005,7 +3051,8 @@
     },
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "fmin",
@@ -3378,7 +3425,8 @@
    "params": [
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "nx",
@@ -3496,15 +3544,18 @@
    "params": [
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "rec0",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref0",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "xz",
@@ -3573,7 +3624,8 @@
     },
     {
      "name": "fold",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "minfold",
@@ -3613,7 +3665,8 @@
     },
     {
      "name": "column",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vfac",
@@ -3621,11 +3674,13 @@
     },
     {
      "name": "split",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "splitfold",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "stackout",
@@ -4142,7 +4197,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dx",
@@ -4354,7 +4410,8 @@
    "params": [
     {
      "name": "stations",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "air",
@@ -4472,11 +4529,13 @@
     },
     {
      "name": "coord",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "col",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "velbody.md"
@@ -4489,11 +4548,13 @@
    "params": [
     {
      "name": "top",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dem",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "x0",
@@ -4576,19 +4637,23 @@
    "params": [
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "top",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "reftop",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "sens",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "floor",
@@ -4913,7 +4978,8 @@
     },
     {
      "name": "drop",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "keepout",
@@ -4940,7 +5006,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",

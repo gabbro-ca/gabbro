@@ -63,11 +63,13 @@ refuses = true
 [[param]]
 name = "th"
 type = "string"
+file = "in"
 doc  = "layer thicknesses, metres, the input's axes, the last layer a half space; must be given"
 
 [[param]]
 name = "zs"
 type = "string"
+file = "in"
 doc  = "each cell's surface elevation, metres, one slice on the input's x and y; must be given"
 
 [[param]]

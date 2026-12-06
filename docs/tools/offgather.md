@@ -46,7 +46,7 @@ only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `doff=` | float | the 10th percentile of the distances | the offset bin width, metres |
 | `maxoff=` | float | the largest distance | the largest offset kept, metres |
 | `maxgap=` | int | 0 | the longest run of empty bins interpolated across, between filled ones; 0 fills none |

@@ -105,11 +105,13 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations; must be given"
 
 [[param]]
 name = "srcs"
 type = "string"
+file = "in"
 doc  = "the targets: float, n1 >= 2 (x, y in metres, as noisesrc writes them), n2 = targets; must be given"
 
 [[param]]
