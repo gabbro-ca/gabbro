@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-06 00:31 MST
+Updated 2026-12-06 00:50 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -395,12 +395,15 @@ git status --short src python completions docs/tools tools |
 
 The folder we moved is now a tree of our own, with the layout of the
 checkout: `mytools/tools/onset/tool.toml` and `main.c`. `codegen.py`
-generates for such a tree with `--root`:
+generates for such a tree with `--root`, and three flags beside it
+say whose the tree is:
 
 <!-- run -->
 ```sh
 cd ~/gb-guide/writing-a-tool
-python3 "$CHECKOUT/scripts/codegen.py" --root mytools
+python3 "$CHECKOUT/scripts/codegen.py" --root mytools \
+    --institution 'Example Geophysics, Anytown' \
+    --holder 'Example Geophysics' --license MIT
 ```
 
 <!-- expect -->
@@ -415,18 +418,44 @@ wrote docs/tools/onset.md
 
 The files are written under `mytools/`, and the checkout is not
 touched. The registry `mytools/src/cli/tools.c` holds our tools only,
-with the same universal options as every tool. The generated headers
-name an author, taken from git's `user.name`; with none set the run
-stops and asks for `--author NAME`. Beside the author, each of them
-states the project's institution (Center for Wave Phenomena, Colorado
-School of Mines), the project's copyright holder (The gabbro authors)
-and the project's license (Apache-2.0): `codegen.py` writes the
-checkout's values for any tree, as its sibling repositories need, and
-has no option yet that states another institution, holder or license
-(issue #308). A tool whose name a tool of the
-checkout already has is refused (`sibling tool 'onset' collides with
-the core registry tool of the same name`), which is why `onset` left
-the tree first.
+with the same universal options as every tool. Each generated file
+opens with a header that says who wrote it and where, who holds its
+copyright, and under which license:
+
+<!-- run -->
+```sh
+sed -n '3,9p' mytools/src/cli/tools.c
+```
+
+<!-- output -->
+```text
+ * Written by A Contributor, Example Geophysics,
+ * Anytown, December 2026.
+ *
+ * Copyright 2026 Example Geophysics
+ *
+ * SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Example Geophysics
+```
+<!-- expect: Written by A Contributor, Example Geophysics, -->
+<!-- expect: SPDX-License-Identifier: MIT -->
+
+The author is git's `user.name`; with none set the run stops and asks
+for `--author NAME`, and a file already written keeps the author it
+names. `--institution`, `--holder` and `--license` (an SPDX
+expression) state the rest, and `--institution ''` gives a header
+that names no institution: `Written by A Contributor, December 2026.`
+The three are given on every run, with `--check` as well. Left out,
+each is the project's own (Center for Wave Phenomena, Colorado School
+of Mines; The gabbro authors; Apache-2.0), which is what the
+project's sibling repositories carry, so a tree generated with values
+of its own and then checked without them is reported as stale.
+`scripts/stamp_headers.py --root` takes the same three flags for the
+files we write by hand in such a tree.
+
+A tool whose name a tool of the checkout already has is refused
+(`sibling tool 'onset' collides with the core registry tool of the
+same name`), which is why `onset` left the tree first.
 
 No make target builds such a tree; three compiler calls do. We
 compile the registry and the tool against the checkout's headers, and

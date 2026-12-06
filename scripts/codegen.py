@@ -39,6 +39,15 @@ silent fork.
                                     not the top of a checkout of its
                                     own, keeps the months its headers
                                     state); with --check, verify it
+    scripts/codegen.py --root DIR --institution TEXT --holder NAME
+                       --license SPDX
+                                    a tree of someone else's: its
+                                    generated headers state these and
+                                    not the project's (issue #308), on
+                                    every run and under --check; an
+                                    institution of '' is none. unset,
+                                    each is the project's, as the
+                                    siblings need
     scripts/codegen.py --self-test  --check in a copy that is no git
                                     checkout, as a source tarball is;
                                     the refusals a tool.toml earns by
@@ -48,7 +57,10 @@ silent fork.
                                     under --root dated
                                     from its own history, and its
                                     shallow clone and copy with no .git
-                                    keeping the months they state
+                                    keeping the months they state; a
+                                    tree under --root that states an
+                                    institution, a holder and a license
+                                    of its own, or no institution
 
 Tools are emitted in alphabetical order, and every list this script
 writes agrees by construction; scripts/check_build_lists.py keeps
@@ -1357,6 +1369,8 @@ def self_test_root():
     sib  = Path(tempfile.mkdtemp(prefix='gb-codegen-sibling-'))
     cut  = Path(tempfile.mkdtemp(prefix='gb-codegen-shallow-'))
     bare = Path(tempfile.mkdtemp(prefix='gb-codegen-nogit-'))
+    own  = Path(tempfile.mkdtemp(prefix='gb-codegen-own-'))
+    flat = Path(tempfile.mkdtemp(prefix='gb-codegen-own-nogit-'))
     rels = ('src/cli/tools.c', 'src/cli/tools_decl.h', 'src/cli/tools.mk',
             'src/cli/tools.cmake')
     ## git as this test sets it up, whatever the caller's environment
@@ -1411,6 +1425,17 @@ def self_test_root():
                                     and l[0] == 'February 2001'
                                     for s, l in got.values()),
                     out + repr(got))]
+        ## with no flag beside --root the header is the project's, as
+        ## its siblings carry it (issue #308)
+        head    = (sib / 'src/cli/tools.c').read_text()
+        cases.append(("--root with no flag beside it: the header states "
+                      "the project's institution, holder and license",
+                      ' * Written by Pat Sibling, Center for Wave Phenomena,\n'
+                      ' * Colorado School of Mines, February 2001.\n' in head
+                      and f' * Copyright 2001 {H.HOLDER}\n *\n'
+                      ' * SPDX-License-Identifier: Apache-2.0\n'
+                      f' * SPDX-FileCopyrightText: 2001 {H.HOLDER}\n' in head,
+                      head[:600]))
 
         ## the core moves on: its own generated files take a commit of
         ## another month, which the sibling's months must not follow
@@ -1496,12 +1521,103 @@ def self_test_root():
         cases.append(('--root: a stale generated file in the copy with no '
                       '.git still fails --check', rc == 1
                       and 'STALE src/cli/tools.mk' in out, out))
+        cases += self_test_owner(own, flat, rels, git, gen)
     except RuntimeError as exc:
         cases = [('--root: the sibling and its core are set up', False,
                   str(exc))]
     finally:
-        for where in (core, sib, cut, bare):
+        for where in (core, sib, cut, bare, own, flat):
             shutil.rmtree(where, ignore_errors=True)
+    return cases
+
+
+def self_test_owner(own, flat, rels, git, gen):
+    '''--root on a tool tree of someone else's (issue #308): with
+    --institution, --holder and --license its generated files state
+    those and none of the project's three values, on every run and
+    under --check, and without the flags the project's are what
+    --check expects [control]. an institution of '' gives a header
+    that goes from the author to the month, which fields() reads; the
+    author a file names is kept when the institution changes under
+    it; and a copy with no .git keeps the months such a header
+    states, in either form. the tree is committed in February 2001,
+    as the sibling is, so a month that is not read back shows.
+
+    Args:
+        own     (Path): an empty directory, for the tree
+        flat    (Path): an empty directory, for its copy with no .git
+        rels   (tuple): the generated files that carry a c or make header
+        git (callable): git as self_test_root sets it up
+        gen (callable): the generator under test, from a tree's root
+
+    Returns:
+        list: one (name, ok, why) per case
+    '''
+    mine  = ('--institution', 'Example Geophysics, Anytown',
+             '--holder', 'Pat Outsider', '--license', 'MIT')
+    (own / 'tools/sibdemo').mkdir(parents=True)
+    (own / 'tools/sibdemo/tool.toml').write_text(SIB_TOML)
+    git(own, 'init', '-q')
+    git(own, 'config', 'user.name', 'Pat Sibling')
+    git(own, 'config', 'user.email', 'pat@example.org')
+    gen('--author', 'Pat Outsider', *mine, where=own)
+    git(own, 'add', '-A')
+    git(own, 'commit', '-q', '-m', 'first', date='2001-02-15T12:00:00+0000')
+    gen(*mine, where=own)
+    git(own, 'add', '-A')
+    git(own, 'commit', '-q', '--allow-empty', '-m', 'make gen again')
+
+    now      = datetime.date.today().strftime('%B %Y')
+    theirs   = (H.INSTITUTE.split(', ', 1)[1], H.HOLDER, H.LICENSE)
+    purpose  = ('the tool registry: every tool, its parameters, its '
+                'manual, generated from the tool.toml files.')
+    tail     = (' * Updated %s.\n *\n * Copyright 2001 Pat Outsider\n *\n'
+                ' * SPDX-License-Identifier: MIT\n'
+                ' * SPDX-FileCopyrightText: 2001 Pat Outsider\n'
+                ' * Provenance: original work.\n' % now)
+    rc, out  = gen('--check', *mine, where=own)
+    text     = {rel: (own / rel).read_text() for rel in rels}
+    want     = (f'/* {purpose}\n *\n'
+                ' * Written by Pat Outsider, Example Geophysics,\n'
+                ' * Anytown, February 2001.\n' + tail)
+    cases    = [('--root with --institution, --holder and --license: the '
+                 "generated files state them, none of the project's, and "
+                 '--check passes with the same flags',
+                 rc == 0 and text['src/cli/tools.c'].startswith(want)
+                 and not any(v in t for v in theirs for t in text.values()),
+                 out + text['src/cli/tools.c'][:600])]
+    rc, out  = gen('--check', where=own)
+    cases.append(("--root: without the flags the project's values are "
+                  'what --check expects, and that tree is stale',
+                  rc == 1 and 'STALE src/cli/tools.c' in out, out))
+    shutil.copytree(own, flat, ignore=shutil.ignore_patterns('.git'),
+                    dirs_exist_ok=True)
+    rc, out  = gen('--check', *mine, where=flat)
+    cases.append(('--root: a copy with no .git of a tree with its own '
+                  'institution keeps the months its headers state',
+                  rc == 0, out))
+
+    ## no institution, and no --author: git would name Pat Sibling,
+    ## and the header already there names Pat Outsider
+    none     = ('--institution', '') + mine[2:]
+    rc1, out1 = gen(*none, where=own)
+    rc2, out2 = gen('--check', *none, where=own)
+    got      = (own / 'src/cli/tools.c').read_text()
+    want     = (f'/* {purpose}\n *\n'
+                ' * Written by Pat Outsider, February 2001.\n' + tail)
+    _, head, _ = H.split(got, 'c')
+    cases.append(("--root --institution '': the header goes from the "
+                  'author to the month, the author kept, fields() '
+                  'reads it, and --check passes',
+                  rc1 == 0 and rc2 == 0 and got.startswith(want)
+                  and H.fields(head, 'c')[:2] == (purpose, 'original work.'),
+                  out1 + out2 + got[:600]))
+    shutil.copytree(own, flat, ignore=shutil.ignore_patterns('.git'),
+                    dirs_exist_ok=True)
+    rc, out  = gen('--check', *none, where=flat)
+    cases.append(('--root: a copy with no .git of a tree with no '
+                  'institution keeps the months its headers state',
+                  rc == 0, out))
     return cases
 
 
@@ -1529,11 +1645,13 @@ def main():
                     help='the author a new generated file names; unset, '
                          'git config user.name. a file already written '
                          'keeps its own')
+    H.add_owner_flags(ap)
     args = ap.parse_args()
     if args.self_test:
         return self_test()
     if args.author:
         H.set_author(args.author)
+    H.use_owner_flags(ap, args)
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
     if args.root:
