@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 21:37 MST
+Updated 2026-12-05 22:05 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -447,7 +447,9 @@ bare `('window', {'n1': 400})` tuples work too, checked against the
 tool's declared interface at plan time: a tuple's `j1x=2` dies with
 *"window has no parameter 'j1x'; did you mean 'j1'"* before anything
 runs, not at hour six (on the command line the tool itself refuses
-it, as *"window: no option named 'j1x'. try --help"*). A file a tool reads through a parameter
+it, as *"window: no option named 'j1x'. try --help"*). A plain task,
+`f.add(Task(name=..., tool='window', ...))` with no `action`, is
+resolved and checked the same way, with no `f.tool(...)` line. A file a tool reads through a parameter
 (`winselect drop=idx.rsf`, `xcorr recs=recs.rsf`) is still listed in
 `inputs=`, after the stream it filters, so the engine tracks it; it
 stays off the command line's positionals because the parameter
@@ -455,7 +457,10 @@ names it. Every other input is handed to the first tool of the
 pipeline by position, and a tool that reads one input takes a second
 positional as its output and writes over it: list a file in
 `inputs=` only when the first tool reads it or a parameter names it,
-never to order two tasks. Where a pipeline is the
+never to order two tasks. A file a stage writes through a parameter
+(`winselect keepout=idx.rsf`) needs no declaring: a task that lists
+it in `inputs=` runs after the task whose stage names it, and reruns
+when the file changes. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)

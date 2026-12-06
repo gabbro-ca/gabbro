@@ -136,15 +136,20 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
+- `0d0049c3` (2026-12-05) Merge flow-run-output into flow-plan-checks: round 10 and the run-output fixes under the plan checks (#241, #245, with #398, #299, #343 and batch F from round 10); HISTORY kept newest first
 - `d9a25bb1` (2026-12-05) tests: the smoke check of find's one row for smooth's rect1 to rect9 counts the rows under smooth alone
 - `fa81fec9` (2026-12-05) Merge round-10 into flow-run-output: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
+- `92f50d8c` (2026-12-05) flow: a file one task's stage writes through a parameter is that task's product, and its readers are ordered after it
+- `a34fcbb5` (2026-12-05) flow: a task with an action whose tool= label is the name of a tool is refused at plan time
 - `56392104` (2026-12-05) flow: a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/
+- `50a6781f` (2026-12-05) flow: a plain task resolves its tool as a pipeline stage does, and its parameters are checked at plan time
 - `02ea2df8` (2026-12-05) codegen: the generated files after float64-3 merged into round 11
 - `58317dbd` (2026-12-05) Merge float64-3: float64 through the tools, the third tranche: eikonal, ttfield, beamsteer, dispersion, hypoloc and ddreloc take native_double (third pull request of #195); HISTORY kept newest first
 - `abde3b13` (2026-12-05) codegen: the generated files after fix-250-dip merged into round 11
 - `646e1d2d` (2026-12-05) Merge fix-250-dip: dip: the passes converge, and more passes leave a clean estimate where it is (#250), with its update for float64 from fix-250-b2 (#324); HISTORY kept newest first
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
+- `00e5e7bc` (2026-12-05) flow: a pipeline stage takes output= as it takes out=, and verbose=; input=, pack= and binary= are refused as the engine's to set
 - `220f8b8a` (2026-12-05) docs: the cookbook and ADRs 0004 and 0020 name the public DispatchExecutor
 - `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
 - `847b9682` (2026-12-05) Merge fix-240-tool-hash: each tool is keyed by a hash of what it is built from, not by the digest of gb, and gb is linked with ZERO_AR_DATE=1 on macOS (#398, #397; ADR 0076 accepted; parts 1 and 2 of #240); HISTORY kept newest first

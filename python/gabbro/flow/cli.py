@@ -201,6 +201,8 @@ def load_flow(file, workdir, traceback=False):
     flow.resolver = resolve
     try:
         build(flow)
+        ## the checks that need the whole flow (issues #281, #286)
+        flow.validate()
     except (FlowError, ProcError) as exc:
         ## a mistake in the flow's own description: a clear sentence,
         ## not a traceback.
@@ -223,11 +225,11 @@ def cmd_plan(flow, args):
         return 0
     if args.dot:
         ## pure dot, no summary: this output feeds a parser.
-        print(viz.dot(plan, flow.by_out))
+        print(viz.dot(plan, flow.producers()))
         return 0
     if args.tree or args.boxy:
-        print(viz.tree(plan, flow.by_out) if args.tree
-              else viz.boxy(plan, flow.by_out))
+        print(viz.tree(plan, flow.producers()) if args.tree
+              else viz.boxy(plan, flow.producers()))
         n = sum(1 for _, need, _ in plan if need)
         print(f'{n} of {len(plan)} task(s) would run')
         return 0
@@ -524,8 +526,8 @@ def _downstream(flow, names):
         for t in flow.tasks:
             if t.name in closure:
                 continue
-            if any(flow.by_out.get(i) is not None and
-                   flow.by_out[i].name in closure for i in t.inputs):
+            if any(flow.producer(i) is not None and
+                   flow.producer(i).name in closure for i in t.inputs):
                 closure.add(t.name)
                 grew = True
     return closure

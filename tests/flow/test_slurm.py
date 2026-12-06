@@ -122,6 +122,23 @@ def build(f):
     f.run('copy.txt', inputs=['seed.txt'], pipeline=[('pass', {})])
 '''
 
+## a file one stage writes through a parameter and another task reads
+## (issue #243): the reader, declared first, waits on the writer's job.
+SIDEFLOW = '''
+from pathlib import Path
+from gabbro.flow import ToolInfo
+
+
+def build(f):
+    f.tool(ToolInfo(name='pass', tool_id='pass@1',
+                    binary=str(Path('pass.sh').absolute()),
+                    param_names=()))
+    f.run('loud.txt', inputs=['seed.txt', 'idx.txt'],
+          pipeline=[('pass', {'drop': 'idx.txt'})])
+    f.run('quiet.txt', inputs=['seed.txt'],
+          pipeline=[('pass', {'keepout': 'idx.txt'})])
+'''
+
 ## an all-budget task beside it: a script standing in for a tool
 ## writes its thread count into the output (ADR 0020).
 ALLTASK = '''
@@ -687,6 +704,29 @@ def body(root):
         check('a second gb run submits nothing', again == {}, repr(again))
         check('verify=hash agrees',
               not any(need for _, need, _ in flow.plan(verify='hash')))
+
+    ## the reader of a file another task's stage writes through a
+    ## parameter waits on the writer's job, one sbatch per task and
+    ## in the array executor alike (issue #243).
+    for kind, cls in (('submit', SlurmSubmitExecutor),
+                      ('array', SlurmArrayExecutor)):
+        work = root / f'side-{kind}'
+        work.mkdir()
+        os.chdir(work)
+        stub = stub_bin(work)
+        (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+        (work / 'pass.sh').chmod(0o755)
+        (work / 'seed.txt').write_text('seed\n')
+        (work / 'flow.py').write_text(SIDEFLOW)
+        flow = load_flow(work / 'flow.py', '.gabbro')
+        ids  = cls(flow, work / 'flow.py', sbatch=str(stub / 'sbatch'),
+                   scancel=str(stub / 'scancel')).submit()
+        got  = calls(stub, 'sbatch')
+        loud = next((l for l in got if 'loud.sb' in l), '')
+        check(f'{kind}: the reader of a side file waits on its writer',
+              sorted(ids) == ['loud', 'quiet']
+              and f'--dependency=afterok:{ids["quiet"]}' in loud,
+              f'{ids} {got}')
 
     ## ---- the array executor ---------------------------------------
 

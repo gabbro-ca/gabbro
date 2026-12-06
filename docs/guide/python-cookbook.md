@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-05 21:51 MST
+Updated 2026-12-05 22:00 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -293,10 +293,10 @@ event four times the earlier; `draw` puts the two gathers side by
 side in `gather.png`. The parts of `f.add(Task(...))`:
 
 - `name` is what the plan and `gb why` call the task.
-- `tool='py'` is a label, not a program: a task whose tool has no
-  binary is run by calling its `action`. Keep the label `py`. Given
-  the name of a tool the flow uses (we tried `tool='smooth'`), the
-  engine runs that tool and never calls the function.
+- `tool='py'` is a label, not a program: a task with an `action` is
+  run by calling it. Keep the label `py`. A label that is the name of
+  a tool (we tried `tool='smooth'`) is refused when the flow is
+  planned, in one sentence naming the task, the label and the tool.
 - `inputs` is the list of files the function reads, as paths: we
   pass `raw.output`, the path of the task `f.run` returned, where
   `f.run(inputs=[raw])` takes the task itself. A task object here is

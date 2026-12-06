@@ -467,7 +467,7 @@ class SlurmSubmitExecutor:
         the array over element-precise dependency chains.'''
         deps = []
         for i in task.inputs:
-            p = self.flow.by_out.get(i)
+            p = self.flow.producer(i)
             if p is not None and p.name in jobids:
                 base = jobids[p.name].split('_')[0]
                 if base not in deps:
@@ -665,7 +665,7 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
         deps  = []
         for m in members:
             for i in m.inputs:
-                p = self.flow.by_out.get(i)
+                p = self.flow.producer(i)
                 if p is None or p.name not in rebuild:
                     continue
                 if p.name in names:

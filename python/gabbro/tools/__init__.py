@@ -32,7 +32,12 @@ numpy's, and becomes y or n, or takes one of the tools'
 spellings y, n, yes, no, true, false, 1, 0 in any case,
 passed on as given; a string parameter passes through as
 given. The universal options (input, output, out, pack,
-verbose, binary) are accepted by every function. Tools
+verbose, binary) are accepted by every function. As a
+stage of a pipeline a function may carry out= or output=
+on the last stage, naming the task's output, and
+verbose=; input=, pack= and binary= the engine sets
+there itself, and the plan refuses them: list the file
+in inputs=, or write f.run(..., pack=False). Tools
 with open parameters (put, math) take extra keywords
 as-is.
 

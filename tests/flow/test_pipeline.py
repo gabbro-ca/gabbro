@@ -30,6 +30,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,7 @@ atexit.register(tidy, GB_DATAPATH_DIR)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
+from gabbro import tools as T                                      # noqa: E402
 from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
                          FlowError, ProcError, ProcExecutor, Task, ToolInfo,
                          describe, resolve)
@@ -751,6 +753,137 @@ def main():
           and prov['output_hash'] ==
           fresh.file_digest(str(hw / 'big.rsf'), verify='hash'),
           f'ran {done}')
+
+    ## a file one task writes through a stage's parameter and another
+    ## lists in inputs= (issue #243): winselect keepout= writes which
+    ## windows it kept, drop= reads them. the reader is declared
+    ## first; the engine orders it after the writer, serial and in
+    ## the pool, and after a change to the writer one run leaves the
+    ## reader current. six windows of rms 1 to 6.
+    sw = work / 'side'
+    sw.mkdir()
+    win, idx = sw / 'win.rsf', sw / 'idx.rsf'
+    with open(win, 'wb') as fh:
+        subprocess.run([str(build / 'gbspike'), 'n1=2', 'n2=1', 'n3=6',
+                        'nsp=6', 'k3=1,2,3,4,5,6', 'mag=1,2,3,4,5,6',
+                        'pack=y'], stdout=fh, check=True)
+
+    def side_flow(keep=50, writers=1):
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        for n in range(writers):
+            f.run(str(sw / f'quiet{n or ""}.rsf'), inputs=[str(win)],
+                  pipeline=[('winselect', dict(keep=keep,
+                                               keepout=str(idx)))])
+        return f
+
+    def windows(path):
+        p = subprocess.run([str(build / 'gbin'), str(path)],
+                           capture_output=True, text=True)
+        m = re.search(r'n3=(\d+)', p.stdout)
+        return int(m.group(1)) if m else None
+
+    for jobs in (1, 2, 2, 2):
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+        f = side_flow()
+        try:
+            done, err = f.run(executor=ProcExecutor(f), jobs=jobs), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'the reader of a side file, declared first, runs after its '
+              f'writer (jobs={jobs})',
+              done == 2 and windows(sw / 'loud.rsf') == 3, f'ran {done}: {err}')
+    f = side_flow(keep=34)
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f), jobs=2), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a change to the writer reruns the reader after it, in one run',
+          reasons.get('loud') == 'upstream quiet will rebuild' and done == 2
+          and side_flow(keep=34).stale() == set()
+          and windows(sw / 'loud.rsf') == 4,
+          f'{reasons} ran {done}: {err}')
+    try:
+        side_flow(writers=2).plan()
+        got = 'no error'
+    except FlowError as exc:
+        got = str(exc)
+    check('two tasks writing one file through a parameter are refused',
+          got == f"tasks 'quiet' and 'quiet1' both write {idx} through a "
+                 f"parameter, and task 'loud' reads it; one task per "
+                 f"output", got)
+
+    ## the universal options in a pipeline stage (issue #289): out= and
+    ## output= are taken on the last stage naming the task's output,
+    ## verbose= as a parameter like any other, which reaches the tool
+    ## and the key; input=, pack= and binary= are refused, the
+    ## engine's to set in a pipeline, in a sentence saying what to
+    ## write instead. out= is the control, taken before as now.
+    uw = work / 'universal'
+    uw.mkdir()
+
+    def uflow(**opt):
+        f = Flow(workdir=uw / '.gabbro')
+        f.resolver = resolve
+        raw = f.run(str(uw / 'raw.rsf'),
+                    pipeline=[T.spike(n1=100, n2=4, k1=50)])
+        f.run(str(uw / 'sm.rsf'), inputs=[raw],
+              pipeline=[T.smooth(rect1=5, **opt)])
+        return f
+
+    def refusal(**opt):
+        try:
+            uflow(**opt)
+            return 'no error'
+        except FlowError as exc:
+            return str(exc)
+
+    for opt in ('out', 'output'):
+        try:
+            f = uflow(**{opt: str(uw / 'sm.rsf')})
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'{opt}= naming the task output on the last stage is taken',
+              done == 2 and attr(build, 'max', uw / 'sm.rsf') == '0.2'
+              and f.stale() == set(), f'ran {done}: {err}')
+        shutil.rmtree(uw)
+        uw.mkdir()
+        got = refusal(**{opt: str(uw / 'other.rsf')})
+        check(f'{opt}= naming another file is refused',
+              got == f"smooth: {opt}= may only name the task output "
+                     f"{str(uw / 'sm.rsf')!r}, on the last stage", got)
+    try:
+        f = uflow()
+        f.run(executor=ProcExecutor(f))
+        fv = uflow(verbose=True)
+        stale = fv.stale()
+        done, err = fv.run(executor=ProcExecutor(fv)), ''
+    except (FlowError, ProcError) as exc:
+        stale, done, err = None, 0, str(exc)
+    side = json.loads((uw / 'sm.rsf.prov.json').read_text()) \
+        if (uw / 'sm.rsf.prov.json').exists() else {}
+    check('verbose= is taken, reaches the tool, and is part of the key',
+          stale == {'sm'} and done == 1
+          and side.get('stages', [{}])[0].get('params', {}).get('verbose')
+          == 'y', f'{stale} ran {done}: {err}')
+    for opt, val, instead in (
+            ('input', str(uw / 'raw.rsf'), 'list the file in inputs= instead'),
+            ('pack', True, "write f.run(..., pack=False) to split the "
+                           "task's output instead"),
+            ('binary', 'beside', "write f.run(..., pack=False) to split "
+                                 "the task's output instead")):
+        got = refusal(**{opt: val})
+        check(f'{opt}= in a stage is refused as the engine\'s to set',
+              got == f'smooth: {opt}= is a universal option the engine '
+                     f'sets in a pipeline; {instead}', got)
 
     stderr_kept(build, work / 'stderr')
 

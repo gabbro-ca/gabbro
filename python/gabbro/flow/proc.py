@@ -194,6 +194,8 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
+                    universal=tuple(q['name']
+                                    for q in d.get('universal', ())),
                     device=d.get('device'),
                     max_inputs=max_positional_inputs(d.get('inputs')),
                     build_hash=d.get('build_hash') or None)

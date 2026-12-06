@@ -175,6 +175,17 @@ def max_positional_inputs(inputs):
     return n
 
 
+## the universal options a pipeline stage may not carry, the engine's
+## to set there, each with what to write instead (issue #289)
+_SPLIT       = "write f.run(..., pack=False) to split the task's output instead"
+_STAGE_SETS  = {'input':  'list the file in inputs= instead',
+                'pack':   _SPLIT,
+                'binary': _SPLIT}
+
+## universal options that are no parameter: each makes a tool say
+## something about itself instead of running
+_NOT_PARAMS  = frozenset(('help', 'version', 'describe'))
+
 ## what the plan says of a task whose job completed while its output is
 ## not yet visible here (issue #233)
 HELD_REASON = ('its job completed, and its output is not visible here '
@@ -194,6 +205,7 @@ class ToolInfo:
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
     layout:      bool  = False  # declares pack=; the engine may pass it
+    universal:   tuple = ()     # --describe's universal option names
     device:      dict  = None   # --describe's device object: kinds and
                                 # cuda_built; None means cpu-only
     max_inputs:  int   = None   # inputs read by position; None is no
@@ -879,6 +891,12 @@ class Flow:
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
         self.resolver = None
+        ## side_outputs(), a path a task writes through a parameter to
+        ## that task; None until asked, dropped by add (issue #243)
+        self._side = None
+        ## an action's label to the binary the resolver found for it,
+        ## or None (issue #281)
+        self._label_bins = {}
         ## f.result: name -> [output paths], the reporting surface
         ## gb status reads (PLAN sect. 6.3). never a plot.
         self.results  = {}
@@ -930,6 +948,7 @@ class Flow:
         self.tasks.append(task)
         self.by_name[task.name] = task
         self.by_out[task.output] = task
+        self._side = None
         return task
 
     def _tool_of(self, task):
@@ -1081,17 +1100,20 @@ class Flow:
                         f'itself, or set f.resolver = gabbro.flow.resolve; '
                         f'f.tool(describe(<binary>)) registers one by hand')
                 self.tool(self.resolver(tool))
-            ## out= is every tool's universal option, not a declared
-            ## param: the last stage may name the task's output with it
-            ## and write it by seek (the executor keeps the redirect)
-            if 'out' in params:
+            ## out= and output= are every tool's universal option, not
+            ## a declared param: the last stage may name the task's
+            ## output with either and write it by seek (the executor
+            ## keeps the redirect); issue #289 for output=
+            for opt in ('out', 'output'):
+                if opt not in params:
+                    continue
                 if i != len(stages) - 1 or \
-                        normpath(params['out']) != target:
-                    raise FlowError(f'{tool}: out= may only name the '
+                        normpath(params[opt]) != target:
+                    raise FlowError(f'{tool}: {opt}= may only name the '
                                     f'task output {target!r}, on the '
                                     f'last stage')
-                params = {k: v for k, v in params.items() if k != 'out'}
-            self._check_params(tool, self.tools[tool], params)
+                params = {k: v for k, v in params.items() if k != opt}
+            self._check_params(tool, self.tools[tool], params, stage=True)
 
         tname = name or Path(target).stem
         self._check_positionals(tname, stages, ins)
@@ -1103,6 +1125,112 @@ class Flow:
                              inputs=ins, output=target,
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
+
+    def validate(self):
+        '''the checks that need the whole flow, made once build(f) has
+        returned (the cli's load_flow) and again before a plan, a why
+        and a run, so that none depends on the order of the lines of
+        build(f). a plain task, with no action, has its tool resolved
+        as a pipeline stage has, when the flow has a resolver, and its
+        parameters checked against the tool's interface (issue #286).
+        a task with an action whose label is the name of a tool is
+        refused, whatever the rest of the flow uses (issue #281): the
+        run would start the tool and never call the function. the
+        files tasks write through a parameter are found afresh, and
+        two writers of one are refused (issue #243).'''
+        self._side = None
+        self.side_outputs()
+        for t in self.tasks:
+            if t.pipeline:
+                continue
+            if t.action is not None:
+                binary = self._binary_of_label(t.tool)
+                if binary is not None:
+                    raise FlowError(f'task {t.name} has an action, and its '
+                                    f'label tool={t.tool!r} is the name of '
+                                    f'the tool {t.tool} ({binary}); label a '
+                                    f"task with an action tool='py'")
+                continue
+            if self.resolver is None:
+                continue
+            if t.tool not in self.tools:
+                self.tool(self.resolver(t.tool))
+            self._check_params(t.tool, self.tools[t.tool], t.params)
+
+    @staticmethod
+    def _param_paths(task):
+        '''the values that may name a file a task writes through a
+        parameter (issue #243): every string parameter of its
+        pipeline's stages. a plain task's and an action's params are
+        not counted.'''
+        dicts = [ps for _, ps in task.pipeline] if task.pipeline else []
+        return [normpath(v) for d in dicts for v in d.values()
+                if isinstance(v, str) and v]
+
+    def side_outputs(self):
+        '''{path: the task that writes it through a parameter} (issue
+        #243): a file in some task's inputs= that no task outputs and
+        that is the value of a string parameter of another task's
+        stage, which does not list it among its own inputs. that task
+        is the file's producer: its readers are ordered after it and
+        digest the file after it ran. two tasks writing one file so
+        are refused, naming both and a reader.'''
+        if self._side is not None:
+            return self._side
+        read = {}
+        for t in self.tasks:
+            for i in t.inputs:
+                read.setdefault(i, t)
+        side = {}
+        for t in self.tasks:
+            for p in self._param_paths(t):
+                if p not in read or p in self.by_out or p in t.inputs:
+                    continue
+                other = side.get(p)
+                if other is not None and other is not t:
+                    raise FlowError(f'tasks {other.name!r} and {t.name!r} '
+                                    f'both write {p} through a parameter, '
+                                    f'and task {read[p].name!r} reads it; '
+                                    f'one task per output')
+                side[p] = t
+        self._side = side
+        return side
+
+    def producer(self, path):
+        '''the task that makes a path: its output, else the file its
+        stage writes through a parameter (side_outputs); None for a
+        file no task makes.'''
+        task = self.by_out.get(path)
+        return task if task is not None else self.side_outputs().get(path)
+
+    def producers(self):
+        '''{path: task} of every file a task makes, its outputs and
+        the files written through a parameter: the edges the graph
+        draws.'''
+        return {**self.side_outputs(), **self.by_out}
+
+    def _binary_of_label(self, label):
+        '''the binary of the tool a label names, in a flow with a
+        resolver, as gb gives every flow: registered with a binary,
+        or, when not registered, found by the resolver (memoised per
+        label; a resolver that finds nothing means no tool). a tool
+        registered by a digest alone, as the test adapters register
+        theirs, is no binary. a flow with no resolver, a bare engine
+        whose own run calls an action whatever its label (the
+        adversarial suite's stand-ins for a tool), names none.'''
+        if self.resolver is None:
+            return None
+        info = self.tools.get(label)
+        if info is not None:
+            return info.binary
+        if label not in self._label_bins:
+            from .proc import ProcError
+            try:
+                found = self.resolver(label).binary
+            except (ProcError, FlowError, OSError):
+                found = None
+            self._label_bins[label] = found
+        return self._label_bins[label]
 
     def _check_positionals(self, tname, stages, ins):
         '''plan-time refusal of an input the first tool of a pipeline
@@ -1134,16 +1262,28 @@ class Flow:
             f'not belong in inputs=')
 
     @staticmethod
-    def _check_params(tool, info, params):
+    def _check_params(tool, info, params, stage=False):
         '''plan-time validation: a typo fails here, not at hour six of
         a cluster job. only for tools that declare parameters; a tool
         declaring none (the open-parameter tools, and hand-built
-        ToolInfos) is checked by the tool itself at runtime.'''
+        ToolInfos) is checked by the tool itself at runtime. a
+        universal option the tool lists passes as a declared one does
+        (issue #289), except in a pipeline stage, where the engine
+        places the input and lays out the output: there input=,
+        pack= and binary= are refused, open tools included, saying
+        what to write instead.'''
+        uni = set(info.universal or ()) - _NOT_PARAMS
+        if stage:
+            for k in params:
+                if k in uni and k in _STAGE_SETS:
+                    raise FlowError(f'{tool}: {k}= is a universal option '
+                                    f'the engine sets in a pipeline; '
+                                    f'{_STAGE_SETS[k]}')
         known = info.param_names
         if not known:
             return
         for k in params:
-            if k not in known:
+            if k not in known and k not in uni:
                 close = difflib.get_close_matches(k, known, n=1)
                 hint  = f'; did you mean {close[0]!r}' if close else ''
                 raise FlowError(f'{tool} has no parameter {k!r}{hint}')
@@ -1481,7 +1621,7 @@ class Flow:
                 return
             seen.add(t.name)
             for inp in t.inputs:
-                producer = self.by_out.get(inp)
+                producer = self.producer(inp)
                 if producer is not None:
                     visit(producer)
             order.append(t)
@@ -1534,7 +1674,7 @@ class Flow:
         from an output stem may hold a space (review 2026-09-26,
         1.7).'''
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if producer is not None and producer.name in will_rebuild:
                 return producer
         return None
@@ -1545,7 +1685,7 @@ class Flow:
         several is not explained by the first alone.'''
         out = []
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if (producer is not None and producer.name in will_rebuild
                     and producer not in out):
                 out.append(producer)
@@ -1567,7 +1707,7 @@ class Flow:
             return f'upstream {names} will rebuild', None
 
         for inp in task.inputs:
-            if self.by_out.get(inp) is None and not Path(inp).exists():
+            if self.producer(inp) is None and not Path(inp).exists():
                 return (f'input {inp} is missing and no task produces it',
                         None)
 
@@ -1693,6 +1833,7 @@ class Flow:
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         self.cache.forget()
         out, will_rebuild = [], set()
@@ -1722,6 +1863,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
@@ -1825,6 +1967,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         self.run_errors = []
         if jobs is None:
@@ -2036,8 +2179,8 @@ class Flow:
         only one.
         '''
         order     = self._toposort()
-        producers = {t.name: {self.by_out[i].name for i in t.inputs
-                              if i in self.by_out}
+        made      = self.producers()
+        producers = {t.name: {made[i].name for i in t.inputs if i in made}
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
