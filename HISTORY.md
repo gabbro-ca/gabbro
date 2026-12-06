@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6f008fbe` (2026-12-05) Merge fix-segy-headers into f-batch-2: nmo, inmo, mutter, velan and slant say in one line that axis 2 is still a trace number (#284); HISTORY kept newest first
 - `aed62fb1` (2026-12-05) nmo, inmo, mutter, velan, slant: an axis 2 that is still a trace number is said so in one line on stderr
 - `156d70f0` (2026-12-05) Merge fix-239-orphans into f-batch-2: gb orphans --remove names the directories it read and warns of moved headers, and --read DIR adds to them (#239); HISTORY kept newest first
 - `e6f58cf0` (2026-12-05) orphans: --remove names the directories it read and warns of moved headers, and --read DIR adds to them
