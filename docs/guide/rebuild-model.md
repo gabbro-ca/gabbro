@@ -48,7 +48,7 @@ The key is a digest of six components:
 
 $$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \\ &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
-- **Tool identity**: the tool's name and version (`window@0.1.0`)
+- **Tool identity**: the tool's name and version (`window@1.0.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
   version bump still invalidates. For a pipeline, one per stage. A
   tool that hands its work to the python package (`gbconvert`,

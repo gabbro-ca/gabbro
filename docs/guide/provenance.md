@@ -165,10 +165,10 @@ mv ../aside/*.prov.json out/
 
 <!-- expect -->
 ```text
-# math 0.1.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
-# noise 0.1.0 seed:3 var:0.1 < -
-# winselect 0.1.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
-# stack 0.1.0 axis:3 < out/kept.rsf
+# math 1.0.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
+# noise 1.0.0 seed:3 var:0.1 < -
+# winselect 1.0.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
+# stack 1.0.0 axis:3 < out/kept.rsf
 data/windows.rsf  math|noise           header history, no sidecar
 out/kept.rsf      winselect            sidecar: task kept
 out/stack.rsf     math|noise|winselect|stack header history, no sidecar

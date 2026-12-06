@@ -1063,6 +1063,8 @@ gabbro 1.0 is a passive and continuous processing framework. It does not promise
 
 *Amended 2026-11-29 23:18 MST, the maintainer's ruling of 2026-11-29: the first public release is 0.1.0, on 2026-12-01, and not 1.0.0. The deliverables of this phase are done and ship with it. 1.0.0, with the promise of `docs/versioning.md`, follows on the five conditions of that page's sect. 8 (issue #99). Where this plan says 1.0, it means that later release.*
 
+*Amended 2026-12-03 14:31 MST, the maintainer's ruling of 2026-12-03: the first public release is 1.0.0, and not 0.1.0, once the issues that can be fixed are fixed. The five conditions of the amendment above no longer gate it; `docs/versioning.md` sect. 8 says why, and issue #99 records where each stood on the day. Where this plan says 1.0, it means the first public release again.*
+
 ### Phase 11: Wave modeling and imaging
 
 Deferred past 1.0 by ADR 0015. Separate repos. `gabbro-wave` (2D/3D acoustic and elastic FD modeling, absorbing boundaries), `gabbro-image` (Kirchhoff, phase-shift, Stolt, RTM, ETRI). CUDA backends. MPI domain decomposition where warranted.

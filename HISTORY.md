@@ -21,6 +21,38 @@ Newest entries appear at the top of each section.
 
 <!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
 
+- v1.0.0 (YYYY-MM-DD): the first public release. It holds the C core (`libgb`) and the `gb` command with 90 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer and numpy. The license is Apache-2.0. The authors are Aaron J. Girard, Jeffrey Shragge, Ahmed M. Ahmed and Daniel R. H. O'Connell, as `CITATION.cff` names them.
+
+  **What it holds**
+
+  - The tools. `gb list` names all 90, `gb find` searches them, and `gb doc <tool>` prints a tool's manual, whose worked examples run in the test suite. Array shape and headers (`window`, `transp`, `cat`, `put` and 16 more), arithmetic and synthesis, spectra and filters, gain, velocity and moveout, dips and plots; the QC chain of continuous records (`segment`, `deburst`, `eventmask`, `psd`, `winselect`, `detrend`, `offgather`); the surface-wave chain (`beamsteer`, `dispersion`, `pickdisp`, `pickpanel`, `raytomo`) and its picking by frequency-time analysis, eikonal tomography and zero crossings (`ftan`, `eikonal`, `zerocross`, `pickheatmap`); the synthetic noise tests (`noisesrc`, `membrane`, `noisecorr`, `velbody`, `elevslice`, `recovery`); the joint inversion for shear velocity (`rayleigh`, `refrhead`, `datavec`, `jointvs`, `vsgate`, `volgrid`); source location from correlations (`pairasym`, `srclocate`, `backproject`); and earthquake location in a 3D model (`ttfield`, `hypoloc`, `ddreloc`).
+  - The python package. `gabbro.io` reads and writes RSF, SEG-Y, SU, SAC and Zarr, and `gabbro.plot` draws. Each tool written in python, `convert` and the three plot tools aside, is a function too: its `run()` takes the manual's parameters and returns its outputs. These functions are provisional, outside the promise of 1.0.0 until a later release covers them (`docs/versioning.md` sect. 7, issue #307).
+  - The flows. A `flow.py` says what to make and from what, and `gb plan`, `gb run`, `gb status`, `gb why`, `gb cancel` and `gb clean` make only what changed, on one machine or through SLURM. Every output keeps a record of how it was made, which `gb lineage` reads and `gb repro` checks by running the flow again in a scratch tree; `gb orphans` finds the binaries whose header is gone.
+  - The bridges. `gabbro.bridge.specfem2d` and `gabbro.bridge.specfem3d` write SPECFEM2D and SPECFEM3D Cartesian input files from RSF models, checked before a run, run the mesher and the solver, and read the results back as RSF; `gabbro.bridge.mtuq` writes Green's functions as SAC for an MTUQ client and reads its posterior on the lune back as RSF; `gabbro.bridge.geodesy` gives ellipsoidal distances and azimuths, and UTM coordinates.
+  - The specs, in `docs/specs/`: the RSF file format, the tool contract, the provenance record, the chunk store, SEG-Y and SAC, and the methods of the passive-seismic tools and of the bridges; with the tutorials and the guides in `docs/`, and worked examples in `examples/`.
+
+  **What the number means**
+
+  From 1.0.0 on, gabbro follows Semantic Versioning 2.0.0, and `docs/versioning.md` says what it promises: the public surface of its sect. 2 changes only as its sect. 3 allows. A fix that brings a tool's output to its documented behavior is a patch, even when the numbers move; a change of a default or of what a tool computes, and a tool, a parameter or a function of `libgb` removed or renamed, is a major. Its sect. 8 records the ruling of 2026-12-03 that made the first public release 1.0.0, and which of the five conditions set on 2026-11-29 were not met when it was ruled: the audit of the tool families (issue #79) is not finished, so a tool no audit has reached may still hold a wrong result; no one outside the project has yet run a workflow from a public release; and the Kilauea workflow does not yet rerun end to end.
+
+  **Known limits**
+
+  - `ttfield` starts each field on straight rays within `r0=` of its station, so relief or a sharp change of velocity that near a station is not seen; its manual says what to give there. `hypoloc` with its defaults finds an event at or near the ground surface to a meter or two, where a deeper one is found to centimeters; a smaller `h=`, a smaller `steptol=`, or both find it as closely.
+  - A transform longer than 1073741824 samples in `fft3`, or of an odd length past 715827882 samples in `fft1` and `fft3`, overflows an index; lengths that long are not supported (#340, #359).
+  - `membrane` needs scipy, the optional extra `gabbro[sim]`; plotting needs matplotlib, `gabbro[plot]`; the Zarr store needs zarr, `gabbro[zarr]`.
+
+  **What is known and not fixed**
+
+  Two of the 18 tool families have been audited against their own manuals and mathematics (issue #79), and the bridges by a second auditor; every finding of those audits is closed, fixed or stated as a limit in the tool's manual. The defects known and not fixed are the issues labelled `bug`. On the day of the release they are these, the results that are wrong without a word first:
+
+  - Wrong at exit 0. `dip` moves away from the right slope as `niter=` grows (#250). `pickpanel` does not write the reference curve that `ref=` of `pickdisp` and `ftan` reads, though the `pickdisp` manual says it makes one (#269). `nmo`, `inmo`, `mutter`, `velan` and `slant` take the trace numbers of a SEG-Y read for offsets (#284), and `convert` takes the rows of a header table by position, not by name, when it writes SEG-Y (#288). `cat`, `add` and `interleave` drop their piped input when the `-` is left out (#248), and `dd type=float` drops the imaginary part (#260).
+  - Five lenient reads, set for 1.1: `datavec recs=` takes a `ttfield` station table with every elevation negated (#371); `dispersion` takes a correlation volume's receiver axis for offsets of 0, 1, 2 m (#372); a `d<i>` or `o<i>` that does not parse reads as its default (#373); `volgrid` clamps a DEM that does not cover its grid to the DEM's edge and fills its nodata with the median (#374); and the SPECFEM bridges read an unlabeled model as `n1` = x (#375).
+  - The bridges. The SPECFEM2D bridge writes `interfaces.dat`, `tomo_file.xyz` and `STATIONS` before its later checks, so a refused run leaves them in `DATA/` (#211); it measures a layer's thickness at the grid's columns, not on the curves it gives the mesher (#212); a check limit given as NaN turns its check off without a word (#213); and a whole `seismos_every` given as a float is written as one, `500.0`, into an integer key (#214). Nine smaller points are not yet shown by a script (#192).
+  - Earthquake location. `ddreloc` at the faces of the grid: five points left by the fix of #112 and #122, among them events held on a face and written as relocated (#229).
+  - The flow engine. After a project is moved, `gb orphans --remove` run from another directory can delete a binary a live header still reads (#239). A flow run from a script with no executor named fails with a TypeError (#241). A file that one task writes through a parameter and another task reads gets no edge, so the run depends on order (#243). A tool's stderr is dropped when its task succeeds (#245). An action whose `tool=` names a tool the flow uses runs that tool and never the function (#281). A plain task is checked only at run time (#286), and `gb plan` passes a flow in which an input is missing and no task makes it (#295). A pipeline stage given `input=`, `output=`, `pack=`, `verbose=` or `binary=` is refused (#289). On a filesystem that keeps whole seconds, an action rewritten in place at its own size in the same second keeps its old identity, or its old code under `importlib.reload` (#333, #338).
+  - Builds and machines. A recompile of unchanged source on macOS changes the bytes of `gb`, so every tool task of every flow runs again (#240).
+  - The command line, the help and the site. `convert`, `grey`, `graph` and `wiggle` end in a python traceback for an input that is a folder or cannot be read (#395). `--help` goes to stderr and leaves out the examples and references (#257). `attr` and `disfil` ignore a second file without a word, and `attr`, `disfil` and `in` ignore `output=`, `out=` and `-o` (#282). On the site, the copy button of a shell block takes each line's trailing comment (#272). The scripts stop with a traceback under a python older than 3.11 (#301), and a passing `make test` prints a refusal of `spike` (#312).
+
 ## Events
 
 - 2026-11-10  The tree carries version 1.0.0 (the maintainer's word, "start the 1.0.0 checklist"): GB_VERSION and its cmake and python copies, the tutorials' and guides' history lines that print it, and a python tool run outside the launcher now stamps the package's version rather than 0.0.0. `docs/release-checklist.md` is the one-time path to the public release, with the history sweep of all six repositories: no credential and no large file; an AI assistant credited in 16 early commits, the maintainer's ruling open. The release's own entry and its date come on the day of the tag.
@@ -103,17 +135,21 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5bc18ea2` (2026-12-05) versioning: run() of the passive tools is provisional, and sect. 2.2 lists ToolError
+- `45c7e6d3` (2026-12-05) docs: the history lines of the python cookbook and the C API page say 1.0.0
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
 - `7c908ad3` (2026-12-05) Merge controls-under-load: the repro controls and the guide's lock example measure against recorded times, so a slow runner does not fail them (closes #408, #409, #410); HISTORY kept newest first
 - `0bcb4bc8` (2026-12-05) docs, manuals: the shell lines and example commands batches B and C added fit 80 columns, as batch D's width checks ask (one command per line; README, install, pickdisp, pickheatmap, zerocross)
 - `527345df` (2026-12-05) tests, guide: the gb repro controls and the lock example hold on a loaded machine, measured against recorded times
+- `aafdffc0` (2026-12-05) codegen: the generated files after round 9 (batch D's jointvs example and #55's start rule)
 - `c4dde096` (2026-12-05) Merge merge-r8-d: Batch D: docs and site (#323, #345, #347, #370, #350, #392, #332, #348, #360, #363) (#405); HISTORY kept newest first
 - `70d2234c` (2026-12-05) Merge merge-r8-b: Batch B: tools (#230, #297, #321, #322, #377, #380, #381, #382, #384, #385, #386, #346, #361, #362, #325) (#406); HISTORY kept newest first
+- `ec08a906` (2026-12-05) release checklist: the steps of #102 in its order, release.yml enabled before the tag and the hosted run after going public
 - `b7e0bbdc` (2026-12-05) Merge ci-runner-note: ci: the runner comment names the six instances on gpu2, gpu2-3 among them (#404); HISTORY kept newest first
+- `68cfb068` (2026-12-05) release: the v1.0.0 entry is written, its date held for the tag day
 - `df803896` (2026-12-05) Merge jointvs-startcol: jointvs: startrule=powerlaw and alphav= make the start column of a single column (D4) (#55); HISTORY kept newest first
 - `b8186323` (2026-12-05) Merge rayleigh-fe: rayleigh: an independent finite-element solver and the kernels (solver=fe, kernelout=) (#120); HISTORY kept newest first
 - `7e84e39c` (2026-12-05) Merge merge-r8-c: Batch C: flow, cli and build (#335, #399, #401, #396, #400, #318, #387, #342, #352, #354, #355, #356, #357, #364, #379, #383, #390) (#407); HISTORY kept newest first
-- `aafdffc0` (2026-12-05) codegen: the generated files after round 9 (batch D's jointvs example and #55's start rule)
 - `b99be82e` (2026-12-04) docs: the side-by-side page is migrating/build-file-to-flow.md, so no file name of the site's menu names the other project's build file (clean-room gate)
 - `ac09358b` (2026-12-04) u18: pickdisp's example of the converted ref= curve is exempt, as its pair geometry does not depend on the band (#362's example)
 - `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
@@ -312,6 +348,7 @@ Newest entries appear at the top of each section.
 - `73cafc1c` (2026-12-03) docs: the reading map holds each row once and counts the tree as it is
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
+- `25deb06c` (2026-12-03) readme: the core has 90 tools
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
 - `3196723b` (2026-12-03) smooth: the time does not grow with rect, the input is held once, and mem= states what is held
@@ -326,6 +363,9 @@ Newest entries appear at the top of each section.
 - `0405468f` (2026-12-03) authors: a contributor joins AUTHORS when added to CITATION.cff at a release
 - `7dbd436e` (2026-12-03) adr 0069: accepted, with each author's consent in place of the institutional licence
 - `cf9bc81a` (2026-12-03) hypoloc: the ground limit is never under the last node of the fields
+- `e781ec2b` (2026-12-03) brand: the tagline says large continuous seismic datasets
+- `f67501ac` (2026-12-03) release: the first public release is 1.0.0, by the ruling of 2026-12-03
+- `ed1ecd62` (2026-12-03) release: the version is 1.0.0
 - `9ad7caa8` (2026-12-03) Merge fix-221 into fixes-round-5: the stat tier and gb repro see a rewrite in place at the same size in the same second on a filesystem that keeps whole seconds (#221); HISTORY kept newest first
 - `2acf6c51` (2026-12-03) Merge fix-220 into fixes-round-5: specfem3d refuses a NaN grid or limit and an overflow, writes a whole float as an integer, and write_source refuses a source the Placement rule refuses (#220); the bridge spec keeps the later Updated line; HISTORY kept newest first
 - `e51db920` (2026-12-03) Merge fix-219 into fixes-round-5: datapath.home has no home where the C writer has none, so rsf.create, the python-backed tools and gb orphans go on for a uid with no passwd entry or an empty home (#219); HISTORY kept newest first
