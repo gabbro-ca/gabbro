@@ -789,12 +789,12 @@ static int same_as_stdin(const char *path)
 
 /* whether a parameter of the call names the file as one the tool
  * reads, by the registry: an input row named key=file is read through
- * that parameter (docs/specs/gabbro-tool-1.md), as nmo reads vel= and
- * pwd dip=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and wrote over
- * the velocity while it was read (found with issue #282). a file read
- * through a parameter with no such row is not known here (issue
- * #306), and math, whose row names no one key, gives its bound files
- * to gbcli_open_output_reads. */
+ * that parameter (the tool schema under docs/specs), as nmo reads
+ * vel= and pwd dip=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and
+ * wrote over the velocity while it was read (found with issue #282).
+ * a file read through a parameter with no such row is not known here
+ * (issue #306), and math, whose row names no one key, gives its bound
+ * files to gbcli_open_output_reads. */
 static int read_by_param(const gb_args *a, const char *path)
 {
     const gb_tool *tool = gb_tool_find(a->prog);
