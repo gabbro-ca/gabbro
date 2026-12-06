@@ -379,6 +379,52 @@ def gates(build, work):
               f'{got} {p.returncode} {p.stderr!r}')
 
 
+def section(text, head):
+    '''the lines under the heading that starts with head, up to the next
+    heading of its level or above; empty when there is no such heading.'''
+    lines = text.splitlines()
+    i     = next((k for k, row in enumerate(lines) if row.startswith(head)), None)
+    if i is None:
+        return ''
+    level = len(head) - len(head.lstrip('#'))
+    out   = []
+    for row in lines[i + 1:]:
+        m = re.match(r'(#+) ', row)
+        if m and len(m.group(1)) <= level:
+            break
+        out.append(row)
+    return '\n'.join(out)
+
+
+def gabbro_names(text):
+    '''the names the bullet of gabbro gives in parentheses, as a set.'''
+    m = re.search(r'^- `gabbro`:(.*?)(?=^- |\Z)', text, re.M | re.S)
+    p = re.search(r'\(([^)]*)\)', m.group(1)) if m else None
+    return set(re.findall(r'`([^`]+)`', p.group(1))) if p else set()
+
+
+def promise(gabbro):
+    '''what a release keeps of these functions, said the same way by the
+    versioning page and the python API page (issue #307).'''
+    root = HERE.parent.parent
+    ver  = (root / 'docs' / 'versioning.md').read_text()
+    api  = (root / 'docs' / 'api' / 'python.md').read_text()
+    s22  = section(ver, '### 2.2 ')
+    s7   = section(ver, '## 7. ')
+    fns  = section(api, '## Tools as functions')
+    got  = gabbro_names(s22)
+    check('versioning.md sect. 2.2 lists the names of gabbro.__all__, no more and no fewer',
+          got == set(gabbro.__all__),
+          f'sect. 2.2 {sorted(got)}, __all__ {sorted(gabbro.__all__)}')
+    check('[control] the names are read from the bullet of gabbro alone',
+          gabbro_names('- `gabbro`: its names (`a`, `b`).\n- `gabbro.io`: (`c`)') == {'a', 'b'})
+    check('the python API page says where it documents run() that the functions are '
+          'provisional, and links versioning.md',
+          'provisional' in fns.lower() and '](../versioning.md' in fns, fns[:300])
+    check('versioning.md sect. 7 names run() of gabbro.passive as provisional',
+          '`gabbro.passive`' in s7 and '`run()`' in s7 and 'provisional' in s7, s7[:300])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -437,6 +483,7 @@ def main():
           issubclass(ToolError, ValueError) and gabbro.ToolError is ToolError
           and ToolError('velbody', 'need rad >= 0').tool == 'velbody'
           and str(ToolError('velbody', 'need rad >= 0')) == 'need rad >= 0')
+    promise(gabbro)
 
     ## ---- the memory budget, and a result too large for memory ---------
     slurm = ('SLURM_MEM_PER_NODE', 'SLURM_MEM_PER_CPU', 'SLURM_CPUS_ON_NODE')

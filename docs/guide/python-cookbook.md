@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-05 17:32 MST
+Updated 2026-12-05 17:41 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -532,17 +532,18 @@ one output, such as [gbsmooth](../tools/smooth.md); a tool that reads
 two files needs a second temporary file, in the order its manual
 gives.
 
-**Tools that are functions.** Seventeen of the tools that are written
+**Tools that are functions.** Nineteen of the tools that are written
 in python can be called directly: `run()` in `gabbro.passive.<tool>`
 takes every input as a path or a store, the tool's parameters as
-keywords, and returns a `MemoryStore`, an array with its axes. They
-are `backproject`, `datavec`, `ddreloc`, `elevslice`, `hypoloc`,
-`membrane`, `noisecorr`, `noisesrc`, `pairasym`, `pickdisp`,
-`raytomo`, `recovery`, `refrhead`, `srclocate`, `velbody`, `volgrid`
-and `vsgate`; none of the general processing tools (`window`,
-`smooth`, `bandpass` and the rest) is among them. One example, a slow
-cell put in a uniform velocity field with the function of
-[gbvelbody](../tools/velbody.md):
+keywords, and returns a `MemoryStore`, an array with its axes, or,
+for a tool with side outputs, the outputs by name. They are
+`backproject`, `datavec`, `ddreloc`, `elevslice`, `hypoloc`,
+`jointvs`, `membrane`, `noisecorr`, `noisesrc`, `pairasym`,
+`pickdisp`, `raytomo`, `rayleigh`, `recovery`, `refrhead`,
+`srclocate`, `velbody`, `volgrid` and `vsgate`; none of the general
+processing tools (`window`, `smooth`, `bandpass` and the rest) is
+among them. One example, a slow cell put in a uniform velocity field
+with the function of [gbvelbody](../tools/velbody.md):
 
 <!-- run -->
 ```python
@@ -576,12 +577,13 @@ refused: r2= must be given
 ```
 
 `gabbro.io.store.write(path, out, pack=True)` puts such a result in a
-file. [The python API](../api/python.md) lists the seventeen
-functions; [the versioning page](../versioning.md) does not count
-`gabbro.passive` among the names a release promises to keep, so these
-calls may change. The three picture tools are functions as well,
-`grey`, `wiggle` and `graph` of `gabbro.plot`, which take a file we
-opened or a bare array.
+file. [The python API](../api/python.md) lists the nineteen
+functions. They are provisional: [the versioning page](../versioning.md)
+does not yet count them among the names a release promises to keep,
+so what they return may change before a later release covers them.
+The three picture tools are functions as well, `grey`, `wiggle` and
+`graph` of `gabbro.plot`, which take a file we opened or a bare
+array.
 
 ## A flow from a script or a notebook
 

@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-04 23:25 MST
+Updated 2026-12-05 17:41 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -36,6 +36,14 @@ Worked recipes for these names are in
       members: [Store, MemoryStore, as_store, write]
 
 ## Tools as functions
+
+**Provisional.** The `run()` functions of this section are not yet
+part of what a release promises to keep
+([versioning](../versioning.md), sect. 7). Their arguments follow each
+tool's page, but what they return, one store or the outputs by name,
+may still change until a later release covers them; each tool's
+command line is covered now. *Ruled 2026-12-05 by the maintainer
+(recorded 2026-12-05 17:41 MST), issue #307.*
 
 A python-backed tool is a function first (ADR 0046, the amendment of
 2026-12-01): `run()` takes the tool's inputs as paths or stores and

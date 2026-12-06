@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-12-03 14:31 MST
+Updated 2026-12-05 17:41 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
@@ -54,7 +54,9 @@ Four surfaces are covered. Anything not named here is not (sect. 7).
 ### 2.2 The python API
 
 - `gabbro`: the names in its `__all__` (`open`, `create`, `Axis`,
-  `RsfError`, `__version__`).
+  `RsfError`, `ToolError`, `__version__`). `ToolError`, the exception
+  the tools' functions raise, is kept even though those functions are
+  provisional (sect. 7).
 - `gabbro.io`: the modules in its `__all__`, and in each the names the
   python API page documents (`docs/api/python.md`).
 - `gabbro.flow`: the names in its `__all__`.
@@ -168,8 +170,14 @@ Nothing on the public surface is removed without a release of warning.
   exit status instead.
 - **Python names not listed in sect. 2.2**: any name with a leading
   underscore, and any module not named there, `gabbro.passive` among
-  them (the python half of the passive tools, which are reached
-  through their command lines).
+  them. `run()` of each python-backed tool, which [the python
+  API](api/python.md) documents under "Tools as functions", is
+  provisional with it. A python-backed tool is a function first since
+  ADR 0046's amendment of 2026-12-01, and the arguments of its `run()`
+  follow the tool's page, but what `run()` returns, one store or the
+  outputs by name, may still change, as `rayleigh`'s did when it
+  gained `kernelout=`. A later release covers these functions; until
+  then a release keeps each tool's command line (sect. 2.1).
 - **The other repositories.** This page covers the core.
   `gabbro-passive` and the phase 11 siblings adopt it by reference
   when they reach their own 1.0.
@@ -180,6 +188,12 @@ Nothing on the public surface is removed without a release of warning.
 - **Platforms beyond ADR 0007's three** (`manylinux_2_28` x86-64 and
   aarch64, macOS arm64). Building elsewhere may work and is not
   promised; dropping one of the three needs a major.
+
+*Ruled 2026-12-05 by the maintainer (recorded 2026-12-05 17:41 MST),
+issue #307: `run()` of the python-backed tools of `gabbro.passive` is
+provisional and not part of the promise of 1.0.0, for the reason the
+second item above gives; sect. 2.2 lists `ToolError` with the other
+names of the package's `__all__`.*
 
 ## 8. The first public release is 1.0.0
 
