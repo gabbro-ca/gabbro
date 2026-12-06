@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8cec55c6` (2026-12-05) cli: --help prints on stdout exactly what gb doc prints
 - `8e08fb7f` (2026-12-05) gb: a tool started with SIGPIPE ignored is ended by the signal, as it is anywhere else
 - `87f50c9c` (2026-12-05) Merge round-10 into fix-cli-inputs: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
