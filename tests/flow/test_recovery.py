@@ -21,7 +21,8 @@ binary), plus what is under the root and should not be (a header:
 misplaced; anything else: foreign), and what is in use at the wrong
 mirror path (renamed: a header beside the inverted path names the
 binary). --remove lists the stale ones no header under the working
-tree names, and --remove --yes deletes those and only those. gb
+tree or a --read DIR names, and --remove --yes deletes those and only
+those. gb
 lineage draws the ancestry of one file from its
 provenance sidecars, falling back to the header's history line, with
 the same renderers gb plan uses.
@@ -448,6 +449,94 @@ def main():
     p = run('orphans', '--remove', '--yes')
     check('with the moved headers gone their binaries go',
           'removed 2 stale' in p.stdout and not binaries(), p.stdout)
+
+    ## a whole project moved (mv proj proj_moved), and gb orphans
+    ## --remove run from a sibling directory: no header of the moved
+    ## project is under the directory read, so the mirror's orphans
+    ## are all listed to go. the listing names the directory it read
+    ## and says that a header moved outside it still needs its
+    ## binary, at the end of the dry run and before the first removal
+    ## under --yes; --read DIR, once per directory, has a moved
+    ## project read as well, and its binaries are kept. nothing is
+    ## refused: a project no --read names still loses its binaries
+    ## to --yes (issue #239, ADR 0013 amended 2026-12-05).
+    side = work / 'side'
+    side.mkdir()
+    for name in ('proj', 'more'):
+        (work / name / 'sub').mkdir(parents=True)
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / name / 'shot.rsf')
+        tool('spike', 'n1=8', 'n2=2', 'k1=4',
+             out=work / name / 'sub' / 'cmp.rsf')
+        (work / name).rename(work / f'{name}_moved')
+    proj = (work / 'proj_moved').resolve()
+    more = (work / 'more_moved').resolve()
+    held = binaries()
+    warn = 'still needs its binary'
+    p    = run('orphans', '--remove', cwd=side)
+    said = next((l for l in p.stdout.splitlines() if warn in l), '')
+    check('[control] from a sibling directory every binary of a moved '
+          'project is listed to go',
+          p.stdout.count('would go') == 4 and len(held) == 4, p.stdout)
+    check('the dry run there names the directory it read',
+          f'header(s) under {side.resolve()} for their in=' in p.stdout,
+          p.stdout)
+    check('the dry run there says a header moved outside the directory '
+          'read still needs its binary, and names --read DIR',
+          str(side.resolve()) in said and '--read DIR' in said, p.stdout)
+    check('the dry run says so after the last binary it lists and removes '
+          'nothing', warn in p.stdout and 'would go' not in
+          p.stdout[p.stdout.index(warn):] and binaries() == held, p.stdout)
+    p    = run('orphans', '--remove', '--read', str(proj), cwd=side)
+    said = next((l for l in p.stdout.splitlines() if warn in l), '')
+    check('--remove --read DIR reads the moved project too and keeps its '
+          'binaries',
+          f'header(s) under {proj} for their in=' in p.stdout
+          and p.stdout.count('named by') == 2
+          and str(proj / 'sub' / 'cmp.rsf') in p.stdout, p.stdout)
+    check('the project no --read names is still listed, with both '
+          'directories read named in the warning',
+          p.stdout.count('would go') == 2 and str(side.resolve()) in said
+          and str(proj) in said, p.stdout)
+    p = run('orphans', '--remove', '--read', str(proj),
+            '--read', '../more_moved', cwd=side)
+    check('--read is given once per directory, relative or absolute: with '
+          'both moved projects named nothing is listed to go',
+          'would go' not in p.stdout and p.stdout.count('named by') == 4
+          and f'header(s) under {more} for their in=' in p.stdout
+          and '0 stale binaries would be removed' in p.stdout, p.stdout)
+    check('a listing with nothing to go carries no warning',
+          warn not in p.stdout, p.stdout)
+    p = run('orphans', '--remove', '--yes', '--read', str(proj),
+            '--read', str(more), cwd=side)
+    check('--remove --yes with both named removes nothing',
+          'removed 0 stale' in p.stdout and binaries() == held, p.stdout)
+    for hdr in (proj / 'shot.rsf', more / 'sub' / 'cmp.rsf'):
+        p = run('attr', str(hdr))
+        check(f'{hdr.parent.name}/{hdr.name} of a moved project still '
+              f'reads its binary', p.returncode == 0, p.stderr)
+    p = run('orphans', '--read', str(proj), expect=2, cwd=side)
+    check('--read without --remove is refused in a sentence',
+          'give both' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+    p = run('orphans', '--remove', '--yes', '--read', str(work / 'absent'),
+            expect=2, cwd=side)
+    check('a --read that is not a directory is refused before anything is '
+          'removed', 'not a directory' in p.stderr and binaries() == held,
+          p.stderr)
+    p    = run('orphans', '--remove', '--yes', '--read', str(proj), cwd=side)
+    mdir = root / datapath.place(work.resolve() / 'proj', datapath.home())
+    left = [b for b in binaries() if mdir in b.parents]
+    check('--remove --yes says the same before its first removal',
+          warn in p.stdout and '\nremoved ' in p.stdout
+          and p.stdout.index(warn) < p.stdout.index('\nremoved '), p.stdout)
+    check('--remove --yes keeps the binaries of the project --read names '
+          'and takes those of the one it does not',
+          'removed 2 stale' in p.stdout and len(left) == 2
+          and binaries() == left, p.stdout)
+    for d in (proj, more, side):
+        shutil.rmtree(d)
+    run('orphans', '--remove', '--yes')
+    check('the moved projects are cleared away', not binaries(),
+          repr(binaries()))
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong

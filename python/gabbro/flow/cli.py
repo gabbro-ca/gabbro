@@ -777,6 +777,15 @@ def cmd_orphans(args):
     keeps an absolute in= and still reads its binary), and prints
     what would go; only --yes deletes it.
 
+    the reading reaches the directories read and no further (ADR
+    0013, amendment of 2026-12-05; issue #239): the current one, and
+    each --read DIR, which a project moved elsewhere needs. the
+    listing names each of them, and where it lists a binary to go it
+    says that a header moved outside them still needs its binary, at
+    the end of the dry run and before the first removal under --yes.
+    --read without --remove and a DIR that is not a directory are
+    usage errors; nothing else is refused.
+
     --headers DIR asks the reverse question (issue #305): the split
     headers under DIR whose binary is missing, as a scratch purge
     leaves them. it needs no GB_DATAPATH, ignores packed files, and
@@ -784,8 +793,16 @@ def cmd_orphans(args):
     if args.yes and not args.remove:
         print('--yes confirms --remove; give both', file=sys.stderr)
         return 2
+    if args.read and not args.remove:
+        print('--read adds directories for --remove to read; give both',
+              file=sys.stderr)
+        return 2
     if args.headers is not None:
         return _missing_binaries(args)
+    for d in args.read:
+        if not Path(d).is_dir():
+            print(f'{d}: not a directory', file=sys.stderr)
+            return 2
     root =Path(args.root) if args.root else datapath.root()
     if root is None:
         print('no GB_DATAPATH set and no --root given', file=sys.stderr)
@@ -820,9 +837,21 @@ def cmd_orphans(args):
             print('gb orphans --remove lists what would go, and --remove '
                   '--yes deletes it')
         return 0
-    here         = Path.cwd()
-    named, count = datapath.named_binaries(here)
-    print(f'read {count} header(s) under {here} for their in=')
+    tops = [Path.cwd()]
+    for d in args.read:
+        d = Path(d).resolve()
+        if d not in tops:
+            tops.append(d)
+    named = {}
+    for top in tops:
+        index, count = datapath.named_binaries(top)
+        print(f'read {count} header(s) under {top} for their in=')
+        named = {**index, **named}
+    what = 'directory' if len(tops) == 1 else 'directories'
+    warn = (f'a header moved outside the {what} read '
+            f'({", ".join(str(t) for t in tops)}) still needs its binary, '
+            f'which is then listed here; --read DIR reads the headers '
+            f'under DIR as well')
     doomed = []
     for b, _, _, n in stale:
         try:
@@ -838,9 +867,13 @@ def cmd_orphans(args):
     if not args.yes:
         for b, n in doomed:
             print(f'{"would go":10s} {datapath.human(n):>8s}  {b}')
+        if doomed:
+            print(warn)
         print(f'{len(doomed)} stale binaries would be removed ({size}); '
               f'gb orphans --remove --yes removes them')
         return 0
+    if doomed:
+        print(warn)
     gone = 0
     for b, n in doomed:
         try:
@@ -1010,11 +1043,17 @@ def main(argv=None):
                         '1 if any are found, 0 otherwise')
     p.add_argument('--remove', action='store_true',
                    help='list the stale binaries no header under the '
-                        'current directory names, which --yes deletes; '
-                        'a binary any readable header names is kept')
+                        'current directory or a --read DIR names, which '
+                        '--yes deletes; a binary one of those headers '
+                        'names is kept')
     p.add_argument('--yes', action='store_true',
                    help='with --remove: delete what it lists, and only '
                         'that')
+    p.add_argument('--read', action='append', default=[], metavar='DIR',
+                   help='with --remove: read the headers under DIR as '
+                        'well, such as a moved project the current '
+                        'directory does not hold; give it once per '
+                        'directory')
     p.add_argument('--json', action='store_true',
                    help='one record per binary on stdout: binary, '
                         'header, status, bytes (with --headers: header, '

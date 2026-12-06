@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-12-04 17:46 MST
+Updated 2026-12-05 23:27 MST
 
 ## Context
 
@@ -290,3 +290,38 @@ amendment of 2026-09-26). A root with no `<name>@` link reports as it
 did, to the byte. `tests/flow/test_recovery.py` plants links to a
 binary in place, to an orphan a live header reads through the link,
 to a file outside the root and to nothing.
+
+## Amendment, 2026-12-05 23:27 MST: `--remove` names the directories it read, and `--read DIR` adds to them
+
+The 2026-09-26 amendment reads the headers under the current working
+tree and no others. After a whole project is moved (`mv proj
+proj_moved`) every split header in it keeps its absolute `in=` and
+reads its binary, the mirror calls every one of those binaries an
+orphan, and a `gb orphans --remove` run from a directory that does not
+hold `proj_moved` listed them all to go; `--remove --yes` there
+deleted them, the data loss of 2026-09-26 one directory over again,
+and the one hint in the listing was the line `read 0 header(s) under
+<directory> for their in=` (the new-user trial of 2026-12-03, issue
+#239). Ruled by the maintainer (2026-12-05 22:43 MST, on issue #239):
+the current directory is read as before, and `--read DIR`, given once
+per directory, adds a directory whose headers are read the same way,
+so `gb orphans --remove --read proj_moved` keeps the moved project's
+binaries wherever it is run from. The listing names every directory
+read, one line each, as it named the one before. Where it lists a
+binary to go it also says, in one sentence that names those
+directories again, that a header moved outside them still needs its
+binary and that `--read DIR` reads the headers under `DIR` as well:
+after the last binary listed in the dry run, just above the line that
+counts them, where it is read before `--yes` is typed, and before the
+first removal under `--yes`. Nothing that ran before is refused, and
+`--remove --yes` deletes exactly what the dry run lists, as it did:
+for a header in a directory that was not read the sentence is the
+whole of the protection, so after a project is moved the command is
+run from a directory that holds it, or with `--read`. `--read` without
+`--remove` is refused as `--yes` without it is, and a `DIR` that is
+not a directory is refused before anything is listed or removed. A
+listing with nothing to go reads as it did, to the byte. `--read` is
+not `--headers DIR`, which asks the reverse question and removes
+nothing (issue #305). `tests/flow/test_recovery.py` moves two
+directories that hold split files and runs `--remove` from a sibling
+directory with neither named, with one, and with both.
