@@ -152,14 +152,18 @@ def _cap_guard(path, raw, inline):
 def _int_value(path, key, text):
     '''an integer header value, refused by name when it is not one or
     does not fit the C reader's int; what that reader falls back from
-    silently is a typo here, not a shape.'''
+    silently is a typo here, not a shape. leading zeros carry no value
+    and count against no range, as that reader has it: the count is
+    held to 32 bits, never the token to ten characters.'''
     body = text
     if not _INT.fullmatch(body):
         raise RsfError(f'{path}: {key}={text!r} is not an integer')
-    if len(body.lstrip('-')) > 10 or not -INT_MAX <= int(body) < INT_MAX:
+    sign   = '-' if body.startswith('-') else ''
+    digits = body.lstrip('-').lstrip('0') or '0'
+    if len(digits) > 10 or not -INT_MAX <= int(sign + digits) < INT_MAX:
         raise RsfError(f'{path}: {key}={body} does not fit a 32-bit '
                        f'integer')
-    return int(body)
+    return int(sign + digits)
 
 
 def _num(path, key, text, default):
@@ -220,12 +224,14 @@ class RsfFile:
                            f'take are ' + ', '.join(DTYPES))
         self.dtype = DTYPES[self.data_format]
 
-        ndim = 0
+        ndim   = 0
+        counts = {}
         for i in range(1, MAX_DIM + 1):
             v = self.header.get(f'n{i}')
             if v is None:
                 continue
-            if _int_value(path, f'n{i}', v) < 0:
+            counts[i] = _int_value(path, f'n{i}', v)
+            if counts[i] < 0:
                 raise RsfError(f'{path}: n{i}={v.strip()} is negative; an '
                                f'axis holds zero or more samples')
             ndim = i
@@ -247,7 +253,7 @@ class RsfFile:
                           f'it', stacklevel=3)
 
         self.axes = tuple(
-            Axis(n=int(self.header.get(f'n{i}', 1)),
+            Axis(n=counts.get(i, 1),
                  d=_num(path, f'd{i}', self.header.get(f'd{i}'), 1.0),
                  o=_num(path, f'o{i}', self.header.get(f'o{i}'), 0.0),
                  label=self.header.get(f'label{i}'),

@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 00:09 MST
+Updated 2026-12-06 04:05 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -419,6 +419,11 @@ tool sees a header that describes no shape it could act on.
   `n1=+3`, `n1=3.0`, `n1=3000000000`) is refused, and so is a negative
   count (`n1=-20`); no axis reads as its default because its token
   failed to parse.
+  Added 2026-12-06 04:05 MST (part of issue #373): the range is of the
+  count, not of the token, so leading zeros change nothing and
+  `n1=0000000000003` is three samples in both readers; the python
+  reader held the token to ten digits and refused that one as not
+  fitting 32 bits.
 - The dimension count is the highest `i` with an `n<i>` bound. An
   axis inside that count whose `n<i>` is absent (`n2=5` with no
   `n1=`) reads as one sample, `n<i>=1`, with `d<i>=1` and `o<i>=0`
@@ -450,6 +455,18 @@ tool sees a header that describes no shape it could act on.
   that read the key. The C library prints nothing: it keeps the lines
   on the handle (`gb_open_note`), and the command-line layer prints
   them for every tool.
+  Added 2026-12-06 04:05 MST (part of issue #373): which tokens are a
+  number, beyond the decimal and exponent forms shown here and `inf`
+  and `nan`, we haven't clarified yet, and the two readers differ on
+  six: a hexadecimal token (`d1=0x10`) and `nan(1)`, which the C
+  reader reads and the python reader does not; an underscore between
+  digits (`d1=1_0`), a digit that is not ASCII and a no-break space
+  beside the number, which the python reader reads and the C reader
+  does not; and a magnitude past a double (`d1=1e400`), which the C
+  reader refuses at open and the python reader reads as `inf`.
+  `tests/io/crosscheck.py` now holds the two readers to the same `d`
+  and `o` on every axis of every hostile header, and reports these
+  six, without failing, until a ruling says which reader moves.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused. For a format of fixed width, so is a shape whose
   byte count, that product times the element size, overflows it;
