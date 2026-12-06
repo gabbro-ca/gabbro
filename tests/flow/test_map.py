@@ -206,8 +206,9 @@ def main():
 
     ## the binary of a fetched split file that a purge took makes no
     ## up-to-date task stale, under either trust: nothing needs the
-    ## raw data, and check_inputs, which gb plan and gb run call
-    ## first, passes the flow with one line on stderr. without trust
+    ## raw data, and check_lost, which gb plan and gb run call before
+    ## anything is printed or started, passes the flow with one line
+    ## on stderr. without trust
     ## the missing binary is itself a reason to run, so the flow is
     ## refused before anything starts. the binary is moved aside
     ## inside the work directory and put back.
@@ -220,6 +221,7 @@ def main():
         with contextlib.redirect_stderr(said):
             try:
                 flow.check_inputs()
+                flow.check_lost()
                 err = None
             except FlowError as exc:
                 err = str(exc)
@@ -228,7 +230,7 @@ def main():
     for trust in (True, 'stat', False):
         flow, _, _ = build_flow(work, trust=trust)
         stale = {t.name for t, need, _ in flow.plan() if need}
-        check(f'trust={trust!r}: the plan is idle and check_inputs is '
+        check(f'trust={trust!r}: the plan is idle and check_lost is '
               f'silent while every binary is there',
               stale == set() and checked(flow) == (None, ''),
               repr((stale, checked(flow))))
@@ -239,7 +241,7 @@ def main():
             stale = {t.name for t, need, _ in flow.plan() if need}
             if trust:
                 check(f'trust={trust!r}: a fetched input whose binary is '
-                      f'gone leaves its task up to date, and check_inputs '
+                      f'gone leaves its task up to date, and check_lost '
                       f'passes with one line that names it',
                       err is None and stale == set()
                       and said.count('\n') == 1
@@ -248,7 +250,7 @@ def main():
                       repr((err, stale, said)))
             else:
                 check(f'trust={trust!r}: without trust the task would run, '
-                      f'and check_inputs refuses the flow, naming the '
+                      f'and check_lost refuses the flow, naming the '
                       f'task, the header and its binary',
                       err == f'task w-1: input {head} names the binary '
                              f'{gone}, which is missing, and no task '

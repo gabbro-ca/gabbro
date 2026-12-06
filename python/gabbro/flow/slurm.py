@@ -444,8 +444,9 @@ class SlurmSubmitExecutor:
         the site queue as it was found.'''
         flow    = self.flow
         workdir = Path(flow.workdir)
-        flow.check_inputs(verify)                # issue #295
+        flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
+        flow.check_lost(plan)                    # issue #237
         live    = self._still_queued(workdir, {t.name for t, need, _ in plan
                                                if need})
         jobids  = dict(live)
@@ -611,8 +612,9 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
     def submit(self, verify='stat'):
         flow    = self.flow
         workdir = Path(flow.workdir)
-        flow.check_inputs(verify)                # issue #295
+        flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
+        flow.check_lost(plan)                    # issue #237
         rebuild = {t.name for t, need, _ in plan if need}
         live    = self._still_queued(workdir, rebuild)
         jobids  = dict(live)

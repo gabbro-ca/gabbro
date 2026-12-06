@@ -218,9 +218,12 @@ def load_flow(file, workdir, traceback=False):
 ## ---- the verbs ----------------------------------------------------------
 
 def cmd_plan(flow, args):
-    ## a task that cannot run stops the plan (issue #295)
-    flow.check_inputs(args.verify)
+    ## a task that cannot run stops the plan (issue #295), and so
+    ## does one that would run on raw data whose binary is gone, before
+    ## a line of the plan is printed (issue #237)
+    flow.check_inputs()
     plan = flow.plan(verify=args.verify)
+    flow.check_lost(plan)
     if args.json:
         print(json.dumps([{'task': t.name, 'output': t.output,
                            'rebuild': need, 'reason': reason}

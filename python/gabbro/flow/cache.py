@@ -428,15 +428,24 @@ class Cache:
         if os.path.isdir(path):
             return self.tree_digest(path, verify=verify)
         head = self.content_hash(path, verify=verify)
-        memo_key = ('sidecar', path)
-        if memo_key in self._memo:
-            side = self._memo[memo_key]
-        else:
-            side = rsf_binary(path)
-            self._memo[memo_key] = side
+        side = self.binary_of(path)
         if side is None:
             return head
         return f'{head}+{self.content_hash(str(side), verify=verify)}'
+
+    def binary_of(self, path):
+        '''the binary an rsf header names, or None (rsf_binary), read
+        from the header once per plan: file_digest() folds it in, and
+        the engine asks afterwards whether the binary of a raw input
+        is still there (issue #237) without a second read.'''
+        memo_key = ('sidecar', path)
+        if memo_key not in self._memo:
+            self._memo[memo_key] = rsf_binary(path)
+        return self._memo[memo_key]
+
+    def knows_binary(self, path):
+        '''whether this plan has already read path for its binary.'''
+        return ('sidecar', path) in self._memo
 
     def tree_digest(self, path, verify='stat'):
         '''digest of a directory standing as one input or output, a
