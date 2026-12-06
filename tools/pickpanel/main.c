@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -92,6 +92,28 @@ static int argmax_v(const float *panel, int nk, int k, int lo, int hi,
     }
     if (best >= 0) *val = m;
     return best;
+}
+
+/* refout=: the curve of one panel as (frequency, velocity) pairs, the
+ * ref= of pickdisp, ftan and eikonal. a bin outside the curve, zero in
+ * the curve, is left out; the frequency of bin k is o1 + k d1, the
+ * product rounded before the sum, as two statements keep it (clang
+ * fuses a multiply-add within one). returns the count of pairs. */
+static int ref_pairs(const float *pick, int nk, double o1, double d1, float *pr)
+{
+    int k, n = 0;
+
+    for (k = 0; k < nk; k++) {
+        double f;
+
+        if (pick[k] == 0.0f) continue;
+        f  = (double)k * d1;
+        f += o1;
+        pr[2 * n]     = (float)f;
+        pr[2 * n + 1] = pick[k];
+        n++;
+    }
+    return n;
 }
 
 /* walk from k0 in steps of dir, corridor around the previous pick */
@@ -377,14 +399,16 @@ int gb_tool_pickpanel(int argc, char **argv)
     gb_file    *in    = NULL;
     gb_file    *out   = NULL;
     gb_file    *qf    = NULL;
+    gb_file    *rf    = NULL;
     float      *data  = NULL;
     float      *pick  = NULL;
     float      *qual  = NULL;
+    float      *pairs = NULL;
     float      *hwv   = NULL, *gapv = NULL, *scr = NULL;
     double     *bd    = NULL, *cax = NULL, *lc = NULL;
     unsigned char *okr = NULL;
     gb_file    *side[2] = { NULL, NULL };
-    const char *qpath, *spath[2] = { NULL, NULL }, *method;
+    const char *qpath, *rpath = NULL, *spath[2] = { NULL, NULL }, *method;
     gb_axis     ax1, ax2;
     rg_par      rp;
     double      corr, qmin, f0, vmin, vmax;
@@ -442,6 +466,7 @@ int gb_tool_pickpanel(int argc, char **argv)
         }
     }
     if (gbcli_output_named(&a, "qout", &qpath, &e) != 0 ||
+        gbcli_output_named(&a, "refout", &rpath, &e) != 0 ||
         gbcli_output_named(&a, "hwout", &spath[0], &e) != 0 ||
         gbcli_output_named(&a, "gapout", &spath[1], &e) != 0) {
         rc = gbcli_fail("pickpanel", &e);
@@ -551,10 +576,18 @@ int gb_tool_pickpanel(int argc, char **argv)
         goto done;
     }
     npan  = (int)(total / ((int64_t)nk * nv));
+    /* pairs hold one curve: each panel's keeps its own count of bins */
+    if (rpath != NULL && npan > 1) {
+        fprintf(stderr, "pickpanel: refout= writes the curve of one panel, and the input "
+                "holds %d panels; window one out first\n", npan);
+        rc = 1;
+        goto done;
+    }
     data  = malloc((size_t)total * sizeof *data);
     pick  = calloc((size_t)nk * (size_t)npan, sizeof *pick);
     qual  = calloc((size_t)nk * (size_t)npan, sizeof *qual);
-    if (data == NULL || pick == NULL || qual == NULL) {
+    if (rpath != NULL) pairs = malloc(2 * (size_t)nk * sizeof *pairs);
+    if (data == NULL || pick == NULL || qual == NULL || (rpath != NULL && pairs == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -703,6 +736,22 @@ int gb_tool_pickpanel(int argc, char **argv)
             goto done;
         }
     }
+    if (rpath != NULL) {
+        int     npr = ref_pairs(pick, nk, ax1.o, ax1.d, pairs);
+        gb_axis pa, pb;
+
+        pa.n = 2;   pa.d = 1.0; pa.o = 0.0; pa.label = NULL; pa.unit = NULL;
+        pb.n = npr; pb.d = 1.0; pb.o = 0.0; pb.label = NULL; pb.unit = NULL;
+        rf = gb_open_write(rpath, &e);
+        if (rf == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
+        if (gbcli_stamp(rf, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
+            gb_format_set(rf, gb_format_get(in), &e) != 0 ||
+            gb_axis_set(rf, 1, pa, &e) != 0 || gb_axis_set(rf, 2, pb, &e) != 0 ||
+            gb_write_floats(rf, pairs, 2 * (size_t)npr, &e) < 0) {
+            rc = gbcli_fail("pickpanel", &e);
+            goto done;
+        }
+    }
     if (ridge && nnone > 0)
         fprintf(stderr, "pickpanel: %d of %d panels hold no ridge%s\n", nnone, npan,
                 gbcli_has(&a, "f0") ? " (a seed row at f0= without a candidate is none)" : "");
@@ -711,10 +760,15 @@ done:
     free(data);
     free(pick);
     free(qual);
+    free(pairs);
     free(hwv); free(gapv); free(scr); free(bd); free(cax); free(lc); free(okr);
     gb_close(in, &e);
-    if (rc != 0) { gb_discard(out); gb_discard(qf); gb_discard(side[0]); gb_discard(side[1]); }
+    if (rc != 0) {
+        gb_discard(out); gb_discard(qf); gb_discard(side[0]); gb_discard(side[1]);
+        gb_discard(rf);
+    }
     gb_close(qf, &e);
+    gb_close(rf, &e);
     gb_close(side[0], &e);
     gb_close(side[1], &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("pickpanel", &e);

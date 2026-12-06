@@ -38,9 +38,10 @@ xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
 index; recs= is the station coordinates (n1 = 2, x and y in
 metres); ref= is the reference phase velocity c(f), pickdisp's
-curve (linear between its points, its end values beyond them), and
-must be given. Per master the two sides of every receiver's
-correlation, the positive lags and the negative lags reversed, are
+curve (pickpanel refout= writes one; linear between its points, its
+end values beyond them), and must be given. Per master the two sides
+of every receiver's correlation, the positive lags and the negative
+lags reversed, are
 muted at zero lag (t0mute= samples zeroed and ramped back over as
 many or, with mutev= above zero, a gaussian notch of width
 (d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),
