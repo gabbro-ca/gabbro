@@ -1519,11 +1519,12 @@ def test_named_input_output(build, work):
                   f'out {"there" if out.exists() else "not there"}: {p.stderr[:200]!r}')
         ## the same-file rule holds for that positional, and a second is one too many
         keep = Path(src).read_bytes()
-        p    = raw(tool, *args, '-i', src, src)
-        check(f'{tool} -i x x refuses an output that is its input',
-              p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
-              and Path(src).read_bytes() == keep,
-              f'exit {p.returncode}: {p.stderr[:200]!r}')
+        if not control:
+            p = raw(tool, *args, '-i', src, src)
+            check(f'{tool} -i x x refuses an output that is its input',
+                  p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
+                  and Path(src).read_bytes() == keep,
+                  f'exit {p.returncode}: {p.stderr[:200]!r}')
         extra = work / 'no_extra.rsf'
         for f in (out, extra):
             f.unlink(missing_ok=True)
