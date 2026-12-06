@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0db395c5` (2026-12-05) cli: a tool given parameters and no input at a terminal says so in one line, then reads
 - `d330af81` (2026-12-05) cat, add, interleave: a pipe or a file on stdin that no - names is said in one line
 - `8cec55c6` (2026-12-05) cli: --help prints on stdout exactly what gb doc prints
 - `8e08fb7f` (2026-12-05) gb: a tool started with SIGPIPE ignored is ended by the signal, as it is anywhere else
