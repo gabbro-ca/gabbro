@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 06:40 MST
+Updated 2026-12-06 06:49 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -551,12 +551,12 @@ tool sees a header that describes no shape it could act on.
   file it names holding a healthy header. Where the caller of a failed
   `with rsf.create(...)` block still holds its array, those bytes stay
   with the array and an empty file takes the name. A link to nothing
-  given as the output is a name that was there as well: the python
-  writer keeps the link and empties the file the write made through
-  it. Added 2026-12-06 06:40 MST (part of issue #266): it removed the link
-  and left that file holding a healthy header over zeros, which a
-  reader takes for data. The C writer still removes the link and
-  leaves the file with what it had written.
+  given as the output is a name that was there as well: both writers
+  keep the link and empty the file the write made through it. Added
+  2026-12-06 06:40 MST for the python writer and 2026-12-06 06:49 MST
+  for the C writer (part of issue #266): each removed the link and
+  left that file, python with a healthy header over zeros, which a
+  reader takes for data, C with whatever it had written.
 - The python writer writes an integer value of any integral type,
   python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
   is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue

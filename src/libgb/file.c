@@ -1661,6 +1661,8 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     gb_file    *f;
     char        redir[GB_PATH_MAX];
     struct stat st;
+    struct stat lst;
+    int         there;
 
     gb_error_clear(err);
     f = alloc_handle(err);
@@ -1755,10 +1757,13 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     /* a device or a named pipe given as the output (out=/dev/null)
      * has no place for a binary of its own: it packs, whatever the
      * layout, rather than leaving a real binary mirrored under the
-     * root for a header that was never kept. */
-    f->hdr_made = stat(path, &st) != 0;
+     * root for a header that was never kept. a link to nothing is a
+     * name that was there: the write makes a file through it, and a
+     * discard keeps the link and empties that file. */
+    there       = stat(path, &st) == 0;
+    f->hdr_made = !there && lstat(path, &lst) != 0;
     if (g_layout == GB_LAYOUT_PACKED ||
-        (!f->hdr_made && !S_ISREG(st.st_mode))) {
+        (there && !S_ISREG(st.st_mode))) {
         if (plan_packed(f, err) != 0) {
             free_handle(f);
             return NULL;

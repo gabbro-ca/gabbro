@@ -984,10 +984,10 @@ def a_failed_write_keeps_what_was_there(build, work):
     writer alike, in each layout. the python writer unlinked all of
     them, and under a removed link it left the file the link names
     holding a healthy header. a link to nothing is a name that was
-    there as well: the python writer keeps the link and empties the
-    file the write made through it, where it removed the link and
-    left the file. a caller that kept w.array past the failed block
-    still reads it.'''
+    there as well: the link stays and the file the write made through
+    it is emptied, where both writers removed the link and left the
+    file. a caller that kept w.array past the failed block still
+    reads it.'''
     here = (work / 'kept').resolve()
     here.mkdir(exist_ok=True)
     was  = os.environ.get('GB_DATAPATH')
@@ -1058,12 +1058,9 @@ def a_failed_write_keeps_what_was_there(build, work):
 
                 ## a link to nothing is a name that was there too: the
                 ## link stays, and the file the write made through it
-                ## is emptied. the python writer counted the name as
-                ## made, removed the link and left that file holding a
-                ## healthy header over zeros. the C writer still does
-                ## the first two, and its row follows its change
-                if who == 'C':
-                    continue
+                ## is emptied. both writers counted the name as made,
+                ## removed the link and left that file, python with a
+                ## healthy header over zeros
                 e = here / f'{how}_{who}_nothing'
                 e.mkdir()
                 os.environ['GB_DATAPATH'] = str(e / 'dp')

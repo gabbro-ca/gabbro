@@ -1754,6 +1754,56 @@ static void check_discard(const float *src)
     }
 }
 
+/* ---- a link to nothing is a name that was there ------------------------- */
+
+static void check_discard_link_to_nothing(const float *src)
+{
+    char        lnk[640];
+    char        made[640];
+    char        side[648];
+    gb_error    e;
+    gb_file    *f;
+    struct stat st;
+    int         packed;
+
+    gb_error_clear(&e);
+    snprintf(lnk, sizeof lnk, "%s", scratch("nothing.rsf"));
+    snprintf(made, sizeof made, "%s", scratch("through.rsf"));
+    snprintf(side, sizeof side, "%s@", lnk);
+
+    /* the output name is a link to a file that is not there: the open
+     * makes that file through the link, and a discard keeps the link
+     * and empties the file, as it does under a link to a file. the
+     * handle had counted the name as made, removed the link and left
+     * the file with what it had written. the binary beside the link
+     * is the handle's own and goes. */
+    for (packed = 0; packed < 2; packed++) {
+        unlink(lnk);
+        unlink(made);
+        unlink(side);
+        CHECK_INT(symlink("through.rsf", lnk), 0);
+        gb_layout_set(packed ? GB_LAYOUT_PACKED : GB_LAYOUT_BESIDE);
+        f = gb_open_write(lnk, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+            CHECK_INT(gb_write_floats(f, src, NELEM / 2, &e), NELEM / 2);
+            CHECK_INT(stat(made, &st), 0);
+            gb_discard(f);
+            CHECK_INT(gb_close(f, &e), 0);
+            CHECK_INT(e.code, GB_OK);
+        }
+        CHECK_INT(lstat(lnk, &st), 0);
+        CHECK(S_ISLNK(st.st_mode));
+        CHECK_INT(stat(made, &st), 0);
+        CHECK_INT(st.st_size, 0);
+        CHECK(stat(side, &st) != 0);
+    }
+    gb_layout_set(GB_LAYOUT_BESIDE);
+    unlink(lnk);
+    unlink(made);
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -2108,6 +2158,7 @@ int main(int argc, char **argv)
     check_writer_cap();
     check_binary_creation_failure();
     check_discard(src);
+    check_discard_link_to_nothing(src);
     check_stream_path_recovery();
     check_packed_entered_partway();
     check_open_header(src);
