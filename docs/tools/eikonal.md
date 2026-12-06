@@ -68,20 +68,21 @@ scatters, hitsout= the sources in each cell's phase sums, anisout=,
 fastout=, groupanisout= and groupfastout= the anisotropy and fast
 azimuth where the fit was made, zero elsewhere. The sources run in
 sequence, a master's slab at a time, and their stations in parallel
-(OpenMP) with the same bytes at any thread count. Float data only.
+(OpenMP) with the same bytes at any thread count. Float or double;
+double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
+| `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -126,7 +127,7 @@ sequence, a master's slab at a time, and their stations in parallel
 | `groupout=` | string | `-` | where to write the group velocity map, m/s |
 | `scatterout=` | string | `-` | where to write the phase slowness's standard deviation over the sources over its mean |
 | `groupscatterout=` | string | `-` | where to write the group slowness's standard deviation over the sources over its mean |
-| `hitsout=` | string | `-` | where to write the sources in each cell's phase sums, the map's axes |
+| `hitsout=` | string | `-` | where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input |
 | `anisout=` | string | `-` | where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made |
 | `fastout=` | string | `-` | where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made |
 | `groupanisout=` | string | `-` | where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made |
