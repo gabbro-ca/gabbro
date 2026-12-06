@@ -38,8 +38,8 @@ third_party/seislib). tier=auto tries the ridge and
 falls back; tier=1 and tier=2 force one. The input
 is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
 on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
-station as a master (n3 = n2) and takes block= by the name in
-xcorr_blocks= (default ZZ) or by index, with kernel= (ADR
+station as a master (n3 = n2) and takes block= by name (default
+ZZ, or the only block) or by index, with kernel= (ADR
 0072). recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
@@ -334,7 +334,7 @@ doc  = "a pair with fewer picks is dropped"
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0); a block given by index meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
+doc  = "the block picked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block, meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "qout"

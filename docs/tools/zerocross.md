@@ -15,8 +15,8 @@ The zero-crossing candidates of the 2023 Kilauea chain
 maintainer's own unpublished program for that chain (the program,
 below), for pickheatmap. The input is what xcorr writes: lag on
 axis 1, receivers on axis 2, masters on axis 3 (every station a
-master), blocks on axis 4, block= by the name in
-xcorr_blocks= (default ZZ) or by index; recs= is the station
+master), blocks on axis 4, block= by name (default ZZ, or the
+only block) or by index; recs= is the station
 coordinates (n1 = 2, x and y in metres). Every pair between dmin= and
 dmax= metres is taken in the program's order, master i3 and the
 receivers i2 below it. Its trace is folded about zero lag (fold=even,
@@ -59,7 +59,7 @@ correlations are held at a time.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | ZZ when the blocks are named, else 0 | the block, by its name in xcorr_blocks= or by index; a block given by index takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
+| `block=` | string | ZZ where the list names it, the only block of a volume of one block, else 0 | the block, by its name in xcorr_blocks= or by index; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block (xcorr names the block of one component self), takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `kernel=` | enum | j0 | the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a named block decides it, and another kernel= is refused there |
 | `fold=` | enum | even | the fold about zero lag: half the sum of the two sides (even), half their difference (odd), or the causal side alone (none); when not given, the kernel's parity, odd for j1; stderr says when the fold does not match the kernel, which cancels the signal |
 | `fmin=` | float | 0.05 | the lowest crossing frequency, Hz |

@@ -1,6 +1,19 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-05 17:57 MST
+Updated 2026-12-05 23:26 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `pickdisp` now reads the only block of a volume of one
+block and one name, whatever the name, and holds it to the kernel of
+its name as it holds a block given by index: `self` stays the user's
+to match, and a lone RR or TT reads with `kernel=dj1`. Several blocks
+with no ZZ are refused as before, in a line that now ends with the
+values to give. Both refusals of issue #368 stay, and a `block=` that
+is given behaves as before (sect. 2; ADR 0072, the amendment of
+2026-12-05). K6 holds it.
 
 **Changed 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
 2026-12-05: `pickpanel refout=` writes the reference.** Sect. 2
@@ -228,11 +241,14 @@ Inputs:
   the zero lag at index $-o_1/d_1$), `n2` = receivers, `n3` =
   masters, `n4` = blocks (one for a single component; `block=`
   names the block by the header's `xcorr_blocks=` list or by
-  index, default `ZZ` when named blocks exist, else 0; a block given
-  by index meets the kernel of its name in the list, and a list with
-  another count of names than the volume has blocks, as a window of
-  axis 4 leaves, is refused: ADR 0072 item 5 and its amendment of
-  2026-12-04). v1 requires
+  index; with no `block=` it is `ZZ` where the list names it, the
+  only block of a volume of one block whatever its name, and block 0
+  where the header has no list, and several blocks with no `ZZ` are
+  refused with the values to give; a block given by index, or read
+  as the only block, meets the kernel of its name in the list, and a
+  list with another count of names than the volume has blocks, as a
+  window of axis 4 leaves, is refused: ADR 0072 item 5 and its
+  amendments of 2026-12-04 and 2026-12-05). v1 requires
   `n3 = n2` (every station a master) and refuses otherwise.
 - `recs=`: float, `n1 = 2` (x, y in metres), `n2` = receivers, as
   `xcorr` and `beamsteer` take it.
@@ -589,7 +605,13 @@ arithmetic the reference repeats, exact where it moves values:
   on a volume with no list give the same bytes under `kernel=dj1`,
   and a list of two names over one block, as `window n4=1` leaves
   it, is refused for the default block and for `block=RR` (K6,
-  issue #368, added 2026-12-04).
+  issue #368, added 2026-12-04); a volume whose only block is
+  `self` reads with no `block=` in the bytes of `block=self` and
+  `block=0`, `block=ZZ` is refused there as before, two blocks named
+  NN and EE are refused with no `block=` in a line that ends with
+  the values to give, and a lone RR block with no `block=` is
+  refused under `kernel=j0` and read under `kernel=dj1` (K6,
+  issue #270, added 2026-12-05).
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through

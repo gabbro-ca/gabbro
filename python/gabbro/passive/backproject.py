@@ -153,7 +153,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
     Args:
         vol    (str or Store): the correlation volume: lag on axis 1 [s], receiver on axis 2, master on axis 3, blocks above, real data
         recs   (str or Store): the stations: x, y [m] per column, n1 = 2
-        block  (str):          the block stacked, by name from xcorr_blocks= or by index; ZZ or 0 when None
+        block  (str):          the block stacked, by name from xcorr_blocks= or by index; ZZ, the only block, or 0 when None
         flo    (float):        the low corner of the band [Hz]
         fhi    (float):        the high corner of the band [Hz], below the Nyquist frequency
         vlo    (float):        the slow edge of the velocity window [m/s]

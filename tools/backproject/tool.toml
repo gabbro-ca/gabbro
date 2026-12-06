@@ -30,7 +30,7 @@ Locating a noise source by stacking the correlations themselves
 (docs/specs/source-location-v1.md). The input is what xcorr
 domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,
 masters on axis 3, blocks on axis 4, every station a master (n3 =
-n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
+n2), block= by name (default ZZ, or the only block) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
 and dmax= (a pair of stations at one point, whose lag is zero for
@@ -104,7 +104,7 @@ doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
+doc  = "the block stacked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "flo"

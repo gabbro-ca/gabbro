@@ -18,7 +18,7 @@ crossings and no Bessel branches the same measurement serves every
 block, phi0= carrying the block's phase offset. The input is what
 xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis
 2, masters on axis 3, blocks on axis 4, every station a master
-(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+(n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in
 metres); ref= is the reference phase velocity c(f), pickdisp's
 curve (pickpanel refout= writes one; linear between its points, its
@@ -86,7 +86,7 @@ nstkout= stays float.
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
@@ -128,6 +128,25 @@ gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
 gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
 gbbandpass fhi=8 |
 gbftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \
+    phi0=0 phaseout=phase.rsf out=group.rsf &&
+gbdisfil phase.rsf
+```
+
+prints:
+
+```
+0:          1000         1000         1000         1000
+```
+
+**A volume whose only block is named self, as xcorr names one component, needs no block=**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
+gbbandpass fhi=8 |
+gbput xcorr_blocks=self |
+gbftan recs=recs.rsf ref=ref.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \
     phi0=0 phaseout=phase.rsf out=group.rsf &&
 gbdisfil phase.rsf
 ```

@@ -586,7 +586,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
         nstep    (int):          tier 2: steps in the geometric x-step schedule
         maxiter  (int):          tier 2: refinement passes with the reference blended toward the picks
         minpicks (int):          a pair with fewer picks is dropped
-        block    (str):          the block picked, by name from xcorr_blocks= or by index; ZZ or 0 when None
+        block    (str):          the block picked, by name from xcorr_blocks= or by index; ZZ, the only block, or 0 when None
         qfloor   (float):        drop a tier 1 pair whose mean quality is under this; off when None
         repick   (bool or str):  re-pick a column off the reference's branch on it, and move a fallback curve to the branch nearest it; a string as the command line spells it, y, 1 or true for on, n, 0 or false for off
 
@@ -684,9 +684,11 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     ## a rotated block the header names has one kernel, whether
     ## block= gives its name or its index (ADR 0072, amended for
     ## issue #368); xcorr's single-component 'self', an unrotated
-    ## block, or a volume with no list is the user's to match
+    ## block, or a volume with no list is the user's to match. the only
+    ## block of a volume, read with no block=, meets its name the same
+    ## way (issue #270), so kernel=dj1 asks for block= only beside ZZ
     if name is not None:
-        if horizontal and block is None:
+        if horizontal and block is None and name == 'ZZ':
             fail('kernel=dj1 reads RR or TT: name the block with block=')
         lbl  = name if block is None or str(block) == name else f'{block} ({name})'
         want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(name)
