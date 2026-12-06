@@ -347,7 +347,9 @@ static void report_json(gb_file *f, const char *name)
  * still says the file is not usable. */
 static int check_binary(gb_file *f, const char *name)
 {
-    const char *pay = gb_binary_path(f);
+    const char *pay  = gb_binary_path(f);
+    const char *kind = NULL;
+    struct stat st;
     int64_t     have;
     int64_t     want;
 
@@ -361,6 +363,25 @@ static int check_binary(gb_file *f, const char *name)
          * can, and is held to the header like a binary beside it. */
         if (pay == NULL) return 0;
         fprintf(stderr, "in: %s: cannot read binary '%s'\n", name, pay);
+        return 1;
+    }
+
+    /* a name that holds no file is said to be what it is, in the
+     * words every reader uses (binary_misfit in src/libgb/file.c): a
+     * directory whatever its size and the format, a device where it
+     * would be refused for its size. */
+    if (pay != NULL && stat(pay, &st) == 0) {
+        const int sized = gb_format_get(f) != GB_ASCII_FLOAT &&
+                          gb_size(f) != 0;
+
+        if (S_ISDIR(st.st_mode))
+            kind = "a directory";
+        else if (sized && (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)))
+            kind = "a device";
+    }
+    if (kind != NULL) {
+        fprintf(stderr, "in: %s: in= names %s, not a file (%s)\n", name,
+                kind, pay);
         return 1;
     }
 

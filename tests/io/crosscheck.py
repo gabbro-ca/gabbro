@@ -1541,6 +1541,91 @@ def hostile_headers(build, work):
                   dt < 0.5, f'{dt:.2f} s')
 
 
+## ---- an in= that names no file: each reader says what it names ----------
+
+def a_binary_that_is_no_file(build, work):
+    '''a header whose in= names a directory or a device (part of
+    issue #373) ends every C tool, gbin and the python reader in one
+    line that says what the name holds, in the same words: both ended
+    in one line before, but it said the directory "holds 64 bytes,
+    header declares 24" and /dev/zero "holds 0 bytes". a directory is
+    never a binary, whatever its size and the format; a device was
+    refused for its size, so it is refused where the header declares
+    bytes and read as before where it declares none. the devices are
+    /dev/null and /dev/zero, which no reader opens here: each is
+    refused from its stat.'''
+    here = (work / 'nofile').resolve()
+    here.mkdir(parents=True, exist_ok=True)
+    adir = here / 'adir'
+    adir.mkdir()
+    keys  = b'n1=3\nn2=2\n' + BASE
+    fits  = (f'n1={os.stat(adir).st_size}\nesize=1\n'
+             f'data_format="native_uchar"\n').encode()
+    ascii_ = b'n1=3\nn2=2\nesize=4\ndata_format="ascii_float"\n'
+    cases = [('a directory',                      'a directory', keys,   str(adir)),
+             ('a directory named relatively',     'a directory', keys,   'adir'),
+             ('a directory of the size declared', 'a directory', fits,   'adir'),
+             ('a directory under ascii_float',    'a directory', ascii_, 'adir')]
+    for dev in ('/dev/null', '/dev/zero'):
+        if os.path.exists(dev):
+            cases.append((dev, 'a device', keys, dev))
+    for k, (name, kind, hdr, target) in enumerate(cases):
+        path = here / f'n{k}.rsf'
+        copy = here / f'n{k}_copy.rsf'
+        path.write_bytes(hdr + f'in="{target}"\n'.encode())
+        line = (f'{path}: in= names {kind}, not a file '
+                f'({here / target})')
+        said = {}
+        for tool, args in (('attr', []), ('window', ['n1=1']),
+                           ('cp', [str(copy), 'pack=y']), ('in', [])):
+            rc, _o, err = run(build, tool, str(path), *args)
+            said[tool] = (rc, err.strip())
+        try:
+            rsf.open(path).array
+            py = 'read'
+        except rsf.RsfError as exc:
+            py = str(exc)
+        except Exception as exc:
+            py = repr(exc)
+        check(f'in= names {name}: attr, window, cp and in each end in one '
+              f'line that says what it names',
+              all(v == (1, f'{tool}: {line}') for tool, v in said.items())
+              and not copy.exists(), repr(said))
+        check(f'in= names {name}: python refuses it in the same words',
+              py == line, py)
+
+    ## what read before reads as before: a header of no samples whose
+    ## in= names /dev/null, and a file four bytes short is still said
+    ## to hold the bytes it holds
+    if os.path.exists('/dev/null'):
+        path = here / 'none.rsf'
+        path.write_bytes(b'n1=0\nn2=2\n' + BASE + b'in="/dev/null"\n')
+        rc_in, _o, err_in = run(build, 'in', str(path))
+        rc_cp, _o, err_cp = run(build, 'cp', str(path),
+                                str(here / 'none_copy.rsf'), 'pack=y')
+        try:
+            py = rsf.open(path).array.shape
+        except Exception as exc:
+            py = repr(exc)
+        check('[control] no samples and in=/dev/null read as before, in '
+              'both readers',
+              (rc_in, err_in, rc_cp, err_cp, py) == (0, '', 0, '', (2, 0)),
+              repr((rc_in, err_in, rc_cp, err_cp, py)))
+    path = here / 'short.rsf'
+    path.write_bytes(keys + b'in="short.rsf@"\n')
+    (here / 'short.rsf@').write_bytes(F32X6[:20])
+    rc, _o, err = run(build, 'attr', str(path))
+    try:
+        rsf.open(path).array
+        py = 'read'
+    except rsf.RsfError as exc:
+        py = str(exc)
+    check('[control] a file four bytes short is still said to hold 20 '
+          'bytes of 24',
+          rc == 1 and 'binary holds 20 bytes, header declares 24' in err
+          and 'holds 20 bytes, header declares 24' in py, repr((err, py)))
+
+
 ## ---- a d or o that is not a number: both read the default, and say so ---
 
 def numbers_that_do_not_parse(build, work):
@@ -1766,6 +1851,8 @@ def main():
     print('== neither reads a hostile header ==')
     neither_reads(args.build, [str(work / 'hostile' / n)
                                for n in write_hostile(work / 'hostile')])
+    print('== an in= that names no file: each says what it names ==')
+    a_binary_that_is_no_file(args.build, work)
     print('== a d or o that is not a number: the default, and a word ==')
     numbers_that_do_not_parse(args.build, work / 'numbers')
 

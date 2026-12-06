@@ -50,7 +50,7 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from stat import S_IMODE, S_ISCHR, S_ISLNK, S_ISREG
+from stat import S_IMODE, S_ISBLK, S_ISCHR, S_ISDIR, S_ISLNK, S_ISREG
 
 import numpy as np
 
@@ -211,6 +211,22 @@ def _ident(path, stat=os.stat):
     except (OSError, TypeError):
         return None
     return (st.st_dev, st.st_ino) if S_ISREG(st.st_mode) else None
+
+
+def _no_file(path):
+    '''what path names when it is there and is no regular file, in the
+    words of a refusal, the C reader's (binary_misfit in
+    src/libgb/file.c): "a directory" or "a device"; None for a file
+    and for a name nothing holds.'''
+    try:
+        mode = os.stat(path).st_mode
+    except OSError:
+        return None
+    if S_ISDIR(mode):
+        return 'a directory'
+    if S_ISCHR(mode) or S_ISBLK(mode):
+        return 'a device'
+    return None
 
 
 class RsfFile:
@@ -491,6 +507,17 @@ class RsfFile:
         return self._array
 
     def _load(self):
+        ## an in= that names no file is said to be what it is, as the
+        ## C reader says it: a directory whatever its size and the
+        ## format, a device where it would be refused for its size
+        ## (a fixed width and bytes declared), and read as before
+        ## otherwise.
+        kind = None if self._binary_path is None else \
+            _no_file(self._binary_path)
+        if kind == 'a directory' or (
+                kind and self.data_format != 'ascii_float' and self.size):
+            raise RsfError(f'{self.path}: in= names {kind}, not a file '
+                           f'({self._binary_path})')
         if self.data_format == 'ascii_float':
             with builtins.open(self.binary_path, 'rb') as fh:
                 fh.seek(self.binary_offset)
