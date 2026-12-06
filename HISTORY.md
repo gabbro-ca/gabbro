@@ -135,6 +135,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d137c3bb` (2026-12-05) Merge scripts-python-version: the scripts stop under a python older than 3.11 with one sentence, and check_python_floor holds them to it (closes #301); HISTORY kept newest first
+- `19e0b05a` (2026-12-05) Merge docs-math-107: the math spans GitHub showed wrong in PROVENANCE.md, rebuild-model, joint-vs-v1 and two-station-v1 (part of #107); HISTORY kept newest first
+- `cb02a9db` (2026-12-05) Merge release-1.0.0: version 1.0.0 everywhere, the v1.0.0 entry with its date held for the tag day, the release runbook in docs/release-checklist.md (part of #102 and #59), and run() of the python-backed tools provisional (closes #307); HISTORY kept newest first
 - `5bc18ea2` (2026-12-05) versioning: run() of the passive tools is provisional, and sect. 2.2 lists ToolError
 - `ef1f81ab` (2026-12-05) docs: the four math spans round 9 brought in render on GitHub as on the site (issue #107)
 - `45c7e6d3` (2026-12-05) docs: the history lines of the python cookbook and the C API page say 1.0.0
