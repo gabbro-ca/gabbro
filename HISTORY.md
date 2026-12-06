@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `55c741f1` (2026-12-06) spec: rsf-v1 records the header key vertical, which says whether a station table holds elevation or depth
 - `f36fe7cb` (2026-12-06) plan: sect. 6.4 records the ruling on raw data whose binary is gone: an up-to-date task stays up to date, and a run that needs the binary is refused before it starts
 - `052ad454` (2026-12-06) plan: sect. 6.6 says that gb plan took the place of --dry-run, and that targets, --force and --verbose come in 1.1
 - `b439bc8f` (2026-12-06) docs: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand
