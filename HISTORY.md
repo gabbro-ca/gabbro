@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `222d1d6b` (2026-12-06) volgrid: the DEM's clamped nodes and filled nodata are counted on stderr
 - `f0a03b98` (2026-12-06) dispersion: an axis 2 with no unit read as offsets is said on stderr
 - `11d08c91` (2026-12-05) Merge flow-plan-checks: a pipeline stage takes output= and verbose= and refuses the options the engine sets (closes #289), a plain task's tool and parameters are checked at plan time (closes #286), a task with an action labeled with a tool's name is refused at plan time (closes #281), and a file a task writes through a parameter is its product (closes #243); HISTORY kept newest first
 - `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
