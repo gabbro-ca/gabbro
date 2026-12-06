@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `f92ede9b` (2026-12-06) docs: the device story names the public DispatchExecutor of the engine
 - `493ddadd` (2026-12-06) docs: the rebuild model no longer says an action's code is always its file's text under gb
 - `5fc01436` (2026-12-06) ddreloc: the line of hypo= names the event over a column with no ground
