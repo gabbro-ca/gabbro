@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `493ddadd` (2026-12-06) docs: the rebuild model no longer says an action's code is always its file's text under gb
 - `5fc01436` (2026-12-06) ddreloc: the line of hypo= names the event over a column with no ground
 - `8dcf34fe` (2026-12-06) pickdisp: a NaN in ref= is refused in the sentence ftan and eikonal say, and the manual says ref= may be double
 - `45ba851f` (2026-12-06) rsf.py: a coord_<name>_axis of any length is read as an integer, and one that names no axis is ignored with a warning
