@@ -1833,6 +1833,23 @@ class Flow:
             return False
         return True
 
+    def check_inputs(self):
+        '''refuse a flow in which a task reads a file that is missing
+        and that no task produces (issue #295), naming the first such
+        input in dependency order: gb plan says so and exits 1, and
+        gb run starts nothing, where it used to run every task before
+        the one that cannot. plan() itself does not refuse, so that
+        gb status and gb why still report on such a flow.'''
+        self.validate()
+        for t in self._toposort():
+            for inp in t.inputs:
+                if self.producer(inp) is None and not Path(inp).exists():
+                    raise FlowError(f'task {t.name}: input {inp} is missing '
+                                    f'and no task produces it, as its '
+                                    f'output or through a parameter naming '
+                                    f'it; correct the name in inputs=, or '
+                                    f'put the file in place before the run')
+
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
         self.validate()
@@ -1969,7 +1986,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
-        self.validate()
+        self.check_inputs()
         self.cache.absorb_pending(self._reconcile)
         self.run_errors = []
         if jobs is None:

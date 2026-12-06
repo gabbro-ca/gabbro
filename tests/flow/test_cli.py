@@ -419,6 +419,46 @@ def action_labels(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## a task whose input is missing and made by no task (issue #295),
+## declared after a task that would otherwise run first
+NOSUCHFLOW = '''\
+def build(f):
+    f.run('raw.rsf', pipeline=[('spike', dict(n1=100, n2=4, k1=50))])
+    f.run('sm.rsf', inputs=['nosuch.rsf'],
+          pipeline=[('smooth', dict(rect1=5))])
+'''
+
+
+def missing_inputs(gb, env):
+    '''gb plan exits 1 on a flow in which a task's input is missing
+    and no task produces it, naming the task and the file, and gb run
+    starts nothing, serial or in the pool (issue #295); gb why still
+    reports on it.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-nosuch-'))
+    try:
+        (work / 'flow.py').write_text(NOSUCHFLOW)
+        want = ('task sm: input nosuch.rsf is missing and no task produces '
+                'it, as its output or through a parameter naming it; '
+                'correct the name in inputs=, or put the file in place '
+                'before the run')
+        for argv in (('plan',), ('plan', '--tree'), ('run', '--jobs', '1'),
+                     ('run', '--jobs', '2')):
+            p = subprocess.run([str(gb), *argv], cwd=work, env=env,
+                               capture_output=True, text=True)
+            check(f'gb {" ".join(argv)} refuses an input no task makes, '
+                  f'nothing run',
+                  p.returncode == 1 and want in p.stderr
+                  and not (work / 'raw.rsf').exists(),
+                  f'exit {p.returncode}: {p.stderr.strip()}')
+        p = subprocess.run([str(gb), 'why', 'sm'], cwd=work, env=env,
+                           capture_output=True, text=True)
+        check('gb why still reports on such a flow',
+              p.returncode == 0 and 'nosuch.rsf is missing' in p.stdout,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1790,6 +1830,7 @@ def main():
     every_upstream(gb, env)
     plain_tasks(gb, env)
     action_labels(gb, env)
+    missing_inputs(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
 

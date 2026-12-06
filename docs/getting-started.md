@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 22:46 MST
+Updated 2026-12-05 22:47 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -460,7 +460,10 @@ positional as its output and writes over it: list a file in
 never to order two tasks. A file a task writes through a parameter
 (`winselect keepout=idx.rsf`, `convert hdr=hdr.rsf`) needs no
 declaring: a task that lists it in `inputs=` runs after the task
-whose parameter names it, and reruns when the file changes. Where a pipeline is the
+whose parameter names it, and reruns when the file changes. An input
+that is missing and that no task makes (a misspelt name) stops
+`gb plan` and `gb run` before anything runs, naming the task and the
+file. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
