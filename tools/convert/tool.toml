@@ -41,7 +41,11 @@ dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
 writes big-endian rev 1 unless the segy_ keys say otherwise, with
 float samples as IEEE (format 5, exact) unless the cube was read
-from SEG-Y as IBM (format 1) or format= asks for another. The
+from SEG-Y as IBM (format 1) or format= asks for another. Each
+row of a table given with hdr= goes to its bytes by its name
+(key<k>), whatever the order of the rows; a table with no names
+is taken in the fixed order of the specification, in one line
+that says so, and one with some names missing is refused. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where

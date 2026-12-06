@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-02 15:02 MST
+Updated 2026-12-05 23:20 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -87,7 +87,8 @@ gbheadermath expr="hour*60+minute" hdr.rsf mins.rsf
 
 The header number column below still matters as the fixed row
 order every SEG-Y read produces (`year` is row 60: `f1=59 n1=4`
-selects the same block by position), and as the byte-location
+selects the same block by position), as the order in which the
+writer takes a table that carries no names, and as the byte-location
 lookup when debugging a foreign file.
 
 ## The trace header, 240 bytes
@@ -391,8 +392,22 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   exactly, the coarsest of 0, -10, -100, -1000, -10000 under which
   the millisecond count is whole; an origin none of them carries is
   a refusal, never a rounding). Rows are written back
-  to their bytes by name; a table row whose name is not in the
-  table above is a refusal. The `ns` and `dt` rows of a table given
+  to their bytes by name: the writer places row k of the table it
+  is given on the bytes of the row that its `keyk=` names, so a
+  table whose named rows are in another order than the fixed one is
+  written correctly. A table row whose name is not in the table
+  above is a refusal, and so is a name that two rows carry. A table
+  that carries no `key<k>` name at all (one written from python
+  without `keys=`, for example) is taken in the fixed order of the
+  table above, row k as header number k, and the writer says so in
+  one line on stderr. A table in which some rows are named and
+  others are not is refused, in one sentence that names the rows
+  without a name. (Added 2026-12-05 23:20 MST, issue #288: the writer
+  took the rows by position and only compared the names it found
+  with the fixed order, so a named table in another order was
+  refused, and a table with no names, or with some of them
+  missing, was written by position without a word.) The `ns` and
+  `dt` rows of a table given
   to the writer are derived as the reel's `hns` and `hdt` are, and
   the data wins: a row that states nothing (zero) or the value
   written is kept byte for byte, and a row that states another

@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-05 21:54 MST
+Updated 2026-12-05 23:20 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -186,8 +186,17 @@ print(tab[:, row['offset']])
 ```
 
 Writing SEG-Y with `hdr=` puts every row of the table back on its
-bytes. The table must be whole, all 92 rows: one that `gbwindow` cut
-down is refused.
+bytes, and the writer finds the bytes of a row by the name of the
+row. The names must therefore be passed on, which is what `keys=keys`
+does above: `rsf.create` writes only the keys it is given, and a table
+written without `keys=` has no names. The writer takes the rows of
+such a table in the fixed order of the specification, `tracl` first,
+and says so in one line on stderr; that is right only as long as the
+rows are still in that order. A table that carries all its names may
+have its rows in any order. One that carries some names and not
+others is refused, in a sentence that names the rows without one. The
+table must be whole, all 92 rows: one that `gbwindow` cut down is
+refused.
 
 <!-- run -->
 ```sh

@@ -224,18 +224,82 @@ def main():
                 'from=segy', 'to=rsf', str(f9), str(tmp / 'x.rsf'),
                 'hdr=none')
 
-        ## a reordered table cannot rebuild a trace header.
-        reord = tmp / 'reord.rsf'
+        ## writing with a table: each row goes to its bytes by its name
+        ## (key<k>), so a table whose named rows are in another order
+        ## is written right and without a word; a table with no names
+        ## is taken in the fixed order, in one line that says so; one
+        ## with some names missing is refused, the rows named; and a
+        ## name the table does not hold, or holds twice, is refused
+        ## (issue #288).
         haxes = (rsf.Axis(92), rsf.Axis(6))
-        keys = {f'key{k}': name for k, (name, _, _)
-                in enumerate(segy.TRACE_ROWS, start=1)}
-        keys['key1'], keys['key2'] = keys['key2'], keys['key1']
-        with rsf.create(reord, haxes, dtype='int32', keys=keys,
-                        pack=True) as w:
-            w.array[:] = 0
-        refuses('reordered table', 'standard order',
-                'from=rsf', 'to=segy', str(cube), str(tmp / 'x.sgy'),
-                f'hdr={reord}')
+        keys  = {f'key{k}': name for k, (name, _, _)
+                 in enumerate(segy.TRACE_ROWS, start=1)}
+        swap  = table.copy()
+        swap[:, [0, 11]] = swap[:, [11, 0]]             # tracl and offset
+        skeys = dict(keys, key1='offset', key12='tracl')
+        some  = {k: v for k, v in keys.items()
+                 if k not in ('key1', 'key12', 'key13', 'key14')}
+
+        def table_file(name, tab, kw):
+            with rsf.create(tmp / name, haxes, dtype='int32', keys=kw,
+                            pack=True) as w:
+                w.array[:] = tab
+            return tmp / name
+
+        def written(what, tab, kw, to='segy'):
+            '''(stderr, bytes of the file written) with this table.'''
+            src = table_file('tab.rsf', tab, kw)
+            out = tmp / f'tab.{to}'
+            out.unlink(missing_ok=True)
+            err = ok(what, 'from=rsf', f'to={to}', str(cube), str(out),
+                     f'hdr={src}',
+                     *([f'text={text}'] if to == 'segy' else []))
+            return err, (out.read_bytes() if out.exists() else b'')
+
+        err, got = written('a named table in the fixed order', table, keys)
+        check(err == '' and got == original,
+              f'[control] the table of a read: stderr {err!r}, the same '
+              f'bytes {got == original}')
+        err, got = written('named rows in another order', swap, skeys)
+        check(got == original,
+              'a table with rows tracl and offset exchanged, their names '
+              'with them, was not written by name')
+        check(err == '', f'a table placed by name got a line: {err!r}')
+        err, got = written('a table with no names', table, {})
+        check(got == original,
+              'a table with no names was not taken in the fixed order')
+        check(err.count('\n') == 1 and 'tab.rsf' in err
+              and 'no row' in err and 'fixed order' in err
+              and 'key1=' in err,
+              f'a table with no names: want one line that says the '
+              f'fixed order is taken, got {err!r}')
+        err, got = written('exchanged rows with no names', swap, {})
+        tabh = segy.open(tmp / 'tab.segy').headers
+        check('fixed order' in err and np.array_equal(tabh, swap),
+              f'exchanged rows with no names are written as they lie, '
+              f'with the line: {err!r}')
+        last  = {k: v for k, v in keys.items() if k != 'key92'}
+        for what, needle, kw in (
+                ('some names missing', 'rows 1 and 12 to 14 of the header '
+                 'table have no name', some),
+                ('one name missing', 'row 92 of the header table has no '
+                 'name', last),
+                ('a name the table does not hold', 'row 5 is named bogus',
+                 dict(keys, key5='bogus')),
+                ('a name twice', 'rows 1 and 12 are both named offset',
+                 dict(keys, key1='offset'))):
+            bad = table_file('bad.rsf', table, kw)
+            refuses(what, needle, 'from=rsf', 'to=segy', str(cube),
+                    str(tmp / 'x.sgy'), f'hdr={bad}')
+        check(not (tmp / 'x.sgy').exists(),
+              'a refused table left an output file')
+
+        ## SU takes the same table by the same rule.
+        _, want = written('su, the table of a read', table, keys, to='su')
+        err, got = written('su, named rows in another order', swap, skeys,
+                           to='su')
+        check(err == '' and got == want and len(want) > 0,
+              f'to=su did not place the exchanged rows by name: {err!r}')
 
         ## no sample interval anywhere: refused, d1= is the escape.
         nod1 = tmp / 'nod1.sgy'
