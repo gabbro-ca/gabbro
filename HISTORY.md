@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c32cd5f5` (2026-12-05) ddreloc: an event that hypo= gives over a column with no ground is left out and counted
 - `98302d14` (2026-12-05) ddreloc: the summary line counts the events held on a face of the grid and on the ground limit
 - `d137c3bb` (2026-12-05) Merge scripts-python-version: the scripts stop under a python older than 3.11 with one sentence, and check_python_floor holds them to it (closes #301); HISTORY kept newest first
 - `19e0b05a` (2026-12-05) Merge docs-math-107: the math spans GitHub showed wrong in PROVENANCE.md, rebuild-model, joint-vs-v1 and two-station-v1 (part of #107); HISTORY kept newest first
