@@ -39,9 +39,18 @@ squares of their uncertainties. Each of niter= iterations solves for
 every event's change of position and origin shift by damped least
 squares (damp= times the median weight) through the normal
 equations, with four rows of wcon= times the median weight tying the
-mean change of the events in the system to zero, so the cluster stays
-near where the absolute locations put it: the tie is a weighted row,
-not an exact constraint, and a larger wcon= holds it harder. The first iterations, below
+mean change of the events in the system to zero, so a catalogue whose
+pairs join its events into one cluster stays near where the absolute
+locations put it: the tie is a weighted row, not an exact constraint,
+and a larger wcon= holds it harder. The tie is one for the catalogue.
+Where the pairs make several clusters with no pair between two of
+them, as two swarms of more than maxngh= events each do at any
+maxsep=, it holds the mean of them all and each cluster can move, by
+tens to hundreds of metres with noisy picks, which a larger wcon= does
+not mend. The summary line on stderr then counts the clusters, those
+of the rows in use at the last iteration: run such a catalogue one
+cluster at a time (pairsout= gives the rows to find them from). The
+first iterations, below
 iterc6=, keep the rows whose residual is at most cut= seconds; then
 Tukey's biweight about the median weighted residual, with a cutoff of
 c6= normalised median absolute deviations (floored at madfloor=) until

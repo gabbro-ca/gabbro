@@ -41,9 +41,14 @@ at INFO; the command line prints the first with verbose=y, and the
 second always. The summary counts the events relocated, those of
 hypo= left out, and those relocated onto a face of the grid of the
 fields or onto the ground limit, which are held there and written as
-relocated. Its inputs reach the arithmetic (hypocore) as hypoloc's
-do: by path, a store held elsewhere written to a temporary folder of
-the call's own first.
+relocated. It counts the clusters too when there is more than one,
+the events in the system that the rows in use at the last iteration
+join, no pair between two of them: the four rows are one tie for the
+catalogue, which holds the mean of all the events and not that of a
+cluster, so each cluster can move, and such a catalogue is better
+run one cluster at a time (issue #429). Its inputs reach the
+arithmetic (hypocore) as hypoloc's do: by path, a store held
+elsewhere written to a temporary folder of the call's own first.
 '''
 import contextlib
 import logging
@@ -198,6 +203,9 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
                      (int(dc['limit'].sum()), 'the ground limit')):
         gone += f'; {n} held on {where}' if n else ''
+    ## the clusters that no row in use joins, counted when there is more than one: the tie holds the mean of them all
+    if dc['n_clu'] > 1:
+        gone += f'; {dc["n_clu"]} clusters that no pair joins'
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
              f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
     if odt == '=f4':

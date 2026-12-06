@@ -755,6 +755,36 @@ def given_pairs(path, picks):
     return dict(pi=pp[:, 0], pj=pp[:, 1], ka=ka, kb=kb, rp=rp.ravel(), n_pairs=len(pp))
 
 
+def clusters(n, a, b):
+    '''
+    The connected clusters of n events under the links a[k] to b[k]:
+    two events are of one cluster when a chain of links joins them, and
+    an event that no link names is a cluster of one. numpy only: each
+    event takes the least label among its own and its neighbours' until
+    none changes.
+
+    Args:
+        n (int):   the events
+        a (array): one event of each link, 0 to n - 1
+        b (array): the other
+
+    Returns:
+        tuple: (the label of each event's cluster, (n,) int, 0 to the count less one in the order of each
+               cluster's first event; the count)
+    '''
+    lab = np.arange(n)
+    while True:
+        new = lab.copy()
+        np.minimum.at(new, a, lab[b])
+        np.minimum.at(new, b, lab[a])
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    first, lab = np.unique(lab, return_inverse=True)
+    return lab.ravel(), len(first)
+
+
 def _normal(gc, gv, d, na, wc, lam):
     '''
     the damped normal equations of the double difference, dense: G'G from
@@ -817,6 +847,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     schedule, and the step cap, the rule of the faces and the ground
     rule of the absolute locations: a step is cut at a face of the
     grid of the fields, and no event in the system leaves the grid.
+    The four rows are one tie for all the active events: where the
+    rows in use join them into several clusters and none between two
+    of them, only the mean of them all is held and each cluster can
+    move (issue #429). The clusters are counted in each iteration,
+    from the rows in use in it, and returned for the last.
     An event given off the grid, or over a column with no ground, is
     out of the system from the start, its rows without weight: it is
     not active and is not moved. A below_m under the last node of the
@@ -835,7 +870,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               grid, or on it over a column with no ground; face and
               limit (n_ev,) whether each active event ends on a face
               of the grid (x, y or the last depth node), or else on
-              the ground limit of its column
+              the ground limit of its column; n_clu, the connected
+              clusters of the active events under the rows in use at
+              the last iteration, an active event with no row in use
+              a cluster of one
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -900,6 +938,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         na  = int(act.sum())
         ci  = col[ei[idx]]
         cj  = col[ej[idx]]
+        ## the clusters of the active events under the pairs that have a row in use (issue #429)
+        up  = np.unique(pairs['rp'][idx])
+        ncl = clusters(na, col[pairs['pi'][up]], col[pairs['pj'][up]])[1]
         gc  = np.stack([4 * ci, 4 * ci + 1, 4 * ci + 2, 4 * ci + 3, 4 * cj, 4 * cj + 1, 4 * cj + 2, 4 * cj + 3], -1)
         a, b = ka[idx], kb[idx]
         gv  = np.stack([1e3 * gx[a], 1e3 * gy[a], 1e3 * gz[a], np.ones(len(idx)),
@@ -944,7 +985,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
         hist.append(dict(it=it, n_rows=int(len(idx)), n_act=na, rms_s=rms,
                          step_med_m=float(np.median(step[act])), step_max_m=float(step[act].max()),
-                         n_clamped=int(hi.sum())))
+                         n_clamped=int(hi.sum()), n_clu=ncl))
         if verbose is not None:
             verbose(hist[-1])
     t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
@@ -957,4 +998,4 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim)
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])
