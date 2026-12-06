@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dacbbeb7` (2026-12-06) flow: a check holds that a plain task of in writes its report
 - `60c08ac5` (2026-12-06) in: a file named beside -i or input= is reported on too
 - `4a720c43` (2026-12-06) convert, the tool-writing pages: a complex file is told the truth when SU is written, and the sample tools refuse a type as the tools do
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
