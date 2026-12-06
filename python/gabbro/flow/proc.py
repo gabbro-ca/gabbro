@@ -26,7 +26,10 @@ parameter defaults come along, so stating a default and omitting it
 produce the same key. ProcExecutor plugs into Flow.run(executor=...)
 and runs each task as its tool's command line: parameters in key=value
 form, then the inputs, then the output, which is the grammar every
-tool shares.
+tool shares. DispatchExecutor runs a flow of both kinds, a python
+action in-process and every other task through ProcExecutor: the local
+pool of gb run, and what Flow.run runs a flow with when given no
+executor (issue #241).
 
 A task that fails must not leave a plausible output behind: the engine
 hashes whatever file is present, and a partial binary with a healthy
@@ -62,7 +65,7 @@ from pathlib import Path
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
-                    max_positional_inputs, positional_inputs,
+                    max_positional_inputs, positional_inputs, run_action,
                     seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
@@ -589,10 +592,21 @@ class ProcExecutor:
                          f'package does not carry, are built and installed '
                          f'with make install (docs/install.md) and on PATH')
 
+    @staticmethod
+    def _python_action(task):
+        '''a python action, which has no binary to register: the
+        executors that run it (issue #241).'''
+        return ProcError(f'task {task.name}: is a python action, and '
+                         f'ProcExecutor runs tools only; run the flow with '
+                         f'the default executor (f.run() with no executor) '
+                         f'or with gabbro.flow.DispatchExecutor')
+
     def _start(self, task):
         '''(argv, env additions) of a plain task.'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
+            if task.action is not None:
+                raise self._python_action(task)
             raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
@@ -771,3 +785,39 @@ class ProcExecutor:
         ## exists, and a surviving binary in the mirror is an orphan.
         for path in output_files(output):
             remove_output_path(path)
+
+
+class DispatchExecutor:
+    '''runs a flow of tool tasks and python actions alike, choosing
+    per task: a task with a python action runs it in-process, as
+    Task.action says, and every other task, a pipeline or a tool, runs
+    as its tool's command line through ProcExecutor. the local pool of
+    gb run, and what f.run() runs a flow with when it is given no
+    executor (issue #241).
+
+    jobs is the cpu budget the engine reads (PLAN sect. 6.5), the
+    node's usable cpus less two when not stated (ADR 0020); gpus is
+    the second budget, a count of cards whose leasable tokens are
+    probed from the machine when not stated
+    (docs/design/gpu-device-story.md).
+    '''
+
+    def __init__(self, flow, jobs=None, gpus=None):
+        self.flow = flow
+        self.proc = ProcExecutor(flow)
+        self.jobs = max(1, int(jobs)) if jobs else local_budget()
+        if gpus is None:
+            self.gpu_tokens = detect_gpus()
+        else:
+            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
+        self.gpus = len(self.gpu_tokens)
+
+    def run(self, task, gpus=None, cpus=None):
+        '''run one task: what ProcExecutor.run returns for a tool's
+        task, None for a python action.'''
+        if task.action is not None and not task.pipeline:
+            ## an action runs in-process; the lease has nowhere to
+            ## go, and an action that drives a gpu manages its own.
+            run_action(task)
+            return None
+        return self.proc.run(task, gpus=gpus, cpus=cpus)
