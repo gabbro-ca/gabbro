@@ -8294,8 +8294,8 @@ def ref_finite_checks(work, tool, go, rfq, rvl, o1, d1, vals, kbad):
               pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk) and nz > 0
               and zline in said and nline in said and said.index(zline) < said.index(nline),
               pn.stderr[-400:] + pk.stderr[-300:])
-        for what, sfq, svl, nout in stops:
-            pairs(refn, np.column_stack([sfq, svl]), dbl)
+        for what, rfs, rvs, nout in stops:
+            pairs(refn, np.column_stack([rfs, rvs]), dbl)
             p, _ = go(refn)
             said = p.stderr.strip().splitlines()
             line = f'{tool}: ref={refn}: {nout} of its 3 points are not finite and left out'
