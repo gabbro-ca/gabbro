@@ -90,6 +90,11 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+def count_inputs(inputs, output, params):
+    '''the python action of the mixed flows: how many inputs it read.'''
+    Path(output).write_text(f'{len(inputs)} input(s)\n')
+
+
 ROOT = HERE.parent.parent
 
 
@@ -201,9 +206,21 @@ def seam_start_checks(work, build):
           and (work / 'vb_flow.rsf').read_bytes() == (work / 'vb_shell.rsf').read_bytes())
     check('the task stays up to date', vflow(stub).stale() == set(),
           str(vflow(stub).stale()))
-    stale = vflow(real).stale()
-    check('the shim is still in the task key, though it is not run',
-          stale == {'vb'} and 'tool changed' in vflow(real).why('vb'), str(stale))
+    ## the shim reports the tool's build hash, so it is the tool; a shim
+    ## of another build is another tool (ADR 0076), though not run.
+    check('a shim that reports the tool\'s build hash keeps the key',
+          vflow(real).stale() == set(), str(vflow(real).stale()))
+    other = work / 'stub2' / 'gbvelbody'
+    other.parent.mkdir()
+    other.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then "{real}" '
+                     f'--describe | sed \'s/"build_hash":"[0-9a-f]*"/'
+                     f'"build_hash":"0123456789abcdef0123456789abcdef"/\'; '
+                     f'exit; fi\necho "the shim was run" >&2\nexit 99\n')
+    other.chmod(0o755)
+    stale = vflow(other).stale()
+    check('the shim\'s build is still in the task key, though it is not run',
+          stale == {'vb'} and 'tool changed' in vflow(other).why('vb'),
+          str(stale))
     f = vflow(stub, params={**pars, 'facc': 1})
     try:
         f.run(executor=ProcExecutor(f))
@@ -378,6 +395,89 @@ def missing_tool_checks(work, build):
           and p.stderr == '', p.stderr or p.stdout)
 
 
+def default_executor_checks(work, build):
+    '''a flow made and run in a script, with no flow file (issue
+    #241). f.run() with no executor runs a tool task, and a flow of a
+    tool task and a python action, as gb run does; the dispatcher gb
+    run uses is a public name of gabbro.flow, the one gabbro.flow.cli
+    names, and runs the mixed flow; it runs a task's action, as
+    Task.action says, even where the tool has a binary; and
+    ProcExecutor, which runs tools only, refuses a python action as
+    one, with no advice to register a binary.'''
+    import gabbro.flow
+    from gabbro.flow import cli
+
+    def mixed(tag, action=True, tool='py', binary=None):
+        d = work / f'mixed-{tag}'
+        d.mkdir()
+        f = Flow(workdir=d / '.gabbro')
+        f.tool(describe(binary or Path(build) / 'gbspike'))
+        sp = f.add(Task(name='spike', tool='spike', inputs=[],
+                        output=str(d / 'spike.rsf'), params={'n1': 8}))
+        if action:
+            f.add(Task(name='count', tool=tool, inputs=[sp.output],
+                       output=str(d / 'count.txt'), action=count_inputs))
+        return f, d
+
+    def ran(call):
+        try:
+            return call(), ''
+        except Exception as exc:                              # noqa: BLE001
+            return 0, f'{type(exc).__name__}: {exc}'
+
+    def text(path):
+        return path.read_text() if path.exists() else ''
+
+    f, d = mixed('tool', action=False)
+    done, err = ran(lambda: f.run())
+    check('f.run() with no executor runs a tool task',
+          done == 1 and attr(build, 'max', d / 'spike.rsf') == '1',
+          f'ran {done}: {err}')
+    f, d = mixed('none')
+    done, err = ran(lambda: f.run())
+    check('f.run() with no executor runs a tool task and a python action',
+          done == 2 and attr(build, 'max', d / 'spike.rsf') == '1'
+          and text(d / 'count.txt') == '1 input(s)\n', f'ran {done}: {err}')
+    check('the dispatcher is a public name of gabbro.flow, the one '
+          'gabbro.flow.cli names',
+          'DispatchExecutor' in gabbro.flow.__all__
+          and getattr(gabbro.flow, 'DispatchExecutor', None) is
+          getattr(cli, 'DispatchExecutor', 0), str(gabbro.flow.__all__))
+    f, d = mixed('public')
+    done, err = ran(lambda: f.run(executor=gabbro.flow.DispatchExecutor(f)))
+    check('gabbro.flow.DispatchExecutor runs a tool task and a python action',
+          done == 2 and attr(build, 'max', d / 'spike.rsf') == '1'
+          and text(d / 'count.txt') == '1 input(s)\n', f'ran {done}: {err}')
+
+    ## a tool whose binary fails if it is run: the task's action runs
+    ## in its place, as it does with no executor
+    fail = work / 'fails-if-run'
+    fail.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then exec '
+                    f'"{Path(build) / "gbspike"}" --describe; fi\nexit 3\n')
+    fail.chmod(0o755)
+    f, d = mixed('both', tool='spike', binary=fail)
+    f.by_name['spike'].action = count_inputs
+    done, err = ran(lambda: f.run(
+        executor=gabbro.flow.DispatchExecutor(f, jobs=1)))
+    check('DispatchExecutor runs a task\'s action where its tool has a '
+          'binary', done == 2 and text(d / 'spike.rsf') == '0 input(s)\n'
+          and text(d / 'count.txt') == '1 input(s)\n', f'ran {done}: {err}')
+
+    f, d = mixed('proc')
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = 'no error'
+    except ProcError as exc:
+        err = str(exc)
+    check('ProcExecutor refuses a python action as one, naming the '
+          'executors that run it',
+          err.startswith('task count: is a python action')
+          and 'f.run() with no executor' in err
+          and 'gabbro.flow.DispatchExecutor' in err
+          and not any(w in err for w in ('make install', 'f.tool(',
+                                         'registered')), err)
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -520,6 +620,7 @@ def main():
     seam_start_checks(work, build)
     header_class_checks(work, build)
     missing_tool_checks(work, build)
+    default_executor_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-05 01:10 MST
+Updated 2026-12-05 21:55 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -408,6 +408,39 @@ may die and nothing is lost; under `srun` the steps are the driver's
 children, so it must stay up. Long work suits the first, many short
 tasks the second.
 
+## A pipeline of your own inside a SLURM job
+
+A SLURM job or step may start its tasks with SIGPIPE ignored, as the
+cluster gabbro is tested on does, and a shell cannot give back a
+signal it was started with ignored. Inside such a task, a stage of a
+pipeline whose reader has gone (a later `head`, a `window` that has
+its rows, or a stage that refused its input) is not ended quietly by
+the signal, as it is in a shell started the usual way: its next write
+fails, and it says so and exits 1.
+
+```text
+spike: cannot write binary: Broken pipe
+```
+
+The line is harmless when a later stage stopped on purpose; when one
+refused, its own message, printed before, names the cause. A flow is
+not affected: `gb run` starts each stage with SIGPIPE's default action
+under every executor. To run a pipeline script of your own with the
+default action inside a job, start it through GNU `env` (coreutils
+8.31 or later):
+
+```sh
+srun -n1 env --default-signal=PIPE bash pipeline.sh
+```
+
+or, where `env` is older, through python3:
+
+```sh
+srun -n1 python3 -c 'import os, signal, sys
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' bash pipeline.sh
+```
+
 ## Reporting: status, cancel, resources suggest
 
 **`gb status`** answers per task, trusting the cache before the queue
@@ -477,6 +510,64 @@ print([suggest_time(s) for s in (10, 1000, 7200)])"
 The peaks come from `sacct`'s sampling, so a job shorter than the
 site's sampling interval under-reports, which the floors absorb; the
 suggestion is advice, never a key.
+
+## Where a task's output goes
+
+A tool that warns does so on stderr and still exits 0, and the warning
+may say the output is not what we meant. Each executor keeps a task's
+stderr, and says where:
+
+| executor | stderr of a task that succeeds | stderr of a task that fails | a python action's `print` |
+|---|---|---|---|
+| local pool (`gb run`, `f.run()`) | printed as the task finishes, each line led by the task's name, and kept whole in `.gabbro/logs/<task>/local-<time>.err` | in the error `gb run` prints, and in `.gabbro/failed.json` | the terminal |
+| srun steps (`--executor srun`) | `.gabbro/logs/<task>/<step>.err`, each line led by the task's name | its last line in the error `gb run` prints, which names that file | `.gabbro/logs/<task>/<step>.out` |
+| sbatch jobs (`--executor slurm`) | `.gabbro/logs/<task>/<job>.err`, each line led by the task's name | the same file; `gb status` names its directory | `.gabbro/logs/<task>/<job>.out` |
+
+A tool's stdout is the output of a pipeline's stage: the next stage
+reads it, and the last one's is the task's output. A plain task's tool
+writes its output by name, and what it prints on stdout is not kept.
+A task that writes nothing on stderr leaves no log. Two tasks whose
+tools warn, run side by side:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/resources/stderr && cd ~/gb-guide/resources/stderr
+gbspike n1=10 n2=3 o1=0 pack=y > a.rsf
+gbspike n1=10 n2=3 o1=5 pack=y > b.rsf
+```
+
+<!-- file: flow.py -->
+```python
+from gabbro import tools as T
+
+
+def build(f):
+    a = f.fetch('a.rsf')
+    b = f.fetch('b.rsf')
+    f.run('piped.rsf', inputs=[a, b], pipeline=[T.cat(axis=3)])
+    f.run('hist.rsf', inputs=[a], pipeline=[T.histogram(n1=4, min=0, max=0.5)])
+```
+
+<!-- run -->
+```sh
+gb run --jobs 2
+cat .gabbro/logs/piped/local-*.err
+```
+
+<!-- output -->
+```text
+local pool: 2 cpus (--jobs)
+piped: cat: input 2 has o1=5, the first has o1=0; the output keeps the first's origins
+hist: histogram: 30 values outside [0, 0.5] dropped
+2 task(s) ran, 0 up to date
+cat: input 2 has o1=5, the first has o1=0; the output keeps the first's origins
+```
+<!-- expect: piped: cat: input 2 has o1=5 -->
+<!-- expect: hist: histogram: 30 values outside [0, 0.5] dropped -->
+<!-- expect: 2 task(s) ran, 0 up to date -->
+
+The two tasks finish in either order, and each one's lines come out
+together.
 
 ## Limits
 

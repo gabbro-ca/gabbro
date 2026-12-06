@@ -200,6 +200,8 @@ class ToolInfo:
     tool_id:     str  = ''
     binary:      str  = None    # path, hashed lazily through the cache
     binary_hash: str  = None    # or a digest supplied outright
+    build_hash:  str  = None    # --describe's build_hash: what the
+                                # tool is built from (ADR 0076)
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
     layout:      bool  = False  # declares pack=; the engine may pass it
@@ -211,15 +213,22 @@ class ToolInfo:
                                 # a hand-built ToolInfo)
 
     def identity_hash(self, cache, verify='stat'):
-        '''the binary's digest; None for a tool with no binary, or
-        one not there yet, which a run reaches only to fail at the
-        spawn naming it and whose key changes once it exists (review
-        2026-09-26, 1.10, the binary built while a task runs). a
-        binary that is there and cannot be read is refused: it may
-        still run (an execute-only file) while a key without it
-        would not see it replaced (outside review 2026-10-15, N7).'''
+        '''the tool's identity: a digest supplied outright; else
+        `build-<build_hash>` when the tool reports what it is built
+        from, so a change to one tool of gb moves that tool alone
+        (#240, ADR 0076); else the binary's digest, for a tool that
+        reports none (a sibling's, a third party's, an older gb).
+        None for a tool with no binary, or one not there yet, which a
+        run reaches only to fail at the spawn naming it and whose key
+        changes once it exists (review 2026-09-26, 1.10, the binary
+        built while a task runs). a binary that is there and cannot
+        be read is refused: it may still run (an execute-only file)
+        while a key without it would not see it replaced (outside
+        review 2026-10-15, N7).'''
         if self.binary_hash is not None:
             return self.binary_hash
+        if self.build_hash:
+            return f'build-{self.build_hash}'
         if self.binary is None:
             return None
         try:
@@ -1348,10 +1357,11 @@ class Flow:
         }
 
     def _tool_ident(self, name, info, verify):
-        '''a tool's identity hash: its binary's digest, and for a tool
-        that runs gabbro's python (PYTHON_SEAM) the digest of that
-        package's source beside it, `<binary>+py-<package>`, so a
-        python-only edit rebuilds what the tool wrote.'''
+        '''a tool's identity hash (ToolInfo.identity_hash: its build
+        hash, or its binary's digest), and for a tool that runs
+        gabbro's python (PYTHON_SEAM) the digest of that package's
+        source beside it, `<identity>+py-<package>`, so a python-only
+        edit rebuilds what the tool wrote.'''
         ident = info.identity_hash(self.cache, verify)
         if ident is None or (info.name not in PYTHON_SEAM
                              and name not in PYTHON_SEAM):
@@ -1915,7 +1925,15 @@ class Flow:
 
         **with no target: bring every target up to date.** this is the
         engine's execution entry, what `gb run` calls; a flow file
-        never calls it.
+        never calls it, and a script or a notebook does. returns the
+        count of tasks that ran. executor= runs each task; with none,
+        a DispatchExecutor runs a flow of both kinds as `gb run` does,
+        a tool task through its binary and a python action
+        in-process, against jobs= cpus (one task at a time when not
+        stated) and gpus= cards (none budgeted when not stated).
+        `f.run(executor=DispatchExecutor(f))` takes the budgets of
+        `gb run`, the node's usable cpus less two and the cards it
+        finds. ProcExecutor runs tool tasks only (issue #241).
         '''
         if target is None and pipeline is None:
             if resources is not None or pack is not None:
@@ -1955,6 +1973,14 @@ class Flow:
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
+        if executor is None:
+            ## the default (issue #241): gb run's dispatcher, which runs
+            ## a tool task's binary and a python action in-process,
+            ## within the budgets taken above as they always were with
+            ## no executor, so nothing is probed for them.
+            from .proc import DispatchExecutor
+            executor = DispatchExecutor(self, jobs=jobs,
+                                        gpus=len(tokens or ()))
         ## refused at plan time, not queued forever: a card the pool
         ## does not have never materializes.
         if tokens is not None:
@@ -2016,24 +2042,21 @@ class Flow:
         return None
 
     def _execute(self, task, executor, gpu_lease=None, cpus=None):
-        '''run one task. an executor may return a dict of provenance
-        facts only it knows (where the task ran, under which slurm
-        step), plus output_hash when it digested the output as it
-        was written (ADR 0019); the facts ride into the sidecar and
-        nowhere else. a gpu lease goes to executors that take one
-        (the ProcExecutor family), and so does the cpu budget of a
-        task that takes all of it (ADR 0020); an action-backed task
-        runs in-process and gets neither.'''
-        if executor is not None:
-            kw = {}
-            if gpu_lease:
-                kw['gpus'] = gpu_lease
-            if cpus is not None:
-                kw['cpus'] = cpus
-            extra = executor.run(task, **kw)
-            return extra if isinstance(extra, dict) else None
-        run_action(task)
-        return None
+        '''run one task through the executor. an executor may return a
+        dict of provenance facts only it knows (where the task ran,
+        under which slurm step), plus output_hash when it digested
+        the output as it was written (ADR 0019); the facts ride into
+        the sidecar and nowhere else. a gpu lease goes to executors
+        that take one (the ProcExecutor family), and so does the cpu
+        budget of a task that takes all of it (ADR 0020); an
+        action-backed task runs in-process and gets neither.'''
+        kw = {}
+        if gpu_lease:
+            kw['gpus'] = gpu_lease
+        if cpus is not None:
+            kw['cpus'] = cpus
+        extra = executor.run(task, **kw)
+        return extra if isinstance(extra, dict) else None
 
     def _record(self, task, parts, t0, wall_ms, extra=None):
         '''remember what the task produced under its key: the digest

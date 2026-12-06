@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-12-05 17:41 MST
+Updated 2026-12-05 21:52 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
@@ -25,7 +25,8 @@ C program compares at compile time; `CMakeLists.txt` and
 `scripts/check_version.py` fails ci when a copy or one of the three
 numbers drifts. `gb --version` and `gabbro.__version__` print it. The
 cmake build makes a shared `libgb` beside the static one, and its
-soname carries the major, as `src/libgb/CMakeLists.txt` sets it.
+soname carries the major, as `src/libgb/CMakeLists.txt` sets it;
+`cmake --install` places it, `make install` does not.
 
 The formats keep numbers of their own: the tool schema
 `gabbro.tool/1`, the provenance sidecar `gabbro.prov/1`, and the RSF

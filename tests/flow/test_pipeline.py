@@ -26,6 +26,8 @@ behind.
 '''
 import argparse
 import atexit
+import contextlib
+import io
 import json
 import os
 import re
@@ -54,8 +56,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro import tools as T                                      # noqa: E402
-from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
-                         ProcExecutor, Task, ToolInfo, describe, resolve)
+from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
+                         FlowError, ProcError, ProcExecutor, Task, ToolInfo,
+                         describe, resolve)
 
 fails  = []
 checks = 0
@@ -110,6 +113,63 @@ def chatty_child(work):
                        ('chatty', {})])
     flow.run(executor=ProcExecutor(flow))
     return 0
+
+
+def stderr_kept(build, sw):
+    '''a succeeded task's stderr in a local run (issue #245): said on
+    the driver's stderr as the task finishes, each line led by the
+    task's name, and kept whole in <workdir>/logs/<task>/, for a
+    pipeline task (cat over two inputs whose origins differ) and a
+    plain one (histogram dropping values) alike, side by side in the
+    pool; a task that says nothing leaves nothing.'''
+    sw.mkdir(parents=True)
+    for name, o1 in (('a', 0), ('b', 5), ('c', 0)):
+        with open(sw / f'{name}.rsf', 'wb') as fh:
+            subprocess.run([str(build / 'gbspike'), 'n1=10', 'n2=3',
+                            f'o1={o1}', 'pack=y'], stdout=fh, check=True)
+    flow = Flow(workdir=sw / '.gabbro')
+    flow.resolver = resolve
+    flow.tool(resolve('histogram'))
+    flow.run(str(sw / 'piped.rsf'), inputs=[str(sw / 'a.rsf'), str(sw / 'b.rsf')],
+             pipeline=[('cat', {'axis': 3})])
+    flow.add(Task(name='hist', tool='histogram', inputs=[str(sw / 'c.rsf')],
+                  output=str(sw / 'hist.rsf'),
+                  params={'n1': 4, 'min': 0, 'max': 0.5}))
+    flow.run(str(sw / 'quiet.rsf'), pipeline=[('spike', {'n1': 10})])
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        done = flow.run(executor=DispatchExecutor(flow, jobs=2, gpus=0),
+                        jobs=2)
+    lines = sorted(said.getvalue().splitlines())
+    want  = {'piped': "cat: input 2 has o1=5, the first has o1=0; the "
+                      "output keeps the first's origins",
+             'hist':  'histogram: 30 values outside [0, 0.5] dropped'}
+    check('a succeeded task\'s stderr is said, led by the task\'s name',
+          done == 3 and lines == sorted(f'{k}: {v}' for k, v in want.items()),
+          f'ran {done}: {lines}')
+    for task, text in want.items():
+        kept = sorted((sw / '.gabbro' / 'logs' / task).glob('local-*.err'))
+        check(f'{task}: its stderr is kept whole under logs/{task}/',
+              len(kept) == 1 and kept[0].read_text() == text + '\n',
+              str(kept))
+    check('a task that says nothing leaves no log',
+          not (sw / '.gabbro' / 'logs' / 'quiet').exists())
+
+    ## a log that cannot be written does not fail a task that succeeded;
+    ## the block says where it is not kept.
+    (sw / 'hist.rsf').unlink()
+    shutil.rmtree(sw / '.gabbro' / 'logs' / 'hist', ignore_errors=True)
+    (sw / '.gabbro' / 'logs').mkdir(exist_ok=True)
+    (sw / '.gabbro' / 'logs' / 'hist').write_text('in the way\n')
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        done = flow.run(executor=ProcExecutor(flow))
+    lines = said.getvalue().splitlines()
+    check('a log in the way is said, and the task still succeeds',
+          done == 1 and len(lines) == 2
+          and lines[0] == f'hist: {want["hist"]}'
+          and lines[1].startswith('hist: this stderr is not kept in '),
+          f'ran {done}: {lines}')
 
 
 def main():
@@ -824,6 +884,8 @@ def main():
         check(f'{opt}= in a stage is refused as the engine\'s to set',
               got == f'smooth: {opt}= is a universal option the engine '
                      f'sets in a pipeline; {instead}', got)
+
+    stderr_kept(build, work / 'stderr')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

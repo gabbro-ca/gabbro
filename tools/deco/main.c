@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -17,6 +17,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -97,6 +98,33 @@ static void apply(const float *x, float *y, int n, const double *p,
     }
 }
 
+/* autocorr and apply for a double input, the same sums unnarrowed. */
+static void autocorr_d(const double *x, int n, double *r, int nlag)
+{
+    int j, t;
+
+    for (j = 0; j < nlag; j++)
+        for (t = 0; t + j < n; t++)
+            r[j] += x[t] * x[t + j];
+}
+
+static void apply_d(const double *x, double *y, int n, const double *p,
+                    int nf, int gap)
+{
+    int t, k;
+
+    for (t = 0; t < n; t++) {
+        double acc = x[t];
+
+        for (k = 0; k < nf; k++) {
+            int j = t - gap - k;
+
+            if (j >= 0) acc -= p[k] * x[j];
+        }
+        y[t] = acc;
+    }
+}
+
 int gb_tool_deco(int argc, char **argv)
 {
     gb_args   a;
@@ -105,12 +133,14 @@ int gb_tool_deco(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* the input and output when double */
+    double   *dres = NULL;
     double   *r    = NULL;
     double   *p    = NULL;
     double   *wa   = NULL;
     double   *wt   = NULL;
     double    eps;
-    int       nf, gap, ensemble, nlag, nin;
+    int       nf, gap, ensemble, nlag, nin, dbl;
     int64_t   total, ntr, tr;
     ssize_t   got;
     int       rc = 0;
@@ -167,12 +197,11 @@ int gb_tool_deco(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("deco", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nin  = gb_axis_get(in, 1).n;
     nlag = nf + gap;
@@ -185,24 +214,32 @@ int gb_tool_deco(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to deconvolve");
         goto done;
     }
     ntr  = total / nin;
-    data = malloc((size_t)total * sizeof *data);
-    res  = malloc((size_t)total * sizeof *res);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)total * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)total * sizeof *res);
+    }
     r    = malloc((size_t)nlag * sizeof *r);
     p    = malloc((size_t)nf * sizeof *p);
     wa   = malloc((size_t)nf * sizeof *wa);
     wt   = malloc((size_t)nf * sizeof *wt);
-    if (data == NULL || res == NULL || r == NULL || p == NULL ||
+    if ((dbl ? (ddat == NULL || dres == NULL)
+             : (data == NULL || res == NULL)) || r == NULL || p == NULL ||
         wa == NULL || wt == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("deco", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -213,8 +250,10 @@ int gb_tool_deco(int argc, char **argv)
         int j;
 
         for (j = 0; j < nlag; j++) r[j] = 0.0;
-        for (tr = 0; tr < ntr; tr++)
-            autocorr(data + tr * nin, nin, r, nlag);
+        for (tr = 0; tr < ntr; tr++) {
+            if (dbl) autocorr_d(ddat + tr * nin, nin, r, nlag);
+            else     autocorr(data + tr * nin, nin, r, nlag);
+        }
         if (r[0] > 0.0) {
             r[0] *= 1.0 + eps;
             if (levinson(r, r + gap, p, wa, wt, nf) != 0) {
@@ -225,15 +264,17 @@ int gb_tool_deco(int argc, char **argv)
         } else {
             for (j = 0; j < nf; j++) p[j] = 0.0;
         }
-        for (tr = 0; tr < ntr; tr++)
-            apply(data + tr * nin, res + tr * nin, nin, p, nf, gap);
+        for (tr = 0; tr < ntr; tr++) {
+            if (dbl) apply_d(ddat + tr * nin, dres + tr * nin, nin, p, nf, gap);
+            else     apply(data + tr * nin, res + tr * nin, nin, p, nf, gap);
+        }
     } else {
         for (tr = 0; tr < ntr; tr++) {
-            const float *x = data + tr * nin;
-            int          j;
+            int j;
 
             for (j = 0; j < nlag; j++) r[j] = 0.0;
-            autocorr(x, nin, r, nlag);
+            if (dbl) autocorr_d(ddat + tr * nin, nin, r, nlag);
+            else     autocorr(data + tr * nin, nin, r, nlag);
             if (r[0] > 0.0) {
                 r[0] *= 1.0 + eps;
                 if (levinson(r, r + gap, p, wa, wt, nf) != 0) {
@@ -246,7 +287,8 @@ int gb_tool_deco(int argc, char **argv)
             } else {
                 for (j = 0; j < nf; j++) p[j] = 0.0;
             }
-            apply(x, res + tr * nin, nin, p, nf, gap);
+            if (dbl) apply_d(ddat + tr * nin, dres + tr * nin, nin, p, nf, gap);
+            else     apply(data + tr * nin, res + tr * nin, nin, p, nf, gap);
         }
     }
 
@@ -260,7 +302,8 @@ int gb_tool_deco(int argc, char **argv)
         rc = gbcli_fail("deco", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)total, &e)
+             : gb_write_floats(out, res, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("deco", &e);
         goto done;
     }
@@ -268,6 +311,8 @@ int gb_tool_deco(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     free(r);
     free(p);
     free(wa);

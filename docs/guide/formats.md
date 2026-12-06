@@ -457,8 +457,7 @@ sac.write('N01.sac', np.sin(2 * np.pi * 2 * t), delta=0.01, b=0.0,
           kstnm='N01', kcmpnm='HHZ')
 
 tr   = sac.read('N01.sac')
-dt   = float('%.7g' % tr.header['delta'])               # [s]
-axes = [rsf.Axis(n=tr.data.size, d=dt, o=tr.header['b'],
+axes = [rsf.Axis(n=tr.data.size, d=tr.header['delta'], o=tr.header['b'],
                  label='Time', unit='s')]
 keys = {'station': tr.header['kstnm'], 'channel': tr.header['kcmpnm']}
 with rsf.create('N01.rsf', axes=axes, keys=keys, pack=True,
@@ -466,14 +465,14 @@ with rsf.create('N01.rsf', axes=axes, keys=keys, pack=True,
     w.array[:] = tr.data
 print(tr.data.dtype, tr.data.shape)
 print(sorted(tr.header))
-print(tr.header['delta'], dt)
+print(tr.header['delta'])
 ```
 
 <!-- expect -->
 ```text
 float32 (50,)
 ['b', 'delta', 'depmax', 'depmen', 'depmin', 'e', 'iftype', 'iztype', 'kcmpnm', 'kstnm', 'leven', 'npts', 'nvhdr']
-0.009999999776482582 0.01
+0.01
 ```
 
 <!-- run -->
@@ -491,8 +490,9 @@ N01.rsf:
 ```
 
 A SAC file of header version 6 holds its sample interval as a
-four-byte float, so the 0.01 s we wrote reads back with the float's
-rounding, and we keep the seven digits such a float holds. `npts`,
+four-byte float, and `sac.read` returns it as the shortest decimal
+that names that float, so the 0.01 s we wrote reads back as 0.01 and
+goes into the axis with no rounding of ours. `npts`,
 `e` and the three `dep` values are computed by the writer from the
 samples. One file is one trace: several stations become one cube when
 their arrays are put together as (stations, samples), the array of

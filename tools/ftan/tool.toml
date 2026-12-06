@@ -38,9 +38,10 @@ xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
 index; recs= is the station coordinates (n1 = 2, x and y in
 metres); ref= is the reference phase velocity c(f), pickdisp's
-curve (linear between its points, its end values beyond them), and
-must be given. Per master the two sides of every receiver's
-correlation, the positive lags and the negative lags reversed, are
+curve (pickpanel refout= writes one; linear between its points, its
+end values beyond them), and must be given. Per master the two sides
+of every receiver's correlation, the positive lags and the negative
+lags reversed, are
 muted at zero lag (t0mute= samples zeroed and ramped back over as
 many or, with mutev= above zero, a gaussian notch of width
 (d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),
@@ -65,8 +66,7 @@ when the peak is at least smin= times the rms of the band beyond
 the window by 2 s, on both sides (noise=both) or after it
 (noise=after); the phase time is the group time less (the phase at
 the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The
-default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others
-2008). The two gathers' group times are averaged, and their phase
+two gathers' group times are averaged, and their phase
 times as phases, then put on the cycle nearest d/c(f); a gather
 that measures nothing leaves the other's. A trace of zeros or with
 a sample that is not finite is no trace: it is not measured and
@@ -82,13 +82,14 @@ asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the
 pair's trace in m's gather, for every pair and band. xcorr puts
 energy that reaches the master later at positive lag, so a source
 nearer the receiver makes the asymmetry positive. pairout= writes
-n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's
-pairs=. The volume is read once, a master at a time, with one
-master's spectra in memory, about 32 n2 (pad + n1) bytes, and the
-outputs, 44 bytes a pair and band; the receivers run in parallel
-(OpenMP) with the same bytes at any thread count. stderr says the
-fraction measured, how much in both gathers, and the mean stack.
-Float data only.
+raytomo's pairs= (n1 = 6), double when the volume or recs= is. The
+volume is read once, a master at a time, with one master's spectra
+in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes
+a pair and band (68 double); the receivers run in parallel (OpenMP)
+with the same bytes at any thread count. stderr says the fraction
+measured, how much in both gathers, and the mean stack. Float or
+double: the velocities and measurements take the volume's type;
+nstkout= stays float.
 """
 
 references = [
@@ -100,7 +101,7 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
 [[example]]
@@ -136,12 +137,12 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given"
+doc  = "the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given"
 
 [[param]]
 name = "block"
@@ -219,7 +220,7 @@ doc  = "the shortest pair measured, in wavelengths of the reference; the stack's
 name = "phi0"
 type = "float"
 default = "0.125"
-doc  = "the phase offset of the arrival in cycles; 1/8 is the far-field pi/4"
+doc  = "the phase offset of the arrival in cycles; the default 1/8 is the far-field pi/4 (Lin and others 2008)"
 
 [[param]]
 name = "pad"
@@ -303,9 +304,9 @@ doc  = "where to write the phase time's distance from the reference in cycles, 0
 [[param]]
 name = "nstkout"
 type = "string"
-doc  = "where to write the traces stacked in each measurement, summed over the two gathers: frequency by pair, zero where not measured"
+doc  = "where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured"
 
 [[param]]
 name = "pairout"
 type = "string"
-doc  = "where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs"
+doc  = "where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are"

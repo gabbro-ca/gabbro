@@ -41,12 +41,12 @@ from pathlib import Path
 
 from . import lineage, repro, viz
 from .. import datapath
-from .graph import (ActionError, Flow, FlowError, in_environment,
-                    normpath, run_action)
+from .graph import ActionError, Flow, FlowError, in_environment, normpath
 from .lock import LockHeld, RunLock
-from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
-                   local_budget, node_cpus, output_files,
-                   remove_output_path, resolve)
+## the dispatcher is the engine's (issue #241) and is named here too,
+## so `from gabbro.flow.cli import DispatchExecutor` keeps working
+from .proc import (DRIVER_CPUS, DispatchExecutor, ProcError, local_budget,
+                   node_cpus, output_files, remove_output_path, resolve)
 
 ## what a task key is allowed to notice by default: nothing. a flow
 ## file can append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -212,39 +212,6 @@ def load_flow(file, workdir, traceback=False):
     if not flow.tasks:
         raise SystemExit(f'{path}: build(f) added no tasks')
     return flow
-
-
-class DispatchExecutor:
-    '''per task: the tool's command line when a binary is registered,
-    the python action otherwise. jobs is the concurrency budget the
-    engine reads (PLAN sect. 6.5), the node's usable cpus less two
-    when not stated (ADR 0020); gpus is the second budget and its
-    leasable tokens (docs/design/gpu-device-story.md), probed from
-    the machine when not stated.'''
-
-    def __init__(self, flow, jobs=None, gpus=None):
-        self.flow = flow
-        self.proc = ProcExecutor(flow)
-        self.jobs = max(1, int(jobs)) if jobs else local_budget()
-        if gpus is None:
-            self.gpu_tokens = detect_gpus()
-        else:
-            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
-        self.gpus = len(self.gpu_tokens)
-
-    def run(self, task, gpus=None, cpus=None):
-        if task.pipeline:
-            return self.proc.run(task, gpus=gpus, cpus=cpus)
-        info = self.flow.tools.get(task.tool)
-        if info is not None and info.binary is not None:
-            return self.proc.run(task, gpus=gpus, cpus=cpus)
-        elif task.action is not None:
-            ## an action runs in-process; the lease has nowhere to
-            ## go, and an action that drives a gpu manages its own.
-            run_action(task)
-        else:
-            raise ProcError(f'task {task.name}: tool {task.tool!r} has '
-                            f'no binary and the task has no action')
 
 
 ## ---- the verbs ----------------------------------------------------------

@@ -37,6 +37,8 @@
 ##     make checkvendor            third_party/ matches its manifests
 ##     make checkpython            the scripts under a python older than
 ##                                 3.11 stop with one sentence
+##     make linkrepro              on macOS, a rebuild with no change
+##                                 gives the same gb
 ##     make benchfft               time the vendored fft
 ##     make install PREFIX=<dir>   gb, the gb* links, the python package,
 ##                                 the completion file, a modulefile,
@@ -95,6 +97,15 @@ endif
 ## compiles with ALL_CFLAGS; CFLAGS alone is the caller's word.
 ALL_CFLAGS = $(CSTD) $(OPT) $(WARN) $(CFLAGS)
 LDLIBS    += -lm
+
+## on macOS the linker writes each object's modification time into the
+## debug map of a -g link, so an object compiled again from unchanged
+## source gave a gb with other bytes, and every tool task of every flow
+## ran again (#240). ZERO_AR_DATE=1 in the linker's environment writes
+## zero there instead. elsewhere the variable is empty.
+ifeq ($(shell uname -s),Darwin)
+LINK_ENV ?= env ZERO_AR_DATE=1
+endif
 
 ## openmp when the compiler has it (gcc; clang with libomp): the
 ## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
@@ -252,6 +263,23 @@ CLI_SRC = src/cli/gbcli.c  \
 
 CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
+
+## each tool's build hash (#240, ADR 0076, docs/design/per-tool-hash.md):
+## toolhash digests the tool's folder, the shared code, the Makefile and
+## the configuration below into a table the launcher links, and
+## --describe reports it. it runs on every build and rewrites
+## tool_hashes.c only when its text changes, so a build with no change
+## compiles nothing again. the cmake build runs the same program. the
+## table's object lies beside the cli's own: a program that links the
+## core's cli objects with tools of its own (docs/guide/writing-a-tool.md)
+## takes the table with main.o, which names it; its own tools are not
+## in it, so they report no build hash and are keyed by their binary.
+TOOLHASH     = $(BUILD)/toolhash
+TOOLHASH_CFG = $(BUILD)/toolhash.cfg
+TOOLHASH_C   = $(BUILD)/tool_hashes.c
+TOOLHASH_OBJ = $(BUILD)/src/cli/tool_hashes.o
+TOOLHASH_SRC = src/libgb src/cli third_party/pocketfft meta/project.toml Makefile
+toolhash_q   = '$(subst ','\'',$(1))'
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
 ## a link in directory $(1) that points at the launcher and names no
@@ -265,7 +293,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean checkwidth checkpython
+.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -279,9 +307,40 @@ $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 
 $(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
 
-$(CLI_BIN): $(CLI_OBJ) $(LIB)
+## the table is compiled in the link's own recipe, never by a rule of
+## its own: make 3.81 (macOS's) compares whole seconds, and took a
+## table object compiled in the second the table was rewritten to be
+## current, so gb was linked with new code and the old hashes. so
+## every link takes the table as it is now.
+$(CLI_BIN): $(CLI_OBJ) $(TOOLHASH_C) $(LIB)
 	@mkdir -p $(dir $@)
-	$(CC) $(CLI_OBJ) $(LIB) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) -Isrc/cli $(ALL_CFLAGS) -c $(TOOLHASH_C) -o $(TOOLHASH_OBJ)
+	$(LINK_ENV) $(CC) $(CLI_OBJ) $(TOOLHASH_OBJ) $(LIB) $(LDLIBS) -o $@
+
+$(TOOLHASH): src/toolhash/toolhash.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(NAME_DEFS) $(ALL_CFLAGS) $< -o $@
+
+## the configuration a tool is built under: the compiler, its version
+## and target, and every flag, written afresh on every build and
+## hashed whole into every tool. -Werror is left out: it fails a build
+## or changes nothing, so `make WERROR=1` and `make` give one identity.
+$(TOOLHASH_C): $(TOOLHASH) FORCE
+	@printf '%s\n' $(call toolhash_q,build make) \
+	    $(call toolhash_q,cc $(CC)) \
+	    $(call toolhash_q,cc_version $(shell $(CC) --version 2>&1)) \
+	    $(call toolhash_q,cc_machine $(shell $(CC) -dumpmachine 2>&1)) \
+	    $(call toolhash_q,cppflags $(CPPFLAGS) -Isrc/cli $(NAME_DEFS)) \
+	    $(call toolhash_q,cflags $(filter-out -Werror -Werror=%,$(ALL_CFLAGS))) \
+	    $(call toolhash_q,ldflags $(LDFLAGS)) \
+	    $(call toolhash_q,ldlibs $(LDLIBS)) \
+	    $(call toolhash_q,macosx_deployment_target $(MACOSX_DEPLOYMENT_TARGET)) \
+	    $(call toolhash_q,sdkroot $(SDKROOT)) > $(TOOLHASH_CFG)
+	@$(TOOLHASH) -r . -c $(TOOLHASH_CFG) -o $@ \
+	    $(TOOLHASH_SRC:%=-s %) $(TOOL_NAMES:%=-t %)
+
+
+FORCE:
 
 ## argv[0] dispatch: each name is the same binary under another name.
 $(CLI_LINK): $(CLI_BIN)
@@ -335,8 +394,8 @@ sweeptmp:
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam checkinstall checkwidth checkpython
+       flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
+       exampleflows checkcite checkseam checkinstall checkwidth checkpython linkrepro
 	@echo "check: every suite passed"
 
 asan:
@@ -548,6 +607,14 @@ checklink: all
 checkpython:
 	@$(PYTHON) -B scripts/check_python_floor.py
 
+## a rebuild with no source change gives a gb of the same bytes (#240):
+## the tools built afresh in a scratch build, one object removed and
+## compiled again, the build removed and made again. macOS only; it
+## skips elsewhere and says why.
+linkrepro:
+	@$(PYTHON) -B tests/link/test_link_repro.py --make $(MAKE) \
+	    --scratch $(SCRATCH)/linkrepro
+
 ## PLAN sect. 7.4 gate 5, in the form the tree enforces: every vendored
 ## file is byte for byte what its MANIFEST.toml says, under a permitted
 ## licence, and named in NOTICE.
@@ -609,6 +676,12 @@ flowrecover: tools
 flowrepro: tools
 	@$(PYTHON) -B tests/flow/test_repro.py --build $(BUILD)
 
+## each tool keyed by its build hash, what it is built from (#240, ADR
+## 0076): tools built from a scratch copy of the tree, edited tool by
+## tool. stdlib python, make and the compiler.
+flowtoolhash:
+	@$(PYTHON) -B tests/flow/test_tool_hash.py --scratch $(SCRATCH)/toolhash
+
 ## the planning-time budgets of PLAN sect. 6.2, measured and printed;
 ## asserted only under --assert-budgets or GB_BENCH_ASSERT=1, so a
 ## loaded machine does not redden the gate. stdlib python only, no
@@ -661,10 +734,13 @@ corpus: $(CORPUS_BIN)
 	@mkdir -p $(SCRATCH)/corpus
 	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
-## the same tree cmake --install lays down: a downstream C consumer
-## needs the headers and the archive, and NOTICE says pocketfft's BSD
-## text must travel with any binary redistribution, so both installs
-## place them. a change here belongs in CMakeLists.txt too.
+## the tree cmake --install lays down, but for the shared libgb that
+## cmake builds and installs beside the archive (GB_SHARED) and this
+## build does not (issue 299; tests/install/test_install.py compares
+## the two): a downstream C consumer needs the headers and the archive,
+## and NOTICE says pocketfft's BSD text must travel with any binary
+## redistribution, so both installs place them. a change here belongs
+## in CMakeLists.txt too.
 install: tools
 	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR) $(INCDIR) $(LIBDIR) $(DOCDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)

@@ -49,8 +49,13 @@ The key is a digest of six components:
 $$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \cr &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
 - **Tool identity**: the tool's name and version (`window@1.0.0`)
-  plus a digest of the binary that runs, so a tool rebuilt without a
-  version bump still invalidates. For a pipeline, one per stage. A
+  plus its build hash, a digest of what the tool is built from (its
+  own folder `tools/<name>/`, all of the shared C code, the compiler
+  and the flags), which the tool reports in its `--describe`; so a
+  tool rebuilt without a version bump still invalidates, and a change
+  to one tool invalidates that tool alone. A tool that reports no
+  build hash (a sibling package's, a third party's) is keyed by the
+  digest of its binary instead. For a pipeline, one per stage. A
   tool that hands its work to the python package (`gbconvert`,
   `gbgrey`, `gbwiggle`, `gbgraph`, `gbpickdisp`, `gbraytomo`, and
   `gbin` on a chunkstore) also carries a digest of the package's
@@ -76,7 +81,8 @@ $$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{par
 - **Output**: the path the task writes, so two tasks with the same
   computation and different outputs (a duplicate element in `f.map`)
   are two keys and two records. This component joined on 2026-09-26,
-  which is what moved the engine version to 2:
+  which moved the engine version to 2; the build hash took the place
+  of the binary's digest on 2026-12-04, which moved it to 3:
 
 <!-- run -->
 ```sh
@@ -87,21 +93,57 @@ python3 -c "from gabbro.flow import ENGINE_VERSION; print(ENGINE_VERSION)"
 
 <!-- expect -->
 ```text
-2
+3
 ```
 
 The digests are BLAKE2b at 128 bits. Every tool is a name of the one
-`gb` binary, so every tool's identity carries the digest of `gb`: a
-rebuild of `gb` that changes its bytes marks every tool task to run.
-We checked that by planning a two-task flow, built with one `gb`,
-with a second build of the tree (tutorial 4's, which has one more
-tool); this is the output, not a block the runner repeats:
+`gb` binary, but a tool's identity is not the digest of `gb`: it is
+the tool's build hash, which the build writes into `gb` for each tool
+from that tool's folder, all of `src/libgb` and `src/cli`, the
+vendored fft, every header under `tools/`, the build file, and the
+compiler with its version, target and flags (ADR 0076,
+`docs/design/per-tool-hash.md`). Each tool reports its own:
+
+<!-- run -->
+```sh
+gbwindow --describe | tr ',' '\n' | grep build_hash
+```
+
+<!-- output -->
+```text
+"build_hash":"9ca7e36e83dfbfa8264d5c4f48051fcb"
+```
+<!-- expect: "build_hash":" -->
+
+So an edit to one tool's `main.c` reruns the tasks of that tool and
+what is downstream of them, and nothing else. We checked that with a
+finished flow of four tasks: `spk` (`spike`), then `win` (`window`)
+and `sm` (`smooth`) on it, and `wsm` (`scale`) on `win`, planned
+again after an edit to `tools/window/main.c` and a rebuild
+(`tests/flow/test_tool_hash.py` does the same); this is the output,
+not a block the runner repeats:
 
 ```text
-run   w  stage 1 (spike): tool changed; stage 2 (window): tool changed
-run   s  upstream w will rebuild
-2 of 2 task(s) would run
+ok    spk
+run   win  stage 1 (window): tool changed
+ok    sm
+run   wsm  upstream win will rebuild
+2 of 4 task(s) would run
 ```
+
+The shared code is hashed into every tool whole, with no guess at
+which file a tool includes: an edit to anything in `src/libgb` or
+`src/cli`, another compiler, or another flag moves every tool's hash,
+and every tool task reruns. A `tool.toml` edit does the same, since
+it regenerates the shared registry `src/cli/tools.c`. A rebuild with
+no change gives the same hashes, and so does a build of the same tree
+in another directory, although that `gb` has other bytes (its debug
+map holds the path of each object). On macOS a rebuild with no change
+also gives the same `gb`, since the link takes `ZERO_AR_DATE=1` and
+writes no object times into it (`make linkrepro` checks it; #240). A
+rebuild with another compiler or other flags reruns every tool task of
+a finished project; an installed build kept for the length of a
+project avoids that.
 
 ## What `gb why` says, case by case
 
@@ -652,7 +694,7 @@ error: task report: params['lock']: <unlocked _thread.lock object at 0x7fbb31e4f
 <!-- expect: cannot be folded into a task key -->
 
 The sidecar of an action task records the code identity where a tool
-task records the binary's digest, as `tool_hash`, prefixed `py-`. An
+task records its build hash, as `tool_hash`, prefixed `py-`. An
 action needs a source file to be keyed; one defined at an interactive
 prompt is refused:
 
@@ -734,8 +776,17 @@ a way to make it wrong if we do not know it:
   a16 with its temp root on HFS+; seen with issue #221 and not fixed
   there). `gb plan` and `gb run` start a process each and are not
   affected.
+- **The libraries a tool loads when it runs.** A tool's build hash
+  covers what it is compiled from, not the C library, the maths
+  library or the OpenMP runtime the system gives it at run time; the
+  digest of the binary did not cover them either. After a system
+  upgrade that could change a result, `gb clean` and `gb run` compute
+  it again.
+- **A source edit not built yet.** The build hash is written when
+  `gb` is built, so an edit to a tool's source changes nothing until
+  the tools are built again.
 - **A tool that is not deterministic.** The model assumes the same
-  inputs, parameters, and binary make the same bytes. The tools keep
+  inputs, parameters, and tool build make the same bytes. The tools keep
   their side of that (`gbnoise` is seeded, 0 when unseeded, and no
   header line reads a clock); a tool of our own that reads a clock or
   an unseeded random source would defeat the model silently.

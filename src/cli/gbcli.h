@@ -88,6 +88,13 @@ int  gbcli_parse(gb_args *a, const struct gb_tool *tool, int argc, char **argv,
  * before computing a task key (sect. 6.4) and to reject a typo at plan
  * time rather than at hour six of a cluster job (sect. 6.3). */
 void gbcli_describe(const struct gb_tool *tool);
+
+/* the build hash of a tool by name (docs/design/per-tool-hash.md),
+ * which --describe reports as build_hash. the core's launcher points
+ * it at the table the build writes (src/cli/buildhash.h); a launcher
+ * that leaves it NULL, as a sibling's does, reports none, and the
+ * flow engine keys such a tool by its binary's digest. */
+extern const char *(*gbcli_build_hash)(const char *name);
 void gbcli_free (gb_args *a);
 
 int         gbcli_has  (const gb_args *a, const char *key);

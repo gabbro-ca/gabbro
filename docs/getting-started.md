@@ -73,7 +73,12 @@ them) in `$PREFIX/bin`, the python package in
 `$PREFIX/lib/gabbro/python`, where the launcher looks for it on its
 own, the bash completion, the libgb headers and archive
 under `include/gb` and `lib` for a C consumer, and the licence texts
-under `share/doc/gabbro`. Nothing needs sourcing: PATH is
+under `share/doc/gabbro`. The cmake install also places the shared
+libgb in `lib` (`libgb.so` with its versioned names, or
+`libgb.dylib` on macOS), which nothing in the install uses: a C
+program of our own linked with `-lgb` against a cmake install takes
+it before the archive and needs it found when it runs, where against
+a make install it takes the archive. Nothing needs sourcing: PATH is
 the whole environment, so `gb run` works from any directory. The
 install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
@@ -372,26 +377,40 @@ graphs with content-addressed caching; `tests/flow/README.md` is its
 tour. The engine runs the C tools and the python package does not
 carry them: build them (Build, above), install them with `make
 install`, and put them on `PATH`. `gb run` finds them itself. A flow
-can also be made and run in a script of our own, with no flow file:
+can also be made and run in a script of our own, with no flow file,
+tool tasks and python actions alike:
 
 ```python
 import gabbro.flow
 from gabbro import tools
+from gabbro.flow import Task
+from gabbro.io import rsf
+
+
+def peak(inputs, output, params):               # a python action
+    with open(output, 'w') as fh:
+        fh.write(f'{rsf.open(inputs[0]).array.max():.3f}\n')
+
 
 f = gabbro.flow.Flow(workdir='.gabbro')         # where the cache is kept
 f.resolver = gabbro.flow.resolve                # find the tools on PATH
-f.run('smooth.rsf', pipeline=[tools.spike(n1=1000, n2=100, k1=500, mag=2),
-                              tools.smooth(rect1=3)])
-done = f.run(executor=gabbro.flow.ProcExecutor(f))   # 1 the first time, 0 the second
+sm = f.run('smooth.rsf', pipeline=[tools.spike(n1=1000, n2=100, k1=500, mag=2),
+                                   tools.smooth(rect1=3)])
+f.add(Task(name='peak', tool='py', inputs=[sm], output='peak.txt', action=peak))
+done = f.run()                                  # 2 the first time, 0 the second
 ```
 
-`Flow` needs its `workdir`, and the last line needs its executor:
-`f.run()` with no target brings the flow up to date, and
-`ProcExecutor` is what runs a tool. It runs tool tasks only. A flow
-that also has python actions, as most of the examples do, is run by
-`gb run`, which chooses per task; no public name does that from a
-script. `guide/python-cookbook.md` has the recipes: files, a python
-function as a task, a tool on an array in memory, a notebook.
+`Flow` needs its `workdir`. `f.run()` with no target brings the flow
+up to date, and with no executor named it runs a flow of both kinds
+as `gb run` does: the pipeline through the tools' binaries, and
+`peak`, a python action, in-process. It runs one task at a time;
+`f.run(jobs=4)` gives it a budget of four cpus, and
+`f.run(executor=gabbro.flow.DispatchExecutor(f))` takes the budget
+`gb run` takes. `ProcExecutor` runs tool tasks only. An action needs
+a source the engine can read: a module, a script file or a notebook
+cell, not the plain `python3` prompt. `guide/python-cookbook.md` has
+the recipes: files, a python function as a task, a tool on an array
+in memory, a notebook.
 
 ## A first flow
 

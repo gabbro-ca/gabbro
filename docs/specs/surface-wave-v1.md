@@ -1,6 +1,19 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-05 17:57 MST
+
+**Change of 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
+2026-12-05: `refout=`, the curve as `ref=` reads it.** `pickpanel`
+wrote its curve on the panel's frequency axis, one velocity per bin,
+and `pickdisp`, `ftan` and `eikonal` read a reference as (frequency,
+velocity) pairs, $n_1 = 2$, so the curve picked here reached `ref=`
+only through a conversion of the user's own, which broke where a bin
+had no pick. `refout=` now writes the same curve as those pairs (sect.
+3): a bin outside the curve is left out, and each frequency is its
+bin's on axis 1. Pairs carry one curve, so `refout=` takes one panel
+and refuses an input of more. The main output is the same to the byte
+with `refout=` and without, but for the history line that names it,
+and a run without it writes what it wrote before; S2 has the test.
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -151,10 +164,16 @@ maximum) ends the curve on that side. Outside the curve the pick
 is written as zero. `vmin=`/`vmax=` narrow the search band further
 than the panel. Output: float, `n1` = the panel's frequency axis,
 one velocity per bin; `qout=` writes the panel value at the pick,
-the curve's quality, same axis. This is the guided-maximum picker
-of every MASW practice, MASWaves included, made automatic by the
-corridor; it is not a Viterbi path and claims no optimality
-(sect. 9, D3).
+the curve's quality, same axis. `refout=` writes the same curve,
+under either method, as the (frequency, velocity) pairs `ref=` of
+`pickdisp`, `ftan` and `eikonal` reads: float, $n_1 = 2$, $n_2$ the
+bins on the curve, a bin outside it left out, and the frequency of bin
+$k$ that of the panel's axis 1, $o_1 + k\thinspace d_1$. Pairs carry
+one curve, so with `refout=` the input is one panel, and one of more
+panels is refused in one line (issue #269). This is the
+guided-maximum picker of every MASW practice, MASWaves included,
+made automatic by the corridor; it is not a Viterbi path and claims
+no optimality (sect. 9, D3).
 
 ## 4. `beamsteer`, the plane-wave dip spectrum
 
@@ -220,7 +239,14 @@ examples, in ci with the first commit:
 - **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero
-  outside the curve and `qout=` are checked.
+  outside the curve and `qout=` are checked. `refout=` (issue #269,
+  `test_pickpanel_refout`): under both methods the pairs are the main
+  output read back by numpy, its zeros dropped and each frequency
+  $o_1 + k\thinspace d_1$, to the bit; the main output and `qout=` are
+  the same with it and without, but for the history line; a curve
+  with no bin on it writes $n_2 = 0$; two panels are refused with it
+  and picked without it; and the pairs, as `ref=` of `pickdisp` and
+  `ftan`, give the bytes the same pairs written by numpy give.
 - **S3, `beamsteer` on a plane wave**: 16 receivers on a 4 by 4
   grid at 50 m, a band-limited plane wave at known $\vec p$
   synthesised by the same frequency-domain delay, zero-padded so
