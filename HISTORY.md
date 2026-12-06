@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87f50c9c` (2026-12-05) Merge round-10 into fix-cli-inputs: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
 - `fd7a34f9` (2026-12-05) convert, grey, graph, wiggle: an input that is a folder or may not be read is one line
