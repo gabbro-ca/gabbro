@@ -143,10 +143,28 @@ verified black-box during development.
   before zero is refused.
 
 - **`inmo` shares `nmo`'s velocity grammar exactly** and inverts
-  the moveout map on the trace's own grid; a velocity whose moveout
-  is non-monotone at some offset is refused (no inverse exists)
-  rather than folded, and nmo then inmo is close, not bit-exact,
-  since both directions interpolate.
+  the moveout map on the trace's own grid; nmo then inmo is close,
+  not bit-exact, since both directions interpolate. A velocity that
+  rises from zero time makes the map
+  $t(t_0) = \sqrt{t_0^2 + x^2 / v(t_0)^2}$ fall before it rises, at
+  each offset past a small one. The map is then inverted from its
+  turn on (the last sample of its minimum), and the input samples
+  before the turn, the folded corner, are zeroed and counted: one
+  line on stderr gives their number, the offsets that fold, and the
+  zero-offset time the fold reaches at its deepest. That corner is
+  the far, shallow one that `nmo str=` usually mutes, so a gather
+  that `nmo` corrected with a `vel=` is put back with it from each
+  offset's earliest moveout time on. A map that rises everywhere is
+  inverted as before, with nothing on stderr. A map that turns back
+  once more past its minimum is refused, the offset and the time in
+  the message: that branch has no inverse either.
+  *Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
+  12:45 MST): the fold at the start of the map is zeroed and
+  counted. Before, a velocity whose moveout is non-monotone at any
+  offset was refused "rather than folded", which took every
+  velocity that rises from zero time. Zeroing the corner is a mute,
+  not a fold: each output time still reads one input time, and no
+  two input times are summed into it.*
 
 - **`velan` writes semblance and nothing else**: Neidell and
   Taner's ratio over a `rect=` window with agc's clipped edges, a

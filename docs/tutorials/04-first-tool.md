@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-06 00:31 MST
+Updated 2026-12-06 13:02 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -68,11 +68,16 @@ description.
 
 ## Write the tool.toml
 
-The `tool.toml` is the single source of truth for the tool's
-interface: its parameters, its usage lines, the prose of its manual,
-its examples. The C source reads its parameters through the registry
-generated from this file and holds no prose of its own. We save this
-as `tools/runsum/tool.toml`:
+The `tool.toml` is where the tool's interface is declared: its
+parameters, its usage lines, the prose of its manual, its examples.
+The generator writes the registry from this file, the C source has
+its arguments checked against that registry, and the source holds no
+prose of its own. One thing is written twice. A parameter's `default`
+here is the one the manual and `--describe` print; the default the
+tool computes with is the last argument of the getter in the C source
+(`gbcli_float(&a, "scale", 1.0)` below), and no getter reads this
+file's. The two are written separately, so we keep them equal. We
+save this as `tools/runsum/tool.toml`:
 
 <!-- file: tools/runsum/tool.toml -->
 ```toml

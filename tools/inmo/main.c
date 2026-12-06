@@ -79,6 +79,10 @@ int gb_tool_inmo(int argc, char **argv)
     gb_axis   ax1, ax2;
     double    vconst;
     int       have_v, have_vel, n1, n2, i, j;
+    int       nturn = 0;        /* offsets whose map turns */
+    int       jdeep = 0;        /* the offset of the deepest turn */
+    int       ideep = 0;        /* and its sample */
+    int64_t   nzero = 0;        /* input samples before a turn */
     int64_t   total, nrest, rest;
     int       dbl_in, dbl;
     ssize_t   got;
@@ -244,37 +248,63 @@ int gb_tool_inmo(int argc, char **argv)
     gbcli_warn_trace_axis(in, "inmo");
 
     for (j = 0; j < n2; j++) {
-        double x = ax2.o + (double)j * ax2.d;
+        double x    = ax2.o + (double)j * ax2.d;
+        int    turn = 0;
+        int    none;
         int    lo;
 
-        /* the moveout map t(t0) on this offset's grid: it must rise,
-         * or the inverse does not exist. */
+        /* the moveout map t(t0) on this offset's grid, and its turn:
+         * the last sample of its minimum, 0 when the map rises from
+         * its first sample. a velocity that rises from zero time
+         * makes the map fall first, and the samples before the turn
+         * are the folded corner: their moveout times are reached
+         * again past the turn, and one output time takes one input
+         * time (issue 259). */
         for (i = 0; i < n1; i++) {
             double t0 = ax1.o + (double)i * ax1.d;
             double xv = x / vel[i];
 
             tmap[i] = sqrt(t0 * t0 + xv * xv);
-            if (i > 0 && !(tmap[i] > tmap[i - 1])) {
-                char b1[GB_NUM_MAX];
+            if (!(tmap[i] > tmap[turn])) turn = i;
+        }
+        /* from the turn on the map must rise, or that branch has no
+         * inverse either. */
+        for (i = turn + 1; i < n1; i++) {
+            if (!(tmap[i] > tmap[i - 1])) {
+                char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
                 fprintf(stderr, "inmo: the velocity makes the moveout "
-                        "non-monotone at offset %s; that cannot be "
-                        "inverted\n", num(b1, x));
+                        "non-monotone past its minimum at offset %s: "
+                        "it turns back at zero-offset time %s; that "
+                        "cannot be inverted\n",
+                        num(b1, gb_snap_sum(ax2.o, (double)j * ax2.d)),
+                        num(b2, gb_snap_sum(ax1.o, (double)i * ax1.d)));
                 rc = 1;
                 goto done;
+            }
+        }
+        /* a map whose minimum is its last sample never rises: the
+         * offset has no branch to invert and is zero throughout. */
+        none = turn == n1 - 1;
+        if (turn > 0) {
+            nturn++;
+            nzero += nrest * (int64_t)(none ? n1 : turn);
+            if (turn > ideep) {
+                ideep = turn;
+                jdeep = j;
             }
         }
 
         for (rest = 0; rest < nrest; rest++) {
             const int64_t at = (rest * n2 + j) * n1;
 
-            lo = 0;
+            lo = turn;
             for (i = 0; i < n1; i++) {
                 double t = ax1.o + (double)i * ax1.d;
                 double t0, p, f;
                 int    k;
 
-                if (t < tmap[0] || t > tmap[n1 - 1]) {
+                if (none || t < tmap[turn] || t > tmap[n1 - 1]) {
                     put(res, dres, at + i, 0.0);
                     continue;
                 }
@@ -292,6 +322,19 @@ int gb_tool_inmo(int argc, char **argv)
                   + f         * get(data, ddat, at + k + 1));
             }
         }
+    }
+    /* the folded corner is counted, once for the run; a gather whose
+     * map rises at every offset has none and nothing is said. */
+    if (nturn > 0) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "inmo: zeroed %lld %s before the turn of the "
+                "moveout map, which folds at %d of %d offsets, up to "
+                "zero-offset time %s at offset %s\n",
+                (long long)nzero, nzero == 1 ? "sample" : "samples",
+                nturn, n2,
+                num(b1, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
+                num(b2, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)));
     }
 
     out = gbcli_open_output(&a, 1, &e);

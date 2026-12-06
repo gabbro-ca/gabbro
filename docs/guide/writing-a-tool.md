@@ -469,6 +469,39 @@ of its own and then checked without them is reported as stale.
 `scripts/stamp_headers.py --root` takes the same three flags for the
 files we write by hand in such a tree.
 
+One of these files is not ours alone. The registry holds the tables
+of our tools, and around them the universal options and the two
+lookups that `codegen.py` writes into every registry, which are
+gabbro's whichever tree they are written for. Its header states our
+holder and our license, so a second notice closes it, which says
+which part is gabbro's and that this part remains under Apache-2.0:
+
+<!-- run -->
+```sh
+sed -n '13,19p' mytools/src/cli/tools.c
+```
+
+<!-- output -->
+```text
+ *
+ * the universal options and the code around the tools' tables (the
+ * layout of the registry, gb_tool_find and gb_param_find) are from
+ * gabbro, written into every registry by its scripts/codegen.py,
+ * and are under gabbro's license whatever the lines above state:
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+```
+<!-- expect: gb_tool_find and gb_param_find) are from -->
+<!-- expect: SPDX-License-Identifier: Apache-2.0 -->
+
+The notice is written in the registry only, and only when the holder
+or the license is not the project's: where both are the project's,
+the header already states them for the whole file. Its last two lines
+are SPDX lines like the two of the header, so a program that reads
+the file finds both licenses and both holders, and a tree that is
+checked with `reuse lint` keeps `LICENSES/Apache-2.0.txt` beside the
+text of its own license.
+
 A tool whose name a tool of the checkout already has is refused
 (`sibling tool 'onset' collides with the core registry tool of the
 same name`), which is why `onset` left the tree first.

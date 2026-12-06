@@ -138,14 +138,30 @@ Newest entries appear at the top of each section.
 - `83daef66` (2026-12-06) tools: the 67 files a tool reads whole through a parameter carry file = "in", so a call that names one as its output is refused
 - `fd16d1b3` (2026-12-06) cli: two side outputs of one call that name one file are refused, in the sentence of a side output
 - `c0f1cc7f` (2026-12-06) tools: every file a tool writes through a parameter carries file = "out", curves= and ref= of pickheatmap carry file = "in", and a gate holds the key to the source
+- `50d2087c` (2026-12-06) Merge fix-259-inmo into f-batch-10: inmo inverts a velocity that rises from zero time from the turn of its map, the folded corner zeroed and counted on stderr (closes #259, ruled 2026-12-06); HISTORY kept newest first
+- `7ef0cdde` (2026-12-06) inmo: a velocity that rises from zero time is inverted from the turn of its map, the folded corner zeroed and counted on stderr
 - `f4cde54c` (2026-12-06) cli: a parameter that names a file says so with file = "in" or "out" in its tool.toml, and the same-file rule reads that key
+- `4bf74e52` (2026-12-06) Merge fix-53-ref-nonfinite into f-batch-9: ftan and eikonal leave a point of ref= that is not finite out and count it, as pickdisp leaves it (part of #358); HISTORY kept newest first
+- `4cd2bad8` (2026-12-06) Merge the first commit of fix-259-inmo into f-batch-9: the refusal of a folding velocity says how much of the gather folds, and the manual says which velocities fold (part of #259); HISTORY kept newest first
+- `a4a8fd90` (2026-12-06) Merge fix-31-count into f-batch-9: the copy step of the site check counts blocks of commands alone, so its count agrees with the step for scripts (part of #272); HISTORY kept newest first
+- `ed59b163` (2026-12-06) Merge fix-42-registry-license into f-batch-9: the registry of a tree with a holder or a license of its own says which part is the project's (part of #308); HISTORY kept newest first
+- `1d1968ed` (2026-12-06) Merge fix-rulings-pages into f-batch-9: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand (#303), the plan records gb plan in the place of --dry-run (#246) and the ruling on raw data whose binary is gone (#237), and rsf-v1 records the header key vertical (#371); HISTORY kept newest first
+- `35079a7c` (2026-12-06) tests: the refused references of ref_finite_checks are named rfs and rvs
+- `dae64e5a` (2026-12-06) scripts: the copy step of the site check counts blocks of commands alone, so its count agrees with the step for scripts
+- `ce1c7928` (2026-12-06) inmo: the refusal of a folding velocity says how much of the gather folds, and the manual says which velocities fold
+- `7220662f` (2026-12-06) ftan, eikonal: a point of ref= that is not finite is left out and counted, as pickdisp leaves it
+- `5e3411ce` (2026-12-06) codegen: the registry of a tree with a holder or a license of its own says which part is the project's
+- `55c741f1` (2026-12-06) spec: rsf-v1 records the header key vertical, which says whether a station table holds elevation or depth
+- `f36fe7cb` (2026-12-06) plan: sect. 6.4 records the ruling on raw data whose binary is gone: an up-to-date task stays up to date, and a run that needs the binary is refused before it starts
+- `052ad454` (2026-12-06) plan: sect. 6.6 says that gb plan took the place of --dry-run, and that targets, --force and --verbose come in 1.1
+- `b439bc8f` (2026-12-06) docs: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
 - `433843ac` (2026-12-06) Merge held-32-site-search into f-batch-8: the filter box of the Tools page finds a tool by a program name the migration guide claims (closes #278, ruled 2026-12-06); HISTORY kept newest first
 - `e51338ae` (2026-12-06) Merge held-429-clusters into f-batch-8: ddreloc ties the mean of each connected cluster and counts the clusters that no pair joins, so a catalogue of several clusters is written as its clusters run alone are (closes #429, ruled 2026-12-06: choice a); HISTORY kept newest first
 - `ddd79ed7` (2026-12-06) Merge held-28b-purged-raw-note into f-batch-8: raw data whose binary is gone is named in one line while the tasks that read it are up to date, and stops gb plan and gb run once one of them would run (closes #237, ruled 2026-12-06: form b); HISTORY kept newest first
 - `e3adfab4` (2026-12-06) Merge held-37-orphans-json into f-batch-8: gb orphans --remove --json removes and reports (closes #421, ruled 2026-12-06); HISTORY kept newest first
 - `697e3b53` (2026-12-06) Merge held-27-no-abbrev into f-batch-8: an option of a flow verb is written in full, and the start of one is refused in a line that names it (ruled 2026-12-06, items 26 and 27); HISTORY kept newest first
-- `cfc683aa` (2026-12-06) Merge held-49-dangling-link into f-batch-8: a write through a link to nothing is refused before the binary is made, in the python writer and in C (ruled 2026-12-06, item 49); HISTORY kept newest first
+- `cfc683aa` (2026-12-06) Merge held-49-dangling-link into f-batch-8: a failed write keeps a link to nothing given as its output and empties the file it made through it, in the python writer and in C (ruled 2026-12-06, item 49; the commit's own subject says such a write "is refused before the binary is made", which is not what it does: the write runs, and a link is kept only when it fails); HISTORY kept newest first
 - `1d10afe2` (2026-12-06) Merge held-25-gb-help-stdout into f-batch-8: gb help, --help and -h print the usage on stdout at exit 0 (ruled 2026-12-06, item 25); HISTORY kept newest first
 - `257284b8` (2026-12-06) ci: numpy's OpenBLAS runs on one thread in the ci and coverage workflows, so a loaded runner no longer stalls the reference suite
 - `ce16ab2b` (2026-12-06) flow: the check for raw data whose binary is gone takes the binary's name from the plan just made, one stat per raw input and no second read of its header

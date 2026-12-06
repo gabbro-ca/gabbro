@@ -5249,13 +5249,22 @@ def test_nmo(build, work):
 ## inversion, and the physical sanity: nmo then inmo on a smooth
 ## gather returns it closely where both maps stay inside the data.
 
+def inmo_turn(tmap):
+    '''the turn of a moveout map: the last sample of its minimum, 0
+    for a map that rises from its first sample (issue #259).'''
+    return len(tmap) - 1 - int(np.argmin(tmap[::-1]))
+
+
 def inmo_ref(arr, t, x, vel):
     out = np.zeros_like(arr, dtype='=f8')
     for j, xj in enumerate(x):
         tmap = np.sqrt(t ** 2 + (xj / vel) ** 2)
-        t0 = np.interp(t, tmap, t)             # invert t(t0) on the grid
+        k = inmo_turn(tmap)
+        if k == len(t) - 1:
+            continue                           # the map never rises: zero
+        t0 = np.interp(t, tmap[k:], t[k:])     # invert t(t0) past the turn
         v = np.interp(t0, t, arr[j].astype('=f8'))
-        v = np.where((t < tmap[0]) | (t > tmap[-1]), 0.0, v)
+        v = np.where((t < tmap[k]) | (t > tmap[-1]), 0.0, v)
         out[j] = v
     return out
 
@@ -5271,8 +5280,8 @@ def test_inmo(build, work):
     src = work / 'inm_in.rsf'
     write_input(src, arr, axes)
 
-    ## gentle gradient: a steep one makes t(t0) non-monotone at far
-    ## offset and inmo rightly refuses it (that refusal is smoked)
+    ## gentle gradient: the map rises at every offset of this grid; a
+    ## steep one makes it turn, which is the case of issue #259 below
     vprof = (1500.0 + 100.0 * t).astype('=f4')
     vsrc = work / 'inm_vel.rsf'
     write_input(vsrc, vprof, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
@@ -5287,6 +5296,9 @@ def test_inmo(build, work):
               p.stderr)
         if p.returncode != 0:
             continue
+        ## a map that rises everywhere has no folded corner to count
+        check(f'inmo {args[0].split("=")[0]}= prints nothing on stderr',
+              p.stderr == '', p.stderr)
         ref = inmo_ref(arr, t, x, vel)
         got = read_output(out)
         ok = got.shape == ref.shape and np.allclose(
@@ -5386,6 +5398,157 @@ def test_inmo(build, work):
               np.allclose(got[:, keep], s64[:, keep],
                           rtol=0.02, atol=0.02),
               f'max diff {np.max(np.abs(got[:, keep] - s64[:, keep]))}')
+
+    ## issue #259: a velocity that rises from zero time makes the map
+    ## fall before it rises, past a small offset. inmo inverts it from
+    ## its turn on, and the input samples before the turn (the folded
+    ## corner) are zeroed and counted in one line on stderr. the turn
+    ## of each offset is found here in numpy, from the same map.
+    vrise  = (1500.0 + 4000.0 * t).astype('=f4')
+    vr64   = vrise.astype('=f8') + 1e-5 * np.pi
+    rsrc   = work / 'inm_vrise.rsf'
+    rsrc8  = work / 'inm_vrise64.rsf'
+    write_input(rsrc, vrise, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    write_double(rsrc8, vr64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    count  = re.compile(r'^inmo: zeroed (\d+) samples? before the turn ')
+    bump   = np.exp(-((t - 0.15) / 0.03) ** 2)
+    cases  = [('float',  src,  arr, rsrc,  vrise.astype('=f8'),
+               np.tile(bump, (n2, 1)).astype('=f4')),
+              ('double', src8, a64, rsrc8, vr64,
+               np.tile(bump, (n2, 1)) + fine64(rng, (n2, n1)) * 1e-6)]
+    for name, dsrc, dat, vfile, vel, smooth in cases:
+        dbl    = name == 'double'
+        put_in = write_double if dbl else write_input
+        tol    = dict(rtol=DTOL, atol=DTOL) if dbl else dict(rtol=1e-5,
+                                                             atol=1e-6)
+        tmaps  = [np.sqrt(t ** 2 + (xj / vel) ** 2) for xj in x]
+        turns  = [inmo_turn(tm) for tm in tmaps]
+        corner = np.zeros((n2, n1), dtype=bool)
+        for j, k in enumerate(turns):
+            corner[j, :k] = True
+        jdeep  = int(np.argmax(turns))
+        nfold  = sum(k > 0 for k in turns)
+        where  = (f'at {nfold} of {n2} offsets, up to zero-offset time '
+                  f'{round(turns[jdeep] * d1, 9):g} at offset {x[jdeep]:g}')
+
+        ## the gather of random samples: the tool against numpy, the
+        ## count against the corner, and the corner zeroed in fact
+        ## (the same gather with its corner set to zero gives the
+        ## same output, sample for sample)
+        out = work / f'inm_turn_{name}.rsf'
+        p = run(build, 'inmo', f'vel={vfile}', dsrc, out=out)
+        check(f'inmo takes a velocity that rises from zero time ({name})',
+              p.returncode == 0 and 0 < nfold < n2 and turns[jdeep] > 4,
+              f'exit {p.returncode}, turns {turns}: {p.stderr}')
+        if p.returncode != 0:
+            continue
+        m = count.match(p.stderr)
+        check(f'inmo counts the samples of the folded corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {p.stderr}')
+        check(f'inmo says where the map folds, in one line ({name})',
+              where in p.stderr and p.stderr.count('\n') == 1,
+              f'wanted "{where}" in: {p.stderr}')
+        got = read_output(out)
+        ref = inmo_ref(dat, t, x, vel)
+        check(f'inmo past the turn matches numpy ({name})',
+              got.shape == ref.shape and np.allclose(got, ref, **tol),
+              f'max diff {np.max(np.abs(got - ref))}')
+        zsrc = work / f'inm_corner_{name}.rsf'
+        zout = work / f'inm_corner_out_{name}.rsf'
+        put_in(zsrc, np.where(corner, 0.0, dat), axes)
+        q = run(build, 'inmo', f'vel={vfile}', zsrc, out=zout)
+        check(f'inmo reads no sample of the folded corner ({name})',
+              q.returncode == 0 and np.array_equal(read_output(zout), got),
+              q.stderr)
+
+        ## nmo then inmo with the rising velocity returns the gather
+        ## outside the zeroed corner, to the tolerance the round trip
+        ## of a constant velocity holds: from each offset's earliest
+        ## moveout time, which lies before x / v(0) where the map
+        ## turns, to the last time nmo read inside the data
+        ssrc = work / f'inm_rise_smooth_{name}.rsf'
+        mid  = work / f'inm_rise_mid_{name}.rsf'
+        back = work / f'inm_rise_back_{name}.rsf'
+        put_in(ssrc, smooth, axes)
+        p = run(build, 'nmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
+        check(f'nmo then inmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode != 0 or q.returncode != 0:
+            continue
+        got  = read_output(back)
+        keep = np.zeros((n2, n1), dtype=bool)
+        dark = np.zeros((n2, n1), dtype=bool)
+        for j, (tm, k) in enumerate(zip(tmaps, turns)):
+            keep[j] = (t >= tm[k]) & (t <= tm[tm <= t[-1]].max())
+            dark[j] = t < tm[k]
+        early = sum(int((keep[j] & (t < tm[0])).sum())
+                    for j, tm in enumerate(tmaps))
+        m = count.match(q.stderr)
+        check(f'nmo then inmo returns the gather outside the zeroed '
+              f'corner ({name})',
+              early > 0 and np.allclose(got[keep], smooth[keep],
+                                        rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+              f'{early} samples before x / v(0)')
+        check(f'nmo then inmo is zero before the turn\'s moveout time '
+              f'({name})', not np.any(got[dark]),
+              f'{int(np.count_nonzero(got[dark]))} samples not zero')
+        check(f'nmo then inmo counts the same corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {q.stderr}')
+        if dbl:
+            ref = inmo_ref(nmo_ref(smooth, t, x, vel), t, x, vel)
+            check(f'nmo then inmo with the rising velocity matches numpy '
+                  f'float64 to {DTOL:g}',
+                  got.dtype == np.float64 and np.allclose(got, ref, **tol),
+                  f'max diff {np.max(np.abs(got - ref))}')
+
+        ## and the reverse, inmo then nmo with a stretch mute: the flat
+        ## gather comes back wherever the mute keeps data, and the
+        ## mute takes the whole folded corner on this grid
+        p = run(build, 'inmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
+        check(f'inmo then nmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode == 0 and q.returncode == 0:
+            got  = read_output(back)
+            keep = np.array([(tm <= 2.0 * t) & (tm <= t[-1] - d1)
+                             for tm in tmaps])
+            check(f'inmo then nmo returns the flat gather where the '
+                  f'stretch mute keeps it ({name})',
+                  not np.any(keep & corner)
+                  and np.allclose(got[keep], smooth[keep],
+                                  rtol=0.02, atol=0.02),
+                  f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+                  f'{int((keep & corner).sum())} kept in the corner')
+
+    ## an offset whose map never rises again has no branch to invert:
+    ## its trace is zero and counted whole
+    far  = work / 'inm_far.rsf'
+    fout = work / 'inm_far_out.rsf'
+    write_input(far, arr[:2], [rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+                               rsf.Axis(2, 1e6, 0.0, 'Offset', 'm')])
+    p = run(build, 'inmo', f'vel={rsrc}', far, out=fout)
+    m = count.match(p.stderr)
+    check('inmo zeroes an offset whose map never rises, and counts it whole',
+          p.returncode == 0 and m is not None and int(m.group(1)) == n1
+          and not np.any(read_output(fout)[1])
+          and np.allclose(read_output(fout)[0], arr[0], rtol=1e-5, atol=1e-6),
+          p.stderr)
+
+    ## a map that turns back once more past its minimum stays refused,
+    ## the offset and the time in the message: a velocity that doubles
+    ## at 0.12 s makes one at x = 100 m, the first offset to do so
+    vjump = np.where(t < 0.12, 1500.0, 3000.0).astype('=f4')
+    jsrc  = work / 'inm_vjump.rsf'
+    write_input(jsrc, vjump, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    p = run(build, 'inmo', f'vel={jsrc}', src, out=work / 'inm_jump.rsf')
+    check('inmo refuses a map that turns back past its minimum',
+          p.returncode == 1 and 'non-monotone past its minimum at offset '
+          '100: it turns back at zero-offset time 0.12;' in p.stderr,
+          f'exit {p.returncode}: {p.stderr}')
 
 
 ## ---- velan ---------------------------------------------------------
@@ -8604,6 +8767,89 @@ def ref_curve_checks(work, tool, go, o1, d1, vals):
           pr.returncode != 0 and pr.stderr.strip() == f'{tool}: ref={cur} '
           f'holds 1 of its {n} frequency bins on the curve, the rest zero, where a reference '
           'needs two', pr.stderr[-400:])
+
+
+def ref_finite_checks(work, tool, go, rfq, rvl, o1, d1, vals, kbad):
+    '''a point of ref= that is not finite, in ftan and eikonal as in
+    pickdisp (part of issue #358): left out and counted on stderr, the
+    run that of the same reference written without the point by numpy.
+    go(ref) as in ref_curve_checks, on bands that lie between the three
+    points (rfq, rvl), so that each point left out moves the outputs;
+    vals is a curve with bins of zero in it, whose bin kbad is made a
+    nan. what is left is held as before, in the sentence the three
+    tools say.'''
+    nref  = f'{tool}: ref= needs increasing frequencies and positive velocities'
+    fnan  = float('nan')
+    finf  = float('inf')
+    refn  = work / f'rc_{tool}_notfinite.rsf'
+    refk  = work / f'rc_{tool}_kept.rsf'
+    where = ('at the first point', 'inside', 'at the last point')
+    drops = [(f'{bad} {where[k]}', k, col, val)
+             for bad, col, val in (('a nan velocity', 1, fnan), ('an infinite velocity', 1, finf),
+                                   ('a nan frequency', 0, fnan))
+             for k in range(3)]
+    drops += [('an infinite frequency at the last point', 2, 0, finf),
+              ('a frequency of minus infinity at the first point', 0, 0, -finf)]
+    stops = [('a velocity of zero', rfq, [rvl[0], 0.0, rvl[2]], 0),
+             ('a negative velocity', rfq, [rvl[0], rvl[1], -rvl[2]], 0),
+             ('a frequency that falls', [rfq[0], rfq[2], rfq[1]], rvl, 0),
+             ('one point left once two that are not finite are out', rfq, [rvl[0], fnan, finf], 2)]
+    base  = np.column_stack([rfq, rvl]).astype(float)
+    v     = np.asarray(vals, float).copy()
+    n, nz = len(v), int(np.sum(v == 0))
+    v[kbad] = fnan
+
+    def pairs(path, pts, dbl):
+        put = write_double if dbl else write_input
+        put(path, np.asarray(pts, dtype='=f8' if dbl else '=f4'),
+            [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(pts), 1.0, 0.0, 'Point', None)])
+
+    for kind, dbl in (('float', False), ('double', True)):
+        pairs(refk, base, dbl)
+        pf, gf = go(refk)
+        kept   = []
+        for k in range(3):
+            pairs(refk, np.delete(base, k, axis=0), dbl)
+            pk, gk = go(refk)
+            kept.append(gk)
+            check(f'[control] {tool} a {kind} ref= written without its point {where[k]} gives '
+                  'other bytes than the three points',
+                  pf.returncode == 0 and pk.returncode == 0 and gf is not None and gk is not None
+                  and not rc_same(gk, gf), pf.stderr[-300:] + pk.stderr[-300:])
+        for what, k, col, val in drops:
+            pts = base.copy()
+            pts[k, col] = val
+            pairs(refn, pts, dbl)
+            pn, gn = go(refn)
+            check(f'{tool} leaves {what} of a {kind} ref= out and counts it on stderr: every '
+                  'output holds the bytes of the same reference without the point',
+                  pn.returncode == 0 and rc_same(gn, kept[k])
+                  and f'{tool}: ref={refn}: 1 of its 3 points are not finite and left out'
+                  in pn.stderr.splitlines(), pn.stderr[-300:])
+        cur = rc_files(work, f'{tool}_notfinite_{kind}', o1, d1, v, dbl=dbl)[0]
+        fq  = (o1 + d1 * np.arange(n)).astype('=f8' if dbl else '=f4')     # [Hz]
+        on  = np.isfinite(v) & (v != 0)
+        pairs(refk, np.column_stack([fq[on], v[on]]), dbl)
+        pn, gn = go(cur)
+        pk, gk = go(refk)
+        said   = pn.stderr.splitlines()
+        zline  = f'{tool}: ref={cur}: {nz} of its {n} frequency bins are zero, outside the ' \
+                 'curve, and left out'
+        nline  = f'{tool}: ref={cur}: 1 of its {n} frequency bins are not finite and left out'
+        check(f'{tool} leaves a nan in a bin of a {kind} curve out and counts it on a line of '
+              'its own, after the bins of zero: every output holds the bytes of the pairs of '
+              'the bins left',
+              pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk) and nz > 0
+              and zline in said and nline in said and said.index(zline) < said.index(nline),
+              pn.stderr[-400:] + pk.stderr[-300:])
+        for what, rfs, rvs, nout in stops:
+            pairs(refn, np.column_stack([rfs, rvs]), dbl)
+            p, _ = go(refn)
+            said = p.stderr.strip().splitlines()
+            line = f'{tool}: ref={refn}: {nout} of its 3 points are not finite and left out'
+            check(f'{tool} refuses a {kind} ref= with {what} in the sentence it said before',
+                  p.returncode != 0 and said[-1:] == [nref] and (line in said) == (nout > 0),
+                  p.stderr[-300:])
 
 
 def test_pickdisp(build, work):
@@ -13186,6 +13432,17 @@ def test_ftan(build, work):
         return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
 
     ref_curve_checks(work, 'ftan', ft_go, 0.3, 0.1, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where ftan refused the
+    ## reference: two bands about 1 Hz, between the three points, and
+    ## the curve above with a nan in its bin at 0.9 Hz
+    def ft_go2(rf):
+        p, g = ft_run(build, work, 'rn', vp, rp, f'ref={rf}', 'fmin=0.9', 'fmax=1.1', 'nf=2',
+                      'phi0=0', *win)
+        return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
+
+    ref_finite_checks(work, 'ftan', ft_go2, [0.8, 1.0, 1.2], [1150.0, 1080.0, 1070.0],
+                      0.3, 0.1, vb, 6)
     p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a missing ref=',
@@ -13442,6 +13699,14 @@ def test_eikonal(build, work):
     ref_curve_checks(work, 'eikonal',
                      lambda rf: ek_run(build, work, 'rc', vp, rp, *base, f'ref={rf}',
                                        'stackr=300'), 1.3, 0.4, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where eikonal refused
+    ## the reference: E1's bands, 3.5 and 4.5 Hz, lie between the three
+    ## points, and the curve above takes a nan in its bin at 3.7 Hz
+    ref_finite_checks(work, 'eikonal',
+                      lambda rf: ek_run(build, work, 'rn', vp, rp, *base, f'ref={rf}',
+                                        'stackr=300'),
+                      [3.0, 4.0, 5.0], [1075.0, 1060.0, 1052.0], 1.3, 0.4, vb, 6)
 
     ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
     ## reference 1e-9 m/s off float32's, each as native_double, alone and

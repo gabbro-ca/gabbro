@@ -67,8 +67,9 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   moment, so the step leaves out the spans the built stylesheet hides
   and fails on a comment that remains, on a stylesheet without the
   rule, and on a theme that no longer sets the attribute. A block that
-  starts with `#!` is a script, saved and not pasted at a prompt, and
-  keeps that line. README.md, whose blocks GitHub shows with a button
+  starts with `#!` is a script, saved and not pasted at a prompt: it
+  is no block of commands, and the scripts step below holds it to
+  every line. README.md, whose blocks GitHub shows with a button
   of its own that no stylesheet of ours reaches, must say what zsh
   needs while a shell line of it carries a comment (issue #272).
 
@@ -288,11 +289,22 @@ def self_test():
         ('a theme that sets no such attribute', {'js': ''}, 1),
         ('a README that does not say what zsh needs',
          {'readme': '```sh\nmake   # all\n```\n'}, 1)]
+    ## what the step counts: a block of commands with the comment it
+    ## loses, and nothing of a script, whose comment lines the second
+    ## rule of the stylesheet shows again and the scripts step holds
+    show   = ('.language-sh code[data-md-copying] .ch ~ .c1 '
+              '{ display: inline; }\n')
+    job    = ('<span class="ch">#!/bin/sh</span>\n<span class="c1">#SBATCH '
+              '--ntasks=1</span>\nmake')
+    counts = [('a block of commands and its comment', {}, (1, 1)),
+              ('a script, which is no block of commands',
+               {'css': rule + show, 'code': job}, (0, 0))]
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp)
         (site / 'theme').mkdir()
         (site / 'assets/javascripts').mkdir(parents=True)
-        for what, change, want in copies:
+
+        def run(change):
             c = dict(good, **change)
             (site / 'theme/site.css').write_text(c['css'])
             (site / 'assets/javascripts/bundle.js').write_text(c['js'])
@@ -301,17 +313,29 @@ def self_test():
                 f'<span></span><code>{c["code"]}\n</code></pre></div>')
             (site / 'README.md').write_text(c['readme'])
             problems = []
-            check_copy(site, problems, site / 'README.md')
+            n = check_copy(site, problems, site / 'README.md')
+            return problems, n[:2]
+
+        for what, change, want in copies:
+            problems, _ = run(change)
             if len(problems) != want:
                 print(f'self-test failed: {what}: {len(problems)} problems, '
                       f'expected {want}: {problems}', file=sys.stderr)
+                bad += 1
+        for what, change, want in counts:
+            problems, n = run(change)
+            if problems or n != want:
+                print(f'self-test failed: {what}: counted {n} (blocks of '
+                      f'commands, comments left out), expected {want}; '
+                      f'problems {problems}', file=sys.stderr)
                 bad += 1
     if bad:
         return 1
     print(f'ok: self-test: {len(cases)} cases, each bad address of 404.html '
           f'caught and each good one passed.')
     print(f'ok: self-test: {len(copies)} cases of the copy step, each comment '
-          f'the button would take caught and each good block passed.')
+          f'the button would take caught and each good block passed, and '
+          f'{len(counts)} of what it counts.')
     return 0
 
 
@@ -661,9 +685,12 @@ def source_comments(text):
 
 
 def check_copy(site, problems, readme=None):
-    '''the shell blocks of the site as the copy button reads them, and
-    the sentence of README.md. returns (shell blocks, comments the
-    rule leaves out of them, commented shell lines of README.md).'''
+    '''the shell blocks of commands of the site as the copy button
+    reads them, and the sentence of README.md. a block that begins
+    with a `#!` line is a script, which the button takes whole and
+    check_scripts() holds (issue #432): it is not read here. returns
+    (blocks of commands, comments the rule leaves out of them,
+    commented shell lines of README.md).'''
     sheet  = site / 'theme/site.css'
     hidden = copy_rule(sheet.read_text()) if sheet.is_file() else {}
     held   = any(hidden.get(lang) for lang in SHELL_LANGS)
@@ -678,7 +705,8 @@ def check_copy(site, problems, readme=None):
         b.feed(html.read_text(errors='replace'))
         taken = []
         for lang, pieces in b.blocks:
-            if lang not in SHELL_LANGS:
+            if lang not in SHELL_LANGS or \
+                    any(HASHBANG in classes for classes, _ in pieces):
                 continue
             nblk += 1
             hide  = hidden.get(lang, set())
@@ -1157,8 +1185,8 @@ def main():
           f'column at {" and ".join(map(str, FORMULA_WIDTHS))} px')
     print(f'ok   {napi} public python names each have a heading with text '
           f'under it on api/python/')
-    print(f'ok   {ncopy} shell blocks: the copy button leaves their {nout} '
-          f'comments out'
+    print(f'ok   {ncopy} shell blocks of commands: the copy button leaves '
+          f'their {nout} comments out'
           + (f', and README.md says what zsh needs for its {nread} lines '
              f'with one' if nread else ''))
     return 0

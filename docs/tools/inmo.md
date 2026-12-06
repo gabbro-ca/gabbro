@@ -17,15 +17,34 @@ that map on the trace's own grid and the input is interpolated
 linearly there; before the earliest moveout time and past the end
 the output is zero. The velocity grammar is nmo's exactly: one
 v= or vel=, a single trace on the input's exact time axis, one of
-them and not both. A velocity that makes the moveout non-monotone
-at some offset cannot be inverted and is refused. nmo then inmo
-is close, not bit-exact: both directions interpolate. The time
-axis must start at or after zero. The whole input is held in
-memory, and the output beside it. Float or double data, the
-gather and vel= alike; run dd first for anything else. The
-inversion is double either way; the output is double when the
-gather or vel= is, and float, as it always was, when both are
-float.
+them and not both.
+
+A velocity that rises from zero time makes the map fall before
+it rises, at each offset past a small one: two zero-offset times
+then share one moveout time, and only one of them can be put
+back. The map is inverted from its turn on (the last sample of
+its minimum), and the input samples before the turn, the folded
+corner, are zeroed: no output time reads them. They are the far,
+shallow corner that the stretch mute of nmo (str=) usually
+takes, so nmo then inmo with such a velocity returns the gather
+from each offset's earliest moveout time on. One line on stderr
+counts the samples zeroed and the offsets that fold, and names
+the zero-offset time the fold reaches at its deepest and the
+offset where it does. An offset whose map never rises again is
+zero throughout and counted whole. A map that rises everywhere
+is inverted as it always was, and nothing is printed. A map that
+turns back once more past its minimum, as a velocity that jumps
+upward at depth can make it at a far offset, has no inverse on
+that branch either and is refused, the offset and the time in
+the message.
+
+nmo then inmo is close, not bit-exact: both directions
+interpolate. The time axis must start at or after zero. The
+whole input is held in memory, and the output beside it. Float
+or double data, the gather and vel= alike; run dd first for
+anything else. The inversion is double either way; the output is
+double when the gather or vel= is, and float, as it always was,
+when both are float.
 
 When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
