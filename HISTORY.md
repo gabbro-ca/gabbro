@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2ab6f41b` (2026-12-06) Merge io-reader-esize into f-batch-6: both readers refuse an integer esize of any length that disagrees with the format, the python writer empties a file that was there before a failed block and keeps its name, and an in= that names a directory, a device or a named pipe is said to name one (parts of #373 and #266); HISTORY kept newest first
 - `cc3fd38a` (2026-12-06) Merge flow-slurm-worker-input into f-batch-6: a batch job whose action ran code that is not the text of its file leaves the task unrecorded, as a local run does (part of #338); HISTORY kept newest first
 - `f36a7f2d` (2026-12-06) flow: a batch job whose action ran code that is not the text of its file leaves the task unrecorded, as a local run does
 - `d6d2f6de` (2026-12-06) libgb, in, rsf.py: an in= that names a named pipe ends the C tools at once, in the line every reader gives
