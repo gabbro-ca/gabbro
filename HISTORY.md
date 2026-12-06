@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ba1cb2d2` (2026-12-05) Merge fix-ddreloc-faces into f-batch-1: ddreloc counts the events held on a face or on the ground limit, leaves out an event of hypo= over a column with no ground, and pairs no event left out (part of #229); HISTORY kept newest first
 - `18fb581d` (2026-12-05) Merge flow-plan-checks into f-batch-1: a plain task of a tool whose positionals are all inputs names its output with output= (#416), and the cookbook and docstring follow-ups; HISTORY kept newest first
 - `ec98fbd4` (2026-12-05) ddreloc: the lines of relocate_dd that name the events left out are aligned
 - `bcfb2ebb` (2026-12-05) Merge flow-plan-checks: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it (closes #295); a plain task's and an action's parameters count as writing a file, a missing side output reruns its writer, and a python action is labeled tool='py' in the docstring example and getting started; HISTORY kept newest first
