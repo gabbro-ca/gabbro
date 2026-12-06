@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ba9fbbed` (2026-12-06) Merge flow-record-missing-input into f-batch-5: a task that ran with an input missing before and after it fails in a sentence (part of #295), and a second interrupt at the waiting line ends as the second interrupt does (part of #427); HISTORY kept newest first
 - `09e49659` (2026-12-06) Merge round-15 into f-batch-5: round 15 as it stands (#428), with the reuse markers around the header strings under test; HISTORY kept newest first
 - `ffe561c4` (2026-12-06) flow: a second interrupt while the wavefront says it is waiting ends the run as the second interrupt does
 - `5068a0af` (2026-12-06) flow: a task that ran with an input missing before and after it fails in a sentence, not in a FileNotFoundError
