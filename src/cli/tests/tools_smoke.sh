@@ -30,6 +30,28 @@
 set -u
 
 PY=$(command -v python3 || true)
+## a stage whose reader has gone (the tool after it refused, or head
+## had its line) is ended by SIGPIPE without a word while the signal
+## has its default action. slurm starts its tasks with SIGPIPE
+## ignored, the linux ci legs ran make test so, and a shell cannot
+## restore a signal ignored when it started (posix): each such stage
+## then says "Broken pipe" on stderr, which the guard below counts
+## against the check (issue #312). so the script runs itself once more
+## with SIGPIPE at its default action and unblocked, through python3
+## when there is one; python ignores SIGPIPE and SIGXFSZ as it starts,
+## so both go back to their default before the exec. without python3
+## the check below that a writer whose reader has gone ends without a
+## word says what is wrong.
+if [ -z "${TOOLS_SMOKE_SIGPIPE:-}" ] && [ -n "$PY" ] && [ -f "$0" ] \
+    && "$PY" -c '' > /dev/null 2>&1; then
+    TOOLS_SMOKE_SIGPIPE=default
+    export TOOLS_SMOKE_SIGPIPE
+    exec "$PY" -c 'import os, signal, sys
+for sig in (signal.SIGPIPE, signal.SIGXFSZ):
+    signal.signal(sig, signal.SIG_DFL)
+signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGPIPE])
+os.execvp(sys.argv[1], sys.argv[1:])' sh "$0" "$@"
+fi
 ## the python-backed tools need numpy; a python without it skips
 ## their checks out loud, so that `make test` stays true to the
 ## readme's "no python needed".
@@ -102,6 +124,12 @@ refuses() {
     check "$_name" "1 absent $_words" \
         "$_rc $_left $(head -n 1 "$WORK/refused.err" | cut -c 1-${#_words})"
 }
+
+## what the guard stands on: a writer whose reader has gone ends
+## without a word. spike writes 4 MB, more than a pipe holds, to a
+## reader that reads nothing, so every run meets the case.
+check "a writer whose reader has gone ends without a word" "" \
+    "$( ("$GB"spike n1=1000000 | true) 2>&1)"
 
 
 # a 3x2 file of known values, written by hand so the expectations below
