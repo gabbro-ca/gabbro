@@ -1,6 +1,40 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-05 22:47 MST
+Updated 2026-12-05 22:54 MST
+
+**Changed 2026-12-05 22:54 MST, issue #229: an event that `ddreloc` leaves
+out is in no pair.** The pairs were found from the positions of
+`hypo=` (sect. 5 item 1) before the events off the grid were known, so
+an event left out was paired as any other, its rows without weight. It
+took a neighbour's place among the `maxngh=` of the events near it,
+and its pairs and rows were counted in the summary line and in
+`ddreloc_pairs=`, and written by `pairsout=`. The events that take no
+part, those that `hypo=` gives off the grid or over a column with no
+ground (sect. 5 item 4), are now found first, and item 1 makes no pair
+with one: it is no neighbour and takes none. `pairhypo=` changes
+nothing in this: it gives the positions the distances are taken from,
+and `hypo=` says which events take part. Rows given with `pairs=` are
+kept as given, those of such an event without weight (sect. 5 item 6).
+On L5's inputs with event 3 of `hypo=` off the grid the counts were 10
+pairs and 160 differential times and are 6 and 96, those of the other
+four. With `maxngh=1`, the pairs found from the planted positions and
+event 0 of `hypo=` below the last node, event 2, whose nearest
+neighbour is event 0, was left with no row of weight and was not
+relocated, 3 of 5 from 4 pairs; it now pairs with the next one, 4 of 5
+from 3 pairs. On the cube of 31 nodes of 100 m (D17), twenty events
+within 150 m of the bottom with three of `hypo=` given 10 to 60 m
+below the last node: 129 pairs were counted and 103 are, the seventeen
+others move by 5.4 m at most, and their error about the centroid goes
+from 16.3 m in the median and 29.9 m at most to 15.3 and 29.5 m; by
+the x face, 120 pairs and 102, 2.6 m at most, 14.2 and 25.0 m to 14.1
+and 25.0 m. On valid input nothing changes: with no event left out the
+pairs are those found before, and every file that the two tools write
+in the location group of the reference suite, in the examples of their
+manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte. The three runs
+of L24 with an event of `hypo=` off the grid write the same values
+under a header that counts 6 pairs where it counted 10 (D17). L24 and
+L16 (sect. 6) are the test.
 
 **Changed 2026-12-05 22:47 MST, issue #229: `ddreloc` leaves out an event
 that `hypo=` gives over a column with no ground.** The ground limit of
@@ -580,7 +614,9 @@ refused. It is left out of the relocation and written as `hypo=` gives
 it, with column 5, relocated, at 0 and column 6, its rows of weight,
 at 0 (#112, sect. 5 item 4). So is an event of `hypo=` that is on the
 grid over a column of `ground=` with no ground, where no depth is
-under the ground (#229). The summary line on stderr counts the events
+under the ground (#229). An event left out is in no pair that the tool
+finds: `ddreloc_pairs=`, `pairsout=` and the counts of the summary
+line hold nothing of it (#229). The summary line on stderr counts the events
 relocated and, when there are any, those of `hypo=` off the grid and
 those over a column with no ground, apart; the others not relocated
 had too few rows of weight.
@@ -790,7 +826,10 @@ is `below=` under the ground surface of its column (#229).
    neighbours by distance up to `maxngh=` within `maxsep=`, skipping
    those that share fewer than `minlnk=` station-phase picks; each
    shared pick is a row, the difference of the two picks, weighed
-   $1/\sqrt{\sigma_a^2 + \sigma_b^2}$.
+   $1/\sqrt{\sigma_a^2 + \sigma_b^2}$. An event that is out of the
+   system from the start (item 4) is no neighbour and takes none: it
+   is in no pair, it takes no place among the `maxngh=` of another
+   event, and no row of its picks is made (#229).
 2. **The iterations.** Before `iterc6=`, rows with a residual over
    `cut=` are left out; then the biweight of the weighted residual
    about its median with a cutoff of `c6=` (until `iterc4=`) or
@@ -828,7 +867,8 @@ is `below=` under the ground surface of its column (#229).
    the faces and the limit apart (sect. 2, #229). An event out of the
    system at the end keeps its absolute position and shift. An event
    that `hypo=` gives off the grid of the fields is out of the system
-   from the start: its rows carry no weight in any iteration, it is
+   from the start: it is in no pair that item 1 finds (#229), the rows
+   that `pairs=` gives of it carry no weight in any iteration, it is
    not relocated, and it is written as given (#112, D17). Off the grid
    is as in sect. 4 item 8: an x or y before the first or past the
    last node of `ttp=`, or a depth below its last node, a coordinate
@@ -996,7 +1036,8 @@ this spec, and `tests/tools/parity_location.py` for the source:
   the run is taken and says one line: event 0 is written as given with
   columns 5 and 6 at 0, the
   line counts 4 of 5 relocated and one of `hypo=` over a column with
-  no ground, and the other four are within 1 m of their planted
+  no ground, from the 6 pairs and the 96 differential times of the
+  other four, which are within 1 m of their planted
   hypocentres; before #229 the run was refused at the last guard,
   after a warning of numpy. With no ground under every event of
   `hypo=`, and with two of those five given below the last node as
@@ -1090,7 +1131,20 @@ this spec, and `tests/tools/parity_location.py` for the source:
   event is written above 650 m and the line counts those written on
   it, relocated, as held on the ground limit, and none on a face; and
   on L5's inputs alone it counts none held [control]. Before #229 the
-  line counted none of them. `below=5000` and `below=1901`
+  line counted none of them. An event left out is in no pair (#229):
+  in the three runs with event 3 of `hypo=` off the grid the header
+  and the summary line count the 6 pairs and the 96 differential times
+  of the other four, where they counted 10 and 160, and with every
+  event on the grid 10 and 160 [control]. With `maxngh=1`, the pairs
+  found from a `pairhypo=` of the planted positions, and event 0 of
+  `hypo=` below the last node: event 2, whose nearest neighbour event
+  0 is, pairs with the next one and is relocated, the line counts 4 of
+  5 relocated from 3 pairs and 48 differential times, and `pairsout=`
+  holds no row of event 0; before #229 event 2 had no row of weight
+  and was not relocated, 3 of 5 from 4 pairs and 64. With event 0 on
+  the grid the four pairs of the nearest neighbours are found, two of
+  them with event 0, and all five are relocated [control].
+  `below=5000` and `below=1901`
   are each refused in one line, as in L23, and nothing is written;
   before the change every event was written 5000 m deep, and 1901 m
   deep with one at 6510 m. With `below=1700` and the `ground=` of L23
@@ -1765,7 +1819,19 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   the steer takes the flag over the refusal, so that one event does
   not stop a catalogue. The rest of (d) stands: `ddreloc` does not
   keep an event off such a column on the way, and times are
-  interpolated across them.
+  interpolated across them. **Changed 2026-12-05 22:54 MST** (#229),
+  the pairs: an event left out is in no pair that sect. 5 item 1
+  finds, so that it takes no neighbour's place and is not counted. The
+  trials of this item on the cube of 31 nodes were made again, with
+  the tree of main at 2aae0498 and with the three changes of #229: 32
+  runs, 9 of `hypoloc` and 23 of `ddreloc`, four of them new (the
+  cluster past the bottom with two interior clusters in one catalogue,
+  in both cubes, and twenty events 25 to 175 m deep, with exact picks
+  and with the noise). Thirty give the same bytes, three of them
+  refusals in the same words. The two that move are those with three
+  events of `hypo=` just off the grid and near the others (the note at
+  the top has the numbers); the run with three of `hypo=` more than
+  `maxsep=` from every other event, which no pair held, does not move.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

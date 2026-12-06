@@ -168,9 +168,11 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
                 ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
             else:
                 ppos = pos0
-            prs = hc.make_pairs(ppos, pk, n_ev, par)
+            ## an event that hypo= gives off the grid or over a column with no ground is in no pair
+            prs = hc.make_pairs(ppos, pk, n_ev, par, np.logical_or(*hc.left_out(model, pos0)))
         mult  = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
-        if prs['n_pairs'] == 0:
+        ## where the only pairs were those of such events, relocate_dd refuses in a line that counts them
+        if prs['n_pairs'] == 0 and not prs.get('n_out'):
             hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
 
         def say(st):

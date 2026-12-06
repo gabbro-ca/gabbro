@@ -8688,6 +8688,9 @@ def test_ddreloc(build, work):
               and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given'), f'{h} {p.stderr}')
         check('ddreloc L16 with an event of hypo= over a column with no ground the other four are within 1 m of their '
               'planted hypocentres', bool(err[resth].max() < 1.0), f'{err}')
+        check('ddreloc L16 an event of hypo= over a column with no ground is in no pair: the summary line counts the 6 '
+              'pairs and the 96 differential times of the other four',
+              'from 6 pairs and 96 differential times' in p.stderr, p.stderr)
     ## every event of hypo= over such a column, and three of them with two off the grid: refused, and counted by kind
     for name, deep, want in (('over a column with no ground', (), 'over a column of ground= with no ground'),
                              ('over a column with no ground or off the grid', (1, 4),
@@ -8726,15 +8729,53 @@ def test_ddreloc(build, work):
             continue
         h   = read_output(out).reshape(len(events), 6).astype('=f8')
         err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        npair = str(rsf.open(out).header.get('ddreloc_pairs')).strip('"')
         if tag:
             check('ddreloc L24 [control] with every event of hypo= on the grid, every event is relocated',
                   bool((h[:, 4] == 1).all()) and '5 of 5 events relocated' in p.stderr, f'{h[:, 4]} {p.stderr}')
+            check('ddreloc L24 [control] with every event of hypo= on the grid, the ten pairs and their 160 differential '
+                  'times are counted', npair == '10' and 'from 10 pairs and 160 differential times' in p.stderr,
+                  f'{npair} {p.stderr}')
             continue
+        ## the event left out was paired all the same (#229), and its 4 pairs and 64 rows counted
+        check(f'ddreloc L24 an event of hypo= {name} is in no pair: the header and the summary line count the 6 pairs and '
+              'the 96 differential times of the other four',
+              npair == '6' and 'from 6 pairs and 96 differential times' in p.stderr, f'{npair} {p.stderr}')
         check(f'ddreloc L24 an event of hypo= {name} is not relocated: written as given, with no row of weight, and counted',
               bool((h[:, 4] == (1, 1, 1, 0, 1)).all() and h[3, 5] == 0 and np.array_equal(h[3, :4], s[3].astype('=f4')))
               and '4 of 5 events relocated' in p.stderr, f'{h} {p.stderr}')
         check(f'ddreloc L24 with an event of hypo= {name} the other four are within 1 m of their planted hypocentres',
               bool(err[rest].max() < 1.0), f'{err}')
+    ## an event left out took a neighbour's place (#229). with maxngh=1 every event takes its nearest neighbour, found
+    ## from pairhypo=, the planted positions, where event 0 is the nearest of events 1 and 2. given below the last
+    ## node by hypo=, it left event 2 in no other pair, with no row of weight: not relocated
+    pk = read_output(picks).reshape(-1, 5)
+    ph = eq_table(work, 'ddnear', np.array(events))
+    for tag, depth, want, nrow in (('', 1990.0, '4 of 5 events relocated from 3 pairs and 48 differential times', 48),
+                                   ('[control] ', start[0, 2], '5 of 5 events relocated from 4 pairs and 64 differential times',
+                                    64)):
+        s = start.copy()
+        s[0, 2] = depth
+        out, rows = work / 'eq_dd_place.rsf', work / 'eq_dd_place_rows.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "ddplace", s)}',
+                f'pairhypo={ph}', 'maxngh=1', 'mindt=4', 'niter=12', f'pairsout={rows}', picks, out=out)
+        check(f'ddreloc L24 {tag}runs with maxngh=1, the pairs found from pairhypo=', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        h  = read_output(out).reshape(len(events), 6).astype('=f8')
+        r  = read_output(rows).reshape(-1, 2).astype(int)
+        ev = pk[r, 0].astype(int)
+        if tag:
+            check('ddreloc L24 [control] with event 0 of hypo= on the grid and maxngh=1, the four pairs of the nearest '
+                  'neighbours are found, two of them with event 0, and every event is relocated',
+                  bool((h[:, 4] == 1).all() and len(r) == nrow and int((ev == 0).any(axis=1).sum()) == 32) and want in p.stderr,
+                  f'{h[:, 4]} {len(r)} {p.stderr}')
+            continue
+        check('ddreloc L24 an event of hypo= off the grid takes no neighbour\'s place: with maxngh=1 the event nearest it '
+              'pairs with the next one and is relocated',
+              bool((h[:, 4] == (0, 1, 1, 1, 1)).all() and (h[1:, 5] >= 16).all()) and want in p.stderr, f'{h[:, 4:]} {p.stderr}')
+        check('ddreloc L24 pairsout= holds no row of an event of hypo= off the grid',
+              bool(len(r) == nrow and not (ev == 0).any()), f'{len(r)} rows, {int((ev == 0).any(axis=1).sum())} of event 0')
     s = np.c_[np.array(events) + off, np.zeros(len(events))]
     s[:, 2] = 1990.0
     out = work / 'eq_dd_alloff.rsf'

@@ -635,14 +635,53 @@ def _resid_of(runs, ib, iev):
 
 ## ---- the double difference, sect. 5 ------------------------------------
 
-def make_pairs(pos, picks, n_ev, par):
+def grid_box(model):
+    '''the first and the last node of each axis of the fields [m], as (x, y, elevation), and the rounding of a float table there'''
+    blo, bhi = model.fp.box()
+    return blo, bhi, np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
+
+
+def left_out(model, pos):
+    '''
+    The events that take no part in the double difference, from where
+    they are given (sect. 5 item 4): off the grid of the fields, an x
+    or y before the first or past the last node or a depth below the
+    last node, by more than the rounding of a float table; or on the
+    grid over a column with no ground, where no depth is under the
+    ground.
+
+    Args:
+        model (Model): travel times, with the ground top
+        pos   (array): (n_ev, 3) positions as given [m], z elevation
+
+    Returns:
+        tuple: (off, void), each (n_ev,) bool
+    '''
+    blo, bhi, eps = grid_box(model)
+    off  = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
+            | (pos[:, 2] < blo[2] - eps[2]))
+    void = ~off & ~np.isfinite(model.z_top(pos[:, 0], pos[:, 1]))
+    return off, void
+
+
+def make_pairs(pos, picks, n_ev, par, out=None):
     '''
     Event pairs: each event with up to max_ngh nearest neighbours within
     max_sep that share at least min_lnk station-phase arrivals; every
-    shared arrival a differential-time row.
+    shared arrival a differential-time row. An event of out, one that
+    takes no part (left_out), is no neighbour and takes none: it is in
+    no pair, so it takes no neighbour's place and no row of it is made.
+
+    Args:
+        pos   (array): (n_ev, 3) the positions the pairs are found from [m]
+        picks (dict):  iev, ista, iph
+        n_ev  (int):   number of events
+        par   (dict):  max_sep_km, max_ngh, min_lnk
+        out   (array): optional (n_ev,) bool, the events that take no part
 
     Returns:
-        dict: pi, pj (pair events), ka, kb (pick indices of each row), rp (row to pair), n_pairs
+        dict: pi, pj (pair events), ka, kb (pick indices of each row), rp (row to pair), n_pairs, and n_out, the
+              pairs not made because one of their events takes no part
     '''
     iev, ista, iph = picks['iev'], picks['ista'], picks['iph']
     key   = ista.astype(np.int64) * 2 + iph
@@ -651,7 +690,8 @@ def make_pairs(pos, picks, n_ev, par):
         by_ev[iev[k]][int(key[k])] = k
     sep   = par['max_sep_km'] * 1e3
     D     = np.sqrt(((pos[:, None, :] - pos[None, :, :]) ** 2).sum(-1))
-    pairs = set()
+    gone  = np.zeros(n_ev, bool) if out is None else np.asarray(out, bool)
+    pairs, lost = set(), set()
     for i in range(n_ev):
         order = np.argsort(D[i])
         n_ok  = 0
@@ -662,6 +702,10 @@ def make_pairs(pos, picks, n_ev, par):
                 break
             com = by_ev[i].keys() & by_ev[j].keys()
             if len(com) < par['min_lnk']:
+                continue
+            ## a pair with an event that takes no part is not made, and is no neighbour counted
+            if gone[i] or gone[j]:
+                lost.add((min(i, j), max(i, j)))
                 continue
             pairs.add((min(i, j), max(i, j)))
             n_ok += 1
@@ -675,7 +719,7 @@ def make_pairs(pos, picks, n_ev, par):
         pi.append(i)
         pj.append(j)
     return dict(pi=np.array(pi, int), pj=np.array(pj, int), ka=np.array(ka, int),
-                kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs))
+                kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs), n_out=len(lost))
 
 
 def given_pairs(path, picks):
@@ -800,15 +844,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
-    ## an event given off the grid of the fields, its x or y past a face or its depth below the last node by more than
-    ## the rounding of a float table, is out of the system: its rows carry no weight and it is left where it was given
-    blo, bhi = model.fp.box()
-    eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
-    off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
-                | (pos[:, 2] < blo[2] - eps[2]))
-    ## so is an event given over a column of ground= with no ground: no depth there is under the ground
-    void     = ~off & ~np.isfinite(model.z_top(pos[:, 0], pos[:, 1]))
-    out      = off | void
+    ## an event given off the grid of the fields, or over a column of ground= with no ground, is out of the system:
+    ## the rows given of it carry no weight and it is left where it was given
+    blo, bhi, eps = grid_box(model)
+    off, void     = left_out(model, pos)
+    out           = off | void
     ong      = ~out
     w0[out[ei] | out[ej]] = 0.0
     if out.any() and not (w0 > 0).any():
