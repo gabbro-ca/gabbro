@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f36fe7cb` (2026-12-06) plan: sect. 6.4 records the ruling on raw data whose binary is gone: an up-to-date task stays up to date, and a run that needs the binary is refused before it starts
 - `052ad454` (2026-12-06) plan: sect. 6.6 says that gb plan took the place of --dry-run, and that targets, --force and --verbose come in 1.1
 - `b439bc8f` (2026-12-06) docs: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
