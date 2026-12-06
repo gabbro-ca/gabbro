@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-05 23:43 MST
+Updated 2026-12-06 05:29 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -260,7 +260,10 @@ on both sides is left out, unless its meaning differs.
   header gets the value in positional form (`d1=0.001`).
 - **An output that is also an input is refused**, by every tool and by
   the flow engine at declaration, before anything is opened or
-  truncated.
+  truncated; a file a parameter names is an input too where the
+  tool's manual lists it among the inputs (`nmo vel=`, `pwd dip=`, a
+  file `math` binds to a name), and a side output a parameter names
+  (`trendout=`, `residout=`) may be neither an input nor the output.
 
 - **`put` never resizes**: the axes it writes must multiply to the
   element count the binary holds, and the keys that describe the

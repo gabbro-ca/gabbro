@@ -1430,7 +1430,7 @@ def write_rung(ckpt, q):
 
 def parse_args(argv):
     return cliargs.parse_args(argv, bools={'companion', 'quiet', 'arraypall', 'lapnorm', 'warm', 'desc', 'maskfail', 'finaljac'},
-                             fail=fail, doc=__doc__)
+                             fail=fail, doc=__doc__, outputs=OUTPUTS)
 
 
 def getf(opt, name, default):

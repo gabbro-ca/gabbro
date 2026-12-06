@@ -1763,15 +1763,236 @@ def test_same_file_python(build, work):
     p   = call([build / 'gb', 'velbody', *full['velbody'], 'same_velbody.rsf', out])
     check('[control] velbody x out still writes out and leaves x',
           p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
-    ## [control] a file a parameter names is not looked at, as the C
-    ## tools do not look at theirs (math y=y.rsf x.rsf y.rsf runs)
-    y = work / 'same_y.rsf'
-    ns_write(y, v, ns_axes(v.shape))
-    p = call([build / 'gb', 'math', 'y=same_y.rsf', 'result=input-y', 'pack=y', 'same_c.rsf', 'same_y.rsf'])
+    ## [control] a file a parameter of a python tool names as an input
+    ## is not looked at: the registry has no input row for coord=, and
+    ## nothing else says which parameters are files (issue #306). the C
+    ## tools look at the ones it has a row for (test_same_file_param).
     q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
               'coord=same_c.rsf', 'same_velbody.rsf', 'same_c.rsf'])
-    check('[control] an output that a parameter also names is not refused, by math or by velbody',
-          p.returncode == 0 and q.returncode == 0, f'{p.stderr[-200:]!r} {q.stderr[-200:]!r}')
+    check('[control] an output that coord= also names is not refused by velbody',
+          q.returncode == 0, f'{q.stderr[-200:]!r}')
+
+
+def test_same_file_param(build, work):
+    '''
+    A file a parameter names as an input is no destination (found
+    with issue #282): the registry lists it in an input row named
+    key=file (nmo and inmo vel=, pwd and pwsmooth dip=), and math
+    knows the files it binds. Each call ran at exit 0 and wrote over
+    the parameter's file while it was read.
+    '''
+    build = Path(build).resolve()        # the calls run in work
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+
+    def call(argv):
+        return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env=env, cwd=work)
+
+    rng    = np.random.default_rng(20261206)
+    n1, n2 = 60, 6
+    axes   = [(n1, 0.004, 0.0, 'Time', 's'), (n2, 50.0, 0.0, 'Offset', 'm')]
+    ns_write(work / 'pf_in.rsf', rng.standard_normal((n2, n1)), axes)
+    made   = {'pf_y.rsf':   lambda f: ns_write(f, rng.standard_normal((n2, n1)), axes),
+              'pf_dip.rsf': lambda f: ns_write(f, 0.2 * rng.standard_normal((n2, n1)), axes),
+              'pf_vel.rsf': lambda f: ns_write(f, 1500.0 + 100.0 * 0.004 * np.arange(n1), axes[:1])}
+    for name, make in made.items():
+        make(work / name)
+        (work / name.replace('.rsf', '_link.rsf')).symlink_to(name)
+
+    ## the sentence is the one a positional input gets
+    p    = call([build / 'gbscale', 'dscale=2', 'pf_in.rsf', 'pf_in.rsf'])
+    said = p.stderr.partition(': ')[2]
+    check('[control] scale refuses an output that is its input, in one sentence',
+          p.returncode == 1 and said.startswith("output 'pf_in.rsf' is also an input; ")
+          and said.endswith('\n') and said.count('\n') == 1, f'exit {p.returncode}: {p.stderr!r}')
+
+    ## the tool, what it is given, the parameter's file, whether it
+    ## reads pf_in.rsf. math under a name of its own choosing, under the
+    ## name of a parameter it declares (label1), and with no input.
+    cases = [('math',     ['y=pf_y.rsf', 'result=input-y'],                        'pf_y.rsf',   True),
+             ('math',     ['label1=pf_y.rsf', 'result=input+label1'],              'pf_y.rsf',   True),
+             ('math',     ['y=pf_y.rsf', 'result=y+x1', f'n1={n1}', f'n2={n2}'],   'pf_y.rsf',   False),
+             ('pwd',      ['dip=pf_dip.rsf'],                                      'pf_dip.rsf', True),
+             ('pwsmooth', ['dip=pf_dip.rsf', 'rect=4'],                            'pf_dip.rsf', True),
+             ('nmo',      ['vel=pf_vel.rsf'],                                      'pf_vel.rsf', True),
+             ('inmo',     ['vel=pf_vel.rsf'],                                      'pf_vel.rsf', True)]
+    for tool, args, name, reads in cases:
+        x      = work / name
+        link   = name.replace('.rsf', '_link.rsf')
+        keep   = x.read_bytes()
+        src    = ['pf_in.rsf'] if reads else []
+        tag    = f'{tool} {args[0]}{" in" if reads else ""}'
+        before = sorted(f.name for f in work.iterdir())
+        forms  = [('x',      [build / f'gb{tool}', *args, *src, name],           name),
+                  ('out=x',  [build / 'gb', tool, *args, *src, f'out={name}'],   name),
+                  ('-o ./x', [build / 'gb', tool, *args, *src, '-o', f'./{name}'], f'./{name}'),
+                  ('link',   [build / 'gb', tool, *args, *src, link],            link)]
+        if reads:
+            forms.append(('x, the input by -i', [build / 'gb', tool, *args, '-i', 'pf_in.rsf', name], name))
+        for what, argv, dst in forms:
+            p    = call(argv)
+            want = f'{tool}: ' + said.replace('pf_in.rsf', dst)
+            check(f'{tool}: {tag} {what} is refused in the sentence of a positional input, and x keeps its bytes',
+                  p.returncode == 1 and p.stdout == '' and p.stderr == want
+                  and x.read_bytes() == keep and (work / link).is_symlink()
+                  and sorted(f.name for f in work.iterdir()) == before,
+                  f'exit {p.returncode}, x {"kept" if x.read_bytes() == keep else "WRITTEN OVER"}: '
+                  f'{p.stderr[-300:]!r}')
+            if x.read_bytes() != keep:
+                made[name](x)
+                keep = x.read_bytes()
+        ## [control] the same call with another name runs as before
+        out = work / f'pf_{tool}_out.rsf'
+        p   = call([build / 'gb', tool, *args, *src, out])
+        check(f'[control] {tool}: {tag} out still writes out and leaves x',
+              p.returncode == 0 and p.stderr == '' and out.exists() and x.read_bytes() == keep,
+              f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        out.unlink(missing_ok=True)
+
+
+def side_outputs():
+    '''
+    The python-backed tools with side outputs, by the OUTPUTS of each
+    one's module (ADR 0046), read from the source so that no module
+    is imported.
+
+    Returns:
+        (dict): tool name to the tuple of its OUTPUTS
+    '''
+    root = HERE.parent.parent
+    seam = re.compile(r'gbcli_python_tool\(\s*"[^"]+"\s*,\s*"([^"]+)"')
+    outs = {}
+    for tool in python_backed():
+        mod  = seam.search((root / 'tools' / tool / 'main.c').read_text()).group(1)
+        text = (root / 'python' / 'gabbro' / Path(*mod.split('.'))).with_suffix('.py').read_text()
+        m    = re.search(r'^OUTPUTS\s*=\s*(\([^)]*\))', text, re.M)
+        if m:
+            outs[tool] = tuple(re.findall(r"'(\w+)'", m.group(1)))
+    return outs
+
+
+def test_same_file_side(build, work):
+    '''
+    A side output of a python-backed tool is held to the rule the C
+    tools have for theirs (found with issue #282): the file one of a
+    module's OUTPUTS names may be no input and not the output.
+    hypoloc picks.rsf hypo.rsf residout=picks.rsf ran at exit 0 and
+    left the residuals where the picks were.
+    '''
+    build = Path(build).resolve()        # the calls run in work
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    outs  = side_outputs()
+    check('the python-backed tools with side outputs are found',
+          len(outs) > 10 and outs.get('hypoloc') == ('residout',), str(outs))
+
+    def call(argv, stdin=None):
+        fh = open(stdin, 'rb') if stdin is not None else subprocess.DEVNULL
+        try:
+            return subprocess.run([str(a) for a in argv], stdin=fh, capture_output=True,
+                                  text=True, env=env, cwd=work)
+        finally:
+            if stdin is not None:
+                fh.close()
+
+    ## the sentence is the C tools': detrend says it of trendout=
+    v = ns_field(12)
+    ns_write(work / 'so_c.rsf', v, ns_axes(v.shape))
+    p    = call([build / 'gbdetrend', 'so_c.rsf', 'so_c_out.rsf', 'trendout=so_c.rsf'])
+    said = p.stderr.partition(': ')[2]
+    check('[control] detrend refuses a trendout= that is its input, in one sentence',
+          p.returncode == 1 and said.startswith("trendout='so_c.rsf' is also an input or the output; ")
+          and said.endswith('\n') and said.count('\n') == 1 and not (work / 'so_c_out.rsf').exists(),
+          f'exit {p.returncode}: {p.stderr!r}')
+
+    ## every side output of every tool, named as the input, as the
+    ## output and as the file on standard input: the refusal comes
+    ## before anything is opened, so the file need not be one the tool
+    ## could read. a tool with no input by position (datavec) has the
+    ## output and the standard input to clash with.
+    for tool, keys in sorted(outs.items()):
+        d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
+        reads = any('=' not in i['name'] and i['count'] != 'none' for i in d['inputs'])
+        name = f'so_{tool}.rsf'
+        link = f'so_{tool}_link.rsf'
+        dst  = f'so_{tool}_out.rsf'
+        x    = work / name
+        ns_write(x, v, ns_axes(v.shape))
+        (work / link).symlink_to(name)
+        keep   = x.read_bytes()
+        before = sorted(f.name for f in work.iterdir())
+        for key in keys:
+            forms = [('the input',          [build / f'gb{tool}', name, dst, f'{key}={name}'],          None, name),
+                     ('a link to the input', [build / 'gb', tool, name, dst, f'{key}={link}'],           None, link),
+                     ('the input of -i',    [build / 'gb', tool, '-i', name, dst, f'{key}=./{name}'],   None, f'./{name}'),
+                     ('the output',         [build / 'gb', tool, name, dst, f'{key}={dst}'],            None, dst),
+                     ('the output of out=', [build / 'gb', tool, name, f'out={dst}', f'{key}={dst}'],   None, dst),
+                     ('the standard input', [build / 'gb', tool, f'out={dst}', f'{key}={name}'],        x,    name)]
+            for what, argv, stdin, val in forms if reads else forms[-2:]:
+                p    = call(argv, stdin=stdin)
+                want = f'{tool}: ' + said.replace("trendout='so_c.rsf'", f"{key}='{val}'")
+                check(f'{tool} {key}= {what} is refused in the sentence of the C tools, and x keeps its bytes',
+                      p.returncode == 1 and p.stdout == '' and p.stderr == want
+                      and x.read_bytes() == keep and (work / link).is_symlink()
+                      and sorted(f.name for f in work.iterdir()) == before,
+                      f'exit {p.returncode}, x {"kept" if x.read_bytes() == keep else "WRITTEN OVER"}: '
+                      f'{p.stderr[-300:]!r}')
+                if x.read_bytes() != keep:
+                    ns_write(x, v, ns_axes(v.shape))
+                    keep = x.read_bytes()
+                for f in work.iterdir():
+                    if f.name not in before:
+                        f.unlink()
+
+    ## hypoloc's call is complete: before the rule it ran at exit 0 and
+    ## the picks were gone
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('hypoloc residout= the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (800.0, 1150.0, 450.0)]
+    picks  = eq_table(work, 'so_picks', eq_picks(f, zax, events, [0.05, -0.02]))
+    hypo   = eq_table(work, 'so_start', np.array(events) + 60.0)
+    args   = [f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}']
+    keep   = picks.read_bytes()
+    rows   = read_output(picks).copy()
+    out    = work / 'eq_so_abs.rsf'
+    p      = call([build / 'gb', 'hypoloc', *args, picks, out, f'residout={picks}'])
+    want   = 'hypoloc: ' + said.replace("trendout='so_c.rsf'", f"residout='{picks}'")
+    check('hypoloc picks out residout=picks is refused, the picks keep their bytes and no output is made',
+          p.returncode == 1 and p.stderr == want and picks.read_bytes() == keep
+          and np.array_equal(read_output(picks), rows) and not out.exists(),
+          f'exit {p.returncode}, picks {"kept" if picks.read_bytes() == keep else "WRITTEN OVER"}: '
+          f'{p.stderr[-300:]!r}')
+    if picks.read_bytes() != keep:
+        picks = eq_table(work, 'so_picks', rows)
+        out.unlink(missing_ok=True)
+    ## the output named a second time by residout= was written twice,
+    ## the residuals last, at exit 0
+    p    = call([build / 'gb', 'hypoloc', *args, picks, out, f'residout={out}'])
+    twice = 'hypoloc: ' + said.replace("trendout='so_c.rsf'", f"residout='{out}'")
+    check('hypoloc picks out residout=out is refused and no output is made',
+          p.returncode == 1 and p.stderr == twice and not out.exists(),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    out.unlink(missing_ok=True)
+    ## a tool run as a module binds the same rule: the launcher is not what refuses
+    penv = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
+    p    = subprocess.run([sys.executable, '-B', '-m', 'gabbro.passive.hypoloc', *args, str(picks), str(out),
+                           f'residout={picks}'], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          env=penv, cwd=work)
+    check('python -m gabbro.passive.hypoloc picks out residout=picks is refused in the same sentence',
+          p.returncode == 1 and p.stderr == want and picks.read_bytes() == keep and not out.exists(),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    if picks.read_bytes() != keep:
+        picks = eq_table(work, 'so_picks', rows)
+        out.unlink(missing_ok=True)
+    ## [control] another name is written beside the output, as before
+    res = work / 'eq_so_resid.rsf'
+    p   = call([build / 'gb', 'hypoloc', *args, picks, out, f'residout={res}'])
+    check('[control] hypoloc picks out residout=resid writes both and leaves the picks',
+          p.returncode == 0 and out.exists() and res.exists() and picks.read_bytes() == keep
+          and np.array_equal(read_output(picks), rows) and read_output(res).size == rows.shape[0],
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
 
 
 ## ---- a positional beside an output an option names -----------------
@@ -16031,6 +16252,8 @@ def main():
         test_interleave_named_input(build, work)
         test_named_input_output(build, work)
         test_same_file_python(build, work)
+        test_same_file_param(build, work)
+        test_same_file_side(build, work)
         test_named_output_extra(build, work)
         test_math(build, work)
         test_dd_complex(build, work)

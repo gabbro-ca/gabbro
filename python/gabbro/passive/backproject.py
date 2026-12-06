@@ -323,7 +323,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vels=None, 
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__, outputs=OUTPUTS)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         verb  = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
         files = [opt['input']] if opt.get('input') else []

@@ -28,7 +28,10 @@ src/cli/gbcli.c): parse_args refuses a destination that is also an
 input, in the C tools' sentence, before a tool opens anything. A
 python tool used to read its input whole and write over it at exit
 0, where every C tool refused. Bound here, the rule holds for
-gb<tool>, gb <tool> and python -m alike.
+gb<tool>, gb <tool> and python -m alike. A tool with side outputs
+hands parse_args its OUTPUTS (ADR 0046), and each file one of those
+parameters names is held to the rule the C tools have for theirs
+(gbcli_output_named): it may be no input and not the output.
 
     from gabbro import cliargs
     opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail,
@@ -129,7 +132,36 @@ def output_clash(opt, pos):
     return None
 
 
-def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
+def side_clash(opt, pos, outputs):
+    '''the first side output of a call that is also one of its inputs
+    or its output, or None: the C front end's rule for an output a
+    parameter names (gbcli_output_named). the file may be no
+    positional (the inputs and the primary output alike), not input=,
+    output= or out=, and not the file on standard input. a - is no
+    file and clashes with nothing. `hypoloc picks.rsf hypo.rsf
+    residout=picks.rsf` ran at exit 0 and left the residuals where
+    the picks were (found with issue #282).
+
+    Args:
+        opt:     the options parse_args bound
+        pos:     the positionals parse_args kept
+        outputs: the tool's parameters that name a side output, its
+                 OUTPUTS (ADR 0046)
+
+    Returns:
+        (the parameter, its value as the call spelled it), or None
+    '''
+    files = [opt[k] for k in ('input', 'output', 'out') if opt.get(k)] + list(pos)
+    for key in outputs:
+        dst = opt.get(key)
+        if not dst or dst == '-':
+            continue
+        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+            return key, dst
+    return None
+
+
+def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=()):
     '''(options dict, positionals) from argv under the C grammar.
 
     Args:
@@ -146,6 +178,8 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
         doc:   the text --help and -h print before exiting 0, as the
                C front end accepts them; None refuses them like any
                unknown option
+        outputs: the tool's parameters that name a side output, its
+               OUTPUTS; the file of each is held to side_clash
 
     Returns:
         opt: name to value, the last binding winning; a bare --key
@@ -192,6 +226,11 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
     if dst is not None:
         fail(f"output '{dst}' is also an input; a tool cannot read and "
              f"overwrite one file. write to another name, then mv")
+    side = side_clash(opt, pos, outputs)
+    if side is not None:
+        fail(f"{side[0]}='{side[1]}' is also an input or the output; a tool "
+             f"cannot read and overwrite one file, or write one file twice. "
+             f"write to another name, then mv")
     return opt, pos
 
 

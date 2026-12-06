@@ -787,6 +787,44 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
+/* whether a parameter of the call names the file as one the tool
+ * reads, by the registry: an input row named key=file is read through
+ * that parameter (the tool schema under docs/specs), as nmo reads
+ * vel= and pwd dip=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and
+ * wrote over the velocity while it was read (found with issue #282).
+ * a file read through a parameter with no such row is not known here
+ * (issue #306), and math, whose row names no one key, gives its bound
+ * files to gbcli_open_output_reads. */
+static int read_by_param(const gb_args *a, const char *path)
+{
+    const gb_tool *tool = gb_tool_find(a->prog);
+    int            i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const char *name = tool->inputs[i].name;
+        const char *eq   = strchr(name, '=');
+        const char *val;
+        char        key[64];
+
+        if (eq == NULL || (size_t)(eq - name) >= sizeof key) continue;
+        memcpy(key, name, (size_t)(eq - name));
+        key[eq - name] = '\0';
+        if (gb_param_find(tool, key) == NULL) continue;
+        val = gb_dict_get(&a->opt, key);
+        if (val != NULL && same_file(val, path)) return 1;
+    }
+    return 0;
+}
+
+/* the refusal of a destination that is also an input, in one place. */
+static int output_clash(gb_error *err, const char *path)
+{
+    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
+                        "tool cannot read and overwrite one file. write to "
+                        "another name, then mv", path);
+}
+
 /* a pipe or a regular file on standard input that no input reads:
  * cat, add and interleave take their inputs from the positionals
  * alone, so a call ported without the - loses what was piped in, at
@@ -887,19 +925,32 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
         if (in != NULL && same_file(in, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
+    if (read_by_param(a, v)) goto clash;
     *path = v;
     return 0;
 clash:
-    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
-                        "tool cannot read and overwrite one file. write to "
-                        "another name, then mv", v);
+    return output_clash(err, v);
 }
 
 gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err)
 {
+    return gbcli_open_output_reads(a, pos_idx, NULL, 0, err);
+}
+
+gb_file *gbcli_open_output_reads(const gb_args *a, int pos_idx,
+                                 const char *const *reads, int nreads,
+                                 gb_error *err)
+{
     const char *path;
+    int         i;
 
     if (gbcli_output(a, pos_idx, &path, err) != 0) return NULL;
+    for (i = 0; path != NULL && i < nreads; i++) {
+        if (same_file(reads[i], path)) {
+            output_clash(err, path);
+            return NULL;
+        }
+    }
     return gb_open_write(path, err);
 }
 
@@ -972,6 +1023,7 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
         if (o != NULL && same_file(o, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
+    if (read_by_param(a, v)) goto clash;
     *path = v;
     return 0;
 clash:

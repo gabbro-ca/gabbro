@@ -178,13 +178,27 @@ void gbcli_stdin_unread(const gb_args *a, const char *prog);
  * destination an option names (`tool a.rsf out=o.rsf b.rsf`), is no
  * refusal: the option wins as it always has, and one line on stderr,
  * in the tool's name, says the file is not read. the destination
- * named again in its own place is not such a file. */
+ * named again in its own place is not such a file. an input is a
+ * positional, the file of -i or input=, the file on standard input,
+ * and a file a parameter names where the registry has an input row
+ * for it (key=file, as nmo's vel= and pwd's dip=); a file read
+ * through a parameter with no such row is not known here (issue
+ * #306). */
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err);
 
 /* the destination resolved as gbcli_output does and opened with
  * gb_open_write: the file, or null with err set by whichever refused. */
 gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err);
+
+/* the same, for a tool that reads files the registry cannot name:
+ * math binds a file to any name of its expression, and its input row
+ * (name=file.rsf) names no one key. reads[0..nreads) are those files
+ * as the call spelled them, and the destination may be none of them:
+ * the refusal is gbcli_output's, before anything is created. */
+gb_file *gbcli_open_output_reads(const gb_args *a, int pos_idx,
+                                 const char *const *reads, int nreads,
+                                 gb_error *err);
 
 /* the destination of a tool that prints a report (attr, disfil, in):
  * text on the standard output, or in the file -o/--output or out=
@@ -202,10 +216,10 @@ int gbcli_report_begin(const char *path, gb_error *err);
 
 /* a secondary output named by a parameter (detrend trendout=, pickpanel
  * qout=): *path is its value, held to the same-file rule against every
- * input and the primary output, or null when the parameter is absent.
- * an empty value is refused, as a clash is: -1 with err set. call it
- * where the parameter is read, before the primary output opens, so
- * that a refusal leaves nothing behind. */
+ * input (those of gbcli_output) and the primary output, or null when
+ * the parameter is absent. an empty value is refused, as a clash is:
+ * -1 with err set. call it where the parameter is read, before the
+ * primary output opens, so that a refusal leaves nothing behind. */
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err);
 
