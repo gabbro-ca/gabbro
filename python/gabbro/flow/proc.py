@@ -641,7 +641,10 @@ class ProcExecutor:
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv, add = self._start(task)
+        ## on /dev/null, as a pipeline's first stage is: a tool must
+        ## not read the stdin of whatever started the run (issue #248)
         p = subprocess.run(argv, capture_output=True,
+                           stdin=subprocess.DEVNULL,
                            env={**self._env_for(task, gpus, cpus), **add})
         if p.returncode != 0:
             self._discard(task.output)
