@@ -1455,6 +1455,101 @@ def test_math(build, work):
                                                    dtype=a.dtype))))
 
 
+## ---- complex data and "run dd first" ------------------------------
+## a tool that takes real data only says so to a complex file, and
+## that dd type=float would keep only the real part, where it used to
+## say "run dd first" (issue #260); the advice stays for a type dd
+## converts whole. one tool or more of each shape the refusal has in
+## the sources, each line held to the letter. dd itself says when it
+## drops an imaginary part, and nothing otherwise.
+
+CPLX_NOT = ('complex data is not taken, and gbdd type=float would keep '
+            'only the real part')
+CPLX_USE = (' (for a power spectrum use gbpsd, for a conjugate product '
+            'gbcorrelate, each on the real traces)')
+
+
+def test_dd_complex(build, work):
+    rng  = np.random.default_rng(20261205)
+    re   = (rng.standard_normal((3, 8)) * 4).astype('=f4')
+    im   = (rng.standard_normal((3, 8)) * 4).astype('=f4')
+    axes = [rsf.Axis(8, 0.25, 0.0, 'Time', 's'),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    cx   = sl_write_as(work / 'dc_cplx.rsf', re + 1j * im, axes, 'native_complex')
+    iv   = sl_write_as(work / 'dc_int.rsf', re, axes, 'native_int')
+    dv   = sl_write_as(work / 'dc_double.rsf', re, axes, 'native_double')
+    fl   = sl_write_as(work / 'dc_float.rsf', re, axes, 'native_float')
+    out  = work / 'dc_out.rsf'
+
+    both = 'float or double data only'
+    flt  = 'float data only'
+    fft  = ' (inv=y takes a complex spectrum back)'
+    band = " (a complex spectrum already has fft1's axis to window)"
+    ## the tool, its arguments around the file x, the types it says it
+    ## takes, what follows the advice for a complex file and for
+    ## another, and the other file (int, or double where int is taken)
+    cases = [
+        ('math',       lambda x: ['result=abs(input)', x],          both, CPLX_USE, '', iv),
+        ('math',       lambda x: ['result=input*y', f'y={x}', fl],
+         'y is not float or double data',                                 CPLX_USE, '', iv),
+        ('add',        lambda x: [fl, x], 'input 2 is not float data',    CPLX_USE, '', iv),
+        ('stack',      lambda x: [x],                               both, '',       '', iv),
+        ('clip',       lambda x: ['clip=1', x],                     both, '',       '', iv),
+        ('agc',        lambda x: [x],                               both, '',       '', iv),
+        ('gain',       lambda x: ['tpow=2', x],                     both, '',       '', iv),
+        ('psd',        lambda x: [x],                               both, '',       '', iv),
+        ('envelope',   lambda x: [x],                               both, '',       '', iv),
+        ('correlate',  lambda x: [fl, x],                           both, '',       '', iv),
+        ('scale',      lambda x: ['dscale=2', x],                   flt,  '',       '', iv),
+        ('smooth',     lambda x: ['rect1=3', x],                    flt,  '',       '', iv),
+        ('taper',      lambda x: [x],                               flt,  '',       '', iv),
+        ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
+        ('convolve',   lambda x: [x, fl],                           flt,  '',       '', iv),
+        ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
+        ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
+        ('headermath', lambda x: ['expr=N+1', x],
+         'int or float tables only',                                      '',       '', dv),
+        ('pwd',        lambda x: [f'dip={x}', fl],
+         'the dip file must be float or double',                          '',       '', iv),
+    ]
+    for tool, args, takes, more_c, more_o, other in cases:
+        tag = f'{tool} ({takes})'
+        out.unlink(missing_ok=True)
+        p = run(build, tool, *args(cx), '-o', out)
+        check(f'{tag}: a complex file is refused with the truth, never "run dd first"',
+              p.returncode == 1 and p.stderr == f'{tool}: {takes}; {CPLX_NOT}{more_c}\n'
+              and not out.exists(), p.stderr[-400:])
+        p = run(build, tool, *args(other), '-o', out)
+        check(f'{tag}: a {rsf.RsfFile(other).data_format} file still gets "run dd first"',
+              p.returncode == 1 and p.stderr == f'{tool}: {takes}; run dd first{more_o}\n'
+              and not out.exists(), p.stderr[-400:])
+
+    ## dd: complex to a real type keeps the real part, as before, and
+    ## now says so in one line; no other conversion prints anything
+    for fmt in ('native_float', 'native_double', 'native_int', 'native_short',
+                'native_uchar', 'xdr_float'):
+        how = 'data_format=xdr_float' if fmt == 'xdr_float' else f'type={fmt[7:]}'
+        p   = run(build, 'dd', how, cx, out=out)
+        check(f'dd {how} on complex data says the imaginary part is dropped, at exit 0',
+              p.returncode == 0 and p.stderr == f'dd: complex data written as {fmt} keeps '
+              'the real part only; the imaginary part is dropped\n', p.stderr[-400:])
+        if fmt in ('native_float', 'native_double', 'xdr_float'):
+            check(f'dd {how} on complex data writes the real part, to the bit',
+                  p.returncode == 0 and out_format(out) == fmt
+                  and np.array_equal(read_output(out), re.astype(rsf.DTYPES[fmt])))
+    for src, hows in ((cx, ['type=complex', 'form=native']),
+                      (fl, ['type=float', 'type=int', 'type=double', 'type=complex']),
+                      (iv, ['type=float', 'type=complex']),
+                      (dv, ['type=float', 'type=int'])):
+        for how in hows:
+            p = run(build, 'dd', how, src, out=out)
+            check(f'dd {how} on {rsf.RsfFile(src).data_format} data prints nothing',
+                  p.returncode == 0 and p.stderr == '', p.stderr[-400:])
+    p = run(build, 'dd', 'type=complex', cx, out=out)
+    check('dd type=complex on complex data keeps both parts',
+          p.returncode == 0 and np.array_equal(read_output(out), (re + 1j * im).astype('=c8')))
+
+
 ## ---- stack ---------------------------------------------------------
 
 def test_stack(build, work):
@@ -14842,6 +14937,7 @@ def main():
         test_scale(build, work)
         test_add(build, work)
         test_math(build, work)
+        test_dd_complex(build, work)
         test_stack(build, work)
         test_structure2(build, work)
         test_noise(build, work)

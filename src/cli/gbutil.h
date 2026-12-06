@@ -103,4 +103,25 @@ int gbcli_exec_python(const char *tail, int argc, char **argv);
  * hand one of them to python and keep going (gbin on a zarr store). */
 int gbcli_run_python(const char *tail, int argc, char **argv);
 
+/* what a tool tells the reader of a file whose element type it does
+ * not take: "run dd first" for a type dd converts to the tool's own
+ * (int, short, uchar, double), and for complex data that it is not
+ * taken and that dd type=float would keep only the real part, since
+ * no real type holds both parts (issue #260). */
+const char *gb_dd_advice(const gb_file *f);
+
+/* what an arithmetic tool names in place of complex data, the hint
+ * of gb_refuse_type. */
+#define GB_CPLX_INSTEAD "for a power spectrum use " GB_CLI_PREFIX "psd, " \
+                        "for a conjugate product " GB_CLI_PREFIX "correlate, " \
+                        "each on the real traces"
+
+/* the refusal itself, one line on stderr: "<prog>: <takes>; <advice>".
+ * takes is the tool's own list of the types it takes, a printf format
+ * with its arguments after it; hint, when not null, is what to use in
+ * place of complex data, and follows in parentheses for a complex
+ * file only. returns 1, the tool's exit status. */
+int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
+                   const char *takes, ...) GB_PRINTF(4, 5);
+
 #endif /* GBUTIL_H */

@@ -185,7 +185,7 @@ int gb_tool_dispersion(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("dispersion", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;

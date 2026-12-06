@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-05 23:14 MST
+Updated 2026-12-05 23:43 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -276,6 +276,17 @@ on both sides is left out, unless its meaning differs.
   truncated.
 - **Most compute tools are float-only** and say "run dd first"
   rather than converting on the fly.
+- **The arithmetic tools take real data only.** `math`, `add` and
+  `scale` refuse a complex file, as every tool that takes real data
+  does. To complex data the refusal does not say "run dd first": it
+  says that complex data is not taken and that `gbdd type=float`
+  would keep only the real part. `gbdd` itself says in one line on
+  stderr when it drops an imaginary part. In place of arithmetic on
+  a spectrum, `gbpsd` gives a power spectrum and `gbcorrelate` stands
+  in for a conjugate product, each from the real traces;
+  `gbfft1 inv=y` takes a spectrum back to traces; and in python the
+  array is complex and numpy does the rest
+  (`docs/guide/python-cookbook.md`).
 
 ## Numerics
 

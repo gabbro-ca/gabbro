@@ -145,7 +145,7 @@ int gb_tool_psd(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("psd", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("psd", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;

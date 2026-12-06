@@ -33,8 +33,13 @@ The destination takes every form the other tools take:
 
 Operators + - * / ^ and the functions sin cos tan asin
 acos atan sinh cosh tanh exp log log10 sqrt abs floor
-ceil. Arithmetic runs in double. Float or double data; run
-dd first for anything else. The output is float when every
+ceil. Arithmetic runs in double. Float or double data: for
+int, short or uchar data, run dd first. Complex data is not
+taken, and the refusal says so ("complex data is not taken,
+and {gb}dd type=float would keep only the real part"), for
+the input and for a bound file: for a power spectrum use
+psd, for a conjugate product correlate, each on the real
+traces. The output is float when every
 operand is float and double (native_double) when the input
 or any bound file is double, so a float64 chain stays float64
 and a float one writes what it always wrote. With n1= and no

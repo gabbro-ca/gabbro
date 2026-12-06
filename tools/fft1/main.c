@@ -209,8 +209,9 @@ int gb_tool_fft1(int argc, char **argv)
         }
     } else if (fmt != GB_NATIVE_FLOAT && fmt != GB_XDR_FLOAT &&
                fmt != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first (inv=y takes a "
-                      "complex spectrum back)");
+        fprintf(stderr, "fft1: float data only; %s (inv=y takes a complex "
+                "spectrum back)\n", gb_dd_advice(in));
+        rc = 1;
         goto done;
     }
 

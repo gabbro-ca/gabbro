@@ -142,7 +142,7 @@ int gb_tool_noise(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("noise", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "noise: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("noise", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

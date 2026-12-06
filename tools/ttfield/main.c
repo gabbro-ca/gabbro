@@ -365,7 +365,10 @@ int gb_tool_ttfield(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
-    if (gb_real_kind(in) == GB_REAL_NONE) { rc = fail_msg(GB_REAL_REFUSE); goto done; }
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("ttfield", in, NULL, GB_REAL_TAKES);
+        goto done;
+    }
     for (k = 0; k < 3; k++) ax[k] = gb_axis_get(in, k + 1);
     n = gb_size(in);
     if (gb_ndim(in) > 3 || n != (int64_t)ax[0].n * ax[1].n * ax[2].n) {
@@ -387,7 +390,8 @@ int gb_tool_ttfield(int argc, char **argv)
     sf = gb_open_read(spath, &e);
     if (sf == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
     if (gb_real_kind(sf) == GB_REAL_NONE) {
-        rc = fail_msg("stations= is not float or double data; run dd first");
+        rc = gb_refuse_type("ttfield", sf, NULL,
+                            "stations= is not float or double data");
         goto done;
     }
     /* the fields are double when the cube or stations= is */

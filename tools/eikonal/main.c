@@ -531,7 +531,10 @@ int gb_tool_eikonal(int argc, char **argv)
     /* ---- the volume: lag, receiver, master, blocks ---- */
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-    if (gb_real_kind(in) == GB_REAL_NONE) { rc = fail_msg(GB_REAL_REFUSE); goto done; }
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("eikonal", in, NULL, GB_REAL_TAKES);
+        goto done;
+    }
     vdbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 3) { rc = fail_msg("the volume needs lag, receiver, and master axes"); goto done; }

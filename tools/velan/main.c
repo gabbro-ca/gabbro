@@ -173,7 +173,7 @@ int gb_tool_velan(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("velan", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("velan", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;

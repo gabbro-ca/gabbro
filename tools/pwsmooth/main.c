@@ -175,7 +175,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("pwsmooth", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("pwsmooth", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
@@ -212,8 +212,8 @@ int gb_tool_pwsmooth(int argc, char **argv)
         df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
         if (df == NULL) { rc = gbcli_fail("pwsmooth", &e); goto done; }
         if (gb_real_kind(df) == GB_REAL_NONE) {
-            rc = fail_msg("the dip file must be float or double; run dd "
-                          "first");
+            rc = gb_refuse_type("pwsmooth", df, NULL,
+                                "the dip file must be float or double");
             goto done;
         }
         if (gb_real_kind(df) == GB_REAL_DOUBLE) dbl = 1;

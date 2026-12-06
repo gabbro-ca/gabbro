@@ -188,7 +188,7 @@ int gb_tool_math(int argc, char **argv)
         in = gb_open_read(gbcli_input(&a, 0), &e);
         if (in == NULL) { rc = gbcli_fail("math", &e); goto done; }
         if (gb_real_kind(in) == GB_REAL_NONE) {
-            fprintf(stderr, "math: " GB_REAL_REFUSE "\n");
+            gb_refuse_type("math", in, GB_CPLX_INSTEAD, GB_REAL_TAKES);
             rc = 1;
             goto done;
         }
@@ -226,8 +226,8 @@ int gb_tool_math(int argc, char **argv)
         vf[f] = gb_open_read(gbcli_str(&a, m.vars[i], NULL), &e);
         if (vf[f] == NULL) { rc = gbcli_fail("math", &e); goto done; }
         if (gb_real_kind(vf[f]) == GB_REAL_NONE) {
-            fprintf(stderr, "math: %s is not float or double data; run "
-                    "dd first\n", m.vars[i]);
+            gb_refuse_type("math", vf[f], GB_CPLX_INSTEAD,
+                           "%s is not float or double data", m.vars[i]);
             rc = 1;
             goto done;
         }

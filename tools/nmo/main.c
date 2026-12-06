@@ -145,7 +145,7 @@ int gb_tool_nmo(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("nmo", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl_in = gb_real_kind(in) == GB_REAL_DOUBLE;
@@ -203,8 +203,8 @@ int gb_tool_nmo(int argc, char **argv)
         vf = gb_open_read(vstr, &e);
         if (vf == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
         if (gb_real_kind(vf) == GB_REAL_NONE) {
-            rc = fail_msg("the velocity file must be float or double; "
-                          "run dd first");
+            rc = gb_refuse_type("nmo", vf, NULL,
+                                "the velocity file must be float or double");
             goto done;
         }
         /* a double velocity makes the output double, whatever the

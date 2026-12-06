@@ -93,7 +93,7 @@ int gb_tool_dix(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("dix", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("dix", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
