@@ -355,6 +355,70 @@ def plain_tasks(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## a task with an action labelled as a tool (issue #281): STAGE ends
+## the pipeline of raw, which uses that tool or does not
+LABELFLOW = '''\
+from gabbro.flow import Task
+
+
+def double(inputs, output, params):
+    from pathlib import Path
+    Path(output).write_text(str(2 * len(Path(inputs[0]).read_bytes())))
+
+
+def build(f):
+    raw = f.run('raw.rsf', pipeline=[('spike', dict(n1=100, n2=4, k1=50)),
+                                     %(stage)s])
+    f.add(Task(name='twice', tool=%(label)r, inputs=[raw.output],
+               output='twice.txt', action=double))
+'''
+
+
+def action_labels(gb, env):
+    '''a task with an action whose tool= label is the name of a tool
+    is refused at plan time in one sentence naming the task, the
+    label and the tool, whether or not a pipeline of the flow uses
+    that tool (issue #281); the label py plans, and the run calls the
+    function [control].'''
+    work = Path(tempfile.mkdtemp(prefix='gb-label-'))
+    try:
+        def gb_in(argv, **fill):
+            for f in work.iterdir():
+                if f.is_dir():
+                    shutil.rmtree(f)
+                elif f.name != 'flow.py':
+                    f.unlink()
+            (work / 'flow.py').write_text(LABELFLOW % fill)
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        smooth = "('smooth', dict(rect1=1))"
+        p = gb_in(('run', '--jobs', '1'), label='py', stage=smooth)
+        raw = (work / 'raw.rsf').read_bytes() \
+            if (work / 'raw.rsf').exists() else b''
+        check('a task with an action labelled py runs its function',
+              p.returncode == 0 and raw
+              and (work / 'twice.txt').read_text() == str(2 * len(raw)),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        got = {}
+        for uses, stage in (('uses', smooth),
+                            ('does not use', "('scale', dict(dscale=1))")):
+            for verb in (('plan',), ('run', '--jobs', '1')):
+                p = gb_in(verb, label='smooth', stage=stage)
+                got[uses, verb[0]] = p.stderr
+                check(f'an action labelled smooth, the flow {uses} smooth: '
+                      f'gb {verb[0]} refuses it, nothing run',
+                      p.returncode == 1 and not (work / 'raw.rsf').exists()
+                      and all(w in p.stderr for w in (
+                          'task twice has an action', "tool='smooth'",
+                          'the tool smooth', "tool='py'")),
+                      f'exit {p.returncode}: {p.stderr.strip()}')
+        check('the refusal does not depend on what the flow uses',
+              len(set(got.values())) == 1, repr(got))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1725,6 +1789,7 @@ def main():
     local_failures(gb, env)
     every_upstream(gb, env)
     plain_tasks(gb, env)
+    action_labels(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
 

@@ -882,6 +882,9 @@ class Flow:
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
         self.resolver = None
+        ## an action's label to the binary the resolver found for it,
+        ## or None (issue #281)
+        self._label_bins = {}
         ## f.result: name -> [output paths], the reporting surface
         ## gb status reads (PLAN sect. 6.3). never a plot.
         self.results  = {}
@@ -1116,15 +1119,49 @@ class Flow:
         and a run, so that none depends on the order of the lines of
         build(f). a plain task, with no action, has its tool resolved
         as a pipeline stage has, when the flow has a resolver, and its
-        parameters checked against the tool's interface (issue #286).'''
+        parameters checked against the tool's interface (issue #286).
+        a task with an action whose label is the name of a tool is
+        refused, whatever the rest of the flow uses (issue #281): the
+        run would start the tool and never call the function.'''
         for t in self.tasks:
-            if t.pipeline or t.action is not None:
+            if t.pipeline:
+                continue
+            if t.action is not None:
+                binary = self._binary_of_label(t.tool)
+                if binary is not None:
+                    raise FlowError(f'task {t.name} has an action, and its '
+                                    f'label tool={t.tool!r} is the name of '
+                                    f'the tool {t.tool} ({binary}); label a '
+                                    f"task with an action tool='py'")
                 continue
             if self.resolver is None:
                 continue
             if t.tool not in self.tools:
                 self.tool(self.resolver(t.tool))
             self._check_params(t.tool, self.tools[t.tool], t.params)
+
+    def _binary_of_label(self, label):
+        '''the binary of the tool a label names, in a flow with a
+        resolver, as gb gives every flow: registered with a binary,
+        or, when not registered, found by the resolver (memoised per
+        label; a resolver that finds nothing means no tool). a tool
+        registered by a digest alone, as the test adapters register
+        theirs, is no binary. a flow with no resolver, a bare engine
+        whose own run calls an action whatever its label (the
+        adversarial suite's stand-ins for a tool), names none.'''
+        if self.resolver is None:
+            return None
+        info = self.tools.get(label)
+        if info is not None:
+            return info.binary
+        if label not in self._label_bins:
+            from .proc import ProcError
+            try:
+                found = self.resolver(label).binary
+            except (ProcError, FlowError, OSError):
+                found = None
+            self._label_bins[label] = found
+        return self._label_bins[label]
 
     def _check_positionals(self, tname, stages, ins):
         '''plan-time refusal of an input the first tool of a pipeline

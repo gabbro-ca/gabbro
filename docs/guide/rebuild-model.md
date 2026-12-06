@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-05 17:35 MST
+Updated 2026-12-05 22:00 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -537,8 +537,12 @@ our word until `--verify hash`, which beats trust.
 ## Tasks backed by python callables
 
 A task can run a python function instead of a tool,
-`f.add(Task(..., action=fn))`, with `fn(inputs, output, params)`.
-There is no binary to digest, so the tool slot of its key is the
+`f.add(Task(..., tool='py', action=fn))`, with
+`fn(inputs, output, params)`. Its `tool=` is a label, and a label
+that is the name of a tool is refused when the flow is planned
+(`task twice has an action, and its label tool='smooth' is the name
+of the tool smooth (...); label a task with an action tool='py'`),
+whatever tools the rest of the flow uses. There is no binary to digest, so the tool slot of its key is the
 function's code identity: its source, and the source of what it
 reaches, helper functions, classes, module constants, followed
 through imports into any file that is not the environment: a module

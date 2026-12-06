@@ -201,7 +201,7 @@ def load_flow(file, workdir, traceback=False):
     flow.resolver = resolve
     try:
         build(flow)
-        ## the checks that need the whole flow (issue #286)
+        ## the checks that need the whole flow (issues #281, #286)
         flow.validate()
     except (FlowError, ProcError) as exc:
         ## a mistake in the flow's own description: a clear sentence,
