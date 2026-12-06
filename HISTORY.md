@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
 - `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
 - `7b12d29f` (2026-12-06) Merge f-batch-3: header numbers that do not parse are said (closes #373), an action's output is not recorded under the wrong code (closes #338, #333), volgrid counts what it clamps and fills (closes #374), and a station table says elevation or depth (closes #371); HISTORY kept newest first
 - `1638a41a` (2026-12-06) tests: the dispersion check of #372 writes its master by hand where scipy is missing
