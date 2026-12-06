@@ -957,8 +957,8 @@ def a16c_helper_outside_the_tree(eng, root):
                       lambda r: (Path(r) / 'work' / 'out.txt').read_text())
 
 
-## ---- an action's code and its text (issue #338) -------------------------
-## a42 to a44 drive a flow through the API from one python session, as
+## ---- an action's code and its text (issues #333, #338) ------------------
+## a41 to a44 drive a flow through the API from one python session, as
 ## a notebook or a sweep does, and then ask what gb would say: the same
 ## flow loaded through cli.load_flow, which compiles the file's text.
 
@@ -1002,7 +1002,43 @@ def _plain_session(root):
         importlib.invalidate_caches()
 
 
-def _old_code_case(name, eng, root, modname, reload):
+def a41_action_file_rewritten_in_its_second(eng, root):
+    '''a16 on a filesystem that keeps whole seconds (issue #333; a16
+    itself, with the suite's temp root on HFS+). in one python process
+    an action's file is rewritten in place at its own size in the
+    second of its last write and the action loaded again. python's
+    linecache tells a file by its size and time, so a walk that read
+    the action's source through it kept the replaced text, and the
+    plan called the replaced code's output up to date. simulated on
+    any filesystem by giving both writes the whole second the clock
+    is in: t1 must rebuild, the run leave what the loaded action
+    writes, and that run be recorded, since its code is its text.'''
+    name = 'a41 action file rewritten at its size in the second of its time'
+    root = _fresh_root(root)
+    mod  = root / 'act.py'
+    sec  = _whole_second()
+
+    def load(version):
+        mod.write_text(ACT_TPL % version)
+        os.utime(mod, ns=(sec, sec))
+        return runpy.run_path(str(mod))['action']
+
+    eng.run(_api_flow(root, load(1)))
+    flow = _api_flow(root, load(2))
+    r = _cmp(name, eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    have = (root / 'work' / 'out.txt').read_text()
+    if have != 'algorithm v2':
+        return Result(name, False, f'the output is {have!r}', critical=True)
+    left = set(eng.plan_set(flow))
+    return Result(name, not left, '' if not left else
+                  f'the run of the rewritten action left no record: '
+                  f'{sorted(left)} rebuilds again')
+
+
+def _old_code_case(name, eng, root, modname, reload, step=5 * 10**8):
     '''a session whose action runs the code of v1 while its file holds
     v2, then gb. the session imports the module at v1 and runs its
     flow; the file is rewritten at its own size within the same
@@ -1013,7 +1049,10 @@ def _old_code_case(name, eng, root, modname, reload):
     flow of that action. the flow loaded as gb loads it, v2's code,
     must then rebuild t1 and leave v2's output: nothing the old code
     wrote may be on record under the new text's key, in the cache or
-    in a sidecar beside the output.'''
+    in a sidecar beside the output. the rewrite is
+    given a time `step` ns after the first write's whole second: half
+    a second, as a filesystem with finer times gives it, or none, as
+    one that keeps whole seconds does.'''
     root = _fresh_root(root)
     mod  = root / f'{modname}.py'
     out  = root / 'work' / 'out.txt'
@@ -1025,11 +1064,11 @@ def _old_code_case(name, eng, root, modname, reload):
         os.utime(mod, ns=(sec, sec))
         m = importlib.import_module(modname)
         eng.run(_api_flow(root, m.action))
-        ## half a second on: another time, so python's linecache
-        ## reads the new text, in the same whole second, so the .pyc
-        ## still passes
+        ## the same whole second, so the .pyc still passes; half a
+        ## second on is another time to linecache, which then reads
+        ## the new text itself
         mod.write_text(ACT_TPL % 2)
-        os.utime(mod, ns=(sec + 5 * 10**8, sec + 5 * 10**8))
+        os.utime(mod, ns=(sec + step, sec + step))
         if reload:
             m = importlib.reload(m)
         m.action([], str(root / 'probe.txt'), {})
@@ -1076,6 +1115,17 @@ def a42_action_reloaded_from_a_stale_bytecode_cache(eng, root):
     runs, runs such a task and records nothing for it.'''
     return _old_code_case('a42 action reloaded from a stale bytecode cache',
                           eng, root, 'a42_act', True)
+
+
+def a42b_stale_bytecode_cache_and_whole_seconds(eng, root):
+    '''a42 where file times are whole seconds, the two issues at once
+    (#333 and #338): python keeps the old code and its linecache the
+    old text, so a session that keyed the cached text was consistent,
+    and a walk that reads the file's text without holding it against
+    the code that runs would make a42's wrong record here too.'''
+    return _old_code_case('a42b a stale bytecode cache where times are '
+                          'whole seconds', eng, root, 'a42b_act', True,
+                          step=0)
 
 
 def a43_action_file_edited_after_it_was_loaded(eng, root):
@@ -1894,7 +1944,9 @@ ALL = [
     a38_rewritten_in_the_second_of_its_time,
     a39_rebuilt_output_records_the_bytes_on_disk,
     a40_output_rewritten_in_the_second_it_was_written,
+    a41_action_file_rewritten_in_its_second,
     a42_action_reloaded_from_a_stale_bytecode_cache,
+    a42b_stale_bytecode_cache_and_whole_seconds,
     a43_action_file_edited_after_it_was_loaded,
     a44_code_that_is_its_text_is_recorded,
 ]

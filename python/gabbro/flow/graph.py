@@ -474,18 +474,43 @@ def _compiled(file, text, flags):
 
 
 class _Texts:
-    '''the source text one identity walk reads, held against what
-    runs (issue #338): a function's code object must be one the text
-    of its file compiles to. it is not when the file was edited after
-    the function was loaded, or when a module was loaded again from a
-    bytecode cache that python took for current (a .pyc is told by
-    its source's size and whole-second time). the key keeps the text,
-    and the function is named in `stale`, for the engine to run its
-    task without recording it (the ruling on #338, 2026-12-03).'''
+    '''the source text one identity walk reads, and the code it found
+    that is not that text.
+
+    the text is the file's own (issue #333). inspect reads through
+    python's linecache, which keeps a file's lines while the file's
+    size and time are the ones it read; where times are whole seconds
+    a file rewritten at its own size in the second of its last read
+    keeps its old lines until the process ends. so the first time a
+    walk asks for a file, an entry that carries a time is dropped and
+    the file read again. an entry with no time is left: it is the
+    text a loader compiled and stored as such (cli._pin_source, a
+    notebook's cell), not a reading of a file.
+
+    the text is then held against what runs (issue #338): a
+    function's code object must be one the text compiles to. it is
+    not when the file was edited after the function was loaded, or
+    when a module was loaded again from a bytecode cache that python
+    took for current (a .pyc is told by its source's size and
+    whole-second time). the key keeps the text, and the function is
+    named in `stale`, for the engine to run its task without
+    recording it (the ruling on #338, 2026-12-03).'''
 
     def __init__(self):
+        self.fresh  = set()     # the files this walk has read
         self.stale  = set()     # code that is not the text of its file
         self.tables = {}        # (file, flags) to (its lines, _compiled)
+
+    def source(self, obj, file):
+        '''inspect.getsource(obj), over the text of `file` as it is
+        now; raises what getsource raises.'''
+        if file and file not in self.fresh:
+            self.fresh.add(file)
+            entry = linecache.cache.get(file)
+            if entry is not None and not (len(entry) == 4
+                                          and entry[1] is None):
+                linecache.cache.pop(file, None)
+        return inspect.getsource(obj)
 
     def check(self, fn, file, name):
         '''hold a function whose source was just read against the
@@ -508,8 +533,8 @@ class _Ledger:
     function or class the walk folded, under the name gb why gives it
     (issue #292): every byte goes to both, the second filed under the
     code being walked when it was folded. the identity is the first
-    alone, so a key is what it was. `texts` holds the source the walk
-    folds against the code that runs (_Texts).'''
+    alone, so a key is what it was. `texts` reads the source the walk
+    folds (_Texts).'''
 
     def __init__(self):
         self.h     = digester()
@@ -677,7 +702,7 @@ def _fold_whole(mod, mfile, h, root, out):
     _source_name names a file, and every function and class defined
     in it, to follow.'''
     try:
-        src = inspect.getsource(mod)
+        src = h.texts.source(mod, inspect.getsourcefile(mod))
     except (OSError, TypeError):
         return
     fp   = Path(mfile).resolve()
@@ -1630,9 +1655,10 @@ class Flow:
                 self._skipped.update(memo[1])
             self._doubt.update(memo[2])
             return memo[0]
+        h = _Ledger()
         try:
             file = inspect.getsourcefile(target)
-            inspect.getsource(target)
+            h.texts.source(target, file)
         except (OSError, TypeError) as exc:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
@@ -1643,7 +1669,6 @@ class Flow:
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
         root    = Path(file).resolve().parent
-        h       = _Ledger()
         seen    = set()
         skipped = set()
         stack   = [fn]
@@ -1703,7 +1728,7 @@ class Flow:
             skipped.add(str(Path(f).resolve()))
             return
         try:
-            src = inspect.getsource(obj.__code__ if fn else obj)
+            src = h.texts.source(obj.__code__ if fn else obj, f)
         except (OSError, TypeError):
             return
         name  = _source_name(obj, f, root)

@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 00:19 MST
+Updated 2026-12-06 00:26 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -721,9 +721,10 @@ except FlowError as exc:
 the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
 ```
 
-The text the walk hashes is held against the code that runs: each
-function the walk follows must be what the text of its file compiles
-to. Under `gb` it always is,
+The text the walk hashes is the file's own, read from the file each
+time a flow takes a key and not from python's cache of source lines,
+and it is held against the code that runs: each function the walk
+follows must be what that text compiles to. Under `gb` it always is,
 since `gb plan` and `gb run` start a process each and compile a
 flow's code from its text. A flow driven through `gabbro.flow` from
 one long-lived python process (a notebook, a sweep that rewrites its
@@ -835,15 +836,6 @@ a way to make it wrong if we do not know it:
   by a name it computes (`importlib.import_module(name)`) reaches code
   the walk cannot see before the task runs. List that file among the
   task's `inputs=`, and an edit to it rebuilds the task.
-- **An action's file under one long-lived process.** A flow driven
-  from one python process, not through `gb`, reads an action's source
-  through python's `linecache`, which tells a file by its size and
-  modification time. On a filesystem that keeps whole seconds, the
-  action's file rewritten at its own size in the second of the last
-  plan keeps the action's identity until the process ends (adversarial
-  a16 with its temp root on HFS+; seen with issue #221 and not fixed
-  there). `gb plan` and `gb run` start a process each and are not
-  affected.
 - **A class body, or a module taken whole, under one long-lived
   process.** A flow driven from one python process, not through `gb`,
   can run code older than its file, and the engine holds each
