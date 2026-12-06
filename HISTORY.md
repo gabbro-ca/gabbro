@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ec98fbd4` (2026-12-05) ddreloc: the lines of relocate_dd that name the events left out are aligned
 - `d9cd0ee9` (2026-12-05) ddreloc: an event left out of the system is in no pair
 - `c32cd5f5` (2026-12-05) ddreloc: an event that hypo= gives over a column with no ground is left out and counted
 - `98302d14` (2026-12-05) ddreloc: the summary line counts the events held on a face of the grid and on the ground limit
