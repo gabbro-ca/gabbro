@@ -14,7 +14,7 @@ Each sample is replaced by a triangle-weighted average of its
 neighbours along the local plane: the walk follows the slope
 field trace by trace, rect=r reaching r-1 traces to each side,
 reading each visited trace at the walked position with the
-three-point shift pwd uses. Structure survives and what cuts
+three-point shift pwd uses. Structure is kept and what cuts
 across it blurs. The slope grammar is pwd's: grid slope in time
 samples per trace, one p= or a dip= file of the input's exact
 shape and axes (dip as the tool of that name writes). At the
@@ -47,12 +47,14 @@ it always was.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp at its own dip passes through unchanged**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbpwsmooth p=0.5 rect=2 | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbpwsmooth p=0.5 rect=2 |
+gbdisfil
 ```
 
 prints:

@@ -6,7 +6,7 @@
 **Supersedes:** ADR 0004 (flow engine architecture)
 **Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-03 21:47 MST
 
 ## Context
 
@@ -349,3 +349,8 @@ which we haven't clarified yet.
 
 The fix is on branch `fix-221`, and the ruling on whether to keep the
 bespoke core is the maintainer's to make again.
+
+**Ruled 2026-12-03 21:26 MST, Aaron Girard: this ADR stands, and the
+engine keeps its own core.** The false-negative rebuild of issue
+#221, which reopened the ADR under its own rule, is fixed by pull
+request #227. Noted 2026-12-03 21:47 MST.

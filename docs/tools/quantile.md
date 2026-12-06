@@ -50,12 +50,15 @@ numbers are read in double for either type of input.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The median and the ends of the ramp 0 1 2 3 4**
 
 ```sh
-gbspike n1=5 d1=1 o1=0 | gbgain tpow=1 | gbquantile pct=0,50,100 | gbdisfil
+gbspike n1=5 d1=1 o1=0 |
+gbgain tpow=1 |
+gbquantile pct=0,50,100 |
+gbdisfil
 ```
 
 prints:

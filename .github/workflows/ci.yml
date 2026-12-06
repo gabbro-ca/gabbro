@@ -34,13 +34,16 @@ concurrency:
 ## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
 ## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
 ## 2.28 and gcc 8.5). the jobs that need no machine of their own run
-## on the label pool, which agirard-gpu and the two instances on gpu2
-## (ubuntu 24.04, a shared workstation without root, label pool only)
-## carry (the maintainer's word of 2026-12-03, when the queue on
-## agirard-gpu alone ran to hours); the slurm job and the ubuntu24
-## leg of c-core stay on agirard-gpu, which holds the one-node slurm
-## cluster and gh. the day the repository is public, every job
-## moves to github's runners with no edit here: the runs-on
+## on the label pool, which agirard-gpu and five instances on gpu2
+## carry: gpu2-1, gpu2-2 and gpu2-4 to gpu2-6 (ubuntu 24.04, a shared
+## workstation without root; the maintainer's words of 2026-12-03,
+## when the queue on agirard-gpu alone ran to hours, and of
+## 2026-12-04). the slurm job stays on agirard-gpu, which holds the
+## one-node slurm cluster and gh. the ubuntu24 leg of c-core runs on
+## agirard-gpu or on gpu2-3, a sixth instance on gpu2 registered with
+## the labels self-hosted and ubuntu24 only, so that it takes no job
+## that asks for the label Linux. the day the repository is public,
+## every job moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
 ## (github's own guidance on self-hosted runners and public
@@ -157,6 +160,12 @@ jobs:
         run: |
           python3 scripts/check_hardcoded_name.py --self-test
           python3 scripts/check_hardcoded_name.py
+
+      ## the sweep the Makefile runs before each suite removes only a
+      ## suite's stale folders of the user's own, never a fresh one,
+      ## a slurm step's cache or another program's (#389).
+      - name: the temp sweep removes only stale suite folders
+        run: python3 scripts/sweep_tmp.py --self-test
 
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.
@@ -307,7 +316,8 @@ jobs:
             --from-c-library  libol
 
       ## the wrapper the rocky9 leg's steps run through, against stub
-      ## salloc, srun, squeue and scancel: each path, the fallbacks too.
+      ## salloc, srun, squeue and scancel: each path, the partitions'
+      ## order, the overflow, and each refusal to run on the runner.
       - name: the slurm step wrapper takes each path
         run: sh scripts/ci_slurm.sh self-test
 
@@ -340,15 +350,21 @@ jobs:
   ## leg waiting behind them (2026-10-09). only c-core needs to name the
   ## toolchain it is holding the code to.
   ##
-  ## the rocky9 leg's runner is wendian's login node, which ran the leg
-  ## in 26 min against 5 or 6 on the other machines, step for step the
-  ## same work. with matrix.slurm its steps go through
-  ## scripts/ci_slurm.sh: on a compute node, in one allocation, when the
-  ## runner's own environment names a partition (GB_CI_SLURM_PARTITION
-  ## and the rest, in the runner's .env file), and on the login node as
-  ## before when it does not or the cluster cannot serve in time. the
-  ## installs name bash -e and stay on the login node, which can reach
-  ## the package index. every other leg keeps the default shell.
+  ## the rocky9 leg's runner is wendian's login node, where no build or
+  ## test may run (the cluster's staff, 2026-12-04). with matrix.slurm
+  ## its steps go through scripts/ci_slurm.sh, on a compute node in one
+  ## allocation: the free partitions first (debug, then geop), compute
+  ## only when they keep the job waiting, as the runner's own .env names
+  ## them (GB_CI_SLURM_PARTITION, GB_CI_SLURM_OVERFLOW and the rest).
+  ## GB_CI_SLURM_REQUIRED, set below on that leg, makes a runner that
+  ## names no partition, or a cluster that gives no node, fail the job;
+  ## its steps never run on the login node. the checkout, the venv's
+  ## installs and the asks name bash -e and stay on the login node,
+  ## which can reach the package index; none builds or tests anything.
+  ## the leg asks for the labels rocky9 and slurm, which the wendian
+  ## runner alone carries, registered without the default labels, so no
+  ## job asking for self-hosted or Linux is ever given to it. every
+  ## other leg keeps the default shell.
   ##
   ## rhel8 is the portability gate ADR 0007's manylinux_2_28 floor
   ## actually names: glibc 2.28 and gcc 8.5, the oldest pair in the
@@ -385,7 +401,7 @@ jobs:
         {"leg": "macos",  "labels": "macos-latest",  "image": "", "soft": false, "slurm": false}]}')
         || fromJSON('{"include": [
         {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "soft": false, "slurm": false},
-        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "image": "", "soft": false, "slurm": true},
+        {"leg": "rocky9",   "labels": ["rocky9", "slurm"],         "image": "", "soft": false, "slurm": true},
         {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false},
         {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "soft": false, "slurm": false}]}') }}
     ## an empty image runs the leg on the runner itself. the two images
@@ -393,6 +409,8 @@ jobs:
     ## hand (docs/maintaining.md, every month).
     container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     continue-on-error: ${{ matrix.soft }}
+    env:
+      GB_CI_SLURM_REQUIRED: ${{ matrix.slurm && '1' || '' }}
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
@@ -451,9 +469,9 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_venv.sh --new numpy
 
-      ## the steps below on a compute node, where the runner offers one,
-      ## once it is seen to read this checkout and run its toolchain and
-      ## the venv's numpy; here otherwise.
+      ## the steps below on a compute node, once it is seen to read this
+      ## checkout and run its toolchain and the venv's numpy; with none
+      ## granted the job fails here, and nothing runs on the runner.
       - name: a compute node for the steps that follow
         if: matrix.slurm
         shell: bash -e {0}
@@ -562,7 +580,9 @@ jobs:
       ## against an independent numpy reference, never another
       ## implementation's committed output.
       - name: tools match their numpy references
-        run: python3 -B tests/tools/test_reference.py --build build-make
+        run: |
+          python3 -B tests/tools/test_reference.py --build build-make --self-test
+          python3 -B tests/tools/test_reference.py --build build-make
 
       ## the review's fixtures: each tool against an analytic or
       ## hand-worked answer, not a transcription of its loop.
@@ -571,6 +591,12 @@ jobs:
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
+
+      ## make install into a temporary prefix over a stale link, then
+      ## make uninstall (issues 267, 310); ctest above does the same
+      ## for cmake --install --prefix (issue 300).
+      - name: make install takes away stale links and make uninstall what it placed
+        run: python3 -B tests/install/test_install.py --build build-make
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -111,7 +111,8 @@ def build(f):
                  pipeline=[T.window(max1=c['tmax'], n2=c['ntr'])])
     filt = f.map('{stem}-filt.rsf', wind,
                  pipeline=[T.bandpass(flo=c['flo'], fhi=c['fhi'],
-                                      nlo=c['order'], nhi=c['order'])])
+                                      nlo=c['order'], nhi=c['order'],
+                                      pad=True)])
 
     png = f.add(Task(name='draw', tool='py',
                      inputs=[wind[1].output, filt[1].output],

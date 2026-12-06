@@ -19,7 +19,7 @@ steps by at most one sample per trace per pass, and repeats
 niter= times; the result is clipped to |p| <= pmax=. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
-ramp one pass lands the exact answer. The last trace of a panel
+ramp one pass gives the exact answer. The last trace of a panel
 has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
@@ -50,12 +50,14 @@ as float, as it always has. Run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp dipping half a sample per trace reads 0.5 everywhere**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbdip rect1=2 | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbdip rect1=2 |
+gbdisfil
 ```
 
 prints:

@@ -46,7 +46,7 @@ type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A spike has a flat spectrum: 2 d1/n1 per bin, half at the two ends**
 

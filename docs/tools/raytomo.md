@@ -109,12 +109,16 @@ output but hitsout= (a count) as double. pairs= does not decide.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 | gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 |
+gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \
+    out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -126,7 +130,9 @@ prints:
 **The grid must be said**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 | gbraytomo pairs=pairs.rsf out=map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 |
+gbraytomo pairs=pairs.rsf out=map.rsf
 ```
 
 refuses with:

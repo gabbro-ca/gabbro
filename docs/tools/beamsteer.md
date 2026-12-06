@@ -60,12 +60,15 @@ the output's. Run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two receivers on the x axis firing together: semblance one along px = 0, half at the edges**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; gbspike n1=2 n2=2 k1=1 d1=1 | gbbeamsteer recs=recs.rsf pmax=0.01 np=3 | gbdisfil
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+gbspike n1=2 n2=2 k1=1 d1=1 |
+gbbeamsteer recs=recs.rsf pmax=0.01 np=3 |
+gbdisfil
 ```
 
 prints:
@@ -77,7 +80,9 @@ prints:
 **The grid needs a centre, so np= is odd**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; gbspike n1=2 n2=2 k1=1 d1=1 | gbbeamsteer recs=recs.rsf pmax=0.01 np=4
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+gbspike n1=2 n2=2 k1=1 d1=1 |
+gbbeamsteer recs=recs.rsf pmax=0.01 np=4
 ```
 
 refuses with:

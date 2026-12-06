@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-12-05 01:10 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -59,7 +59,9 @@ mask, the cgroup's cpuset, and `SLURM_CPUS_ON_NODE` when it is set:
 
 <!-- run -->
 ```sh
-python3 -c "from gabbro.flow import node_cpus, local_budget; print(node_cpus(), local_budget())"
+python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print(node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -83,8 +85,12 @@ budget is that host's:
 
 <!-- run -->
 ```sh
-salloc -n1 -c2 --time=00:05:00 python3 -c "from gabbro.flow import node_cpus, local_budget; print('salloc', node_cpus(), local_budget())"
-salloc -n1 -c2 --time=00:05:00 srun python3 -c "from gabbro.flow import node_cpus, local_budget; print('step  ', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('salloc', node_cpus(), local_budget())"
+salloc -n1 -c2 --time=00:05:00 srun python3 -c "
+from gabbro.flow import node_cpus, local_budget
+print('step  ', node_cpus(), local_budget())"
 ```
 
 <!-- output -->
@@ -115,7 +121,8 @@ shell script that writes the count it was given into its output
 <!-- run -->
 ```sh
 mkdir -p threads && cd threads
-printf '#!/bin/sh\nfor last; do :; done\nprintf "%%s\\n" "$OMP_NUM_THREADS" > "$last"\n' > threads.sh
+printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
+    'printf "%s\n" "$OMP_NUM_THREADS" > "$last"' > threads.sh
 chmod +x threads.sh
 ```
 
@@ -163,7 +170,10 @@ driver and is not given a count; it manages its own threads.
 `gb run` and `gb clean` take a lock, `.gabbro/run.lock`, holding the
 host, the pid, the start time, and the command. A second run on the
 same flow is refused, naming the first, while `gb plan` and `gb
-status` still answer:
+status` still answer. The example waits for the first run to hold the
+lock file, not a fixed time, and its task `wait` holds the flow for 15
+s, so a second `gb run` that starts slowly on a busy machine still
+finds it held (#410):
 
 <!-- run -->
 ```sh
@@ -189,13 +199,13 @@ def build(f):
     f.run('smooth.rsf', pipeline=[T.spike(n1=1000, n2=10), T.smooth(rect1=5)],
           resources=Resources(cpus=cpus))
     f.add(Task(name='wait', tool='py', inputs=[], output='wait.txt',
-               params={'seconds': 4}, action=wait))
+               params={'seconds': 15}, action=wait))
 ```
 
 <!-- run -->
 ```sh
 gb run --jobs 2 > first.log &
-sleep 2
+for i in $(seq 100); do [ -e .gabbro/run.lock ] && break; sleep 0.2; done
 gb run --jobs 2 || echo "refused, exit $?"
 gb plan
 wait
@@ -284,13 +294,14 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
+grep -e '--cpus' -e '--exclusive' -e '--mem' -e '--time' \
+    .gabbro/slurm/wind.sb .gabbro/slurm/smooth.sb
 ```
 
 <!-- output -->
 ```text
 submitted 2 job(s): wind=98 smooth=99
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 .gabbro/slurm/wind.sb:#SBATCH --cpus-per-task=2
 .gabbro/slurm/wind.sb:#SBATCH --mem=1G
 .gabbro/slurm/wind.sb:#SBATCH --time=00:05:00
@@ -336,7 +347,8 @@ def build(f):
 <!-- run -->
 ```sh
 SBATCH_PARTITION=ci gb run --executor slurm -f part.py
-id=$(python3 -c "import json; print(json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
+id=$(python3 -c "import json; print(
+    json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
 while squeue -h -j "$id" 2>/dev/null | grep -q .; do sleep 2; done
 sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 ```
@@ -344,7 +356,7 @@ sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 <!-- output -->
 ```text
 submitted 1 job(s): part=191
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 191|gb:part|other
 ```
 <!-- expect: submitted 1 job(s): part= -->
@@ -403,11 +415,26 @@ tasks the second.
 queue says; only for the rest does it read `squeue` (for our user) and
 `sacct` (for the history), giving `running`, `pending` (with SLURM's
 reason), `failed` (with the exit and the log directory), `unverified`
-(SLURM says completed, but no verified result exists, which is a
-rebuild), `unknown` (neither the queue nor the accounting knows it),
-or `stale` (never submitted). Where the site keeps accounting it also
-writes each finished job's peak memory into its sidecar as
-`max_rss_mb`, and `--json` prints the rows as data. It reads the
+(SLURM says completed, but no verified result exists: the output is
+missing or is not the one the job recorded, and the task runs again
+at the next `gb run`; on an NFS home a result asked for in the first
+seconds after its job ends reads this way too, tutorial 3),
+`unknown` (neither the queue nor the accounting knows it),
+or `stale` (no job of it was submitted, with the reason `gb plan`
+gives for running it, such as `output wind.rsf is missing`; in a flow
+that has submitted jobs before, the reason follows `not submitted;`).
+A flow run only in the local pool has no job ids, so every task it
+would run reads `stale` with its reason. A task that failed in a local
+run (the pool, or srun steps) has no job and no log directory: the
+engine keeps its error, with the time, in `.gabbro/failed.json` until
+the task next succeeds or its key moves, and `gb status` shows it
+`failed`, `in the run of <time>: <error>`, while a task the run never
+started stays `stale`. For a task with no earlier result, `gb why` and
+`gb plan` give that error as the reason it runs again, and `gb run`
+names every task that failed, the first in full and each other by its
+first line. Where the site keeps accounting it also writes each
+finished job's peak memory into its sidecar as `max_rss_mb`, and
+`--json` prints the rows as data. It reads the
 queue for the user named in `USER` (or `LOGNAME`), and in a shell
 with neither set for the process's own user; a job the accounting
 does not know yet reads as `unknown`. The elements of an array
@@ -420,7 +447,11 @@ no row at all and reads `unknown`, as tutorial 3 shows.
 an array as one id; on the cluster above, four recordings, the array
 of four that filtered them, and their mean printed `cancelled 6 job(s): 90 91 92 93 94
 95`. With `--targets`, it cancels those tasks' jobs and every job
-downstream of them, which could never start.
+downstream of them, which could never start. It asks the queue first
+and cancels only the jobs it still holds, pending, running and the
+like; a job that has ended is named on a line of its own, `already
+ended, not cancelled: ...`, and when every one has ended it prints
+`nothing to cancel; every job has ended: ...` and cancels nothing.
 
 **`gb resources suggest`** reads the sidecars and prints `sbatch`
 values per task, or per mapped group sized by its widest and longest

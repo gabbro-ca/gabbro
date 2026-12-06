@@ -31,12 +31,15 @@ held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Alternate the samples of two traces**
 
 ```sh
-gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbinterleave axis=1 - b.rsf | gbdisfil
+gbspike n1=3 mag=2 > b.rsf
+gbspike n1=3 |
+gbinterleave axis=1 - b.rsf |
+gbdisfil
 ```
 
 prints:

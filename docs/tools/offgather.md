@@ -19,7 +19,7 @@ metres). Every pair's offset is its distance; doff= is the bin
 width (default the 10th percentile of the nonzero distances, said
 on stderr), maxoff= the largest offset kept (default the largest
 distance, the bins reaching the one maxoff rounds to); a pair
-lands in bin round(offset/doff). For every
+goes to bin round(offset/doff). For every
 receiver and bin the output trace is the mean over the masters in
 that bin and the fold is their count; a trace with fold below
 minfold= is zeroed with its fold; then, along each receiver's
@@ -57,12 +57,15 @@ only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; gbspike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | gboffgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf && gbdisfil fold.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+gbspike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 |
+gboffgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf &&
+gbdisfil fold.rsf
 ```
 
 prints:

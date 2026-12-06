@@ -1,6 +1,22 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-04 17:58 MST
+Updated 2026-12-05 21:41 MST
+
+**Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
+blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). `ftan` and `eikonal` read the block by name
+or by index as `pickdisp` does and have no kernel, so for them the
+change is the second: a volume whose list holds another count of
+names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). F1 and E1 hold it.
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -69,8 +85,10 @@ This section states what the tool reads and writes.
 axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
 `block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
-`pickdisp`'s reading, unchanged. `recs=`: float (or
-double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
+`pickdisp`'s reading, unchanged, which refuses a list with another
+count of names than the volume has blocks, as a window of axis 4
+leaves (issue #368). `recs=`: float (or double: `ftan` below,
+`eikonal` sect. 5), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
 `ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
 (or double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
 $n_2 \ge 2$ points in increasing frequency, positive velocities

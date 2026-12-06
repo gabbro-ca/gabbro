@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-12-02 14:19 MST
+Updated 2026-12-04 23:22 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -135,8 +135,8 @@ name twice, so a bad release is followed by a new patch number.
 | **c core** (four legs) | the C build or its tests failed on that platform | `make test WERROR=1` locally; a failure on one leg only is that platform's compiler or C library |
 | **asan + ubsan** | a memory or undefined-behaviour error the sanitizers caught | the log names the line; `make asan` reproduces it |
 | **flow engine**, **real slurm end to end** | the flow engine's tests, or a real cluster run | the step names the test file; run it with `--build build-make` |
-| **build and check the website** | the site does not build, or a link in it is broken | `make site` |
-| **line coverage (report only)** | a suite failed on the coverage build; a coverage number never turns it red, and it is not a required check | `make coverage` (needs `pip install coverage`) |
+| **build and check the website** | the site does not build, or a link in it is broken | `make site` (needs `pip install -e ".[plot,docs]"`) |
+| **line coverage (report only)** | a suite failed on the coverage build; a coverage number never turns it red, and it is not a required check. It runs on main only, after each merge (ruling of 2026-12-04 14:15 MST), so a pull request never shows it | `make coverage` (needs `pip install coverage`) |
 
 ## The reminders
 
@@ -229,6 +229,6 @@ The settings no file can carry:
    maintainers post), Ideas and Show and tell. The issue chooser
    sends questions to Q&A.
 6. **The apps:** Zenodo (the DOI), CodeRabbit (the reviewer;
-   `.coderabbit.yaml` is its configuration), and Codecov (the
-   coverage comment; `.github/codecov.yml`). Codecov needs no token:
+   `.coderabbit.yaml` is its configuration), and Codecov (main's
+   coverage over time; `.github/codecov.yml`). Codecov needs no token:
    the coverage workflow proves itself by its OIDC identity.

@@ -388,7 +388,7 @@ int gb_tool_dispersion(int argc, char **argv)
             if (val(xoff, dxof, j) == val(xoff, dxof, i)) {
                 char b1[GB_NUM_MAX];
 
-                fprintf(stderr, "dispersion: traces %d and %d sit at the "
+                fprintf(stderr, "dispersion: traces %d and %d are at the "
                         "same offset %s\n", j, i,
                         num(b1, val(xoff, dxof, j)));
                 rc = 1;

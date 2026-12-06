@@ -73,12 +73,19 @@ doc    = "the windowed volume, time on axis 1, receivers on axis 2, windows on a
 
 [[example]]
 title   = "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; {gb}spike n1=2 n2=2 k1=1 d1=1 | {gb}beamsteer recs=recs.rsf pmax=0.01 np=3 | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+{gb}spike n1=2 n2=2 k1=1 d1=1 |
+{gb}beamsteer recs=recs.rsf pmax=0.01 np=3 |
+{gb}disfil'''
 expect  = "0:           0.5            1          0.5          0.5            1"
 
 [[example]]
 title   = "The grid needs a centre, so np= is odd"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; {gb}spike n1=2 n2=2 k1=1 d1=1 | {gb}beamsteer recs=recs.rsf pmax=0.01 np=4"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+{gb}spike n1=2 n2=2 k1=1 d1=1 |
+{gb}beamsteer recs=recs.rsf pmax=0.01 np=4'''
 expect  = "beamsteer: np=4 must be odd and at least 3, so the grid has a centre"
 refuses = true
 

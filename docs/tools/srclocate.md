@@ -73,12 +73,19 @@ the type.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; gbsrclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && gbwindow n1=5 < best.rsf | gbdisfil
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \
+    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \
+    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf
+gbsrclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \
+    bestout=best.rsf table.rsf cost.rsf &&
+gbwindow n1=5 < best.rsf |
+gbdisfil
 ```
 
 prints:
@@ -90,7 +97,9 @@ prints:
 **The grid step must be said**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=9 n2=1 > table.rsf; gbsrclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=9 n2=1 > table.rsf
+gbsrclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf
 ```
 
 refuses with:

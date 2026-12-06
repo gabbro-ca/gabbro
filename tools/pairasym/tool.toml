@@ -78,12 +78,21 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | {gb}pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && {gb}window f1=4 n1=2 < table.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 |
+{gb}pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 \
+    out=table.rsf &&
+{gb}window f1=4 n1=2 < table.rsf |
+{gb}disfil'''
 expect  = "0:             1         1000"
 
 [[example]]
 title   = "The band must be said"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | {gb}pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 |
+{gb}pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf'''
 expect  = "pairasym: flo= must be given"
 refuses = true
 
@@ -95,7 +104,7 @@ doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "flo"

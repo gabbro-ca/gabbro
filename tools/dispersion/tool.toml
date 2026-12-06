@@ -111,7 +111,10 @@ doc    = "the gather, time on axis 1 and offset on axis 2; stdin when no file is
 
 [[example]]
 title   = "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2"
-cmd     = "{gb}spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | {gb}dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | {gb}disfil"
+cmd     = '''
+{gb}spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |
+{gb}dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 |
+{gb}disfil'''
 expect  = "0:             1   0.98078525"
 
 [[example]]

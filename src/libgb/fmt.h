@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -38,6 +38,17 @@ int gb_fmt_float(char *buf, size_t cap, float v);
  * with 15 real digits keeps every one. for values a tool derives
  * (an origin after pad or window), never for values a user typed. */
 double gb_snap(double v);
+
+/* a derived axis value that is a sum, a + b: gb_snap of the sum, but
+ * never finer than the power of ten at or above 3 DBL_EPSILON
+ * (6.7e-16) of the larger operand, twice what the operands as doubles
+ * can differ from the decimals they name. gb_snap keeps 15 digits of
+ * its argument, so it keeps every digit of a residue that
+ * cancellation leaves: 0.3 - 3 * 0.1 as -5.6e-17 where 0 is meant,
+ * -2 + 201 * 0.01 as 0.0100000000000002 where 0.01 is, and -2 +
+ * 200 * 0.01 as 4.2e-17 where a compiler fuses the product and the
+ * sum. a cancellation to zero is +0. */
+double gb_snap_sum(double a, double b);
 
 /* strict full-token parsers: the whole string, less surrounding
  * whitespace, must be consumed. return 1 on success, 0 on failure. */

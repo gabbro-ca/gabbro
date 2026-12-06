@@ -59,7 +59,11 @@ doc    = "the traces along axis 1; stdin when no file is named. axis 1 needs a p
 
 [[example]]
 title   = "A ramp response through one leaves a cosine at that frequency alone"
-cmd     = "{gb}math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | {gb}filter f=0,0.5 a=0,2 | {gb}threshold value=1e-6 | {gb}disfil"
+cmd     = '''
+{gb}math n1=8 d1=1 result="cos(2*pi*x1/4)" |
+{gb}filter f=0,0.5 a=0,2 |
+{gb}threshold value=1e-6 |
+{gb}disfil'''
 expect  = "0:             1            0           -1            0            1"
 
 [[example]]
