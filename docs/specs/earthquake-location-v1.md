@@ -1,6 +1,25 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 21:17 MST
+Updated 2026-12-04 20:06 MST
+
+**Changed 2026-12-04 17:52 MST, issue #195: double picks or fields
+give double output.** `hypoloc` read double picks and fields and computed in
+float64, but narrowed its locations and `residout=` to float32 at the
+write. The picks, `ttp=` and `tts=` are its data: when one of them is
+double, both outputs are now written as `native_double`, computed in
+double throughout as before; otherwise they are float, the same to the
+byte. `ground=` and `hypo=` are tables and do not decide: the cube is
+read for which nodes are air, and the starts are where the search
+begins, not values that reach the output; `ground=` is read as
+float32 for that test, as before (sect. 3 item 1). A warning numpy
+prints for float input names the lines it did (2026-12-04 18:00 MST). L25
+(sect. 6) is the test. `ddreloc` does the same
+(2026-12-04 17:53 MST): its data are the picks, `ttp=`, `tts=` and `hypo=`,
+whose values an event left out is written with; `ground=`,
+`pairhypo=` and `pairs=` are tables. `pairsout=` follows the output:
+in a double run it is double, which holds every pick index exactly,
+so its refusal at $2^{24}$ picks is a float run's only (sect. 5
+item 6). L25 holds `ddreloc` too.
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -418,18 +437,25 @@ replaced (D5).
 
 **The frame.** Every position is in the velocity cube's frame: x and
 y in metres on its axes 2 and 3, depth in metres, positive down, on
-its axis 1. The tables are float32, so coordinates are kept local:
-a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m (D1).
+its axis 1. The tables of a float run are float32, so coordinates are
+kept local: a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m
+(D1); a run with double data holds them in double (added 2026-12-04
+18:55 MST, issue #195).
 
 **`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
-n3 = y, every spacing positive. `stations=` must be given: float,
-n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
+n3 = y, every spacing positive. `stations=` must be given: float
+or double, n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
 `r0=` (10), `fine=` (0, off), `boxh=` (50), `boxup=` (10),
 `boxdown=` (60), `r0f=` (3), `frac=` (0.8), `step=` (1), `mem=`.
-Output: float, axes 1 to 3 of the cube sampled every `step=` nodes,
-the station on axis 4, seconds.
+Output: float (double when the cube or `stations=` is), axes 1 to 3
+of the cube sampled every `step=` nodes, the station on axis 4,
+seconds. The velocity and `stations=` are
+read as float or double (`native_double`) and the fields are computed
+in double either way: both float give float, the same bytes as
+before, and either double gives the fields as double (added
+2026-12-04 17:45 MST, issue #195, where `ttfield` took float only).
 
-**`hypoloc`**: the input is the picks, named: float, n1 = 5 (event,
+**`hypoloc`**: the input is the picks, named: float or double, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's
 catalogue origin time, uncertainty in s). `ttp=`, `ground=` (the
 cube, for its surface) and `hypo=` (n1 at least 3: x, y, depth of
@@ -438,8 +464,10 @@ each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
 (0), `residout=`, `boot=` (none, sect. 4 item 9). Output: float,
-n1 = 13 (x, y, depth, origin shift, weighted rms, median absolute
-residual, picks with weight, iterations, converged, held at the
+double when the picks, `ttp=` or `tts=` are double (as is
+`residout=`; `ground=` and `hypo=` do not decide, #195), n1 = 13
+(x, y, depth, origin shift, weighted rms, median absolute residual,
+picks with weight, iterations, converged, held at the
 ground, start kept, shallowest and deepest near-best depth), n2 =
 events.
 
@@ -486,8 +514,10 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 `h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
 `hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5;
 `pairs=` (none) and `pairsout=` (none), sect. 5 item 6.
-Output: float, n1 = 6 (x, y, depth, origin shift, relocated, rows of
-weight), n2 = events; the header keys `ddreloc_rms=` and
+Output: float, double when the picks, `ttp=`, `tts=` or `hypo=`
+are double (as is `pairsout=`; `ground=`, `pairhypo=` and `pairs=`
+do not decide, #195), n1 = 6 (x, y, depth, origin shift, relocated,
+rows of weight), n2 = events; the header keys `ddreloc_rms=` and
 `ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
 seed of a replicate.
 
@@ -511,9 +541,9 @@ seed of a replicate.
 - a `pairs=` that is not n1 = 2, holds no row, an index that is not a
   whole number or is outside the picks table, or a row of two picks of
   one event or of different stations or phases; `pairs=` with
-  `pairhypo=`; and `pairsout=` with $2^{24}$ picks or more, which
-  float32 indices do not hold exactly, before anything is written
-  (sect. 5 item 6).
+  `pairhypo=`; and, in a float run, `pairsout=` with $2^{24}$ picks
+  or more, which float32 indices do not hold exactly, before anything
+  is written (sect. 5 item 6).
 
 An event of `hypo=` off the grid of `ttp=`, its x or y before the
 first or past the last node or its depth below the last node, is not
@@ -771,7 +801,7 @@ grid and which had too few rows.
    The bootstrap of a relocation is then one `hypoloc` and one
    `ddreloc` per seed, the latter with `pairhypo=` the full-data
    `hypoloc` table; the spread of the replicates is the caller's.
-6. **Given rows.** With `pairs=` (float, n1 = 2: pick $a$, pick $b$,
+6. **Given rows.** With `pairs=` (float or double, n1 = 2: pick $a$, pick $b$,
    indices into the picks table) the rows are those, in that order,
    and item 1 is not run (`maxsep=`, `maxngh=`, `minlnk=`,
    `pairhypo=` unused; `pairhypo=` with it is refused). A row's two
@@ -779,7 +809,8 @@ grid and which had too few rows.
    is the two events of its rows, counted in `ddreloc_pairs=`. With
    `pairsout=` the rows used, found or given, are written in that
    layout, so the rows of one run can be given to another with rows
-   added.
+   added: float, exact below $2^{24}$ picks, or double in a double run
+   (#195), exact for any count.
 
 ## 6. Verification, the plan this spec is
 
@@ -991,6 +1022,30 @@ this spec, and `tests/tools/parity_location.py` for the source:
   deep with one at 6510 m. With `below=1700` and the `ground=` of L23
   whose surface is 500 m deeper over the cluster, every event is
   written on the last node, 1900 m deep.
+- **L25, double through** (#195, 2026-12-04 17:52 MST): the three
+  events of L3, their picks with 10 ms of noise, and L3's fields moved by 1 to 2 ns,
+  each value one float32 cannot hold. `hypoloc` with double picks, a
+  double `ttp=`, a double `tts=`, and double picks and fields, the
+  others float: the locations and `residout=` are `native_double`,
+  each pick's residual equals the fields read trilinearly in float64
+  (sect. 4 item 1) at the location written, less its origin shift, to
+  $10^{-12}$ of the times, and column 6 equals the median of their
+  absolute values to a relative $10^{-12}$. A double `ground=` and a
+  double `hypo=` of the same values, with float picks and fields,
+  write `native_float`, the float run to the byte [control]. The five
+  events of L5 moved off the nodes by up to 20 m, by amounts float32
+  cannot hold, their picks read from the moved fields at those places
+  in float64, and `hypo=` the places and origin shifts themselves, but
+  event 3 given 90 m below the last node: `ddreloc` with double picks,
+  `ttp=` and `hypo=` writes the relocations and `pairsout=` as
+  `native_double`, each other event relocated and written where it is
+  to a relative $10^{-12}$, its origin shift to $10^{-12}$ s, and event
+  3 exactly as given; its double `pairsout=` given back as `pairs=`
+  gives the same relocation to the byte. Double picks, `ttp=`,
+  `hypo=` or `tts=` alone among float inputs write `native_double`. A
+  double `ground=` and `pairhypo=`, or a double `pairs=`, of the
+  values of the float run's, write `native_float`, the float run to
+  the byte [control].
 
 ## 7. Out of scope, on purpose
 

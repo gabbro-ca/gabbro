@@ -355,8 +355,8 @@ static const char *const refs_bandpass[] = {
 
 static const gb_param params_beamsteer[] = {
     { "recs",  "string", NULL,
-      "receiver coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receiver coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL },
     { "pmax",  "float",  "none",
       "the grid's half-width in slowness, s/m; must be given and "
       "positive", NULL },
@@ -378,7 +378,7 @@ static const char desc_beamsteer[] =
     "(docs/specs/surface-wave-v1.md sect. 4). The input is the\n"
     "windowed volume of the QC chain, time on axis 1, receivers on\n"
     "axis 2, windows on axis 3, with recs= the receiver coordinates as\n"
-    "xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =\n"
+    "xcorr takes them: float or double, n1 = 2 (x then y, in metres), n2 =\n"
     "receivers. For every point of a square grid of horizontal\n"
     "slowness p = (px, py), each in -pmax= to pmax= over np= points\n"
     "(odd, so the grid has a centre at zero), the beam undoes the\n"
@@ -398,13 +398,17 @@ static const char desc_beamsteer[] =
     "the hour. The polar picture, apparent velocity 1/|p| and\n"
     "backazimuth, is the plot's. Each window's own circular transform\n"
     "is used; taper first when wrap matters. The whole input is held\n"
-    "in memory. Float data only; run dd first for anything else.\n";
+    "in memory. Float or double data, and the output keeps the input's\n"
+    "type: a double input is held and its panels summed in double,\n"
+    "where a float one sums float panels under stack=y, as it always\n"
+    "has. recs= is a table of coordinates, so its type does not set\n"
+    "the output's. Run dd first for anything else.\n";
 static const char *const usage_beamsteer[] = {
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
 };
 static const gb_input inputs_beamsteer[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_beamsteer[] = {
@@ -1048,10 +1052,10 @@ static const gb_param params_ddreloc[] = {
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
     { "hypo",     "string", NULL,
-      "the absolute locations: float, n1 at least 4 (x, y, depth in "
-      "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given; an event off the grid of the fields "
-      "is left out and written as given", NULL },
+      "the absolute locations: float or double, n1 at least 4 (x, "
+      "y, depth in m, origin shift in s), one column per event, as "
+      "hypoloc writes; must be given; an event off the grid of the "
+      "fields is left out and written as given", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -1110,12 +1114,14 @@ static const gb_param params_ddreloc[] = {
       "from in place of hypo=, the full-data positions of a "
       "bootstrap", NULL },
     { "pairs",    "string", NULL,
-      "the rows as given in place of finding them: float, n1 = 2 "
-      "(pick a, pick b, indices into the picks table), one row "
-      "each; maxsep=, maxngh=, minlnk= and pairhypo= unused", NULL },
+      "the rows as given in place of finding them: float or double, "
+      "a table that does not decide the type, n1 = 2 (pick a, pick "
+      "b, indices into the picks table), one row each; maxsep=, "
+      "maxngh=, minlnk= and pairhypo= unused", NULL },
     { "pairsout", "string", NULL,
-      "where to write the rows used, found or given: float, n1 = 2 "
-      "(pick a, pick b), the layout of pairs=", NULL },
+      "where to write the rows used, found or given: float, double "
+      "in a double run (then for any count of picks), n1 = 2 (pick "
+      "a, pick b), the layout of pairs=", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1152,13 +1158,15 @@ static const char desc_ddreloc[] =
     "that ends at a depth that is not finite stops the run. verbose=y\n"
     "prints each iteration on stderr. Runs in the python package (numpy\n"
     "only), the fields read as a memory map; the output is a named file.\n"
-    "Float data only.\n";
+    "Float or double data: double picks, ttp=, tts= or hypo= give the\n"
+    "output and pairsout= as double (native_double), computed in double;\n"
+    "ground=, pairhypo= and pairs= are tables and do not decide the type.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
 };
 static const gb_input inputs_ddreloc[] = {
-    { "picks.rsf", "one", "float",
+    { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
 };
 static const gb_example examples_ddreloc[] = {
@@ -1523,7 +1531,8 @@ static const gb_param params_dispersion[] = {
     { "fmax",    "float",  "nyquist",
       "the highest frequency kept, in cycles per time unit", NULL },
     { "x",       "string", NULL,
-      "a float file of one offset per trace, in place of o2 and d2", NULL },
+      "a float or double file of one offset per trace, in place of "
+      "o2 and d2", NULL },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
@@ -1552,7 +1561,7 @@ static const char desc_dispersion[] =
     "offgather writes one, would have its acausal lags taken for\n"
     "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
     "or from x=, a\n"
-    "float file of one offset per trace, so an irregular gather needs\n"
+    "float or double file of one offset per trace, so an irregular gather needs\n"
     "no resampling. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
@@ -1606,14 +1615,16 @@ static const char desc_dispersion[] =
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
     "refused. The tool never gains, mutes, or filters; do that first.\n"
-    "The gather is held whole in memory. Float data only; run dd\n"
-    "first for anything else.\n";
+    "The gather is held whole in memory. Float or double data: a\n"
+    "double gather's panel is kept and fnorm= divided in double, a\n"
+    "float one's in float, as always; the output takes the gather's\n"
+    "type, not x='s. Run dd first for anything else.\n";
 static const char *const usage_dispersion[] = {
     "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
 };
 static const gb_input inputs_dispersion[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dispersion[] = {
@@ -1679,12 +1690,14 @@ static const char *const refs_dix[] = {
 
 static const gb_param params_eikonal[] = {
     { "recs",            "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given; a double one makes "
+      "the outputs double, as a double volume does", NULL },
     { "ref",             "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, the near field, the "
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency, a double one making the outputs "
+      "double; it chooses the phase cycle, the near field, the "
       "stack's moveout, the continuity's reduced time and the "
       "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
@@ -1814,7 +1827,7 @@ static const gb_param params_eikonal[] = {
       "the sources over its mean", NULL },
     { "hitsout",         "string", NULL,
       "where to write the sources in each cell's phase sums, the "
-      "map's axes", NULL },
+      "map's axes; a count, float whatever the input", NULL },
     { "anisout",         "string", NULL,
       "where to write the phase anisotropy amplitude over the "
       "isotropic slowness, zero where no fit was made", NULL },
@@ -1893,13 +1906,14 @@ static const char desc_eikonal[] =
     "fastout=, groupanisout= and groupfastout= the anisotropy and fast\n"
     "azimuth where the fit was made, zero elsewhere. The sources run in\n"
     "sequence, a master's slab at a time, and their stations in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. Float data only.\n";
+    "(OpenMP) with the same bytes at any thread count. Float or double;\n"
+    "double in, double out.\n";
 static const char *const usage_eikonal[] = {
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
 };
 static const gb_input inputs_eikonal[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_eikonal[] = {
@@ -2727,9 +2741,10 @@ static const gb_param params_hypoloc[] = {
       "a node spacing plus h= of a column with no ground is not "
       "marked converged: the fields hold no travel time there", NULL },
     { "hypo",     "string", NULL,
-      "the start positions: float, n1 at least 3 (x, y, depth in "
-      "metres), one column per event, each on the grid of ttp= or "
-      "above it and over a column with ground; must be given", NULL },
+      "the start positions: float or double, a table that does not "
+      "decide the type, n1 at least 3 (x, y, depth in metres), one "
+      "column per event, each on the grid of ttp= or above it and "
+      "over a column with ground; must be given", NULL },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
@@ -2845,14 +2860,14 @@ static const char desc_hypoloc[] =
     "centimetres: a smaller h=, a smaller steptol=, or both find it, each\n"
     "at a cost (see h= and steptol= below, and D13 of the spec). Runs in\n"
     "the python package (numpy only), the fields read as a memory map; the\n"
-    "outputs are named files. Float data only.\n";
+    "outputs are named files. Float or double data.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
 };
 static const gb_input inputs_hypoloc[] = {
-    { "picks.rsf", "one", "float",
-      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+    { "picks.rsf", "one", "float or double",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type" },
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",
@@ -6260,8 +6275,8 @@ static const gb_example examples_transp[] = {
 
 static const gb_param params_ttfield[] = {
     { "stations", "string", NULL,
-      "the station coordinates: float, n1 = 3 (x, y, depth in "
-      "metres), n2 = stations; must be given", NULL },
+      "the station coordinates: float or double, n1 = 3 (x, y, "
+      "depth in metres), n2 = stations; must be given", NULL },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
       "air, m/s", NULL },
@@ -6309,7 +6324,7 @@ static const char desc_ttfield[] =
     "in metres, every spacing positive. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
-    "float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
+    "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
     "stations. By reciprocity each station is a source: its field is the\n"
     "first-arrival time from the station to every node, which is the time\n"
     "from an event at that node to the station. The times are solved by\n"
@@ -6355,20 +6370,21 @@ static const char desc_ttfield[] =
     "height at its slowness, so that the field interpolates smoothly up to\n"
     "the surface; a node without a time otherwise (a column with no ground,\n"
     "air below the ground, ground the march cannot reach) takes the field's\n"
-    "largest time, and stderr counts them. Output: float, the cube's axes\n"
-    "1 to 3 sampled every step= nodes, the station on axis 4, seconds.\n"
+    "largest time, and stderr counts them. Output: float (double when the\n"
+    "cube or stations= is), the cube's axes 1 to 3 sampled every step=\n"
+    "nodes, the station on axis 4, seconds.\n"
     "The cube, its slowness, and one set of marcher arrays per thread\n"
     "(about 25 bytes a node, more with fine=) are held in memory, with the\n"
     "output; the stations run in parallel, as many at once as mem= allows,\n"
     "the same bytes at any thread count. A station whose column has no\n"
     "ground, or whose start finds none, refuses the run and is named.\n"
-    "Float data only.\n";
+    "Float or double data.\n";
 static const char *const usage_ttfield[] = {
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf [air=0] [r0=10] [fine=0] [boxh=50] [boxup=10] [boxdown=60] [r0f=3] [frac=0.8] [order=2] [step=1] [mem=...] vel.rsf tt.rsf",
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf",
 };
 static const gb_input inputs_ttfield[] = {
-    { "vel.rsf", "one", "float",
+    { "vel.rsf", "one", "float or double",
       "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_ttfield[] = {

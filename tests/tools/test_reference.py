@@ -6584,6 +6584,143 @@ def test_dispersion(build, work):
     check('pickpanel qmin= above the panel ends the curve at once',
           p.returncode == 0 and np.count_nonzero(read_output(pk)) <= 1)
 
+    ## float64 in, float64 out (issue #195): a double gather is held,
+    ## transformed and its panel kept in double, fnorm= dividing in
+    ## double, where a float gather's panel is float. the gather and the
+    ## offsets hold values float32 cannot, so a narrowing anywhere fails
+    ## the double tolerance
+    x64 = x + 1e-7 * np.arange(nx) ** 2                    # [m]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ph64 = np.exp(-1j * 2 * np.pi * f[None, :] * x64[:, None]
+                      / np.where(c > 0, c, 1.0)[None, :])
+    u64  = np.fft.irfft(w[None, :] * ph64, n, axis=-1)
+    ax64 = [rsf.Axis(n, d, 0.0, 'Time', 's'),
+            rsf.Axis(nx, dx, 0.0, 'Offset', 'm')]
+    src8 = work / 'disp_in64.rsf'
+    write_double(src8, u64, ax64)
+    xf8  = work / 'disp_x64.rsf'
+    write_double(xf8, x64, [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    out8 = work / 'disp_out64.rsf'
+    for extra, norm, fn in [([], True, False), (['fnorm=y'], True, True),
+                            (['norm=n'], False, False),
+                            (['norm=n', 'fnorm=y'], False, True)]:
+        name = ' '.join(['x= double'] + extra)
+        p = run(build, 'dispersion', *args, f'x={xf8}', *extra, src8,
+                out=out8)
+        check(f'dispersion {name} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref, _, _ = dispersion_ref(u64, d, x64, vmin, vmax, nv, 5.0, 38.0,
+                                   norm=norm)
+        if fn:
+            ref = ref / ref.max(axis=0)
+        g8 = read_output(out8)
+        check(f'dispersion {name} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'dispersion {name} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == ref.shape and
+              np.allclose(g8, ref, rtol=DTOL, atol=DTOL * ref.max()),
+              f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
+
+    ## offsets from axis 2 are computed in double for a double gather.
+    ## o2 and d2 hold values float32 cannot, so narrowing the offsets
+    ## fails the double tolerance
+    o2a, d2a = 3.000000001, 12.345678912                   # [m]
+    xa  = o2a + np.arange(nx) * d2a                        # [m]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        pha = np.exp(-1j * 2 * np.pi * f[None, :] * xa[:, None]
+                     / np.where(c > 0, c, 1.0)[None, :])
+    ua  = np.fft.irfft(w[None, :] * pha, n, axis=-1)
+    srca = work / 'disp_in64a.rsf'
+    write_double(srca, ua, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                            rsf.Axis(nx, d2a, o2a, 'Offset', 'm')])
+    p = run(build, 'dispersion', *args, srca, out=out8)
+    if p.returncode == 0:
+        ref, _, _ = dispersion_ref(ua, d, xa, vmin, vmax, nv, 5.0, 38.0)
+        check('dispersion axis-2 offsets on double match numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion axis-2 offsets on double runs', False, p.stderr)
+
+    ## a two-sided double x= and offsets=causal keep the positive
+    ## branch, its traces moved in double
+    xs8  = np.concatenate([-x64[1:6][::-1], x64])
+    us8  = np.concatenate([u64[1:6][::-1] * 0.5, u64])
+    srcs = work / 'disp_in64s.rsf'
+    write_double(srcs, us8, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                             rsf.Axis(len(xs8), 1.0, 0.0, 'Trace', None)])
+    xfs  = work / 'disp_x64s.rsf'
+    write_double(xfs, xs8, [rsf.Axis(len(xs8), 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xfs}', 'offsets=causal', srcs,
+            out=out8)
+    if p.returncode == 0:
+        keep = xs8 > 0
+        ref, _, _ = dispersion_ref(us8[keep], d, xs8[keep], vmin, vmax, nv,
+                                   5.0, 38.0)
+        check('dispersion offsets=causal on double matches numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion offsets=causal on double runs', False, p.stderr)
+
+    ## x= is a table of offsets, not samples: the output's type follows
+    ## the gather. a double gather with a float x= is double, the
+    ## offsets widened exactly; a float gather with a double x= is float
+    xf4 = work / 'disp_x32.rsf'
+    write_input(xf4, x64.astype('=f4'), [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf4}', src8, out=out8)
+    if p.returncode == 0:
+        ref, _, _ = dispersion_ref(u64, d, x64.astype('=f4').astype('=f8'),
+                                   vmin, vmax, nv, 5.0, 38.0)
+        check('dispersion double gather, float x= is double and matches '
+              'numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'{out_format(out8)} max diff '
+              f'{np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('dispersion double gather, float x= runs', False, p.stderr)
+    p = run(build, 'dispersion', *args, f'x={xf8}', src, out=out8)
+    check('dispersion float gather, double x= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(xf8, x, [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf8}', src, out=out8)
+    check('dispersion [control] a double x= of float32 values gives a '
+          'float gather its float bytes',
+          p.returncode == 0 and
+          read_output(out8).tobytes() == got.tobytes(), p.stderr)
+    p = run(build, 'dispersion', *args, src, out=out8)
+    check('dispersion [control] a float gather still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## a float gather and its panel stay float (#195): the double run's
+    ## peak exceeds the float run's by at least half of the 4 bytes a
+    ## sample the gather gains
+    peaks = []
+    rngm  = np.random.default_rng(20261204)
+    big   = rngm.standard_normal((8, 200_000))
+    for name, fmt in (('disp_mem32', 'native_float'),
+                      ('disp_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 10.0, 10.0, 'Offset', 'm')],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'dispersion',
+                           ['vmin=100', 'vmax=500', 'nv=5', 'fmin=10',
+                            'fmax=10.01'], msrc, work / f'{name}_out.rsf')
+        check(f'dispersion {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('dispersion holds a float gather as float: its peak memory is '
+          'below the double run\'s by the gather',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 def beamsteer_ref(win, d, xy, x0, pmax, npnt, flo=None, fhi=None):
     n  = win.shape[-1]
@@ -6677,6 +6814,115 @@ def test_beamsteer(build, work):
     check('beamsteer refuses an even np=', p.returncode != 0)
     p = run(build, 'beamsteer', f'pmax={pmax}', src, out=out)
     check('beamsteer refuses a missing recs=', p.returncode != 0)
+
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## its panels summed in double, where a float input's stack=y sums
+    ## float panels. the windows are numpy's float64 irfft and the
+    ## receivers lie at UTM size, values float32 cannot hold
+    xy8  = xy + [500000.123456789, 4100000.987654321]       # [m]
+    x08  = xy8.mean(axis=0)
+    arr8 = np.stack(wins)
+    src8 = work / 'bs_in64.rsf'
+    write_double(src8, arr8, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Window', None)])
+    rf8  = work / 'bs_recs64.rsf'
+    write_double(rf8, xy8, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    out8 = work / 'bs_out64.rsf'
+    grid = [f'pmax={pmax}', f'np={npnt}']
+    for extra, xr, kw in [([], x08, {}), (['ref=0'], xy8[0], {}),
+                          (['fmin=8', 'fmax=20'], x08,
+                           dict(flo=8.0, fhi=20.0))]:
+        name = ' '.join(['recs= double'] + extra)
+        p = run(build, 'beamsteer', f'recs={rf8}', *grid, *extra, src8,
+                out=out8)
+        check(f'beamsteer {name} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([beamsteer_ref(a8, d, xy8, xr, pmax, npnt, **kw)[0]
+                        for a8 in arr8])
+        g8  = read_output(out8)
+        check(f'beamsteer {name} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'beamsteer {name} on double matches numpy float64 to '
+              f'{DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == ref.shape and
+              np.allclose(g8, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - ref)) if g8.shape == ref.shape else g8.shape}')
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, 'stack=y', src8,
+            out=out8)
+    if p.returncode == 0:
+        ref = sum(beamsteer_ref(a8, d, xy8, x08, pmax, npnt)[0]
+                  for a8 in arr8)
+        check('beamsteer stack=y on double sums the panels in double',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer stack=y on double runs', False, p.stderr)
+
+    ## recs= is a table of coordinates, not samples: the output's type
+    ## follows the input. a double input with a float recs= is double,
+    ## the coordinates widened exactly; a float input with a double
+    ## recs= is float
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, src8, out=out8)
+    if p.returncode == 0:
+        ref = np.stack([beamsteer_ref(a8, d, xy, x0, pmax, npnt)[0]
+                        for a8 in arr8])
+        check('beamsteer double input, float recs= is double and matches '
+              'numpy float64',
+              out_format(out8) == 'native_double' and
+              np.allclose(read_output(out8), ref, rtol=DTOL, atol=DTOL),
+              f'{out_format(out8)} max diff '
+              f'{np.max(np.abs(read_output(out8) - ref))}')
+    else:
+        check('beamsteer double input, float recs= runs', False, p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer float input, double recs= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(rf8, xy, [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    p = run(build, 'beamsteer', f'recs={rf8}', *grid, src, out=out8)
+    check('beamsteer [control] a double recs= of float32 values gives a '
+          'float input its float bytes',
+          p.returncode == 0 and
+          read_output(out8).tobytes() == got.tobytes(), p.stderr)
+    p = run(build, 'beamsteer', f'recs={rf}', *grid, 'stack=y', src,
+            out=out8)
+    check('beamsteer [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## a float input and its panels stay float (#195): the double run's
+    ## peak exceeds the float run's by at least half of the 4 bytes a
+    ## sample the input gains
+    peaks = []
+    rngm  = np.random.default_rng(20261204)
+    big   = rngm.standard_normal((8, 200_000))
+    rfm   = work / 'bs_mem_recs.rsf'
+    write_input(rfm, (np.arange(16).reshape(8, 2) * 10.0).astype('=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(8, 1.0, 0.0, 'Receiver', None)])
+    for name, fmt in (('bs_mem32', 'native_float'),
+                      ('bs_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, 'Receiver', None)],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'beamsteer',
+                           [f'recs={rfm}', 'pmax=1e-3', 'np=3', 'fmin=10',
+                            'fmax=10.01'], msrc, work / f'{name}_out.rsf')
+        check(f'beamsteer {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('beamsteer holds a float input as float: its peak memory is '
+          'below the double run\'s by the input',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
 ## ---- pickdisp --------------------------------------------------------
@@ -9162,6 +9408,50 @@ def eq_gradient_time(zs, zr, rh, v0, g):
     return np.arccosh(1.0 + g * g * (rh ** 2 + (zr - zs) ** 2) / (2.0 * vs * vr)) / g
 
 
+def eq_start_ref(v, z0, d, src, r0n=10.0):
+    """the times ttfield keeps inside its start level (sect. 3 item 2),
+    in numpy float64: each ground node within r0 + 2 d of the station
+    gets its length times the mean slowness of 24 midpoints, read
+    trilinearly from the slowness, the air above a column's ground
+    given that ground's slowness; the level is the earliest such time
+    on the shell r0 to r0 + d, and the nodes earlier than it keep
+    theirs. v is (y, x, depth), every spacing d, depth from z0, x and
+    y from 0, ground under air in every column. returns the times
+    and the mask of the nodes inside the level."""
+    n3, n2, n1 = v.shape
+    gnd = np.isfinite(v) & (v > 0)
+    top = np.argmax(gnd, axis=2)
+    slo = np.where(gnd, 1.0 / np.where(gnd, v, 1.0), 0.0)
+    slo = np.where(np.arange(n1) < top[..., None], np.take_along_axis(slo, top[..., None], axis=2), slo)
+
+    def interp(x, y, z):
+        fx = np.clip(x / d, 0.0, n2 - 1.000001)
+        fy = np.clip(y / d, 0.0, n3 - 1.000001)
+        fz = np.clip((z - z0) / d, 0.0, n1 - 1.000001)
+        ix, iy, iz = np.floor(fx).astype(int), np.floor(fy).astype(int), np.floor(fz).astype(int)
+        ax, ay, az = fx - ix, fy - iy, fz - iz
+        out = 0.0
+        for a in (0, 1):
+            for b in (0, 1):
+                for c in (0, 1):
+                    out = out + ((az if a else 1 - az) * (ay if b else 1 - ay) * (ax if c else 1 - ax)
+                                 * slo[iy + b, ix + c, iz + a])
+        return out
+
+    sx, sy, sz = src
+    yg, xg, zg = np.meshgrid(d * np.arange(n3), d * np.arange(n2), z0 + d * np.arange(n1), indexing='ij')
+    r    = np.sqrt((xg - sx) ** 2 + (yg - sy) ** 2 + (zg - sz) ** 2)
+    col  = gnd[int(np.clip(np.rint(sy / d), 0, n3 - 1)), int(np.clip(np.rint(sx / d), 0, n2 - 1))]
+    r0   = max(r0n * d, (z0 + d * np.argmax(col) - sz) + d)
+    u    = (np.arange(24) + 0.5) / 24
+    t    = np.full(v.shape, np.inf)
+    near = gnd & (r < r0 + 2 * d)
+    t[near] = r[near] * np.mean([interp(sx + q * (xg[near] - sx), sy + q * (yg[near] - sy),
+                                        sz + q * (zg[near] - sz)) for q in u], axis=0)
+    tc = t[gnd & (r >= r0) & (r < r0 + d)].min()
+    return t, near & (t < tc)
+
+
 def test_ttfield(build, work):
     d   = 50.0
     src = (1000.0, 1000.0, 0.0)
@@ -9247,8 +9537,8 @@ def test_ttfield(build, work):
                     dtype='int32', data_format='native_int') as wr:
         wr.array[:] = np.array([[1000, 1000, 0]], dtype='=i4')
     p = run(build, 'ttfield', f'stations={ints}', cube, out=work / 'eq_bad.rsf')
-    check('ttfield L6 a stations= that is not float is refused as that, not as ended early',
-          p.returncode != 0 and 'stations= is not float data' in p.stderr and 'ended early' not in p.stderr,
+    check('ttfield L6 a stations= that is not float or double is refused as that, not as ended early',
+          p.returncode != 0 and 'stations= is not float or double data' in p.stderr and 'ended early' not in p.stderr,
           p.stderr)
 
     ## sect. 3 item 6: stderr counts the nodes given the largest time, those
@@ -9311,6 +9601,77 @@ def test_ttfield(build, work):
             check(f'ttfield L11 cells finer in {lab}, {lev}: every time within 5 ms and 2 per cent of the exact',
                   bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
                   f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
+
+    ## float64 in, float64 out (issue #195): a gradient cube and a buried
+    ## station of values float32 cannot hold; the times inside the start
+    ## level against eq_start_ref to DTOL, the cube and stations= double,
+    ## each double with the other float, and both float as the control
+    zd  = -2 * d + d * np.arange(41)
+    v64 = np.broadcast_to(np.where(zd >= 0, 3000.123456789 + 0.4321234567 * np.clip(zd, 0, None), 0.0),
+                          (41, 41, 41)).copy()
+    s64 = np.array([[1000.0000001234, 999.9999996543, 100.0000000123]])
+    eax = [rsf.Axis(41, d, float(zd[0]), 'Depth', 'm'), rsf.Axis(41, d, 0.0, 'x', 'm'), rsf.Axis(41, d, 0.0, 'y', 'm')]
+    sax = [rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)]
+    write_double(work / 'eq_v64.rsf', v64, eax)
+    write_input(work / 'eq_v32.rsf', v64.astype('=f4'), eax)
+    write_double(work / 'eq_s64.rsf', s64, sax)
+    write_input(work / 'eq_s32.rsf', s64.astype('=f4'), sax)
+    v32w, s32w = v64.astype('=f4').astype('=f8'), s64.astype('=f4').astype('=f8')
+    for lab, vin, sin, vref, sref, fmt, tol in (
+            ('a double cube and stations=', 'v64', 's64', v64, s64, 'native_double', DTOL),
+            ('a float cube and a double stations=', 'v32', 's64', v32w, s64, 'native_double', DTOL),
+            ('a double cube and a float stations=', 'v64', 's32', v64, s32w, 'native_double', DTOL),
+            ('[control] a float cube and stations=', 'v32', 's32', v64, s64, 'native_float', None)):
+        out = work / 'eq_tt64.rsf'
+        p   = run(build, 'ttfield', f'stations={work / f"eq_{sin}.rsf"}', work / f'eq_{vin}.rsf', out=out)
+        check(f'ttfield on {lab} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'ttfield on {lab} writes {fmt}', out_format(out) == fmt, out_format(out))
+        ref, inner = eq_start_ref(vref, zd[0], d, tuple(sref[0]))
+        got = read_output(out)[0].astype('=f8')
+        err = np.abs(got[inner] - ref[inner])
+        far = ref[inner] > 1e-3
+        rel = (err[far] / ref[inner][far]).max()
+        if tol is None:
+            check(f'ttfield {lab}: narrowed, so its start misses the float64 times by more than 1e-9',
+                  bool(inner.sum() > 100 and rel > 1e-9), f'{inner.sum()} nodes, max relative {rel:.3g}')
+        else:
+            check(f'ttfield on {lab}: the {inner.sum()} times inside the start level match numpy float64 to {tol:g}',
+                  bool(inner.sum() > 100 and np.all(err <= tol * ref[inner])), f'max relative {rel:.3g}')
+
+    ## the whole field in double: L1's gradient cube widened to double
+    ## gives, narrowed, the float run's bytes on one level and on two,
+    ## and holds times float32 cannot
+    gcube, _ = eq_cube(work, 'gradient', cases[1][1])
+    with rsf.create(work / 'eq_gradient64.rsf', axes=rsf.open(gcube).axes, data_format='native_double') as wr:
+        wr.array[:] = read_output(gcube)
+    for lab, extra in (('one level', []), ('two levels', ['fine=10', 'boxh=15', 'boxup=4', 'boxdown=20'])):
+        o32, o64 = work / 'eq_ttg32.rsf', work / 'eq_ttg64.rsf'
+        p1 = run(build, 'ttfield', f'stations={sta}', *extra, gcube, out=o32)
+        p2 = run(build, 'ttfield', f'stations={sta}', *extra, work / 'eq_gradient64.rsf', out=o64)
+        check(f'ttfield {lab} on the gradient cube, float and double, runs',
+              p1.returncode == 0 and p2.returncode == 0, p1.stderr + p2.stderr)
+        if p1.returncode != 0 or p2.returncode != 0:
+            continue
+        a, b = read_output(o32), read_output(o64)
+        check(f'ttfield {lab}: the double field narrowed is the float field to the byte, and holds times float32 cannot',
+              b.dtype == np.float64 and np.array_equal(b.astype('=f4'), a) and bool(np.any(b != b.astype('=f4'))),
+              f'{b.dtype}, {int(np.sum(b.astype("=f4") != a))} nodes differ')
+        check(f'ttfield {lab}: the double run counts on stderr what the float run counts',
+              p1.stderr.split(' s on ')[-1] == p2.stderr.split(' s on ')[-1], p1.stderr + p2.stderr)
+
+    ## a float run holds its fields as float (#195): forty stations of
+    ## 41 x 41 x 41 nodes, and the double run's peak above the float
+    ## run's by at least half the four bytes a node more it holds
+    many = eq_table(work, 'sta40', [(200.0 + 40.0 * k, 300.0 + 30.0 * k, 0.0) for k in range(40)])
+    peaks = []
+    for c in (cube, work / 'eq_gradient64.rsf'):
+        rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
+        check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('ttfield holds a float run\'s fields as float: its peak memory is below the double run\'s',
+          peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
 def eq_located_setup(build, work):
@@ -9673,6 +10034,109 @@ def test_hypoloc(build, work):
             check('hypoloc L20 the summary line counts the events beside a column with no ground as not converged',
                   '; converged 1,' in p.stderr and '; 2 beside a column with no ground, not marked converged' in p.stderr, p.stderr)
 
+    ## L25: double through (issue #195). the picks, ttp= and tts= are the
+    ## data: one of them double gives the locations and residout= as
+    ## double, computed in double; ground= and hypo= are tables and do not
+    ## decide. the events of L3 with 10 ms of noise on their picks, and
+    ## fields moved by a nanosecond or two, values float32 cannot hold;
+    ## each pick's residual is held to a trilinear reading of the fields
+    ## in float64 at the location written, and column 6 to their median
+    a25  = list(rsf.open(ttp).axes)
+    r25  = np.array(eq_picks(f, zax, events, tau))
+    r25[:, 3] += np.random.default_rng(25).normal(0, 0.01, len(r25))
+    pk64 = work / 'eq_pk64.rsf'
+    write_double(pk64, r25, [rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(r25), 1.0, 0.0, None, None)])
+    pk32 = eq_table(work, 'pk32', r25)
+    g64  = f + 1e-9 * np.random.default_rng(26).uniform(1.0, 2.0, f.shape)
+    tp64 = work / 'eq_ttp64.rsf'
+    ts64 = work / 'eq_tts64.rsf'
+    write_double(tp64, g64, a25)
+    write_double(ts64, 1.75 * g64, a25)
+    check('hypoloc L25 the double picks and fields hold values float32 cannot',
+          bool(np.isfinite(g64).all() and (r25[:, 3] != r25[:, 3].astype('=f4')).all()
+               and (g64 != g64.astype('=f4')).all()))
+    t32 = r25[:, 3].astype('=f4').astype('=f8')
+    for name, pk, tt, args, gp, gs in (
+            ('double picks',              pk64, r25[:, 3], [f'ttp={ttp}', 'vpvs=1.75'],        f,   None),
+            ('a double ttp=',             pk32, t32,       [f'ttp={tp64}', 'vpvs=1.75'],       g64, None),
+            ('a double tts=',             pk32, t32,       [f'ttp={ttp}', f'tts={ts64}'],      f,   1.75 * g64),
+            ('double picks and fields',   pk64, r25[:, 3], [f'ttp={tp64}', f'tts={ts64}'],     g64, 1.75 * g64)):
+        out, rso = work / 'eq_abs64.rsf', work / 'eq_res64.rsf'
+        p = run(build, 'hypoloc', *args, f'ground={cube}', f'hypo={hypo}', f'residout={rso}', pk, out=out)
+        check(f'hypoloc L25 {name} writes the locations and residout= as native_double',
+              p.returncode == 0 and out_format(out) == 'native_double' and out_format(rso) == 'native_double',
+              p.stderr + ' '.join(out_format(x) for x in (out, rso) if x.exists()))
+        if p.returncode != 0:
+            continue
+        h   = read_output(out).reshape(3, 13).astype('=f8')
+        got = read_output(rso).astype('=f8')
+        ref = np.empty(len(r25))
+        for k, (e, s, ph) in enumerate(r25[:, :3].astype(int)):
+            x, y, z = h[e, :3]
+            tq      = eq_trilinear(gp, a25, x, y, z)[s] if ph == 0 or gs is None else eq_trilinear(gs, a25, x, y, z)[s]
+            ref[k]  = tt[k] - h[e, 3] - (1.75 * tq if ph == 1 and gs is None else tq)
+        check(f'hypoloc L25 {name}: each residual equals the fields read in float64 at the location written, '
+              'to 1e-12 of the times', bool(np.abs(got - ref).max() <= 1e-12 * np.abs(tt).max()),
+              f'{np.abs(got - ref).max()}')
+        mis = np.array([np.median(np.abs(ref[r25[:, 0] == e])) for e in range(3)])
+        check(f'hypoloc L25 {name}: the median absolute residual of each event equals theirs to 1e-12',
+              bool(np.abs(h[:, 5] / mis - 1).max() < 1e-12), f'{h[:, 5]} against {mis}')
+    ## [control] a double ground= and a double hypo= of the same values,
+    ## with float picks and fields: native_float, the float run to the byte
+    gd = work / 'eq_cube64.rsf'
+    hd = work / 'eq_start64.rsf'
+    write_double(gd, read_output(cube), list(rsf.open(cube).axes))
+    write_double(hd, read_output(hypo), list(rsf.open(hypo).axes))
+    outs = []
+    for gnd, hyp, tag in ((cube, hypo, '32'), (gd, hd, '64')):
+        out, rso = work / f'eq_ctl{tag}.rsf', work / f'eq_ctlr{tag}.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={gnd}', f'hypo={hyp}', f'residout={rso}', pk32, out=out)
+        outs.append((p.returncode, p.stderr, out_format(out) if out.exists() else '', read_output(out).tobytes()
+                     if out.exists() else b'', read_output(rso).tobytes() if rso.exists() else b''))
+    check('hypoloc L25 [control] a double ground= and hypo= with float picks and fields write native_float, '
+          'the float run to the byte', outs[0][0] == 0 and outs[1] == outs[0] and outs[1][2] == 'native_float',
+          f'{outs[1][:3]} against {outs[0][:3]}')
+    ## a known answer: fields linear in x, y and depth, which the
+    ## trilinear reading holds exactly, and noise-free double picks of
+    ## places and origin shifts float32 cannot hold. the search must
+    ## end on them: the location to 1e-12 relative, the shift to 1e-12 s
+    rl   = np.random.default_rng(28)
+    ns   = f.shape[0]
+    cl   = rl.uniform(0.2, 0.4, ns)
+    sl   = rl.uniform(-4e-4, 4e-4, (ns, 3))
+    zn   = a25[0].o + a25[0].d * np.arange(a25[0].n)
+    xn   = a25[1].o + a25[1].d * np.arange(a25[1].n)
+    yn   = a25[2].o + a25[2].d * np.arange(a25[2].n)
+    lin  = (cl[:, None, None, None] + sl[:, 0, None, None, None] * xn[None, None, :, None]
+            + sl[:, 1, None, None, None] * yn[None, :, None, None] + sl[:, 2, None, None, None] * zn[None, None, None, :])
+    evl  = np.array(events) + [[0.123456789012, -0.987654321098, 0.314159265359],
+                               [-0.271828182846, 0.577215664902, -0.141421356237],
+                               [0.618033988750, -0.173205080757, 0.223606797750]]
+    taul = np.array([0.0123456789012, -0.0098765432109, 0.0031415926535])
+    rows = []
+    for e in range(3):
+        tq = cl + sl @ evl[e]
+        for s in range(ns):
+            rows += [(e, s, 0, tq[s] + taul[e], 0.02), (e, s, 1, 1.75 * tq[s] + taul[e], 0.04)]
+    rows = np.array(rows)
+    pkl, tpl, tsl = work / 'eq_pklin.rsf', work / 'eq_ttplin.rsf', work / 'eq_ttslin.rsf'
+    write_double(pkl, rows, [rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)])
+    write_double(tpl, lin, a25)
+    write_double(tsl, 1.75 * lin, a25)
+    check('hypoloc L25 the known places, shifts and picks hold values float32 cannot',
+          bool((evl != evl.astype('=f4')).all() and (taul != taul.astype('=f4')).all()
+               and (rows[:, 3] != rows[:, 3].astype('=f4')).all()))
+    out = work / 'eq_lin64.rsf'
+    p   = run(build, 'hypoloc', f'ttp={tpl}', f'tts={tsl}', f'ground={cube}', f'hypo={hypo}', pkl, out=out)
+    check('hypoloc L25 on fields linear in x, y and depth writes native_double',
+          p.returncode == 0 and out_format(out) == 'native_double', p.stderr)
+    if p.returncode == 0:
+        h   = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - evl, axis=1) / np.linalg.norm(evl, axis=1)
+        check('hypoloc L25 on fields linear in x, y and depth each event is found where it is to 1e-12 relative, '
+              'its origin shift to 1e-12 s', bool(err.max() <= 1e-12 and np.abs(h[:, 3] - taul).max() <= 1e-12),
+              f'{err} {h[:, 3] - taul}')
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -9847,6 +10311,108 @@ def test_ddreloc(build, work):
         check(f'ddreloc L18 {arg} is refused in one line',
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
 
+    ## L25: double through (issue #195). the picks, ttp=, tts= and hypo=
+    ## are the data: one of them double gives the relocations and
+    ## pairsout= as double; ground=, pairhypo= and pairs= are tables and do
+    ## not decide. the five events of L5 moved off the nodes by amounts
+    ## float32 cannot hold, their picks read from fields moved by a
+    ## nanosecond or two at those places in float64, and hypo= the places
+    ## and shifts themselves: at that exact solution each event is written
+    ## where it is to 1e-12, and event 3, given 90 m below the last node,
+    ## exactly as given
+    a25  = list(rsf.open(ttp).axes)
+    g64  = f + 1e-9 * np.random.default_rng(27).uniform(1.0, 2.0, f.shape)
+    tp64 = work / 'eq_ddttp64.rsf'
+    write_double(tp64, g64, a25)
+    ev64 = np.array(events) + np.random.default_rng(28).uniform(-20, 20, (len(events), 3)) + 1e-7 * np.pi
+    tu64 = np.random.default_rng(29).uniform(-0.05, 0.05, len(events))
+    r25  = []
+    for e, (x, y, z) in enumerate(ev64):
+        tp = eq_trilinear(g64, a25, x, y, z)
+        for s in range(len(tp)):
+            r25 += [(e, s, 0, tp[s] + tu64[e], 0.02), (e, s, 1, 1.75 * tp[s] + tu64[e], 0.04)]
+    r25  = np.array(r25)
+    pax  = [rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(r25), 1.0, 0.0, None, None)]
+    hy64 = np.c_[ev64, tu64]
+    hy64[3, 2] = 1990.0 + 1e-7 * np.pi
+    hax  = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(len(events), 1.0, 0.0, None, None)]
+    pk64, hd64 = work / 'eq_ddpk64.rsf', work / 'eq_ddhypo64.rsf'
+    write_double(pk64, r25, pax)
+    write_double(hd64, hy64, hax)
+    pk32, hd32 = eq_table(work, 'ddpk32', r25), eq_table(work, 'ddhypo32', hy64)
+    check('ddreloc L25 the double picks, fields and hypo= hold values float32 cannot',
+          bool((r25[:, 3] != r25[:, 3].astype('=f4')).all() and (g64 != g64.astype('=f4')).all()
+               and (hy64 != hy64.astype('=f4')).all()))
+    rest = [0, 1, 2, 4]
+    dd   = [f'ground={cube}', 'vpvs=1.75', 'mindt=4']
+    out, ps64 = work / 'eq_dd64.rsf', work / 'eq_ddrows64.rsf'
+    p = run(build, 'ddreloc', f'ttp={tp64}', f'hypo={hd64}', *dd, f'pairsout={ps64}', pk64, out=out)
+    check('ddreloc L25 double picks, ttp= and hypo= write the relocations and pairsout= as native_double',
+          p.returncode == 0 and out_format(out) == 'native_double' and out_format(ps64) == 'native_double',
+          p.stderr + ' '.join(out_format(x) for x in (out, ps64) if x.exists()))
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        check('ddreloc L25 at the exact solution each event on the grid is relocated and written where it is, '
+              'to 1e-12, its origin shift to 1e-12 s',
+              bool((h[rest, 4] == 1).all() and np.allclose(h[rest, :3], hy64[rest, :3], rtol=1e-12, atol=0)
+                   and np.abs(h[rest, 3] - hy64[rest, 3]).max() < 1e-12),
+              f'{np.abs(h[rest, :3] / hy64[rest, :3] - 1).max()} {np.abs(h[rest, 3] - hy64[rest, 3]).max()} {h[:, 4]}')
+        check('ddreloc L25 the event below the last node is written exactly as hypo= gives it, not relocated',
+              bool(np.array_equal(h[3, :4], hy64[3]) and h[3, 4] == 0 and h[3, 5] == 0), f'{h[3]} against {hy64[3]}')
+        ## the rows found, given back as pairs=: the same run to the byte
+        q = run(build, 'ddreloc', f'ttp={tp64}', f'hypo={hd64}', *dd, f'pairs={ps64}', pk64, out=work / 'eq_dd64b.rsf')
+        check('ddreloc L25 the double rows of pairsout=, given back as pairs=, give the same relocation to the byte',
+              q.returncode == 0 and read_output(work / 'eq_dd64b.rsf').tobytes() == read_output(out).tobytes(), q.stderr)
+    ## one data input double among float ones: double out
+    for name, args, pk in (('double picks',   [f'ttp={ttp}', 'vpvs=1.75', f'hypo={hd32}'],                  pk64),
+                           ('a double ttp=',  [f'ttp={tp64}', 'vpvs=1.75', f'hypo={hd32}'],                 pk32),
+                           ('a double hypo=', [f'ttp={ttp}', 'vpvs=1.75', f'hypo={hd64}'],                  pk32),
+                           ('a double tts=',  [f'ttp={ttp}', f'tts={eq_tts64(work, ttp)}', f'hypo={hd32}'], pk32)):
+        out = work / 'eq_ddmix.rsf'
+        p = run(build, 'ddreloc', *args, f'ground={cube}', 'mindt=4', pk, out=out)
+        check(f'ddreloc L25 {name} among float inputs writes native_double',
+              p.returncode == 0 and out_format(out) == 'native_double', p.stderr + (out_format(out) if out.exists() else ''))
+    ## [control] the float run, then a double ground=, pairhypo= and pairs=
+    ## of the same values: native_float, the float run to the byte
+    gd   = work / 'eq_ddcube64.rsf'
+    ph64 = work / 'eq_ddph64.rsf'
+    write_double(gd, read_output(cube), list(rsf.open(cube).axes))
+    write_double(ph64, read_output(hd32), list(rsf.open(hd32).axes))
+    f32  = [f'ttp={ttp}', f'hypo={hd32}', 'vpvs=1.75', 'mindt=4']
+    out, ps32 = work / 'eq_dd32.rsf', work / 'eq_ddrows32.rsf'
+    p = run(build, 'ddreloc', *f32, f'ground={cube}', f'pairsout={ps32}', pk32, out=out)
+    check('ddreloc L25 [control] the float run writes native_float relocations and pairsout=',
+          p.returncode == 0 and out_format(out) == 'native_float' and out_format(ps32) == 'native_float', p.stderr)
+    if p.returncode == 0:
+        pd = work / 'eq_ddrows32d.rsf'
+        write_double(pd, read_output(ps32), list(rsf.open(ps32).axes))
+        for name, args, ref in (('ground= and pairhypo=', [f'ground={gd}', f'pairhypo={ph64}'],
+                                 [f'ground={cube}', f'pairhypo={hd32}']),
+                                ('pairs=', [f'ground={cube}', f'pairs={pd}'], [f'ground={cube}', f'pairs={ps32}'])):
+            a, b = work / 'eq_ddctl64.rsf', work / 'eq_ddctl32.rsf'
+            p = run(build, 'ddreloc', *f32, *args, pk32, out=a)
+            q = run(build, 'ddreloc', *f32, *ref, pk32, out=b)
+            check(f'ddreloc L25 [control] a double {name} with float picks, fields and hypo= writes native_float, '
+                  'the float run to the byte',
+                  p.returncode == 0 and q.returncode == 0 and out_format(a) == 'native_float' and p.stderr == q.stderr
+                  and read_output(a).tobytes() == read_output(b).tobytes(), p.stderr + q.stderr)
+
+
+def eq_trilinear(g, axes, x, y, depth):
+    """the times of every station at one place, read from the fields g
+    (station, y, x, depth) by trilinear interpolation in float64, from
+    the text of sect. 3 item 2"""
+    fx, fy, fz = (x - axes[1].o) / axes[1].d, (y - axes[2].o) / axes[2].d, (depth - axes[0].o) / axes[0].d
+    i, j, k    = int(np.floor(fx)), int(np.floor(fy)), int(np.floor(fz))
+    u, v, w    = fx - i, fy - j, fz - k
+    return np.einsum('sabc,a,b,c->s', g[:, j:j + 2, i:i + 2, k:k + 2], [1 - v, v], [1 - u, u], [1 - w, w])
+
+
+def eq_tts64(work, ttp):
+    """the S fields as 1.75 times the P fields, written as native_double"""
+    p = work / 'eq_tts64dd.rsf'
+    write_double(p, 1.75 * read_output(ttp).astype('=f8'), list(rsf.open(ttp).axes))
+    return p
 
 
 def eq_boot_mult(iev, n_ev, seed):
@@ -10602,9 +11168,10 @@ EK_KEYS = ('phase', 'group', 'scatter', 'groupscatter', 'hits', 'anis', 'fast', 
 
 def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stackwl=1.0,
                  radius=800.0, nfit=6, tres=0.25, nmin=10, cov=0.5, nwl=1.0, bw=0.2,
-                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both'):
+                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both', f32=True):
     '''every map of sect. 5, virtual mode, for vol [master, receiver, lag]:
-    a dict of [band, y, x].'''
+    a dict of [band, y, x]; the volume narrowed to float32 first unless
+    f32 is False (a double volume, issue #195).'''
     nx, ny, dx, dy, ox, oy = grid
     n, n1 = len(xy), vol.shape[-1]
     it0   = int(round(-o1 / dt))
@@ -10618,7 +11185,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
     sec   = np.zeros((len(fks), ny, nx), dtype=int)
     for m in range(n):
         rr   = dist[m]
-        x    = vol[m].astype('=f4').astype('=f8')
+        x    = (vol[m].astype('=f4') if f32 else vol[m]).astype('=f8')
         live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
         xp   = x[:, it0:] * w
         xn   = np.zeros_like(xp)
@@ -10809,6 +11376,100 @@ def test_eikonal(build, work):
                     if got is not None else None)
     check('eikonal E1 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
+    ## reference 1e-9 m/s off float32's, each as native_double, alone and
+    ## beside the float others. a double input of the three makes every map
+    ## native_double, hitsout=, a count, native_float, and the maps equal
+    ## numpy's float64 evaluation of sect. 5: the velocities to DTOL; the
+    ## scatter and anisotropy, differences of sums near the slowness, to
+    ## 1e-12 of it; the fast azimuth, an angle of those differences, to
+    ## 1e-12 of the slowness over the anisotropy, in degrees
+    ax3  = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+            rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    axr  = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(n, 1.0, 0.0, 'Receiver', None)]
+    axc  = [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)]
+    cv64 = curve.astype('=f8') + np.array([0.0, 1e-9])
+    vp64, rp64, cp64 = work / 'ek6_vol64.rsf', work / 'ek6_recs64.rsf', work / 'ek6_ref64.rsf'
+    write_double(vp64, vol, ax3)
+    write_double(rp64, xy, axr)
+    write_double(cp64, cv64, axc)
+    xy32 = xy.astype('=f4').astype('=f8')
+    kinds = {k: 'native_float' if k == 'hits' else 'native_double' for k in EK_KEYS}
+    for tag, vx, rx, cx, f32, xyx, cvx in (
+            ('a double volume, recs= and ref=', vp64, rp64, cp64, False, xy, cv64),
+            ('a double volume, float recs= and ref=', vp64, rp, cp, False, xy32, curve),
+            ('double recs= beside a float volume and ref=', vp, rp64, cp, True, xy, curve),
+            ('a double ref= beside a float volume and recs=', vp, rp, cp64, True, xy32, cv64)):
+        p, got = ek_run(build, work, 'e6', vx, rx, *base, f'ref={cx}', 'stackr=300')
+        check(f'eikonal E6 {tag} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        fmts = {k: out_format(work / f'ek_e6_{k}.rsf') for k in EK_KEYS}
+        check(f'eikonal E6 {tag}: every map is native_double, hitsout= native_float',
+              fmts == kinds, f'{fmts}')
+        ref = ek_reference(vol, xyx, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, cvx,
+                           radius=300.0, nfit=5, nmin=3, nwl=1.5, stackr=300.0, f32=f32)
+        check(f'eikonal E6 {tag}: the cells mapped are numpy\'s, every one',
+              np.array_equal(got['phase'].reshape(ref['phase'].shape) > 0, ref['phase'] > 0)
+              and (ref['phase'] > 0).sum() == 18, f'{(ref["phase"] > 0).sum()}')
+        for k in EK_KEYS:
+            g = got[k].reshape(ref[k].shape)
+            if k in ('phase', 'group', 'hits'):
+                tol, ok = 'DTOL', np.allclose(g, ref[k], rtol=DTOL, atol=0.0)
+            elif 'fast' in k:
+                an  = ref['groupanis' if 'group' in k else 'anis']
+                tol = '1e-12 of the slowness over the anisotropy'
+                ok  = bool(np.all(np.abs(g - ref[k]) <=
+                                  np.degrees(1e-12) / np.maximum(an, 1e-3)))
+            else:
+                tol, ok = '1e-12', np.allclose(g, ref[k], rtol=1e-12, atol=1e-12)
+            check(f'eikonal E6 {tag}: {k} equals numpy\'s float64 evaluation to {tol}', ok,
+                  f'{np.abs(g - ref[k]).max()}')
+
+    ## E6, the values only move: recs= and ref= as double holding float32's
+    ## values give a float volume the maps and times (master=, timesout=) of
+    ## the float run, now as native_double, which narrow to its bytes; the
+    ## double run is the same bytes at one and three threads
+    rq, cq = work / 'ek6_recsq.rsf', work / 'ek6_refq.rsf'
+    write_double(rq, xy32, axr)
+    write_double(cq, curve, axc)
+    tms = {}
+    for tag, rx, cx in (('f', rp, cp), ('q', rq, cq)):
+        tf6 = work / f'ek6_{tag}_times.rsf'
+        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *base, f'ref={cx}', 'stackr=300',
+                        'master=24', f'timesout={tf6}')
+        if got is not None:
+            tms[tag] = (got, read_output(tf6), out_format(tf6))
+    check('eikonal E6 float recs= and ref= held as double give the float run\'s maps and '
+          'times, as native_double',
+          len(tms) == 2 and tms['q'][2] == 'native_double' and tms['f'][2] == 'native_float'
+          and all(np.array_equal(tms['q'][0][k].astype('=f4'), tms['f'][0][k]) for k in EK_KEYS)
+          and np.array_equal(tms['q'][1].astype('=f4'), tms['f'][1])
+          and np.any(tms['f'][1] != 0) and np.any(tms['f'][0]['phase'] > 0), f'{len(tms)}')
+    outs = []
+    for nthr in (1, 3):
+        p, got = ek_run(build, work, f'e6t{nthr}', vp64, rp64, *base, f'ref={cp64}',
+                        'stackr=300', threads=nthr)
+        outs.append(b''.join(got[k].tobytes() for k in EK_KEYS) if got is not None else None)
+    check('eikonal E6 a double run is the same bytes at one and three threads',
+          outs[0] is not None and outs[0] == outs[1])
+
+    ## E6, the refusals: an int volume in the one line of the converted
+    ## tools; an int recs= as before
+    vpi = work / 'ek6_int.rsf'
+    with rsf.create(vpi, axes=ax3, data_format='native_int') as w:
+        w.array[:] = np.round(vol * 100).astype('=i4')
+    p = run(build, 'eikonal', f'recs={rp}', f'ref={cp}', *base, vpi, out=work / 'ek6_r.rsf')
+    check('eikonal E6 refuses an int volume: float or double data only',
+          p.returncode != 0 and p.stderr.strip() == 'eikonal: float or double data only; '
+          'run dd first', p.stderr)
+    rpi = work / 'ek6_recsint.rsf'
+    with rsf.create(rpi, axes=axr, data_format='native_int') as w:
+        w.array[:] = np.round(xy).astype('=i4')
+    p = run(build, 'eikonal', f'recs={rpi}', f'ref={cp}', *base, vp, out=work / 'ek6_r.rsf')
+    check('eikonal E6 refuses an int recs=', p.returncode != 0 and len(p.stderr.splitlines()) == 1,
+          p.stderr)
 
     ## E2, METHODS item 3 in virtual mode: a homogeneous 1000 m/s medium,
     ## 100 stations 200 m apart, symmetric arrivals at r/c, 4 Hz. The

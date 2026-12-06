@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-05 21:25 MST
+Updated 2026-12-05 21:41 MST
 
 **Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
 blocks is refused.**
@@ -87,13 +87,13 @@ axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
 `block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
 `pickdisp`'s reading, unchanged, which refuses a list with another
 count of names than the volume has blocks, as a window of axis 4
-leaves (issue #368). `recs=`: float (`ftan`: or
-double, below), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
+leaves (issue #368). `recs=`: float (or double: `ftan` below,
+`eikonal` sect. 5), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
 `ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
-(`ftan`: or double, below), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
+(or double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
 $n_2 \ge 2$ points in increasing frequency, positive velocities
-(the two clauses added 2026-12-03 15:30 MST, issue #195; `eikonal`
-reads both as float).
+(the two clauses added 2026-12-03 15:30 MST, issue #195, and
+amended for `eikonal` 2026-12-04 17:58 MST, which read both as float).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
@@ -271,6 +271,12 @@ frequency on axis 3, `raytomo`'s layout: the phase velocity, and
 `master=`, `timesout=`: $n_1$ = stations, $n_2$ = frequency,
 $n_3 = 4$ (group time, phase time, phase time after the continuity,
 the velocity of the station's phase fit), zero where none.
+`eikonal` reads the volume, `recs=` and `ref=` as float or double
+(`native_double`) and computes in double either way. When all three
+are float the outputs are float, the same bytes as before; when any
+of them is double, the phase velocity, every side map and
+`timesout=` are double, and `hitsout=`, a count, is float (added
+2026-12-04 17:58 MST, issue #195, where `eikonal` took float only).
 
 1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} = \texttt{moff}$,
    or the one `master=`, in index order.

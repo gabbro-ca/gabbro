@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -26,6 +26,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -70,6 +71,21 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* sample k of a buffer held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* v added into sample k: a float panel takes it narrowed, as the
+ * float path has always summed its panels. */
+static void add(float *f, double *d, int64_t k, double v)
+{
+    if (d != NULL) d[k] += v;
+    else           f[k] += (float)v;
+}
+
 int gb_tool_beamsteer(int argc, char **argv)
 {
     gb_args     a;
@@ -80,6 +96,9 @@ int gb_tool_beamsteer(int argc, char **argv)
     float      *data  = NULL;
     float      *xy    = NULL;
     float      *panel = NULL;
+    double     *ddat  = NULL;    /* a double input's samples */
+    double     *dxy   = NULL;    /* a double recs= */
+    double     *dpan  = NULL;    /* and a double input's panels */
     double     *hc    = NULL;
     double     *spec  = NULL;    /* re, im per (receiver, band bin) */
     double     *beam  = NULL;    /* re, im per band bin */
@@ -90,7 +109,7 @@ int gb_tool_beamsteer(int argc, char **argv)
     gb_axis     ax1, axw;
     double      pmax, fmin, fmax, df, dp, x0, y0;
     int         np, ref, stack, nd, ax, nin, n2, nwin, nf, kmin, kmax, nk;
-    int         j, k, ix, iy, i;
+    int         j, k, ix, iy, i, dbl, rdbl;
     int64_t     total, w, npan;
     ssize_t     got;
     int         rc = 0;
@@ -159,12 +178,11 @@ int gb_tool_beamsteer(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("beamsteer", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 2) {
         rc = fail_msg("a window needs receivers on axis 2");
@@ -227,29 +245,40 @@ int gb_tool_beamsteer(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    /* recs= is a table of coordinates, not samples: a double one is
+     * held as double, and the output's type follows the input alone */
+    rdbl = gb_real_kind(rf) == GB_REAL_DOUBLE;
 
     total = gb_size(in);
     npan  = stack ? 1 : nwin;
-    data  = malloc((size_t)total * sizeof *data);
-    xy    = malloc((size_t)n2 * 2 * sizeof *xy);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dpan = calloc((size_t)np * (size_t)np * (size_t)npan, sizeof *dpan);
+    } else {
+        data  = malloc((size_t)total * sizeof *data);
+        panel = calloc((size_t)np * (size_t)np * (size_t)npan, sizeof *panel);
+    }
+    if (rdbl) dxy = malloc((size_t)n2 * 2 * sizeof *dxy);
+    else      xy  = malloc((size_t)n2 * 2 * sizeof *xy);
     dx    = malloc((size_t)n2 * sizeof *dx);
     dy    = malloc((size_t)n2 * sizeof *dy);
     hc    = malloc((size_t)nin * sizeof *hc);
     spec  = malloc((size_t)n2 * (size_t)nk * 2 * sizeof *spec);
     beam  = malloc((size_t)nk * 2 * sizeof *beam);
-    panel = calloc((size_t)np * (size_t)np * (size_t)npan, sizeof *panel);
     plan  = make_rfft_plan((size_t)nin);
-    if (data == NULL || xy == NULL || dx == NULL || dy == NULL ||
-        hc == NULL || spec == NULL || beam == NULL || panel == NULL ||
-        plan == NULL) {
+    if ((dbl ? ddat == NULL || dpan == NULL : data == NULL || panel == NULL) ||
+        (rdbl ? dxy == NULL : xy == NULL) || dx == NULL || dy == NULL ||
+        hc == NULL || spec == NULL || beam == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
-    if (gb_read_floats(rf, xy, (size_t)n2 * 2, &e) < 2 * n2) {
+    if ((rdbl ? gb_read_reals(rf, dxy, (size_t)n2 * 2, &e)
+              : gb_read_floats(rf, xy, (size_t)n2 * 2, &e)) < 2 * n2) {
         rc = fail_msg("recs= ended early");
         goto done;
     }
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("beamsteer", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -258,27 +287,36 @@ int gb_tool_beamsteer(int argc, char **argv)
 
     /* the reference point, and every receiver relative to it */
     if (ref >= 0) {
-        x0 = xy[2 * ref];
-        y0 = xy[2 * ref + 1];
+        x0 = val(xy, dxy, 2 * ref);
+        y0 = val(xy, dxy, 2 * ref + 1);
     } else {
         x0 = 0.0; y0 = 0.0;
-        for (j = 0; j < n2; j++) { x0 += xy[2 * j]; y0 += xy[2 * j + 1]; }
+        for (j = 0; j < n2; j++) {
+            x0 += val(xy, dxy, 2 * j);
+            y0 += val(xy, dxy, 2 * j + 1);
+        }
         x0 /= n2; y0 /= n2;
     }
     for (j = 0; j < n2; j++) {
-        dx[j] = xy[2 * j]     - x0;
-        dy[j] = xy[2 * j + 1] - y0;
+        dx[j] = val(xy, dxy, 2 * j)     - x0;
+        dy[j] = val(xy, dxy, 2 * j + 1) - y0;
     }
     dp = 2.0 * pmax / (double)(np - 1);
 
     for (w = 0; w < nwin; w++) {
-        const float *win = data + w * nin * n2;
-        float       *pan = panel + (stack ? 0 : w) * (int64_t)np * np;
-        double       energy = 0.0;
+        /* the window and its panel, float or double as the input */
+        const float  *win  = dbl ? NULL : data + w * nin * n2;
+        const double *wind = dbl ? ddat + w * nin * n2 : NULL;
+        float        *pan  = dbl ? NULL
+                                 : panel + (stack ? 0 : w) * (int64_t)np * np;
+        double       *pand = dbl ? dpan + (stack ? 0 : w) * (int64_t)np * np
+                                 : NULL;
+        double        energy = 0.0;
 
         /* the band spectra of every receiver, halfcomplex unpacked */
         for (j = 0; j < n2; j++) {
-            for (i = 0; i < nin; i++) hc[i] = win[(int64_t)j * nin + i];
+            for (i = 0; i < nin; i++)
+                hc[i] = val(win, wind, (int64_t)j * nin + i);
             if (rfft_forward(plan, hc, 1.0) != 0) {
                 rc = fail_msg("the transform failed (out of memory)");
                 goto done;
@@ -329,8 +367,8 @@ int gb_tool_beamsteer(int argc, char **argv)
                 for (k = 0; k < nk; k++)
                     bsum += beam[2 * k] * beam[2 * k]
                           + beam[2 * k + 1] * beam[2 * k + 1];
-                pan[(int64_t)iy * np + ix] +=
-                    (float)(bsum / ((double)n2 * n2) / energy);
+                add(pan, pand, (int64_t)iy * np + ix,
+                    bsum / ((double)n2 * n2) / energy);
             }
         }
     }
@@ -360,7 +398,10 @@ int gb_tool_beamsteer(int argc, char **argv)
     }
     axw.n = (int)npan;
     if (gb_axis_set(out, 3, axw, &e) != 0 ||
-        gb_write_floats(out, panel, (size_t)np * (size_t)np * (size_t)npan, &e) < 0) {
+        (dbl ? gb_write_reals(out, dpan, (size_t)np * (size_t)np *
+                                         (size_t)npan, &e)
+             : gb_write_floats(out, panel, (size_t)np * (size_t)np *
+                                           (size_t)npan, &e)) < 0) {
         rc = gbcli_fail("beamsteer", &e);
         goto done;
     }
@@ -374,6 +415,9 @@ done:
     free(spec);
     free(beam);
     free(panel);
+    free(ddat);
+    free(dxy);
+    free(dpan);
     if (plan) destroy_rfft_plan(plan);
     gb_close(in, &e);
     gb_close(rf, &e);

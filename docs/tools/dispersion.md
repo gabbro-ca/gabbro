@@ -18,7 +18,7 @@ axis 1 starts before zero is refused: a two-sided lag gather, as
 offgather writes one, would have its acausal lags taken for
 arrivals, so window min1=0 first. The offsets come from o2 and d2
 or from x=, a
-float file of one offset per trace, so an irregular gather needs
+float or double file of one offset per trace, so an irregular gather needs
 no resampling. Each trace is transformed along time, its
 spectrum divided by its magnitude (norm=y; norm=n keeps the
 amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
@@ -72,14 +72,16 @@ each frequency row by its maximum for display; pick from the
 unnormalised panel. Fewer than two traces, two traces at one
 offset, an empty band, or a missing vmin=, vmax=, or nv= is
 refused. The tool never gains, mutes, or filters; do that first.
-The gather is held whole in memory. Float data only; run dd
-first for anything else.
+The gather is held whole in memory. Float or double data: a
+double gather's panel is kept and fnorm= divided in double, a
+float one's in float, as always; the output takes the gather's
+type, not x='s. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | the gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -90,7 +92,7 @@ first for anything else.
 | `nv=` | int | none | phase velocities from vmin= to vmax=, uniform in velocity; must be given, at least 2 |
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept, in cycles per time unit |
-| `x=` | string | `-` | a float file of one offset per trace, in place of o2 and d2 |
+| `x=` | string | `-` | a float or double file of one offset per trace, in place of o2 and d2 |
 | `offsets=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
 | `side=` | alias of `offsets=` | `-` | the name offsets= had before 2026-09-26, kept as an alias: side=fold is offsets=fold |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |

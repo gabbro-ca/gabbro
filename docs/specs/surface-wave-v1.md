@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-05 17:57 MST
+Updated 2026-12-05 21:58 MST
 
 **Change of 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
 2026-12-05: `refout=`, the curve as `ref=` reads it.** `pickpanel`
@@ -14,6 +14,21 @@ bin's on axis 1. Pairs carry one curve, so `refout=` takes one panel
 and refuses an input of more. The main output is the same to the byte
 with `refout=` and without, but for the history line that names it,
 and a run without it writes what it wrote before; S2 has the test.
+
+**Change of 2026-12-04 17:54 MST, issue #195: `dispersion` takes
+double.** Its gather and `x=` may be float or double (sect. 2). A
+double gather is held, its offsets and panel kept, and `fnorm=`
+divided, in double, and the output is double; a float gather keeps
+its float panel, as before, and writes the same bytes. `x=` is a
+table of offsets: a double one is held as double, and its type
+does not set the output's.
+
+**Change of 2026-12-04 17:50 MST, issue #195: `beamsteer` takes
+double.** Its input and `recs=` may be float or double (sect. 4).
+A double input is held, and its panels summed, in double, and the
+output is double; a float input sums float panels under `stack=y`,
+as before, and writes the same bytes. `recs=` is a table of
+coordinates, so its type does not set the output's.
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -97,13 +112,13 @@ Magrini and others 2022) is handoff item 5, not this one.
 
 ## 2. `dispersion`, the phase-shift transform
 
-Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
+Input: a gather, float or double, `n1` = time ($\Delta t = d_1$), `n2` =
 traces at offsets $x_j$. Time runs from the source: a gather whose
 axis 1 starts before zero ($o_1 < 0$, a two-sided lag gather) is
 refused, naming `window min1=0` (added 2026-09-26, the first
 review's 3.10); `offsets=` (D1; `side=` is its alias) picks
 offsets by sign, not a correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
-when `x=` names a float file of `n1` = `n2` values, from that file,
+when `x=` names a float or double file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
 `offset_gather` line needs no resampling. Offsets are taken as
 $|x_j|$: a wave that left the (virtual) source arrives at $|x|/c$
@@ -144,7 +159,9 @@ band), `vmin=`, `vmax=`, `nv=` (required, the phase-velocity axis,
 uniform in velocity, `o2 = vmin`, `d2 = (vmax - vmin)/(nv - 1)`,
 label `Velocity`, unit copied from the offset unit per second,
 `km/s` when the offsets are in `km` and axis 1 in `s`). Output:
-float, `n1` = frequency bins in the band (`o1`, `d1` from the FFT,
+the gather's type, not `x=`'s (float or double; a double gather's
+panel is kept and `fnorm=` divided in double, added 2026-12-04,
+issue #195), `n1` = frequency bins in the band (`o1`, `d1` from the FFT,
 label `Frequency`, unit `Hz`), `n2` = phase velocity. The FFT
 length is `n1` of the input; `pad=` zero-pads to a longer length
 for a finer frequency axis. The tool never gains, mutes, or
@@ -178,8 +195,9 @@ no optimality (sect. 9, D3).
 ## 4. `beamsteer`, the plane-wave dip spectrum
 
 Input: the windowed volume of the QC chain, `n1` = time, `n2` =
-receivers, `n3` = windows, plus `recs=` as the correlator takes it
-(float, `n1 = 2`, x then y in metres, `n2` = receivers). A plane
+receivers, `n3` = windows, float or double, plus `recs=` laid out
+as the correlator takes it (`n1 = 2`, x then y in metres, `n2` =
+receivers), float or double. A plane
 wave with horizontal slowness $\vec p = (p_x, p_y)$, in the
 direction it travels, reaches receiver $j$ at
 $t_0 + \vec p\cdot(\vec x_j - \vec x_0)$, with $\vec x_0$ the
@@ -205,6 +223,9 @@ Cartesian slowness grid $p_x, p_y \in [-p_{\max}, p_{\max}]$;
 output `n1` = $p_x$, `n2` = $p_y$ (label `Slowness`, unit `s/m`),
 `n3` = windows, or `stack=y` sums the semblance over the windows
 into one panel (the thesis's cumulative PWDS of an hour). The
+output takes the input's type, not `recs=`'s: a double input's
+panels are summed in double, a float input's in float (added
+2026-12-04, issue #195). The
 polar picture, apparent velocity $1/|\vec p|$ and backazimuth
 (the direction the wave comes from, $\vec p$ reversed), is the
 plot's, not this tool's; the pinned convention is that $\vec p$

@@ -72,13 +72,13 @@ grid, is found to one or two metres where a deeper one is found to
 centimetres: a smaller h=, a smaller steptol=, or both find it, each
 at a cost (see h= and steptol= below, and D13 of the spec). Runs in
 the python package (numpy only), the fields read as a memory map; the
-outputs are named files. Float data only.
+outputs are named files. Float or double data.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `picks.rsf` | one | float | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type |
 
 ## Parameters
 
@@ -88,7 +88,7 @@ outputs are named files. Float data only.
 | `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
-| `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
+| `hypo=` | string | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |

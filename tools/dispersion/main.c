@@ -28,6 +28,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -74,6 +75,20 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* sample k of a buffer held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* v into sample k: a float buffer takes it narrowed. */
+static void put(float *f, double *d, int64_t k, double v)
+{
+    if (d != NULL) d[k] = v;
+    else           f[k] = (float)v;
+}
+
 int gb_tool_dispersion(int argc, char **argv)
 {
     gb_args     a;
@@ -84,6 +99,9 @@ int gb_tool_dispersion(int argc, char **argv)
     float      *data  = NULL;
     float      *xoff  = NULL;
     float      *panel = NULL;
+    double     *ddat  = NULL;    /* a double gather's samples */
+    double     *dxof  = NULL;    /* offsets held as double */
+    double     *dpan  = NULL;    /* a double gather's panel */
     double     *hc    = NULL;
     double     *spec  = NULL;    /* re, im per (trace, band bin) */
     int        *live  = NULL;    /* traces with a nonzero spectrum, per band bin */
@@ -94,7 +112,7 @@ int gb_tool_dispersion(int argc, char **argv)
     char        unit_buf[128];
     double      vmin, vmax, fmin, fmax, df, dv;
     int         nv, nin, n2, nfft, nf, kmin, kmax, nk, norm, fnorm, live_min;
-    int         j, k, iv, i;
+    int         j, k, iv, i, dbl, xdbl;
     int64_t     total;
     ssize_t     got;
     int         rc = 0;
@@ -166,12 +184,11 @@ int gb_tool_dispersion(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("a gather needs traces on axis 2");
         goto done;
@@ -243,20 +260,26 @@ int gb_tool_dispersion(int argc, char **argv)
     nk = kmax - kmin + 1;
 
     total = gb_size(in);
-    data  = malloc((size_t)total * sizeof *data);
-    xoff  = malloc((size_t)n2 * sizeof *xoff);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dpan = malloc((size_t)nk * (size_t)nv * sizeof *dpan);
+    } else {
+        data  = malloc((size_t)total * sizeof *data);
+        panel = malloc((size_t)nk * (size_t)nv * sizeof *panel);
+    }
     hc    = malloc((size_t)nfft * sizeof *hc);
     spec  = malloc((size_t)n2 * (size_t)nk * 2 * sizeof *spec);
-    panel = malloc((size_t)nk * (size_t)nv * sizeof *panel);
     live  = calloc((size_t)nk, sizeof *live);
     plan  = make_rfft_plan((size_t)nfft);
-    if (data == NULL || xoff == NULL || hc == NULL || spec == NULL ||
-        panel == NULL || live == NULL || plan == NULL) {
+    if ((dbl ? ddat == NULL || dpan == NULL : data == NULL || panel == NULL) ||
+        hc == NULL || spec == NULL || live == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    /* the offsets: from x=, or from axis 2 */
+    /* the offsets: from x=, or from axis 2. x= is a table of offsets,
+     * not samples: the output's type follows the gather alone, and
+     * the offsets are held as double when the gather or x= is double */
     if (xpath != NULL) {
         xf = gb_open_read(xpath, &e);
         if (xf == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
@@ -266,13 +289,23 @@ int gb_tool_dispersion(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (gb_read_floats(xf, xoff, (size_t)n2, &e) < n2) {
+    }
+    xdbl = dbl || (xf != NULL && gb_real_kind(xf) == GB_REAL_DOUBLE);
+    if (xdbl) dxof = malloc((size_t)n2 * sizeof *dxof);
+    else      xoff = malloc((size_t)n2 * sizeof *xoff);
+    if (xdbl ? dxof == NULL : xoff == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    if (xf != NULL) {
+        if ((xdbl ? gb_read_reals(xf, dxof, (size_t)n2, &e)
+                  : gb_read_floats(xf, xoff, (size_t)n2, &e)) < n2) {
             rc = fail_msg("x= ended early");
             goto done;
         }
         xunit = gb_axis_get(xf, 1).unit;
     } else {
-        for (j = 0; j < n2; j++) xoff[j] = (float)(ax2.o + j * ax2.d);
+        for (j = 0; j < n2; j++) put(xoff, dxof, j, ax2.o + j * ax2.d);
         xunit = ax2.unit;
     }
     /* offsets=, side= before the ruling of 2026-09-26 and its alias
@@ -286,8 +319,8 @@ int gb_tool_dispersion(int argc, char **argv)
         int has_pos = 0, has_neg = 0;
 
         for (j = 0; j < n2; j++) {
-            if (xoff[j] > 0.0f) has_pos = 1;
-            if (xoff[j] < 0.0f) has_neg = 1;
+            if (val(xoff, dxof, j) > 0.0) has_pos = 1;
+            if (val(xoff, dxof, j) < 0.0) has_neg = 1;
         }
         two_sided = has_pos && has_neg;
     }
@@ -307,7 +340,8 @@ int gb_tool_dispersion(int argc, char **argv)
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("dispersion", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -321,11 +355,19 @@ int gb_tool_dispersion(int argc, char **argv)
         int kept     = 0;
 
         for (j = 0; j < n2; j++) {
-            if (want_pos ? !(xoff[j] > 0.0f) : !(xoff[j] < 0.0f)) continue;
+            double xj = val(xoff, dxof, j);
+
+            if (want_pos ? !(xj > 0.0) : !(xj < 0.0)) continue;
             if (kept != j) {
-                memmove(data + (int64_t)kept * nin, data + (int64_t)j * nin,
-                        (size_t)nin * sizeof *data);
-                xoff[kept] = xoff[j];
+                if (dbl)
+                    memmove(ddat + (int64_t)kept * nin,
+                            ddat + (int64_t)j * nin,
+                            (size_t)nin * sizeof *ddat);
+                else
+                    memmove(data + (int64_t)kept * nin,
+                            data + (int64_t)j * nin,
+                            (size_t)nin * sizeof *data);
+                put(xoff, dxof, kept, xj);
             }
             kept++;
         }
@@ -340,14 +382,15 @@ int gb_tool_dispersion(int argc, char **argv)
     }
 
     /* offsets enter by magnitude: a wave arrives at |x|/c on either side */
-    for (j = 0; j < n2; j++) xoff[j] = fabsf(xoff[j]);
+    for (j = 0; j < n2; j++) put(xoff, dxof, j, fabs(val(xoff, dxof, j)));
     for (j = 0; j < n2; j++)
         for (i = j + 1; i < n2; i++)
-            if (xoff[j] == xoff[i]) {
+            if (val(xoff, dxof, j) == val(xoff, dxof, i)) {
                 char b1[GB_NUM_MAX];
 
                 fprintf(stderr, "dispersion: traces %d and %d are at the "
-                        "same offset %s\n", j, i, num(b1, xoff[j]));
+                        "same offset %s\n", j, i,
+                        num(b1, val(xoff, dxof, j)));
                 rc = 1;
                 goto done;
             }
@@ -356,9 +399,9 @@ int gb_tool_dispersion(int argc, char **argv)
      * packing: bin 0 at hc[0], bin k at (hc[2k-1], hc[2k]), nyquist
      * of an even length alone at hc[n-1]. */
     for (j = 0; j < n2; j++) {
-        const float *trace = data + (int64_t)j * nin;
+        int64_t base = (int64_t)j * nin;
 
-        for (i = 0; i < nin;  i++) hc[i] = trace[i];
+        for (i = 0; i < nin;  i++) hc[i] = val(data, ddat, base + i);
         for (i = nin; i < nfft; i++) hc[i] = 0.0;
         if (rfft_forward(plan, hc, ax1.d) != 0) {
             rc = fail_msg("the transform failed (out of memory)");
@@ -398,7 +441,7 @@ int gb_tool_dispersion(int argc, char **argv)
             double sr = 0.0, si = 0.0;
 
             for (j = 0; j < n2; j++) {
-                double ph = w * xoff[j] / c;
+                double ph = w * val(xoff, dxof, j) / c;
                 double cs = cos(ph), sn = sin(ph);
                 double re = spec[((int64_t)j * nk + (k - kmin)) * 2];
                 double im = spec[((int64_t)j * nk + (k - kmin)) * 2 + 1];
@@ -409,13 +452,29 @@ int gb_tool_dispersion(int argc, char **argv)
             {
                 const int cnt = live[k - kmin];
 
-                panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
-                    ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
-                    : 0.0f;
+                if (dbl)
+                    dpan[(int64_t)iv * nk + (k - kmin)] = cnt > 0
+                        ? sqrt(sr * sr + si * si) / (double)cnt
+                        : 0.0;
+                else
+                    panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
+                        ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
+                        : 0.0f;
             }
         }
     }
-    if (fnorm) {
+    if (fnorm && dbl) {
+        /* a double panel is divided in double by its double maximum */
+        for (k = 0; k < nk; k++) {
+            double m = 0.0;
+
+            for (iv = 0; iv < nv; iv++)
+                if (dpan[(int64_t)iv * nk + k] > m)
+                    m = dpan[(int64_t)iv * nk + k];
+            if (m > 0.0)
+                for (iv = 0; iv < nv; iv++) dpan[(int64_t)iv * nk + k] /= m;
+        }
+    } else if (fnorm) {
         for (k = 0; k < nk; k++) {
             float m = 0.0f;
 
@@ -467,7 +526,8 @@ int gb_tool_dispersion(int argc, char **argv)
             goto done;
         }
     }
-    if (gb_write_floats(out, panel, (size_t)nk * (size_t)nv, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dpan, (size_t)nk * (size_t)nv, &e)
+             : gb_write_floats(out, panel, (size_t)nk * (size_t)nv, &e)) < 0) {
         rc = gbcli_fail("dispersion", &e);
         goto done;
     }
@@ -478,6 +538,9 @@ done:
     free(hc);
     free(spec);
     free(panel);
+    free(ddat);
+    free(dxof);
+    free(dpan);
     free(live);
     if (plan) destroy_rfft_plan(plan);
     gb_close(in, &e);

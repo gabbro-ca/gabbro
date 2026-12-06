@@ -142,6 +142,7 @@ Newest entries appear at the top of each section.
 - `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
 - `847b9682` (2026-12-05) Merge fix-240-tool-hash: each tool is keyed by a hash of what it is built from, not by the digest of gb, and gb is linked with ZERO_AR_DATE=1 on macOS (#398, #397; ADR 0076 accepted; parts 1 and 2 of #240); HISTORY kept newest first
 - `a45124f5` (2026-12-05) Merge ci-site-budget: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner (closes #414); HISTORY kept newest first
+- `6404b639` (2026-12-05) codegen: eikonal's generated page after float64-2 (#343, main 5563c116) merged into float64-3
 - `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
 - `2f49322d` (2026-12-05) codegen: the generated files after main's round 9 merged into float64-2
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
@@ -253,9 +254,29 @@ Newest entries appear at the top of each section.
 - `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
 - `8c9f5809` (2026-12-04) ci: the runner comment names the six instances on gpu2, gpu2-3 among them
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
+- `9faa5fe2` (2026-12-04) adr 0032: what the third pull request converts, backproject recorded in tranche 3, and what is left of #195
 - `c394ea4a` (2026-12-04) build: every link of gb takes the table of build hashes as it is, so make 3.81 cannot link new code with the old hashes (#240)
+- `3438a062` (2026-12-04) ddreloc: two blank lines after the group, before the L25 helpers
+- `7e358fc2` (2026-12-04) hypoloc: the spec says the picks are float or double, and the tables float32 in a float run only
+- `332e89ed` (2026-12-04) hypoloc: L25 holds a double run to a known location and origin shift
+- `bed01d58` (2026-12-04) eikonal: the comment on the double buffers says dmap is held for double runs only
+- `1a342c72` (2026-12-04) ddreloc: the page says hypo= and pairs= are float or double
+- `36e0b4fb` (2026-12-04) hypoloc: the page says hypo= is float or double, a table
+- `5c64c187` (2026-12-04) test_reference: ttfield's start-level reference keeps its equals signs in one column
+- `9ec00c1b` (2026-12-04) ttfield: the spec gives the output type in the same words as the page
+- `e4f7f494` (2026-12-04) surface-wave spec: the Updated line and the dispersion change note carry times taken from date
+- `664c08a1` (2026-12-04) dispersion: the test of axis-2 offsets on a double gather uses an o2 and d2 that float32 cannot hold
+- `0f121c38` (2026-12-04) hypoloc: the type of the outputs is judged without importing corrpairs
+- `78285d8c` (2026-12-04) eikonal: a double volume, recs= or ref= gives double maps and times, computed in double; hitsout= stays float
+- `cf3459cf` (2026-12-04) ddreloc: a double run writes double again, and a float run's warnings name the base's lines
+- `1f71acb6` (2026-12-04) hypoloc: a float run's warnings name the base's lines, and ground= is read as before
 - `974f82cf` (2026-12-04) toolhash: everything it allocates is freed before it returns, so the sanitized builds' leak check passes (#240)
 - `d08c9721` (2026-12-04) flow, build: each tool is keyed by a hash of what it is built from, not by the digest of gb (#240)
+- `d0207066` (2026-12-04) ttfield: a double velocity cube or stations= is solved in double and its fields written as double
+- `2a7c560a` (2026-12-04) ddreloc: double picks, fields or hypo= give double relocations and pairsout=
+- `7691eb97` (2026-12-04) dispersion: a double gather is held, its panel kept and fnorm= divided in double, and written as double
+- `a25c1c1e` (2026-12-04) beamsteer: a double input is held and its panels summed in double, and written as double
+- `fc8f8e34` (2026-12-04) hypoloc: double picks or fields give double locations and residout=
 - `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
 - `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
 - `bc4dd02a` (2026-12-04) orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed
