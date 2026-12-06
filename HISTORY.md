@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c39fb983` (2026-12-05) docs: inside a SLURM job a pipeline of your own says Broken pipe when a later stage stops early, and the guide says why and how to start it with SIGPIPE's default
 - `d0fcba74` (2026-12-05) tests: the smoke suite runs with SIGPIPE at its default action, so a writer whose reader has gone says nothing to the guard
 - `2f2b8344` (2026-12-05) sac: read returns a float word of the header as the shortest decimal that names its four-byte float
 - `2dccd6c0` (2026-12-05) pickpanel: refout= writes the picked curve as the (frequency, velocity) pairs that ref= reads

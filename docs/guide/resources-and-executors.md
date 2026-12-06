@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-05 01:10 MST
+Updated 2026-12-05 21:14 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -407,6 +407,39 @@ The two executors are opposites on purpose: under `sbatch` the driver
 may die and nothing is lost; under `srun` the steps are the driver's
 children, so it must stay up. Long work suits the first, many short
 tasks the second.
+
+## A pipeline of your own inside a SLURM job
+
+A SLURM job or step may start its tasks with SIGPIPE ignored, as the
+cluster gabbro is tested on does, and a shell cannot give back a
+signal it was started with ignored. Inside such a task, a stage of a
+pipeline whose reader has gone (a later `head`, a `window` that has
+its rows, or a stage that refused its input) is not ended quietly by
+the signal, as it is in a shell started the usual way: its next write
+fails, and it says so and exits 1.
+
+```text
+spike: cannot write binary: Broken pipe
+```
+
+The line is harmless when a later stage stopped on purpose; when one
+refused, its own message, printed before, names the cause. A flow is
+not affected: `gb run` starts each stage with SIGPIPE's default action
+under every executor. To run a pipeline script of your own with the
+default action inside a job, start it through GNU `env` (coreutils
+8.31 or later):
+
+```sh
+srun -n1 env --default-signal=PIPE bash pipeline.sh
+```
+
+or, where `env` is older, through python3:
+
+```sh
+srun -n1 python3 -c 'import os, signal, sys
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' bash pipeline.sh
+```
 
 ## Reporting: status, cancel, resources suggest
 
