@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e23b30db` (2026-12-06) scripts: the headers the self-tests of #308 expect are marked as not these files' own, so reuse lint passes
 - `7526c199` (2026-12-06) tests: the note check of #373 has room for the longest path, so gcc compiles it under -Werror
 - `b56c771c` (2026-12-06) Merge fix-followups into f-batch-4: beside -i or input=, two positionals are read as they always were, the last the output (part of #282); HISTORY kept newest first
 - `d31387b3` (2026-12-06) gb: beside -i or input=, two positionals are read as they always were, the last the output
