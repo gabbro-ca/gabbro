@@ -1692,8 +1692,8 @@ check "find lists the tool its pattern names first" "${PREFIX}window ${PREFIX}ga
     "$("$GB" find window | head -n 1 | cut -d' ' -f1) $("$GB" find gain | head -n 1 | cut -d' ' -f1)"
 check "find prints the line of a description that matched" "yes 0" \
     "$("$GB" find gain | grep -q '^  in the description: ' && echo yes) $("$GB" find gain | grep '^  in the description: ' | grep -vic gain)"
-check "find prints smooth's rect1 to rect9 as one row" "2" \
-    "$("$GB" find triangle | grep -c '^  rect')"
+check "find prints smooth's rect1 to rect9 as one row" "1" \
+    "$("$GB" find triangle | awk -v t="${PREFIX}smooth" '$1 == t {on = 1; next} /^[^ ]/ {on = 0} on && /^  rect/ {n++} END {print n + 0}')"
 check "find says on stderr that nothing matched, and where" \
     "$PREFIX: no tool matches 'zzz never'; the programs $NAME does not have are listed in docs/migrating/from-madagascar.md" \
     "$("$GB" find zzz never 2>&1 >/dev/null)"
