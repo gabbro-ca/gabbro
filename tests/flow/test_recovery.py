@@ -538,6 +538,111 @@ def main():
     check('the moved projects are cleared away', not binaries(),
           repr(binaries()))
 
+    ## --remove with --json (issue #421) does what --remove does and
+    ## says it: stdout is one json list whose records carry the four
+    ## keys of --json and an action, would go in the dry run and
+    ## removed under --yes, kept for a binary in place and for one a
+    ## header under a directory read names; a removal that fails is
+    ## failed with its reason. the totals, the directories read and
+    ## the warning go to stderr. --json alone is as it was [control].
+    jside = work / 'jside'
+    jside.mkdir()
+    (work / 'jproj').mkdir()
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jproj' / 'shot.rsf')
+    (work / 'jproj').rename(work / 'jproj_moved')
+    jproj = (work / 'jproj_moved').resolve()
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jgone.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jstay.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jlive.rsf')
+    (work / 'jgone.rsf').unlink()
+    (work / 'jstay.rsf').unlink()
+    mdir  = root / datapath.place(work.resolve(), datapath.home())
+    jgone = mdir / 'jgone.rsf@'
+    jstay = mdir / 'jstay.rsf@'
+    jlive = mdir / 'jlive.rsf@'
+    jshot = mdir / 'jproj' / 'shot.rsf@'
+    held  = binaries()
+    keys  = {'binary', 'header', 'status', 'bytes'}
+
+    def listed(p):
+        '''stdout as records by binary, or nothing if it is not one
+        json list.'''
+        try:
+            return {Path(r['binary']): r for r in json.loads(p.stdout)}
+        except (ValueError, TypeError, KeyError):
+            return {}
+
+    def acts(recs):
+        return {b.name: r.get('action') for b, r in recs.items()}
+
+    p    = run('orphans', '--remove', '--json', '--read', str(jproj),
+               cwd=jside)
+    recs = listed(p)
+    check('--remove --json is a dry run whose records say what would go '
+          'and what is kept, in place or named under a --read DIR',
+          acts(recs) == {'jgone.rsf@': 'would go', 'jstay.rsf@': 'would go',
+                         'jlive.rsf@': 'kept', 'shot.rsf@': 'kept'}
+          and set(recs) == {jgone, jstay, jlive, jshot}, p.stdout)
+    check('its records keep the four keys of --json and add the action',
+          bool(recs) and all(set(r) == keys | {'action'}
+                             for r in recs.values())
+          and recs.get(jshot, {}).get('status') == 'orphan'
+          and recs.get(jlive, {}).get('status') == 'ok', p.stdout)
+    check('the dry run removes nothing and says the rest on stderr: the '
+          'directories read, the warning, the total',
+          binaries() == held
+          and f'header(s) under {jproj} for their in=' in p.stderr
+          and warn in p.stderr
+          and '2 stale binaries would be removed' in p.stderr, p.stderr)
+
+    ## a removal that fails: the directory of the mirror cannot be
+    ## written, so nothing in it can go. a root user's unlink ignores
+    ## the mode, and the check then says it is skipped.
+    if os.geteuid() == 0:
+        print('recovery: skips the failed removal of --remove --json as '
+              'root, whose unlink ignores a read-only directory')
+    else:
+        mdir.chmod(0o555)
+        try:
+            p = run('orphans', '--remove', '--yes', '--json', '--read',
+                    str(jproj), cwd=jside)
+        finally:
+            mdir.chmod(0o755)
+        recs = listed(p)
+        check('a removal that fails is failed in its record, with the '
+              'reason, and the binary remains',
+              acts(recs).get('jgone.rsf@') == 'failed'
+              and bool(recs.get(jgone, {}).get('reason'))
+              and set(recs.get(jgone, {})) == keys | {'action', 'reason'}
+              and 'cannot remove' in p.stderr and binaries() == held,
+              p.stdout + p.stderr)
+
+    p    = run('orphans', '--remove', '--yes', '--json', '--read',
+               str(jproj), cwd=jside)
+    recs = listed(p)
+    check('--remove --yes --json removes what --remove --yes removes and '
+          'its records say so',
+          acts(recs) == {'jgone.rsf@': 'removed', 'jstay.rsf@': 'removed',
+                         'jlive.rsf@': 'kept', 'shot.rsf@': 'kept'}
+          and binaries() == sorted([jlive, jshot]), p.stdout + p.stderr)
+    check('it says the warning and the total on stderr, and stdout is the '
+          'list alone',
+          warn in p.stderr and 'removed 2 stale binaries' in p.stderr
+          and p.stdout.lstrip().startswith('[')
+          and p.stdout.rstrip().endswith(']'), p.stdout + p.stderr)
+    p    = run('orphans', '--json', cwd=jside)
+    recs = listed(p)
+    check('[control] --json alone carries the four keys, no action, and '
+          'says nothing on stderr',
+          bool(recs) and all(set(r) == keys for r in recs.values())
+          and p.stderr == '', p.stdout + p.stderr)
+    (work / 'jlive.rsf').unlink()
+    shutil.rmtree(jproj)
+    shutil.rmtree(jside)
+    run('orphans', '--remove', '--yes')
+    check('the binaries of the --json checks are cleared away',
+          not binaries(), repr(binaries()))
+
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong
     ## mirror path, reported as renamed and never removed.

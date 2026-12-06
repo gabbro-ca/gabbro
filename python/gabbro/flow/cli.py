@@ -758,6 +758,14 @@ def cmd_orphans(args):
     --read without --remove and a DIR that is not a directory are
     usage errors; nothing else is refused.
 
+    --json with --remove (issue #421) removes what --remove does and
+    says it: each record on stdout carries an action, kept, would go
+    (the dry run), removed, or failed with its reason, and the lines
+    that are not about one binary (the totals, the directories read,
+    the warning) go to stderr, so that stdout is one json list,
+    written when the removal is done. --json alone is the listing it
+    was, with no action.
+
     --headers DIR asks the reverse question (issue #305): the split
     headers under DIR whose binary is missing, as a scratch purge
     leaves them. it needs no GB_DATAPATH, ignores packed files, and
@@ -787,11 +795,13 @@ def cmd_orphans(args):
     ok    = [r for r in rows if r[2] == 'ok']
     other = [r for r in rows if r[2] in ('foreign', 'unreadable',
                                          'misplaced', 'renamed')]
-    if args.json:
-        print(json.dumps([{'binary': str(b), 'header': str(h) if h else None,
-                           'status': st, 'bytes': n}
-                          for b, h, st, n in rows], indent=1))
+    if args.json and not args.remove:
+        print(json.dumps(_records(rows), indent=1))
         return 0
+    ## under --json the records say what the lines about one binary
+    ## say, and the other lines leave stdout to them.
+    line = _mute   if args.json else print
+    note = _stderr if args.json else print
     for b, h, st, n in stale + other:
         what = {'orphan':     'header gone:     ',
                 'renamed':    'header renamed:  ',
@@ -799,11 +809,11 @@ def cmd_orphans(args):
                 'foreign':    'not gabbro\'s:    ',
                 'misplaced':  'work in scratch:  ',
                 'unreadable': 'header unreadable:'}[st]
-        print(f'{st:10s} {datapath.human(n):>8s}  {b}')
-        print(f'{"":10s} {"":8s}  {what} {h if h else "(no header for it)"}')
+        line(f'{st:10s} {datapath.human(n):>8s}  {b}')
+        line(f'{"":10s} {"":8s}  {what} {h if h else "(no header for it)"}')
     tot = sum(n for _, _, _, n in stale)
-    print(f'{len(ok)} binaries in place, {len(stale)} stale '
-          f'({datapath.human(tot)}), {len(other)} other, under {root}')
+    note(f'{len(ok)} binaries in place, {len(stale)} stale '
+         f'({datapath.human(tot)}), {len(other)} other, under {root}')
     if not args.remove:
         if stale:
             print('gb orphans --remove lists what would go, and --remove '
@@ -817,7 +827,7 @@ def cmd_orphans(args):
     named = {}
     for top in tops:
         index, count = datapath.named_binaries(top)
-        print(f'read {count} header(s) under {top} for their in=')
+        note(f'read {count} header(s) under {top} for their in=')
         named = {**index, **named}
     what = 'directory' if len(tops) == 1 else 'directories'
     warn = (f'a header moved outside the {what} read '
@@ -825,6 +835,8 @@ def cmd_orphans(args):
             f'which is then listed here; --read DIR reads the headers '
             f'under DIR as well')
     doomed = []
+    done   = {}                 # binary: what was done, where not kept
+    why    = {}                 # binary: why its removal failed
     for b, _, _, n in stale:
         try:
             hdr = named.get(b.resolve())
@@ -833,30 +845,64 @@ def cmd_orphans(args):
         if hdr is None:
             doomed.append((b, n))
             continue
-        print(f'{"kept":10s} {datapath.human(n):>8s}  {b}')
-        print(f'{"":10s} {"":8s}  {"named by:":17s} {hdr}')
+        line(f'{"kept":10s} {datapath.human(n):>8s}  {b}')
+        line(f'{"":10s} {"":8s}  {"named by:":17s} {hdr}')
     size = datapath.human(sum(n for _, n in doomed))
     if not args.yes:
         for b, n in doomed:
-            print(f'{"would go":10s} {datapath.human(n):>8s}  {b}')
+            done[b] = 'would go'
+            line(f'{"would go":10s} {datapath.human(n):>8s}  {b}')
         if doomed:
-            print(warn)
-        print(f'{len(doomed)} stale binaries would be removed ({size}); '
-              f'gb orphans --remove --yes removes them')
+            note(warn)
+        note(f'{len(doomed)} stale binaries would be removed ({size}); '
+             f'gb orphans --remove --yes removes them')
+        if args.json:
+            print(json.dumps(_records(rows, done), indent=1))
         return 0
     if doomed:
-        print(warn)
+        note(warn)
     gone = 0
     for b, n in doomed:
         try:
             b.unlink()
         except OSError as exc:
             print(f'cannot remove {b}: {exc}', file=sys.stderr)
+            done[b] = 'failed'
+            why[b]  = str(exc)
             continue
         gone += 1
-        print(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
-    print(f'removed {gone} stale binaries')
+        done[b] = 'removed'
+        line(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
+    note(f'removed {gone} stale binaries')
+    if args.json:
+        print(json.dumps(_records(rows, done, why), indent=1))
     return 0
+
+
+def _mute(*args):
+    '''a line gb orphans --remove --json leaves to its records.'''
+
+
+def _stderr(*args):
+    '''a line gb orphans --remove --json keeps off stdout.'''
+    print(*args, file=sys.stderr)
+
+
+def _records(rows, done=None, why=None):
+    '''the listing of gb orphans --json, one record per binary of the
+    mirror. under --remove (done given) each carries an action: what
+    done says of its binary, and kept for any other; a failed removal
+    carries its reason too.'''
+    recs = []
+    for b, h, st, n in rows:
+        rec = {'binary': str(b), 'header': str(h) if h else None,
+               'status': st, 'bytes': n}
+        if done is not None:
+            rec['action'] = done.get(b, 'kept')
+        if why and b in why:
+            rec['reason'] = why[b]
+        recs.append(rec)
+    return recs
 
 
 def _missing_binaries(args):
@@ -1041,7 +1087,10 @@ def _main(argv):
                         'directory')
     p.add_argument('--json', action='store_true',
                    help='one record per binary on stdout: binary, '
-                        'header, status, bytes (with --headers: header, '
+                        'header, status, bytes; with --remove also '
+                        'action, what was done to it (kept, would go, '
+                        'removed, or failed with a reason), and every '
+                        'other line on stderr (with --headers: header, '
                         'binary, status)')
     p.set_defaults(fn=cmd_orphans)
 
