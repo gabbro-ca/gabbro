@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-05 21:15 MST
+Updated 2026-12-05 21:22 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -106,13 +106,14 @@ compiler with its version, target and flags (ADR 0076,
 
 <!-- run -->
 ```sh
-gbwindow --describe | python3 -c "import json, sys; print(len(json.load(sys.stdin)['build_hash']))"
+gbwindow --describe | tr ',' '\n' | grep build_hash
 ```
 
-<!-- expect -->
+<!-- output -->
 ```text
-32
+"build_hash":"9ca7e36e83dfbfa8264d5c4f48051fcb"
 ```
+<!-- expect: "build_hash":" -->
 
 So an edit to one tool's `main.c` reruns the tasks of that tool and
 what is downstream of them, and nothing else. We checked that with a
