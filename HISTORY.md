@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `90d1407e` (2026-12-06) pickpanel: nfac=, a floor in units of the panel's own noise floor, beside qmin=
 - `88713fd1` (2026-12-06) cat, add, interleave, in: a file named beside -i or input= is read too
 - `dacbbeb7` (2026-12-06) flow: a check holds that a plain task of in writes its report
 - `60c08ac5` (2026-12-06) in: a file named beside -i or input= is reported on too
