@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f0a03b98` (2026-12-06) dispersion: an axis 2 with no unit read as offsets is said on stderr
 - `11d08c91` (2026-12-05) Merge flow-plan-checks: a pipeline stage takes output= and verbose= and refuses the options the engine sets (closes #289), a plain task's tool and parameters are checked at plan time (closes #286), a task with an action labeled with a tool's name is refused at plan time (closes #281), and a file a task writes through a parameter is its product (closes #243); HISTORY kept newest first
 - `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
 - `0d0049c3` (2026-12-05) Merge flow-run-output into flow-plan-checks: round 10 and the run-output fixes under the plan checks (#241, #245, with #398, #299, #343 and batch F from round 10); HISTORY kept newest first
