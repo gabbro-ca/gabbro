@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `00e5e7bc` (2026-12-05) flow: a pipeline stage takes output= as it takes out=, and verbose=; input=, pack= and binary= are refused as the engine's to set
 - `d137c3bb` (2026-12-05) Merge scripts-python-version: the scripts stop under a python older than 3.11 with one sentence, and check_python_floor holds them to it (closes #301); HISTORY kept newest first
 - `19e0b05a` (2026-12-05) Merge docs-math-107: the math spans GitHub showed wrong in PROVENANCE.md, rebuild-model, joint-vs-v1 and two-station-v1 (part of #107); HISTORY kept newest first
 - `cb02a9db` (2026-12-05) Merge release-1.0.0: version 1.0.0 everywhere, the v1.0.0 entry with its date held for the tag day, the release runbook in docs/release-checklist.md (part of #102 and #59), and run() of the python-backed tools provisional (closes #307); HISTORY kept newest first
