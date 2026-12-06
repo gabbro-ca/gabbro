@@ -136,6 +136,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `09e49659` (2026-12-06) Merge round-15 into f-batch-5: round 15 as it stands (#428), with the reuse markers around the header strings under test; HISTORY kept newest first
+- `ffe561c4` (2026-12-06) flow: a second interrupt while the wavefront says it is waiting ends the run as the second interrupt does
+- `5068a0af` (2026-12-06) flow: a task that ran with an input missing before and after it fails in a sentence, not in a FileNotFoundError
 - `e23b30db` (2026-12-06) scripts: the headers the self-tests of #308 expect are marked as not these files' own, so reuse lint passes
 - `a57ad61b` (2026-12-06) Merge round-15 into f-batch-5: round 15 as filed (#428), with the fix of test_file.c that gcc asked for; HISTORY kept newest first
 - `7526c199` (2026-12-06) tests: the note check of #373 has room for the longest path, so gcc compiles it under -Werror
