@@ -6710,26 +6710,41 @@ def test_dispersion_axis2(build, work):
     x=, an axis 2 that carries no unit is read as the offsets as
     before, and one line on stderr says so and names x=. One master of
     a noisecorr volume is the case: its Receiver axis counts traces.'''
-    sta = np.array([[0.0, 0.0], [300.0, 0.0], [600.0, 0.0]])  # [m]
-    write_input(work / 'dax_recs.rsf', sta, [rsf.Axis(2), rsf.Axis(3)])
-    cc   = work / 'dax_cc.rsf'
-    made = [run(build, 'noisesrc', 'x0=300', 'y0=0', 'r1=3000', 'r2=5000',
-                'nsrc=40', f'out={work / "dax_srcs.rsf"}'),
-            run(build, 'math', 'n1=3', 'n2=3', 'n3=8', 'd1=4000', 'd2=4000',
-                'o1=-4000', 'o2=-4000', 'd3=0.5', 'o3=0.5', 'result=1000',
-                f'out={work / "dax_c.rsf"}'),
-            run(build, 'membrane', f'recs={work / "dax_recs.rsf"}',
-                f'srcs={work / "dax_srcs.rsf"}', work / 'dax_c.rsf',
-                work / 'dax_g.rsf'),
-            run(build, 'noisecorr', f'srcs={work / "dax_srcs.rsf"}',
-                'maxlag=4', 'dt=0.02', work / 'dax_g.rsf', cc)]
     mst = work / 'dax_master.rsf'
-    made.append(run(build, 'window', 'n3=1', 'f3=0', 'min1=0', cc, out=mst))
-    ok = all(m.returncode == 0 for m in made)
-    check('dispersion #372 a master of a noisecorr volume is made', ok,
-          ' | '.join(m.stderr.strip() for m in made if m.returncode != 0))
-    if not ok:
-        return
+    sta = np.array([[0.0, 0.0], [300.0, 0.0], [600.0, 0.0]])  # [m]
+    try:
+        import scipy  # noqa: F401
+        chain = True
+    except ImportError:
+        chain = False
+    if chain:
+        write_input(work / 'dax_recs.rsf', sta, [rsf.Axis(2), rsf.Axis(3)])
+        cc   = work / 'dax_cc.rsf'
+        made = [run(build, 'noisesrc', 'x0=300', 'y0=0', 'r1=3000', 'r2=5000',
+                    'nsrc=40', f'out={work / "dax_srcs.rsf"}'),
+                run(build, 'math', 'n1=3', 'n2=3', 'n3=8', 'd1=4000', 'd2=4000',
+                    'o1=-4000', 'o2=-4000', 'd3=0.5', 'o3=0.5', 'result=1000',
+                    f'out={work / "dax_c.rsf"}'),
+                run(build, 'membrane', f'recs={work / "dax_recs.rsf"}',
+                    f'srcs={work / "dax_srcs.rsf"}', work / 'dax_c.rsf',
+                    work / 'dax_g.rsf'),
+                run(build, 'noisecorr', f'srcs={work / "dax_srcs.rsf"}',
+                    'maxlag=4', 'dt=0.02', work / 'dax_g.rsf', cc)]
+        made.append(run(build, 'window', 'n3=1', 'f3=0', 'min1=0', cc, out=mst))
+        ok = all(m.returncode == 0 for m in made)
+        check('dispersion #372 a master of a noisecorr volume is made', ok,
+              ' | '.join(m.stderr.strip() for m in made if m.returncode != 0))
+        if not ok:
+            return
+    else:
+        ## membrane needs scipy, which a runner may lack: a master with
+        ## the header noisecorr and window leave (lag in s on axis 1,
+        ## Receiver on axis 2 with d2 = 1 and no unit) is written by
+        ## hand, so the line and the panel are held there too
+        rng = np.random.default_rng(372)
+        write_input(mst, rng.standard_normal((3, 201)),
+                    [rsf.Axis(201, 0.02, 0.0, 'Lag', 's'),
+                     rsf.Axis(3, 1.0, 0.0, 'Receiver', None)])
     ax2 = rsf.RsfFile(mst).axes[1]
     check('dispersion #372 the master\'s axis 2 counts receivers: '
           'Receiver, d2 = 1, no unit [control]',
