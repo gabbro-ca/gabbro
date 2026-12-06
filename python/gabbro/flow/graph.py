@@ -51,6 +51,7 @@ import warnings
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from stat import S_ISREG
 
 from . import keys
 from .cache import HDR_MAX, Cache, await_visible, digester, rsf_binary
@@ -2042,9 +2043,10 @@ class Flow:
         there, else None. read from the file now, not from the plan's
         memo, since the refusal is about the disk as it is.'''
         try:
-            if os.path.isdir(inp) or os.path.getsize(inp) > HDR_MAX:
-                return None
+            st = os.stat(inp)
         except OSError:
+            return None
+        if not S_ISREG(st.st_mode) or st.st_size > HDR_MAX:
             return None
         side = rsf_binary(inp)
         if side is None or side.exists():
