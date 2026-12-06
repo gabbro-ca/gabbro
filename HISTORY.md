@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `56392104` (2026-12-05) flow: a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/
 - `220f8b8a` (2026-12-05) docs: the cookbook and ADRs 0004 and 0020 name the public DispatchExecutor
 - `6f1ab37a` (2026-12-05) flow: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
