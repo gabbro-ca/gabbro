@@ -102,6 +102,37 @@ static const char *output_of(const gb_args *a, int pos_idx)
     return path;
 }
 
+/* the destination as output_of gives it, with what gbcli_output said
+ * on stderr in msg: the line for a positional no input reads. a
+ * refusal is "refused". no check runs inside the redirect window. */
+static const char *output_said(const gb_args *a, int pos_idx, char *msg,
+                               size_t cap)
+{
+    const char *path = "unset";
+    FILE       *tmp  = tmpfile();
+    int         rc, saved;
+    size_t      n;
+
+    msg[0] = '\0';
+    if (tmp == NULL) return "no tmpfile";
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    rc = gbcli_output(a, pos_idx, &path, &e);
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    if (rc != 0) {
+        gb_error_clear(&e);
+        return "refused";
+    }
+    return path;
+}
+
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
@@ -400,6 +431,50 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(output_of(&a, 1), "opt.rsf");
+        gbcli_free(&a);
+    }
+
+    /* and it says so: the positional it wins over is read by nothing,
+     * and one line on stderr names it, for a tool of one input, of
+     * none and of two, with -i counted. a tool of two inputs keeps
+     * both beside -o, the destination named again in its own place is
+     * no other file, and a negative pos_idx counts no inputs: nothing
+     * is said of those. the call is never refused for it. */
+    {
+        char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+        char *w[] = { "t", "-i", "in.rsf", "pos.rsf", "out=opt.rsf" };
+        char *x[] = { "t", "in.rsf", "f.rsf", "pos.rsf", "output=opt.rsf" };
+        char *y[] = { "t", "in.rsf", "f.rsf", "-o", "opt.rsf" };
+        char *z[] = { "t", "in.rsf", "opt.rsf", "-o", "opt.rsf" };
+        char  msg[512];
+
+        parse(&a, 5, v);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads one input\n");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads one input, named by -i or input=\n");
+        CHECK_STR(output_said(&a, 0, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads no input\n");
+        gbcli_free(&a);
+        parse(&a, 5, x);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads two inputs\n");
+        gbcli_free(&a);
+        parse(&a, 5, y);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        CHECK_STR(output_said(&a, -1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        gbcli_free(&a);
+        parse(&a, 5, z);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
         gbcli_free(&a);
     }
 

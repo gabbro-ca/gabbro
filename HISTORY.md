@@ -138,14 +138,18 @@ Newest entries appear at the top of each section.
 - `ba9fbbed` (2026-12-06) Merge flow-record-missing-input into f-batch-5: a task that ran with an input missing before and after it fails in a sentence (part of #295), and a second interrupt at the waiting line ends as the second interrupt does (part of #427); HISTORY kept newest first
 - `09e49659` (2026-12-06) Merge round-15 into f-batch-5: round 15 as it stands (#428), with the reuse markers around the header strings under test; HISTORY kept newest first
 - `ffe561c4` (2026-12-06) flow: a second interrupt while the wavefront says it is waiting ends the run as the second interrupt does
+- `7def74ac` (2026-12-06) gb: a positional no input reads, beside an output an option names, is said in one line and not refused
 - `5068a0af` (2026-12-06) flow: a task that ran with an input missing before and after it fails in a sentence, not in a FileNotFoundError
 - `e23b30db` (2026-12-06) scripts: the headers the self-tests of #308 expect are marked as not these files' own, so reuse lint passes
 - `a57ad61b` (2026-12-06) Merge round-15 into f-batch-5: round 15 as filed (#428), with the fix of test_file.c that gcc asked for; HISTORY kept newest first
+- `886fe4d6` (2026-12-06) tests: test_named_input_output keeps its own lines for the -i x x check
 - `7526c199` (2026-12-06) tests: the note check of #373 has room for the longest path, so gcc compiles it under -Werror
+- `614d484d` (2026-12-06) gb: a positional no input reads, beside an output an option names, is refused
 - `acc7fe63` (2026-12-06) Merge flow-interrupt-startup into f-batch-5: an interrupt while gb starts is said in one line, and the flow suite interrupts on a sign, not a clock time (#427); HISTORY kept newest first
 - `56b67755` (2026-12-06) An interrupt while gb starts is said in one line, and the flow suite interrupts on a sign
 - `b56c771c` (2026-12-06) Merge fix-followups into f-batch-4: beside -i or input=, two positionals are read as they always were, the last the output (part of #282); HISTORY kept newest first
 - `d31387b3` (2026-12-06) gb: beside -i or input=, two positionals are read as they always were, the last the output
+- `3577edfc` (2026-12-06) python tools: an output that is also an input is refused, as the C tools refuse it
 - `b058e6aa` (2026-12-06) Merge fix-followups into f-batch-4: pickpanel nfac=, a floor in units of the panel's noise floor (#70), a complex file is told the truth when SU is written and the sample tools refuse a type as the tools do (part of #260), and with -i or input= every positional of cat, add, interleave and in is read and the first positional of a one-input tool is the output (part of #282); HISTORY kept newest first
 - `dc03287c` (2026-12-06) pickpanel: the manual's nfac= example changes when its first number does
 - `00512ecf` (2026-12-06) Merge fix-cli-later into f-batch-4: codegen refuses a description past C99's 4095 characters (#412), --institution, --holder and --license state whose a tree under --root is (#308), and an output that is a terminal gets the header alone with the bytes held back counted (#266); HISTORY kept newest first

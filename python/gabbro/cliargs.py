@@ -23,6 +23,13 @@ header bytes by either implementation (U20). Standard library only:
 the flow engine's rule (ADR 0008) holds for anything a tool imports
 before numpy.
 
+The C front end's same-file rule is bound here too (gbcli_output in
+src/cli/gbcli.c): parse_args refuses a destination that is also an
+input, in the C tools' sentence, before a tool opens anything. A
+python tool used to read its input whole and write over it at exit
+0, where every C tool refused. Bound here, the rule holds for
+gb<tool>, gb <tool> and python -m alike.
+
     from gabbro import cliargs
     opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail,
                                   doc=__doc__)
@@ -44,6 +51,7 @@ call made from python, in the form stamp() writes for a command line.
 import contextlib
 import os
 import re
+import stat
 import sys
 
 ## the options every tool honours (gabbro-tool-1.md); the bools among
@@ -67,6 +75,60 @@ def _fail(msg):
     raise ValueError(msg)
 
 
+def _same_file(x, y):
+    '''the same file, by name or after resolving links, as same_file
+    of gbcli.c has it: a file that is not there is no clash.'''
+    if x == y:
+        return True
+    try:
+        return (os.path.realpath(x, strict=True)
+                == os.path.realpath(y, strict=True))
+    except (OSError, ValueError):
+        return False
+
+
+def _same_as_stdin(path):
+    '''the file on standard input, by device and inode, when stdin is
+    a file at all: `tool out=x.rsf < x.rsf` names the input nowhere
+    the positionals can see (same_as_stdin of gbcli.c).'''
+    try:
+        si = os.fstat(0)
+        sp = os.stat(path)
+    except (OSError, ValueError):
+        return False
+    return (stat.S_ISREG(si.st_mode)
+            and (sp.st_dev, sp.st_ino) == (si.st_dev, si.st_ino))
+
+
+def output_clash(opt, pos):
+    '''the destination of a call that is also one of its inputs, or
+    None: the C front end's rule (gbcli_output) under the python
+    tools' reading of a command line. the destination is output= or
+    out=, or the last positional when two or more files are named;
+    the inputs are input= and the other positionals, and the file on
+    standard input. a - is the standard output and clashes with
+    nothing. a file a parameter names (recs=, coord=) is not looked
+    at, as the C tools do not look at theirs.
+
+    Args:
+        opt: the options parse_args bound
+        pos: the positionals parse_args kept
+
+    Returns:
+        the destination as the call spelled it, or None
+    '''
+    files = ([opt['input']] if opt.get('input') else []) + list(pos)
+    dsts  = [opt[k] for k in ('output', 'out') if opt.get(k)]
+    if not dsts and len(files) > 1:
+        dsts = [files.pop()]
+    for dst in dsts:
+        if dst == '-':
+            continue
+        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+            return dst
+    return None
+
+
 def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
     '''(options dict, positionals) from argv under the C grammar.
 
@@ -78,7 +140,9 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
         known: the tool's other parameter names, when an unknown
                --key should be refused here (the C front end refuses
                it first for a launched tool); None binds anything
-        fail:  called with the message on a refusal
+        fail:  called with the message on a refusal: a malformed
+               option, or a destination that is also an input
+               (output_clash), which no tool may write over
         doc:   the text --help and -h print before exiting 0, as the
                C front end accepts them; None refuses them like any
                unknown option
@@ -122,6 +186,12 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
             else:
                 pos.append(tok)
         k += 1
+    ## a tool cannot read and overwrite one file: the C tools' rule and
+    ## their sentence, here before a python tool opens anything
+    dst = output_clash(opt, pos)
+    if dst is not None:
+        fail(f"output '{dst}' is also an input; a tool cannot read and "
+             f"overwrite one file. write to another name, then mv")
     return opt, pos
 
 

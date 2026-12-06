@@ -1627,10 +1627,10 @@ def refraction(build, work, rsf, store, np):
     ## memory is the command line on the same samples as native_double
     g64 = gth * (1.0 + 1e-9)
     gax = rsf.open('rh.rsf').axes
-    with rsf.create('rh64.rsf', gax, dtype='float64', pack=True) as w:
+    with rsf.create('rh64_g.rsf', gax, dtype='float64', pack=True) as w:
         w.array[:] = g64
     outs = ['rh64.rsf', 'rh64_s.rsf', 'rh64_b.rsf']
-    p    = shell(build, 'refrhead', *fargs, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh64.rsf', outs[0])
+    p    = shell(build, 'refrhead', *fargs, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh64_g.rsf', outs[0])
     check('refrhead on a double gather: the command line runs', p.returncode == 0, p.stderr[-400:])
     r64, _, _ = by_tool('refrhead', refrhead.run, store.MemoryStore(g64.copy(), gax), **fit)
     if r64 is not None and p.returncode == 0:

@@ -173,7 +173,7 @@ def main():
                 str(tmp / 'x.rsf'))
         refuses('one file', 'one input file and one output',
                 'from=segy', 'to=rsf', str(line))
-        refuses('output names input', 'names the input',
+        refuses('output names input', 'is also an input',
                 'from=segy', 'to=rsf', str(line), str(line),
                 'hdr=none')
         refuses('pipes refused', 'seekable named files',
