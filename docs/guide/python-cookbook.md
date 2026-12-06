@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-05 17:41 MST
+Updated 2026-12-05 21:51 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -638,14 +638,15 @@ again, or after the kernel restarts, runs only what changed. Keep the
 second time on the same flow, a task is refused
 (`a task named 'raw' already exists`).
 
-The limit is the executor. `ProcExecutor` runs tool tasks only; given
-a python action it stops with `no binary registered for tool 'py'`.
-A flow made only of python actions runs with a bare `f.run()`, when
-each action has a source the engine can read: a module, a script
-file or a notebook cell, and not the plain `python3` prompt. A flow
-that mixes the two kinds has no executor we can name from python. It
-goes in a flow file, and `gb run` runs it, from a cell as
-`!gb run --jobs 1` or from a script:
+The executor decides what runs. `ProcExecutor` runs tool tasks only;
+given a python action it stops with
+`is a python action, and ProcExecutor runs tools only`. A bare
+`f.run()` runs both kinds through `gabbro.flow.DispatchExecutor`, the
+local pool of `gb run`: a tool task as its command line and a python
+action in-process, when each action has a source the engine can
+read: a module, a script file or a notebook cell, and not the plain
+`python3` prompt. A flow already written in a flow file is run by
+`gb run`, from a cell as `!gb run --jobs 1` or from a script:
 
 <!-- run -->
 ```python

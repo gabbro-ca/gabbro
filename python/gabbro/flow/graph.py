@@ -1783,7 +1783,15 @@ class Flow:
 
         **with no target: bring every target up to date.** this is the
         engine's execution entry, what `gb run` calls; a flow file
-        never calls it.
+        never calls it, and a script or a notebook does. returns the
+        count of tasks that ran. executor= runs each task; with none,
+        a DispatchExecutor runs a flow of both kinds as `gb run` does,
+        a tool task through its binary and a python action
+        in-process, against jobs= cpus (one task at a time when not
+        stated) and gpus= cards (none budgeted when not stated).
+        `f.run(executor=DispatchExecutor(f))` takes the budgets of
+        `gb run`, the node's usable cpus less two and the cards it
+        finds. ProcExecutor runs tool tasks only (issue #241).
         '''
         if target is None and pipeline is None:
             if resources is not None or pack is not None:
@@ -1822,6 +1830,14 @@ class Flow:
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
+        if executor is None:
+            ## the default (issue #241): gb run's dispatcher, which runs
+            ## a tool task's binary and a python action in-process,
+            ## within the budgets taken above as they always were with
+            ## no executor, so nothing is probed for them.
+            from .proc import DispatchExecutor
+            executor = DispatchExecutor(self, jobs=jobs,
+                                        gpus=len(tokens or ()))
         ## refused at plan time, not queued forever: a card the pool
         ## does not have never materializes.
         if tokens is not None:
@@ -1883,24 +1899,21 @@ class Flow:
         return None
 
     def _execute(self, task, executor, gpu_lease=None, cpus=None):
-        '''run one task. an executor may return a dict of provenance
-        facts only it knows (where the task ran, under which slurm
-        step), plus output_hash when it digested the output as it
-        was written (ADR 0019); the facts ride into the sidecar and
-        nowhere else. a gpu lease goes to executors that take one
-        (the ProcExecutor family), and so does the cpu budget of a
-        task that takes all of it (ADR 0020); an action-backed task
-        runs in-process and gets neither.'''
-        if executor is not None:
-            kw = {}
-            if gpu_lease:
-                kw['gpus'] = gpu_lease
-            if cpus is not None:
-                kw['cpus'] = cpus
-            extra = executor.run(task, **kw)
-            return extra if isinstance(extra, dict) else None
-        run_action(task)
-        return None
+        '''run one task through the executor. an executor may return a
+        dict of provenance facts only it knows (where the task ran,
+        under which slurm step), plus output_hash when it digested
+        the output as it was written (ADR 0019); the facts ride into
+        the sidecar and nowhere else. a gpu lease goes to executors
+        that take one (the ProcExecutor family), and so does the cpu
+        budget of a task that takes all of it (ADR 0020); an
+        action-backed task runs in-process and gets neither.'''
+        kw = {}
+        if gpu_lease:
+            kw['gpus'] = gpu_lease
+        if cpus is not None:
+            kw['cpus'] = cpus
+        extra = executor.run(task, **kw)
+        return extra if isinstance(extra, dict) else None
 
     def _record(self, task, parts, t0, wall_ms, extra=None):
         '''remember what the task produced under its key: the digest

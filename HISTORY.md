@@ -136,16 +136,20 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d9a25bb1` (2026-12-05) tests: the smoke check of find's one row for smooth's rect1 to rect9 counts the rows under smooth alone
+- `fa81fec9` (2026-12-05) Merge round-10 into flow-run-output: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
+- `56392104` (2026-12-05) flow: a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/
 - `02ea2df8` (2026-12-05) codegen: the generated files after float64-3 merged into round 11
 - `58317dbd` (2026-12-05) Merge float64-3: float64 through the tools, the third tranche: eikonal, ttfield, beamsteer, dispersion, hypoloc and ddreloc take native_double (third pull request of #195); HISTORY kept newest first
 - `abde3b13` (2026-12-05) codegen: the generated files after fix-250-dip merged into round 11
 - `646e1d2d` (2026-12-05) Merge fix-250-dip: dip: the passes converge, and more passes leave a clean estimate where it is (#250), with its update for float64 from fix-250-b2 (#324); HISTORY kept newest first
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
+- `220f8b8a` (2026-12-05) docs: the cookbook and ADRs 0004 and 0020 name the public DispatchExecutor
 - `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
 - `847b9682` (2026-12-05) Merge fix-240-tool-hash: each tool is keyed by a hash of what it is built from, not by the digest of gb, and gb is linked with ZERO_AR_DATE=1 on macOS (#398, #397; ADR 0076 accepted; parts 1 and 2 of #240); HISTORY kept newest first
 - `a45124f5` (2026-12-05) Merge ci-site-budget: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner (closes #414); HISTORY kept newest first
 - `6404b639` (2026-12-05) codegen: eikonal's generated page after float64-2 (#343, main 5563c116) merged into float64-3
+- `6f1ab37a` (2026-12-05) flow: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor
 - `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
 - `2f49322d` (2026-12-05) codegen: the generated files after main's round 9 merged into float64-2
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
