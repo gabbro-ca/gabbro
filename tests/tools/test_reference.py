@@ -309,6 +309,93 @@ def test_window(build, work):
               f'{seen}, {warned}')
 
 
+## ---- a d or o that is not a number ---------------------------------
+## a hand-made header with a decimal comma or a unit glued to the
+## sampling (issue #373): the reader takes the default, as it did, and
+## the tool that read it says so once; the numbers moved are numpy's.
+
+def test_window_numbers(build, work):
+    arr = np.arange(8, dtype='=f4')
+    arr.tofile(work / 'num.bin')
+    said = "has {key}={tok}, which is not a number, so it reads as the default, {key}={dflt};"
+    for key, tok, dflt in [('d1', '0,004', '1'), ('d1', '4e-3s', '1'),
+                           ('o1', '0,004', '0'), ('o1', '4e-3s', '0')]:
+        tag = f'{key}={tok}'
+        src = work / f'num_{key}_{tok.replace(",", "c")}.rsf'
+        keys = {'d1': '0.5', 'o1': '2', key: tok}
+        src.write_text(f'n1=8 d1={keys["d1"]} o1={keys["o1"]} esize=4 '
+                       f'data_format="native_float" in="{work / "num.bin"}"\n')
+        out = work / 'num_out.rsf'
+        p = run(build, 'window', 'f1=0', 'n1=4', src, out=out)
+        line = p.stderr.splitlines()
+        check(f'window on {tag} runs, and says in one line that it reads '
+              f'{key}={dflt}: the file, the key, the token, the default',
+              p.returncode == 0 and len(line) == 1
+              and line[0].startswith(f"window: note: '{src}' ")
+              and said.format(key=key, tok=tok, dflt=dflt) in line[0],
+              f'exit {p.returncode}: {p.stderr}')
+        if p.returncode != 0:
+            continue
+        hdr = rsf.RsfFile(out).header
+        check(f'window on {tag} moves the samples as before and writes '
+              f'{key}={dflt}, the other key as given',
+              np.array_equal(read_output(out), arr[:4])
+              and hdr.get(key) == dflt
+              and all(hdr.get(k) == v for k, v in keys.items() if k != key),
+              str(hdr))
+
+        ## the header written holds the default, so the next stage has
+        ## nothing to say: one line for a pipeline, from the stage that
+        ## read the bad key.
+        p = run(build, 'window', 'n1=2', out, out=work / 'num_out2.rsf')
+        check(f'the next tool after {tag} says nothing',
+              p.returncode == 0 and p.stderr == '', p.stderr)
+        p = subprocess.run(f'{build}/gbwindow n1=4 < {src} | {build}/gbscale dscale=2 '
+                           f'| {build}/gbattr want=max', shell=True,
+                           capture_output=True, text=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+        line = p.stderr.splitlines()
+        check(f'a pipeline on {tag} says it once, at the stage that read it',
+              p.returncode == 0 and p.stdout.split() == ['6']
+              and len(line) == 1 and line[0].startswith('window: note: ')
+              and said.format(key=key, tok=tok, dflt=dflt) in line[0],
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+        ## gbin describes the file as it is: the raw token.
+        p = run(build, 'in', src)
+        check(f'gbin still shows the raw token of {tag}',
+              p.returncode == 0 and f' {tag} ' in p.stdout,
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+        ## the python reader: the same value, and the same four names.
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            ax = rsf.RsfFile(src).axes[0]
+        told = [str(w.message) for w in caught]
+        check(f'the python reader reads {key}={dflt} from {tag} and warns '
+              f'once: the file, the key, the token, the default',
+              (ax.d, ax.o) == tuple(float({**keys, key: dflt}[k]) for k in ('d1', 'o1'))
+              and len(told) == 1
+              and told[0].startswith(f'{src}: {tag} is not a number, so it '
+                                     f'reads as the default, {key}={dflt};'),
+              f'{ax}, {told}')
+
+    ## [control] numbers in both keys: the values, and not a word.
+    src = work / 'num_good.rsf'
+    src.write_text('n1=8 d1=4e-3 o1=0.004 esize=4 data_format="native_float" '
+                   f'in="{work / "num.bin"}"\n')
+    out = work / 'num_good_out.rsf'
+    p = run(build, 'window', 'n1=4', src, out=out)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        ax = rsf.RsfFile(out).axes[0] if p.returncode == 0 else None
+    check('[control] window on d1=4e-3 o1=0.004 says nothing, nor does the '
+          'python reader, and both keys are kept',
+          p.returncode == 0 and p.stderr == '' and not caught
+          and ax is not None and (ax.d, ax.o) == (0.004, 0.004),
+          f'exit {p.returncode}: {p.stderr} {ax} {[str(w.message) for w in caught]}')
+
+
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
 ## segment axis carries the starts, the segment's own time starts at 0.
@@ -14737,6 +14824,7 @@ def main():
         work = Path(tmp)
         test_spike(build, work)
         test_window(build, work)
+        test_window_numbers(build, work)
         test_segment(build, work)
         test_smooth(build, work)
         test_in_keys(build, work)

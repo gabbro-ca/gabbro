@@ -22,6 +22,7 @@
 #include "gbtest.h"
 #include "hdr.h"
 #include "mirror.h"
+#include "note.h"
 
 #define NX 7
 #define NY 5
@@ -1860,6 +1861,94 @@ static void check_history(const float *src)
     }
 }
 
+/* ---- a d or o that is not a number reads as its default, and says so -- */
+
+static int  told;
+static char told_last[512];
+
+static void tell(const char *line)
+{
+    told++;
+    snprintf(told_last, sizeof told_last, "%s", line);
+}
+
+static void check_number_notes(void)
+{
+    static const char tail[] =
+        "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
+    const char *path = scratch("number.rsf");
+    char        text[512];
+    char        want[640];
+    const char *raw;
+    const char *note;
+    gb_error    e;
+    gb_file    *f;
+    int         n;
+
+    gb_error_clear(&e);
+    gb_note_sink_set(tell);
+
+    /* a decimal comma and a unit glued on (issue #373): the values
+     * read are the defaults, as before, the raw tokens stay, and the
+     * handle names the file, each key, its token and its default. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nd1=0,004\no1=4e-3s\nn2=2\nd2=0.5\no2=-3\n%s", tail);
+    write_text(path, text, (size_t)n);
+    told = 0;
+    f    = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_DBL(gb_axis_get(f, 1).d, 1.0);
+        CHECK_DBL(gb_axis_get(f, 1).o, 0.0);
+        CHECK_DBL(gb_axis_get(f, 2).d, 0.5);
+        CHECK_DBL(gb_axis_get(f, 2).o, -3.0);
+        CHECK(gb_get_string(f, "d1", &raw) && strcmp(raw, "0,004") == 0);
+        note = gb_open_note(f);
+        CHECK_NOT_NULL(note);
+        if (note != NULL) {
+            snprintf(want, sizeof want, "note: '%s' has d1=0,004, which is "
+                     "not a number, so it reads as the default, d1=1;", path);
+            CHECK(strncmp(note, want, strlen(want)) == 0);
+            snprintf(want, sizeof want, "\nnote: '%s' has o1=4e-3s, which "
+                     "is not a number, so it reads as the default, o1=0;",
+                     path);
+            CHECK(strstr(note, want) != NULL);
+            CHECK(strchr(note, '\n') == strrchr(note, '\n'));
+            CHECK(strstr(note, "d2=") == NULL && strstr(note, "o2=") == NULL);
+        }
+        CHECK_INT(told, 2);
+        CHECK(strstr(told_last, "has o1=4e-3s") != NULL &&
+              strchr(told_last, '\n') == NULL);
+        gb_close(f, &e);
+    }
+
+    /* [control] numbers, a key past the dimension count and an absent
+     * key say nothing; with no sink the note is still on the handle. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nd1=4e-3\no1= 0.5\nd2=abc\n%s", tail);
+    write_text(path, text, (size_t)n);
+    told = 0;
+    f    = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_DBL(gb_axis_get(f, 1).d, 0.004);
+        CHECK_NULL(gb_open_note(f));
+        gb_close(f, &e);
+    }
+    CHECK_INT(told, 0);
+
+    gb_note_sink_set(NULL);
+    n = snprintf(text, sizeof text, "n1=4\nd1=0,004\n%s", tail);
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_NOT_NULL(gb_open_note(f));
+        gb_close(f, &e);
+    }
+    CHECK_INT(told, 0);
+}
+
 int main(int argc, char **argv)
 {
     float src[NELEM];
@@ -1895,6 +1984,7 @@ int main(int argc, char **argv)
     check_layouts(src);
     check_binary_size_guard(src);
     check_open_guards();
+    check_number_notes();
     check_writer_cap();
     check_binary_creation_failure();
     check_discard(src);

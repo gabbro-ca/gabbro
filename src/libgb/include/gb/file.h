@@ -123,9 +123,14 @@ typedef enum {
 void      gb_layout_set(gb_layout l);
 gb_layout gb_layout_get(void);
 
-/* a caution the writer attached when planning the binary (a header
- * written under GB_DATAPATH itself, where binaries live and work does
- * not), or null. the cli prints it once, on stderr. */
+/* what the open has to say about a file it opened all the same, or
+ * null. a writer: a caution attached when planning the binary (a
+ * header written under GB_DATAPATH itself, where binaries live and
+ * work does not). a reader: one line for each d<i> or o<i> inside the
+ * dimension count whose value is not a number (d1=0,004), naming the
+ * file, the key, the raw token and the default it reads as (d<i>=1,
+ * o<i>=0; gb_axis_get), the lines joined by newlines. the cli prints
+ * each line once, on stderr. */
 const char *gb_open_note(const gb_file *f);
 
 /* path == null writes the header to stdout, the binary per the layout

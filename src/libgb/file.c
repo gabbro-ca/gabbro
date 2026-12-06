@@ -29,6 +29,7 @@
 #include "fmt.h"
 #include "hdr.h"
 #include "mirror.h"
+#include "note.h"
 #include "gb/file.h"
 
 #define GB_CHUNK 4096           /* elements per scratch buffer */
@@ -41,6 +42,16 @@
                         "live and work does not; keep headers and scripts " \
                         "in a backed-up directory"
 
+/* what the reader says of a d<i> or o<i> that is not a number, which
+ * it reads as its default all the same (docs/specs/rsf-v1.md, the two
+ * readers on hostile headers): the file, the key, its raw token, the
+ * key again and its default. the python reader says the same
+ * (_num in the package's io/rsf.py). */
+#define GB_NUMBER_NOTE  "note: '%s' has %s=%s, which is not a number, so " \
+                        "it reads as the default, %s=%s; a number is "     \
+                        "written like 0.004 or 4e-3, with no comma and "   \
+                        "no unit"
+
 struct gb_file {
     gb_dict   dict;
 
@@ -48,7 +59,7 @@ struct gb_file {
     FILE     *bin_fp;
     int       own_hdr;
     int       own_bin;
-    char     *note;             /* a caution about placement, or null */
+    char     *note;             /* what the open has to say, or null */
 
     int       writing;
     int       flushed;          /* write: header already emitted     */
@@ -1131,14 +1142,70 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     return f;
 }
 
+/* who is told what an open has to say, beside the handle that keeps
+ * it: note.h. null, the default, tells nobody. */
+static void (*g_note_sink)(const char *line) = NULL;
+
+void gb_note_sink_set(void (*fn)(const char *line))
+{
+    g_note_sink = fn;
+}
+
+/* a d or o inside the dimension count whose token is not a number
+ * reads as its default (gb_axis_get), and a handle that opened says
+ * so: one line per key, kept on the handle (gb_open_note) and handed
+ * to the sink. the file behind a redirected stdin is named as the
+ * descriptor knows it. a line that cannot be allocated is dropped,
+ * never a reason to refuse the open. */
+static gb_file *number_notes(gb_file *f, const char *path)
+{
+    static const char *stems[] = { "d", "o" };
+    static const char *deflt[] = { "1", "0" };
+    char   name[GB_PATH_MAX];
+    int    nd;
+    int    i;
+    size_t s;
+
+    if (f == NULL) return NULL;
+    nd = gb_ndim(f);
+    for (i = 1; i <= nd; i++) {
+        for (s = 0; s < sizeof stems / sizeof stems[0]; s++) {
+            char        key[16];
+            const char *v;
+            double      x;
+            size_t      at;
+            size_t      n;
+            char       *p;
+
+            axkey(key, sizeof key, stems[s], i);
+            v = gb_dict_get(&f->dict, key);
+            if (v == NULL || gb_parse_double(v, &x)) continue;
+
+            if (path == NULL)
+                path = fd_path(fileno(f->hdr_fp), name, sizeof name) == 0
+                     ? name : "stdin";
+            at = (f->note != NULL) ? strlen(f->note) + 1 : 0;
+            n  = strlen(GB_NUMBER_NOTE) + strlen(path) + strlen(v) +
+                 2 * strlen(key) + strlen(deflt[s]) + 1;
+            p  = realloc(f->note, at + n);
+            if (p == NULL) continue;
+            f->note = p;
+            if (at > 0) p[at - 1] = '\n';
+            snprintf(p + at, n, GB_NUMBER_NOTE, path, key, v, key, deflt[s]);
+            if (g_note_sink != NULL) g_note_sink(p + at);
+        }
+    }
+    return f;
+}
+
 gb_file *gb_open_read(const char *path, gb_error *err)
 {
-    return open_read_impl(path, 1, err);
+    return number_notes(open_read_impl(path, 1, err), path);
 }
 
 gb_file *gb_open_header(const char *path, gb_error *err)
 {
-    return open_read_impl(path, 0, err);
+    return number_notes(open_read_impl(path, 0, err), path);
 }
 
 /* ---- open for write ---------------------------------------------------- */

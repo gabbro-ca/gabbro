@@ -1,6 +1,17 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-04 00:12 MST
+Updated 2026-12-06 00:09 MST
+
+**Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
+not a number still reads as its default, and each reader now says
+so.** A decimal comma (`d1=0,004`) or a unit glued on (`d1=4e-3s`)
+read as `d1=1` at exit 0 without a word, and every tool after it
+computed with a sampling 250 times too coarse for a 4 ms trace. The
+value read, the exit status and what `gbin` shows are as they were,
+and nothing is refused: the reader adds one line on stderr that names
+the file, the key, the raw token and the default used (the two readers
+on hostile headers, below). A header whose `d<i>` and `o<i>` are
+numbers gives the same bytes and the same silence as before.
 
 **Changed 2026-12-04 00:12 MST, issue #367: `transp` moves
 `epoch<i>`, `coord<i>` and the axis `coord_<name>_axis` names with
@@ -420,6 +431,25 @@ tool sees a header that describes no shape it could act on.
   no byte, so it is read as permissively as a foreign header's other
   keys rather than refused; a tool that rewrites the header writes
   the default (the outside review of 2026-10-15, N5).
+  **Changed 2026-12-06 00:09 MST (issue #373; ruled by the maintainer
+  2026-12-05 22:43 MST): the read stays, and each reader says so.**
+  A sampling value moves no byte, but it moves every physical quantity
+  a tool computes from the axis, and two slips a hand makes read this
+  way: a decimal comma (`d1=0,004`) and a unit glued to the number
+  (`d1=4e-3s`). For each such key inside the dimension count a reader
+  gives one line on stderr that names the file, the key, the raw
+  token and the default used. A C tool prints it under its own name,
+  `window: note: 'h.rsf' has d1=0,004, which is not a number, so it
+  reads as the default, d1=1; a number is written like 0.004 or 4e-3,
+  with no comma and no unit`, naming the file behind a redirected
+  standard input and `stdin` for a pipe; the python reader gives a
+  warning in the same words, `h.rsf: d1=0,004 is not a number, so it
+  reads as the default, d1=1; ...`. The value read and the exit status
+  are unchanged and nothing is refused. Since a tool that rewrites the
+  header writes the default, a pipeline says it once, at the stage
+  that read the key. The C library prints nothing: it keeps the lines
+  on the handle (`gb_open_note`), and the command-line layer prints
+  them for every tool.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused. For a format of fixed width, so is a shape whose
   byte count, that product times the element size, overflows it;
