@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-03 22:37 MST
+Updated 2026-12-06 06:56 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -31,6 +31,12 @@ export GB_DATAPATH=/scratch/$USER/gabbro   # a scratch dir, gabbro's alone;
                                            # split outputs put binaries here
 # a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
+
+The blocks of these pages carry a comment after many commands. A line
+pasted with its comment into zsh, the default shell of a Mac, fails
+unless `setopt interactivecomments` was given first. The website's
+copy button leaves the comments out; GitHub's, on this page, takes
+them.
 
 Two rules for new users: `GB_DATAPATH` is a directory of their own
 on scratch, gabbro's alone; and work happens in home or a project
