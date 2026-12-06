@@ -1667,6 +1667,98 @@ def test_same_file_python(build, work):
           p.returncode == 0 and q.returncode == 0, f'{p.stderr[-200:]!r} {q.stderr[-200:]!r}')
 
 
+## ---- a positional beside an output an option names -----------------
+## with the output named by -o, output= or out=, every positional is an
+## input. a tool of one input given two read the first and left the
+## second out without a word, at exit 0: `scale a.rsf out=o.rsf b.rsf`
+## (found with issue #282). it is refused, naming the file nothing
+## would read, as three positionals are. a tool of two inputs keeps
+## both beside out=, cat reads every one, the output named a second
+## time in its own place is taken as before, and the python-backed
+## tools, which always refused the call, still do.
+
+def test_named_output_extra(build, work):
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    a, b, flt = work / 'ne_a.rsf', work / 'ne_b.rsf', work / 'ne_f.rsf'
+    run(build, 'spike', 'n1=40', 'n2=6', 'k1=7', 'mag=3', 'pack=y', out=a)
+    run(build, 'spike', 'n1=40', 'n2=6', 'k1=9', 'mag=5', 'pack=y', out=b)
+    run(build, 'spike', 'n1=3', 'pack=y', out=flt)
+    keep = b.read_bytes()
+
+    def raw(tool, *args):
+        return subprocess.run([str(Path(build) / 'gb'), tool] + [str(x) for x in args],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+
+    def refused(what, p, o, said):
+        check(f'{what} is refused, names the file nothing would read, and writes nothing',
+              p.returncode == 1 and p.stdout == '' and p.stderr == said + '\n'
+              and not o.exists() and b.read_bytes() == keep,
+              f'exit {p.returncode}, o {"there" if o.exists() else "not there"}: {p.stderr[:300]!r}')
+
+    for tool, args in [('scale', ['dscale=2']), ('window', ['n1=5', 'f1=4']),
+                       ('smooth', ['rect1=3'])]:
+        ref, o = work / f'ne_{tool}_ref.rsf', work / f'ne_{tool}_o.rsf'
+        p    = raw(tool, *args, 'pack=y', a, ref)
+        want = ref.read_bytes() if p.returncode == 0 and ref.exists() else None
+        one  = f"{tool}: expected one input beside the output '{o}', got 2 positionals: '{b}' would not be read"
+        none = f"{tool}: expected no positional beside the output '{o}', got 1: '{b}' would not be read"
+        for what, argv, said in [('a out=o b',     [a, f'out={o}', b],            one),
+                                 ('a b -o o',      [a, b, '-o', o],               one),
+                                 ('a b output=o',  [a, b, f'output={o}'],         one),
+                                 ('-i a out=o b',  ['-i', a, f'out={o}', b],      none)]:
+            o.unlink(missing_ok=True)
+            refused(f'{tool} {what}', raw(tool, *args, 'pack=y', *argv), o, said)
+        ## [control] one input beside the output, and the output named twice
+        for what, argv in [('a out=o', [a, f'out={o}']), ('a out=o o', [a, f'out={o}', o]),
+                           ('-i a -o o', ['-i', a, '-o', o])]:
+            o.unlink(missing_ok=True)
+            p = raw(tool, *args, 'pack=y', *argv)
+            check(f'[control] {tool} {what} writes o, the bytes {tool} a o writes',
+                  want is not None and p.returncode == 0 and p.stdout == '' and p.stderr == ''
+                  and o.exists() and o.read_bytes() == want,
+                  f'exit {p.returncode}: {p.stderr[:300]!r}')
+
+    ## a generator reads no positional beside a named output
+    o = work / 'ne_spike_o.rsf'
+    refused('spike out=o b', raw('spike', 'n1=4', 'pack=y', f'out={o}', b), o,
+            f"spike: expected no positional beside the output '{o}', got 1: '{b}' would not be read")
+
+    ## [control] a tool of two inputs reads both beside out=; a third is one too many
+    ref, o = work / 'ne_corr_ref.rsf', work / 'ne_corr_o.rsf'
+    p    = raw('correlate', 'pack=y', a, flt, ref)
+    want = ref.read_bytes() if p.returncode == 0 and ref.exists() else None
+    for what, argv in [('a f out=o', [a, flt, f'out={o}']), ('a f -o o', [a, flt, '-o', o])]:
+        o.unlink(missing_ok=True)
+        p = raw('correlate', 'pack=y', *argv)
+        check(f'[control] correlate {what} reads a and f and writes o, the bytes of correlate a f o',
+              want is not None and p.returncode == 0 and p.stderr == '' and o.exists()
+              and o.read_bytes() == want, f'exit {p.returncode}: {p.stderr[:300]!r}')
+    o.unlink(missing_ok=True)
+    refused('correlate a f b out=o', raw('correlate', 'pack=y', a, flt, b, f'out={o}'), o,
+            f"correlate: expected 2 inputs beside the output '{o}', got 3 positionals: '{b}' would not be read")
+
+    ## [control] every positional of cat is an input, beside out= as anywhere
+    ref, o = work / 'ne_cat_ref.rsf', work / 'ne_cat_o.rsf'
+    p    = raw('cat', 'axis=3', 'pack=y', a, b, '-o', ref)
+    want = ref.read_bytes() if p.returncode == 0 and ref.exists() else None
+    p    = raw('cat', 'axis=3', 'pack=y', a, f'out={o}', b)
+    check('[control] cat a out=o b reads a and b, as cat a b -o o does',
+          want is not None and p.returncode == 0 and p.stderr == '' and o.exists()
+          and o.read_bytes() == want and read_output(o).shape == (2, 6, 40),
+          f'exit {p.returncode}: {p.stderr[:300]!r}')
+
+    ## [control] a python-backed tool refused the call already, in its own words
+    v = ns_field(11)
+    ns_write(work / 'ne_v.rsf', v, ns_axes(v.shape))
+    o = work / 'ne_velbody_o.rsf'
+    p = raw('velbody', 'op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=200', 'r2=320',
+            work / 'ne_v.rsf', f'out={o}', b)
+    check('[control] velbody v out=o b is refused, as it was, and writes nothing',
+          p.returncode == 1 and p.stdout == '' and p.stderr.startswith('velbody: ')
+          and p.stderr.count('\n') == 1 and not o.exists() and b.read_bytes() == keep,
+          f'exit {p.returncode}: {p.stderr[:300]!r}')
+
+
 ## ---- math ----------------------------------------------------------
 
 def test_math(build, work):
@@ -15529,6 +15621,7 @@ def main():
         test_interleave_named_input(build, work)
         test_named_input_output(build, work)
         test_same_file_python(build, work)
+        test_named_output_extra(build, work)
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)

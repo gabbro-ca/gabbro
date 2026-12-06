@@ -389,12 +389,46 @@ int main(void)
         gbcli_free(&a);
     }
 
-    /* an explicit -o wins over a positional. */
+    /* an explicit -o beside a positional in the destination's place:
+     * the same name twice is the destination, as before. another file
+     * there would be read by nothing (it was left out without a word)
+     * and is refused, by name, for a tool of one input, of none and of
+     * two; a tool of two inputs keeps both beside -o. */
     {
-        char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+        char       *v[] = { "t", "in.rsf", "opt.rsf", "-o", "opt.rsf" };
+        char       *w[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+        char       *x[] = { "t", "-i", "in.rsf", "pos.rsf", "out=opt.rsf" };
+        char       *y[] = { "t", "in.rsf", "f.rsf", "pos.rsf", "output=opt.rsf" };
+        char       *z[] = { "t", "in.rsf", "f.rsf", "-o", "opt.rsf" };
+        const char *path;
 
         parse(&a, 5, v);
         CHECK_STR(output_of(&a, 1), "opt.rsf");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK_STR(gb_error_msg(&e), "expected one input beside the output "
+                  "'opt.rsf', got 2 positionals: 'pos.rsf' would not be read");
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_output(&a, 0, &path, &e), -1);
+        CHECK_STR(gb_error_msg(&e), "expected an output, got 2 positionals");
+        gb_error_clear(&e);
+        gbcli_free(&a);
+        parse(&a, 5, x);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK_STR(gb_error_msg(&e), "expected no positional beside the output "
+                  "'opt.rsf', got 1: 'pos.rsf' would not be read");
+        gb_error_clear(&e);
+        gbcli_free(&a);
+        parse(&a, 5, y);
+        CHECK_INT(gbcli_output(&a, 2, &path, &e), -1);
+        CHECK_STR(gb_error_msg(&e), "expected 2 inputs beside the output "
+                  "'opt.rsf', got 3 positionals: 'pos.rsf' would not be read");
+        gb_error_clear(&e);
+        gbcli_free(&a);
+        parse(&a, 5, z);
+        CHECK_STR(output_of(&a, 2), "opt.rsf");
+        CHECK_STR(output_of(&a, -1), "opt.rsf");
         gbcli_free(&a);
     }
 

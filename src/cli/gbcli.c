@@ -798,7 +798,7 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err)
 {
     const char *v = gb_dict_get(&a->opt, "output");
-    int         i;
+    int         i, slot = pos_idx;
 
     *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
@@ -815,6 +815,34 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
         return gb_error_set(err, GB_E_USAGE, "expected %s, got %d positionals",
                             pos_idx == 0 ? "an output" : "input and output",
                             a->npos);
+    }
+    /* with the destination named by -o, output= or out=, every
+     * positional is an input, and the tool reads as many by position
+     * as lie before its destination, one fewer when -i or input= names
+     * the first. one more was read by nothing: `tool a.rsf out=o.rsf
+     * b.rsf` ran on a.rsf and left b.rsf out without a word (found
+     * with issue #282). the destination named a second time, in its
+     * own place, is no other file and is taken as before. */
+    if (v != NULL && slot >= 0) {
+        int nin = slot - ((slot > 0 && gbcli_has(a, "input")) ? 1 : 0);
+
+        if (a->npos > nin &&
+            !(a->npos == nin + 1 && same_file(a->pos[nin], v))) {
+            if (nin == 0)
+                return gb_error_set(err, GB_E_USAGE, "expected no positional "
+                                    "beside the output '%s', got %d: '%s' "
+                                    "would not be read", v, a->npos,
+                                    a->pos[nin]);
+            if (nin == 1)
+                return gb_error_set(err, GB_E_USAGE, "expected one input "
+                                    "beside the output '%s', got %d "
+                                    "positionals: '%s' would not be read", v,
+                                    a->npos, a->pos[nin]);
+            return gb_error_set(err, GB_E_USAGE, "expected %d inputs beside "
+                                "the output '%s', got %d positionals: '%s' "
+                                "would not be read", nin, v, a->npos,
+                                a->pos[nin]);
+        }
     }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return 0;

@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 02:02 MST
+Updated 2026-12-06 03:21 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -385,6 +385,15 @@ does, and a positional after it is one too many:
 | 0 | `tool out.rsf`, a generator | `spike`, `wavelet` |
 | 2 | `tool a.rsf b.rsf out.rsf` | `correlate`, `convolve` |
 | -1 | no output among the positionals | `cat`, `add`, `interleave` |
+
+With the destination named by `-o`, `--output` or `out=`, every
+positional is an input, and a tool reads as many as lie before
+`pos_idx`, one fewer when `-i` names the first. One more would be read
+by nothing, and `gbcli_output` returns -1 with `err` set, naming it
+(`expected one input beside the output 'o.rsf', got 2 positionals:
+'b.rsf' would not be read`). The destination named a second time, in
+its own place (`tool a.rsf out=o.rsf o.rsf`), is taken as before, and
+a `pos_idx` of -1 puts no limit on the inputs.
 
 **`gbcli_open_output`** is `gbcli_output` and then `gb_open_write`.
 It returns the handle, or `NULL` with `err` set by whichever of the
