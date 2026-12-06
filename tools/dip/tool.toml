@@ -28,11 +28,13 @@ steps by at most one sample per trace, clips to |p| <= pmax=,
 and then averages the slope field itself over a triangle of the
 same half-widths, weights rect-|lag|, renormalized where the
 panel edge clips it; niter= sets the passes. The estimate is a
-smooth field and the passes converge: on clean data the loop
-settles within a few passes and more passes leave it where it
-is; on noisy data it settles more slowly, toward a fixed point
-of its own, and does not spread with every pass. With
-rect1=1 rect2=1 nothing is averaged. The output
+smooth field and stays bounded: on clean data the loop settles
+within a few passes and more passes leave it where it is. On
+noisy data a larger box settles too, while a small one can end
+by alternating between two nearby fields: on a noisy plane wave
+rect1=10 rect2=5 settles, and the default rect1=5 rect2=1
+alternates by up to about a sample per trace at a few samples.
+With rect1=1 rect2=1 nothing is averaged. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
 ramp one pass gives the exact answer. The last trace of a panel

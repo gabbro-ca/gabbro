@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 21:29 MST
+Updated 2026-12-05 21:24 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -172,16 +172,25 @@ verified black-box during development.
   edges, stepped by at most one sample per trace per pass, clipped
   to `pmax=`, and the slope field itself is then averaged over a
   triangle of the same half-widths, so the estimate is a smooth
-  field and the passes converge: on clean data more passes leave
-  it where it is. The loop starts at `p0=`, which must lie inside
-  the cap; the output is grid slope, samples per trace, exactly
-  what `pwd` and `pwsmooth` read. The iteration is deterministic
-  and an independent numpy rendition reproduces it.
+  field and stays bounded: on clean data more passes leave it
+  where it is; on noisy data a small box can end by alternating
+  between two nearby fields, where a larger one settles. The loop
+  starts at `p0=`, which must lie inside the cap; the output is
+  grid slope, samples per trace, exactly what `pwd` and
+  `pwsmooth` read. The iteration is deterministic, and an
+  independent numpy rendition reproduces it where the loop
+  settles; where it alternates, the last digits depend on
+  rounding (fused multiply-adds).
   *Amended 2026-12-03 21:29 MST (issue #250): the slope field is
   averaged each pass. Before, only the update was averaged, over a
   box, whose response is negative at some wavelengths; the error
   at those wavelengths grew by about 1.2 a pass, and on a clean
   plane wave the estimate was at the cap by 50 passes.*
+  *Amended 2026-12-05 21:24 MST (issue #250, on review): on the noisy plane
+  wave of the issue, the default `rect1=5 rect2=1` ends by
+  alternating between two fields that differ by up to about a
+  sample per trace at a few samples, while `rect1=10 rect2=5`
+  settles. Before, the same data spread to the cap.*
 
 - **`pwsmooth` walks the dip pwd's way**: a step from trace j to
   j+1 adds trace j's slope at the walked position, the step back
