@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 21:48 MST
+Updated 2026-12-05 23:14 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -15,7 +15,13 @@ verified black-box during development.
   `-` names it.** The reference binaries pull stdin in automatically
   whenever it is not a terminal, which makes a forgotten redirect a
   silent extra input. Ported calls need the `-` added:
-  `... | gbcat axis=2 - b.rsf`.
+  `... | gbcat axis=2 - b.rsf`. A call left without it runs on its
+  named files alone, and what was piped in is not read: the output
+  and the exit status are those of the named files, and when a pipe
+  or a file is on the standard input the tool says so in one line on
+  stderr (`cat: the standard input is a pipe and no - names it, so it
+  is not read`). It says nothing for `/dev/null`, a terminal or a
+  closed standard input.
 - **`reverse` flips axis 1 by default** (`which=1`); the reference
   default is axis 2. Say `which=` explicitly when porting.
 - **`stack` takes one `op=` enum**, `op=mean|sum|rms|min|max|prod|median`,

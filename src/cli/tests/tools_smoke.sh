@@ -53,6 +53,13 @@ for sig in (signal.SIGPIPE, signal.SIGXFSZ):
 signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGPIPE])
 os.execvp(sys.argv[1], sys.argv[1:])' sh "$0" "$@"
 fi
+## the standard input this script was started with is a terminal at a
+## prompt, a pipe under ci and /dev/null in a batch job, and a tool
+## that reads no stdin still looks at it: cat, add and interleave say
+## when a pipe or a file is there and no - names it (issue #248). so
+## every tool below starts on /dev/null, as a flow starts its first
+## stage, unless its check gives it an input.
+exec < /dev/null
 ## the python-backed tools need numpy; a python without it skips
 ## their checks out loud, so that `make test` stays true to the
 ## readme's "no python needed".
@@ -1782,6 +1789,42 @@ os.close(m)
 if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
 check "a bare call at a terminal keeps the short usage on stderr, exit 1" "1 0 1 0" \
     "$(onpty 10 "$GB"window) $(wc -c < "$WORK/pty.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/pty.err") $(grep -c '^universal options:' "$WORK/pty.err")"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
+# ---- an input on stdin that no - names -------------------------------
+# cat, add and interleave read their positionals alone, so a call
+# ported without the - never reads what was piped in. the result has a
+# plausible shape and the exit is 0, so the tool says it in one line,
+# for a pipe and for a file; the output and the exit status do not
+# change, and nothing is said for /dev/null (what a flow gives a first
+# stage), a closed descriptor, a terminal, or a - that reads the input
+# (issue #248).
+for t in cat add interleave; do
+    "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < /dev/null \
+        > "$WORK/unread_null.rsf" 2> "$WORK/unread_null.err"
+    check "$t with /dev/null on stdin says nothing" "0 0" \
+        "$? $(wc -c < "$WORK/unread_null.err" | tr -d ' ')"
+    check "$t says a pipe on stdin that no - names is not read" \
+        "0 $t: the standard input is a pipe and no - names it, so it is not read" \
+        "$(cat "$WORK/a.rsf" | "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_pipe.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t says a file on stdin that no - names is not read" \
+        "0 $t: the standard input is a file and no - names it, so it is not read" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_file.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t writes the same bytes whatever is on stdin" "0 0" \
+        "$(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_pipe.rsf"; echo $?) $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_file.rsf"; echo $?)"
+    check "$t with a closed stdin says nothing" "0 0 0" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" <&- 2> "$WORK/unread.err" > "$WORK/unread_shut.rsf"; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ') $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_shut.rsf"; echo $?)"
+    check "$t says nothing where a - names the pipe" "0 0" \
+        "$("$GB"cp < "$WORK/a.rsf" | "$GB$t" pack=y - "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ')"
+done
+check "interleave, one file short, says first that the pipe is not read" \
+    "1 interleave: the standard input is a pipe and no - names it, so it is not read interleave: between 2 and 64 inputs" \
+    "$("$GB"cp < "$WORK/a.rsf" | "$GB"interleave "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(tr '\n' ' ' < "$WORK/unread.err" | sed 's/ $//')"
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "cat with a terminal on stdin says nothing" "0 0" \
+    "$(onpty 10 "$GB"cat pack=y "$WORK/a.rsf" "$WORK/a.rsf") $(wc -c < "$WORK/pty.err" | tr -d ' ')"
 else
     printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
     skips=$((skips + 1))

@@ -150,6 +150,15 @@ const char *gbcli_pos (const gb_args *a, int i);
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
 
+/* for a tool whose inputs are its positionals alone (cat, add,
+ * interleave): one line on stderr, in prog's name, when a pipe or a
+ * regular file is on standard input and no input reads it, so that a
+ * call ported without the - does not lose its piped input without a
+ * word (issue #248). nothing for /dev/null, a terminal or a closed
+ * descriptor; the exit status and the output are not changed. call
+ * it before the inputs open. */
+void gbcli_stdin_unread(const gb_args *a, const char *prog);
+
 /* the destination: -o/--output, then the m8r-style out= key, then the
  * positional at pos_idx when one is there. pass a negative pos_idx for
  * a tool that takes no positional destination. *path is the name, or

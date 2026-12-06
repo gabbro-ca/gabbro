@@ -742,6 +742,29 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
+/* a pipe or a regular file on standard input that no input reads:
+ * cat, add and interleave take their inputs from the positionals
+ * alone, so a call ported without the - loses what was piped in, at
+ * exit 0 and with a plausible shape. one line says so and the tool
+ * goes on, since the call is valid (issue #248). /dev/null, a
+ * terminal and a closed descriptor are neither, so a flow's first
+ * stage and a batch job hear nothing. call it before the inputs
+ * open: a file opened on a closed descriptor 0 would be taken for
+ * the standard input. */
+void gbcli_stdin_unread(const gb_args *a, const char *prog)
+{
+    struct stat si;
+    int         i, n = gbcli_ninput(a);
+
+    for (i = 0; i < n; i++)
+        if (gbcli_input(a, i) == NULL) return;
+    if (fstat(STDIN_FILENO, &si) != 0)                    return;
+    if (!S_ISFIFO(si.st_mode) && !S_ISREG(si.st_mode))    return;
+    fprintf(stderr, "%s: the standard input is a %s and no - names it, "
+            "so it is not read\n", prog,
+            S_ISFIFO(si.st_mode) ? "pipe" : "file");
+}
+
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err)
 {

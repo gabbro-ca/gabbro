@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -91,6 +91,7 @@ int gb_tool_add(int argc, char **argv)
         return 1;
     }
 
+    gbcli_stdin_unread(&a, "add");
     nin = gbcli_ninput(&a);
     if (nin < 1 || nin > MAXIN) {
         fprintf(stderr, "add: between 1 and %d inputs\n", MAXIN);
