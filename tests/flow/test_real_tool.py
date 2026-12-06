@@ -478,6 +478,44 @@ def default_executor_checks(work, build):
                                          'registered')), err)
 
 
+def many_input_checks(work, build):
+    '''a plain task of a tool whose positionals are all inputs (gbcat,
+    gbadd, gbinterleave: an input of count "one or more" or "two or
+    more" in --describe) is given its output by output=, not as one
+    more positional the tool would read (issue #416): it runs and
+    writes its result with no file of the output's name there, and
+    with an older one in place, which it replaces and which is not
+    recorded as the task's product.'''
+    mw = work / 'many'
+    mw.mkdir()
+    spike = Path(build) / 'gbspike'
+    for name, args in (('a', ()), ('b', ()), ('old', ('mag=5',))):
+        with open(mw / f'{name}.rsf', 'wb') as fh:
+            subprocess.run([str(spike), 'n1=10', 'n2=3', *args, 'pack=y'],
+                           stdout=fh, check=True)
+    for tool, params, want in (('cat', {'axis': 3}, '1'),
+                               ('add', {}, '2'),
+                               ('interleave', {'axis': 2}, '1')):
+        for older in (False, True):
+            out = mw / f'{tool}{"-older" if older else ""}.rsf'
+            if older:
+                shutil.copyfile(mw / 'old.rsf', out)
+            f = Flow(workdir=mw / f'.gabbro-{out.stem}')
+            f.tool(describe(Path(build) / f'gb{tool}'))
+            f.add(Task(name='plain', tool=tool,
+                       inputs=[str(mw / 'a.rsf'), str(mw / 'b.rsf')],
+                       output=str(out), params=params))
+            try:
+                done, err = f.run(executor=ProcExecutor(f)), ''
+            except (FlowError, ProcError) as exc:
+                done, err = 0, str(exc)
+            got = attr(build, 'max', out) if out.exists() else None
+            check(f'a plain task of {tool} over two inputs writes its output'
+                  f'{", an older file in place" if older else ""}',
+                  done == 1 and got == want and f.stale() == set(),
+                  f'ran {done}, max {got}: {err}')
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -621,6 +659,7 @@ def main():
     header_class_checks(work, build)
     missing_tool_checks(work, build)
     default_executor_checks(work, build)
+    many_input_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

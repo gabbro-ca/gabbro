@@ -153,6 +153,20 @@ def positional_inputs(inputs, params):
                       if os.path.normpath(p) not in named]
 
 
+def names_its_output(inputs):
+    '''whether a tool reads every positional as an input, from the
+    inputs of its --describe (issue #416): one read by position whose
+    count has no upper end, "one or more" (gbcat, gbadd) or "two or
+    more" (gbinterleave). such a tool has no place among its
+    positionals for an output, so a plain task names it output=.'''
+    for q in inputs or ():
+        if '=' in str(q.get('name', '')):
+            continue
+        if q.get('count') not in ('none', 'one', 'one or none'):
+            return True
+    return False
+
+
 def max_positional_inputs(inputs):
     '''how many inputs a tool reads by position, from the inputs of
     its --describe: None when that cannot be said (no declaration, or
@@ -211,6 +225,8 @@ class ToolInfo:
     max_inputs:  int   = None   # inputs read by position; None is no
                                 # limit known (a tool of several inputs,
                                 # a hand-built ToolInfo)
+    named_output: bool = False  # positionals are all inputs: a plain
+                                # task's output goes by output= (#416)
 
     def identity_hash(self, cache, verify='stat'):
         '''the tool's identity: a digest supplied outright; else

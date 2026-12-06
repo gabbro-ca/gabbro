@@ -70,8 +70,8 @@ from pathlib import Path
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
-                    max_positional_inputs, positional_inputs, run_action,
-                    seam_package)
+                    max_positional_inputs, names_its_output,
+                    positional_inputs, run_action, seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
@@ -198,6 +198,7 @@ def describe(binary):
                                     for q in d.get('universal', ())),
                     device=d.get('device'),
                     max_inputs=max_positional_inputs(d.get('inputs')),
+                    named_output=names_its_output(d.get('inputs')),
                     build_hash=d.get('build_hash') or None)
 
 
@@ -623,10 +624,14 @@ class ProcExecutor:
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
         head, add = self._head(task, task.tool, info, rendered)
+        ## a tool whose positionals are all inputs would read the
+        ## output as one more (issue #416): it is named output= instead
+        out = ([f'output={task.output}'] if info.named_output
+               else [cli_path(task.output)])
         return (head +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
                 self.positionals(task.inputs, rendered) +
-                [cli_path(task.output)] + self._pack_arg(task, info)), add
+                out + self._pack_arg(task, info)), add
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task; for a pipeline whose output was hashed as
