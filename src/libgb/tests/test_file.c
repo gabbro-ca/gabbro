@@ -1254,6 +1254,50 @@ static void check_open_guards(void)
     write_text(path, text, (size_t)n);
     refuse_both(path, "esize=8 disagrees with native_float");
 
+    /* an integer past an int is an integer still, and no width: it
+     * read as "not an integer" and was ignored. one of 5000 digits is
+     * shown by its first twenty. zeros before a width change nothing,
+     * and a token that is no integer is ignored as before. */
+    n = snprintf(text, sizeof text, "n1=4\nesize=99999999999\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=99999999999 disagrees with native_float");
+    n = snprintf(text, sizeof text, "n1=4\nesize=-2147483649\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=-2147483649 disagrees with native_float");
+    {
+        static char big[5200];
+        int         k;
+
+        k = snprintf(big, sizeof big, "n1=4\nesize=");
+        memset(big + k, '9', 5000);
+        k += 5000;
+        k += snprintf(big + k, sizeof big - (size_t)k,
+                      "\ndata_format=\"native_float\"\nin=\"x@\"\n");
+        write_text(path, big, (size_t)k);
+        refuse_both(path, "esize=99999999999999999999... (5000 digits) "
+                          "disagrees with native_float");
+    }
+    n = snprintf(text, sizeof text, "n1=4\nesize=00000000000000000004\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_esize(f), 4);
+        gb_close(f, &e);
+    }
+    n = snprintf(text, sizeof text, "n1=4\nesize=4.0e99\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_esize(f), 4);
+        gb_close(f, &e);
+    }
+
     /* a NUL byte would end the value before it. */
     n = snprintf(text, sizeof text, "n1=3\n%s", tail);
     text[4] = '\0';                    /* n1=3<NUL>...              */

@@ -166,6 +166,25 @@ def _int_value(path, key, text):
     return int(sign + digits)
 
 
+def _width(text):
+    '''an esize token as (value, shown): the integer it names and how
+    a message shows it, or (None, text) when it is not an integer. one
+    past ten digits is the width of no format and is never converted,
+    since python refuses the conversion of a string past 4300 digits
+    with a bare ValueError: its value here is its first eleven digits,
+    which compare unequal to every width, and it is shown as the C
+    reader shows it, by its first twenty characters when it is long.'''
+    if not _INT.fullmatch(text):
+        return None, text
+    sign   = '-' if text.startswith('-') else ''
+    digits = text.lstrip('-').lstrip('0') or '0'
+    if len(digits) <= 10:
+        return int(sign + digits), str(int(sign + digits))
+    shown = text if len(text) <= 24 else \
+        f'{text[:20]}... ({len(text) - len(sign)} digits)'
+    return int(sign + digits[:11]), shown
+
+
 def _num(path, key, text, default):
     '''a d<i> or o<i> value as a float. an absent one reads as its
     default, and so does one that is not a number (d1=0,004, a decimal
@@ -264,12 +283,12 @@ class RsfFile:
         ## an integer esize that disagrees is refused by name, as the C
         ## reader refuses it at open, since a raw copy must not change
         ## it. a value that is not an integer is ignored by both; ascii
-        ## has no fixed width and its esize is held to nothing.
-        esize  = self.header.get('esize', '')
-        stated = int(esize) if _INT.fullmatch(esize) else None
+        ## has no fixed width and its esize is held to nothing. an
+        ## integer is one whatever its length (_width).
+        stated, shown = _width(self.header.get('esize', ''))
         if (stated is not None and stated != self.dtype.itemsize
                 and self.data_format != 'ascii_float'):
-            raise RsfError(f'{path}: esize={stated} disagrees with '
+            raise RsfError(f'{path}: esize={shown} disagrees with '
                            f'{self.data_format}, {self.dtype.itemsize} bytes '
                            f'per element')
         if self.data_format == 'ascii_float':

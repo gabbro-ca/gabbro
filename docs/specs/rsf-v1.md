@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 04:05 MST
+Updated 2026-12-06 05:20 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -479,6 +479,14 @@ tool sees a header that describes no shape it could act on.
   **Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
   stays.** It is the side a raw copy needs (the 2026-09-26 review,
   3.9).
+  Added 2026-12-06 05:20 MST (part of issue #373): an integer here is an
+  optional minus sign and decimal digits, of any length, and leading
+  zeros change nothing: `esize=99999999999` is an integer that
+  disagrees and both readers refuse it, and `esize=04` is four. The C
+  reader took an integer outside 32 bits for a value that is not an
+  integer and read the file, and the python reader ended one of more
+  than 4300 digits in a bare `ValueError`; a long one is now named by
+  its first twenty characters and its count of digits.
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
 - The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A

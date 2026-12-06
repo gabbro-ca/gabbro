@@ -1274,12 +1274,19 @@ def hostile_cases():
         ('esize=abc',              lines + b'esize=abc\ndata_format="native_float"\n', F32X6, False, None),
         ('esize=-4',               lines + b'esize=-4\ndata_format="native_float"\n', F32X6, False, None),
         ('esize=0',                lines + b'esize=0\ndata_format="native_float"\n',  F32X6, False, None),
+        ('esize=99999999999',      lines + b'esize=99999999999\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize=2147483648',       lines + b'esize=2147483648\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize=-99999999999',     lines + b'esize=-99999999999\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize of 5000 nines',    lines + b'esize=' + b'9' * 5000 + b'\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize of 5000 zeros and 4', lines + b'esize=' + b'0' * 5000 + b'4\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize of 5000 zeros and 8', lines + b'esize=' + b'0' * 5000 + b'8\ndata_format="native_float"\n', F32X6, False, None),
         ('esize absent',           lines + b'data_format="native_float"\n', F32X6, False, None),
         ('data_format upper case', lines + b'esize=4\ndata_format="NATIVE_FLOAT"\n', F32X6, False, None),
         ('data_format unquoted',   lines + b'esize=4\ndata_format=native_float\n',   F32X6, False, None),
         ('data_format absent',     lines + b'esize=4\n',                  F32X6, False, None),
         ('ascii, six tokens',      lines + b'esize=4\ndata_format="ascii_float"\n', b'1 2 3 4 5 6\n', False, None),
         ('ascii, four of six',     lines + b'esize=4\ndata_format="ascii_float"\n', b'1 2 3 4\n', False, None),
+        ('ascii, esize of 5000 nines', lines + b'esize=' + b'9' * 5000 + b'\ndata_format="ascii_float"\n', b'1 2 3 4 5 6\n', False, None),
         ('native_complex',         lines + b'esize=8\ndata_format="native_complex"\n', F32X6 * 2, False, None),
         ('comment-like line',      b'n1=3\n# n2=2\n' + BASE,             F32X6, False, None),
         ('utf-8 label',            lines + b'label1="\xc3\x85ngstr\xc3\xb6m"\n' + BASE, F32X6, False, None),
@@ -1368,8 +1375,10 @@ def hostile_headers(build, work):
     '''the readers must agree on every hostile header: both refuse, or
     both read the same shape, labels and element size, the same d and
     o on every axis, to the bit, and say of as many of them that they
-    are not numbers. the two long headers are also timed, since the
-    python tokenizer was quadratic once.'''
+    are not numbers. an esize both refuse is refused in the same words,
+    by python as an RsfError and never a bare ValueError, which an
+    integer of 5000 digits gave. the two long headers are also timed,
+    since the python tokenizer was quadratic once.'''
     work.mkdir(parents=True, exist_ok=True)
     for k, (name, hdr, binary, split, note) in enumerate(hostile_cases()):
         path = _write_hostile(work, k, hdr, binary, split)
@@ -1385,6 +1394,11 @@ def hostile_headers(build, work):
             print(f'  note hostile: {name}: agrees now; lift the note ({note})')
         else:
             print(f'  note hostile: {name}: differs as expected: {note}')
+        if name.startswith('esize') and c is None:
+            check(f'hostile: {name}: each says that it disagrees with the '
+                  f'format, python as an RsfError',
+                  'disagrees with' in cwhy and 'disagrees with' in pwhy
+                  and pwhy.startswith('RsfError: '), detail[:400])
         if 'prose' in name or 'lines' in name:
             check(f'hostile: {name} parses in well under a second',
                   dt < 0.5, f'{dt:.2f} s')
