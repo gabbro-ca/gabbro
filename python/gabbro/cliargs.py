@@ -205,6 +205,22 @@ def stamp_call(prog, values, inputs=()):
     return stamp(prog, opt, [name_of(i) for i in inputs])
 
 
+def os_line(exc):
+    '''an OSError as the sentence a tool prints after its name: the
+    file and the reason (issue #395). a missing file, a folder and a
+    file we may not read are said in words, anything else as the
+    system names it.'''
+    if isinstance(exc, FileNotFoundError):
+        why = 'no such file'
+    elif isinstance(exc, IsADirectoryError):
+        why = 'is a folder'
+    elif isinstance(exc, PermissionError):
+        why = 'permission denied'
+    else:
+        why = exc.strerror or str(exc)
+    return f'{exc.filename}: {why}' if exc.filename is not None else why
+
+
 def name_of(src):
     '''how a stamp names an input or a file-valued argument.'''
     if isinstance(src, (str, os.PathLike)):

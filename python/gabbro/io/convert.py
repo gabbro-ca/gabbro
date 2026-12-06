@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -580,8 +580,8 @@ def main(argv):
     except (ConvertError, segy.SegyError, rsf.RsfError) as exc:
         print(f'{PROG}: {exc}', file=sys.stderr)
         return 1
-    except FileNotFoundError as exc:
-        print(f'{PROG}: {exc.filename}: no such file', file=sys.stderr)
+    except OSError as exc:
+        print(f'{PROG}: {cliargs.os_line(exc)}', file=sys.stderr)
         return 1
 
 
