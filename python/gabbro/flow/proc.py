@@ -183,7 +183,8 @@ def describe(binary):
                     param_names=names,
                     layout=layout,
                     device=d.get('device'),
-                    max_inputs=max_positional_inputs(d.get('inputs')))
+                    max_inputs=max_positional_inputs(d.get('inputs')),
+                    build_hash=d.get('build_hash') or None)
 
 
 def detect_gpus():

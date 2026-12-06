@@ -650,11 +650,15 @@ def _only_in_line(rec, new, here_hdr, there_hdr):
 
 def _one_tool(label, name, a, b):
     '''a tool's identity, recorded against now: its id, then its
-    digest (a binary's, or an action's code identity).'''
+    digest (a build hash, a binary's, or an action's code identity).'''
     pre  = f'{label}: ' if label else ''
     hsh  = str(b.get('tool_hash') or a.get('tool_hash') or '')
-    what = ("the action's code" if hsh.startswith('py-')
-            else f'the {name} binary')
+    if hsh.startswith('py-'):
+        what = "the action's code"
+    elif hsh.startswith('build-'):
+        what = f'the {name} build (its source, compiler or flags)'
+    else:
+        what = f'the {name} binary'
     if a.get('tool_id') != b.get('tool_id'):
         return [f'{pre}tool_id {a.get("tool_id")} -> {b.get("tool_id")}: '
                 f'{what} changed since the record']

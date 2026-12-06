@@ -135,10 +135,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
 - `7c7c0ddd` (2026-12-05) Merge docs-413-sigpipe: the guide says why a pipeline of gabbro tools inside a SLURM job prints Broken pipe and how to start it with the default (closes #413); HISTORY kept newest first
 - `433c476f` (2026-12-05) Merge fix-312-smoke: the smoke suite fails a check after which a stage printed on stderr, and runs with SIGPIPE at its default even where ci or SLURM ignores it (closes #312); HISTORY kept newest first
 - `0027320e` (2026-12-05) Merge fix-269-287: pickpanel refout= writes the picked curve as the pairs ref= reads (closes #269), and sac.read returns a version 6 header float as its shortest decimal (closes #287); HISTORY kept newest first
+- `1e45dffe` (2026-12-05) docs: the rebuild-model block that shows a tool's build hash fits 80 columns
 - `c39fb983` (2026-12-05) docs: inside a SLURM job a pipeline of your own says Broken pipe when a later stage stops early, and the guide says why and how to start it with SIGPIPE's default
 - `d0fcba74` (2026-12-05) tests: the smoke suite runs with SIGPIPE at its default action, so a writer whose reader has gone says nothing to the guard
 - `2f2b8344` (2026-12-05) sac: read returns a float word of the header as the shortest decimal that names its four-byte float
@@ -215,6 +217,8 @@ Newest entries appear at the top of each section.
 - `af3457bc` (2026-12-04) Merge fix-268-294-origins: window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names (#268, #294) (#321); HISTORY kept newest first
 - `4f5ad671` (2026-12-04) Merge rulings-r5: The maintainer's round-5 rulings: sac.write refuses a non-finite b and writes other non-finite floats unset (#216), a NaN survey limit is refused with every other reason (#220), ADR 0008 stands (#221) (#335); HISTORY kept newest first
 - `cf160be3` (2026-12-04) Merge perf-173-transp-math: transp, math: the swap gathers the writes of four slices in one pass, and the expression runs a step at a time over a block; the outputs are the same bytes (two boxes of #173) (#297); HISTORY kept newest first
+- `cc682d6d` (2026-12-04) paper: the task key's tool part, and the sidecar, name the hash of what a tool is built from (#240)
+- `dfa616c6` (2026-12-04) adr 0076: accepted, as proposed; a tool.toml edit moving every tool's hash is accepted for 1.0 (#240)
 - `66974115` (2026-12-04) Merge fix-305-orphans-headers: orphans: gb orphans --headers DIR lists the split headers whose binary is gone (#305) (#391); HISTORY kept newest first
 - `ec366044` (2026-12-04) Merge fix-274-filetitles: site: a block a page marks as a file shows the file's name as its title (#376); HISTORY kept newest first
 - `d03cec0c` (2026-12-04) Merge fix-244-stale-reason: flow: gb status gives a stale row the plan's reason, not "not submitted" (#353); HISTORY kept newest first
@@ -238,12 +242,16 @@ Newest entries appear at the top of each section.
 - `a0da6293` (2026-12-04) codegen: the registry and the generated pages hold rayleigh's solver=, kernelout= and fdstep= on main's generated files
 - `8c9f5809` (2026-12-04) ci: the runner comment names the six instances on gpu2, gpu2-3 among them
 - `f9321cfe` (2026-12-04) ci: the rocky9 leg never runs a step on wendian's login node; debug first, geop when it has room, compute only when they keep the job waiting
+- `c394ea4a` (2026-12-04) build: every link of gb takes the table of build hashes as it is, so make 3.81 cannot link new code with the old hashes (#240)
+- `974f82cf` (2026-12-04) toolhash: everything it allocates is freed before it returns, so the sanitized builds' leak check passes (#240)
+- `d08c9721` (2026-12-04) flow, build: each tool is keyed by a hash of what it is built from, not by the digest of gb (#240)
 - `a3d0a0cc` (2026-12-04) specfem3d: check_deck refuses vp, vs and rho not on one grid, naming the three, before any folder
 - `d20a2ae3` (2026-12-04) specfem3d: deck.json is RFC 8259 json, a float that is not finite written as the text that names it
 - `bc4dd02a` (2026-12-04) orphans: a <name>@ that is a symbolic link is foreign, read by its own path, and never removed
 - `c4fe0bda` (2026-12-04) specfem3d: a step count above 2^31 - 1 builds with a warning naming NSTEP, t_rec and dt
 - `1b84c945` (2026-12-04) mtuq: fit_ok is read by its json form, and what is no flag is left out and said
 - `223f8756` (2026-12-04) docs: PLAN.md sect. 6.4 states the whole-second time rule of the stat tier, and the flow suite tour names every adversarial scenario
+- `42714ea3` (2026-12-04) build: gb is linked with ZERO_AR_DATE=1 on macOS, so a rebuild with no change gives the same gb (#240)
 - `3ee140a3` (2026-12-04) coverage: the workflow runs on main only, after each merge and by hand, not on a pull request (the maintainer's ruling of 2026-12-04 14:15 MST)
 - `3a9cb83e` (2026-12-04) in: the put example of gb doc in expects a whole line, note="field"
 - `de7fbac4` (2026-12-04) manuals: every example's command is a line per command, none over 80 characters
