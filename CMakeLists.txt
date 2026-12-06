@@ -131,7 +131,9 @@ add_subdirectory(benchmarks)
 
 ## the rest of the install: the python package where the launcher
 ## probes for it, the completion file, and a modulefile that adds bin
-## to PATH and nothing else. mirrors the Makefile's install target.
+## to PATH and nothing else. mirrors the Makefile's install target,
+## which places no shared libgb: this one installs it too while
+## GB_SHARED is on, the default (issue 299).
 install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
         PATTERN __pycache__ EXCLUDE)
 install(FILES completions/${GB_CLI_PREFIX}.bash
