@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-06 01:35 MST
+Updated 2026-12-06 13:02 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -813,6 +813,8 @@ The *user experience* of selfdoc is excellent and we keep all of it. The *mechan
 4. **The examples rot.** Selfdoc examples are never executed. Half of them stopped working three releases ago.
 
 **Our inversion:** documentation is not extracted from code. **Code is generated from documentation.** `tools/<name>/tool.toml` (§5.1) is the single source of truth, and it emits the C parser, `--help`, `--describe` JSON, the Python wrapper, the docs page, and shell completions. The comment and the `getpar` call cannot disagree because there is only one of them. This is the same idea as OpenAPI, `clap`'s derive macros, or protobuf: declare the contract, generate the implementation.
+
+*Amended 2026-12-06 13:02 MST, the maintainer's ruling of 2026-12-06 about 12:45 MST on issue #303 ("correct it now"): "cannot disagree because there is only one of them" does not hold for a parameter's default. The manual, `--describe`, the docs page and the completions are generated from `tool.toml`, but each tool reads its values by hand (sect. 5.1's amendment of 2026-10-09), so a default is written twice: the `default` of `tool.toml`, which the manual, `--describe` and the task key of the flow engine read, and the last argument of the getter in the tool's source (`gbcli_int(&a, "n", 3)`), or the keyword default of `run()` in a tool written in python, which is the one the tool computes with. No getter reads the first and no gate compares the two, so they are kept equal by hand, as `docs/api/cli.md`, `docs/guide/writing-a-tool.md` and `docs/tutorials/04-first-tool.md` say. On the tree of this amendment no tool's two defaults differ: the survey script of the issue paired 566 of them (368 in C getters, 198 in `run()` keywords), and the 64 it cannot pair, with the one it reports (a default in words, `block=` of `zerocross`), were read in the source. A gate in `make check` that pairs the two comes in 1.1, and one literal for both waits for 2.0.*
 
 **What we keep from selfdoc, exactly:**
 
