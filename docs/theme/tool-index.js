@@ -9,7 +9,14 @@
  * of docs/theme/synonyms.json. the rule, which scripts/check_site.py
  * restates and tests: a tool is shown when every word of the query
  * is a substring of its text (name, binary, summary, description,
- * parameter names), or is a synonym that names the tool. */
+ * parameter names), or is a synonym that names the tool.
+ *
+ * the built table also holds each program name of the other package
+ * that the migration guide claims a counterpart for, which the site
+ * build adds from the guide's own table (scripts/site_hooks.py), so
+ * such a name finds its tool as any synonym does. a name of that
+ * package with no claimed counterpart finds nothing, and the box then
+ * says so in one line that links to the guide (issue #278). */
 (function () {
   "use strict";
 
@@ -29,6 +36,27 @@
     });
   }
 
+  // how a program name of the other package begins, and the guide
+  // that claims counterparts, as addressed from the Tools page
+  var THERE = "sf";
+  var GUIDE = "../migrating/from-madagascar/#tool-names";
+
+  // the first word of the query that is a name of the other package
+  // with no claimed counterpart: it begins as those names do, finds
+  // no tool, and begins no claimed name, which the reader may still
+  // be typing. null on a site whose table holds no claimed name.
+  function unclaimed(tools, q, syn) {
+    var names = Object.keys(syn).filter(function (k) {
+      return k.indexOf(THERE) === 0;
+    });
+    var left = !names.length ? [] : words(q).filter(function (w) {
+      return w.indexOf(THERE) === 0 &&
+        !names.some(function (k) { return k.indexOf(w) === 0; }) &&
+        !tools.some(function (t) { return matches(t, w, syn); });
+    });
+    return left.length ? left[0] : null;
+  }
+
   function render(box, idx, syn) {
     var input = document.createElement("input");
     input.type = "search";
@@ -36,6 +64,19 @@
     input.setAttribute("aria-label", "search the tools");
     var count = document.createElement("p");
     count.className = "gb-count";
+    var note = document.createElement("p");
+    note.className = "gb-note";
+    var name = document.createElement("code");
+    var guide = document.createElement("a");
+    guide.href = GUIDE;
+    guide.textContent = "The migration guide";
+    note.appendChild(document.createTextNode(
+      "No counterpart is claimed for "));
+    note.appendChild(name);
+    note.appendChild(document.createTextNode(". "));
+    note.appendChild(guide);
+    note.appendChild(document.createTextNode(
+      " says how to look for a tool by the job."));
     var table = document.createElement("table");
     var head = table.createTHead().insertRow();
     ["tool", "summary"].forEach(function (h) {
@@ -61,10 +102,14 @@
         shown += on ? 1 : 0;
       });
       count.textContent = shown + " of " + rows.length + " tools";
+      var w = unclaimed(idx.tools, q, syn);
+      name.textContent = w || "";
+      note.style.display = w ? "" : "none";
     }
     input.addEventListener("input", update);
     box.appendChild(input);
     box.appendChild(count);
+    box.appendChild(note);
     box.appendChild(table);
     box.classList.add("gb-live");
     // the static table that follows is what a reader without javascript sees
@@ -95,8 +140,8 @@
     });
   }
 
-  // the rule alone, for scripts/check_site.py to run against its restatement
-  window.gb_tool_index = {matches: matches};
+  // the rules alone, for scripts/check_site.py to run against its restatement
+  window.gb_tool_index = {matches: matches, unclaimed: unclaimed};
 
   if (window.document$) { window.document$.subscribe(init); }
   else { document.addEventListener("DOMContentLoaded", init); }
