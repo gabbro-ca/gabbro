@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a34fcbb5` (2026-12-05) flow: a task with an action whose tool= label is the name of a tool is refused at plan time
 - `50a6781f` (2026-12-05) flow: a plain task resolves its tool as a pipeline stage does, and its parameters are checked at plan time
 - `00e5e7bc` (2026-12-05) flow: a pipeline stage takes output= as it takes out=, and verbose=; input=, pack= and binary= are refused as the engine's to set
 - `d137c3bb` (2026-12-05) Merge scripts-python-version: the scripts stop under a python older than 3.11 with one sentence, and check_python_floor holds them to it (closes #301); HISTORY kept newest first
