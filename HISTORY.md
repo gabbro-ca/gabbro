@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0364e371` (2026-12-06) Merge fix-small-leftovers into f-batch-7: a point of pickdisp's ref= that is not finite is left out and counted, a coord axis key of any length is read as an integer, and five pages and manual lines say what is true now; HISTORY kept newest first
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
 - `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `f92ede9b` (2026-12-06) docs: the device story names the public DispatchExecutor of the engine
