@@ -774,6 +774,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     its rows without weight: it is not active and is not moved. A
     below_m under the last node of the fields in every column is
     refused, as in locate_abs.
+    An event relocated onto a face of the grid, or onto the ground
+    limit of its column, is held there: face and limit say which, from
+    the solution, to the rounding of a float table.
     With mult (the multiplicity of each pick, a bootstrap replicate) a
     row of picks a and b stands for its m_a m_b copies: it weighs
     sqrt(m_a m_b) more and counts m_a m_b times in the median and the
@@ -781,7 +784,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
 
     Returns:
         dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
-              (n_ev,) whether each event was given off the grid
+              (n_ev,) whether each event was given off the grid, face
+              and limit (n_ev,) whether each active event ends on a
+              face of the grid (x, y or the last depth node), or else
+              on the ground limit of its column
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -895,5 +901,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
     finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
+    ## where the solution of an active event is: on a face of the grid, or else on the ground limit of its column,
+    ## which is a face where it is the last node of the fields
+    zl   = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+    face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
+                  | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
+    lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off)
+                history=hist, resid=r, w=w, off=off, face=face, limit=lim)

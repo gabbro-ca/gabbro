@@ -33,7 +33,10 @@ iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
 capped at maxstep= metres, cut at a face of the grid of the fields and
 kept below= metres under the ground, as in hypoloc, so no event in the
-system leaves the grid. An event that hypo= gives off the grid is left
+system leaves the grid. An event relocated onto a face of the grid or
+onto the ground limit is held there: it is written as relocated, and
+the summary line on stderr counts the events held on a face and those
+held on the ground limit. An event that hypo= gives off the grid is left
 out of the system and written as given, not relocated. The equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,

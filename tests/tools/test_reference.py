@@ -8723,6 +8723,10 @@ def test_ddreloc(build, work):
                   f'the grid',
                   bool(h[4, col] == face and (h[:, 4] == 1).all() and (h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all()
                        and (h[:, 2] <= 1900).all()), f'{h[:, :5]}')
+            ## the output said nothing of it (#229): the summary line counts the events held
+            check(f'ddreloc L24 an event whose picks put it {name} is counted as held on a face of the grid',
+                  p.stderr.count('\n') == 1 and p.stderr.rstrip().endswith('; 1 held on a face of the grid of the fields'),
+                  p.stderr)
     ## a below= deeper than the fields (#122): refused under every column,
     ## and under some columns only the limit is their last node
     for arg in ('below=5000', 'below=1901'):
@@ -8740,6 +8744,26 @@ def test_ddreloc(build, work):
         h = read_output(out).reshape(len(events), 6).astype('=f8')
         check('ddreloc L24 with below=1700, too deep under the cluster only, every event is written 1900 m deep, on the last '
               'node of the fields', bool((h[:, 2] == 1900.0).all()), f'{h[:, 2]}')
+        check('ddreloc L24 with below=1700, too deep under the cluster only, the five events are counted as held on a face',
+              p.stderr.rstrip().endswith('; 5 held on a face of the grid of the fields'), p.stderr)
+    ## held on the ground limit (#229): with below=650 over the cluster of L5, 550 to 700 m deep, no event is written
+    ## above the limit, and those written on it, relocated, are counted; no event of L5 itself is held [control]
+    out = work / 'eq_dd_limit.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', 'niter=12', 'below=650',
+            picks, out=out)
+    q = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', 'niter=12', picks,
+            out=work / 'eq_dd_free.rsf')
+    check('ddreloc L24 runs with below=650, a ground limit inside the cluster', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        h   = read_output(out).reshape(len(events), 6).astype('=f8')
+        n   = int(((h[:, 2] == 650.0) & (h[:, 4] == 1)).sum())
+        check('ddreloc L24 with below=650 the events written on the ground limit, relocated, are counted as held on it, and '
+              'none as held on a face',
+              bool(n >= 1 and (h[:, 2] >= 650.0).all()) and p.stderr.rstrip().endswith(f'; {n} held on the ground limit')
+              and 'on a face' not in p.stderr, f'{h[:, 2]} {h[:, 4]} {p.stderr}')
+        check('ddreloc L24 [control] with no event on a face or on the ground limit the summary line counts none as held',
+              'held' not in q.stderr and '5 of 5 events relocated' in q.stderr, q.stderr)
 
     ## L17: fields that hold a nan or an inf (#118). a block of them about
     ## the cluster, in every field and in one of the eight: the rows that

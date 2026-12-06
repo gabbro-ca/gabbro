@@ -37,7 +37,10 @@ place of finding them. numpy only.
 
 run() reports each iteration on the logger at DEBUG and the summary
 at INFO; the command line prints the first with verbose=y, and the
-second always. Its inputs reach the arithmetic (hypocore) as hypoloc's
+second always. The summary counts the events relocated, those of
+hypo= left out, and those relocated onto a face of the grid of the
+fields or onto the ground limit, which are held there and written as
+relocated. Its inputs reach the arithmetic (hypocore) as hypoloc's
 do: by path, a store held elsewhere written to a temporary folder of
 the call's own first.
 '''
@@ -187,6 +190,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
+    ## an event relocated onto a face of the grid or onto the ground limit is held there, and counted
+    for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
+                     (int(dc['limit'].sum()), 'the ground limit')):
+        gone += f'; {n} held on {where}' if n else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
              f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
     res = {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line])}

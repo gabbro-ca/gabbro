@@ -1,6 +1,32 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 21:17 MST
+Updated 2026-12-05 22:42 MST
+
+**Changed 2026-12-05 22:42 MST, issue #229: `ddreloc` says which events it
+holds.** Since #112 a step is cut at a face of the grid of the fields
+and at the ground limit (sect. 5 item 4), so an event whose picks put
+it past a face is written on the face, with column 5, relocated, at 1,
+and nothing in the output said that it was held there: `hypoloc` says
+as much by not marking such an event converged, and by its column 10
+at the ground limit. The summary line on stderr now counts the events
+held, from the solution written, as column 10 of `hypoloc` is (D12):
+those relocated onto a face of the grid (the first or the last node of
+x or y, or the last depth node), and those relocated onto the ground
+limit of their column, apart, each count given when it is not zero
+(sect. 2, sect. 5 item 4, D17). The output table is not changed: it
+has no column for the mark, and a reader finds the same events from
+the rows, as sect. 2 says. With one of five events 100 m past the x
+face or below the bottom by its picks, the line ends "1 held on a face
+of the grid of the fields"; with `below=1700` under the ground of L23,
+"5 held on a face of the grid of the fields"; with `below=650` over
+the cluster of L5, "1 held on the ground limit", the other four
+written 81 to 93 m deeper than they are, which is flag (b) of D17 at
+the ground limit. On valid input nothing changes: every file that the
+two tools write in the location group of the reference suite, in the
+examples of their manuals, by the command lines of the functions test
+and in `examples/earthquake_location` is the same to the byte, and in
+none of those runs is an event held but in the three of L24 named
+here, whose line gains its count. L24 (sect. 6) is the test.
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -520,8 +546,19 @@ first or past the last node or its depth below the last node, is not
 refused. It is left out of the relocation and written as `hypo=` gives
 it, with column 5, relocated, at 0 and column 6, its rows of weight,
 at 0 (#112, sect. 5 item 4). The summary line on stderr counts the
-events relocated; it does not say which of the others were off the
-grid and which had too few rows.
+events relocated and, when there are any, those of `hypo=` off the
+grid; the others not relocated had too few rows of weight.
+
+An event relocated onto a face of the grid of `ttp=`, or onto the
+ground limit of its column, is held there: its picks may put it
+further, and it is written on the face or on the limit with column 5
+at 1 (sect. 5 item 4). The table has no column that says so, as
+`hypoloc` has its column 10. The summary line counts such events, when
+there are any: those on a face, which is the first or the last node of
+x or y or the last depth node, and those on the ground limit, apart. A
+reader finds them from the rows: an x or y equal to the first or the
+last node of `ttp=`, a depth equal to its last node, or a depth that
+is `below=` under the ground surface of its column (#229).
 
 ## 3. The travel times, pinned (`ttfield`)
 
@@ -746,7 +783,13 @@ grid and which had too few rows.
    the limit is put on it. The limit is that item's, never under the
    last node of the fields (#122). Each rule is applied to an event's
    step after the system is solved, so a step that is cut is no longer
-   the one the tie of item 3 balanced (D17). An event out of the
+   the one the tie of item 3 balanced (D17). An event in the system
+   at the end whose position is on a face of the grid (the first or
+   the last node of x or y, or the last depth node), or else on the
+   ground limit of its column, a coordinate within the rounding of the
+   float table of a face or of the limit being on it, is held there:
+   it is written there as relocated, and the summary line counts it,
+   the faces and the limit apart (sect. 2, #229). An event out of the
    system at the end keeps its absolute position and shift. An event
    that `hypo=` gives off the grid of the fields is out of the system
    from the start: its rows carry no weight in any iteration, it is
@@ -968,8 +1011,8 @@ this spec, and `tests/tools/parity_location.py` for the source:
   1900 m deep, on the last node, held at the ground (column 10 = 1)
   and not marked converged, and numpy warns of nothing.
 - **L24, `ddreloc` and the faces of the grid** (#112, #122,
-  2026-12-03): on L5's inputs, whose fields end at x and y of 2000 m
-  and 1900 m deep. With event 3 of `hypo=` 90 m below the last depth
+  2026-12-03; #229, 2026-12-05): on L5's inputs, whose fields end at x
+  and y of 2000 m and 1900 m deep. With event 3 of `hypo=` 90 m below the last depth
   node, 90 m past the last x node or 60 m before the first y node, and
   the start errors of the other four of zero mean: that event is
   written as given with columns 5 and 6 at 0, the summary line counts
@@ -985,7 +1028,14 @@ this spec, and `tests/tools/parity_location.py` for the source:
   fifth is written on the face, x = 2000 m, relocated, and no event is
   off the grid; the same at the bottom, with a cube four nodes deeper.
   Before the change the fifth was written 378 m past the x face and
-  369 m below the bottom, relocated. `below=5000` and `below=1901`
+  369 m below the bottom, relocated. The summary line of each of the
+  two runs ends with the count of that event, one held on a face of
+  the grid; that of the run with `below=1700` below counts its five;
+  with `below=650` on L5's inputs, a limit inside the cluster, no
+  event is written above 650 m and the line counts those written on
+  it, relocated, as held on the ground limit, and none on a face; and
+  on L5's inputs alone it counts none held [control]. Before #229 the
+  line counted none of them. `below=5000` and `below=1901`
   are each refused in one line, as in L23, and nothing is written;
   before the change every event was written 5000 m deep, and 1901 m
   deep with one at 6510 m. With `below=1700` and the `ground=` of L23
@@ -1639,7 +1689,18 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   over one ends in the refusal of #113 after a warning of numpy, and
   times are interpolated across them (D12). The notes of #113 and #116
   left a check of `hypo=` there and that mending with #112; neither is
-  part of this change.
+  part of this change. **Changed 2026-12-05 22:42 MST** (#229), of
+  (a): the summary line counts the events held, those relocated onto a
+  face of the grid and those relocated onto the ground limit, apart
+  (sect. 2, sect. 5 item 4). Held is said from the solution written,
+  to the rounding of the float table, as column 10 of `hypoloc` is
+  (D12): an event on a face that its picks put there is counted with
+  one that they put further, and the row cannot tell the two apart
+  either. The table keeps its six columns. A seventh would change the
+  shape that every reader of the table depends on, and a third value
+  of column 5 would change what "relocated" reads as (the check of
+  `examples/earthquake_location` sums that column); a header key could
+  carry the two counts, and is left for the maintainer to ask for.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:
