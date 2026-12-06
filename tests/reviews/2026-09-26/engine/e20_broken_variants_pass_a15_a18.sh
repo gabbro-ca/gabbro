@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,13 +33,19 @@ if which == 'hdr128k':
     c.write_text(s.replace('HDR_MAX   = HEADER_MAX', 'HDR_MAX   = 1 << 17'))
 elif which == 'record_after_no_forget':
     s = g.read_text()
-    old = "        self.cache.forget()\n        if parts is None:\n            parts = self._parts(task, 'stat')\n"
+    old = ("        self.cache.forget()\n        if parts is None:\n            try:\n"
+           "                parts = self._parts(task, 'stat')\n"
+           "            except FileNotFoundError as exc:\n"
+           "                return self._unkeyed(task, exc.filename)\n")
     assert old in s
     s = s.replace(old, "        parts = self._parts(task, 'stat')\n")
     g.write_text(s)
 elif which == 'record_after_with_forget':
     s = g.read_text()
-    old = "        self.cache.forget()\n        if parts is None:\n            parts = self._parts(task, 'stat')\n"
+    old = ("        self.cache.forget()\n        if parts is None:\n            try:\n"
+           "                parts = self._parts(task, 'stat')\n"
+           "            except FileNotFoundError as exc:\n"
+           "                return self._unkeyed(task, exc.filename)\n")
     assert old in s
     s = s.replace(old, "        self.cache.forget()\n        parts = self._parts(task, 'stat')\n")
     g.write_text(s)
