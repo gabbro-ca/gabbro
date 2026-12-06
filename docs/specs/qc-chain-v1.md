@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-05 21:26 MST
+Updated 2026-12-06 01:48 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -307,7 +307,7 @@ ADR backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
 refusal of non-float input read "float or double" for this tool. A
 double input is ranked, held, spilled and copied as double and its
 kept windows are written as double; `rmsout=` follows the input's
-type, since $\rho_k$ is a statistic of the samples, and `keepout=`
+type, since* $\rho_k$ *is a statistic of the samples, and `keepout=`
 and `drop=` stay int, since they hold indices. A float input gives
 the same bytes as before.*
 
