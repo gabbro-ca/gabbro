@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 04:05 MST
+Updated 2026-12-06 05:34 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -479,6 +479,14 @@ tool sees a header that describes no shape it could act on.
   **Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
   stays.** It is the side a raw copy needs (the 2026-09-26 review,
   3.9).
+  Added 2026-12-06 05:20 MST (part of issue #373): an integer here is an
+  optional minus sign and decimal digits, of any length, and leading
+  zeros change nothing: `esize=99999999999` is an integer that
+  disagrees and both readers refuse it, and `esize=04` is four. The C
+  reader took an integer outside 32 bits for a value that is not an
+  integer and read the file, and the python reader ended one of more
+  than 4300 digits in a bare `ValueError`; a long one is now named by
+  its first twenty characters and its count of digits.
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
 - The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A
@@ -489,6 +497,30 @@ tool sees a header that describes no shape it could act on.
   declares, neither fewer nor more. An `ascii_float` body cannot be
   measured at open; the read that meets its end before the header's
   element count fails, so a copy never propagates a short body.
+- The binary `in=` names is a file. A name that holds a directory is
+  refused whatever the format and the directory's size, and one that
+  holds a device is refused where the header declares bytes of a
+  fixed width, by every reader in the same words: `h.rsf: in= names a
+  directory, not a file (<path>)`, with `a device` for a device. A
+  header of no samples whose `in=` names a device, and an
+  `ascii_float` header there, read as before. Added 2026-12-06 05:28 MST
+  (part of issue #373): both readers already ended in one line, but
+  it gave the directory's own size as the binary's (`binary holds 64
+  bytes, header declares 24`) and said of `/dev/zero` that it holds 0
+  bytes; a directory of exactly the size declared, and any directory
+  under `ascii_float`, failed at the first read in the C tools, passed
+  `gbin` without a word, and ended the python reader in a bare
+  `IsADirectoryError`.
+  Added 2026-12-06 05:34 MST (part of issue #373): a named pipe is as a
+  device here, `in= names a named pipe, not a file`, and no reader
+  opens it to find that out. The C tools opened it, which waits for a
+  writer, so `gbattr`, `gbwindow` and `gbcp` waited without a word on
+  a pipe nothing wrote to, and refused it for its size (0 bytes) once
+  something did; `gbin` and the python reader, which only measure,
+  refused it at once in those words. Whether an `ascii_float` binary,
+  or any binary, may come through a named pipe `in=` names we haven't
+  clarified yet: the C tools read an `ascii_float` one from it today,
+  and that is unchanged.
 - A shape with an axis of zero samples declares zero bytes, and both
   readers read such a file as one of no samples, split with an empty
   binary or packed; the python reader gives an empty array of the
@@ -509,6 +541,16 @@ tool sees a header that describes no shape it could act on.
   Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
   file under its reader, so rewriting a file from its own reader
   wrote zeros.
+- A write that fails removes what the writer made and nothing else,
+  in both writers: a header or a binary that was there before the
+  write is emptied and keeps its name, and a link to a file stays a
+  link, the file it names emptied (`remove_output` in
+  `src/libgb/file.c`, `_take_back` in the python writer). Added
+  2026-12-06 05:24 MST (part of issue #266): the python writer unlinked
+  a file that was there before it, and removed a link and left the
+  file it names holding a healthy header. Where the caller of a failed
+  `with rsf.create(...)` block still holds its array, those bytes stay
+  with the array and an empty file takes the name.
 - The python writer writes an integer value of any integral type,
   python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
   is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue

@@ -892,6 +892,33 @@ static int binary_bytes_guard(gb_file *f, const char *path,
     return 0;
 }
 
+/* what the binary in= names is, in the words of a refusal, when it is
+ * there and can never be read as this header's binary; null for a
+ * regular file and for a name nothing holds. a directory is no
+ * binary whatever its size and the format: it was measured like a
+ * file ("binary holds 64 bytes, header declares 24"), and one of the
+ * size declared opened and failed at its first read. a device has no
+ * size to hold to the header and was refused as holding 0 bytes of
+ * the bytes declared, so it is refused where the header declares
+ * any, and read as before where it declares none, or where the
+ * format is ascii, which no size is held to. a named pipe is as a
+ * device there, with one thing more: opening it waits for a writer,
+ * so a tool waited without a word, only to refuse the pipe for its
+ * size once a writer came. it is refused from its stat, never
+ * opened. */
+static const char *binary_misfit(const gb_file *f)
+{
+    struct stat st;
+
+    if (f->bin_path == NULL || stat(f->bin_path, &st) != 0) return NULL;
+    if (S_ISREG(st.st_mode))                                return NULL;
+    if (S_ISDIR(st.st_mode))                                return "a directory";
+    if (f->fmt == GB_ASCII_FLOAT || gb_size(f) == 0)        return NULL;
+    if (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode))         return "a device";
+    if (S_ISFIFO(st.st_mode))                               return "a named pipe";
+    return NULL;
+}
+
 /* a number-shaped token whose magnitude is past a double: what strtod
  * reports as a range error landing on infinity. */
 static int overflows_double(const char *v)
@@ -904,6 +931,19 @@ static int overflows_double(const char *v)
     if (end == v) return 0;
     while (*end == ' ' || *end == '\t') end++;
     return *end == '\0' && errno == ERANGE && isinf(x);
+}
+
+/* a token that is an integer whatever its length: an optional minus
+ * and digits, the grammar gb_parse_int holds to the range of an int. */
+static int is_integer(const char *v)
+{
+    const char *p = v + (v[0] == '-' ? 1 : 0);
+
+    if (*p == '\0') return 0;
+    for (; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') return 0;
+    }
+    return 1;
 }
 
 /* the shape and the element width are checked once, here, so that no
@@ -964,6 +1004,21 @@ static int shape_guard(gb_file *f, gb_error *err)
             return gb_error_set(err, GB_E_FORMAT,
                                 "esize=%d disagrees with %s", n,
                                 gb_format_name(f->fmt));
+        /* an integer past an int is an integer still, and the width
+         * of no format: it read as "not an integer" and was ignored
+         * (esize=99999999999). a long one is shown by its start. */
+        if (v != NULL && !gb_parse_int(v, &n) && is_integer(v)) {
+            const size_t len = strlen(v);
+
+            if (len <= 24)
+                return gb_error_set(err, GB_E_FORMAT,
+                                    "esize=%s disagrees with %s", v,
+                                    gb_format_name(f->fmt));
+            return gb_error_set(err, GB_E_FORMAT,
+                                "esize=%.20s... (%zu digits) disagrees "
+                                "with %s", v, len - (v[0] == '-' ? 1U : 0U),
+                                gb_format_name(f->fmt));
+        }
         if (product(f, 1) > INT64_MAX / (int64_t)gb_esize(f))
             return gb_error_set(err, GB_E_FORMAT,
                                 "the byte count of n1..n%d at %zu bytes "
@@ -982,6 +1037,7 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     const char *fmt_name;
     const char *in_val;
     const char *resolve_from;
+    const char *misfit;
     char        stream_path[GB_PATH_MAX];
 
     gb_error_clear(err);
@@ -1115,11 +1171,14 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
      * gets to decide for itself what a missing binary means. */
     if (!want_binary) return f;
 
-    f->bin_fp = fopen(f->bin_path, "rb");
+    /* a name that holds no file is said to be what it is, before it
+     * is opened. */
+    misfit = binary_misfit(f);
+    if (misfit == NULL) f->bin_fp = fopen(f->bin_path, "rb");
 
     /* the recovered directory is a better guess, not a promise. if the
      * binary is not there, fall back to the working directory. */
-    if (f->bin_fp == NULL && resolve_from == stream_path) {
+    if (misfit == NULL && f->bin_fp == NULL && resolve_from == stream_path) {
         free(f->bin_path);
         f->bin_path = dup_str(in_val);
         if (f->bin_path == NULL) {
@@ -1127,9 +1186,16 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
             free_handle(f);
             return NULL;
         }
-        f->bin_fp = fopen(f->bin_path, "rb");
+        misfit = binary_misfit(f);
+        if (misfit == NULL) f->bin_fp = fopen(f->bin_path, "rb");
     }
 
+    if (misfit != NULL) {
+        gb_error_set(err, GB_E_FORMAT, "%s: in= names %s, not a file (%s)",
+                     path != NULL ? path : "stdin", misfit, f->bin_path);
+        free_handle(f);
+        return NULL;
+    }
     if (f->bin_fp == NULL) {
         gb_error_set(err, GB_E_IO, "cannot open binary '%s': %s", f->bin_path,
                      strerror(errno));

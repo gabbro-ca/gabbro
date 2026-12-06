@@ -50,7 +50,8 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from stat import S_ISCHR, S_ISLNK, S_ISREG
+from stat import (S_IMODE, S_ISBLK, S_ISCHR, S_ISDIR, S_ISFIFO, S_ISLNK,
+                  S_ISREG)
 
 import numpy as np
 
@@ -166,6 +167,25 @@ def _int_value(path, key, text):
     return int(sign + digits)
 
 
+def _width(text):
+    '''an esize token as (value, shown): the integer it names and how
+    a message shows it, or (None, text) when it is not an integer. one
+    past ten digits is the width of no format and is never converted,
+    since python refuses the conversion of a string past 4300 digits
+    with a bare ValueError: its value here is its first eleven digits,
+    which compare unequal to every width, and it is shown as the C
+    reader shows it, by its first twenty characters when it is long.'''
+    if not _INT.fullmatch(text):
+        return None, text
+    sign   = '-' if text.startswith('-') else ''
+    digits = text.lstrip('-').lstrip('0') or '0'
+    if len(digits) <= 10:
+        return int(sign + digits), str(int(sign + digits))
+    shown = text if len(text) <= 24 else \
+        f'{text[:20]}... ({len(text) - len(sign)} digits)'
+    return int(sign + digits[:11]), shown
+
+
 def _num(path, key, text, default):
     '''a d<i> or o<i> value as a float. an absent one reads as its
     default, and so does one that is not a number (d1=0,004, a decimal
@@ -192,6 +212,24 @@ def _ident(path, stat=os.stat):
     except (OSError, TypeError):
         return None
     return (st.st_dev, st.st_ino) if S_ISREG(st.st_mode) else None
+
+
+def _no_file(path):
+    '''what path names when it is there and is no regular file, in the
+    words of a refusal, the C reader's (binary_misfit in
+    src/libgb/file.c): "a directory", "a device" or "a named pipe";
+    None for a file and for a name nothing holds.'''
+    try:
+        mode = os.stat(path).st_mode
+    except OSError:
+        return None
+    if S_ISDIR(mode):
+        return 'a directory'
+    if S_ISCHR(mode) or S_ISBLK(mode):
+        return 'a device'
+    if S_ISFIFO(mode):
+        return 'a named pipe'
+    return None
 
 
 class RsfFile:
@@ -264,12 +302,12 @@ class RsfFile:
         ## an integer esize that disagrees is refused by name, as the C
         ## reader refuses it at open, since a raw copy must not change
         ## it. a value that is not an integer is ignored by both; ascii
-        ## has no fixed width and its esize is held to nothing.
-        esize  = self.header.get('esize', '')
-        stated = int(esize) if _INT.fullmatch(esize) else None
+        ## has no fixed width and its esize is held to nothing. an
+        ## integer is one whatever its length (_width).
+        stated, shown = _width(self.header.get('esize', ''))
         if (stated is not None and stated != self.dtype.itemsize
                 and self.data_format != 'ascii_float'):
-            raise RsfError(f'{path}: esize={stated} disagrees with '
+            raise RsfError(f'{path}: esize={shown} disagrees with '
                            f'{self.data_format}, {self.dtype.itemsize} bytes '
                            f'per element')
         if self.data_format == 'ascii_float':
@@ -472,6 +510,17 @@ class RsfFile:
         return self._array
 
     def _load(self):
+        ## an in= that names no file is said to be what it is, as the
+        ## C reader says it: a directory whatever its size and the
+        ## format, a device or a named pipe where it would be refused
+        ## for its size (a fixed width and bytes declared), and read
+        ## as before otherwise.
+        kind = None if self._binary_path is None else \
+            _no_file(self._binary_path)
+        if kind == 'a directory' or (
+                kind and self.data_format != 'ascii_float' and self.size):
+            raise RsfError(f'{self.path}: in= names {kind}, not a file '
+                           f'({self._binary_path})')
         if self.data_format == 'ascii_float':
             with builtins.open(self.binary_path, 'rb') as fh:
                 fh.seek(self.binary_offset)
@@ -717,6 +766,46 @@ def _removable(path):
     return S_ISREG(mode) or S_ISLNK(mode)
 
 
+def _take_back(path, made, follow=False, free=True):
+    '''what a failed write does to one of its names, the C writer's
+    rule (remove_output in src/libgb/file.c): a file the writer made
+    is unlinked; one that was there before it is emptied and keeps its
+    name, since the writer never deletes what it did not create. the
+    header is followed where it is a link (follow), as its write
+    followed it, so the link stays and the file it names is emptied;
+    the binary never is. where the caller still holds a map of the
+    file (free is False) its bytes stay with the map, since a file
+    emptied under a map ends the process at the next read of it: the
+    name is unlinked and an empty file made under it.'''
+    if not _removable(path):
+        return
+    if made:
+        Path(path).unlink(missing_ok=True)
+        return
+    flags = (os.O_WRONLY | getattr(os, 'O_NONBLOCK', 0)
+             | (0 if follow else getattr(os, 'O_NOFOLLOW', 0)))
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return
+    try:
+        st = os.fstat(fd)
+        if not S_ISREG(st.st_mode):
+            return
+        if free:
+            os.ftruncate(fd, 0)
+            return
+        real = os.path.realpath(path)
+        if _ident(real, os.lstat) == (st.st_dev, st.st_ino):
+            os.unlink(real)
+            os.close(os.open(real, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                             S_IMODE(st.st_mode)))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def create(path, axes, dtype='float32', data_format=None, keys=None,
            pack=None, binary=None, history=None):
     '''write a header and return a writer whose .array you fill.
@@ -733,7 +822,9 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     prose parses as nothing, so a reader is unaffected.
 
     used as `with rsf.create(...) as w:`, a block that raises removes
-    the header and the binary the writer made.
+    the header and the binary the writer made; one that was there
+    before the call is emptied and keeps its name, and a link to a
+    file stays, the file it names emptied.
 
     a path that names a terminal (out=/dev/stdout at a prompt) gets
     the header text alone, as the C writer gives a terminal: the
@@ -882,6 +973,13 @@ class RsfWriter:
                 warnings.warn(f'{self.path}: {note}', RsfLayoutWarning,
                               stacklevel=3)
 
+        ## whether each name is this writer's to remove: one that was
+        ## there before it is emptied by a failed block and kept. the
+        ## header is followed where it is a link, the binary never is,
+        ## as the C writer asks (hdr_made and bin_made).
+        self._hdr_made = not os.path.exists(self.path)
+        self._bin_made = (self.binary is not None
+                          and not os.path.lexists(self.binary))
         self._spare_readers()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         ## written in place, under the names the header states, as the
@@ -976,7 +1074,7 @@ class RsfWriter:
         try:
             fd = os.open(self.binary, flags, 0o666)
         except OSError as exc:
-            self.path.unlink(missing_ok=True)
+            _take_back(self.path, self._hdr_made, follow=True)
             if self.binary.is_symlink():
                 raise RsfError(
                     f"cannot create binary '{self.binary}': it is a "
@@ -1062,21 +1160,38 @@ class RsfWriter:
             elif not self.held:
                 arr.flush()
 
+    def _release(self):
+        '''drop the array, and say whether nothing else holds its
+        map: a caller that kept w.array, or a view of it, past a
+        failed block still reads it, and a view keeps the array it
+        was taken from.'''
+        arr, self._array = self._array, None
+        if not isinstance(arr, np.memmap):
+            return True
+        ref = weakref.ref(arr)
+        del arr
+        return ref() is None
+
     def discard(self):
         '''drop what this writer made, the header and a binary of its
         own: a block that failed must not leave a full-size file of
         zeros under a healthy header, which a reader takes for data
-        (the C tools' gb_discard).'''
-        self._array = None
+        (the C tools' gb_discard). a header or a binary that was there
+        before the writer is emptied and keeps its name, and a link
+        to a file stays, the file it names emptied (_take_back).'''
+        free = self._release()
         self._drop_stream()
         ## a terminal is not ours to remove, nor a device or a named
         ## pipe given as the path (out=/dev/null), nor a link that
         ## names one: the writer removes only a file the name holds
         if self.held or self._piped:
             return
-        for p in (self.path, self.binary):
-            if p is not None and _removable(p):
-                Path(p).unlink(missing_ok=True)
+        ## the map is of the header's own file when packed, else of
+        ## the binary
+        _take_back(self.path, self._hdr_made, follow=True,
+                   free=free or self.binary is not None)
+        if self.binary is not None:
+            _take_back(self.binary, self._bin_made, free=free)
 
     def __enter__(self):
         return self
