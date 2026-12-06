@@ -138,6 +138,7 @@ Newest entries appear at the top of each section.
 - `56d98048` (2026-12-06) Merge fix-336-107 into f-batch-4: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (#336), and one more math span renders on GitHub (part of #107); HISTORY kept newest first
 - `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
 - `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
+- `ab19dc69` (2026-12-06) libgb, cli, rsf.py: an output that is a terminal gets the header alone, and the bytes held back are counted
 - `31f5c8ec` (2026-12-06) docs: the one math span GitHub still left as text, inside an italic amendment of the qc-chain spec, renders on GitHub as on the site (issue #107)
 - `38e1445e` (2026-12-06) docs: the rebuild guide, ADR 0019 and PLAN.md sect. 6.4 state the wait before a large read (issue #336)
 - `7b12d29f` (2026-12-06) Merge f-batch-3: header numbers that do not parse are said (closes #373), an action's output is not recorded under the wrong code (closes #338, #333), volgrid counts what it clamps and fills (closes #374), and a station table says elevation or depth (closes #371); HISTORY kept newest first
@@ -146,6 +147,7 @@ Newest entries appear at the top of each section.
 - `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first
 - `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
 - `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth
+- `2dd82fd7` (2026-12-06) codegen, stamp_headers: --institution, --holder and --license state whose a tree under --root is
 - `d7320496` (2026-12-06) Merge flow-action-identity into f-batch-3: a task whose action runs code that is not the text of its file runs and is not recorded (#338), the identity walk reads an action's file itself (#333), and a plain task's tool is started on /dev/null (part of #248); HISTORY kept newest first
 - `7683a300` (2026-12-06) flow: a plain task's tool is started on /dev/null, not on the stdin of whatever started the run
 - `61ac7c17` (2026-12-06) Merge ci-leg-timeout into f-batch-3: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue (#423); HISTORY kept newest first
@@ -153,6 +155,7 @@ Newest entries appear at the top of each section.
 - `845012f3` (2026-12-06) Merge fix-373-header-numbers into f-batch-3: a d<i> or o<i> that is not a number reads as its default, and each reader now says so (#373); HISTORY kept newest first
 - `222d1d6b` (2026-12-06) volgrid: the DEM's clamped nodes and filled nodata are counted on stderr
 - `2cea14c2` (2026-12-06) flow: the identity walk reads an action's file itself, not python's cache of its lines
+- `f14f80fa` (2026-12-06) codegen: a description past the 4095 characters of one C99 string literal is refused, the tool and its length named
 - `43c31e42` (2026-12-06) rsf: a d<i> or o<i> that is not a number reads as its default, and each reader now says so
 - `edbd28e0` (2026-12-06) flow: a task whose action runs code that is not the text of its file runs and is not recorded
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first

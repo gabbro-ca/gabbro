@@ -968,6 +968,19 @@ static const char *stamp_value(const gb_tool *tool, const char *key,
     return val;
 }
 
+/* the binary bytes the writers of this run held back from a terminal
+ * (gb_hold_terminal); gbcli_held_note says them once the tool is done. */
+static int64_t held_bytes = 0;
+
+void gbcli_held_note(const char *prog, int rc)
+{
+    if (rc != 0 || held_bytes <= 0) return;
+    fprintf(stderr, "%s: the output is a terminal, so the header alone is "
+            "written and %lld bytes of binary are held back: redirect it "
+            "(> out.rsf) or name the output (out=out.rsf) to keep them\n",
+            prog, (long long)held_bytes);
+}
+
 int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
                 int ninput, gb_error *err)
 {
@@ -978,6 +991,10 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
 
     if (gb_open_note(out) != NULL)
         fprintf(stderr, "%s: %s\n", a->prog, gb_open_note(out));
+    /* an output that is a terminal keeps its header and no binary;
+     * the count comes back here, for the line the launcher prints
+     * when the tool returns (issue #266). */
+    gb_hold_terminal(out, &held_bytes);
 
     if (sb_put(&b, "# ", 0) != 0)                                goto done;
     if (sb_put(&b, tool != NULL ? tool->name : a->prog, 1) != 0) goto done;

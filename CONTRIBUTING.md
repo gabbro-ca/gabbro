@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-05 00:07 MST
+Updated 2026-12-06 00:31 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -155,7 +155,13 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   cli prefix written as `{gb}` (`"{gb}window n1=400 in.rsf out.rsf"`).
 - `description`: the prose a user reads in `--help`, in `gb doc`,
   and in `docs/tools/<name>.md`. What it computes, what it refuses,
-  what it holds in memory.
+  what it holds in memory. It is at most 4095 characters long: it
+  becomes one C string of the registry, C99 guarantees a string
+  literal no more than that, and every build compiles with
+  `-Wpedantic`. `scripts/codegen.py` and its `--check` refuse a
+  longer one, with the tool and its length named. The count is the
+  compiler's, `{gb}` as the prefix it stands for and a character
+  outside ASCII as its UTF-8 bytes.
 - one `[[input]]` per kind of input, with `count` (`none`, `one`,
   `one or none`, `one or more`, `two or more`, `any number`),
   `format` (`float`, `any`, `int or float`, and what the inputs must

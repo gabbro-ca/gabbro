@@ -32,6 +32,15 @@ has ruled on ownership). The name is whoever wrote the file: the one
 its header already gives, else the --author a caller passes, else
 git's user.name, never a literal, so a new contributor's file
 carries their own.
+
+The institution, the copyright holder and the licence are the
+project's, for the checkout and for its sibling repositories (ADR
+0014). A tool tree of someone else's, generated or stamped with
+--root, states its own through set_owner(), which the flags
+--institution, --holder and --license of scripts/codegen.py and
+scripts/stamp_headers.py reach (issue #308, ruled 2026-12-05); a tree
+with no institution names none, and its "Written by" line goes from
+the author to the month.
 '''
 import datetime
 import os
@@ -56,6 +65,73 @@ with open(repo_root / 'meta/project.toml', 'rb') as _fp:
 INSTITUTE = 'Center for Wave Phenomena, Colorado School of Mines'
 HOLDER    = f'The {_PROJECT} authors'
 LICENSE   = 'Apache-2.0'
+
+## what the headers being written state: the project's three values
+## above, unless a caller names others for a tree of its own
+## (set_owner). an institution of '' is none.
+_institute = INSTITUTE
+_holder    = HOLDER
+_license   = LICENSE
+
+
+def set_owner(institute=None, holder=None, license=None):
+    '''whose the tree being written is, for a tool tree outside the
+    project (--root with --institution, --holder, --license).
+
+    Args:
+        institute   (str): where its files were written, '' for a
+                           header that names no institution; None
+                           is the project's
+        holder      (str): who holds their copyright; None is the
+                           project's
+        license     (str): their licence, an SPDX expression; None is
+                           the project's
+    '''
+    global _institute, _holder, _license
+    _institute = INSTITUTE if institute is None else institute.strip()
+    _holder    = HOLDER    if holder    is None else holder.strip()
+    _license   = LICENSE   if license   is None else license.strip()
+
+
+def add_owner_flags(ap):
+    '''the three flags beside --author, on a caller's parser.'''
+    ap.add_argument('--institution', default=None, metavar='TEXT',
+                    help='with --root: the institution the headers '
+                         "of that tree name, in place of the project's; "
+                         "'' for none. pass it on every run, --check "
+                         'too')
+    ap.add_argument('--holder', default=None, metavar='NAME',
+                    help='with --root: the copyright holder the '
+                         "headers of that tree name, in place of the "
+                         "project's. pass it on every run")
+    ap.add_argument('--license', default=None, metavar='SPDX',
+                    help='with --root: the license the headers of that '
+                         'tree state, an SPDX expression (MIT, '
+                         "LicenseRef-Proprietary), in place of the "
+                         "project's. pass it on every run")
+
+
+def use_owner_flags(ap, args):
+    '''set_owner from the flags of add_owner_flags, after the two
+    refusals: a flag given without --root, since the checkout's
+    headers state the project's values, and a holder or a licence
+    that is empty or runs over a line, which no header can state.'''
+    given = {'--institution': args.institution, '--holder': args.holder,
+             '--license': args.license}
+    named = [flag for flag, v in given.items() if v is not None]
+    if named and not args.root:
+        ap.error(f'{named[0]} is for a tree of your own, named with '
+                 f"--root DIR; this checkout's headers state the "
+                 f"project's institution, holder and license")
+    for flag, v in given.items():
+        if v is None:
+            continue
+        if '\n' in v or '\r' in v:
+            ap.error(f'{flag} must be one line of text')
+        if not v.strip() and flag != '--institution':
+            ap.error(f"{flag} '' names nothing, and a header states one; "
+                     f"leave the flag out for the project's")
+    set_owner(args.institution, args.holder, args.license)
 
 ## the comment marker per file kind; c gets a block comment.
 STYLES = {'.c': 'c', '.h': 'c', '.py': '#', '.sh': '#', '.toml': '#',
@@ -144,10 +220,14 @@ def stated_months(path):
     if style is None or not p.is_file():
         return None
     _, head, _ = split(p.read_text(), style)
-    text  = '\n'.join(strip_markers(head, style))
-    where = re.escape(INSTITUTE.split(', ', 1)[1])
-    w     = re.search(rf'^{where}, (\w+ \d{{4}})\.$', text, re.M)
-    u     = re.search(r'^Updated (\w+ \d{4})\.$', text, re.M)
+    lines = strip_markers(head, style)
+    ## the written month ends the "Written by" sentence, on its line
+    ## or the next, whichever institution lies between, or none
+    at    = next((i for i, l in enumerate(lines)
+                  if l.startswith('Written by ')), len(lines))
+    w     = next((m for m in (re.search(r'(?:^|, )(\w+ \d{4})\.$', l)
+                              for l in lines[at:at + 2]) if m), None)
+    u     = re.search(r'^Updated (\w+ \d{4})\.$', '\n'.join(lines), re.M)
     if w is None:
         return None
     return w.group(1), (u.group(1) if u else w.group(1))
@@ -213,10 +293,25 @@ def current_author():
 
 
 def author_in(head, style):
-    '''the name an existing header gives as its author, or None.'''
-    text = ' '.join(strip_markers(head, style))
-    m = re.search(r'Written by (.+?), ' + re.escape(INSTITUTE.split(', ')[0])
-                  + ',', text)
+    '''the name an existing header gives as its author, or None. the
+    name ends where the institution begins: the one being written,
+    else the project's (a tree first generated with it). a "Written
+    by" line that ends with its month names no institution, and the
+    name is all before the month. any other line is of an institution
+    this run does not know (the tree's --institution has changed), and
+    the name is taken to end at its first comma.'''
+    lines = strip_markers(head, style)
+    text  = ' '.join(lines)
+    for inst in dict.fromkeys((_institute, INSTITUTE)):
+        if not inst:
+            continue
+        m = re.search(r'Written by (.+?), ' + re.escape(inst.split(', ')[0])
+                      + ',', text)
+        if m:
+            return m.group(1)
+    line = next((l for l in lines if l.startswith('Written by ')), '')
+    m = (re.match(r'Written by (.+), \w+ \d{4}\.$', line)
+         or re.match(r'Written by ([^,]+),', line))
     return m.group(1) if m else None
 
 
@@ -238,14 +333,21 @@ def body_lines(purpose, written, updated, provenance, extra=(),
                author=None):
     '''the header's lines, without comment markers.'''
     out = [purpose, '']
-    out.append(f'Written by {author}, {INSTITUTE.split(", ")[0]},')
-    out.append(f'{INSTITUTE.split(", ", 1)[1]}, {written}.')
+    ## the institution breaks after its first part, as the project's
+    ## does; one of a single part ends the line, the month below it;
+    ## with none the month follows the author
+    first, _, rest = _institute.partition(', ')
+    if not first:
+        out.append(f'Written by {author}, {written}.')
+    else:
+        out.append(f'Written by {author}, {first},')
+        out.append(f'{rest}, {written}.' if rest else f'{written}.')
     if updated != written:
         out.append(f'Updated {updated}.')
-    out += ['', f'Copyright {written.split()[-1]} {HOLDER}']
+    out += ['', f'Copyright {written.split()[-1]} {_holder}']
     ## REUSE-IgnoreStart
-    out += ['', f'SPDX-License-Identifier: {LICENSE}',
-            f'SPDX-FileCopyrightText: {written.split()[-1]} {HOLDER}',
+    out += ['', f'SPDX-License-Identifier: {_license}',
+            f'SPDX-FileCopyrightText: {written.split()[-1]} {_holder}',
             f'Provenance: {provenance}']
     ## REUSE-IgnoreEnd
     out += list(extra)

@@ -208,6 +208,17 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
 int gbcli_stamp(gb_file *out, const struct gb_tool *tool,
                 const gb_args *a, int ninput, gb_error *err);
 
+/* an output that is a terminal (the redirect forgotten, or a pipeline
+ * that ends without one) gets its header alone: gbcli_stamp asks the
+ * writer to hold the binary back and count it (gb_hold_terminal), an
+ * ascii_float output excepted, which is text. the launcher calls this
+ * when the tool returns: with rc 0 and bytes held back it prints one
+ * line on stderr, "<prog>: the output is a terminal, so the header
+ * alone is written and <n> bytes of binary are held back: redirect it
+ * (> out.rsf) or name the output (out=out.rsf) to keep them". the
+ * exit status is the tool's own. */
+void gbcli_held_note(const char *prog, int rc);
+
 /* the selfdoc affordance: a tool run with no arguments and with stdin
  * on a terminal is a user asking what it does, not a pipeline stage
  * with an empty input. see PLAN.md sect. 5.2. a call with parameters

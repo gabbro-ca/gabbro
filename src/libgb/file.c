@@ -65,6 +65,9 @@ struct gb_file {
     int       flushed;          /* write: header already emitted     */
     int       discarded;        /* write: abandoned, close writes nothing */
     int       inlined;          /* binary shares the header stream  */
+    int64_t  *held;             /* write: the stream is a terminal and the
+                                 * caller counts here what is held back */
+    int       holding;          /* write: the binary is counted, not written */
 
     gb_format fmt;
 
@@ -1716,6 +1719,14 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     return f;
 }
 
+int gb_hold_terminal(gb_file *f, int64_t *held)
+{
+    if (f == NULL || held == NULL || !f->writing || f->flushed) return 0;
+    if (f->hdr_fp == NULL || !isatty(fileno(f->hdr_fp)))        return 0;
+    f->held = held;
+    return 1;
+}
+
 /* remove what a write left at path. a file this handle made is
  * unlinked, and where it cannot be (a directory that allows no unlink)
  * its bytes go instead; a file that was there before the open is
@@ -1927,7 +1938,12 @@ int gb_flush_header(gb_file *f, gb_error *err)
                             hist_bytes);
     }
 
-    if (f->inlined) {
+    /* a terminal whose caller counts what is held back gets the text
+     * alone: no blank line and no separator, which are not text, and
+     * no binary after them. ascii_float is text and is written whole. */
+    f->holding = f->held != NULL && f->inlined && f->fmt != GB_ASCII_FLOAT;
+
+    if (f->inlined && !f->holding) {
         /* a blank line closes the header text, then the separator, then
          * the binary, all in the one stream. */
         hb_put(&b, "\n", 1);
@@ -2055,8 +2071,15 @@ static ssize_t read_fixed(gb_file *f, void *buf, size_t nelem, size_t width,
 static ssize_t write_fixed(gb_file *f, const void *buf, size_t nelem,
                            size_t width, gb_error *err)
 {
-    size_t put = fwrite(buf, 1, nelem * width, f->bin_fp);
+    size_t put;
 
+    /* a terminal: the bytes are counted for the caller, not written. */
+    if (f->holding) {
+        f->bpos  += (int64_t)(nelem * width);
+        *f->held += (int64_t)(nelem * width);
+        return (ssize_t)nelem;
+    }
+    put = fwrite(buf, 1, nelem * width, f->bin_fp);
     if (put != nelem * width)
         return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
                             strerror(errno));
@@ -2291,6 +2314,12 @@ ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err)
     if (!f->flushed && gb_flush_header(f, err) != 0) return -1;
     if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
+    /* a terminal: the bytes are counted for the caller, not written. */
+    if (f->holding) {
+        f->bpos  += (int64_t)nbytes;
+        *f->held += (int64_t)nbytes;
+        return (ssize_t)nbytes;
+    }
     put = fwrite(buf, 1, nbytes, f->bin_fp);
     if (put != nbytes)
         return gb_error_set(err, GB_E_IO, "cannot write binary: %s",

@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 23:56 MST
+Updated 2026-12-06 01:32 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -146,7 +146,8 @@ by `rsf.create` in python, and by the flow engine:
 
 | output | `pack=` | `GB_DATAPATH` | result |
 |---|---|---|---|
-| a pipe or a terminal | ignored | ignored | packed, always |
+| a pipe | ignored | ignored | packed, always |
+| a terminal | ignored | ignored | the header alone; the binary is held back and counted |
 | named file or redirect | `y` | ignored | packed |
 | named file or redirect | unset or `n` | set | header there, binary in the mirror |
 | named file or redirect | unset or `n` | unset | refused, naming `GB_DATAPATH` and `pack=y` |
@@ -158,11 +159,23 @@ never litters scratch with `sfwindow349tgiuj5g`-style leftovers. A
 shell redirect (`> out.rsf`) has a file behind it and is treated as
 the named output it is.
 
-A terminal is treated as a pipe. A tool whose output goes to the
-screen, because the redirect was left off or a pipeline ends without
-one, writes the header and then the binary there, bytes that are not
-text, at exit 0 and without a message: end a pipeline with a
-redirect, or with `gbin`, `gbattr` or `gbdisfil`, which print text.
+A terminal cannot keep a binary as data, and bytes that are not text
+can leave it in another character set. So a tool whose output goes to
+the screen, because the redirect was left off or a pipeline ends
+without one, writes the header alone and holds the binary back. It
+says so in one line on stderr that counts the bytes, and exits 0:
+
+```text
+spike: the output is a terminal, so the header alone is written and 400000 bytes of binary are held back: redirect it (> out.rsf) or name the output (out=out.rsf) to keep them
+```
+
+Nothing of the binary was kept, so the command is run again with the
+redirect or with `out=`; a pipeline can also end with `gbin`, `gbattr`
+or `gbdisfil`, which print text. An ascii output (`gbdd form=ascii`)
+is text, and a terminal still receives all of it. `rsf.create` in
+python does the same for a path that is a terminal, such as
+`/dev/stdout` at a prompt: the header alone, the count in the
+writer's `held`, and an `RsfLayoutWarning` that states it.
 On the input side a tool given parameters and no input, with a
 terminal for its standard input, says so in one line
 (`window: no input is named and the standard input is a terminal:
