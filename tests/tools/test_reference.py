@@ -4641,7 +4641,8 @@ def test_pwd(build, work):
 ## ---- dip -----------------------------------------------------------
 ## the estimator against a numpy rendition of the same smoothed
 ## gauss-newton iteration, and the closed form: a sheared smooth
-## field reads back its own constant slope.
+## field reads back its own constant slope. issue #250: on a plane
+## wave the passes converge and stay converged, clean or noisy.
 
 def dip_ref(d, rect1, rect2, niter, p0, pmax):
     n2, n1 = d.shape
@@ -4652,6 +4653,24 @@ def dip_ref(d, rect1, rect2, niter, p0, pmax):
 
     def box(v, r, axis):
         return box_sums(v, r, axis) if r > 1 else v
+
+    ## the triangle, lag by lag: weights r-|k|, the lags off the panel
+    ## dropped
+    def tri(v, r, axis):
+        if r == 1:
+            return v
+        v   = np.moveaxis(v, axis, -1)
+        n   = v.shape[-1]
+        out = np.zeros_like(v)
+        for k in range(-(r - 1), r):
+            if k >= 0:
+                out[..., :n - k] += (r - k) * v[..., k:]
+            else:
+                out[..., -k:] += (r + k) * v[..., :n + k]
+        return np.moveaxis(out, -1, axis)
+
+    def tri2(v):
+        return tri(tri(v, rect1, 1), rect2, 0)
 
     for _ in range(niter):
         num = np.zeros((w, n1))
@@ -4673,6 +4692,7 @@ def dip_ref(d, rect1, rect2, niter, p0, pmax):
         ds = np.clip(np.where(den > 0, num / np.where(den > 0, den, 1),
                               0.0), -1.0, 1.0)
         s[:w] = np.clip(s[:w] + ds, -pmax, pmax)
+        s[:w] = tri2(s[:w]) / tri2(np.ones((w, n1)))
     s[-1] = s[-2]
     return s
 
@@ -4752,6 +4772,29 @@ def test_dip(build, work):
               got.dtype == np.float64 and got.shape == ref.shape and
               np.allclose(got, ref, rtol=DTOL, atol=DTOL),
               f'max diff {np.max(np.abs(got - ref))}')
+    ## a double volume of three panels: axis 3 indexes panels, and
+    ## each panel's slopes come from its own samples, so a double
+    ## branch that read another panel's data fails here, where the
+    ## 2-D cases above cannot see it
+    rng3 = np.random.default_rng(20261205)
+    d3   = fine64(rng3, (3, n2, n1))
+    src3 = work / 'dip_in64_3d.rsf'
+    out3 = work / 'dip_out64_3d.rsf'
+    write_double(src3, d3, axes + [rsf.Axis(3, 1.0, 0.0, None, None)])
+    p    = run(build, 'dip', 'rect1=4', 'rect2=2', src3, out=out3)
+    check('dip rect1=4 rect2=2 on a double volume of three panels runs',
+          p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.stack([dip_ref(d3[k], rect1=4, rect2=2, niter=5, p0=0.0,
+                                pmax=2.0) for k in range(3)])
+        got = read_output(out3)
+        check('dip on a double volume writes native_double',
+              out_format(out3) == 'native_double', out_format(out3))
+        check(f'dip on a double volume matches numpy float64 panel by '
+              f'panel to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
     p = run(build, 'dip', 'rect1=4', src, out=out)
     check('dip [control] a float input still writes native_float',
           p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
@@ -4776,6 +4819,79 @@ def test_dip(build, work):
           'the double run\'s by the float buffers',
           peaks[1] - peaks[0] >= 0.5 * 2 * 4 * big.size,
           f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
+    ## issue #250: a plane wave of slope 0.5, 25 samples a cycle. the
+    ## 10th and 90th percentiles stay within 0.02 of the truth however
+    ## many passes; a box over the update alone answered some
+    ## wavelengths of the error with the opposite sign, and the
+    ## estimate was at the cap by 50 passes.
+    n1, n2 = 200, 40
+    t      = np.arange(n1)
+    plane  = np.stack([np.sin(2 * np.pi * (t - 0.5 * j) / 25)
+                       for j in range(n2)]).astype('=f4')
+    psrc   = work / 'dip_plane.rsf'
+    write_input(psrc, plane, [rsf.Axis(n1, 1.0, 0.0, 'Time', 's'),
+                              rsf.Axis(n2, 1.0, 0.0, 'Distance', 'm')])
+
+    def est(src, *args):
+        out = work / 'dip_plane_out.rsf'
+        p   = run(build, 'dip', *args, src, out=out)
+        check(f'dip {" ".join(args)} runs on {src.name}', p.returncode == 0,
+              p.stderr)
+        return read_output(out) if p.returncode == 0 else None
+
+    got = {n: est(psrc, 'rect1=10', 'rect2=5', f'niter={n}')
+           for n in (5, 20, 50, 51, 100)}
+    got['small'] = est(psrc, 'rect1=2', 'niter=50')
+    for key, args in [(5, 'rect1=10 rect2=5 niter=5'),
+                      (20, 'rect1=10 rect2=5 niter=20'),
+                      (50, 'rect1=10 rect2=5 niter=50'),
+                      (100, 'rect1=10 rect2=5 niter=100'),
+                      ('small', 'rect1=2 niter=50')]:
+        if got[key] is None:
+            continue
+        lo, hi = np.percentile(got[key], [10, 90])
+        check(f'dip {args} holds the plane wave within 0.02 of 0.5',
+              abs(lo - 0.5) <= 0.02 and abs(hi - 0.5) <= 0.02,
+              f'10th and 90th percentiles {lo} {hi}')
+
+    ## a fixed point stays one: past 50 passes nothing moves
+    if all(got[n] is not None for n in (50, 51, 100)):
+        moved = max(np.max(np.abs(got[51] - got[50])),
+                    np.max(np.abs(got[100] - got[50])))
+        check('dip on the plane wave: passes 51 and 100 move nothing',
+              moved <= 1e-6, f'largest move {moved}')
+
+    ## the issue's seeded noise: the spread does not grow from 5 to 50
+    ## passes; the control shows the passes do move the estimate
+    nsrc = work / 'dip_plane_noisy.rsf'
+    p    = run(build, 'noise', 'seed=3', 'var=0.04', psrc, out=nsrc)
+    check('noise makes the noisy plane wave', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        noisy = {n: est(nsrc, 'rect1=10', 'rect2=5', f'niter={n}')
+                 for n in (1, 5, 50)}
+        if all(v is not None for v in noisy.values()):
+            sp = {n: float(np.subtract(*np.percentile(v, [90, 10])))
+                  for n, v in noisy.items()}
+            check('dip on the noisy plane wave: the spread does not grow '
+                  'from 5 to 50 passes', sp[50] <= sp[5],
+                  f'90th less 10th percentile {sp[5]} at 5, {sp[50]} at 50')
+            mv = abs(float(np.median(noisy[5]) - np.median(noisy[1])))
+            check('[control] dip on the noisy plane wave: passes 2 to 5 '
+                  'move the median', mv > 0.1, f'moved {mv}')
+
+    ## the manual's ramp: one pass gives the exact answer, and more
+    ## passes keep it
+    ramp = np.array([[i - 0.5 * j for i in range(4)] for j in range(3)],
+                    dtype='=f4')
+    rsrc = work / 'dip_ramp.rsf'
+    write_input(rsrc, ramp, [rsf.Axis(4, 1.0, 0.0, 'Time', 's'),
+                             rsf.Axis(3, 1.0, 0.0, 'Distance', 'm')])
+    for n in (1, 100):
+        g = est(rsrc, 'rect1=2', f'niter={n}')
+        if g is not None:
+            check(f'dip rect1=2 niter={n} reads the ramp as 0.5 exactly',
+                  np.all(g == 0.5), f'range {g.min()} to {g.max()}')
 
 
 ## ---- pwsmooth ------------------------------------------------------

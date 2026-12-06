@@ -15,8 +15,17 @@ sample: starting from p0=, each Gauss-Newton pass linearizes the
 destruction residual in the slope, averages the update over a
 rect1= by rect2= box (clipped at the edges, agc's convention; a
 box wider than its axis is refused, as agc refuses it),
-steps by at most one sample per trace per pass, and repeats
-niter= times; the result is clipped to |p| <= pmax=. The output
+steps by at most one sample per trace, clips to |p| <= pmax=,
+and then averages the slope field itself over a triangle of the
+same half-widths, weights rect-|lag|, renormalized where the
+panel edge clips it; niter= sets the passes. The estimate is a
+smooth field and stays bounded: on clean data the loop settles
+within a few passes and more passes leave it where it is. On
+noisy data a larger box settles too, while a small one can end
+by alternating between two nearby fields: on a noisy plane wave
+rect1=10 rect2=5 settles, and the default rect1=5 rect2=1
+alternates by up to about a sample per trace at a few samples.
+With rect1=1 rect2=1 nothing is averaged. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
 ramp one pass gives the exact answer. The last trace of a panel
@@ -42,8 +51,8 @@ as float, as it always has. Run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `rect1=` | int | 5 | update-smoothing half-width plus one on the time axis |
-| `rect2=` | int | 1 | update-smoothing half-width plus one across traces |
+| `rect1=` | int | 5 | smoothing half-width plus one on the time axis, of the update's box and the slope's triangle |
+| `rect2=` | int | 1 | smoothing half-width plus one across traces, of the update's box and the slope's triangle |
 | `niter=` | int | 5 | Gauss-Newton passes |
 | `p0=` | float | 0 | starting slope, in time samples per trace |
 | `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace; must be positive |

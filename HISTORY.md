@@ -143,6 +143,8 @@ Newest entries appear at the top of each section.
 - `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
 - `2f49322d` (2026-12-05) codegen: the generated files after main's round 9 merged into float64-2
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
+- `1860a940` (2026-12-05) tests: dip on a double volume of three panels, panel by panel against numpy float64 (issue #195)
+- `abfba43f` (2026-12-05) dip: the page says a small box can end by alternating between two nearby fields on noisy data (issue #250)
 - `21d1244b` (2026-12-05) install: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference
 - `7c7c0ddd` (2026-12-05) Merge docs-413-sigpipe: the guide says why a pipeline of gabbro tools inside a SLURM job prints Broken pipe and how to start it with the default (closes #413); HISTORY kept newest first
 - `433c476f` (2026-12-05) Merge fix-312-smoke: the smoke suite fails a check after which a stage printed on stderr, and runs with SIGPIPE at its default even where ci or SLURM ignores it (closes #312); HISTORY kept newest first
@@ -317,6 +319,7 @@ Newest entries appear at the top of each section.
 - `29a48c48` (2026-12-03) docs: the parameters a ported call meets under another name, checked against --help
 - `42ededcb` (2026-12-03) sac: a NaN or an infinity for b is refused, and one for any other float key write does not check is written unset
 - `e025f421` (2026-12-03) jointvs: the page names the two side outputs made without their parameter: funcs= solves the functionals and companion=y runs the companion whether or not funcout= or compout= is named (issue #197)
+- `4a5cc2d4` (2026-12-03) dip: the passes converge, and more passes leave a clean estimate where it is
 - `825e3cbd` (2026-12-03) slant: the panel is continuous in the slope at the ends of a trace, and the same on arm64 and x86-64
 - `4dfd3e8f` (2026-12-03) window, pad, reverse: an axis left alone is written as read, and an origin that cancels is the decimal it names
 - `ef9fb88e` (2026-12-03) pickdisp: a ref= of one axis is refused in ftan's words, not read as pairs
