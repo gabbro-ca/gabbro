@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 23:04 MST
+Updated 2026-12-05 23:28 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -190,6 +190,16 @@ a flow file:
   keeps any binary one of them names (a header moved to another
   directory still reads its binary), and lists what would go;
   `gb orphans --remove --yes` deletes that and nothing else.
+- After a project is moved (`mv proj proj_moved`) its headers still
+  read their binaries, and `gb orphans --remove` keeps those only
+  if it reads the headers: it reads the ones under the current
+  directory and no others. Run it from a directory that holds the
+  moved project, or name the project with `--read DIR`, once per
+  directory, as in `gb orphans --remove --read ~/proj_moved`. The
+  listing names every directory it read, and where it lists a
+  binary to go it says that a header moved outside them still
+  needs its binary; when a project was moved to a place the
+  listing does not name, add `--read` for it before `--yes`.
 - `gb orphans --headers DIR` asks the reverse question, the one a
   scratch purge raises: it walks `DIR` for split headers and lists
   those whose binary is missing, ignores packed files, and exits 1

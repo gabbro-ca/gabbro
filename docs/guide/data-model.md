@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-05 21:15 MST
+Updated 2026-12-05 23:37 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -179,6 +179,64 @@ orphan          32B  $GB_DATAPATH$PWD/split.rsf@
 gb orphans --remove lists what would go, and --remove --yes deletes it
 ```
 <!-- expect: header gone: -->
+
+Before `gb orphans --remove` lists anything it reads every header
+under the current directory for its `in=` and keeps a binary one of
+them names, because a header that was moved still reads its binary.
+It reads no other directory. After a project is moved, every binary
+of it reads as an orphan, and from a directory that does not hold the
+moved project they are all listed to go. The listing names the
+directory it read and says what that leaves out:
+
+<!-- run -->
+```sh
+mkdir -p proj other
+gbspike n1=4 n2=2 > proj/shot.rsf
+mv proj proj_moved
+(cd other && gb orphans --remove) | sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+would go        32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+a header moved outside the directory read ($PWD/other) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+2 stale binaries would be removed (64B); gb orphans --remove --yes removes them
+```
+<!-- expect: still needs its binary -->
+
+`split.rsf@` is an orphan in fact, since we removed its header, but
+`proj_moved/shot.rsf` still reads `proj/shot.rsf@`, and `gb orphans
+--remove --yes` run from `other` would delete both. `--read DIR` has
+the headers under `DIR` read as well, and is given once for each
+directory, so naming the moved project keeps its binary:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --read ../proj_moved) |
+    sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+read 1 header(s) under $PWD/proj_moved for their in=
+kept            32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+                     named by:         $PWD/proj_moved/shot.rsf
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+1 stale binaries would be removed (32B); gb orphans --remove --yes removes them
+```
+<!-- expect: named by: -->
+
+So after a project is moved, run `gb orphans --remove` from a
+directory that holds it, or name it with `--read`, and add `--yes`
+only once the listing names every place a header may have gone.
 
 Which layout a writer picks is one rule shared by every tool, by
 `rsf.create` in python, and by the flow engine: a pipe always packs;
