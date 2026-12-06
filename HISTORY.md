@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `df5d000b` (2026-12-06) Merge fix-cli-inputs into f-batch-2: a tool given parameters and no input at a terminal says so (part of #266), the stale-link message names a tool tree's launcher (part of #308), and attr, disfil and in write their report where output= says, attr and disfil refusing a second file (#282); HISTORY kept newest first
 - `715edc54` (2026-12-06) attr, disfil, in: a second file is refused by attr and disfil, and output=, out= and -o write the report to the file named
 - `06615e1e` (2026-12-05) Merge fix-260-complex-refusal into f-batch-2: a complex file is refused with the truth, not with run dd first, and dd says when it drops an imaginary part (#260); HISTORY kept newest first
 - `e8abfe9c` (2026-12-05) tools: a complex file is refused with the truth, not with "run dd first", and dd says when it drops an imaginary part
