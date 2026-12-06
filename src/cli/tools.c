@@ -241,7 +241,7 @@ static const gb_param params_backproject[] = {
     { "peakout", "string", NULL,
       "where to write each map's peak: float, double for a double "
       "volume, n1 = 6 (velocity, sign, x, y, peak, peak over the "
-      "map's median), n2 = maps", NULL, NULL },
+      "map's median), n2 = maps", NULL, "out" },
 };
 static const char desc_backproject[] =
     "Locating a noise source by stacking the correlations themselves\n"
@@ -544,7 +544,7 @@ static const gb_param params_convert[] = {
       "destination when reading, a source when writing", NULL, NULL },
     { "bin",    "string", NULL,
       "reading only: dump the binary reel header, by name, to this "
-      "file", NULL, NULL },
+      "file", NULL, "out" },
     { "format", "int",    NULL,
       "writing segy: the data sample format code; unset, the "
       "segy_format key a SEG-Y read left on the cube, else 5 (IEEE, "
@@ -963,13 +963,13 @@ static const gb_param params_datavec[] = {
       "Hz within which two band frequencies are one band", NULL, NULL },
     { "cellsout", "string", NULL,
       "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface "
-      "m), n2 = cells, jointvs's cells=", NULL, NULL },
+      "m), n2 = cells, jointvs's cells=", NULL, "out" },
     { "agreeout", "string", NULL,
       "where to write the agreement: n1 = 8 (c_e, s, n, c_t, "
-      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL, NULL },
+      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL, "out" },
     { "textout",  "string", NULL,
       "where to write the table as text: f value sigma_rel type "
-      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL, NULL },
+      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL, "out" },
 };
 static const char desc_datavec[] =
     "The data vector of the joint shear-velocity inversion\n"
@@ -1167,7 +1167,7 @@ static const gb_param params_ddreloc[] = {
     { "pairsout", "string", NULL,
       "where to write the rows used, found or given: float, double "
       "in a double run (then for any count of picks), n1 = 2 (pick "
-      "a, pick b), the layout of pairs=", NULL, NULL },
+      "a, pick b), the layout of pairs=", NULL, "out" },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1417,7 +1417,7 @@ static const gb_param params_detrend[] = {
     { "subtract", "bool",   "true",
       "y writes the residual, n the trend", NULL, NULL },
     { "trendout", "string", NULL,
-      "where to write the trend beside the residual", NULL, NULL },
+      "where to write the trend beside the residual", NULL, "out" },
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
@@ -1900,33 +1900,33 @@ static const gb_param params_eikonal[] = {
       "take this source alone, a 0-based station index; timesout= "
       "then writes its times", NULL, NULL },
     { "groupout",        "string", NULL,
-      "where to write the group velocity map, m/s", NULL, NULL },
+      "where to write the group velocity map, m/s", NULL, "out" },
     { "scatterout",      "string", NULL,
       "where to write the phase slowness's standard deviation over "
-      "the sources over its mean", NULL, NULL },
+      "the sources over its mean", NULL, "out" },
     { "groupscatterout", "string", NULL,
       "where to write the group slowness's standard deviation over "
-      "the sources over its mean", NULL, NULL },
+      "the sources over its mean", NULL, "out" },
     { "hitsout",         "string", NULL,
       "where to write the sources in each cell's phase sums, the "
-      "map's axes; a count, float whatever the input", NULL, NULL },
+      "map's axes; a count, float whatever the input", NULL, "out" },
     { "anisout",         "string", NULL,
       "where to write the phase anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL, NULL },
+      "isotropic slowness, zero where no fit was made", NULL, "out" },
     { "fastout",         "string", NULL,
       "where to write the phase fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL, NULL },
+      "y, zero where no fit was made", NULL, "out" },
     { "groupanisout",    "string", NULL,
       "where to write the group anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL, NULL },
+      "isotropic slowness, zero where no fit was made", NULL, "out" },
     { "groupfastout",    "string", NULL,
       "where to write the group fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL, NULL },
+      "y, zero where no fit was made", NULL, "out" },
     { "timesout",        "string", NULL,
       "with master=: where to write its times, n1 = stations, n2 = "
       "frequency, n3 = 4 (group time, phase time, phase time after "
       "the continuity, the phase velocity of the station's fit), "
-      "zero where none", NULL, NULL },
+      "zero where none", NULL, "out" },
 };
 static const char desc_eikonal[] =
     "Eikonal tomography of a correlation volume\n"
@@ -2121,7 +2121,7 @@ static const gb_param params_eventmask[] = {
       "box half-width plus one for smoothing the stacked excess; 1 "
       "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL, NULL },
+      "where to write the masks: float, n1 = samples, n2 = windows", NULL, "out" },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2492,29 +2492,29 @@ static const gb_param params_ftan[] = {
       "the longest pair kept, metres", NULL, NULL },
     { "phaseout",  "string", NULL,
       "where to write the phase velocity, m/s: frequency by pair, "
-      "zero where not measured", NULL, NULL },
+      "zero where not measured", NULL, "out" },
     { "snrout",    "string", NULL,
       "where to write the signal-to-noise ratio of each "
       "measurement, the mean of the two gathers' where both "
-      "measured: frequency by pair", NULL, NULL },
+      "measured: frequency by pair", NULL, "out" },
     { "asymout",   "string", NULL,
       "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of "
       "every pair and band, of the pair's trace in its master's "
-      "gather", NULL, NULL },
+      "gather", NULL, "out" },
     { "energyout", "string", NULL,
       "where to write the window energy E+ + E- of every pair and "
-      "band", NULL, NULL },
+      "band", NULL, "out" },
     { "margout",   "string", NULL,
       "where to write the phase time's distance from the reference "
-      "in cycles, 0 to 0.5: frequency by pair", NULL, NULL },
+      "in cycles, 0 to 0.5: frequency by pair", NULL, "out" },
     { "nstkout",   "string", NULL,
       "where to write the traces stacked in each measurement, "
       "summed over the two gathers: float whatever the input, "
-      "frequency by pair, zero where not measured", NULL, NULL },
+      "frequency by pair, zero where not measured", NULL, "out" },
     { "pairout",   "string", NULL,
       "where to write the pair geometry: n1 = 6 (master, receiver, "
       "master x, y, receiver x, y), n2 = pairs; double when the "
-      "volume or recs= is, float when both are", NULL, NULL },
+      "volume or recs= is, float when both are", NULL, "out" },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2663,7 +2663,7 @@ static const char *const refs_gain[] = {
 static const gb_param params_graph[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL, NULL },
+      ".pdf, .svg)", NULL, "out" },
     { "title",  "string", NULL,  "a title over the axes", NULL, NULL },
     { "width",  "float",  "6",   "figure width in inches", NULL, NULL },
     { "height", "float",  "6",   "figure height in inches", NULL, NULL },
@@ -2702,7 +2702,7 @@ static const gb_example examples_graph[] = {
 static const gb_param params_grey[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL, NULL },
+      ".pdf, .svg)", NULL, "out" },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the color scale saturates at, above 0 "
       "and at most 1", NULL, NULL },
@@ -2895,7 +2895,7 @@ static const gb_param params_hypoloc[] = {
       "cube", NULL, NULL },
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
-      "solution, s: n1 = picks", NULL, NULL },
+      "solution, s: n1 = picks", NULL, "out" },
     { "boot",     "int",    NULL,
       "a bootstrap replicate: each event's picks drawn with "
       "replacement under this seed, each pick weighed by its count "
@@ -3284,38 +3284,38 @@ static const gb_param params_jointvs[] = {
     { "quiet",     "bool",   "n",
       "leave out the lines per iteration, per rung and per pick", NULL, NULL },
     { "kappaout",  "string", NULL,
-      "where to write Vp/Vs, the volume's axes", NULL, NULL },
+      "where to write Vp/Vs, the volume's axes", NULL, "out" },
     { "sdout",     "string", NULL,
       "where to write the posterior standard deviation of ln Vs, "
-      "the volume's axes", NULL, NULL },
+      "the volume's axes", NULL, "out" },
     { "sdkout",    "string", NULL,
       "where to write the posterior standard deviation of ln Vp/Vs, "
-      "the volume's axes", NULL, NULL },
+      "the volume's axes", NULL, "out" },
     { "sdbjout",   "string", NULL,
       "where to write the block-Jacobi standard deviation of ln Vs, "
-      "the volume's axes", NULL, NULL },
+      "the volume's axes", NULL, "out" },
     { "sensout",   "string", NULL,
-      "where to write the sensitivity of Vs, the volume's axes", NULL, NULL },
+      "where to write the sensitivity of Vs, the volume's axes", NULL, "out" },
     { "senskout",  "string", NULL,
       "where to write the sensitivity of Vp/Vs, the volume's axes; "
       "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
-      "unknown of its own", NULL, NULL },
+      "unknown of its own", NULL, "out" },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
-      "volume's axes", NULL, NULL },
+      "volume's axes", NULL, "out" },
     { "predout",   "string", NULL,
       "where to write the prediction and the residual of every "
-      "input row: n1 = 2, n2 = rows", NULL, NULL },
+      "input row: n1 = 2, n2 = rows", NULL, "out" },
     { "compout",   "string", NULL,
       "companion=y: where to write the companion's Vs, the volume's "
       "axes; companion=y runs the companion whether or not this is "
-      "named", NULL, NULL },
+      "named", NULL, "out" },
     { "ladderout", "string", NULL,
       "where to write the ladder: n1 = 6 (betalat, betaver, rms, "
-      "lateral and vertical roughness, iterations), n2 = rungs", NULL, NULL },
+      "lateral and vertical roughness, iterations), n2 = rungs", NULL, "out" },
     { "ckpt",      "string", NULL,
       "a directory for every rung's model (ln Vs and ln Vp/Vs per "
-      "cell), written as each rung ends", NULL, NULL },
+      "cell), written as each rung ends", NULL, "out" },
     { "polish",    "int",    "0",
       "the pick carried on at its weights for up to this many more "
       "iterations, tolcost= off (0: none; the ladder only)", NULL, NULL },
@@ -3338,7 +3338,7 @@ static const gb_param params_jointvs[] = {
       "A^-1 w) with A the normal operator at the result, one "
       "conjugate-gradient solve each to cgtol=; funcs= solves the "
       "functionals, and prints their lines, whether or not this is "
-      "named", NULL, NULL },
+      "named", NULL, "out" },
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
@@ -4039,11 +4039,11 @@ static const gb_param params_offgather[] = {
     { "norm",     "bool",   "false",
       "divide every gathered trace by its own rms", NULL, NULL },
     { "foldout",  "string", NULL,
-      "where to write the fold: float, n1 = receivers, n2 = bins", NULL, NULL },
+      "where to write the fold: float, n1 = receivers, n2 = bins", NULL, "out" },
     { "stackout", "string", NULL,
       "where to write the gather summed over the receivers with a "
       "nonzero fold in each bin, over their count: lag, bins, "
-      "blocks", NULL, NULL },
+      "blocks", NULL, "out" },
 };
 static const char desc_offgather[] =
     "The correlation post-processing of docs/specs/chain-tools-v1.md\n"
@@ -4371,7 +4371,7 @@ static const gb_param params_pickdisp[] = {
       "4/T of the pick, T the folded trace's length, v_k the pick "
       "moved along ref='s shape, near one on a ridge and 1/9 for "
       "noise; tier 2: the kernel-density amplitude; the two are not "
-      "comparable, so read tierout= alongside", NULL, NULL },
+      "comparable, so read tierout= alongside", NULL, "out" },
     { "qfloor",   "float",  "off",
       "drop a tier 1 pair whose mean quality over its picks (qout=) "
       "is under this, named on stderr, without trying the fallback "
@@ -4391,12 +4391,12 @@ static const gb_param params_pickdisp[] = {
       "branch, so it is off by default", NULL, NULL },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
-      "for the fallback, one value per pair", NULL, NULL },
+      "for the fallback, one value per pair", NULL, "out" },
     { "pairout",  "string", NULL,
-      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL, NULL },
+      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL, "out" },
     { "zcout",    "string", NULL,
       "where to write the zero crossings and branches: float, n1 = "
-      "4, n2 = crossings", NULL, NULL },
+      "4, n2 = crossings", NULL, "out" },
 };
 static const char desc_pickdisp[] =
     "Two-station picking, docs/specs/two-station-v1.md: tier 1 is the\n"
@@ -4523,7 +4523,7 @@ static const gb_param params_pickheatmap[] = {
       "the diagonal-offset curves the reference is seeded from, as "
       "zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 "
       "= the dots' branches, n2 = offsets, n3 = pairs; this or ref= "
-      "must be given", NULL, NULL },
+      "must be given", NULL, "in" },
     { "ref",      "string", NULL,
       "a reference curve: float, frequency on axis 1; n2 = 1 the "
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
@@ -4532,7 +4532,7 @@ static const gb_param params_pickheatmap[] = {
       "which stderr says. Refused: two or more rows on an axis 2 "
       "labelled Pair (the picks of pickdisp, ftan and this tool), "
       "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
-      "and n2 = 2", NULL, NULL },
+      "and n2 = 2", NULL, "in" },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
       "float, n1 = 2 (x, y in metres), n2 = stations", NULL, NULL },
@@ -4612,14 +4612,14 @@ static const gb_param params_pickheatmap[] = {
       "where to write the pair table: float, n1 = 6 (master, "
       "receiver, master x, y, receiver x, y in metres), n2 = pairs; "
       "with a three-row pairs= the master is i3, as the dots' "
-      "correlation had it", NULL, NULL },
+      "correlation had it", NULL, "out" },
     { "qout",     "string", NULL,
       "where to write each pick's ridge dominance on the map "
       "without the prior, in [0, 1], zero where there is no pick: "
-      "the picks' layout", NULL, NULL },
+      "the picks' layout", NULL, "out" },
     { "refout",   "string", NULL,
       "where to write the reference curve of the last pass: float, "
-      "n1 = nf, m/s", NULL, NULL },
+      "n1 = nf, m/s", NULL, "out" },
 };
 static const char desc_pickheatmap[] =
     "The heatmap picker of the 2023 Kilauea chain\n"
@@ -4718,11 +4718,11 @@ static const gb_param params_pickpanel[] = {
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL, NULL },
+      "curve's axes", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
       "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
-      "bins on the curve, a bin outside it left out; one panel only", NULL, NULL },
+      "bins on the curve, a bin outside it left out; one panel only", NULL, "out" },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
@@ -4766,10 +4766,10 @@ static const gb_param params_pickpanel[] = {
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL, NULL },
+      "not an error; the curve's layout", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL, NULL },
+      "elsewhere; the curve's layout", NULL, "out" },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -5165,7 +5165,7 @@ static const gb_param params_rayleigh[] = {
       "where to write d ln v / d ln p of each layer's Vp, Vs and "
       "density (n1 = 3, n2 = layers, then frequency and the "
       "columns): variational under solver=fe, forward differences "
-      "of fdstep= otherwise", NULL, NULL },
+      "of fdstep= otherwise", NULL, "out" },
     { "fdstep",    "float",  "0.02",
       "the step in the log of each parameter of the "
       "forward-difference kernels (the joint inversion's fdvs=)", NULL, NULL },
@@ -5308,19 +5308,19 @@ static const gb_param params_raytomo[] = {
     { "vmax",      "float",  "off",
       "a ceiling on the output velocity, m/s", NULL, NULL },
     { "slowout",   "string", NULL,
-      "where to write the slowness map, s/m, the map's axes", NULL, NULL },
+      "where to write the slowness map, s/m, the map's axes", NULL, "out" },
     { "hitsout",   "string", NULL,
       "where to write the rays per cell, the map's axes; a cell "
-      "whose slowness was set to the reference holds -(1 + rays)", NULL, NULL },
+      "whose slowness was set to the reference holds -(1 + rays)", NULL, "out" },
     { "resout",    "string", NULL,
       "where to write the RMS traveltime residual per frequency: n1 "
-      "= frequency, n2 = 2 (before, after)", NULL, NULL },
+      "= frequency, n2 = 2 (before, after)", NULL, "out" },
     { "epsout",    "string", NULL,
       "where to write the roughness weight used per frequency: n1 = "
-      "frequency", NULL, NULL },
+      "frequency", NULL, "out" },
     { "lcurveout", "string", NULL,
       "epsmode=lcurve: where to write the curves: n1 = 2 (log10 "
-      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL, NULL },
+      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL, "out" },
 };
 static const char desc_raytomo[] =
     "The last link of the ambient-noise chain (docs/specs/tomography-v1.md).\n"
@@ -5529,10 +5529,10 @@ static const gb_param params_refrhead[] = {
       "their folds: n1 = offsets, n2 = 2", NULL, NULL },
     { "stackout",  "string", NULL,
       "where to write the moveout stack: n1 = intercept s, n2 = "
-      "moveout velocity m/s", NULL, NULL },
+      "moveout velocity m/s", NULL, "out" },
     { "beamout",   "string", NULL,
       "where to write the slant stack: n1 = phase velocity m/s, n2 "
-      "= frequency Hz", NULL, NULL },
+      "= frequency Hz", NULL, "out" },
 };
 static const char desc_refrhead[] =
     "The refraction measurement of the Kilauea joint inversion\n"
@@ -6146,11 +6146,11 @@ static const gb_param params_srclocate[] = {
       "y of the reference point, metres, with refx=", NULL, NULL },
     { "vout",    "string", NULL,
       "where to write each node's best velocity times its sign, the "
-      "map's axes", NULL, NULL },
+      "map's axes", NULL, "out" },
     { "bestout", "string", NULL,
       "where to write the best fit: float, double for a double "
       "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
-      "reference cost, pairs fitted)", NULL, NULL },
+      "reference cost, pairs fitted)", NULL, "out" },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -6779,9 +6779,9 @@ static const gb_param params_volgrid[] = {
       "field)", NULL, NULL },
     { "fillout", "string", NULL,
       "where to write the fill class of the nodes: 1 a cell's node, "
-      "2 interpolated, 0 empty", NULL, NULL },
+      "2 interpolated, 0 empty", NULL, "out" },
     { "surfout", "string", NULL,
-      "where to write the ground the columns hang from, metres", NULL, NULL },
+      "where to write the ground the columns hang from, metres", NULL, "out" },
 };
 static const char desc_volgrid[] =
     "The volumes of a joint shear-velocity inversion on a regular grid\n"
@@ -6942,7 +6942,7 @@ static const char *const refs_wavelet[] = {
 static const gb_param params_wiggle[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL, NULL },
+      ".pdf, .svg)", NULL, "out" },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the excursion saturates at, above 0 "
       "and at most 1", NULL, NULL },
@@ -7171,11 +7171,11 @@ static const gb_param params_winselect[] = {
       "set", NULL, NULL },
     { "keepout", "string", NULL,
       "where to write the kept windows' original indices: int, n1 = "
-      "windows kept", NULL, NULL },
+      "windows kept", NULL, "out" },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
       "ratio, in input order: the input's type, float or double, n1 "
-      "= windows", NULL, NULL },
+      "= windows", NULL, "out" },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
       "are spilled to a scratch file under GB_DATAPATH and the kept "
@@ -7324,17 +7324,17 @@ static const gb_param params_zerocross[] = {
     { "curvesout", "string", NULL,
       "where to write the diagonal-offset curves: complex (f, c), "
       "n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the "
-      "points packed from the first", NULL, NULL },
+      "points packed from the first", NULL, "out" },
     { "maskout",   "string", NULL,
       "where to write 1 for each dot a curve's rules dropped, 0 "
-      "elsewhere: float, curvesout='s layout", NULL, NULL },
+      "elsewhere: float, curvesout='s layout", NULL, "out" },
     { "pairout",   "string", NULL,
       "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL, NULL },
+      "receiver, master x, y, receiver x, y), n2 = pairs", NULL, "out" },
     { "gvelout",   "string", NULL,
       "where to write each kept crossing's group velocity: complex "
       "(f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the "
-      "time of the ratio's envelope peak", NULL, NULL },
+      "time of the ratio's envelope peak", NULL, "out" },
 };
 static const char desc_zerocross[] =
     "The zero-crossing candidates of the 2023 Kilauea chain\n"

@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-06 13:21 MST
+Updated 2026-12-06 14:21 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -55,7 +55,11 @@ remove or retype one, without bumping the version.
   positional ones say how many positionals the tool takes as inputs
   before its output, and the flow engine holds the first tool of a
   pipeline to that number: `one` and `one or none` are one each,
-  `none` is none, and the other counts set no limit.
+  `none` is none, and the other counts set no limit. Until 1.1 a
+  file read through a parameter may be declared by its parameter
+  alone, with no entry here: five tools list such a file among their
+  inputs (`nmo`, `inmo`, `pwd`, `pwsmooth`, `math`) and the others
+  do not (issue #306).
 - `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or
@@ -88,7 +92,20 @@ remove or retype one, without bumping the version.
   parameter of another type. An alias reports the `file` of the
   parameter it stands for. The same key is on the entries of
   `universal` that name a file (`input`, `output`, `out`), which the
-  grammar itself routes.
+  grammar itself routes. Every parameter of the tree that names a
+  file its tool writes carries the key. Of the files read through a
+  parameter, those carry it that a call could empty before the tool
+  has read them: `vel=` of `nmo` and `inmo`, `dip=` of `pwd` and
+  `pwsmooth`, and `curves=` and `ref=` of `pickheatmap`. The others
+  are read whole before their tool opens an output, and carry none:
+  a call that names one as its output is not refused. The key has
+  two values, so a parameter read by one call and written by another
+  has none: `hdr=`, `text=` and `xtext=` of `convert`, which holds
+  `hdr=` to a rule of its own and does not compare the other two.
+  `scripts/check_docs.py` reads each tool's source and fails a
+  parameter it opens as a file that has neither the key of that
+  direction nor a line in that script's table of the files read
+  whole.
 - `universal` lists the options every tool accepts; `pack` among
   them tells the flow engine the tool honours the layout knob.
 

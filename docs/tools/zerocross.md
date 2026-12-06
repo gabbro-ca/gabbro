@@ -77,10 +77,10 @@ correlations are held at a time.
 | `kmax=` | int | 0 | the last diagonal offset of curvesout= |
 | `t0mute=` | int | 0 | samples zeroed at zero lag, then ramped back by a half cosine over as many |
 | `t0half=` | bool | n | halve the zero-lag sample before the transform, which removes the constant offset x(0)/2 from the folded trace's spectrum; the ratio sees the trace unhalved |
-| `curvesout=` | string | `-` | where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first |
-| `maskout=` | string | `-` | where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout |
-| `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
-| `gvelout=` | string | `-` | where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak |
+| `curvesout=` | string, file out | `-` | where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first |
+| `maskout=` | string, file out | `-` | where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout |
+| `pairout=` | string, file out | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
+| `gvelout=` | string, file out | `-` | where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak |
 
 ## Examples
 

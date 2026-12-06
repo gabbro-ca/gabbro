@@ -272,4 +272,5 @@ doc  = "the rows as given in place of finding them: float or double, a table tha
 [[param]]
 name = "pairsout"
 type = "string"
+file = "out"
 doc  = "where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs="

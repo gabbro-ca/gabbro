@@ -125,15 +125,15 @@ double in, double out.
 | `msub=` | int | 1 | take only the sources whose index is moff= modulo msub= |
 | `moff=` | int | 0 | the offset of the sources taken, below msub= |
 | `master=` | int | all | take this source alone, a 0-based station index; timesout= then writes its times |
-| `groupout=` | string | `-` | where to write the group velocity map, m/s |
-| `scatterout=` | string | `-` | where to write the phase slowness's standard deviation over the sources over its mean |
-| `groupscatterout=` | string | `-` | where to write the group slowness's standard deviation over the sources over its mean |
-| `hitsout=` | string | `-` | where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input |
-| `anisout=` | string | `-` | where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made |
-| `fastout=` | string | `-` | where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made |
-| `groupanisout=` | string | `-` | where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made |
-| `groupfastout=` | string | `-` | where to write the group fast azimuth, degrees from x toward y, zero where no fit was made |
-| `timesout=` | string | `-` | with master=: where to write its times, n1 = stations, n2 = frequency, n3 = 4 (group time, phase time, phase time after the continuity, the phase velocity of the station's fit), zero where none |
+| `groupout=` | string, file out | `-` | where to write the group velocity map, m/s |
+| `scatterout=` | string, file out | `-` | where to write the phase slowness's standard deviation over the sources over its mean |
+| `groupscatterout=` | string, file out | `-` | where to write the group slowness's standard deviation over the sources over its mean |
+| `hitsout=` | string, file out | `-` | where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input |
+| `anisout=` | string, file out | `-` | where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made |
+| `fastout=` | string, file out | `-` | where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made |
+| `groupanisout=` | string, file out | `-` | where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made |
+| `groupfastout=` | string, file out | `-` | where to write the group fast azimuth, degrees from x toward y, zero where no fit was made |
+| `timesout=` | string, file out | `-` | with master=: where to write its times, n1 = stations, n2 = frequency, n3 = 4 (group time, phase time, phase time after the continuity, the phase velocity of the station's fit), zero where none |
 
 ## Examples
 

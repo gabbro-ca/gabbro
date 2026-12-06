@@ -51,12 +51,14 @@ def fail(msg):
     raise rsf.RsfError(msg)
 
 
-def parse_args(argv):
+def parse_args(argv, tool=None):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); an unknown option is refused here too, since
-    this module also runs on its own.'''
+    this module also runs on its own. tool is the drawing's name
+    (grey, wiggle, graph), by which the files its parameters name
+    are held to the same-file rule.'''
     return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
-                              fail=fail, doc=__doc__)
+                              fail=fail, doc=__doc__, tool=tool)
 
 
 def truthy(val, name):
@@ -80,7 +82,7 @@ def _open_input(name, scratch):
 def main(argv):
     tool = argv[0]
     try:
-        opt, pos = parse_args(argv[1:])
+        opt, pos = parse_args(argv[1:], tool)
         files = [opt.get('input')] if opt.get('input') else []
         files += pos
         out = opt.get('out', opt.get('output'))

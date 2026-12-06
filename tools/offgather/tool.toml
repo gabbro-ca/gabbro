@@ -116,9 +116,11 @@ doc  = "divide every gathered trace by its own rms"
 [[param]]
 name = "foldout"
 type = "string"
+file = "out"
 doc  = "where to write the fold: float, n1 = receivers, n2 = bins"
 
 [[param]]
 name = "stackout"
 type = "string"
+file = "out"
 doc  = "where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks"

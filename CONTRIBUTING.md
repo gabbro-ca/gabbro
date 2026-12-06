@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-06 13:21 MST
+Updated 2026-12-06 14:21 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -167,15 +167,24 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   `format` (`float`, `any`, `int or float`, and what the inputs must
   share), and `doc`. This is the answer to "what does this tool
   expect of its files", stated once and printed everywhere. A
-  generator declares one input with `count = "none"`.
+  generator declares one input with `count = "none"`. A file read
+  through a parameter (`vel=` of `nmo`) is declared by its
+  `[[param]]`, below; a block for it here, named `key=file`
+  (`vel=vrms.rsf`), lists it among the inputs of the manual, and
+  until 1.1 it may be left out (issue #306).
 - one `[[param]]` per parameter with `type`, `default`, and `doc`. A
   parameter that names a file says so and in which direction:
   `file = "in"` for a file the tool reads through it (`vel=` of
   `nmo`), `file = "out"` for one it writes (`maskout=` of
   `eventmask`). The command line holds every such file to the
-  same-file rule by this key, so no call can write over a file one of
-  its own parameters reads, and the manual, `gb doc` and `--describe`
-  show it (`docs/specs/gabbro-tool-1.md`).
+  same-file rule by this key, and the manual, `gb doc` and
+  `--describe` show it (`docs/specs/gabbro-tool-1.md`). A file the
+  tool writes always carries it. A file the tool reads carries it
+  where the tool opens an output before it has read the file whole,
+  so that no call can empty it first. `scripts/check_docs.py` reads
+  the tool's source and fails a parameter it opens as a file that
+  has neither the key nor a line in that script's table of the files
+  read whole.
 - at least one `[[example]]`: a `title`, a shell `cmd` that makes its
   own input (`{gb}spike ... | {gb}window ... | {gb}in`), and
   `expect`, a line the command prints. `refuses = true` marks an

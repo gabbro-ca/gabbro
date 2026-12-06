@@ -1763,10 +1763,11 @@ def test_same_file_python(build, work):
     p   = call([build / 'gb', 'velbody', *full['velbody'], 'same_velbody.rsf', out])
     check('[control] velbody x out still writes out and leaves x',
           p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
-    ## [control] a file a parameter of a python tool names as an input
-    ## is not looked at: the registry has no input row for coord=, and
-    ## nothing else says which parameters are files (issue #306). the C
-    ## tools look at the ones it has a row for (test_same_file_param).
+    ## [control] a file a parameter names is looked at where its
+    ## [[param]] carries the file key (issue #306). coord= of velbody
+    ## does not carry it yet: the tool reads it whole before it writes,
+    ## so this call gives the right result, and whether it is refused
+    ## waits on a ruling (WAITING of scripts/check_docs.py).
     q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
               'coord=same_c.rsf', 'same_velbody.rsf', 'same_c.rsf'])
     check('[control] an output that coord= also names is not refused by velbody',
@@ -2142,6 +2143,153 @@ def test_file_key(build, work):
     check('nmo vel=v in out=v is refused before the input is looked for',
           p.returncode == 1 and p.stderr == 'nmo: ' + said + '\n' and (work / 'fk_v.rsf').read_bytes() == keep,
           f'exit {p.returncode}: {p.stderr[-300:]!r}')
+
+
+def test_file_key_tools(build, work):
+    '''
+    Every parameter that carries the file key, of every tool, is held
+    to the same-file rule by it (issue #306): each side output of
+    every C tool and of every python-backed one, without the tool
+    calling anything, and the files read through a parameter that
+    carry the key. Those are the four an input row already named and
+    curves= and ref= of pickheatmap, which opens its output before it
+    reads them: a call that named one as its output emptied the file
+    it was about to read. The other files read through a parameter
+    are read whole before an output is opened, carry no key yet, and
+    wait on a ruling (WAITING of scripts/check_docs.py). the refusal
+    comes as the call is parsed, so the files here need not be ones
+    the tool could read.
+    '''
+    build = Path(build).resolve()        # the calls run in work
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    backed = set(python_backed())
+    keys, lone = file_keys(build)
+    routes = ('input', 'output', 'out')
+    n_in  = sum(v == 'in'  for t in keys.values() for k, v in t.items() if k not in routes)
+    n_out = sum(v == 'out' for t in keys.values() for k, v in t.items() if k not in routes)
+    check('the parameters that carry the file key are found: six read and over 60 written, in over 20 tools',
+          n_in == 6 and n_out > 60 and len(keys) > 20, f'{n_in} in, {n_out} out, {len(keys)} tools')
+    for tool, key, kind in [('pickheatmap', 'curves', 'in'), ('pickheatmap', 'ref', 'in'), ('nmo', 'vel', 'in'),
+                            ('eventmask', 'maskout', 'out'), ('pickdisp', 'qout', 'out'),
+                            ('jointvs', 'ckpt', 'out'), ('convert', 'bin', 'out'), ('grey', 'out', 'out')]:
+        check(f'{tool} {key}= is a file the tool {"reads" if kind == "in" else "writes"}, by --describe',
+              keys.get(tool, {}).get(key) == kind, str(keys.get(tool)))
+    ## a parameter read by one direction of a conversion and written by
+    ## the other has neither value, and convert holds hdr= itself
+    check("[control] convert's hdr=, text= and xtext= carry no key",
+          not {'hdr', 'text', 'xtext'} & set(keys.get('convert', {})), str(keys.get('convert')))
+
+    ## a python-backed tool's side outputs are its module's OUTPUTS
+    for tool, outs in sorted(side_outputs().items()):
+        mine = {k for k, v in keys.get(tool, {}).items() if v == 'out'}
+        check(f"{tool}'s OUTPUTS are parameters that name a file it writes",
+              set(outs) <= mine, f'{sorted(outs)} {sorted(mine)}')
+
+    def call(argv, stdin=None):
+        fh = open(stdin, 'rb') if stdin is not None else subprocess.DEVNULL
+        try:
+            return subprocess.run([str(a) for a in argv], stdin=fh, capture_output=True,
+                                  text=True, env=env, cwd=work)
+        finally:
+            if stdin is not None:
+                fh.close()
+
+    ## the two sentences, as scale and detrend say them
+    v = ns_field(13)
+    for name in ('ft_in.rsf', 'ft_x.rsf'):
+        ns_write(work / name, v, ns_axes(v.shape))
+    (work / 'ft_x_link.rsf').symlink_to('ft_x.rsf')
+    x, src = work / 'ft_x.rsf', work / 'ft_in.rsf'
+    keep   = {f: f.read_bytes() for f in (x, src)}
+    p      = call([build / 'gbscale', 'dscale=2', 'ft_x.rsf', 'ft_x.rsf'])
+    s_out  = p.stderr.partition(': ')[2]
+    p      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
+    s_side = p.stderr.partition(': ')[2]
+    check('[control] scale and detrend say the two sentences of the same-file rule',
+          s_out.startswith("output 'ft_x.rsf' is also an input; ") and s_out.count('\n') == 1
+          and s_side.startswith("trendout='ft_x.rsf' is also an input or the output; ")
+          and s_side.count('\n') == 1, f'{s_out!r} {s_side!r}')
+    before = sorted(f.name for f in work.iterdir())
+
+    def refused(what, argv, want, stdin=None):
+        p = call(argv, stdin=stdin)
+        check(what, p.returncode == 1 and p.stdout == '' and p.stderr == want
+              and all(f.read_bytes() == b for f, b in keep.items())
+              and sorted(f.name for f in work.iterdir()) == before,
+              f'exit {p.returncode}, the files {"kept" if all(f.read_bytes() == b for f, b in keep.items()) else "WRITTEN OVER"}: '
+              f'{p.stderr[-300:]!r}')
+        for f, b in keep.items():
+            if f.read_bytes() != b:
+                f.write_bytes(b)
+        for f in work.iterdir():
+            if f.name not in before:
+                f.unlink()
+
+    for tool, params in sorted(keys.items()):
+        d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
+        reads = any('=' not in i['name'] and i['count'] != 'none' for i in d['inputs'])
+        pos   = ['ft_in.rsf'] if reads else []
+        ins   = [k for k, kind in params.items() if kind == 'in' and k not in routes]
+        outs  = [k for k, kind in params.items() if kind == 'out' and k not in routes]
+        for key in ins:
+            ## the output an option names is a file the parameter reads
+            forms = [('out=x',         [build / f'gb{tool}', f'{key}=ft_x.rsf', *pos, 'out=ft_x.rsf'],          'ft_x.rsf'),
+                     ('-o ./x',        [build / 'gb', tool, f'{key}=ft_x.rsf', *pos, '-o', './ft_x.rsf'],       './ft_x.rsf'),
+                     ('--output x, the parameter a link to it',
+                      [build / 'gb', tool, f'--{key}', 'ft_x_link.rsf', *pos, '--output', 'ft_x.rsf'],          'ft_x.rsf')]
+            ## and the output a positional names, which a python-backed
+            ## tool finds as it parses: the last of two files, or the
+            ## one positional of a tool that reads none by position
+            if tool in backed and (reads or tool in lone):
+                forms.append(('x in the place of the output',
+                              [build / 'gb', tool, f'{key}=ft_x.rsf', *pos, 'ft_x.rsf'], 'ft_x.rsf'))
+            for what, argv, dst in forms:
+                refused(f'{tool} {key}=x {what} is refused in the sentence of a positional input, and x keeps its bytes',
+                        argv, f'{tool}: ' + s_out.replace('ft_x.rsf', dst))
+        for key in outs:
+            said  = f'{tool}: ' + s_side.replace("trendout='ft_x.rsf'", f"{key}='%s'")
+            forms = [('the output of out=', [build / f'gb{tool}', *pos, 'out=ft_o.rsf', f'{key}=ft_o.rsf'], 'ft_o.rsf')]
+            if reads:
+                forms += [('the input',          [build / 'gb', tool, 'ft_in.rsf', 'ft_o.rsf', f'{key}=ft_in.rsf'],     'ft_in.rsf'),
+                          ('the input of -i',    [build / 'gb', tool, '-i', 'ft_in.rsf', 'ft_o.rsf', f'{key}=./ft_in.rsf'], './ft_in.rsf'),
+                          ('the output',         [build / 'gb', tool, 'ft_in.rsf', 'ft_o.rsf', f'{key}=ft_o.rsf'],      'ft_o.rsf')]
+            ## a file a parameter of the same tool reads
+            forms += [(f'the file of {k}=', [build / 'gb', tool, *pos, 'out=ft_o.rsf', f'{k}=ft_x_link.rsf', f'{key}=ft_x.rsf'], 'ft_x.rsf')
+                      for k in ins[:2]]
+            for what, argv, val in forms:
+                refused(f'{tool} {key}= {what} is refused in the sentence of a side output, and nothing is written',
+                        argv, said % val)
+        ## [control] a call for the help is answered, whatever it names
+        if ins:
+            p = call([build / f'gb{tool}', f'{ins[0]}=ft_x.rsf', *pos, 'out=ft_x.rsf', '--help'])
+            check(f'[control] {tool} {ins[0]}=x out=x --help prints the help',
+                  p.returncode == 0 and p.stdout.startswith(f'gb{tool}: ') and p.stderr == '', p.stderr[-200:])
+
+    ## pickheatmap opens its output before it reads curves= and ref=,
+    ## so a call that names one of them as its output emptied the file
+    ## it was about to read: with curves= in one packed file the call
+    ## stopped on a short read and the curves were gone. the call here
+    ## is complete.
+    paths, _, _, _, _ = hm_synth(work, 'fk')
+    cur  = work / 'ft_curves.rsf'
+    run(build, 'dd', 'pack=y', paths['curves'], out=cur)
+    held = cur.read_bytes()
+    args = [f'pairs={paths["p6"]}', f'curves={cur}', *hm_args(dict(HM_A))]
+    out  = work / 'ft_hm_out.rsf'
+    p    = call([build / 'gb', 'pickheatmap', *args, paths['dots'], out])
+    check('[control] pickheatmap curves= with another output runs and leaves the curves',
+          p.returncode == 0 and out.exists() and cur.read_bytes() == held, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    out.unlink(missing_ok=True)
+    p    = call([build / 'gb', 'pickheatmap', *args, paths['dots'], cur])
+    check('pickheatmap with its output the packed file of curves= is refused in the sentence of a positional '
+          'input, and the curves keep their bytes',
+          p.returncode == 1 and p.stdout == '' and p.stderr == 'pickheatmap: ' + s_out.replace('ft_x.rsf', str(cur))
+          and cur.read_bytes() == held,
+          f'exit {p.returncode}, the curves {"kept" if cur.read_bytes() == held else "WRITTEN OVER"}: '
+          f'{p.stderr[-300:]!r}')
+    if cur.read_bytes() != held:
+        cur.write_bytes(held)
+
 
 
 ## ---- a positional beside an output an option names -----------------
@@ -16642,6 +16790,7 @@ def main():
         test_same_file_param(build, work)
         test_same_file_side(build, work)
         test_file_key(build, work)
+        test_file_key_tools(build, work)
         test_named_output_extra(build, work)
         test_math(build, work)
         test_dd_complex(build, work)

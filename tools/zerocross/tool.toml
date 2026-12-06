@@ -220,19 +220,23 @@ doc  = "halve the zero-lag sample before the transform, which removes the consta
 [[param]]
 name = "curvesout"
 type = "string"
+file = "out"
 doc  = "where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first"
 
 [[param]]
 name = "maskout"
 type = "string"
+file = "out"
 doc  = "where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout"
 
 [[param]]
 name = "pairout"
 type = "string"
+file = "out"
 doc  = "where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs"
 
 [[param]]
 name = "gvelout"
 type = "string"
+file = "out"
 doc  = "where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak"

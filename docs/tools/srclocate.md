@@ -68,8 +68,8 @@ the type.
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |
-| `vout=` | string | `-` | where to write each node's best velocity times its sign, the map's axes |
-| `bestout=` | string | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
+| `vout=` | string, file out | `-` | where to write each node's best velocity times its sign, the map's axes |
+| `bestout=` | string, file out | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
 
 ## Examples
 

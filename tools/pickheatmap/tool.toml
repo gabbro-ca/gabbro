@@ -126,11 +126,13 @@ doc  = "the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x
 [[param]]
 name = "curves"
 type = "string"
+file = "in"
 doc  = "the diagonal-offset curves the reference is seeded from, as zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given"
 
 [[param]]
 name = "ref"
 type = "string"
+file = "in"
 doc  = "a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2"
 
 [[param]]
@@ -292,14 +294,17 @@ doc  = "under spacing=zeros, whose zeros the branches are: j0 for ZZ, dj1 (J0 - 
 [[param]]
 name = "pairout"
 type = "string"
+file = "out"
 doc  = "where to write the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres), n2 = pairs; with a three-row pairs= the master is i3, as the dots' correlation had it"
 
 [[param]]
 name = "qout"
 type = "string"
+file = "out"
 doc  = "where to write each pick's ridge dominance on the map without the prior, in [0, 1], zero where there is no pick: the picks' layout"
 
 [[param]]
 name = "refout"
 type = "string"
+file = "out"
 doc  = "where to write the reference curve of the last pass: float, n1 = nf, m/s"

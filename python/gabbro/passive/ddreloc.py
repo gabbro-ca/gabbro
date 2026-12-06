@@ -228,7 +228,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__, outputs=OUTPUTS)
+        opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__, tool=PROG)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         verb  = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
         files = [opt['input']] if opt.get('input') else []

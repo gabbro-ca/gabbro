@@ -170,9 +170,11 @@ doc     = "the spline of the natural log of the field (a positive field)"
 [[param]]
 name = "fillout"
 type = "string"
+file = "out"
 doc  = "where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty"
 
 [[param]]
 name = "surfout"
 type = "string"
+file = "out"
 doc  = "where to write the ground the columns hang from, metres"

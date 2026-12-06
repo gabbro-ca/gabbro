@@ -199,11 +199,13 @@ doc  = "the highest velocity searched, in axis-2 units"
 [[param]]
 name = "qout"
 type = "string"
+file = "out"
 doc  = "where to write the panel value at every pick: float, the curve's axes"
 
 [[param]]
 name = "refout"
 type = "string"
+file = "out"
 doc  = "where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only"
 
 [[param]]
@@ -288,9 +290,11 @@ doc  = "method=ridge: 1 writes the first ridge; 2 the second, seeded at the stro
 [[param]]
 name = "hwout"
 type = "string"
+file = "out"
 doc  = "method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout"
 
 [[param]]
 name = "gapout"
 type = "string"
+file = "out"
 doc  = "method=ridge: where to write 1 at a bridged bin and 0 elsewhere; the curve's layout"

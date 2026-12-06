@@ -94,9 +94,9 @@ stations and the rows each rule removed. Runs in the python package
 | `psig=` | float | as given | the relative error of a P refraction row of array= |
 | `m1sig=` | float | the row's own | the error of a mode1= row before the square root of its group's size; a row at another error is refused |
 | `bandtol=` | float | 0.006 | Hz within which two band frequencies are one band |
-| `cellsout=` | string | `-` | where to write the cells: n1 = 5 (ix, iy, x m, y m, surface m), n2 = cells, jointvs's cells= |
-| `agreeout=` | string | `-` | where to write the agreement: n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted), n2 = bands, n3 = stations |
-| `textout=` | string | `-` | where to write the table as text: f value sigma_rel type mode cell depth_m # source, the cell named cIII_JJJ or array |
+| `cellsout=` | string, file out | `-` | where to write the cells: n1 = 5 (ix, iy, x m, y m, surface m), n2 = cells, jointvs's cells= |
+| `agreeout=` | string, file out | `-` | where to write the agreement: n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted), n2 = bands, n3 = stations |
+| `textout=` | string, file out | `-` | where to write the table as text: f value sigma_rel type mode cell depth_m # source, the cell named cIII_JJJ or array |
 
 ## Examples
 

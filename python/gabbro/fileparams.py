@@ -26,17 +26,138 @@ Standard library only, and nothing imported.
 '''
 
 FILE_PARAMS = {
+    'backproject': {
+        'peakout': 'out',
+    },
+    'convert': {
+        'bin': 'out',
+    },
+    'datavec': {
+        'cellsout': 'out',
+        'agreeout': 'out',
+        'textout':  'out',
+    },
+    'ddreloc': {
+        'pairsout': 'out',
+    },
+    'detrend': {
+        'trendout': 'out',
+    },
+    'eikonal': {
+        'groupout':        'out',
+        'scatterout':      'out',
+        'groupscatterout': 'out',
+        'hitsout':         'out',
+        'anisout':         'out',
+        'fastout':         'out',
+        'groupanisout':    'out',
+        'groupfastout':    'out',
+        'timesout':        'out',
+    },
+    'eventmask': {
+        'maskout': 'out',
+    },
+    'ftan': {
+        'phaseout':  'out',
+        'snrout':    'out',
+        'asymout':   'out',
+        'energyout': 'out',
+        'margout':   'out',
+        'nstkout':   'out',
+        'pairout':   'out',
+    },
+    'graph': {
+        'out': 'out',
+    },
+    'grey': {
+        'out': 'out',
+    },
+    'hypoloc': {
+        'residout': 'out',
+    },
     'inmo': {
         'vel': 'in',
     },
+    'jointvs': {
+        'kappaout':  'out',
+        'sdout':     'out',
+        'sdkout':    'out',
+        'sdbjout':   'out',
+        'sensout':   'out',
+        'senskout':  'out',
+        'topout':    'out',
+        'predout':   'out',
+        'compout':   'out',
+        'ladderout': 'out',
+        'ckpt':      'out',
+        'funcout':   'out',
+    },
     'nmo': {
         'vel': 'in',
+    },
+    'offgather': {
+        'foldout':  'out',
+        'stackout': 'out',
+    },
+    'pickdisp': {
+        'qout':    'out',
+        'tierout': 'out',
+        'pairout': 'out',
+        'zcout':   'out',
+    },
+    'pickheatmap': {
+        'curves':  'in',
+        'ref':     'in',
+        'pairout': 'out',
+        'qout':    'out',
+        'refout':  'out',
+    },
+    'pickpanel': {
+        'qout':   'out',
+        'refout': 'out',
+        'hwout':  'out',
+        'gapout': 'out',
     },
     'pwd': {
         'dip': 'in',
     },
     'pwsmooth': {
         'dip': 'in',
+    },
+    'rayleigh': {
+        'kernelout': 'out',
+    },
+    'raytomo': {
+        'slowout':   'out',
+        'hitsout':   'out',
+        'resout':    'out',
+        'epsout':    'out',
+        'lcurveout': 'out',
+    },
+    'refrhead': {
+        'stackout': 'out',
+        'beamout':  'out',
+    },
+    'srclocate': {
+        'vout':    'out',
+        'bestout': 'out',
+    },
+    'volgrid': {
+        'fillout': 'out',
+        'surfout': 'out',
+    },
+    'wiggle': {
+        'out': 'out',
+    },
+    'winselect': {
+        'keepout': 'out',
+        'rmsout':  'out',
+    },
+    'zerocross': {
+        'curvesout': 'out',
+        'maskout':   'out',
+        'pairout':   'out',
+        'gvelout':   'out',
     },
 }
 

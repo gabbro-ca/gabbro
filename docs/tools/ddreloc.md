@@ -98,7 +98,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `boot=` | int | `-` | a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5) |
 | `pairhypo=` | string | `-` | an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap |
 | `pairs=` | string | `-` | the rows as given in place of finding them: float or double, a table that does not decide the type, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
-| `pairsout=` | string | `-` | where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs= |
+| `pairsout=` | string, file out | `-` | where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs= |
 
 ## Examples
 

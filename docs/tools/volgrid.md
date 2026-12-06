@@ -63,8 +63,8 @@ numpy only.
 | `rawrbf=` | float | 0.05 | hang=cells: the smoothing of the spline of the cells' surface less the DEM |
 | `hang=` | string | cells | cells: the DEM corrected to the cells' surfaces; dem: the DEM itself |
 | `log=` | bool | y | the spline of the natural log of the field (a positive field) |
-| `fillout=` | string | `-` | where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty |
-| `surfout=` | string | `-` | where to write the ground the columns hang from, metres |
+| `fillout=` | string, file out | `-` | where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty |
+| `surfout=` | string, file out | `-` | where to write the ground the columns hang from, metres |
 
 ## Examples
 

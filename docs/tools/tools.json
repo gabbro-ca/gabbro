@@ -168,7 +168,8 @@
     },
     {
      "name": "peakout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "backproject.md"
@@ -301,7 +302,8 @@
     },
     {
      "name": "bin",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "format",
@@ -664,15 +666,18 @@
     },
     {
      "name": "cellsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "agreeout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "textout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "datavec.md"
@@ -810,7 +815,8 @@
     },
     {
      "name": "pairsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "ddreloc.md"
@@ -921,7 +927,8 @@
     },
     {
      "name": "trendout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "mem",
@@ -1222,39 +1229,48 @@
     },
     {
      "name": "groupout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "scatterout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupscatterout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "hitsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "anisout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "fastout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupanisout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupfastout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "timesout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "eikonal.md"
@@ -1317,7 +1333,8 @@
     },
     {
      "name": "maskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "eventmask.md"
@@ -1505,31 +1522,38 @@
     },
     {
      "name": "phaseout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "snrout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "asymout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "energyout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "margout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "nstkout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "ftan.md"
@@ -1563,7 +1587,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "title",
@@ -1592,7 +1617,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "clip",
@@ -1731,7 +1757,8 @@
     },
     {
      "name": "residout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "boot",
@@ -2044,47 +2071,58 @@
     },
     {
      "name": "kappaout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdkout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdbjout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sensout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "senskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "topout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "predout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "compout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "ladderout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "ckpt",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "polish",
@@ -2104,7 +2142,8 @@
     },
     {
      "name": "funcout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "vpfix",
@@ -2618,11 +2657,13 @@
     },
     {
      "name": "foldout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "stackout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "offgather.md"
@@ -2913,7 +2954,8 @@
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "qfloor",
@@ -2925,15 +2967,18 @@
     },
     {
      "name": "tierout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "zcout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickdisp.md"
@@ -2950,11 +2995,13 @@
     },
     {
      "name": "curves",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "recs",
@@ -3062,15 +3109,18 @@
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "refout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickheatmap.md"
@@ -3107,11 +3157,13 @@
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "refout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "method",
@@ -3167,11 +3219,13 @@
     },
     {
      "name": "hwout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "gapout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickpanel.md"
@@ -3306,7 +3360,8 @@
     },
     {
      "name": "kernelout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "fdstep",
@@ -3407,23 +3462,28 @@
     },
     {
      "name": "slowout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "hitsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "resout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "epsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "lcurveout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "raytomo.md"
@@ -3569,11 +3629,13 @@
     },
     {
      "name": "stackout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "beamout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "refrhead.md"
@@ -4136,11 +4198,13 @@
     },
     {
      "name": "vout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "bestout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "srclocate.md"
@@ -4493,11 +4557,13 @@
     },
     {
      "name": "fillout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "surfout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "volgrid.md"
@@ -4588,7 +4654,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "clip",
@@ -4850,11 +4917,13 @@
     },
     {
      "name": "keepout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "rmsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "mem",
@@ -4947,19 +5016,23 @@
     },
     {
      "name": "curvesout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "maskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "gvelout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "zerocross.md"

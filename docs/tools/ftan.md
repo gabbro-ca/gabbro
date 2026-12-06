@@ -108,13 +108,13 @@ nstkout= stays float.
 | `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity |
 | `dmin=` | float | 0 | the shortest pair kept, metres |
 | `dmax=` | float | no limit | the longest pair kept, metres |
-| `phaseout=` | string | `-` | where to write the phase velocity, m/s: frequency by pair, zero where not measured |
-| `snrout=` | string | `-` | where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair |
-| `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
-| `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
-| `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
-| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
-| `pairout=` | string | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
+| `phaseout=` | string, file out | `-` | where to write the phase velocity, m/s: frequency by pair, zero where not measured |
+| `snrout=` | string, file out | `-` | where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair |
+| `asymout=` | string, file out | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
+| `energyout=` | string, file out | `-` | where to write the window energy E+ + E- of every pair and band |
+| `margout=` | string, file out | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
+| `nstkout=` | string, file out | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
+| `pairout=` | string, file out | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
 
 ## Examples
 

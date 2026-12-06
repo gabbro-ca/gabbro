@@ -114,4 +114,5 @@ doc  = "box half-width plus one for smoothing the stacked excess; 1 leaves it un
 [[param]]
 name = "maskout"
 type = "string"
+file = "out"
 doc  = "where to write the masks: float, n1 = samples, n2 = windows"

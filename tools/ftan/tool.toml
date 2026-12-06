@@ -306,34 +306,41 @@ doc  = "the longest pair kept, metres"
 [[param]]
 name = "phaseout"
 type = "string"
+file = "out"
 doc  = "where to write the phase velocity, m/s: frequency by pair, zero where not measured"
 
 [[param]]
 name = "snrout"
 type = "string"
+file = "out"
 doc  = "where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair"
 
 [[param]]
 name = "asymout"
 type = "string"
+file = "out"
 doc  = "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather"
 
 [[param]]
 name = "energyout"
 type = "string"
+file = "out"
 doc  = "where to write the window energy E+ + E- of every pair and band"
 
 [[param]]
 name = "margout"
 type = "string"
+file = "out"
 doc  = "where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair"
 
 [[param]]
 name = "nstkout"
 type = "string"
+file = "out"
 doc  = "where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured"
 
 [[param]]
 name = "pairout"
 type = "string"
+file = "out"
 doc  = "where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are"

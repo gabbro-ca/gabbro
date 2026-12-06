@@ -87,7 +87,7 @@ python package (numpy only). Float data only.
 | `garda=` | float | 0.31 | with n1 = 3, Gardner's factor: density in g/cm^3 is garda (Vp in m/s)^gardb |
 | `gardb=` | float | 0.25 | with n1 = 3, Gardner's exponent |
 | `solver=` | enum | kernel | kernel (the propagator of surfwave.py) or fe (the fundamental by finite elements, an independent check; kind=phase&#124;group, mode=0) |
-| `kernelout=` | string | `-` | where to write d ln v / d ln p of each layer's Vp, Vs and density (n1 = 3, n2 = layers, then frequency and the columns): variational under solver=fe, forward differences of fdstep= otherwise |
+| `kernelout=` | string, file out | `-` | where to write d ln v / d ln p of each layer's Vp, Vs and density (n1 = 3, n2 = layers, then frequency and the columns): variational under solver=fe, forward differences of fdstep= otherwise |
 | `fdstep=` | float | 0.02 | the step in the log of each parameter of the forward-difference kernels (the joint inversion's fdvs=) |
 
 ## Examples

@@ -101,11 +101,11 @@ output but hitsout= (a count) as double. pairs= does not decide.
 | `minrays=` | int | 4 | a frequency with fewer picked pairs is written as zeros |
 | `vmin=` | float | off | a floor on the output velocity, m/s |
 | `vmax=` | float | off | a ceiling on the output velocity, m/s |
-| `slowout=` | string | `-` | where to write the slowness map, s/m, the map's axes |
-| `hitsout=` | string | `-` | where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays) |
-| `resout=` | string | `-` | where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after) |
-| `epsout=` | string | `-` | where to write the roughness weight used per frequency: n1 = frequency |
-| `lcurveout=` | string | `-` | epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency |
+| `slowout=` | string, file out | `-` | where to write the slowness map, s/m, the map's axes |
+| `hitsout=` | string, file out | `-` | where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays) |
+| `resout=` | string, file out | `-` | where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after) |
+| `epsout=` | string, file out | `-` | where to write the roughness weight used per frequency: n1 = frequency |
+| `lcurveout=` | string, file out | `-` | epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency |
 
 ## Examples
 

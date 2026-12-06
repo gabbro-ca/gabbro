@@ -255,24 +255,29 @@ doc  = "a ceiling on the output velocity, m/s"
 [[param]]
 name = "slowout"
 type = "string"
+file = "out"
 doc  = "where to write the slowness map, s/m, the map's axes"
 
 [[param]]
 name = "hitsout"
 type = "string"
+file = "out"
 doc  = "where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays)"
 
 [[param]]
 name = "resout"
 type = "string"
+file = "out"
 doc  = "where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after)"
 
 [[param]]
 name = "epsout"
 type = "string"
+file = "out"
 doc  = "where to write the roughness weight used per frequency: n1 = frequency"
 
 [[param]]
 name = "lcurveout"
 type = "string"
+file = "out"
 doc  = "epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency"

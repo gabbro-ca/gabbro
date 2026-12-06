@@ -76,7 +76,7 @@ recs= is a table and vels= a parameter: neither decides the type.
 | `nsub=` | int | 400000 | the most pairs stacked; more are subsampled without replacement |
 | `seed=` | int | 2 | the seed of the subsample's generator, zero or more; used only when a subset is drawn |
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
-| `peakout=` | string | `-` | where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps |
+| `peakout=` | string, file out | `-` | where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps |
 
 ## Examples
 

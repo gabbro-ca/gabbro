@@ -52,8 +52,8 @@ only; run dd first for anything else.
 | `maxgap=` | int | 0 | the longest run of empty bins interpolated across, between filled ones; 0 fills none |
 | `minfold=` | int | 1 | a stacked trace with a smaller fold is zeroed |
 | `norm=` | bool | false | divide every gathered trace by its own rms |
-| `foldout=` | string | `-` | where to write the fold: float, n1 = receivers, n2 = bins |
-| `stackout=` | string | `-` | where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks |
+| `foldout=` | string, file out | `-` | where to write the fold: float, n1 = receivers, n2 = bins |
+| `stackout=` | string, file out | `-` | where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks |
 
 ## Examples
 

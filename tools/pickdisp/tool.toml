@@ -353,6 +353,7 @@ doc  = "the block picked, by name from xcorr_blocks= or by index; when it is not
 [[param]]
 name = "qout"
 type = "string"
+file = "out"
 doc  = "the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside"
 
 [[param]]
@@ -370,14 +371,17 @@ doc  = "re-pick a tier 1 column more than half a cycle from ref= on the referenc
 [[param]]
 name = "tierout"
 type = "string"
+file = "out"
 doc  = "which tier produced each pair's curve, 1 for the ridge and 2 for the fallback, one value per pair"
 
 [[param]]
 name = "pairout"
 type = "string"
+file = "out"
 doc  = "where to write the pair geometry: float, n1 = 6, n2 = pairs"
 
 [[param]]
 name = "zcout"
 type = "string"
+file = "out"
 doc  = "where to write the zero crossings and branches: float, n1 = 4, n2 = crossings"

@@ -258,14 +258,17 @@ doc     = "Hz within which two band frequencies are one band"
 [[param]]
 name = "cellsout"
 type = "string"
+file = "out"
 doc  = "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface m), n2 = cells, jointvs's cells="
 
 [[param]]
 name = "agreeout"
 type = "string"
+file = "out"
 doc  = "where to write the agreement: n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted), n2 = bands, n3 = stations"
 
 [[param]]
 name = "textout"
 type = "string"
+file = "out"
 doc  = "where to write the table as text: f value sigma_rel type mode cell depth_m # source, the cell named cIII_JJJ or array"

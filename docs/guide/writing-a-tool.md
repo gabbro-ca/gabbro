@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-06 00:50 MST
+Updated 2026-12-06 14:21 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -563,12 +563,14 @@ side file, read or written, is named by a string parameter.
 
 **A second output** is in `tools/eventmask` (manual:
 [eventmask](../tools/eventmask.md)), whose `maskout=` writes the mask
-it applied. Its `tool.toml` declares the parameter and nothing else:
+it applied. Its `tool.toml` declares the parameter, and says with
+`file = "out"` that it names a file the tool writes:
 
 ```toml
 [[param]]
 name = "maskout"
 type = "string"
+file = "out"
 doc  = "where to write the masks: float, n1 = samples, n2 = windows"
 ```
 
@@ -602,8 +604,9 @@ main output when anything fails:
 ```
 
 The side file follows `pack=` and `GB_DATAPATH` as the main output
-does, and `gbcli_output_named` refuses a name that is also an input or
-the main output:
+does, and a name that is also an input or the main output is refused,
+by `gbcli_parse` from the `file` key and again by
+`gbcli_output_named`:
 
 <!-- run -->
 ```sh
@@ -631,7 +634,8 @@ eventmask: maskout='in.rsf' is also an input or the output; a tool cannot read a
 **A second input named by a parameter** is in `tools/pwd` (manual:
 [pwd](../tools/pwd.md)), whose `dip=` names a file of slopes. Its
 `tool.toml` declares it twice, as an input for the manual and as the
-string parameter the parser accepts:
+string parameter the parser accepts, which says with `file = "in"`
+that it names a file the tool reads:
 
 ```toml
 [[input]]
@@ -643,6 +647,7 @@ doc    = "grid slope in samples per trace, the input's exact shape and axes; or 
 [[param]]
 name = "dip"
 type = "string"
+file = "in"
 default = "none"
 doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
 ```
@@ -655,6 +660,13 @@ against the first input before reading it:
         df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
         if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
 ```
+
+With `file = "in"` no call can name the dip file as its output and
+empty it while `pwd` reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table `scripts/codegen.py` writes for it
+(`python/gabbro/fileparams.py`), once its `main` hands
+`cliargs.parse_args` its name with `tool=`.
 
 **A second input on the command line** is in `tools/correlate`
 (manual: [correlate](../tools/correlate.md)), called as `gbcorrelate

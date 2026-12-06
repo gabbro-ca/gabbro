@@ -93,8 +93,8 @@ tables and do not decide the type.
 | `vfac=` | float | 1 | the column's velocities are multiplied by this (1.8 for a P refractor under a Vs column) |
 | `split=` | string | `-` | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
 | `splitfold=` | string | `-` | their folds: n1 = offsets, n2 = 2 |
-| `stackout=` | string | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
-| `beamout=` | string | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
+| `stackout=` | string, file out | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
+| `beamout=` | string, file out | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
 
 ## Examples
 

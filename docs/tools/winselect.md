@@ -66,8 +66,8 @@ file of indices for either.
 | `stat=` | enum | rms | rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them |
 | `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
 | `drop=` | string | `-` | an int file of window indices to exclude before the level is set |
-| `keepout=` | string | `-` | where to write the kept windows' original indices: int, n1 = windows kept |
-| `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: the input's type, float or double, n1 = windows |
+| `keepout=` | string, file out | `-` | where to write the kept windows' original indices: int, n1 = windows kept |
+| `rmsout=` | string, file out | `-` | where to write the statistic the selection used, rms or ratio, in input order: the input's type, float or double, n1 = windows |
 | `mem=` | float | 70 percent of the memory limit | gigabytes a piped input may be held in; past it the windows are spilled to a scratch file under GB_DATAPATH and the kept windows read back from there. a file input is read twice and never held |
 
 ## Examples

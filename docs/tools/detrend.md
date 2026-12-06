@@ -56,7 +56,7 @@ input's type: double in, double out.
 | `conv=` | float | 1e-4 | stop after a pass whose trend rms is below this fraction of the data rms; 0 never stops early |
 | `taper=` | float | 0 | cosine taper at both ends, in axis-1 units, on the copy the trend is estimated from |
 | `subtract=` | bool | true | y writes the residual, n the trend |
-| `trendout=` | string | `-` | where to write the trend beside the residual |
+| `trendout=` | string, file out | `-` | where to write the trend beside the residual |
 | `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace and one of the trace extended by three smooth= widths at each end, plus five doubles per knot under type=spline, or under type=gauss four copies of the transform length, the power of two at or above twice the extended trace, so twelve to twenty trace copies in all when smooth= is short against the trace); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples

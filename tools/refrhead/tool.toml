@@ -236,9 +236,11 @@ doc  = "their folds: n1 = offsets, n2 = 2"
 [[param]]
 name = "stackout"
 type = "string"
+file = "out"
 doc  = "where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s"
 
 [[param]]
 name = "beamout"
 type = "string"
+file = "out"
 doc  = "where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz"

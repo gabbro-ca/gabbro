@@ -229,6 +229,7 @@ doc     = "a node of ground= whose velocity is at most this, or not finite, is a
 [[param]]
 name = "residout"
 type = "string"
+file = "out"
 doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"
 
 [[param]]
