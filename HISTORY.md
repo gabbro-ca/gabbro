@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `00512ecf` (2026-12-06) Merge fix-cli-later into f-batch-4: codegen refuses a description past C99's 4095 characters (#412), --institution, --holder and --license state whose a tree under --root is (#308), and an output that is a terminal gets the header alone with the bytes held back counted (#266); HISTORY kept newest first
 - `56d98048` (2026-12-06) Merge fix-336-107 into f-batch-4: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (#336), and one more math span renders on GitHub (part of #107); HISTORY kept newest first
 - `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
 - `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
