@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-05 23:48 MST
+Updated 2026-12-06 00:31 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -44,7 +44,10 @@ The `tool.toml` is needed even for a tool nobody else will see.
 `codegen.py` refuses one that has no `usage`, no `description`, no
 `[[input]]` block or no `[[example]]` block, and names what is
 missing; the `[[param]]` blocks are the only part that may be left
-out. We save this as `tools/onset/tool.toml`:
+out. It also refuses a `description` of more than 4095 characters,
+the longest string literal C99 guarantees and so the longest the
+generated `src/cli/tools.c` can carry on every compiler, and names
+the tool and its length. We save this as `tools/onset/tool.toml`:
 
 <!-- file: tools/onset/tool.toml -->
 ```toml

@@ -42,8 +42,10 @@ silent fork.
     scripts/codegen.py --self-test  --check in a copy that is no git
                                     checkout, as a source tarball is;
                                     the refusals a tool.toml earns by
-                                    name; one pass idempotent in a
-                                    clone; a sibling under --root dated
+                                    name, a description too long for
+                                    one c string among them; one pass
+                                    idempotent in a clone; a sibling
+                                    under --root dated
                                     from its own history, and its
                                     shallow clone and copy with no .git
                                     keeping the months they state
@@ -350,6 +352,32 @@ def load_text(t, key, where, required=True):
     return v.strip('\n') + '\n' if key == 'description' else v.strip()
 
 
+## c99 guarantees a string literal of 4095 characters after
+## concatenation (5.2.4.1), and every build compiles the registry with
+## -Wpedantic, with -Werror in ci, so a longer description fails the
+## build of every tool, in a generated file (issue #412).
+C_STRING_MAX = 4095
+
+
+def c_length(text):
+    '''the length of text as the c compiler counts the literal that
+    gen_tools_c writes for it: one per byte of its utf-8, {gb} as the
+    cli prefix, each line with its newline.'''
+    return sum(len(expand(line + chr(10)).encode()) for line in text.splitlines())
+
+
+def check_length(name, desc, where):
+    '''refuse a description past what one c string literal may hold,
+    naming the tool and its length, here and not at compile time.'''
+    n = c_length(desc)
+    if n > C_STRING_MAX:
+        fail(f'{where}: the description of {name} is {n} characters as '
+             f'the c compiler counts them, {n - C_STRING_MAX} past the '
+             f'{C_STRING_MAX} that c99 guarantees a string literal, and '
+             f'src/cli/tools.c would not compile under -Wpedantic '
+             f'-Werror; shorten it by {n - C_STRING_MAX} or more')
+
+
 def load_usage(t, where):
     u = t.get('usage')
     if not isinstance(u, list) or not u or not all(isinstance(x, str) and x.strip() for x in u):
@@ -448,11 +476,13 @@ def load_tools(root=None):
                  f'declare it by hand')
         if device is not None:
             params = params + [('device', 'string', 'auto', DEVICE_DOC)]
+        desc = load_text(t, 'description', where) or ''
+        check_length(t['name'], desc, where)
         tools.append({
             'name':        t['name'],
             'summary':     t['summary'],
             'usage':       load_usage(t, where),
-            'description': load_text(t, 'description', where) or '',
+            'description': desc,
             'inputs':      load_inputs(t, where),
             'params':      params,
             'examples':    load_examples(t, where),
@@ -1156,7 +1186,10 @@ def self_test():
     taken from the header there, and nothing else is let through.
     then the refusals a tool.toml earns by name: a references key
     inside a [[param]] or [device], an unknown key, and a file that is
-    not toml, each ending the run with the file named and no traceback.
+    not toml, each ending the run with the file named and no traceback;
+    and a description past the 4095 characters of one c99 string
+    literal, refused with the tool and its length, one of 4095 let
+    through (issue #412).
     then, in a fresh clone of this checkout, one pass of codegen after
     a tool.toml edit leaves --check green (the 2026-10-10 review, D1).
     last, a sibling under --root dates its generated files from its
@@ -1207,6 +1240,36 @@ def self_test():
         toml.write_text(edit)
         rc, out3 = run(work, '--check')
         cases.append((name, rc == 1 and want in out3 and 'Traceback' not in out3, out3))
+
+    ## a description is held to the 4095 characters of one c99 string
+    ## literal, counted as the compiler counts them (issue #412): one
+    ## line of x, then {gb}window, which the compiler reads as the
+    ## prefix, and one letter of two utf-8 bytes, then the newline.
+    ## at 4095 it is let through (the generated files are then stale,
+    ## nothing more), at 4096 refused with the tool and the length
+    def long_desc(n):
+        pad  = n - len(f' {CLI_PREFIX}window \u00e9\n'.encode())
+        body = 'x' * pad + ' {gb}window \u00e9'
+        return re.sub(r'description = """\n.*?"""',
+                      lambda m: f'description = """\n{body}\n"""', text,
+                      count=1, flags=re.S)
+
+    toml.write_text(long_desc(C_STRING_MAX), encoding='utf-8')
+    rc, out3 = run(work, '--check')
+    cases.append(('a description of 4095 characters, as the c compiler '
+                  'counts them, is not refused',
+                  rc == 1 and 'STALE src/cli/tools.c' in out3
+                  and 'the description of' not in out3, out3))
+    toml.write_text(long_desc(C_STRING_MAX + 1), encoding='utf-8')
+    for name, args in (('--check', ('--check',)), ('a run', ())):
+        rc, out3 = run(work, *args)
+        cases.append((f'a description of 4096 is refused by {name}, the tool '
+                      'and its length named',
+                      rc == 1 and 'tools/window/tool.toml: the description '
+                      'of window is 4096 characters' in out3
+                      and '1 past the 4095' in out3
+                      and 'wrote' not in out3 and 'Traceback' not in out3,
+                      out3))
     toml.write_text(text)
     shutil.rmtree(work, ignore_errors=True)
 
