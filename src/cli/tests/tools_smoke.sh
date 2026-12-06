@@ -2726,10 +2726,26 @@ check "inmo refuses a gather with no velocity" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"inmo > /dev/null 2>&1; echo $?)"
 check "inmo refuses two velocities" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"inmo v=1 vel=x.rsf > /dev/null 2>&1; echo $?)"
-# v = 1 + 10t rises so fast the far hyperbolas cross: no inverse.
+# v = 1 + 10t rises from zero time, so the map of the x=4 trace
+# falls from 4 to 1.06 before it rises: the sample before the turn
+# is zeroed and counted, and the output is zero before the turn's
+# moveout time (issue 259).
 "$GB"math n1=8 d1=1 o1=0 result='1+10*x1' > "$WORK/inm_v.rsf"
-check "inmo refuses a non-monotone moveout" "1" \
-    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
+check "inmo zeroes and counts the fold of a velocity that rises from zero time" \
+    "0 inmo: zeroed 1 sample before the turn of the moveout map, which folds at 1 of 2 offsets, up to zero-offset time 1 at offset 4" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" 2> "$WORK/inm_fold.err" > /dev/null; echo "$? $(cat "$WORK/inm_fold.err")")"
+check "inmo inverts the map from its turn on" \
+    "   0:             0            0            1            1            1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 1p)"
+check "inmo says nothing of a map that rises everywhere" "" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo v=1 2>&1 > /dev/null)"
+# a velocity that jumps from 10 to 30 at t0=5 makes the x=40 map
+# turn back there, past its minimum: that branch has no inverse.
+"$GB"math n1=8 d1=1 o1=0 result='10+20*floor(x1/5)' > "$WORK/inm_vj.rsf"
+"$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 > "$WORK/inm_far.rsf"
+refuses "inmo refuses a map that turns back past its minimum" \
+    "inmo: the velocity makes the moveout non-monotone past its minimum at offset 40: it turns back at zero-offset time 5; that cannot be inverted" \
+    "$WORK/inm_far.rsf" inmo vel="$WORK/inm_vj.rsf"
 refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
     "$WORK/mo_onan.rsf" inmo v=1
 

@@ -4864,13 +4864,22 @@ def test_nmo(build, work):
 ## inversion, and the physical sanity: nmo then inmo on a smooth
 ## gather returns it closely where both maps stay inside the data.
 
+def inmo_turn(tmap):
+    '''the turn of a moveout map: the last sample of its minimum, 0
+    for a map that rises from its first sample (issue #259).'''
+    return len(tmap) - 1 - int(np.argmin(tmap[::-1]))
+
+
 def inmo_ref(arr, t, x, vel):
     out = np.zeros_like(arr, dtype='=f8')
     for j, xj in enumerate(x):
         tmap = np.sqrt(t ** 2 + (xj / vel) ** 2)
-        t0 = np.interp(t, tmap, t)             # invert t(t0) on the grid
+        k = inmo_turn(tmap)
+        if k == len(t) - 1:
+            continue                           # the map never rises: zero
+        t0 = np.interp(t, tmap[k:], t[k:])     # invert t(t0) past the turn
         v = np.interp(t0, t, arr[j].astype('=f8'))
-        v = np.where((t < tmap[0]) | (t > tmap[-1]), 0.0, v)
+        v = np.where((t < tmap[k]) | (t > tmap[-1]), 0.0, v)
         out[j] = v
     return out
 
@@ -4886,8 +4895,8 @@ def test_inmo(build, work):
     src = work / 'inm_in.rsf'
     write_input(src, arr, axes)
 
-    ## gentle gradient: a steep one makes t(t0) non-monotone at far
-    ## offset and inmo rightly refuses it (that refusal is smoked)
+    ## gentle gradient: the map rises at every offset of this grid; a
+    ## steep one makes it turn, which is the case of issue #259 below
     vprof = (1500.0 + 100.0 * t).astype('=f4')
     vsrc = work / 'inm_vel.rsf'
     write_input(vsrc, vprof, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
@@ -4902,6 +4911,9 @@ def test_inmo(build, work):
               p.stderr)
         if p.returncode != 0:
             continue
+        ## a map that rises everywhere has no folded corner to count
+        check(f'inmo {args[0].split("=")[0]}= prints nothing on stderr',
+              p.stderr == '', p.stderr)
         ref = inmo_ref(arr, t, x, vel)
         got = read_output(out)
         ok = got.shape == ref.shape and np.allclose(
@@ -4910,31 +4922,6 @@ def test_inmo(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'inmo {args[0].split("=")[0]}= matches numpy', ok, detail)
-
-    ## issue #259: a velocity that rises from zero time folds the map
-    ## (it falls before it rises) past a small offset and is refused;
-    ## the message says how much of the gather folds, read here from
-    ## the same map in numpy: the offsets, the first of them, and the
-    ## last sample that fails to rise at the offset where it is latest
-    vrise = (1500.0 + 4000.0 * t).astype('=f4')
-    rsrc  = work / 'inm_vrise.rsf'
-    write_input(rsrc, vrise, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
-    last = []
-    for xj in x:
-        tm  = np.sqrt(t ** 2 + (xj / vrise.astype('=f8')) ** 2)
-        bad = np.nonzero(~(tm[1:] > tm[:-1]))[0]
-        last.append(int(bad[-1]) + 1 if bad.size else 0)
-    fold  = [j for j, k in enumerate(last) if k > 0]
-    jdeep = int(np.argmax(last))
-    want  = (f'at {len(fold)} of {n2} offsets, first at offset '
-             f'{x[fold[0]]:g}, before zero-offset time '
-             f'{round(last[jdeep] * d1, 9):g} at offset {x[jdeep]:g};')
-    p = run(build, 'inmo', f'vel={rsrc}', src, out=work / 'inm_fold.rsf')
-    check('inmo refuses a velocity that rises from zero time',
-          p.returncode == 1 and 0 < len(fold) < n2 and last[jdeep] > 4,
-          f'exit {p.returncode}, folds {last}')
-    check('inmo names how much of the gather folds', want in p.stderr,
-          f'wanted "{want}" in: {p.stderr}')
 
     ## a wide gaussian bump survives the round trip: smooth data,
     ## so two linear interpolations cost little, and the window
@@ -5026,6 +5013,157 @@ def test_inmo(build, work):
               np.allclose(got[:, keep], s64[:, keep],
                           rtol=0.02, atol=0.02),
               f'max diff {np.max(np.abs(got[:, keep] - s64[:, keep]))}')
+
+    ## issue #259: a velocity that rises from zero time makes the map
+    ## fall before it rises, past a small offset. inmo inverts it from
+    ## its turn on, and the input samples before the turn (the folded
+    ## corner) are zeroed and counted in one line on stderr. the turn
+    ## of each offset is found here in numpy, from the same map.
+    vrise  = (1500.0 + 4000.0 * t).astype('=f4')
+    vr64   = vrise.astype('=f8') + 1e-5 * np.pi
+    rsrc   = work / 'inm_vrise.rsf'
+    rsrc8  = work / 'inm_vrise64.rsf'
+    write_input(rsrc, vrise, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    write_double(rsrc8, vr64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    count  = re.compile(r'^inmo: zeroed (\d+) samples? before the turn ')
+    bump   = np.exp(-((t - 0.15) / 0.03) ** 2)
+    cases  = [('float',  src,  arr, rsrc,  vrise.astype('=f8'),
+               np.tile(bump, (n2, 1)).astype('=f4')),
+              ('double', src8, a64, rsrc8, vr64,
+               np.tile(bump, (n2, 1)) + fine64(rng, (n2, n1)) * 1e-6)]
+    for name, dsrc, dat, vfile, vel, smooth in cases:
+        dbl    = name == 'double'
+        put_in = write_double if dbl else write_input
+        tol    = dict(rtol=DTOL, atol=DTOL) if dbl else dict(rtol=1e-5,
+                                                             atol=1e-6)
+        tmaps  = [np.sqrt(t ** 2 + (xj / vel) ** 2) for xj in x]
+        turns  = [inmo_turn(tm) for tm in tmaps]
+        corner = np.zeros((n2, n1), dtype=bool)
+        for j, k in enumerate(turns):
+            corner[j, :k] = True
+        jdeep  = int(np.argmax(turns))
+        nfold  = sum(k > 0 for k in turns)
+        where  = (f'at {nfold} of {n2} offsets, up to zero-offset time '
+                  f'{round(turns[jdeep] * d1, 9):g} at offset {x[jdeep]:g}')
+
+        ## the gather of random samples: the tool against numpy, the
+        ## count against the corner, and the corner zeroed in fact
+        ## (the same gather with its corner set to zero gives the
+        ## same output, sample for sample)
+        out = work / f'inm_turn_{name}.rsf'
+        p = run(build, 'inmo', f'vel={vfile}', dsrc, out=out)
+        check(f'inmo takes a velocity that rises from zero time ({name})',
+              p.returncode == 0 and 0 < nfold < n2 and turns[jdeep] > 4,
+              f'exit {p.returncode}, turns {turns}: {p.stderr}')
+        if p.returncode != 0:
+            continue
+        m = count.match(p.stderr)
+        check(f'inmo counts the samples of the folded corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {p.stderr}')
+        check(f'inmo says where the map folds, in one line ({name})',
+              where in p.stderr and p.stderr.count('\n') == 1,
+              f'wanted "{where}" in: {p.stderr}')
+        got = read_output(out)
+        ref = inmo_ref(dat, t, x, vel)
+        check(f'inmo past the turn matches numpy ({name})',
+              got.shape == ref.shape and np.allclose(got, ref, **tol),
+              f'max diff {np.max(np.abs(got - ref))}')
+        zsrc = work / f'inm_corner_{name}.rsf'
+        zout = work / f'inm_corner_out_{name}.rsf'
+        put_in(zsrc, np.where(corner, 0.0, dat), axes)
+        q = run(build, 'inmo', f'vel={vfile}', zsrc, out=zout)
+        check(f'inmo reads no sample of the folded corner ({name})',
+              q.returncode == 0 and np.array_equal(read_output(zout), got),
+              q.stderr)
+
+        ## nmo then inmo with the rising velocity returns the gather
+        ## outside the zeroed corner, to the tolerance the round trip
+        ## of a constant velocity holds: from each offset's earliest
+        ## moveout time, which lies before x / v(0) where the map
+        ## turns, to the last time nmo read inside the data
+        ssrc = work / f'inm_rise_smooth_{name}.rsf'
+        mid  = work / f'inm_rise_mid_{name}.rsf'
+        back = work / f'inm_rise_back_{name}.rsf'
+        put_in(ssrc, smooth, axes)
+        p = run(build, 'nmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
+        check(f'nmo then inmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode != 0 or q.returncode != 0:
+            continue
+        got  = read_output(back)
+        keep = np.zeros((n2, n1), dtype=bool)
+        dark = np.zeros((n2, n1), dtype=bool)
+        for j, (tm, k) in enumerate(zip(tmaps, turns)):
+            keep[j] = (t >= tm[k]) & (t <= tm[tm <= t[-1]].max())
+            dark[j] = t < tm[k]
+        early = sum(int((keep[j] & (t < tm[0])).sum())
+                    for j, tm in enumerate(tmaps))
+        m = count.match(q.stderr)
+        check(f'nmo then inmo returns the gather outside the zeroed '
+              f'corner ({name})',
+              early > 0 and np.allclose(got[keep], smooth[keep],
+                                        rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+              f'{early} samples before x / v(0)')
+        check(f'nmo then inmo is zero before the turn\'s moveout time '
+              f'({name})', not np.any(got[dark]),
+              f'{int(np.count_nonzero(got[dark]))} samples not zero')
+        check(f'nmo then inmo counts the same corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {q.stderr}')
+        if dbl:
+            ref = inmo_ref(nmo_ref(smooth, t, x, vel), t, x, vel)
+            check(f'nmo then inmo with the rising velocity matches numpy '
+                  f'float64 to {DTOL:g}',
+                  got.dtype == np.float64 and np.allclose(got, ref, **tol),
+                  f'max diff {np.max(np.abs(got - ref))}')
+
+        ## and the reverse, inmo then nmo with a stretch mute: the flat
+        ## gather comes back wherever the mute keeps data, and the
+        ## mute takes the whole folded corner on this grid
+        p = run(build, 'inmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
+        check(f'inmo then nmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode == 0 and q.returncode == 0:
+            got  = read_output(back)
+            keep = np.array([(tm <= 2.0 * t) & (tm <= t[-1] - d1)
+                             for tm in tmaps])
+            check(f'inmo then nmo returns the flat gather where the '
+                  f'stretch mute keeps it ({name})',
+                  not np.any(keep & corner)
+                  and np.allclose(got[keep], smooth[keep],
+                                  rtol=0.02, atol=0.02),
+                  f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+                  f'{int((keep & corner).sum())} kept in the corner')
+
+    ## an offset whose map never rises again has no branch to invert:
+    ## its trace is zero and counted whole
+    far  = work / 'inm_far.rsf'
+    fout = work / 'inm_far_out.rsf'
+    write_input(far, arr[:2], [rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+                               rsf.Axis(2, 1e6, 0.0, 'Offset', 'm')])
+    p = run(build, 'inmo', f'vel={rsrc}', far, out=fout)
+    m = count.match(p.stderr)
+    check('inmo zeroes an offset whose map never rises, and counts it whole',
+          p.returncode == 0 and m is not None and int(m.group(1)) == n1
+          and not np.any(read_output(fout)[1])
+          and np.allclose(read_output(fout)[0], arr[0], rtol=1e-5, atol=1e-6),
+          p.stderr)
+
+    ## a map that turns back once more past its minimum stays refused,
+    ## the offset and the time in the message: a velocity that doubles
+    ## at 0.12 s makes one at x = 100 m, the first offset to do so
+    vjump = np.where(t < 0.12, 1500.0, 3000.0).astype('=f4')
+    jsrc  = work / 'inm_vjump.rsf'
+    write_input(jsrc, vjump, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    p = run(build, 'inmo', f'vel={jsrc}', src, out=work / 'inm_jump.rsf')
+    check('inmo refuses a map that turns back past its minimum',
+          p.returncode == 1 and 'non-monotone past its minimum at offset '
+          '100: it turns back at zero-offset time 0.12;' in p.stderr,
+          f'exit {p.returncode}: {p.stderr}')
 
 
 ## ---- velan ---------------------------------------------------------
