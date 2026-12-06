@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f529f0b4` (2026-12-06) flow: raw data whose binary is gone is named in one line while the tasks that read it are up to date, and stops gb plan and gb run once one of them would run
 - `5a429b43` (2026-12-06) docs: getting started says that raw data written split is lost with its binary, and to keep it packed or off scratch
 - `327f4549` (2026-12-06) Merge fix-param-file-output into f-batch-6: a file a parameter names as an input is no destination, and a python tool's side output is held to the C tools' rule (part of #282); HISTORY kept newest first
 - `2ab6f41b` (2026-12-06) Merge io-reader-esize into f-batch-6: both readers refuse an integer esize of any length that disagrees with the format, the python writer empties a file that was there before a failed block and keeps its name, and an in= that names a directory, a device or a named pipe is said to name one (parts of #373 and #266); HISTORY kept newest first
