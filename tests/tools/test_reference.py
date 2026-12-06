@@ -8461,34 +8461,79 @@ def test_pickdisp(build, work):
             'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
     check('[control] pickdisp T4 takes n1 = 2 with a trailing axis of one as ref=',
           p.returncode == 0, p.stderr[-300:])
-    ## a nan in ref= is refused in the one sentence ftan and eikonal
-    ## say (part of issue #358): the check was ref_v <= 0, which a nan
-    ## passes, and the run ended "no pair yielded a curve" for a nan
-    ## inside the band, or at exit 0 with picks near 840 m/s on this
-    ## 1500 m/s field for one at the first point or in a bin of a curve
+    ## a point of ref= whose frequency or velocity is not finite is left
+    ## out and counted on stderr, as a bin of zero of a curve is, and the
+    ## run is that of the same reference written without the point (part
+    ## of issue #358). the check was ref_v <= 0, which a nan passes: one
+    ## inside the band ended the run "no pair yielded a curve", and one
+    ## at the first point or in a bin of a curve ended it at exit 0 with
+    ## picks near 840 m/s on this 1500 m/s field. what is left is held
+    ## as before, in the sentence ftan and eikonal say.
     nref  = 'pickdisp: ref= needs increasing frequencies and positive velocities'
     fnan  = float('nan')
+    finf  = float('inf')
     refn  = work / 'pd_ref_nan.rsf'
-    vbn   = np.full(26, c0)
-    vbn[12] = fnan
-    cases = [('a nan velocity inside the band', [1.0, 4.0, 8.0], [c0, fnan, c0]),
+    refk  = work / 'pd_ref_kept.rsf'
+    drops = [('a nan velocity inside the band', [1.0, 4.0, 8.0], [c0, fnan, c0]),
              ('a nan velocity at the first point', [1.0, 4.0, 8.0], [fnan, c0, c0]),
              ('a nan frequency', [1.0, fnan, 8.0], [c0 - 50.0, c0, c0 + 50.0]),
-             ('a velocity of zero', [1.0, 4.0, 8.0], [c0, 0.0, c0]),
-             ('a frequency that falls', [1.0, 4.0, 3.0], [c0, c0, c0])]
-    for kind, dbl in (('float', False), ('double', True)):
+             ('an infinite velocity', [1.0, 4.0, 8.0], [c0, finf, c0]),
+             ('an infinite last frequency', [1.0, 4.0, finf], [c0, c0, c0 + 50.0])]
+    stops = [('a velocity of zero', [1.0, 4.0, 8.0], [c0, 0.0, c0]),
+             ('a frequency that falls', [1.0, 4.0, 3.0], [c0, c0, c0]),
+             ('one point left once a nan is out', [1.0, 4.0, 8.0], [c0, fnan, fnan])]
+    vbn   = np.full(26, c0)
+    vbn[[0, 1, 25]] = 0.0
+    vbn[12] = fnan
+
+    def pd_pairs(path, pts, dbl):
         put = write_double if dbl else write_input
+        put(path, np.asarray(pts, dtype='=f8' if dbl else '=f4'),
+            [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(pts), 1.0, 0.0, 'Point', None)])
+
+    for kind, dbl in (('float', False), ('double', True)):
+        for what, rfq, rvl in drops:
+            pts  = np.column_stack([rfq, rvl])
+            keep = np.isfinite(pts).all(axis=1)
+            pd_pairs(refn, pts, dbl)
+            pd_pairs(refk, pts[keep], dbl)
+            pn, gn = pd_go(refn)
+            pk, gk = pd_go(refk)
+            check(f'pickdisp leaves {what} of a {kind} ref= out and counts it on stderr: every '
+                  'output holds the bytes of the same reference without the point',
+                  pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk)
+                  and f'pickdisp: ref={refn}: 1 of its 3 points are not finite and left out'
+                  in pn.stderr.splitlines() and 'Warning' not in pn.stderr,
+                  pn.stderr[-300:] + pk.stderr[-300:])
+            if 'first point' in what:
+                got = None if gn is None else gn['out']
+                check(f'pickdisp picks c0 within one image sample on every column with {what} '
+                      f'of a {kind} ref= left out',
+                      got is not None and np.count_nonzero(got) == got.size
+                      and np.all(np.abs(got - c0) <= dv + 1e-6),
+                      pn.stderr[-200:] if got is None else f'max miss {np.abs(got - c0).max()}')
         cur = rc_files(work, f'pickdisp_nan_{kind}', 0.7, 0.3, vbn, dbl=dbl)[0]
-        for what, rfq, rvl in cases + [('a nan in a bin of a curve', None, None)]:
-            if rfq is not None:
-                put(refn, np.column_stack([rfq, rvl]).astype('=f8' if dbl else '=f4'),
-                    [rsf.Axis(2, 1.0, 0.0, None, None),
-                     rsf.Axis(len(rfq), 1.0, 0.0, 'Point', None)])
-            p = run(build, 'pickdisp', f'recs={recs}', f'ref={refn if rfq else cur}', 'fmin=2',
-                    'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
+        fqn = 0.7 + 0.3 * np.arange(len(vbn))                   # [Hz]
+        on  = np.isfinite(vbn) & (vbn != 0)
+        pd_pairs(refk, np.column_stack([fqn[on], vbn[on]]), dbl)
+        pn, gn = pd_go(cur)
+        pk, gk = pd_go(refk)
+        said = pn.stderr.splitlines()
+        check(f'pickdisp leaves a nan in a bin of a {kind} curve out and counts it on a line '
+              'of its own, after the bins of zero: every output holds the bytes of the pairs '
+              'of the bins left',
+              pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk)
+              and f'pickdisp: ref={cur}: 3 of its 26 frequency bins are zero, outside the '
+              'curve, and left out' in said
+              and f'pickdisp: ref={cur}: 1 of its 26 frequency bins are not finite and left '
+              'out' in said, pn.stderr[-400:] + pk.stderr[-300:])
+        for what, rfq, rvl in stops:
+            pd_pairs(refn, np.column_stack([rfq, rvl]), dbl)
+            p = run(build, 'pickdisp', f'recs={recs}', f'ref={refn}', 'fmin=2', 'fmax=7',
+                    'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
             check(f'pickdisp refuses a {kind} ref= with {what} in the sentence ftan and '
-                  'eikonal say', p.returncode != 0 and p.stderr.strip() == nref,
-                  p.stderr[-300:])
+                  'eikonal say', p.returncode != 0
+                  and p.stderr.strip().splitlines()[-1:] == [nref], p.stderr[-300:])
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
     ## nothing for tier 1, while minlam2=1 lets the fallback in, on

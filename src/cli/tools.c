@@ -4234,9 +4234,11 @@ static const gb_param params_pickdisp[] = {
       "or one axis with unit1=Hz, a velocity per frequency bin (bin "
       "k at o1 + k d1), the curve pickpanel writes, where a bin of "
       "zero is outside the curve and is left out and counted on "
-      "stderr; one axis with another unit or none is refused, since "
-      "it cannot be told from pairs written in a row; must be "
-      "given, every velocity positive", NULL },
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; must be given, every velocity "
+      "positive", NULL },
     { "fmin",     "float",  "none",
       "the lowest frequency picked, Hz; must be given and positive", NULL },
     { "fmax",     "float",  "none",

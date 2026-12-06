@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-06 07:02 MST
+Updated 2026-12-06 07:33 MST
 
 **Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
 read as the curve on its frequency axis.** `pickpanel` writes its
@@ -1043,3 +1043,10 @@ sweeps are the maintainer's own.
   tool makes of pairs, in the same words: a $d_1$ that is not
   positive is a frequency that does not increase, and a negative
   velocity is refused as it is in pairs.
+  **Amended 2026-12-06 07:33 MST** (#358): in `pickdisp` a point of
+  pairs or a bin of a curve whose frequency or velocity is not finite
+  is left out as a bin of zero is, with a count of its own on stderr
+  ("ref=ref.rsf: 1 of its 3 points are not finite and left out"),
+  where a NaN passed the check of the velocities and could give picks
+  on another branch at exit 0; `ftan` and `eikonal` refuse such a
+  reference.
