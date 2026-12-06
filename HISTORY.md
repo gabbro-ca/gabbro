@@ -136,6 +136,9 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `bcfb2ebb` (2026-12-05) Merge flow-plan-checks: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it (closes #295); a plain task's and an action's parameters count as writing a file, a missing side output reruns its writer, and a python action is labeled tool='py' in the docstring example and getting started; HISTORY kept newest first
+- `17cc9f7c` (2026-12-05) docs: the gabbro.flow docstring example drops a tool registration nothing uses
+- `4d18072d` (2026-12-05) docs: the python cookbook says when the engine remakes a second file a function writes
+- `abe26da2` (2026-12-05) flow: a plain task of a tool whose positionals are all inputs names its output with output=
 - `5489b202` (2026-12-05) docs: the gabbro.flow docstring example and getting started label a python action tool='py'
 - `34a17aaa` (2026-12-05) flow: a missing side output reruns the task that writes it
 - `1ea30389` (2026-12-05) flow: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it
