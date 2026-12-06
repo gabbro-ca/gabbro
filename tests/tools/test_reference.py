@@ -1479,8 +1479,7 @@ def test_interleave_named_input(build, work):
 ## used to go unread: the result went to the standard output and the
 ## file was never made, without a word (found with issue #282). tools of
 ## different families, and velbody for the python-backed ones, which
-## always read it so [control]; velbody says what it did on stderr, and
-## the same-file rule of the C tools is not its own.
+## always read it so [control]; velbody says what it did on stderr.
 
 def test_named_input_output(build, work):
     v = ns_field(11)
@@ -1520,12 +1519,11 @@ def test_named_input_output(build, work):
                   f'out {"there" if out.exists() else "not there"}: {p.stderr[:200]!r}')
         ## the same-file rule holds for that positional, and a second is one too many
         keep = Path(src).read_bytes()
-        if not control:
-            p = raw(tool, *args, '-i', src, src)
-            check(f'{tool} -i x x refuses an output that is its input',
-                  p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
-                  and Path(src).read_bytes() == keep,
-                  f'exit {p.returncode}: {p.stderr[:200]!r}')
+        p    = raw(tool, *args, '-i', src, src)
+        check(f'{tool} -i x x refuses an output that is its input',
+              p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
+              and Path(src).read_bytes() == keep,
+              f'exit {p.returncode}: {p.stderr[:200]!r}')
         extra = work / 'no_extra.rsf'
         for f in (out, extra):
             f.unlink(missing_ok=True)
@@ -1550,6 +1548,123 @@ def test_named_input_output(build, work):
               p.returncode == 1 and p.stdout == b'' and not out.exists()
               and p.stderr.decode() == f'{tool}: {msg}\n',
               f'exit {p.returncode}: {p.stderr[:200]!r}')
+
+
+## ---- the same-file rule in the python-backed tools -----------------
+## a tool cannot read and overwrite one file. every C tool refuses the
+## call in one sentence (gbcli_output); a python-backed tool read its
+## input whole and wrote over it at exit 0: `velbody ... v.rsf v.rsf`
+## left the edited field where the base model had been. the rule is
+## bound once, where every python tool parses its command line
+## (gabbro.cliargs), so the test is over every tool the launcher
+## starts: the C tools' own sentence, exit 1, the file's bytes kept and
+## nothing made. the refusal comes before a tool imports anything it
+## may lack (scipy, matplotlib), so no call here needs them.
+
+def python_backed():
+    '''
+    The python-backed tools: those whose main.c hands the call to
+    gbcli_python_tool.
+
+    Returns:
+        (list): the tool names, sorted
+    '''
+    root = HERE.parent.parent / 'tools'
+    return sorted(d.name for d in root.iterdir()
+                  if (d / 'main.c').exists()
+                  and 'gbcli_python_tool(' in (d / 'main.c').read_text())
+
+
+def test_same_file_python(build, work):
+    build = Path(build).resolve()        # the calls run in work
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    tools = python_backed()
+    check('the python-backed tools are found', len(tools) > 20, str(tools))
+
+    def call(argv, stdin=None):
+        fh = open(stdin, 'rb') if stdin is not None else subprocess.DEVNULL
+        try:
+            return subprocess.run([str(a) for a in argv], stdin=fh, capture_output=True,
+                                  text=True, env=env, cwd=work)
+        finally:
+            if stdin is not None:
+                fh.close()
+
+    ## the sentence is the C tools': scale says it, and each python tool
+    ## must say the same words after its own name
+    v = ns_field(11)
+    c = work / 'sf_c.rsf'
+    ns_write(c, v, ns_axes(v.shape))
+    p    = call([build / 'gbscale', 'dscale=2', 'sf_c.rsf', 'sf_c.rsf'])
+    said = p.stderr.partition(': ')[2]
+    check('[control] scale refuses an output that is its input, in one sentence',
+          p.returncode == 1 and said.startswith("output 'sf_c.rsf' is also an input; ")
+          and said.endswith('\n') and said.count('\n') == 1, f'exit {p.returncode}: {p.stderr!r}')
+
+    ## velbody's call and the picture tools' are complete: before the
+    ## rule they ran and wrote over the file at exit 0. a picture tool
+    ## draws two axes, and takes its input by any name.
+    full  = {'velbody': ['op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=200', 'r2=320']}
+    draws = ('grey', 'wiggle', 'graph')
+    for tool in tools:
+        d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
+        reads = any('=' not in i['name'] and i['count'] != 'none' for i in d['inputs'])
+        ext   = '.png' if tool in draws else '.rsf'
+        name  = f'sf_{tool}{ext}'
+        link  = f'sf_{tool}_link{ext}'
+        x     = work / name
+        if tool in draws:
+            ns_write(x, v[0], ns_axes(v.shape)[:2])
+        else:
+            ns_write(x, v, ns_axes(v.shape))
+        (work / link).symlink_to(name)
+        keep  = x.read_bytes()
+        args  = full.get(tool, [])
+        before = sorted(f.name for f in work.iterdir())
+        forms = [('x x',      [build / f'gb{tool}', *args, name, name],          None, name),
+                 ('x ./x',    [build / 'gb', tool, *args, name, f'./{name}'],    None, f'./{name}'),
+                 ('x link',   [build / 'gb', tool, *args, name, link],           None, link),
+                 ('x out=x',  [build / 'gb', tool, *args, name, f'out={name}'],  None, name),
+                 ('-i x x',   [build / 'gb', tool, *args, '-i', name, name],     None, name),
+                 ('out=x < x', [build / 'gb', tool, *args, f'out={name}'],       x,    name)]
+        if not reads:
+            ## a generator has no input to name; the file on its standard
+            ## input is still not written over, as spike has it
+            forms = forms[-1:]
+        for what, argv, stdin, dst in forms:
+            p    = call(argv, stdin=stdin)
+            want = f'{tool}: ' + said.replace('sf_c.rsf', dst)
+            check(f'{tool} {what} is refused in the sentence of the C tools, and x keeps its bytes',
+                  p.returncode == 1 and p.stdout == '' and p.stderr == want
+                  and x.read_bytes() == keep and (work / link).is_symlink()
+                  and sorted(f.name for f in work.iterdir()) == before,
+                  f'exit {p.returncode}, x {"kept" if x.read_bytes() == keep else "WRITTEN OVER"}: '
+                  f'{p.stderr[-300:]!r}')
+
+    ## a tool run as a module binds the same rule: the launcher is not what refuses
+    x    = work / 'sf_velbody.rsf'
+    keep = x.read_bytes()
+    env  = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
+    p    = call([sys.executable, '-B', '-m', 'gabbro.passive.velbody', *full['velbody'],
+                 'sf_velbody.rsf', 'sf_velbody.rsf'])
+    check('python -m gabbro.passive.velbody x x is refused in the same sentence',
+          p.returncode == 1 and p.stderr == 'velbody: ' + said.replace('sf_c.rsf', 'sf_velbody.rsf')
+          and x.read_bytes() == keep, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+
+    ## [control] another name is written, and the input is read as before
+    out = work / 'sf_velbody_out.rsf'
+    p   = call([build / 'gb', 'velbody', *full['velbody'], 'sf_velbody.rsf', out])
+    check('[control] velbody x out still writes out and leaves x',
+          p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
+    ## [control] a file a parameter names is not looked at, as the C
+    ## tools do not look at theirs (math y=y.rsf x.rsf y.rsf runs)
+    y = work / 'sf_y.rsf'
+    ns_write(y, v, ns_axes(v.shape))
+    p = call([build / 'gb', 'math', 'y=sf_y.rsf', 'result=input-y', 'pack=y', 'sf_c.rsf', 'sf_y.rsf'])
+    q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
+              'coord=sf_c.rsf', 'sf_velbody.rsf', 'sf_c.rsf'])
+    check('[control] an output that a parameter also names is not refused, by math or by velbody',
+          p.returncode == 0 and q.returncode == 0, f'{p.stderr[-200:]!r} {q.stderr[-200:]!r}')
 
 
 ## ---- math ----------------------------------------------------------
@@ -15413,6 +15528,7 @@ def main():
         test_add_named_input(build, work)
         test_interleave_named_input(build, work)
         test_named_input_output(build, work)
+        test_same_file_python(build, work)
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)
