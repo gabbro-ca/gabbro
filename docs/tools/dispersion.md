@@ -92,7 +92,7 @@ type, not x='s. Run dd first for anything else.
 | `nv=` | int | none | phase velocities from vmin= to vmax=, uniform in velocity; must be given, at least 2 |
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept, in cycles per time unit |
-| `x=` | string | `-` | a float or double file of one offset per trace, in place of o2 and d2 |
+| `x=` | string | `-` | a float or double file of one offset per trace, in place of o2 and d2; without it an axis 2 that carries no unit (a Receiver or Trace axis counts traces) is still read as the offsets, and one line on stderr says so |
 | `offsets=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
 | `side=` | alias of `offsets=` | `-` | the name offsets= had before 2026-09-26, kept as an alias: side=fold is offsets=fold |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |

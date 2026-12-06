@@ -1,6 +1,18 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-05 21:58 MST
+Updated 2026-12-05 23:54 MST
+
+**Change of 2026-12-05 23:54 MST, issue #372, ruled by the maintainer on
+2026-12-05: an axis 2 with no unit is read as offsets, and said.**
+Without `x=`, `dispersion` took the offsets from `o2` and `d2` and
+looked at nothing else, so one master of a `noisecorr` volume, whose
+axis 2 counts receivers (`label2="Receiver"`, `d2=1`, no unit), was
+imaged at offsets of 0, 1, 2 with nothing said, every velocity too
+small by the station spacing. Such an axis is still read as the
+offsets, and the run and its output are what they were; one line on
+stderr now names the axis as it is and says to give the offsets with
+`x=` (sect. 2). An axis 2 that carries a unit says nothing, as before.
+S1 has the test.
 
 **Change of 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
 2026-12-05: `refout=`, the curve as `ref=` reads it.** `pickpanel`
@@ -120,7 +132,16 @@ review's 3.10); `offsets=` (D1; `side=` is its alias) picks
 offsets by sign, not a correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
 when `x=` names a float or double file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
-`offset_gather` line needs no resampling. Offsets are taken as
+`offset_gather` line needs no resampling. Without `x=`, an axis 2 that
+carries no unit is not known to hold offsets: a correlation volume's
+`Receiver` and `Master` axes and the `Trace` axis of a SEG-Y read
+count traces, with `d2=1` and no unit. It is read as the offsets all
+the same, never refused, and one line on stderr names the file and the
+axis as it is (`label2`, `o2`, `d2`) and says to give one offset per
+trace with `x=`; exit status and output are those of a run without the
+line. An axis 2 that carries a unit is taken for offsets in that unit
+whatever its label, and `x=` given, nothing is said (added 2026-12-05,
+issue #372, ruled by the maintainer the same day). Offsets are taken as
 $|x_j|$: a wave that left the (virtual) source arrives at $|x|/c$
 whichever side it is on, and the acausal side of a virtual-shot
 gather, once the flow has windowed the lags it wants, is the same
@@ -257,6 +278,13 @@ examples, in ci with the first commit:
   2026-09-26 (the 2026-09-26 review's 4.3): a time-domain Ricker
   plane wave at 300 m/s on 24 traces with 12 or 20 of them dead
   peaks at one at 300 m/s, and `dispersion_live=` reads 12 or 4.
+  Added 2026-12-05 (issue #372), `test_dispersion_axis2`: one master
+  of a `noisecorr` volume of three stations 300 m apart, cut by
+  `window`, runs at exit 0 with the one line naming
+  `label2="Receiver"` and `x=`, and its panel is the numpy
+  construction at offsets 0, 1 and 2; with `x=` the same master says
+  nothing and its velocity axis is in m/s; an axis 2 with a unit says
+  nothing, and one with neither label nor unit is named as it is.
 - **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero

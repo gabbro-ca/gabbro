@@ -156,7 +156,7 @@ doc  = "the highest frequency kept, in cycles per time unit"
 [[param]]
 name = "x"
 type = "string"
-doc  = "a float or double file of one offset per trace, in place of o2 and d2"
+doc  = "a float or double file of one offset per trace, in place of o2 and d2; without it an axis 2 that carries no unit (a Receiver or Trace axis counts traces) is still read as the offsets, and one line on stderr says so"
 
 [[example]]
 title   = "A two-sided gather must say what to do with its branches"
