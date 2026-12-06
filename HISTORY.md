@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `88713fd1` (2026-12-06) cat, add, interleave, in: a file named beside -i or input= is read too
 - `dacbbeb7` (2026-12-06) flow: a check holds that a plain task of in writes its report
 - `60c08ac5` (2026-12-06) in: a file named beside -i or input= is reported on too
 - `4a720c43` (2026-12-06) convert, the tool-writing pages: a complex file is told the truth when SU is written, and the sample tools refuse a type as the tools do
