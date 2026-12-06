@@ -13,7 +13,9 @@ gbdisfil < file
 Values are printed in storage order, axis 1 varying fastest,
 each line prefixed with the index of its first element. A
 negative count and a number below one are refused. The input
-streams block by block; nothing is held whole.
+streams block by block; nothing is held whole. The listing is
+text on the standard output, or in the file output= (out=, -o)
+names. It is of one file: a second is refused.
 
 ## Inputs
 
@@ -42,6 +44,34 @@ prints:
 
 ```
 0:             0            0            1            0            0
+```
+
+**The listing in a file, with output= (out= and -o do the same)**
+
+```sh
+gbspike n1=5 k1=3 pack=y > a.rsf
+gbdisfil a.rsf output=values.txt
+cat values.txt
+```
+
+prints:
+
+```
+0:             0            0            1            0            0
+```
+
+**A second file is refused: a listing is of one file**
+
+```sh
+gbspike n1=5 pack=y > a.rsf
+gbspike n1=5 pack=y > b.rsf
+gbdisfil a.rsf b.rsf
+```
+
+refuses with:
+
+```
+disfil: expected one input, got 2: a report is of one file, and output= names where it is written
 ```
 
 Every tool also takes the universal options (`gbdisfil --help` lists them); `gbdisfil --describe` emits this whole reference as json, `gb doc disfil` prints it.

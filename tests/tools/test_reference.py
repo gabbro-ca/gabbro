@@ -634,6 +634,102 @@ def test_in_keys(build, work):
           f'exit {p.returncode}: {p.stdout} {p.stderr}')
 
 
+## ---- the report tools: attr, disfil, in ----------------------------
+## a report is text, of one file for attr and disfil: a second file is
+## refused in one line, where it was ignored without a word, and
+## output=, out= and -o write the report to the file named, where the
+## option was listed and not read (issue #282).
+
+ONE_INPUT = ('expected one input, got 2: a report is of one file, and '
+             'output= names where it is written')
+
+
+def test_report_output(build, work):
+    a, b, gone = (work / f'rep_{n}.rsf' for n in ('a', 'b', 'nosuch'))
+    for f, mag in [(a, 2), (b, 5)]:
+        run(build, 'spike', 'n1=10', 'n2=3', f'mag={mag}', 'pack=y', out=f)
+    calls = {'attr': ['want=max'], 'disfil': ['count=3'], 'in': []}
+    txt   = work / 'rep_out.txt'
+
+    ## a second file can get no answer from attr or disfil, there or
+    ## not, named after the first or beside -i: one line, before
+    ## anything opens. in reads every file it is given [control].
+    for tool in ('attr', 'disfil'):
+        for what, argv in [('a second file', [a, b]),
+                           ('a second file that is not there', [a, gone]),
+                           ('a file beside -i', ['-i', a, b])]:
+            p = run(build, tool, *calls[tool], *argv, f'output={txt}')
+            check(f'{tool} refuses {what} in one line, printing and '
+                  f'writing nothing',
+                  p.returncode == 1 and p.stdout == ''
+                  and p.stderr == f'{tool}: {ONE_INPUT}\n' and not txt.exists(),
+                  f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    p = run(build, 'in', a, b)
+    check('[control] in reports on every file it is given',
+          p.returncode == 0 and f'{a}:\n' in p.stdout and f'{b}:\n' in p.stdout,
+          f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+
+    for tool, args in calls.items():
+        ref = run(build, tool, *args, a)
+        ## the file holds the bytes the standard output would have had
+        for how in (['output={f}'], ['out={f}'], ['-o', '{f}'],
+                    ['--output', '{f}']):
+            txt.unlink(missing_ok=True)
+            p = run(build, tool, *args, a, *[h.format(f=txt) for h in how])
+            check(f'{tool} {" ".join(how).format(f="f")} writes the report '
+                  f'to f and nothing to stdout',
+                  ref.returncode == 0 and ref.stdout != '' and p.returncode == 0
+                  and p.stdout == '' and p.stderr == '' and txt.exists()
+                  and txt.read_text() == ref.stdout,
+                  f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+        ## the same with the input on stdin, replacing the file
+        gb  = [str(Path(build) / 'gb'), tool, *args]
+        env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+        with open(a, 'rb') as fh:
+            p = subprocess.run(gb + [f'output={txt}'], stdin=fh,
+                               capture_output=True, text=True, env=env)
+        with open(a, 'rb') as fh:
+            pipe = subprocess.run(gb, stdin=fh, capture_output=True,
+                                  text=True, env=env)
+        check(f'{tool} output=f with its input on stdin writes that report',
+              p.returncode == 0 and p.stdout == '' and pipe.stdout != ''
+              and txt.read_text() == pipe.stdout,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+        ## a dash is the standard output, as for every other tool
+        p = run(build, tool, *args, a, 'output=-')
+        check(f'{tool} output=- prints on stdout',
+              p.returncode == 0 and p.stdout == ref.stdout,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+        ## a refusal leaves no file behind
+        txt.unlink(missing_ok=True)
+        p = run(build, tool, *args, gone, f'output={txt}')
+        check(f'{tool} refused for an input that is not there leaves no '
+              f'report file',
+              p.returncode == 1 and p.stderr.startswith(f'{tool}: cannot open ')
+              and not txt.exists(),
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+        ## the report is never written over the input
+        keep = a.read_bytes()
+        p    = run(build, tool, *args, a, f'output={a}')
+        check(f'{tool} refuses a report written over its input',
+              p.returncode == 1 and 'is also an input' in p.stderr
+              and a.read_bytes() == keep,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+
+    ## the other forms of each report go the same way
+    for tool, args, files in [('attr', [], [a]), ('attr', ['--json'], [a]),
+                              ('disfil', [], [a]), ('in', ['--json'], [a]),
+                              ('in', [], [a, b])]:
+        ref = run(build, tool, *args, *files)
+        txt.unlink(missing_ok=True)
+        p   = run(build, tool, *args, *files, '-o', txt)
+        check(f'{tool} {" ".join(args)} of {len(files)} file(s) with -o '
+              f'writes the same report',
+              ref.returncode == 0 and p.returncode == 0 and p.stdout == ''
+              and txt.exists() and txt.read_text() == ref.stdout,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+
+
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
 
@@ -13775,6 +13871,7 @@ def main():
         test_smooth(build, work)
         test_in_keys(build, work)
         test_attr(build, work)
+        test_report_output(build, work)
         test_cat(build, work)
         test_transp(build, work)
         test_pad(build, work)

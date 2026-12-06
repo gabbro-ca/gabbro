@@ -149,7 +149,9 @@ static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
     "amplitude, and the extremes are reported separately for the\n"
     "real and the imaginary part. The input streams block by\n"
-    "block; nothing is held whole.\n";
+    "block; nothing is held whole. The report is text on the\n"
+    "standard output, or in the file output= (out=, -o) names. It\n"
+    "is of one file: a second is refused.\n";
 static const char *const usage_attr[] = {
     "" GB_CLI_PREFIX "attr [file]",
     "" GB_CLI_PREFIX "attr < file",
@@ -166,6 +168,14 @@ static const gb_example examples_attr[] = {
     { "One statistic, bare, for a script",
       "" GB_CLI_PREFIX "spike n1=6 k1=3 | " GB_CLI_PREFIX "attr want=rms",
       "0.4082483", 0,
+      NULL, NULL },
+    { "The report in a file, with output= (out= and -o do the same)",
+      "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 pack=y > a.rsf\n" GB_CLI_PREFIX "attr a.rsf output=report.txt\ncat report.txt",
+      "max = 2 at 3", 0,
+      NULL, NULL },
+    { "A second file is refused: a report is of one file",
+      "" GB_CLI_PREFIX "spike n1=6 pack=y > a.rsf\n" GB_CLI_PREFIX "spike n1=6 pack=y > b.rsf\n" GB_CLI_PREFIX "attr a.rsf b.rsf",
+      "attr: expected one input, got 2: a report is of one file, and output= names where it is written", 1,
       NULL, NULL },
 };
 static const char *const refs_attr[] = {
@@ -1486,7 +1496,9 @@ static const char desc_disfil[] =
     "Values are printed in storage order, axis 1 varying fastest,\n"
     "each line prefixed with the index of its first element. A\n"
     "negative count and a number below one are refused. The input\n"
-    "streams block by block; nothing is held whole.\n";
+    "streams block by block; nothing is held whole. The listing is\n"
+    "text on the standard output, or in the file output= (out=, -o)\n"
+    "names. It is of one file: a second is refused.\n";
 static const char *const usage_disfil[] = {
     "" GB_CLI_PREFIX "disfil [file]",
     "" GB_CLI_PREFIX "disfil < file",
@@ -1499,6 +1511,14 @@ static const gb_example examples_disfil[] = {
     { "Print a short trace with its indices",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "disfil",
       "0:             0            0            1            0            0", 0,
+      NULL, NULL },
+    { "The listing in a file, with output= (out= and -o do the same)",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 pack=y > a.rsf\n" GB_CLI_PREFIX "disfil a.rsf output=values.txt\ncat values.txt",
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
+    { "A second file is refused: a listing is of one file",
+      "" GB_CLI_PREFIX "spike n1=5 pack=y > a.rsf\n" GB_CLI_PREFIX "spike n1=5 pack=y > b.rsf\n" GB_CLI_PREFIX "disfil a.rsf b.rsf",
+      "disfil: expected one input, got 2: a report is of one file, and output= names where it is written", 1,
       NULL, NULL },
 };
 
@@ -2879,7 +2899,9 @@ static const char desc_in[] =
     "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
-    "measured, never loaded.\n";
+    "measured, never loaded. Every file named is reported on, in\n"
+    "order, as text on the standard output, or in the file output=\n"
+    "(out=, -o) names.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",
     "" GB_CLI_PREFIX "in < file",
@@ -2896,6 +2918,10 @@ static const gb_example examples_in[] = {
     { "A key set with put is listed after the axes",
       "" GB_CLI_PREFIX "spike n1=100 | " GB_CLI_PREFIX "put shot=7 note=field | " GB_CLI_PREFIX "in",
       "note=\"field\"", 0,
+      NULL, NULL },
+    { "The report in a file, with -o (output= and out= do the same)",
+      "" GB_CLI_PREFIX "spike n1=100 d1=0.004 pack=y > a.rsf\n" GB_CLI_PREFIX "in a.rsf -o report.txt\ncat report.txt",
+      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
       NULL, NULL },
     { "A chunkstore answers the same question in the same shape",
       "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&\n" GB_CLI_PREFIX "in c.zarr",

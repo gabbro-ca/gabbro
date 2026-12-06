@@ -75,7 +75,7 @@
    "name": "attr",
    "binary": "gbattr",
    "summary": "Report statistics over the values in a file.",
-   "description": "For complex data the scalar statistics are taken over\namplitude, and the extremes are reported separately for the\nreal and the imaginary part. The input streams block by\nblock; nothing is held whole.\n",
+   "description": "For complex data the scalar statistics are taken over\namplitude, and the extremes are reported separately for the\nreal and the imaginary part. The input streams block by\nblock; nothing is held whole. The report is text on the\nstandard output, or in the file output= (out=, -o) names. It\nis of one file: a second is refused.\n",
    "params": [
     {
      "name": "want",
@@ -963,7 +963,7 @@
    "name": "disfil",
    "binary": "gbdisfil",
    "summary": "Print element values with their indices.",
-   "description": "Values are printed in storage order, axis 1 varying fastest,\neach line prefixed with the index of its first element. A\nnegative count and a number below one are refused. The input\nstreams block by block; nothing is held whole.\n",
+   "description": "Values are printed in storage order, axis 1 varying fastest,\neach line prefixed with the index of its first element. A\nnegative count and a number below one are refused. The input\nstreams block by block; nothing is held whole. The listing is\ntext on the standard output, or in the file output= (out=, -o)\nnames. It is of one file: a second is refused.\n",
    "params": [
     {
      "name": "number",
@@ -1744,7 +1744,7 @@
    "name": "in",
    "binary": "gbin",
    "summary": "Report the shape, format, and size of a file.",
-   "description": "With no file arguments the header is read from stdin. A named\ninput may also be a zarr chunkstore (a directory holding one\nconverted cube; docs/specs/chunkstore-v1.md): the report then\nadds the chunk grid, the codecs, and the bytes actually stored,\nin the same layout. The report of an rsf file lists its free\nkeys (any key that is not an axis or the storage, such as one set\nwith put or segy_format= left by a SEG-Y read) after the axes, one\nper line and each as its last binding, the one a reader takes: a\nnumber bare, anything else quoted. For either, --json also carries\nthe free keys under \"keys\" and the history lines under \"history\".\nDescribing a store needs a python3 with numpy and zarr on PATH;\nrsf files need nothing. Only the header is read; the binary is\nmeasured, never loaded.\n",
+   "description": "With no file arguments the header is read from stdin. A named\ninput may also be a zarr chunkstore (a directory holding one\nconverted cube; docs/specs/chunkstore-v1.md): the report then\nadds the chunk grid, the codecs, and the bytes actually stored,\nin the same layout. The report of an rsf file lists its free\nkeys (any key that is not an axis or the storage, such as one set\nwith put or segy_format= left by a SEG-Y read) after the axes, one\nper line and each as its last binding, the one a reader takes: a\nnumber bare, anything else quoted. For either, --json also carries\nthe free keys under \"keys\" and the history lines under \"history\".\nDescribing a store needs a python3 with numpy and zarr on PATH;\nrsf files need nothing. Only the header is read; the binary is\nmeasured, never loaded. Every file named is reported on, in\norder, as text on the standard output, or in the file output=\n(out=, -o) names.\n",
    "params": [
     {
      "name": "json",

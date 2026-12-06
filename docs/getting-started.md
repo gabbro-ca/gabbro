@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 23:38 MST
+Updated 2026-12-05 23:56 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -264,7 +264,12 @@ is how a tool in the middle of a pipe also takes a named file:
 `gbcat axis=2 - other.rsf`. Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
 `-` names it, and every positional of theirs is an input: their
-output is the redirect or `-o`.
+output is the redirect or `-o`. The three tools that print a report
+(`in`, `attr`, `disfil`) take inputs only as well: `in` reports on
+every file named, `attr` and `disfil` on one, and a second is refused
+(`attr: expected one input, got 2: a report is of one file, and
+output= names where it is written`). The report is text on stdout, or
+in the file `-o`, `output=` or `out=` names.
 
 Unknown parameters are refused at parse time, not bound and
 misread. One exception by design: `put` and `math` accept keys they

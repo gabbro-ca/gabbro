@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 23:41 MST
+Updated 2026-12-05 23:56 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -353,6 +353,10 @@ gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err);
 
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err);
+
+int gbcli_report_output(const gb_args *a, int one, const char **path,
+                        gb_error *err);
+int gbcli_report_begin(const char *path, gb_error *err);
 ```
 
 **`gbcli_output`** finds the destination: `-o` or `--output`, then
@@ -389,6 +393,27 @@ calls it where it reads its parameters, opens the path later with
 `gb_open_write`, stamps it, and discards it with the main output on
 failure. `tool.toml` declares the parameter as a string; it has no
 block for an output.
+
+**`gbcli_report_output`** and **`gbcli_report_begin`** are for a
+tool that prints a report, which is text and not rsf (`attr`,
+`disfil`, `in`). The first finds the destination as `gbcli_output`
+does with a `pos_idx` of -1, so `*path` is the file `-o`, `--output`
+or `out=` names, or `NULL` for stdout, and the same-file rule holds;
+with `one` set it also refuses a second input, a positional past the
+first or one beside `-i` (`expected one input, got 2: a report is of
+one file, and output= names where it is written`). It creates
+nothing. The second puts the file in the place of the standard
+output, so the tool prints with `printf` as before; a `NULL` path
+does nothing. A tool calls it once its input is open and its
+parameters are checked, so that a refusal leaves no file behind.
+
+```c
+/* tools/attr/main.c */
+    if (gbcli_report_output(&a, 1, &out, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
+    }
+```
 
 ```c
 /* tools/clip/main.c */

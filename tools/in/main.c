@@ -378,7 +378,19 @@ static int check_binary(gb_file *f, const char *name)
     return 0;
 }
 
-static int report(const char *path, int as_json)
+/* the report goes to the file output= names from the first input
+ * that opens, so a call whose inputs all fail leaves no file. */
+static int begin(const char **out)
+{
+    gb_error e;
+
+    gb_error_clear(&e);
+    if (gbcli_report_begin(*out, &e) != 0) return gbcli_fail("in", &e);
+    *out = NULL;
+    return 0;
+}
+
+static int report(const char *path, int as_json, const char **out)
 {
     gb_error    e;
     gb_file    *f;
@@ -391,6 +403,10 @@ static int report(const char *path, int as_json)
      * would turn a describable broken file into no output at all. */
     f = gb_open_header(path, &e);
     if (f == NULL) return gbcli_fail("in", &e);
+    if (begin(out) != 0) {
+        gb_close(f, &e);
+        return 1;
+    }
 
     if (as_json) report_json(f, name);
     else         report_text(f, name);
@@ -414,12 +430,13 @@ static int is_zarr_store(const char *path)
 
 int gb_tool_in(int argc, char **argv)
 {
-    gb_args  a;
-    gb_error e;
-    int      rc = 0;
-    int      as_json;
-    int      n;
-    int      i;
+    gb_args     a;
+    gb_error    e;
+    const char *out;
+    int         rc = 0;
+    int         as_json;
+    int         n;
+    int         i;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("in"), argc, argv, &e) != 0) {
@@ -442,6 +459,10 @@ int gb_tool_in(int argc, char **argv)
         return a.help ? 0 : 1;
     }
 
+    if (gbcli_report_output(&a, 0, &out, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("in", &e);
+    }
     as_json = gbcli_bool(&a, "json", 0);
     n       = gbcli_ninput(&a);
     for (i = 0; i < n; i++) {
@@ -458,11 +479,12 @@ int gb_tool_in(int argc, char **argv)
             v[m++] = (char *)in;
             /* the child writes the same stream; flush so a mixed
              * listing comes out in argument order. */
+            if (begin(&out) != 0) { rc = 1; continue; }
             fflush(stdout);
             if (gbcli_run_python("io.info", m, v) != 0) rc = 1;
             continue;
         }
-        if (report(in, as_json) != 0) rc = 1;
+        if (report(in, as_json, &out) != 0) rc = 1;
     }
 
     gbcli_free(&a);

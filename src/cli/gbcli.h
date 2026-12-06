@@ -174,6 +174,20 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
  * gb_open_write: the file, or null with err set by whichever refused. */
 gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err);
 
+/* the destination of a tool that prints a report (attr, disfil, in):
+ * text on the standard output, or in the file -o/--output or out=
+ * names. gbcli_report_output resolves it as gbcli_output does, with no
+ * positional destination: *path is the name, or null for stdout, and
+ * with one set a second input (a positional past the first, or one
+ * beside -i) is refused, since the tool reports on one file. it
+ * creates nothing. gbcli_report_begin then puts the file in the place
+ * of the standard output; a tool calls it once its input is open and
+ * its parameters are checked, so that a refusal leaves no file. each
+ * returns 0, or -1 with err set (issue #282). */
+int gbcli_report_output(const gb_args *a, int one, const char **path,
+                        gb_error *err);
+int gbcli_report_begin(const char *path, gb_error *err);
+
 /* a secondary output named by a parameter (detrend trendout=, pickpanel
  * qout=): *path is its value, held to the same-file rule against every
  * input and the primary output, or null when the parameter is absent.
