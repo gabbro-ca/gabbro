@@ -219,9 +219,12 @@ def load_flow(file, workdir, traceback=False):
 ## ---- the verbs ----------------------------------------------------------
 
 def cmd_plan(flow, args):
-    ## a task that cannot run stops the plan (issue #295)
+    ## a task that cannot run stops the plan (issue #295), and so
+    ## does one that would run on raw data whose binary is gone, before
+    ## a line of the plan is printed (issue #237)
     flow.check_inputs()
     plan = flow.plan(verify=args.verify)
+    flow.check_lost(plan)
     if args.json:
         print(json.dumps([{'task': t.name, 'output': t.output,
                            'rebuild': need, 'reason': reason}
@@ -489,6 +492,8 @@ def cmd_status(flow, args):
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
+    ## raw data whose binary is gone, in a line (issue #237)
+    flow.say_lost()
     n    = _amend_sidecars(flow, rows)
     if args.json:
         print(json.dumps(rows, indent=1))

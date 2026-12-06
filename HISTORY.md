@@ -140,7 +140,10 @@ Newest entries appear at the top of each section.
 - `cfc683aa` (2026-12-06) Merge held-49-dangling-link into f-batch-8: a write through a link to nothing is refused before the binary is made, in the python writer and in C (ruled 2026-12-06, item 49); HISTORY kept newest first
 - `1d10afe2` (2026-12-06) Merge held-25-gb-help-stdout into f-batch-8: gb help, --help and -h print the usage on stdout at exit 0 (ruled 2026-12-06, item 25); HISTORY kept newest first
 - `257284b8` (2026-12-06) ci: numpy's OpenBLAS runs on one thread in the ci and coverage workflows, so a loaded runner no longer stalls the reference suite
+- `ce16ab2b` (2026-12-06) flow: the check for raw data whose binary is gone takes the binary's name from the plan just made, one stat per raw input and no second read of its header
 - `3bd77a5c` (2026-12-06) Merge fix-copy-shebang-blocks into f-batch-7: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines (#432); HISTORY kept newest first
+- `f529f0b4` (2026-12-06) flow: raw data whose binary is gone is named in one line while the tasks that read it are up to date, and stops gb plan and gb run once one of them would run
+- `5a429b43` (2026-12-06) docs: getting started says that raw data written split is lost with its binary, and to keep it packed or off scratch
 - `0364e371` (2026-12-06) Merge fix-small-leftovers into f-batch-7: a point of pickdisp's ref= that is not finite is left out and counted, a coord axis key of any length is read as an integer, and five pages and manual lines say what is true now; HISTORY kept newest first
 - `bd24e82a` (2026-12-06) site: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
