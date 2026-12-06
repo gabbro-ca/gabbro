@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6aa75d8e` (2026-12-05) passive readers: with no block=, the only block of a volume is read, and several blocks with no ZZ are refused with the values to give
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
 - `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
