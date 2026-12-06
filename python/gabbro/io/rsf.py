@@ -50,7 +50,7 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from stat import S_ISCHR, S_ISREG
+from stat import S_ISCHR, S_ISLNK, S_ISREG
 
 import numpy as np
 
@@ -152,14 +152,18 @@ def _cap_guard(path, raw, inline):
 def _int_value(path, key, text):
     '''an integer header value, refused by name when it is not one or
     does not fit the C reader's int; what that reader falls back from
-    silently is a typo here, not a shape.'''
+    silently is a typo here, not a shape. leading zeros carry no value
+    and count against no range, as that reader has it: the count is
+    held to 32 bits, never the token to ten characters.'''
     body = text
     if not _INT.fullmatch(body):
         raise RsfError(f'{path}: {key}={text!r} is not an integer')
-    if len(body.lstrip('-')) > 10 or not -INT_MAX <= int(body) < INT_MAX:
+    sign   = '-' if body.startswith('-') else ''
+    digits = body.lstrip('-').lstrip('0') or '0'
+    if len(digits) > 10 or not -INT_MAX <= int(sign + digits) < INT_MAX:
         raise RsfError(f'{path}: {key}={body} does not fit a 32-bit '
                        f'integer')
-    return int(body)
+    return int(sign + digits)
 
 
 def _num(path, key, text, default):
@@ -220,12 +224,14 @@ class RsfFile:
                            f'take are ' + ', '.join(DTYPES))
         self.dtype = DTYPES[self.data_format]
 
-        ndim = 0
+        ndim   = 0
+        counts = {}
         for i in range(1, MAX_DIM + 1):
             v = self.header.get(f'n{i}')
             if v is None:
                 continue
-            if _int_value(path, f'n{i}', v) < 0:
+            counts[i] = _int_value(path, f'n{i}', v)
+            if counts[i] < 0:
                 raise RsfError(f'{path}: n{i}={v.strip()} is negative; an '
                                f'axis holds zero or more samples')
             ndim = i
@@ -247,7 +253,7 @@ class RsfFile:
                           f'it', stacklevel=3)
 
         self.axes = tuple(
-            Axis(n=int(self.header.get(f'n{i}', 1)),
+            Axis(n=counts.get(i, 1),
                  d=_num(path, f'd{i}', self.header.get(f'd{i}'), 1.0),
                  o=_num(path, f'o{i}', self.header.get(f'o{i}'), 0.0),
                  label=self.header.get(f'label{i}'),
@@ -688,6 +694,29 @@ def _is_terminal(path):
         os.close(fd)
 
 
+def _is_stream(path):
+    '''whether path names something that is there and is no regular
+    file: a device (/dev/null) or a named pipe. such an output has no
+    place for a binary of its own and is not the writer's to remove,
+    the C writer's rule (gb_open_write and remove_output in
+    src/libgb/file.c). a link is followed, as the write follows it.'''
+    try:
+        return not S_ISREG(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _removable(path):
+    '''whether a failed block may unlink path: only a file or a link
+    the name holds, never a device or a named pipe, whose unlink, as
+    root, removes the node itself (the C writer's remove_output).'''
+    try:
+        mode = os.lstat(path).st_mode
+    except OSError:
+        return False
+    return S_ISREG(mode) or S_ISLNK(mode)
+
+
 def create(path, axes, dtype='float32', data_format=None, keys=None,
            pack=None, binary=None, history=None):
     '''write a header and return a writer whose .array you fill.
@@ -712,6 +741,14 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     writer's .held is the count of its bytes, and an RsfLayoutWarning
     says so; .array is then memory that close() drops.
 
+    a path that names a device that is no terminal, or a named pipe
+    (out=/dev/null), is packed whatever pack=, binary= and GB_DATAPATH
+    say, as the C writer packs it: it has no place for a binary of its
+    own, and none is made under GB_DATAPATH for a header that was never
+    kept. the header and the separator are written at once, .array is
+    memory, and close() writes it after them; a block that raises
+    leaves the device or the pipe where it is.
+
     the files are written in place, under their own names from the
     first byte. a reader of this process that still reads the target
     (one rsf.open returned and not yet closed, or an array mapped from
@@ -733,7 +770,8 @@ class RsfWriter:
     (the stamp lines), array (the map to fill; indexing the
     writer assigns into it), and held (the bytes of binary held back
     because the path is a terminal, else 0). used as a with block, a
-    body that raises discards everything the writer made.'''
+    body that raises discards everything the writer made, and never a
+    device or a named pipe given as the path.'''
 
     def __init__(self, path, axes, dtype, data_format, keys,
                  pack=None, binary=None, history=None):
@@ -801,6 +839,12 @@ class RsfWriter:
         ## goes there alone and the binary is held back and counted,
         ## as the C writer does for a tool (issue #266)
         self.held = nbytes if _is_terminal(self.path) else 0
+        ## a device that is no terminal, or a named pipe, has no place
+        ## for a binary of its own either: it packs, whatever the
+        ## layout asked for, as the C writer packs it, and nothing is
+        ## mirrored under the root for a header that was never kept
+        self._piped  = not self.held and _is_stream(self.path)
+        self._stream = None
         if self.held:
             self.binary = None
             self.in_val = 'stdin'
@@ -808,6 +852,9 @@ class RsfWriter:
                           f'alone is written and {nbytes} bytes of binary '
                           f'are held back; name a file to keep them',
                           RsfLayoutWarning, stacklevel=3)
+        elif self._piped:
+            self.binary = None
+            self.in_val = 'stdin'
         elif binary == 'beside':
             self.binary = self.path.with_name(self.path.name + '@')
             self.in_val = self.binary.name
@@ -842,6 +889,22 @@ class RsfWriter:
         ## 2026-10-10 review, L5 and P11): the flow cache, the binary
         ## accounting and gb orphans watch a file at its on-disk name
         ## while it fills, and a block that fails discards it.
+        if self._piped:
+            ## one stream, opened once: the header text, a blank line
+            ## and the separator now, the binary after them at close().
+            ## a device cannot be sized or mapped, so the array is
+            ## memory until then.
+            text = self._header_text().encode('utf-8')
+            try:
+                self._stream = builtins.open(self.path, 'wb')
+                self._stream.write(text + b'\n' + SEPARATOR)
+                self._stream.flush()
+            except OSError as exc:
+                self._drop_stream()
+                raise RsfError(f"cannot create '{self.path}': "
+                               f"{exc.strerror}") from None
+            self._array = np.zeros(self.shape, dtype=self.dtype)
+            return
         self._write_header(self.path)
         if self.held:
             ## filled like any other, and dropped at close()
@@ -942,6 +1005,9 @@ class RsfWriter:
         self._array[key] = value
 
     def _write_header(self, target):
+        target.write_text(self._header_text(), encoding='utf-8')
+
+    def _header_text(self):
         out = []
         ## history prose first, then free keys, shape last: later
         ## assignments win, so the declared shape cannot be shadowed
@@ -967,14 +1033,34 @@ class RsfWriter:
         out.append(f'esize={self.dtype.itemsize}')
         out.append(f'data_format={_quote(self.data_format)}')
         out.append(f'in={_quote(self.in_val)}')
-        target.write_text('\n'.join(out) + '\n', encoding='utf-8')
+        return '\n'.join(out) + '\n'
+
+    def _drop_stream(self):
+        '''close the stream of a device or a named pipe, whatever it
+        still holds; a close that fails has nothing left to say.'''
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
 
     def close(self):
-        '''flush the map; header and binary are already in place.'''
+        '''flush the map; header and binary are already in place. a
+        device or a named pipe gets its binary here, after the header
+        and the separator it already has.'''
         if self._array is not None:
-            if not self.held:
-                self._array.flush()
-            self._array = None
+            arr, self._array = self._array, None
+            if self._stream is not None:
+                stream, self._stream = self._stream, None
+                try:
+                    with stream:
+                        stream.write(arr.data)
+                except OSError as exc:
+                    raise RsfError(f"cannot write '{self.path}': "
+                                   f"{exc.strerror}") from None
+            elif not self.held:
+                arr.flush()
 
     def discard(self):
         '''drop what this writer made, the header and a binary of its
@@ -982,10 +1068,14 @@ class RsfWriter:
         zeros under a healthy header, which a reader takes for data
         (the C tools' gb_discard).'''
         self._array = None
-        if self.held:
-            return                      # a terminal is not ours to remove
+        self._drop_stream()
+        ## a terminal is not ours to remove, nor a device or a named
+        ## pipe given as the path (out=/dev/null), nor a link that
+        ## names one: the writer removes only a file the name holds
+        if self.held or self._piped:
+            return
         for p in (self.path, self.binary):
-            if p is not None:
+            if p is not None and _removable(p):
                 Path(p).unlink(missing_ok=True)
 
     def __enter__(self):
