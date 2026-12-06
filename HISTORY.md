@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `45c7e6d3` (2026-12-05) docs: the history lines of the python cookbook and the C API page say 1.0.0
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
 - `7c908ad3` (2026-12-05) Merge controls-under-load: the repro controls and the guide's lock example measure against recorded times, so a slow runner does not fail them (closes #408, #409, #410); HISTORY kept newest first
 - `0bcb4bc8` (2026-12-05) docs, manuals: the shell lines and example commands batches B and C added fit 80 columns, as batch D's width checks ask (one command per line; README, install, pickdisp, pickheatmap, zerocross)
