@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-04 22:52 MST
+Updated 2026-12-05 17:35 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -134,8 +134,8 @@ half-space wavelengths below the half-space top, the root by Brent's
 method (Brent, 1973) on the lowest eigenvalue of the pencil
 $(k^2K_2 + kK_1 + K_0)u = \omega^2Mu$ after Lysmer (1970), the pencil
 reduced through the Cholesky factor of $M$ and solved densely); the
-group velocity is variational. `kernelout=` writes $\partial\ln v /
-\partial\ln p$ of each layer's Vp, Vs and density with the other two
+group velocity is variational. `kernelout=` writes $\partial\ln v / \partial\ln p$
+of each layer's Vp, Vs and density with the other two
 held (float64, n1 = 3, n2 = layers, then the frequency and the
 columns): under `solver=fe` the variational kernels (the group
 kernels from the phase kernels and a central difference of
@@ -408,8 +408,8 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   four-layer column's phase within $10^{-5}$ and group within $10^{-4}$
   of the kernel's; the variational phase kernels within $10^{-3}$
   (relative L1) of the kernel's central differences of $10^{-3}$; the
-  scaling identity $\sum_l(K_{V_P} + K_{V_S}) = 1 - \partial\ln c/
-  \partial\ln\omega$ within $10^{-4}$. **K8** `kernelout=` through the
+  scaling identity $\sum_l(K_{V_P} + K_{V_S}) = 1 - \partial\ln c/ \partial\ln\omega$
+  within $10^{-4}$. **K8** `kernelout=` through the
   tool: the axes, the variational kernels under `solver=fe` and the
   forward differences of `fdstep=` otherwise; the refusals (another
   kind or mode, an unknown solver, `fdstep=` out of range). **K9**

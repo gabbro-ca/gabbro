@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-04 00:11 MST
+Updated 2026-12-05 17:35 MST
 
 **Changed 2026-12-04 00:11 MST, issue #368: a block by index takes the kernel of
 its name, and a list that no longer matches its blocks is refused.**
@@ -941,7 +941,7 @@ sweeps are the maintainer's own.
   The curve becomes pairs by `math result=x1`, `cat axis=2` and
   `transp` (sect. 2). **Flagged for a later version**: a one-axis
   `ref=` holds a curve on its frequency axis, so it could be read as
-  that curve, the frequency of bin $i$ being $o_1 + i\,d_1$, which is
+  that curve, the frequency of bin $i$ being $o_1 + i\thinspace d_1$, which is
   what someone passing `pickpanel`'s output means. That reading would
   have to come to `ftan` and `eikonal` at the same time, so that the
   three tools take the same files; it is issue #358.
