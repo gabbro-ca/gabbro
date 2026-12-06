@@ -71,7 +71,7 @@ int gb_tool_mask(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("mask", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "mask: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("mask", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

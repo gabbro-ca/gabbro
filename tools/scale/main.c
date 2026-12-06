@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -97,7 +97,7 @@ int gb_tool_scale(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "scale: float data only; run dd first\n");
+        gb_refuse_type("scale", in, NULL, "float data only");
         rc = 1;
         goto done;
     }

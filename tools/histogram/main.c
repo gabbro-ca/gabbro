@@ -19,6 +19,7 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "gbreal.h"
+#include "gbutil.h"
 #include "tools.h"
 
 /* a number for a message, through the header formatter: positional,
@@ -91,7 +92,7 @@ int gb_tool_histogram(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("histogram", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "histogram: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("histogram", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

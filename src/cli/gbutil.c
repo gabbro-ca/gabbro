@@ -11,6 +11,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -509,4 +510,28 @@ int gbcli_run_python(const char *tail, int argc, char **argv)
     if (waitpid(pid, &status, 0) < 0) return 127;
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     return 127;
+}
+
+const char *gb_dd_advice(const gb_file *f)
+{
+    if (gb_format_get(f) == GB_NATIVE_COMPLEX)
+        return "complex data is not taken, and " GB_CLI_PREFIX "dd "
+               "type=float would keep only the real part";
+    return "run dd first";
+}
+
+int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
+                   const char *takes, ...)
+{
+    va_list ap;
+
+    fprintf(stderr, "%s: ", prog);
+    va_start(ap, takes);
+    vfprintf(stderr, takes, ap);
+    va_end(ap);
+    fprintf(stderr, "; %s", gb_dd_advice(f));
+    if (hint != NULL && gb_format_get(f) == GB_NATIVE_COMPLEX)
+        fprintf(stderr, " (%s)", hint);
+    fputc('\n', stderr);
+    return 1;
 }

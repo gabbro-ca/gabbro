@@ -598,7 +598,7 @@ int gb_tool_zerocross(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("zerocross", in, NULL, "float data only");
         goto done;
     }
     nd = gb_ndim(in);

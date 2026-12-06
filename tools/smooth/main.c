@@ -197,7 +197,7 @@ int gb_tool_smooth(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "smooth: float data only; run dd first\n");
+        gb_refuse_type("smooth", in, NULL, "float data only");
         rc = 1;
         goto done;
     }

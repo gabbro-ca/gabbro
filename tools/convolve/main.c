@@ -107,7 +107,8 @@ int gb_tool_convolve(int argc, char **argv)
     if (fin == NULL) { rc = gbcli_fail("convolve", &e); goto done; }
 
     if (!float_format(in) || !float_format(fin)) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("convolve", float_format(in) ? fin : in, NULL,
+                            "float data only");
         goto done;
     }
 

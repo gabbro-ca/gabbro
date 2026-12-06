@@ -234,7 +234,7 @@ int gb_tool_winselect(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("winselect", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     if (window_on_axis2(in, gbcli_input(&a, 0))) {

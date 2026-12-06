@@ -125,7 +125,9 @@ int gb_tool_correlate(int argc, char **argv)
     if (fb == NULL) { rc = gbcli_fail("correlate", &e); goto done; }
 
     if (gb_real_kind(fa) == GB_REAL_NONE || gb_real_kind(fb) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("correlate",
+                            gb_real_kind(fa) == GB_REAL_NONE ? fa : fb, NULL,
+                            GB_REAL_TAKES);
         goto done;
     }
     /* either input double: both are held as double and the output is

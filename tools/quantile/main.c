@@ -19,6 +19,7 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "gbreal.h"
+#include "gbutil.h"
 #include "tools.h"
 
 #define MAX_PCT 128
@@ -132,7 +133,7 @@ int gb_tool_quantile(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("quantile", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "quantile: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("quantile", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

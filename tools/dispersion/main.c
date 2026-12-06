@@ -169,7 +169,7 @@ int gb_tool_dispersion(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("dispersion", in, NULL, "float data only");
         goto done;
     }
     if (gb_ndim(in) < 2) {

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -122,9 +122,8 @@ int gb_tool_add(int argc, char **argv)
 
         if (fmt != GB_NATIVE_FLOAT && fmt != GB_XDR_FLOAT &&
             fmt != GB_ASCII_FLOAT) {
-            fprintf(stderr,
-                    "add: input %d is not float data; run dd first\n",
-                    i + 1);
+            gb_refuse_type("add", in[i], GB_CPLX_INSTEAD,
+                           "input %d is not float data", i + 1);
             rc = 1;
             goto done;
         }
