@@ -30,6 +30,12 @@ lines after it are kept as they are.
     scripts/stamp_headers.py FILE ...     stamp just these
     scripts/stamp_headers.py --root DIR --check   a sibling tree (ADR 0014)
     scripts/stamp_headers.py --author NAME ...    name NAME on new headers
+    scripts/stamp_headers.py --root DIR --institution TEXT --holder NAME
+                             --license SPDX       a tree of someone
+                                          else's: its headers state
+                                          these, not the project's
+                                          (issue #308); pass them on
+                                          every run, --check too
     scripts/stamp_headers.py --self-test  the stamper on a throwaway repo
 
 A header already on a file keeps its author; a new one names --author,
@@ -45,6 +51,7 @@ their header from codegen through the same module and are skipped
 here.
 '''
 import argparse
+import datetime
 import os
 import re
 import shutil
@@ -261,7 +268,12 @@ def self_test():
     line 1 over a docstring and over a banner of the other marker; a
     banner's first sentence is not repeated below the header it went
     into; a tool.toml gets a blank line before name =; and the result
-    passes --check.'''
+    passes --check. then a file of a tree of someone else's (issue
+    #308): with no institution and a holder and a license of its own
+    the header goes from the author to the month, fields() reads it, a
+    restamp keeps it and its author, and --root with the three flags
+    passes --check on it, where --root alone, which expects the
+    project's values, calls it stale.'''
     work = Path(tempfile.mkdtemp(prefix='gb-headers-'))
     ## git's own override would outrank the repository's user.name
     was  = os.environ.pop('GIT_AUTHOR_NAME', None)
@@ -322,6 +334,47 @@ def self_test():
          all(stamp(work / rel, check=True) is None
              for rel in SELF_TEST_FILES)),
     ]
+    ## a tree of someone else's: no institution, its own holder and
+    ## license, by set_owner and then by the flags that reach it
+    now  = datetime.date.today().strftime('%B %Y')
+    year = now.split()[-1]
+    path = work / 'scripts/own.sh'
+    path.write_text('## own: of a tree of its own.\n\nset -eu\n')
+    H.set_owner('', 'Pat Newcomer', 'MIT')
+    stamp(path)
+    own  = path.read_text()
+    _, head, _ = H.split(own, '#')
+    H.set_author('Robin Override')
+    again = stamp(path)
+    H.set_author(None)
+    H.set_owner()
+
+    def cli(*flags):
+        p = subprocess.run([sys.executable, '-B', __file__, '--root', str(work),
+                            *flags, '--check', str(path)],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    cases += [
+        ('a header with no institution goes from the author to the month, '
+         'the holder and the license its own',
+         own.startswith('# own: of a tree of its own.\n#\n'
+                        f'# Written by Pat Newcomer, {now}.\n#\n'
+                        f'# Copyright {year} Pat Newcomer\n#\n'
+                        '# SPDX-License-Identifier: MIT\n'
+                        f'# SPDX-FileCopyrightText: {year} Pat Newcomer\n'
+                        '# Provenance: original work.\n\nset -eu\n')),
+        ('fields() reads it: the purpose and the provenance',
+         H.fields(head, '#')[:2] == ('own: of a tree of its own.',
+                                     'original work.')),
+        ('a restamp leaves it as it is, its author kept', again is None),
+        ('--root with --institution, --holder and --license passes --check '
+         'on it',
+         cli('--institution', '', '--holder', 'Pat Newcomer',
+             '--license', 'MIT')[0] == 0),
+        ("--root alone expects the project's values, and calls it stale",
+         (lambda rc, out: rc == 1 and 'scripts/own.sh: stale' in out)(*cli())),
+    ]
     os.environ['GIT_AUTHOR_NAME'] = 'Sam Envname'
     (work / 'scripts/env.sh').write_text('## env: named by git.\n\nset -eu\n')
     stamp(work / 'scripts/env.sh')
@@ -356,6 +409,7 @@ def main():
                     help='the author a new header names; unset, git '
                          'config user.name. a header already on a file '
                          'keeps its own')
+    H.add_owner_flags(ap)
     ap.add_argument('--self-test', action='store_true',
                     help='stamp a throwaway repository and hold the '
                          'result to what this script promises')
@@ -364,6 +418,7 @@ def main():
         H.set_author(args.author)
     if args.self_test:
         return self_test()
+    H.use_owner_flags(ap, args)
 
     if args.root:
         global repo_root

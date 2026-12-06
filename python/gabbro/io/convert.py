@@ -526,12 +526,23 @@ def su_to_rsf(src, dst, opt):
               f'-> {dst}', file=sys.stderr)
 
 
+def _dd_advice(fmt):
+    '''what a file of an element type that is not taken is told, as
+    the C tools say it (gb_dd_advice in src/cli/gbutil.c, issue #260):
+    for complex data no dd call keeps the data.'''
+    if fmt != 'native_complex':
+        return 'run dd first'
+    from ..tools import CLI_PREFIX
+    return (f'complex data is not taken, and {CLI_PREFIX}dd type=float '
+            f'would keep only the real part')
+
+
 def rsf_to_su(src, dst, opt):
     f = rsf.open(src)
     if f.data_format not in ('native_float', 'xdr_float',
                              'ascii_float'):
         fail(f'{src} is {f.data_format}; SU holds 4-byte floats only. '
-             f'run dd first')
+             f'{_dd_advice(f.data_format)}')
     arr = np.asarray(f).astype(np.float32)
     ns = f.rsf_shape[0]
     data = arr.reshape(-1, ns)

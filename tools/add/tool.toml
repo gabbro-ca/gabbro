@@ -27,8 +27,9 @@ format; a difference is refused by name, and dd converts the
 format. The standard
 input joins only where a '-' names it: without one, a pipe or a
 file on the standard input is not read, and one line on stderr
-says so. The inputs stream block by block; nothing is held
-whole.
+says so. Positionals are all inputs, and a file -i (input=)
+names is read first, before them. The inputs stream block by
+block; nothing is held whole.
 """
 
 [[input]]

@@ -21,7 +21,7 @@ axis 2, masters on axis 3, blocks on axis 4, every station a master
 (n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in metres);
 ref= is the reference phase velocity c(f), pickdisp's curve
-(pickpanel refout= writes one), and must be given. Per source and
+(pickpanel writes one), and must be given. Per source and
 centre frequency the arrival times at every other station are
 measured as ftan measures a pair, on the
 receiver-side stack about the station (its manual and the spec's
@@ -83,7 +83,7 @@ double in, double out.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -154,6 +154,25 @@ prints:
 
 ```
 0:             0            0            0            0
+```
+
+**The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out**
+
+```sh
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbmath n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+gbpickpanel qmin=0.2 > curve.rsf
+gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+gbeikonal recs=recs.rsf ref=curve.rsf fmin=2 fmax=2 nf=1 vmin=500 \
+    vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>&1 |
+grep left
+```
+
+prints:
+
+```
+eikonal: ref=curve.rsf: 13 of its 28 frequency bins are zero, outside the curve, and left out
 ```
 
 **The reference must be given**

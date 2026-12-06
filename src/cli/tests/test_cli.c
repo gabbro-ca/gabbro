@@ -353,6 +353,36 @@ int main(void)
         gbcli_free(&a);
     }
 
+    /* `tool -i in.rsf out.rsf`: with the input named, the one
+     * positional is the destination, in either spelling; with two,
+     * the last is, as it always was (the flow engine writes a plain
+     * task so), and a third is one too many. */
+    {
+        char *v[] = { "t", "-i", "in.rsf", "out.rsf" };
+
+        parse(&a, 4, v);
+        CHECK_STR(gbcli_input(&a, 0), "in.rsf");
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+    }
+    {
+        char       *v[] = { "t", "out.rsf", "input=in.rsf" };
+        char       *w[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf" };
+        char       *z[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf", "extra.rsf" };
+        const char *path;
+
+        parse(&a, 3, v);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 6, z);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+    }
+
     /* a dash in the destination slot is the standard stream, not a
      * file named "-". this is what makes `tool a.rsf - | tool -` work. */
     {

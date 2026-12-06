@@ -37,7 +37,9 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define KEY_LIVE "dispersion_live"
+#define KEY_LIVE  "dispersion_live"
+#define KEY_NORM  "dispersion_norm"
+#define KEY_FNORM "dispersion_fnorm"
 
 static int fail_msg(const char *msg)
 {
@@ -520,8 +522,12 @@ int gb_tool_dispersion(int argc, char **argv)
         snprintf(unit_buf, sizeof unit_buf, "1/%s", ax1.unit);
         oax.unit = unit_buf;
     }
+    /* how the panel was normalized goes with it, so that a reader
+     * knows whether it is a coherence (pickpanel nfac=, D7) */
     if (gb_axis_set(out, 1, oax, &e) != 0 ||
-        gb_put_int(out, KEY_LIVE, live_min, &e) != 0) {
+        gb_put_int(out, KEY_LIVE, live_min, &e) != 0 ||
+        gb_put_string(out, KEY_NORM,  norm  ? "y" : "n", &e) != 0 ||
+        gb_put_string(out, KEY_FNORM, fnorm ? "y" : "n", &e) != 0) {
         rc = gbcli_fail("dispersion", &e);
         goto done;
     }

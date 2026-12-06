@@ -358,6 +358,26 @@ def main():
         check(iback.read_bytes() == ints.read_bytes(),
               'int16 line did not round trip byte for byte')
 
+        ## su holds 4-byte floats: an int cube is told to run dd first,
+        ## and a complex one is told the truth, since dd type=float
+        ## would keep only its real part (issue #260). neither writes.
+        rc, err = run('from=rsf', 'to=su', str(icube), str(tmp / 'i.su'))
+        check(rc == 1 and 'SU holds 4-byte floats only. run dd first' in err
+              and not (tmp / 'i.su').exists(),
+              f'an int cube to su: rc={rc}, stderr={err.strip()!r}')
+        ccube = tmp / 'cplx.rsf'
+        with rsf.create(ccube, (rsf.Axis(3, 0.004, 0.0, 'Time', 's'),
+                                rsf.Axis(4, 1.0, 0.0, 'Trace', None)),
+                        dtype='complex64', pack=True) as g:
+            g.array[:] = idata + 1j
+        rc, err = run('from=rsf', 'to=su', str(ccube), str(tmp / 'c.su'))
+        check(rc == 1 and 'run dd first' not in err
+              and 'is native_complex; SU holds 4-byte floats only. complex '
+                  'data is not taken, and gbdd type=float would keep only '
+                  'the real part' in err
+              and not (tmp / 'c.su').exists(),
+              f'a complex cube to su: rc={rc}, stderr={err.strip()!r}')
+
         ## hdr= naming the output cube or the input is refused before
         ## anything is written (the 2026-09-26 review, F2).
         refuses('hdr= names the output', 'names the output',

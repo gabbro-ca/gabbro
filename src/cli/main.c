@@ -247,6 +247,16 @@ static int run_lineage(int argc, char **argv)
     return rc;
 }
 
+/* a tool, and then the one line it owes a user whose output was a
+ * terminal: the binary held back, counted (gbcli_held_note). */
+static int run_tool(const gb_tool *tool, int argc, char **argv)
+{
+    int rc = tool->run(argc, argv);
+
+    gbcli_held_note(tool->name, rc);
+    return rc;
+}
+
 static int usage(void)
 {
     fprintf(stderr,
@@ -308,7 +318,7 @@ int main(int argc, char **argv)
         if (tool != NULL) {
             if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 1, argv + 1))
                 return run_lineage(argc - 1, argv + 1);
-            return tool->run(argc, argv);
+            return run_tool(tool, argc, argv);
         }
         fprintf(stderr, "%s: no tool named '%s': %s is a stale link, or a "
                 "tool tree's launcher, whose name must not begin with %s. "
@@ -373,7 +383,7 @@ int main(int argc, char **argv)
         if (tool != NULL) {
             if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 2, argv + 2))
                 return run_lineage(argc - 2, argv + 2);
-            return tool->run(argc - 1, argv + 1);
+            return run_tool(tool, argc - 1, argv + 1);
         }
 
         fprintf(stderr, "%s: no tool named '%s'. try `%s list`.\n",

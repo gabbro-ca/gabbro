@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-12-05 23:27 MST
+Updated 2026-12-06 01:32 MST
 
 ## Context
 
@@ -36,7 +36,7 @@ engine), with one knob and one variable:
 
 | output | `pack=` | `GB_DATAPATH` | result |
 |---|---|---|---|
-| a pipe or a terminal | ignored | ignored | packed |
+| a pipe or a terminal | ignored | ignored | packed (a terminal: the header alone; amended 2026-12-06, below) |
 | named file or redirect | `y` | ignored | packed |
 | named file or redirect | unset or `n` | set | header there, binary in the mirror |
 | named file or redirect | unset or `n` | unset | refused |
@@ -325,3 +325,44 @@ not `--headers DIR`, which asks the reverse question and removes
 nothing (issue #305). `tests/flow/test_recovery.py` moves two
 directories that hold split files and runs `--remove` from a sibling
 directory with neither named, with one, and with both.
+
+## Amendment, 2026-12-06 01:32 MST: a terminal gets the header alone
+
+The table's first row packed a pipe and a terminal alike, so a tool
+whose redirect was forgotten, or a pipeline that ended without one,
+wrote its header and then the binary to the screen: 400,000 bytes
+that are not text for `gbspike n1=1000 n2=100`, at exit 0 and without
+a word (the new-user trial of 2026-12-03, issue #266). A terminal
+cannot keep a binary as data, and raw bytes can leave it in another
+character set. Ruled by the maintainer on 2026-12-05 22:43 MST, for
+release 1.1: when the output is a terminal the header alone is
+written, and the bytes held back are counted.
+
+A pipe packs as before. A writer whose stream is a terminal, the
+standard output or a terminal named as the output (`out=/dev/stdout`
+at a prompt, `/dev/tty`), writes the header text and nothing after it:
+no blank line, no separator, no binary. Every write of the binary
+succeeds and is counted, the exit status is the tool's own, and on
+exit 0 the tool says one line on stderr with the count and the two
+ways to keep the bytes, a redirect or `out=`. An `ascii_float` output
+(`gbdd form=ascii`) is text, which a terminal shows as numbers, and is
+written whole as a pipe receives it. A named output, a redirect and a
+pipe are untouched, to the byte.
+
+libgb prints nothing, so the C writer holds a binary back only for a
+caller that will say so: `gb_hold_terminal(f, &held)`
+(`src/libgb/file.c`) answers whether the handle's stream is a terminal
+and, when it is, counts into the caller's `held` what the writes hold
+back. The tool layer makes the call for every output in `gbcli_stamp`,
+where it already prints the writer's placement note, and the launcher
+prints the line through `gbcli_held_note` when the tool returns
+(`src/cli/gbcli.c`, `src/cli/main.c`). A program that uses libgb
+without that call writes to a terminal as it did. The python writer
+(`python/gabbro/io/rsf.py`, `RsfWriter`) takes a path, so its terminal
+is a path that names one: it writes the header alone, keeps the count
+in `held`, warns with an `RsfLayoutWarning`, makes no binary under
+`GB_DATAPATH` for it (it mirrored one there before, or failed on a
+seek with `pack=True`), and a block that fails no longer tries to
+unlink the device. The smoke suite (`src/cli/tests/tools_smoke.sh`)
+and `tests/io/crosscheck.py` hold both writers to this on a
+pseudo-terminal.

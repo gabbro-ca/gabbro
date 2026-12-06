@@ -50,7 +50,7 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from stat import S_ISREG
+from stat import S_ISCHR, S_ISREG
 
 import numpy as np
 
@@ -91,7 +91,8 @@ DTYPES = {
 
 
 class RsfLayoutWarning(UserWarning):
-    '''binary='beside' was asked for; filter this to silence it.'''
+    '''binary='beside' was asked for, or the output is a terminal
+    and its binary is held back; filter this to silence it.'''
 
 
 @dataclass(frozen=True)
@@ -671,6 +672,22 @@ def _one_line(what, v):
                        f'a header value is one line')
 
 
+def _is_terminal(path):
+    '''whether path names a terminal (/dev/tty, or /dev/stdout at a
+    prompt). only a character device is opened to ask, never a named
+    pipe, which would wait for its reader, nor a file.'''
+    try:
+        if not S_ISCHR(os.stat(path).st_mode):
+            return False
+        fd = os.open(path, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError:
+        return False
+    try:
+        return os.isatty(fd)
+    finally:
+        os.close(fd)
+
+
 def create(path, axes, dtype='float32', data_format=None, keys=None,
            pack=None, binary=None, history=None):
     '''write a header and return a writer whose .array you fill.
@@ -688,6 +705,12 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
 
     used as `with rsf.create(...) as w:`, a block that raises removes
     the header and the binary the writer made.
+
+    a path that names a terminal (out=/dev/stdout at a prompt) gets
+    the header text alone, as the C writer gives a terminal: the
+    binary is held back, since a terminal cannot keep it as data, the
+    writer's .held is the count of its bytes, and an RsfLayoutWarning
+    says so; .array is then memory that close() drops.
 
     the files are written in place, under their own names from the
     first byte. a reader of this process that still reads the target
@@ -707,9 +730,10 @@ class RsfWriter:
     header, or the one packed file), binary (the binary's final path,
     None when packed), in_val (what in= says), axes, shape (numpy
     order), data_format and dtype, keys (the free bindings), history
-    (the stamp lines), and array (the map to fill; indexing the
-    writer assigns into it). used as a with block, a body that raises
-    discards everything the writer made.'''
+    (the stamp lines), array (the map to fill; indexing the
+    writer assigns into it), and held (the bytes of binary held back
+    because the path is a terminal, else 0). used as a with block, a
+    body that raises discards everything the writer made.'''
 
     def __init__(self, path, axes, dtype, data_format, keys,
                  pack=None, binary=None, history=None):
@@ -771,7 +795,20 @@ class RsfWriter:
             raise RsfError("binary= takes 'beside' and nothing else; "
                            "a packed file is pack=True")
         root = os.environ.get('GB_DATAPATH')
-        if binary == 'beside':
+        nbytes = int(np.prod(self.shape)) * self.dtype.itemsize
+        ## a terminal has no place for a binary, whatever the layout
+        ## asked for, and cannot keep one as data: the header text
+        ## goes there alone and the binary is held back and counted,
+        ## as the C writer does for a tool (issue #266)
+        self.held = nbytes if _is_terminal(self.path) else 0
+        if self.held:
+            self.binary = None
+            self.in_val = 'stdin'
+            warnings.warn(f'{self.path}: is a terminal, so the header '
+                          f'alone is written and {nbytes} bytes of binary '
+                          f'are held back; name a file to keep them',
+                          RsfLayoutWarning, stacklevel=3)
+        elif binary == 'beside':
             self.binary = self.path.with_name(self.path.name + '@')
             self.in_val = self.binary.name
             warnings.warn(f'{self.path}: binary=beside: the binary will '
@@ -806,8 +843,10 @@ class RsfWriter:
         ## accounting and gb orphans watch a file at its on-disk name
         ## while it fills, and a block that fails discards it.
         self._write_header(self.path)
-        nbytes = int(np.prod(self.shape)) * self.dtype.itemsize
-        if self.binary is None:
+        if self.held:
+            ## filled like any other, and dropped at close()
+            self._array = np.zeros(self.shape, dtype=self.dtype)
+        elif self.binary is None:
             ## packed: the header text, a blank line, the separator,
             ## then the binary, exactly the bytes a tool writes to a
             ## pipe. the file is sized first so the map can be r+.
@@ -933,7 +972,8 @@ class RsfWriter:
     def close(self):
         '''flush the map; header and binary are already in place.'''
         if self._array is not None:
-            self._array.flush()
+            if not self.held:
+                self._array.flush()
             self._array = None
 
     def discard(self):
@@ -942,6 +982,8 @@ class RsfWriter:
         zeros under a healthy header, which a reader takes for data
         (the C tools' gb_discard).'''
         self._array = None
+        if self.held:
+            return                      # a terminal is not ours to remove
         for p in (self.path, self.binary):
             if p is not None:
                 Path(p).unlink(missing_ok=True)

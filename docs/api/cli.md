@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 23:56 MST
+Updated 2026-12-06 02:54 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -305,13 +305,18 @@ void gbcli_stdin_unread(const gb_args *a, const char *prog);
 
 **`gbcli_input`** returns the path of input `idx`, counted from 0:
 the file `-i` or `--input` named when there is one (and then only
-input 0 exists), else the positional argument at `idx`. It returns
+input 0 exists), else the positional argument at `idx`. A tool whose
+positionals are all inputs is the exception: when the registry gives
+it an input read by position whose count has no upper end (`one or
+more` or `two or more`: `cat`, `add`, `interleave`, `in`), the file
+`-i` names is input 0 and the positionals follow it in order. It returns
 `NULL` when there is no such argument, and when the argument is `-`.
 `NULL` means stdin, and `gb_open_read(NULL, &e)` reads stdin, so one
 line serves a file and a pipe alike.
 
-**`gbcli_ninput`** returns 1 when `-i` was given, else the number of
-positional arguments, and never less than 1. It counts every
+**`gbcli_ninput`** returns 1 when `-i` was given (1 and the
+positionals, for a tool whose positionals are all inputs), else the
+number of positional arguments, and never less than 1. It counts every
 positional, the output's too: `tool a.rsf out.rsf` gives 2. The
 tools that take any number of inputs (`cat`, `add`, `interleave`)
 therefore take no output on the command line and write to stdout,
@@ -368,7 +373,12 @@ destination is also an input, on the command line or as the file on
 stdin (`output 'a.rsf' is also an input; a tool cannot read and
 overwrite one file. write to another name, then mv`).
 
-`pos_idx` says where on the command line an output may be:
+`pos_idx` says where on the command line an output may be, the
+inputs before it counted as positionals. When `-i` or `input=` names
+the input and no positional is at `pos_idx`, a `pos_idx` above 0 is
+taken one lower, so that `tool -i in.rsf out.rsf` writes `out.rsf` as
+`tool in.rsf out.rsf` does; with two positionals the last is the
+destination, as it always was, and a third is one too many:
 
 | `pos_idx` | the command line | tools |
 |---|---|---|
@@ -446,6 +456,17 @@ int gbcli_stamp(gb_file *out, const struct gb_tool *tool,
 <version> <parameters> < <inputs>`, and sets it. It returns 0, or -1
 with `err` set. A tool calls it once for each output handle, right
 after the handle is opened.
+
+The same call prints the writer's placement note, when there is one,
+and asks the writer to hold the binary back when the handle's stream
+is a terminal (`gb_hold_terminal` of [the C API](c.md)): the header
+is then written alone, every write succeeds and is counted, and when
+the tool returns 0 the launcher prints one line on stderr through
+`gbcli_held_note`, `<tool>: the output is a terminal, so the header
+alone is written and <n> bytes of binary are held back: redirect it
+(> out.rsf) or name the output (out=out.rsf) to keep them`. A tool
+does nothing for this beyond the stamp; an `ascii_float` output is
+text and is written whole.
 
 `ninput` is how many inputs the line names after `<`: 1 in most
 tools, 0 in a generator (the line then has no `<`), 2 in `correlate`,

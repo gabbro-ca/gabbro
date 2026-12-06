@@ -1,6 +1,22 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-05 23:54 MST
+Updated 2026-12-06 01:36 MST
+
+**Change of 2026-12-06 01:36 MST, issue #70, ruled by the maintainer on
+2026-12-03: `nfac=`, a floor in units of the panel's noise floor.**
+`pickpanel` ended a curve only where the pick fell below `qmin=` times
+the panel's global maximum, a floor that scales down with a weak
+panel (D7). `qmin=` keeps its meaning, and `nfac=` beside it ends the
+curve where the pick falls below `nfac=` times $1/\sqrt{m}$, the
+noise floor of a coherence panel of $m$ live traces (sect. 3); the
+larger of the two floors decides. Its default is 0, no floor, so a
+call without it writes what it wrote. The floor belongs to a
+coherence: `nfac=` is refused on a panel made with `norm=n` or with
+`fnorm=y`, and on one whose header gives no $m$. So that `pickpanel`
+can tell, `dispersion` now writes `dispersion_norm=` and
+`dispersion_fnorm=` beside `dispersion_live=` (sect. 2), two header
+keys more on every panel and nothing else changed in it. S2 has the
+test.
 
 **Change of 2026-12-05 23:54 MST, issue #372, ruled by the maintainer on
 2026-12-05: an axis 2 with no unit is read as offsets, and said.**
@@ -160,7 +176,10 @@ $n_2$, dead traces included), so a mode travelling at $c$ has its
 per-trace phase ramps undone and sums to one over the traces
 present, and everything else sums to less. The fewest $m(\omega)$
 over the band is written to the output header as
-`dispersion_live=`. With the
+`dispersion_live=`, and beside it `dispersion_norm=` and
+`dispersion_fnorm=`, each `y` or `n` as `norm=` and `fnorm=` were
+used (added 2026-12-06 01:36 MST, issue #70), so that a reader of the panel knows
+whether it is a coherence. With the
 forward transform's $e^{-i\omega t}$ sign, a delay of $|x|/c$
 carries $e^{-i\omega |x|/c}$ and the compensating factor is
 $e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
@@ -200,7 +219,46 @@ bin in each direction at which the maximum within the corridor
 falls below `qmin=` (default 0, a fraction of the panel's global
 maximum) ends the curve on that side. Outside the curve the pick
 is written as zero. `vmin=`/`vmax=` narrow the search band further
-than the panel. Output: float, `n1` = the panel's frequency axis,
+than the panel.
+
+`nfac=` (default 0; added 2026-12-06 01:36 MST, issue #70, D7) is a second floor
+beside `qmin=`, in units of the panel's own noise floor. A panel made
+with `norm=y` and without `fnorm=` is a coherence in $[0, 1]$, and
+the sum of $m$ whitened traces with unrelated phases has a magnitude
+near $1/\sqrt{m}$ after the division by $m$, so that is where noise
+lies whatever the panel's maximum is. With `nfac=` above zero the
+curve also ends at the first bin whose corridor maximum is below
+$\mathrm{nfac}/\sqrt{m}$, $m$ being `dispersion_live=` of the panel's
+header, the fewest live traces at any frequency, which gives the
+highest floor of the band. The cut is the larger of the two floors,
+
+$$q_\mathrm{cut} = \max\left(\mathrm{qmin}\cdot\max P,\thinspace \frac{\mathrm{nfac}}{\sqrt{m}}\right),$$
+
+and the seed must clear it, as it must clear `qmin=`. `nfac=0` sets no
+floor and reads no key, so a call without it is unchanged. What each
+normalization does:
+
+- `norm=y`, `fnorm=n` (`dispersion_norm=y`, `dispersion_fnorm=n`): the
+  floor is $1/\sqrt{m}$, and `nfac=` applies.
+- `norm=n` (`dispersion_norm=n`): the panel is in the data's units.
+  Its noise level is the root mean square amplitude of the traces
+  over $\sqrt{m}$, which the panel does not carry, so $1/\sqrt{m}$
+  has no meaning there and `nfac=` is refused in one line, which names
+  `qmin=`.
+- `fnorm=y` (`dispersion_fnorm=y`): every frequency row is divided by
+  its own maximum, so the floor of each row is $1/\sqrt{m}$ over a
+  maximum the panel no longer holds, and `nfac=` is refused in one
+  line.
+- No `dispersion_live=`, or one below 1: there is no $m$, and `nfac=`
+  is refused in one line that names the key and `put`.
+- `dispersion_live=` and no `dispersion_norm=` (a panel written before
+  the key existed): the panel is read as `norm=y`, and one line on
+  stderr says so. A `dispersion_fnorm=` that is absent is read as `n`.
+
+`nfac=` belongs to `method=guided` and is refused under
+`method=ridge`, which ends on `bfac=` and `bmin=`.
+
+Output: float, `n1` = the panel's frequency axis,
 one velocity per bin; `qout=` writes the panel value at the pick,
 the curve's quality, same axis. `refout=` writes the same curve,
 under either method, as the (frequency, velocity) pairs `ref=` of
@@ -208,7 +266,11 @@ under either method, as the (frequency, velocity) pairs `ref=` of
 bins on the curve, a bin outside it left out, and the frequency of bin
 $k$ that of the panel's axis 1, $o_1 + k\thinspace d_1$. Pairs carry
 one curve, so with `refout=` the input is one panel, and one of more
-panels is refused in one line (issue #269). This is the
+panels is refused in one line (issue #269). The main output of one
+panel is itself read as `ref=` by the three, a curve on its frequency
+axis in Hz with the zeros left out, to the bytes the pairs give
+(added 2026-12-06 01:25 MST, issue #358; docs/specs/two-station-v1.md
+D9). This is the
 guided-maximum picker of every MASW practice, MASWaves included,
 made automatic by the corridor; it is not a Viterbi path and claims
 no optimality (sect. 9, D3).
@@ -288,14 +350,27 @@ examples, in ci with the first commit:
 - **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero
-  outside the curve and `qout=` are checked. `refout=` (issue #269,
+  outside the curve and `qout=` are checked. `nfac=` (issue #70,
+  `test_pickpanel_nfac`, added 2026-12-06 01:36 MST): on D7's own example, a panel of
+  131 live traces whose global maximum is 0.25 and whose ridge passes
+  through two bins at 0.08, `qmin=0.3` alone keeps those bins (its
+  cut is 0.075, the noise floor 0.0874) and `nfac=1`, alone or beside
+  it, ends the curve before them; `nfac=0.9` keeps them; the larger
+  floor decides in both directions; a seed under the floor gives no
+  curve; `nfac=0` and a panel with no keys give the picks they gave; a
+  panel with the count and no `dispersion_norm=` is picked with the
+  one line; each refusal of sect. 3 is one line and leaves no file;
+  and `dispersion` writes the two keys under each normalization, its
+  default panel picked with `nfac=2` and its `norm=n` and `fnorm=y`
+  panels refused. `refout=` (issue #269,
   `test_pickpanel_refout`): under both methods the pairs are the main
   output read back by numpy, its zeros dropped and each frequency
   $o_1 + k\thinspace d_1$, to the bit; the main output and `qout=` are
   the same with it and without, but for the history line; a curve
   with no bin on it writes $n_2 = 0$; two panels are refused with it
   and picked without it; and the pairs, as `ref=` of `pickdisp` and
-  `ftan`, give the bytes the same pairs written by numpy give.
+  `ftan`, give the bytes the same pairs written by numpy give, and
+  so does the main output given as `ref=` (issue #358).
 - **S3, `beamsteer` on a plane wave**: 16 receivers on a 4 by 4
   grid at 50 m, a band-limited plane wave at known $\vec p$
   synthesised by the same frequency-domain delay, zero-padded so
@@ -590,6 +665,18 @@ maintainers are the authors of the usage papers.
   today's behaviour is a minor. Its name, its default multiple of
   the noise floor and what a panel with `norm=n` does are fixed in
   the pull request that adds it.
+
+  **Added 2026-12-06 01:36 MST (issue #70): the parameter is `nfac=`.** The three
+  things the ruling left to the change, as it makes them. The name is
+  `nfac=`, a multiple as `bfac=` and `cfac=` of `method=ridge` are
+  multiples, of the noise floor. The default is 0, no floor, so
+  nothing written against 1.0.0 changes; no multiple is recommended
+  here, since the WA DNR numbers above want measuring again first. A
+  panel with `norm=n` has no floor of this kind, and neither has one
+  with `fnorm=y`, so `nfac=` is refused on both, and to let `pickpanel`
+  tell them `dispersion` writes `dispersion_norm=` and
+  `dispersion_fnorm=` into the panel's header. Sect. 3 has the rule
+  for each case, the panel written before those keys included.
 
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.

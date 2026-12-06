@@ -136,18 +136,38 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `7526c199` (2026-12-06) tests: the note check of #373 has room for the longest path, so gcc compiles it under -Werror
+- `b56c771c` (2026-12-06) Merge fix-followups into f-batch-4: beside -i or input=, two positionals are read as they always were, the last the output (part of #282); HISTORY kept newest first
+- `d31387b3` (2026-12-06) gb: beside -i or input=, two positionals are read as they always were, the last the output
+- `b058e6aa` (2026-12-06) Merge fix-followups into f-batch-4: pickpanel nfac=, a floor in units of the panel's noise floor (#70), a complex file is told the truth when SU is written and the sample tools refuse a type as the tools do (part of #260), and with -i or input= every positional of cat, add, interleave and in is read and the first positional of a one-input tool is the output (part of #282); HISTORY kept newest first
+- `dc03287c` (2026-12-06) pickpanel: the manual's nfac= example changes when its first number does
+- `00512ecf` (2026-12-06) Merge fix-cli-later into f-batch-4: codegen refuses a description past C99's 4095 characters (#412), --institution, --holder and --license state whose a tree under --root is (#308), and an output that is a terminal gets the header alone with the bytes held back counted (#266); HISTORY kept newest first
+- `4e8d48f5` (2026-12-06) gb: with the input named by -i or input=, the first positional is the output
+- `56d98048` (2026-12-06) Merge fix-336-107 into f-batch-4: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (#336), and one more math span renders on GitHub (part of #107); HISTORY kept newest first
+- `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
+- `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
+- `ab19dc69` (2026-12-06) libgb, cli, rsf.py: an output that is a terminal gets the header alone, and the bytes held back are counted
+- `31f5c8ec` (2026-12-06) docs: the one math span GitHub still left as text, inside an italic amendment of the qc-chain spec, renders on GitHub as on the site (issue #107)
+- `90d1407e` (2026-12-06) pickpanel: nfac=, a floor in units of the panel's own noise floor, beside qmin=
+- `38e1445e` (2026-12-06) docs: the rebuild guide, ADR 0019 and PLAN.md sect. 6.4 state the wait before a large read (issue #336)
 - `7b12d29f` (2026-12-06) Merge f-batch-3: header numbers that do not parse are said (closes #373), an action's output is not recorded under the wrong code (closes #338, #333), volgrid counts what it clamps and fills (closes #374), and a station table says elevation or depth (closes #371); HISTORY kept newest first
 - `1638a41a` (2026-12-06) tests: the dispersion check of #372 writes its master by hand where scipy is missing
+- `351b443d` (2026-12-06) flow: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (issue #336)
+- `88713fd1` (2026-12-06) cat, add, interleave, in: a file named beside -i or input= is read too
 - `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first
 - `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
 - `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth
+- `dacbbeb7` (2026-12-06) flow: a check holds that a plain task of in writes its report
+- `60c08ac5` (2026-12-06) in: a file named beside -i or input= is reported on too
+- `2dd82fd7` (2026-12-06) codegen, stamp_headers: --institution, --holder and --license state whose a tree under --root is
 - `d7320496` (2026-12-06) Merge flow-action-identity into f-batch-3: a task whose action runs code that is not the text of its file runs and is not recorded (#338), the identity walk reads an action's file itself (#333), and a plain task's tool is started on /dev/null (part of #248); HISTORY kept newest first
 - `7683a300` (2026-12-06) flow: a plain task's tool is started on /dev/null, not on the stdin of whatever started the run
 - `61ac7c17` (2026-12-06) Merge ci-leg-timeout into f-batch-3: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue (#423); HISTORY kept newest first
 - `c8196329` (2026-12-06) ci: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue
 - `845012f3` (2026-12-06) Merge fix-373-header-numbers into f-batch-3: a d<i> or o<i> that is not a number reads as its default, and each reader now says so (#373); HISTORY kept newest first
+- `4a720c43` (2026-12-06) convert, the tool-writing pages: a complex file is told the truth when SU is written, and the sample tools refuse a type as the tools do
 - `222d1d6b` (2026-12-06) volgrid: the DEM's clamped nodes and filled nodata are counted on stderr
 - `2cea14c2` (2026-12-06) flow: the identity walk reads an action's file itself, not python's cache of its lines
+- `f14f80fa` (2026-12-06) codegen: a description past the 4095 characters of one C99 string literal is refused, the tool and its length named
 - `43c31e42` (2026-12-06) rsf: a d<i> or o<i> that is not a number reads as its default, and each reader now says so
 - `edbd28e0` (2026-12-06) flow: a task whose action runs code that is not the text of its file runs and is not recorded
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first

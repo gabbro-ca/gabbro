@@ -6,7 +6,7 @@
 A dispersion curve from a panel: the guided maximum, or a tracked ridge.
 
 ```sh
-gbpickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf
+gbpickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf
 gbpickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf
 gbpickpanel corr=0.1 < panel.rsf > curve.rsf
 ```
@@ -34,9 +34,17 @@ whose pick falls below qmin=, a fraction of the panel's largest
 value, ends the curve there, and the seed must clear it. Under
 norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for
 the m traces live at a frequency (dispersion writes the fewest as
-dispersion_live=), so check that qmin= times the panel maximum is
-above that floor, or the curve can follow noise while appearing
-guarded.
+dispersion_live=), and on a weak panel qmin= times the panel
+maximum can be below that floor, so the curve follows noise while
+appearing guarded. nfac= sets a second floor in units of that noise
+floor: a pick below nfac/sqrt(m) ends the curve as well, the larger
+of the two floors deciding, and nfac=0, the default, sets none. It
+reads m from dispersion_live= and is refused on a panel without it,
+on one made with norm=n (dispersion_norm=n), whose values are in the
+data's units, and on one made with fnorm=y (dispersion_fnorm=y),
+whose rows are each divided by their own maximum: neither has that
+noise floor. A panel whose header does not say how it was normalized
+is read as norm=y, and one line on stderr says so.
 
 method=ridge is the maintainer's continuity-tracked ridge, a path
 search (docs/specs/panel-ridge-v1.md, ADR 0073). Its states are each
@@ -74,6 +82,7 @@ only; run dd first for anything else.
 | `f0=` | float | the panel's maximum | the frequency the curve starts from, in axis-1 units; under method=ridge the bin the seed is taken in |
 | `corr=` | float | 0.2 | method=guided: the corridor, each pick within this fraction of the previous pick on either side |
 | `qmin=` | float | 0 | method=guided: a pick below this fraction of the panel's largest value ends the curve on its side |
+| `nfac=` | float | 0 | method=guided: a pick below this many times the panel's noise floor, 1/sqrt(m) for the m live traces of dispersion_live=, ends the curve on its side; 0 sets no such floor |
 | `vmin=` | float | the axis | the lowest velocity searched, in axis-2 units |
 | `vmax=` | float | the axis | the highest velocity searched, in axis-2 units |
 | `qout=` | string | `-` | where to write the panel value at every pick: float, the curve's axes |
@@ -138,6 +147,20 @@ prints:
 
 ```
 0:             1            2            2            2
+```
+
+**A weak panel of 131 traces: nfac=1 ends the curve at the noise floor, 0.087, before the bin at 0.08 that qmin=0.3 keeps**
+
+```sh
+gbmath n1=4 n2=3 d1=1 d2=1 o2=1 result="exp(-0.57*x1-9*(x2-2)^2)/4" |
+gbput dispersion_live=131 dispersion_norm=y > weak.rsf
+gbpickpanel nfac=1 qmin=0.3 < weak.rsf | gbdisfil
+```
+
+prints:
+
+```
+0:             2            2            0            0
 ```
 
 **A parameter of the other method is refused**

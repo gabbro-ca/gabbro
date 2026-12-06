@@ -82,6 +82,8 @@ EXEMPT = {
         'the pair geometry it prints does not depend on the band',
     ('pickdisp', 'The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref='):
         'the pair geometry it prints does not depend on the band; the example shows that ref= takes the pairs pickpanel refout= writes',
+    ('pickdisp', 'The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out and counted'):
+        'the pair geometry it prints does not depend on the band; the example shows that ref= takes the curve pickpanel writes',
     ('spike', 'One spike of height 3 at sample 2'):
         'the expect is the whole output at n1=5; a longer axis adds lines after it, and the gate matches lines, not the whole output',
     ('winselect', 'stat=stalta judges each window against its neighbours'):

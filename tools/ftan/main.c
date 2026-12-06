@@ -62,6 +62,10 @@ static const char *const okey[NSIDE] = {
     "phaseout", "snrout", "asymout", "energyout", "margout", "nstkout", "pairout"
 };
 
+/* what ref= may be, the words of its refusals */
+#define REF_LAYOUT "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), " \
+                   "n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz"
+
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, PROG ": %s\n", msg);
@@ -120,6 +124,34 @@ static double ref_at(const float *cf, const double *cd, int np, double f)
         if (f <= f1) return v0 + (f - f0) / (f1 - f0) * (v1 - v0);
     }
     return grid_at(cf, cd, 2 * (size_t)np - 1);
+}
+
+/* a ref= of one axis in Hz, the curve pickpanel writes (issue #358):
+ * its n values, read into the second half of a buffer of 2 n, float
+ * (cf) or double (cd), become (frequency, velocity) pairs from the
+ * front. bin k is at o1 + k d1 in the file's type, the product rounded
+ * before the sum as two statements keep it (clang fuses a multiply-add
+ * within one): the frequency pickpanel refout= writes. a bin of zero
+ * is outside the curve and left out. a pair is written no further
+ * than the place of the bin it is made from. returns the count of
+ * pairs. */
+static int curve_pairs(float *cf, double *cd, int n, double o1, double d1)
+{
+    int k, np = 0;
+
+    for (k = 0; k < n; k++) {
+        const size_t o = 2 * (size_t)np;
+        const double v = grid_at(cf, cd, (size_t)n + (size_t)k);
+        double       f;
+
+        if (v == 0.0) continue;
+        f  = (double)k * d1;
+        f += o1;
+        grid_put(cf, cd, o, f);
+        grid_put(cf, cd, o + 1, v);
+        np++;
+    }
+    return np;
 }
 
 /* n samples into a float buffer, or a double one when db is not NULL
@@ -286,11 +318,11 @@ int gb_tool_ftan(int argc, char **argv)
     ftan_work  **wk = NULL;
     double     **sc = NULL;
     ftan_cpx   **stk = NULL;
-    gb_axis      ax1, af, ap;
+    gb_axis      ax1, af, ap, axc;
     double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, dmin, dmax;
     double       mutev, muter0, mutesmax, stackr, stackwl, t0;
     int          nf, side, after, t0mute, pad, nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nfft;
-    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl, pdbl = 0;
+    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl, pdbl = 0, oneax;
     size_t       ng, slabn, i;
     long long    nmeas = 0, nboth = 0, nfar = 0, nstk = 0, nbad = 0;
     int          rc = 0;
@@ -472,16 +504,50 @@ int gb_tool_ftan(int argc, char **argv)
     }
     cf = gb_open_read(gbcli_str(&a, "ref", NULL), &e);
     if (cf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-    nrp = (int)(gb_size(cf) / 2);
-    if (gb_axis_get(cf, 1).n != 2 || nrp < 2) {
-        rc = fail_msg("ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), "
-                      "n2 >= 2 points");
+    /* pairs, or one axis in Hz, the curve pickpanel writes, read as the
+     * pairs of its bins (issue #358). one axis with another unit or
+     * none cannot be told from pairs written in a row, and is refused
+     * with what to add (issue #271) */
+    axc   = gb_axis_get(cf, 1);
+    oneax = gb_size(cf) == (int64_t)axc.n;
+    if (oneax && (axc.unit == NULL || strcmp(axc.unit, "Hz") != 0)) {
+        const int has = axc.unit != NULL && axc.unit[0] != '\0';
+
+        fprintf(stderr, PROG ": " REF_LAYOUT "; ref=%s has one axis of %d values and %s%s, so "
+                "give it unit1=Hz with put if o1 and d1 place its bins in Hz\n",
+                gbcli_str(&a, "ref", NULL), axc.n, has ? "unit1=" : "no unit1",
+                has ? axc.unit : "");
+        rc = 1;
         goto done;
     }
+    nrp = oneax ? axc.n : (int)(gb_size(cf) / 2);
+    if ((!oneax && axc.n != 2) || nrp < 2) { rc = fail_msg(REF_LAYOUT); goto done; }
     if (gb_real_kind(cf) == GB_REAL_DOUBLE) dcrv = malloc(2 * (size_t)nrp * sizeof *dcrv);
     else                                    crv  = malloc(2 * (size_t)nrp * sizeof *crv);
     if (crv == NULL && dcrv == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(cf, crv, dcrv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (oneax) {
+        const int nbin = nrp;
+
+        if (read_all(cf, crv ? crv + nbin : NULL, dcrv ? dcrv + nbin : NULL, (size_t)nbin,
+                     &e) != 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
+        nrp = curve_pairs(crv, dcrv, nbin, axc.o, axc.d);
+        if (nrp < 2) {
+            fprintf(stderr, PROG ": ref=%s holds %d of its %d frequency bins on the curve, the "
+                    "rest zero, where a reference needs two\n", gbcli_str(&a, "ref", NULL),
+                    nrp, nbin);
+            rc = 1;
+            goto done;
+        }
+        if (nrp < nbin)
+            fprintf(stderr, PROG ": ref=%s: %d of its %d frequency bins are zero, outside the "
+                    "curve, and left out\n", gbcli_str(&a, "ref", NULL), nbin - nrp, nbin);
+    } else if (read_all(cf, crv, dcrv, 2 * (size_t)nrp, &e) != 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
     for (q = 0; q < nrp; q++) {
         size_t j  = 2 * (size_t)q;
         double fq = grid_at(crv, dcrv, j), vq = grid_at(crv, dcrv, j + 1);

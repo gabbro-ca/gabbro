@@ -755,6 +755,27 @@ def test_report_output(build, work):
     check('[control] in reports on every file it is given',
           p.returncode == 0 and f'{a}:\n' in p.stdout and f'{b}:\n' in p.stdout,
           f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    ## and so with -i or input= beside positionals: the file it names
+    ## first, then the others, none dropped without a word (found with
+    ## issue #282).
+    both = p.stdout
+    for what, argv in [('-i a b', ['-i', a, b]),
+                       ('input=a b', [f'input={a}', b]),
+                       ('b -i a', [b, '-i', a])]:
+        p = run(build, 'in', *argv)
+        check(f'in {what} reports on a and then on b, as in a b does',
+              p.returncode == 0 and p.stderr == '' and p.stdout == both,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    p = run(build, 'in', '-i', a, gone, b)
+    check('in -i a nosuch b reports on a and b, names the one not there '
+          'and exits 1',
+          p.returncode == 1 and p.stdout == both
+          and p.stderr.startswith('in: cannot open '),
+          f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    p = run(build, 'in', '-i', a, b, f'output={b}')
+    check('in -i a b refuses a report written over b, an input',
+          p.returncode == 1 and p.stdout == '' and 'is also an input' in p.stderr,
+          f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
 
     for tool, args in calls.items():
         ref = run(build, tool, *args, a)
@@ -1481,6 +1502,160 @@ def test_add(build, work):
         check(f'add {" ".join(args) or "plain"} matches numpy',
               np.allclose(got, ref, rtol=1e-6, atol=1e-9),
               f'max diff {np.max(np.abs(got - ref))}')
+
+
+## ---- the file -i names, beside positionals -------------------------
+## cat, add and interleave read every positional as an input, and the
+## file -i or input= names is the first of them: a positional beside
+## it used to go unread without a word, at exit 0 for cat and add
+## (found with issue #282). each call is held to numpy on (x, y) in
+## that order, and to the bytes the call with two positionals writes.
+
+def named_input_checks(build, work, tool, args, ref):
+    rng  = np.random.default_rng(20261206)
+    x, y = (rng.standard_normal((4, 6)).astype('=f4') for _ in 'xy')
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None)]
+    fx, fy = work / f'ni_{tool}_x.rsf', work / f'ni_{tool}_y.rsf'
+    write_input(fx, x, axes)
+    write_input(fy, y, axes)
+    want = ref(x.astype('=f8'), y.astype('=f8'))
+    out  = work / f'ni_{tool}_out.rsf'
+    p    = run(build, tool, *args, 'pack=y', fx, fy, '-o', out)
+    same = out.read_bytes() if p.returncode == 0 else None
+    for what, argv in [('-i x y', ['-i', fx, fy]),
+                       ('input=x y', [f'input={fx}', fy]),
+                       ('y -i x', [fy, '-i', fx])]:
+        out.unlink(missing_ok=True)
+        p   = run(build, tool, *args, 'pack=y', *argv, '-o', out)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'{tool} {what} reads x and then y, as {tool} x y does',
+              got is not None and p.stderr == '' and got.shape == want.shape
+              and np.allclose(got, want, rtol=1e-6, atol=1e-9)
+              and out.read_bytes() == same,
+              f'exit {p.returncode}, shape {None if got is None else got.shape} '
+              f'vs {want.shape}: {p.stderr!r}')
+    ## the output may not be one of them, the positional included
+    keep = fy.read_bytes()
+    p    = run(build, tool, *args, '-i', fx, fy, '-o', fy)
+    check(f'{tool} -i x y refuses an output written over y',
+          p.returncode == 1 and 'is also an input' in p.stderr
+          and fy.read_bytes() == keep,
+          f'exit {p.returncode}: {p.stderr!r}')
+
+
+def test_cat_named_input(build, work):
+    named_input_checks(build, work, 'cat', ['axis=3'],
+                       lambda x, y: np.stack([x, y], axis=0))
+
+
+def test_add_named_input(build, work):
+    named_input_checks(build, work, 'add', [], lambda x, y: x + y)
+    named_input_checks(build, work, 'add', ['scale=2,-1'],
+                       lambda x, y: 2 * x - y)
+
+
+def test_interleave_named_input(build, work):
+    named_input_checks(build, work, 'interleave', ['axis=2'],
+                       lambda x, y: np.stack([x, y], axis=1).reshape(8, 6))
+
+
+## ---- the output beside an input -i names ---------------------------
+## with the input named by -i or input=, the first positional of a tool
+## of one input and an output is the output, as out= would name it. it
+## used to go unread: the result went to the standard output and the
+## file was never made, without a word (found with issue #282). tools of
+## different families, and velbody for the python-backed ones, which
+## always read it so [control]; velbody says what it did on stderr, and
+## the same-file rule of the C tools is not its own.
+
+def test_named_input_output(build, work):
+    v = ns_field(11)
+    ns_write(work / 'no_v.rsf', v, ns_axes(v.shape))
+    x = work / 'no_x.rsf'
+    run(build, 'spike', 'n1=40', 'n2=6', 'k1=7', 'mag=3', 'pack=y', out=x)
+    flt = work / 'no_f.rsf'
+    run(build, 'spike', 'n1=3', 'pack=y', out=flt)
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+
+    def raw(tool, *args):
+        """run() with the standard output as bytes: before the fix it
+        held the result, which is no text."""
+        return subprocess.run([str(Path(build) / 'gb'), tool] + [str(a) for a in args],
+                              stdin=subprocess.DEVNULL, capture_output=True, env=env)
+
+    velb = ['op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=200', 'r2=320']
+    for tool, args, src, control in [('scale', ['dscale=2'], x, ''),
+                                     ('window', ['n1=5', 'f1=4'], x, ''),
+                                     ('smooth', ['rect1=3'], x, ''),
+                                     ('math', ['result=2*input'], x, ''),
+                                     ('velbody', velb, work / 'no_v.rsf', '[control] ')]:
+        ref, out = work / f'no_{tool}_ref.rsf', work / f'no_{tool}_out.rsf'
+        p    = raw(tool, *args, 'pack=y', src, ref)
+        want = ref.read_bytes() if p.returncode == 0 and ref.exists() else None
+        for what, argv in [('-i x out', ['-i', src, out]),
+                           ('input=x out', [f'input={src}', out]),
+                           ('out -i x', [out, '-i', src])]:
+            out.unlink(missing_ok=True)
+            p = raw(tool, *args, 'pack=y', *argv)
+            check(f'{control}{tool} {what} writes out, the bytes {tool} x out writes, and '
+                  f'nothing on stdout',
+                  want is not None and p.returncode == 0 and p.stdout == b''
+                  and (p.stderr == b'' or control) and out.exists()
+                  and out.read_bytes() == want,
+                  f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, '
+                  f'out {"there" if out.exists() else "not there"}: {p.stderr[:200]!r}')
+        ## the same-file rule holds for that positional, and a second is one too many
+        keep = Path(src).read_bytes()
+        if not control:
+            p = raw(tool, *args, '-i', src, src)
+            check(f'{tool} -i x x refuses an output that is its input',
+                  p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
+                  and Path(src).read_bytes() == keep,
+                  f'exit {p.returncode}: {p.stderr[:200]!r}')
+        ## with two positionals beside -i the call is read as it always
+        ## was, the last the output and the first not made: the flow
+        ## engine writes a plain task so when a parameter names its
+        ## input (docs/guide/formats.md). the python-backed tools take
+        ## every file before the last for an input, and refuse.
+        other, last = work / 'no_other.rsf', work / 'no_last.rsf'
+        for f in (other, last):
+            f.unlink(missing_ok=True)
+        p = raw(tool, *args, 'pack=y', '-i', src, other, last)
+        if control:
+            check(f'{control}{tool} -i x other last is refused, and writes nothing',
+                  p.returncode == 1 and p.stdout == b'' and not other.exists()
+                  and not last.exists(), f'exit {p.returncode}: {p.stderr[:200]!r}')
+        else:
+            check(f'{tool} -i x other last writes last as before, and other is not made',
+                  want is not None and p.returncode == 0 and p.stdout == b''
+                  and not other.exists() and last.exists()
+                  and last.read_bytes() == want,
+                  f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, last '
+                  f'{"there" if last.exists() else "not there"}: {p.stderr[:200]!r}')
+            extra = work / 'no_extra.rsf'
+            for f in (other, last, extra):
+                f.unlink(missing_ok=True)
+            p = raw(tool, *args, '-i', src, other, last, extra)
+            check(f'{tool} -i x other last extra is refused, and writes nothing',
+                  p.returncode == 1 and p.stdout == b''
+                  and not any(f.exists() for f in (other, last, extra)),
+                  f'exit {p.returncode}: {p.stderr[:200]!r}')
+        ## with no positional the output is still the standard output
+        p = raw(tool, *args, 'pack=y', '-i', src)
+        if tool != 'velbody':
+            check(f'[control] {tool} -i x alone writes to the standard output',
+                  p.returncode == 0 and len(p.stdout) > 0, p.stderr[:200])
+
+    ## [control] tools of two inputs keep their refusal with -i
+    for tool, msg in [('convolve', 'two inputs: the data and the filter'),
+                      ('correlate', 'two inputs to correlate')]:
+        out = work / f'no_{tool}_out.rsf'
+        p   = raw(tool, '-i', x, flt, out)
+        check(f'[control] {tool} -i x f out is refused as before',
+              p.returncode == 1 and p.stdout == b'' and not out.exists()
+              and p.stderr.decode() == f'{tool}: {msg}\n',
+              f'exit {p.returncode}: {p.stderr[:200]!r}')
 
 
 ## ---- math ----------------------------------------------------------
@@ -7505,6 +7680,90 @@ def pd_ref(work, fr, vr, name='pd_ref.rsf'):
     return p
 
 
+## ---- ref= as a curve on its frequency axis (issue #358) --------------
+## pickdisp, ftan and eikonal read a ref= of one axis whose unit is Hz
+## as the curve pickpanel writes: bin k at o1 + k d1 in the file's
+## type, its sample the velocity, a bin of zero left out. each tool's
+## group holds it to the same curve written as pairs by numpy.
+
+RC_LAYOUT = ('ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 '
+             'points, or one axis of a velocity per frequency bin, unit1=Hz')
+
+
+def rc_files(work, tag, o1, d1, vals, unit='Hz', dbl=False, unit2=None):
+    '''a curve of one velocity per bin of a frequency axis, and the same
+    curve as (frequency, velocity) pairs by numpy, float or double:
+    (curve path, pairs path, the count of pairs)'''
+    v   = np.asarray(vals, dtype='=f8' if dbl else '=f4')
+    fq  = (o1 + d1 * np.arange(len(v))).astype(v.dtype)     # [Hz]
+    on  = v != 0
+    prs = np.column_stack([fq[on], v[on]])
+    put = write_double if dbl else write_input
+    cur, par = work / f'rc_{tag}_curve.rsf', work / f'rc_{tag}_pairs.rsf'
+    put(cur, v, [rsf.Axis(len(v), d1, o1, 'Frequency', unit)])
+    put(par, prs, [rsf.Axis(2, 1.0, 0.0, None, unit2), rsf.Axis(len(prs), 1.0, 0.0, None, None)])
+    return cur, par, len(prs)
+
+
+def rc_same(a, b):
+    '''two runs' outputs, name to array, hold the same types and bytes,
+    and not zeros alone'''
+    return (a is not None and b is not None and a.keys() == b.keys()
+            and all(a[k].dtype == b[k].dtype and a[k].tobytes() == b[k].tobytes() for k in a)
+            and any(bool(np.any(x != 0)) for x in a.values()))
+
+
+def ref_curve_checks(work, tool, go, o1, d1, vals):
+    '''issue #358 for one tool. go(ref) runs it on a case whose outputs
+    move with the reference and returns (process, name to array, or
+    None); vals is a curve with bins of zero in it.'''
+    v     = np.asarray(vals, float)
+    n, nz = len(v), int(np.sum(v == 0))
+    g0    = None
+    for kind, dbl in (('float', False), ('double', True)):
+        cur, par, _ = rc_files(work, f'{tool}_{kind}', o1, d1, v, dbl=dbl)
+        pc, gc = go(cur)
+        pp, gp = go(par)
+        check(f'{tool} a {kind} ref= of one axis in Hz is read as the curve on its frequency '
+              'axis: every output holds the bytes of the same curve given as pairs (issue #358)',
+              pc.returncode == 0 and pp.returncode == 0 and rc_same(gc, gp),
+              pc.stderr[-300:] + pp.stderr[-300:])
+        check(f'{tool} counts on stderr the bins of zero a {kind} curve leaves out',
+              f'{tool}: ref={cur}: {nz} of its {n} frequency bins are zero, outside the curve, '
+              'and left out' in pc.stderr.splitlines() and nz > 0, pc.stderr[-300:])
+        g0 = gp if g0 is None else g0
+    ## the same velocities one bin up the axis are another reference:
+    ## the outputs move, so the equalities above are held by the axis
+    cur, _, _ = rc_files(work, f'{tool}_up', o1 + d1, d1, v)
+    pu, gu = go(cur)
+    check(f'[control] {tool} the same velocities one bin up the frequency axis give other bytes',
+          pu.returncode == 0 and g0 is not None and gu is not None and not rc_same(gu, g0),
+          pu.stderr[-300:])
+    ## pairs keep their reading whatever unit1 says
+    _, par, _ = rc_files(work, f'{tool}_hz', o1, d1, v, unit2='Hz')
+    ph, gh = go(par)
+    check(f'[control] {tool} n1 = 2 on two axes is read as pairs as before, unit1=Hz or not',
+          ph.returncode == 0 and rc_same(gh, g0), ph.stderr[-300:])
+    ## one axis with another unit or none cannot be told from pairs
+    ## written in a row (issue #271): refused in one line, with what to add
+    for unit, has in ((None, 'no unit1'), ('s', 'unit1=s')):
+        cur, _, _ = rc_files(work, f'{tool}_u{unit}', o1, d1, v, unit=unit)
+        pr, _ = go(cur)
+        check(f'{tool} refuses a ref= of one axis with {has} in one line that says what to add',
+              pr.returncode != 0 and pr.stderr.strip() == f'{tool}: {RC_LAYOUT}; ref={cur} has '
+              f'one axis of {n} values and {has}, so give it unit1=Hz with put if o1 and d1 '
+              'place its bins in Hz', pr.stderr[-400:])
+    lone = np.zeros(n)
+    k    = int(np.flatnonzero(v)[0])
+    lone[k] = v[k]
+    cur, _, _ = rc_files(work, f'{tool}_lone', o1, d1, lone)
+    pr, _ = go(cur)
+    check(f'{tool} refuses a curve with one bin on it in one line',
+          pr.returncode != 0 and pr.stderr.strip() == f'{tool}: ref={cur} '
+          f'holds 1 of its {n} frequency bins on the curve, the rest zero, where a reference '
+          'needs two', pr.stderr[-400:])
+
+
 def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
@@ -7704,24 +7963,39 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
-    ## a ref= of one axis is refused in ftan's words, whatever its count:
-    ## the curve pickpanel writes (one velocity per frequency bin) with
-    ## velocities rising was read as (velocity, velocity) points (issue
-    ## #271). n1 = 2 with a trailing axis of one is still a curve.
+    ## a ref= of one axis with no unit is refused in ftan's words,
+    ## whatever its count: twenty velocities rising were read two by
+    ## two as (velocity, velocity) points (issue #271), and nothing in
+    ## the file tells them from pairs written in a row. n1 = 2 with a
+    ## trailing axis of one is still a curve.
     for vals, what in [(np.linspace(920.0, 1010.0, 20), 'twenty rising'),
                        (np.linspace(1010.0, 920.0, 20), 'twenty falling'),
                        (np.linspace(920.0, 1010.0, 19), 'nineteen')]:
         ref1 = work / 'pd_ref_one.rsf'
         write_input(ref1, vals.astype('=f4'),
-                    [rsf.Axis(len(vals), 0.25, 1.0, 'Frequency', 'Hz')])
+                    [rsf.Axis(len(vals), 0.25, 1.0, None, None)])
         p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref1}', 'fmin=2',
                 'fmax=7', 'vmin=800', 'vmax=2500', src, out=out)
-        check(f'pickdisp T4 refuses a ref= of one axis ({what} values) in one '
-              'line, as ftan does (issue #271)',
+        check(f'pickdisp T4 refuses a ref= of one axis and no unit ({what} values) in '
+              'one line, as ftan does (issue #271)',
               p.returncode != 0 and len(p.stderr.strip().splitlines()) == 1 and
-              'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
-              f'n2 >= 2 points; ref={ref1} has one axis of {len(vals)} values'
+              f'{RC_LAYOUT}; ref={ref1} has one axis of {len(vals)} values and no unit1'
               in p.stderr, p.stderr[-300:])
+    ## with unit1=Hz the axis says where each velocity is, and the file
+    ## is read as the curve pickpanel writes (issue #358): a reference
+    ## bowed about c0, so the quality of T1's picks moves with it
+    def pd_go(rf):
+        outs = {k: work / f'pd_rc_{k}.rsf' for k in ('out', 'q', 'tier', 'pairs', 'zc')}
+        p    = run(build, 'pickdisp', f'recs={recs}', f'ref={rf}', 'fmin=2', 'fmax=7',
+                   'vmin=800', 'vmax=2500', 'nv=341', f'qout={outs["q"]}',
+                   f'tierout={outs["tier"]}', f'pairout={outs["pairs"]}',
+                   f'zcout={outs["zc"]}', src, out=outs['out'])
+        return p, ({k: read_output(v) for k, v in outs.items()} if p.returncode == 0 else None)
+
+    fb  = 0.7 + 0.3 * np.arange(26)                         # [Hz]
+    vb  = c0 - 20.0 + 5.0 * (fb - 4.5) ** 2                 # [m/s]
+    vb[[0, 1, 10, 25]] = 0.0
+    ref_curve_checks(work, 'pickdisp', pd_go, 0.7, 0.3, vb)
     ref3d = work / 'pd_ref_3d.rsf'
     write_input(ref3d, np.column_stack([[1.0, 8.0], [c0, c0]]).astype('=f4')[None],
                 [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, 'Point', None),
@@ -11820,6 +12094,18 @@ def test_ftan(build, work):
               'as numpy has it',
               same and bool(g['group'][0, 0] > 0) == kept, p.stderr if g is None else
               f'{g["group"][0, 0]} {g["snr"][0, 0]} numpy {rn["group"][0, 0]} {rn["snr"][0, 0]}')
+    ## ref= as the curve pickpanel writes (issue #358), on F1's packets:
+    ## a reference falling through 1090 m/s at 1 Hz, whose bin there is
+    ## zero, so the band reads between its neighbours as the pairs do
+    fb  = 0.3 + 0.1 * np.arange(14)                         # [Hz]
+    vb  = 1160.0 - 100.0 * (fb - 0.3)                       # [m/s]
+    vb[[0, 1, 7, 13]] = 0.0
+    def ft_go(rf):
+        p, g = ft_run(build, work, 'rc', vp, rp, f'ref={rf}', 'fmin=1', 'fmax=1', 'nf=1',
+                      'phi0=0', *win)
+        return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
+
+    ref_curve_checks(work, 'ftan', ft_go, 0.3, 0.1, vb)
     p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a missing ref=',
@@ -12065,6 +12351,17 @@ def test_eikonal(build, work):
                     if got is not None else None)
     check('eikonal E1 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## E1, ref= as the curve pickpanel writes (issue #358), on E1's
+    ## volume: E1's reference on a frequency axis float32 cannot hold,
+    ## the bin beside the first band zero. a double curve makes the
+    ## maps double, as double pairs do
+    fb  = 1.3 + 0.4 * np.arange(12)                         # [Hz]
+    vb  = 1080.0 - 40.0 * (fb - 1.0) / 7.0                  # [m/s]
+    vb[[0, 5, 11]] = 0.0
+    ref_curve_checks(work, 'eikonal',
+                     lambda rf: ek_run(build, work, 'rc', vp, rp, *base, f'ref={rf}',
+                                       'stackr=300'), 1.3, 0.4, vb)
 
     ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
     ## reference 1e-9 m/s off float32's, each as native_double, alone and
@@ -13163,6 +13460,132 @@ def test_pickpanel_ridge(build, work):
     check('pickpanel R6 a refusal leaves nothing behind', not (work / 'rg_refused.rsf').exists())
 
 
+## ---- pickpanel nfac= -----------------------------------------------
+## the second floor of the guided maximum, in units of the panel's own
+## noise floor, 1/sqrt(m) for m live traces (issue #70; D7 and sect. 3
+## of docs/specs/surface-wave-v1.md). the panel is the spec's example:
+## 131 traces, a global maximum of 0.25, so qmin=0.3 cuts at 0.075,
+## below the noise floor of 0.0874, and keeps the two bins at 0.08.
+
+NF_RIDGE = [0.05, 0.08, 0.12, 0.2, 0.25, 0.2, 0.12, 0.08, 0.05]
+
+
+def nf_panel(work, tag, keys):
+    """a ridge of the values NF_RIDGE at 350 over a background of 0.01,
+    with the header keys given."""
+    nk, nv = len(NF_RIDGE), 11
+    arr = np.full((nv, nk), 0.01, dtype='=f4')
+    arr[5, :] = NF_RIDGE
+    pin = work / f'nf_{tag}.rsf'
+    with rsf.create(pin, axes=[rsf.Axis(nk, 0.5, 1.0, 'Frequency', 'Hz'),
+                               rsf.Axis(nv, 50.0, 100.0, 'Velocity', 'm/s')],
+                    data_format='native_float', keys=keys) as w:
+        w.array[:] = arr
+    return pin
+
+
+def test_pickpanel_nfac(build, work):
+    coh  = {'dispersion_live': '131', 'dispersion_norm': 'y',
+            'dispersion_fnorm': 'n'}
+    pin  = nf_panel(work, 'coh', coh)
+    cur  = work / 'nf_curve.rsf'
+    on   = lambda lo, hi: [350.0 if lo <= k <= hi else 0.0
+                           for k in range(len(NF_RIDGE))]
+    for args, want, why in [
+        (['qmin=0.3'],             on(1, 7), 'qmin=0.3 alone cuts at 0.075 and '
+                                             'keeps the bins at 0.08, under the noise floor'),
+        (['qmin=0.3', 'nfac=1'],   on(2, 6), 'nfac=1 beside it cuts at 1/sqrt(131)'),
+        (['nfac=1'],               on(2, 6), 'nfac=1 alone cuts there too'),
+        (['nfac=0.9'],             on(1, 7), 'nfac=0.9 cuts at 0.0786, under 0.08'),
+        (['qmin=0.6', 'nfac=1'],   on(3, 5), 'the larger floor decides, here qmin=0.6'),
+        (['qmin=0.3', 'nfac=1.5'], on(3, 5), 'the larger floor decides, here nfac=1.5'),
+        (['nfac=3'],               on(1, 0), 'a seed under the floor gives no curve'),
+    ]:
+        p   = run(build, 'pickpanel', *args, pin, out=cur)
+        got = read_output(cur).ravel().tolist() if p.returncode == 0 else None
+        check(f'pickpanel nfac: {why}', got == want and p.stderr == '',
+              f'exit {p.returncode}: {got} {p.stderr!r}')
+
+    ## the default sets no floor and reads no key: a panel with none of
+    ## them gives the picks it gave, with nfac=0 written out or not
+    bare = nf_panel(work, 'bare', {})
+    outs = []
+    for args in ([], ['nfac=0']):
+        p = run(build, 'pickpanel', 'qmin=0.3', *args, bare, out=cur)
+        outs.append(read_output(cur).ravel().tolist() if p.returncode == 0 else None)
+        check(f'pickpanel nfac: a panel with no keys is picked as before'
+              f'{", nfac=0 written out" if args else ""}',
+              outs[-1] == on(1, 7) and p.stderr == '',
+              f'exit {p.returncode}: {outs[-1]} {p.stderr!r}')
+
+    ## a panel made before dispersion wrote how it was normalized has
+    ## the count alone: it is read as a coherence, and one line says so
+    p   = run(build, 'pickpanel', 'nfac=1', nf_panel(work, 'old', {'dispersion_live': '131'}),
+              out=cur)
+    got = read_output(cur).ravel().tolist() if p.returncode == 0 else None
+    check('pickpanel nfac: a panel with the count and no dispersion_norm= is read as '
+          'norm=y, in one line',
+          got == on(2, 6) and p.stderr.count('\n') == 1
+          and 'no dispersion_norm=' in p.stderr and 'norm=y' in p.stderr,
+          f'exit {p.returncode}: {got} {p.stderr!r}')
+
+    ## where the floor has no meaning, or cannot be computed, the
+    ## parameter is refused in one line and nothing is written
+    for tag, keys, args, msg in [
+        ('nolive', {'dispersion_norm': 'y'}, ['nfac=1'], 'the header has no dispersion_live='),
+        ('normn', dict(coh, dispersion_norm='n'), ['nfac=1'],
+         'nfac= has no meaning on a panel made with norm=n'),
+        ('fnormy', dict(coh, dispersion_fnorm='y'), ['nfac=1'],
+         'nfac= has no meaning on a panel made with fnorm=y'),
+        ('coh', coh, ['nfac=-1'], 'nfac=-1 must not be negative'),
+        ('coh', coh, ['method=ridge', 'nfac=1'], 'nfac= belongs to method=guided'),
+    ]:
+        cur.unlink(missing_ok=True)
+        p = run(build, 'pickpanel', *args, nf_panel(work, tag, keys), out=cur)
+        check(f'pickpanel nfac refuses: {msg}',
+              p.returncode == 1 and p.stderr.startswith('pickpanel: ')
+              and msg in p.stderr and p.stderr.count('\n') == 1 and not cur.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    ## [control] the refused panels are picked when nfac= is not given
+    for tag in ('nolive', 'normn', 'fnormy'):
+        p = run(build, 'pickpanel', 'qmin=0.3', work / f'nf_{tag}.rsf', out=cur)
+        check(f'pickpanel nfac: [control] the {tag} panel is picked without nfac=',
+              p.returncode == 0 and read_output(cur).ravel().tolist() == on(1, 7), p.stderr)
+
+    ## the keys as dispersion writes them: a plane wave at 300 m/s on 24
+    ## traces, imaged under each normalization and handed to nfac=
+    tt = np.arange(512) * 0.004
+    xr = np.arange(24) * 10.0 + 20.0
+    q  = (np.pi * 15.0 * (tt[None, :] - 0.5 - xr[:, None] / 300.0)) ** 2
+    gat, pan = work / 'nf_gather.rsf', work / 'nf_disp.rsf'
+    write_input(gat, ((1.0 - 2.0 * q) * np.exp(-q)).astype('=f4'),
+                [rsf.Axis(512, 0.004, 0.0, 'Time', 's'),
+                 rsf.Axis(24, 10.0, 20.0, 'Offset', 'm')])
+    for args, norm, fnorm, refused in [([], 'y', 'n', None),
+                                       (['norm=n'], 'n', 'n', 'made with norm=n'),
+                                       (['fnorm=y'], 'y', 'y', 'made with fnorm=y')]:
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=101', 'fmin=5',
+                'fmax=30', *args, gat, out=pan)
+        hdr = rsf.RsfFile(pan).header if p.returncode == 0 else {}
+        check(f'dispersion {" ".join(args) or "by default"} writes dispersion_norm={norm} '
+              f'and dispersion_fnorm={fnorm} beside dispersion_live=',
+              hdr.get('dispersion_norm') == norm and hdr.get('dispersion_fnorm') == fnorm
+              and hdr.get('dispersion_live') == '24',
+              f'{hdr.get("dispersion_norm")!r} {hdr.get("dispersion_fnorm")!r} {p.stderr!r}')
+        cur.unlink(missing_ok=True)
+        p = run(build, 'pickpanel', 'nfac=2', pan, out=cur)
+        if refused is None:
+            pk = read_output(cur).ravel() if p.returncode == 0 else np.zeros(1)
+            check('pickpanel nfac=2 picks the coherence panel of dispersion at 300 m/s, '
+                  'with nothing on stderr',
+                  p.returncode == 0 and p.stderr == '' and np.any(pk > 0)
+                  and np.all(np.abs(pk[pk > 0] - 300.0) <= 5.0), p.stderr)
+        else:
+            check(f'pickpanel nfac=2 refuses the panel of dispersion {args[0]}',
+                  p.returncode == 1 and refused in p.stderr and not cur.exists(),
+                  f'exit {p.returncode}: {p.stderr!r}')
+
+
 ## ---- pickpanel refout= ---------------------------------------------
 ## the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan
 ## and eikonal (issue #269; docs/specs/surface-wave-v1.md sect. 3):
@@ -13277,7 +13700,7 @@ def test_pickpanel_refout(build, work):
     pdargs = [f'recs={recs}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=1']
     ftargs = [f'recs={recs}', 'fmin=1', 'fmax=4', 'nf=4', 'vmin=500', 'vmax=2000', 'phi0=0']
     got = {}
-    for r in (ref, rnp):
+    for r in (ref, rnp, cur):
         pp = work / 'pr_e2e_pairs.rsf'
         a  = run(build, 'pickdisp', *pdargs, f'ref={r}', f'pairout={pp}', vols['pd'],
                  out=work / 'pr_e2e_pd.rsf')
@@ -13299,6 +13722,14 @@ def test_pickpanel_refout(build, work):
     check('pickpanel refout= ftan measures 1000 m/s in every band from it, as from numpy\'s pairs',
           g[5] is not None and h[5] is not None and np.array_equal(g[5], h[5])
           and np.allclose(g[5], 1000.0, atol=0.5), f'{g[5]} vs {h[5]}')
+    ## the main output itself, one axis in Hz with zeros outside the
+    ## curve, is read as ref= too, to the bytes of refout='s pairs (issue #358)
+    c = got[cur]
+    check('pickpanel the curve of its main output is taken as ref= by pickdisp and ftan, '
+          'which give what they give from refout= (issue #358)',
+          c[0] == 0 and c[1] == 0 and all(c[k] is not None and g[k] is not None
+                                          and c[k].tobytes() == g[k].tobytes() for k in (3, 4, 5)),
+          c[2][-400:])
 
 
 ## ---- zerocross ------------------------------------------------------
@@ -15359,6 +15790,10 @@ def main():
         test_put(build, work)
         test_scale(build, work)
         test_add(build, work)
+        test_cat_named_input(build, work)
+        test_add_named_input(build, work)
+        test_interleave_named_input(build, work)
+        test_named_input_output(build, work)
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)
@@ -15427,6 +15862,7 @@ def main():
         test_pickheatmap(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
+        test_pickpanel_nfac(build, work)
         test_zerocross(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)

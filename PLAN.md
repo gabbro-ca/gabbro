@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-05 21:15 MST
+Updated 2026-12-06 01:35 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -598,6 +598,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
 
 *Amended 2026-12-04 17:40 MST (issue #334, recording issue #221 and ADR 0008): a filesystem that keeps whole seconds (HFS+, BeeGFS) gives every write in one second that second's time, so a file rewritten in place at its own size in the second it was fingerprinted keeps `(dev, inode, size, mtime_ns)` with nothing put back. A whole-second time is therefore kept in a fingerprint only once the clock is two seconds past it (`settled()` and `SETTLE_NS` in `python/gabbro/flow/cache.py`), whether the fingerprint follows a read (`Cache.content_hash`) or the digest taken as an output was written (`Cache.remember`, ADR 0019). Until then the row keeps the digest without a time, which no stat matches, so tier 1 does not reuse it: the content hash is computed at each look until the time is two seconds old, and once more at the first look after that, although the file's fingerprint has not moved. A time with a fraction of a second is kept at once, so items 1 and 2 hold as written where times have one. Adversarial scenarios a38 to a40 hold the engine to this.*
+
+*Amended 2026-12-06 01:35 MST (issue #336): before tier 2 reads a file of 512 MiB or more whose whole-second time is less than two seconds old, it waits until the clock is two seconds past that time, two seconds at most, then stats the file and reads it (`await_settled()` and `SETTLE_BYTES` in `python/gabbro/flow/cache.py`). The row keeps its time, so the content hash of such a file is computed once, at the first look, and not again at the next. A file under 512 MiB is read as the amendment above says, since reading it again costs less than the wait, and a fingerprint stored with the digest taken as an output was written (`Cache.remember`) is stored without a wait and without its time, as before. The time rule itself is unchanged.*
 
 A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed by the stat tier. `--verify=hash` beats trust (item 3 above): a content-trusted input is rehashed and a stat-trusted one is re-stat'ed, still never read.
 

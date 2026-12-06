@@ -35,6 +35,7 @@ gb_history_add
 gb_history_at
 gb_history_count
 gb_history_stamp
+gb_hold_terminal
 gb_key_at
 gb_key_count
 gb_layout_get

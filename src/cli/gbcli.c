@@ -717,9 +717,35 @@ const char *gbcli_pos(const gb_args *a, int i)
     return a->pos[i];
 }
 
+/* whether every positional of the tool is an input, by the registry:
+ * it declares an input read by position whose count has no upper
+ * end, "one or more" (cat, add, in) or "two or more" (interleave),
+ * the rule by which the flow engine names such a tool's output
+ * output= (issue #416). a row with an = in its name is a parameter's
+ * file. a tool the registry does not hold is not one. */
+static int pos_all_inputs(const gb_args *a)
+{
+    const gb_tool *tool = gb_tool_find(a->prog);
+    int            i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "none")        != 0 &&
+            strcmp(in->count, "one")         != 0 &&
+            strcmp(in->count, "one or none") != 0) return 1;
+    }
+    return 0;
+}
+
+/* with -i or input= a tool has that one input, and a tool whose
+ * positionals are all inputs has them too, after it: they went
+ * unread without a word, at exit 0 (found with issue #282). */
 int gbcli_ninput(const gb_args *a)
 {
-    if (gbcli_has(a, "input")) return 1;
+    if (gbcli_has(a, "input")) return pos_all_inputs(a) ? 1 + a->npos : 1;
     return (a->npos > 0) ? a->npos : 1;
 }
 
@@ -727,10 +753,12 @@ const char *gbcli_input(const gb_args *a, int idx)
 {
     const char *v;
 
-    if (gbcli_has(a, "input")) {
-        v = (idx == 0) ? gb_dict_get(&a->opt, "input") : NULL;
-    } else {
+    if (!gbcli_has(a, "input")) {
         v = gbcli_pos(a, idx);
+    } else if (idx == 0) {
+        v = gb_dict_get(&a->opt, "input");
+    } else {
+        v = pos_all_inputs(a) ? gbcli_pos(a, idx - 1) : NULL;
     }
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
     return v;
@@ -790,6 +818,16 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
 
     *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    /* with the input named by -i or input= and one positional, that
+     * positional is the destination of a tool whose input comes before
+     * it. it was looked for one place on, so the result went to the
+     * standard output and the file named was never made, without a
+     * word (found with issue #282). a call that fills both places
+     * (-i in.rsf x.rsf out.rsf) is read as it always was, the last
+     * the destination: the flow engine writes a plain task so when a
+     * parameter names its input and inputs= lists another file for
+     * the order of the tasks (docs/guide/formats.md). */
+    if (pos_idx > 0 && gbcli_has(a, "input") && a->npos <= pos_idx) pos_idx--;
     /* a positional past the destination is never read: a typo, or a
      * third file the tool has no slot for, and it is refused rather
      * than ignored. */
@@ -968,6 +1006,19 @@ static const char *stamp_value(const gb_tool *tool, const char *key,
     return val;
 }
 
+/* the binary bytes the writers of this run held back from a terminal
+ * (gb_hold_terminal); gbcli_held_note says them once the tool is done. */
+static int64_t held_bytes = 0;
+
+void gbcli_held_note(const char *prog, int rc)
+{
+    if (rc != 0 || held_bytes <= 0) return;
+    fprintf(stderr, "%s: the output is a terminal, so the header alone is "
+            "written and %lld bytes of binary are held back: redirect it "
+            "(> out.rsf) or name the output (out=out.rsf) to keep them\n",
+            prog, (long long)held_bytes);
+}
+
 int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
                 int ninput, gb_error *err)
 {
@@ -978,6 +1029,10 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
 
     if (gb_open_note(out) != NULL)
         fprintf(stderr, "%s: %s\n", a->prog, gb_open_note(out));
+    /* an output that is a terminal keeps its header and no binary;
+     * the count comes back here, for the line the launcher prints
+     * when the tool returns (issue #266). */
+    gb_hold_terminal(out, &held_bytes);
 
     if (sb_put(&b, "# ", 0) != 0)                                goto done;
     if (sb_put(&b, tool != NULL ? tool->name : a->prog, 1) != 0) goto done;
