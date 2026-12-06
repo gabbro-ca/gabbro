@@ -1995,6 +1995,155 @@ def test_same_file_side(build, work):
           f'exit {p.returncode}: {p.stderr[-300:]!r}')
 
 
+## ---- the file key of a parameter ----------------------------------
+## a parameter that names a file says so in its tool.toml, file = "in"
+## for one the tool reads and file = "out" for one it writes (issue
+## #306), and the same-file rule reads that key where it read the name
+## of an input row in C and a list kept by hand in python. the key is
+## in the registry (--describe, gb doc), in the python table generated
+## beside it and in the site's index, and the three agree.
+
+def file_keys(build):
+    '''
+    The parameters that name a file, by each tool's --describe.
+
+    Args:
+        build (Path): the build directory
+
+    Returns:
+        (dict): tool name to {parameter: 'in' or 'out'}, and the
+                tools that read no file by position
+    '''
+    root  = HERE.parent.parent
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    keys  = {}
+    lone  = []
+    for d in sorted(q.parent.name for q in (root / 'tools').glob('*/tool.toml')):
+        p = subprocess.run([str(Path(build) / f'gb{d}'), '--describe'], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, env=env)
+        desc = json.loads(p.stdout)
+        mine = {q['name']: q['file'] for q in desc['params'] if 'file' in q}
+        if mine:
+            keys[d] = mine
+        if all(i['count'] == 'none' for i in desc['inputs'] if '=' not in i['name']):
+            lone.append(d)
+    return keys, lone
+
+
+def test_file_key(build, work):
+    build = Path(build).resolve()        # the calls run in work
+    root  = HERE.parent.parent
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    penv  = dict(env, PYTHONPATH=str(root / 'python'))
+
+    def call(argv):
+        return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env=env, cwd=work)
+
+    def py(code):
+        return subprocess.run([sys.executable, '-B', '-c', code], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, env=penv, cwd=work)
+
+    keys, lone = file_keys(build)
+    check("nmo's vel= and pwd's dip= are files the tools read, by --describe",
+          keys.get('nmo') == {'vel': 'in'} and keys.get('pwd', {}).get('dip') == 'in', str(keys)[:300])
+
+    ## the universal options that name a file carry the key too
+    d   = json.loads(call([build / 'gbnmo', '--describe']).stdout)
+    uni = {q['name']: q.get('file') for q in d['universal']}
+    check('--describe marks input as a file read and output and out as files written, among the universal options',
+          (uni.get('input'), uni.get('output'), uni.get('out'), uni.get('pack', 0)) == ('in', 'out', 'out', None),
+          str(uni))
+
+    ## gb doc and --help show it beside the type
+    doc = call([build / 'gb', 'doc', 'nmo']).stdout
+    row = [ln for ln in doc.splitlines() if ln.startswith('  vel=none')]
+    check('gb doc nmo shows vel= as [string, file in]',
+          len(row) == 1 and row[0].split('  ')[2].startswith('[string, file in] a velocity file'), str(row))
+    check('gb doc nmo shows a parameter that names no file as before',
+          any(ln.startswith('  str=0') and '[float] stretch mute' in ln for ln in doc.splitlines()), doc[-600:])
+
+    ## the manual page and the site's index, as committed
+    page = (root / 'docs/tools/nmo.md').read_text()
+    check('the manual page of nmo shows vel= as a string, file in',
+          '| `vel=` | string, file in | none |' in page, page[-900:])
+    idx  = {t['name']: {q['name']: q['file'] for q in t['params'] if 'file' in q}
+            for t in json.loads((root / 'docs/tools/tools.json').read_text())['tools']}
+    check('docs/tools/tools.json carries the key of every parameter --describe gives one',
+          {k: v for k, v in idx.items() if v} == keys,
+          str(sorted(set(idx) ^ set(keys)))[:300])
+
+    ## the python table is the registry's, parameter for parameter
+    p   = py('import json\nfrom gabbro import fileparams as f\n'
+             'print(json.dumps([f.FILE_PARAMS, list(f.NO_INPUT)]))')
+    tab = json.loads(p.stdout) if p.returncode == 0 else [None, None]
+    check('the generated python table holds the parameters --describe marks, each with its direction',
+          tab[0] == keys, f'{p.stderr[-300:]} {str(tab[0])[:300]}')
+    check('and names the tools that read no file by position',
+          tab[1] == lone and 'spike' in lone and 'datavec' in lone and 'nmo' not in lone, f'{tab[1]} {lone}')
+
+    ## cliargs reads the table by the tool's name: the file a parameter
+    ## reads is an input of the call, and the sentence is the C tools'
+    ns_write(work / 'fk_v.rsf', 1500.0 + np.arange(60.0), [(60, 0.004, 0.0, 'Time', 's')])
+    keep = (work / 'fk_v.rsf').read_bytes()
+    p    = call([build / 'gbscale', 'dscale=2', 'fk_v.rsf', 'fk_v.rsf'])
+    said = p.stderr.partition(': ')[2].rstrip('\n')
+    code = ('import sys\nfrom gabbro import cliargs\n'
+            'def fail(msg):\n    print(msg)\n    raise SystemExit(1)\n'
+            'opt, pos = cliargs.parse_args(sys.argv[2:], fail=fail, tool=sys.argv[1] or None)\n'
+            'print("parsed", sorted(opt), pos)\n')
+
+    def parse(tool, *argv):
+        return subprocess.run([sys.executable, '-B', '-c', code, tool, *argv], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, env=penv, cwd=work)
+
+    check('[control] scale says the sentence of an output that is an input',
+          said.startswith("output 'fk_v.rsf' is also an input; "), p.stderr)
+    for what, argv in [('in v',        ['vel=fk_v.rsf', 'in.rsf', 'fk_v.rsf']),
+                       ('in out=v',    ['vel=fk_v.rsf', 'in.rsf', 'out=fk_v.rsf']),
+                       ('-i in -o ./v', ['vel=fk_v.rsf', '-i', 'in.rsf', '-o', './fk_v.rsf'])]:
+        p   = parse('nmo', *argv)
+        dst = argv[-1].split('=')[-1]
+        check(f'cliargs.parse_args with tool=nmo refuses vel=v {what} in the sentence of the C tools',
+              p.returncode == 1 and p.stdout == said.replace('fk_v.rsf', dst) + '\n', p.stdout + p.stderr[-300:])
+        p   = parse('', *argv)
+        check(f'[control] with no tool named, vel=v {what} is parsed: the key is what says vel= is a file',
+              p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+    p = parse('nmo', 'vel=fk_v.rsf', 'in.rsf', 'fk_o.rsf')
+    check('[control] cliargs.parse_args with tool=nmo parses a call whose output is another file',
+          p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+    p = parse('nosuchtool', 'vel=fk_v.rsf', 'in.rsf', 'fk_v.rsf')
+    check('[control] a tool the table does not hold has no file parameters',
+          p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+
+    ## a file a parameter writes: by the table, and by outputs= for a
+    ## tool the table does not hold; neither may be a file a parameter
+    ## reads. one positional alone is the output of a tool that reads
+    ## no file by position, and no parameter's file may be it.
+    p = py('from gabbro import cliargs as c\n'
+           'o = {"tab": "t.rsf", "side": "t.rsf"}\n'
+           'print(c.side_clash(o, ["in.rsf", "o.rsf"], ("side",), ("tab",)),'
+           ' c.side_clash(o, ["in.rsf", "o.rsf"], ("side",)),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], ("tab",), True),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], ("tab",), False),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], (), True),'
+           ' c.output_clash({"tab": "-"}, ["-"], ("tab",), True))')
+    check('a side output is no file a parameter reads, and the lone positional of a tool with no input by '
+          'position is no file a parameter reads',
+          p.stdout == "('side', 't.rsf') None t.rsf None None None\n", p.stdout + p.stderr[-300:])
+
+    ## the C front end holds the rule as it parses, so a call for the
+    ## help is answered and not refused
+    p = call([build / 'gbnmo', 'vel=fk_v.rsf', 'in.rsf', 'out=fk_v.rsf', '--help'])
+    check('nmo vel=v in out=v --help prints the help',
+          p.returncode == 0 and p.stdout.startswith('gbnmo: ') and p.stderr == ''
+          and (work / 'fk_v.rsf').read_bytes() == keep, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    p = call([build / 'gbnmo', 'vel=fk_v.rsf', 'no_such_input.rsf', 'out=fk_v.rsf'])
+    check('nmo vel=v in out=v is refused before the input is looked for',
+          p.returncode == 1 and p.stderr == 'nmo: ' + said + '\n' and (work / 'fk_v.rsf').read_bytes() == keep,
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+
+
 ## ---- a positional beside an output an option names -----------------
 ## with the output named by -o, output= or out=, every positional is an
 ## input. a tool of one input given two reads the first and leaves the
@@ -16492,6 +16641,7 @@ def main():
         test_same_file_python(build, work)
         test_same_file_param(build, work)
         test_same_file_side(build, work)
+        test_file_key(build, work)
         test_named_output_extra(build, work)
         test_math(build, work)
         test_dd_complex(build, work)

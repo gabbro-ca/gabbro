@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 05:29 MST
+Updated 2026-12-06 13:21 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -101,6 +101,15 @@ own runs. Each value is held to the `type` its `[[param]]` declares:
 A float takes `nan`, `inf` and a hexadecimal number (`x=0x10` is 16).
 A bool is one of `y`, `yes`, `true`, `1`, `n`, `no`, `false`, `0`, in
 any case. A string is taken as typed.
+
+The files a call names through parameters are held to the same-file
+rule here too, by the registry: a `[[param]]` that names a file
+carries `file = "in"` or `file = "out"` in its `tool.toml`. A file a
+parameter reads may not be the destination `-o`, `--output` or `out=`
+names, and a file a parameter writes may be no input, not the output
+and not the file on stdin. The sentences are those of `gbcli_output`
+and `gbcli_output_named` under [Outputs](#outputs). A call for the
+help, the version or the schema is not looked at.
 
 **`gbcli_free`** releases what the parse allocated. Every path out of
 a tool calls it, the failed parse included.
@@ -376,11 +385,10 @@ returns -1 with `err` set when a positional lies past `pos_idx`
 destination is also an input, on the command line or as the file on
 stdin (`output 'a.rsf' is also an input; a tool cannot read and
 overwrite one file. write to another name, then mv`). A file a
-parameter names is an input here when the tool's `tool.toml` has an
-`[[input]]` block for it, named `key=file` (`vel=vrms.rsf` of `nmo`,
-`dip=dip.rsf` of `pwd`): `gbnmo vel=v.rsf in.rsf v.rsf` is refused in
-the same sentence. A file read through a parameter that has no such
-block is not known to `gbcli_output`.
+parameter names is an input here when its `[[param]]` says
+`file = "in"` in the tool's `tool.toml` (`vel=` of `nmo`, `dip=` of
+`pwd`): `gbnmo vel=v.rsf in.rsf v.rsf` is refused in the same
+sentence.
 
 `pos_idx` says where on the command line an output may be, the
 inputs before it counted as positionals. When `-i` or `input=` names
@@ -410,7 +418,7 @@ said of either.
 **`gbcli_open_output`** is `gbcli_output` and then `gb_open_write`.
 It returns the handle, or `NULL` with `err` set by whichever of the
 two refused. **`gbcli_open_output_reads`** is the same for a tool that
-reads files no one `[[input]]` block can name: `math` binds a file to
+reads files no one `[[param]]` can name: `math` binds a file to
 any name of its expression, and passes the `nreads` names of `reads`
 as the call spelled them. The destination may be none of them, and
 the refusal is the sentence above. The handle starts with no axes and the float format;
@@ -423,12 +431,12 @@ with `err` set for an empty value (`side= names no file`) and for a
 name that is also an input or the main output (`side='a.rsf' is also
 an input or the output; a tool cannot read and overwrite one file, or
 write one file twice. write to another name, then mv`); an input is
-what it is to `gbcli_output`, a parameter's file with a block
-included. The tool
-calls it where it reads its parameters, opens the path later with
-`gb_open_write`, stamps it, and discards it with the main output on
-failure. `tool.toml` declares the parameter as a string; it has no
-block for an output.
+what it is to `gbcli_output`, a file a parameter reads included. The
+tool calls it where it reads its parameters, opens the path later
+with `gb_open_write`, stamps it, and discards it with the main output
+on failure. `tool.toml` declares the parameter as a string with
+`file = "out"`, by which `gbcli_parse` has already held the name to
+this rule; there is no block for an output.
 
 **`gbcli_report_output`** and **`gbcli_report_begin`** are for a
 tool that prints a report, which is text and not rsf (`attr`,

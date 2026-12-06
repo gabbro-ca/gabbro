@@ -79,7 +79,16 @@ typedef struct {
  * a bool is one of y, yes, true, 1, n, no, false, 0, in any case, and
  * anything else is refused. help=, version=, describe= and verbose=
  * are the flags in the older spelling: they set the flag and are
- * never bound as parameters, so nothing stamps them into provenance. */
+ * never bound as parameters, so nothing stamps them into provenance.
+ *
+ * the files the call names through parameters are held to the
+ * same-file rule here, by the registry (a parameter whose tool.toml
+ * says file = "in" or file = "out", issue #306), before a tool opens
+ * anything: a file a parameter reads may not be the destination of
+ * output= or out=, and a file a parameter writes may be no input, not
+ * the output and not the file on standard input. the refusals are the
+ * sentences of gbcli_output and gbcli_output_named below. a call for
+ * the help, the version or the schema is not looked at. */
 int  gbcli_parse(gb_args *a, const struct gb_tool *tool, int argc, char **argv,
                  gb_error *err);
 
@@ -180,10 +189,9 @@ void gbcli_stdin_unread(const gb_args *a, const char *prog);
  * in the tool's name, says the file is not read. the destination
  * named again in its own place is not such a file. an input is a
  * positional, the file of -i or input=, the file on standard input,
- * and a file a parameter names where the registry has an input row
- * for it (key=file, as nmo's vel= and pwd's dip=); a file read
- * through a parameter with no such row is not known here (issue
- * #306). */
+ * and a file a parameter names where the registry says the tool
+ * reads it (file = "in" on its [[param]], as nmo's vel= and pwd's
+ * dip= have it; issue #306). */
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err);
 
@@ -219,7 +227,9 @@ int gbcli_report_begin(const char *path, gb_error *err);
  * input (those of gbcli_output) and the primary output, or null when
  * the parameter is absent. an empty value is refused, as a clash is:
  * -1 with err set. call it where the parameter is read, before the
- * primary output opens, so that a refusal leaves nothing behind. */
+ * primary output opens, so that a refusal leaves nothing behind. the
+ * parameter's [[param]] says file = "out", by which gbcli_parse has
+ * already held the name to this rule. */
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err);
 

@@ -83,5 +83,6 @@ doc  = "one rms velocity for the whole gather, in offset units per time unit"
 [[param]]
 name = "vel"
 type = "string"
+file = "in"
 default = "none"
 doc  = "a velocity file: one trace of rms velocity on the input's exact time axis"

@@ -547,6 +547,7 @@ def check_index(site, build, problems):
         want = {'name': d['name'], 'summary': d['summary'],
                 'description': d['description'],
                 'params': [{'name': q['name'], 'type': q['type']}
+                           | ({'file': q['file']} if 'file' in q else {})
                            for q in d['params']]}
         have = {k: t[k] for k in want}
         if have != want:

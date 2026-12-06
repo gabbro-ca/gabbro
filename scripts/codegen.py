@@ -17,7 +17,8 @@ PLAN.md sect. 5.1. Each tool declares its interface once, in
 tools/<name>/tool.toml, and everything that used to repeat it is
 generated: the parameter tables and registry (src/cli/tools.c), the
 per-tool prototypes (src/cli/tools_decl.h), and the tool list for
-both build systems (src/cli/tools.mk, src/cli/tools.cmake), and the
+both build systems (src/cli/tools.mk, src/cli/tools.cmake), the
+python table of the parameters that name a file, and the
 site's reference pages (docs/tools/*.md, the tool index
 docs/tools/tools.json, and the C api page docs/api/c.md, which is
 drawn from libgb's public headers rather than a tool.toml). The
@@ -121,7 +122,8 @@ TYPES = {'int', 'float', 'string', 'bool', 'enum'}
 KEYS = {
     'the file':    {'name', 'summary', 'usage', 'description', 'input',
                     'example', 'param', 'references', 'open_params', 'device'},
-    '[[param]]':   {'name', 'type', 'default', 'doc', 'alias', 'choices'},
+    '[[param]]':   {'name', 'type', 'default', 'doc', 'alias', 'choices',
+                    'file'},
     '[[input]]':   {'name', 'count', 'format', 'doc'},
     '[[example]]': {'title', 'cmd', 'expect', 'refuses', 'needs'},
     '[device]':    {'kinds'},
@@ -192,14 +194,23 @@ def default_ok(ptype, default):
     return True
 
 
-def load_params(table, where, choices=None):
+## what the file key of a [[param]] may say: the parameter names a
+## file the tool reads, or one it writes (docs/specs, issue #306). the
+## command line holds each to the same-file rule by it.
+FILE_KINDS = ('in', 'out')
+
+
+def load_params(table, where, choices=None, files=None):
     '''the (name, type, default, doc) rows of a [[param]] table. an
-    enum's choices, when declared, land in the choices dict by name.
+    enum's choices, when declared, land in the choices dict by name,
+    and the file key of a parameter that names a file in the files
+    dict.
 
     Args:
         table   (dict): the parsed tool.toml
         where   (Path): the file, for messages
         choices (dict): filled with name -> list of values, or None
+        files   (dict): filled with name -> 'in' or 'out', or None
 
     Returns:
         list: one 4-tuple per param, in declaration order
@@ -208,6 +219,8 @@ def load_params(table, where, choices=None):
     seen = set()
     if choices is None:
         choices = {}
+    if files is None:
+        files = {}
     for p in table.get('param', []):
         check_keys(p, '[[param]]', where)
         for key in ('name', 'alias' if 'alias' in p else 'type', 'doc'):
@@ -227,6 +240,9 @@ def load_params(table, where, choices=None):
             if 'type' in p or 'default' in p:
                 fail(f'{where}: alias {name!r} takes its type and default '
                      f'from {p["alias"]!r}; declare neither')
+            if 'file' in p:
+                fail(f'{where}: alias {name!r} names the file {p["alias"]!r} '
+                     f'names; write file = on {p["alias"]!r} alone')
             out.append((name, 'alias', p['alias'], p['doc']))
             continue
         if p['type'] not in TYPES:
@@ -261,6 +277,19 @@ def load_params(table, where, choices=None):
                 fail(f'{where}: param {name!r} default {default!r} is not '
                      f'one of its choices')
             choices[name] = ch
+        ## a parameter that names a file says so, and whether the tool
+        ## reads it or writes it: the value is a path, so the type is
+        ## string (issue #306).
+        if 'file' in p:
+            if p['file'] not in FILE_KINDS:
+                fail(f'{where}: param {name!r} has file = {p["file"]!r}; '
+                     f'write file = "in" for a file the tool reads or '
+                     f'file = "out" for one it writes')
+            if p['type'] != 'string':
+                fail(f"{where}: param {name!r} has file = {p['file']!r} "
+                     f"and the type {p['type']}; a parameter that names "
+                     f'a file is a string')
+            files[name] = p['file']
         out.append((name, p['type'], default, p['doc']))
     kinds = {q[0]: q[1] for q in out}
     for name, ptype, target, _ in out:
@@ -477,7 +506,8 @@ def load_tools(root=None):
         if not isinstance(t.get('open_params', False), bool):
             fail(f'{where}: open_params must be a bool')
         choices = {}
-        params  = load_params(t, where, choices)
+        files   = {}
+        params  = load_params(t, where, choices, files)
         device  = load_device(t, where)
         ## device= belongs to the [device] table alone: generated with
         ## it, reserved without it, so a cpu-only tool refuses the key
@@ -502,16 +532,17 @@ def load_tools(root=None):
             'open':        1 if t.get('open_params') else 0,
             'device':      device,
             'choices':     choices,
+            'files':       files,
         })
     if not tools:
         fail('no tool.toml files found under tools/')
     return tools
 
 
-def load_universal():
+def load_universal(files=None):
     path = repo_root / 'src/cli/universal.toml'
     return load_params(read_toml(path, path.relative_to(repo_root)),
-                       path.relative_to(repo_root))
+                       path.relative_to(repo_root), files=files)
 
 
 def cstr(s):
@@ -543,11 +574,12 @@ def c_named(s):
     return 'NULL' if s is None else ' GB_NAME '.join(cstr(p) for p in s.split(chr(0)))
 
 
-def param_rows(params, indent, choices=None):
-    '''one { name, type, default, doc[, choices] } row per param, doc
-    wrapped. the first three columns align within each table; an enum
-    with choices carries them as a fifth member, the comma list the
-    cli splits, and every other row carries NULL there, spelled out,
+def param_rows(params, indent, choices=None, files=None):
+    '''one { name, type, default, doc, choices, file } row per param,
+    doc wrapped. the first three columns align within each table; an
+    enum with choices carries them as a fifth member, the comma list
+    the cli splits, and a parameter that names a file carries in or
+    out as a sixth; every other row carries NULL there, spelled out,
     since the strict build warns on a member left to omission.'''
     wn = max(len(cstr(p[0])) for p in params) + 1
     wt = max(len(cstr(p[1])) for p in params) + 1
@@ -558,6 +590,7 @@ def param_rows(params, indent, choices=None):
                 f'{c_or_null(default) + ",":<{wd}}')
         ch   = (f', {cstr(",".join(choices[name]))}'
                 if choices and name in choices else ', NULL')
+        ch  += f', {cstr(files[name])}' if files and name in files else ', NULL'
         body = f'{cstr(doc)}{ch} }},'
         if len(head) + len(body) <= 79:
             rows.append(head + body)
@@ -581,7 +614,7 @@ def param_rows(params, indent, choices=None):
     return rows
 
 
-def gen_tools_c(tools, universal, root):
+def gen_tools_c(tools, universal, root, uni_files=None):
     out = [H.header(root / 'src/cli/tools.c',
                     'the tool registry: every tool, its parameters, its '
                     'manual, generated from the tool.toml files.',
@@ -598,7 +631,7 @@ def gen_tools_c(tools, universal, root):
     out.append('#include "tools.h"')
     out.append('')
     out.append('const gb_param gb_universal_params[] = {')
-    out += param_rows(universal, '    ')
+    out += param_rows(universal, '    ', files=uni_files)
     out.append('};')
     out.append('const int gb_universal_count =')
     out.append('    (int)(sizeof gb_universal_params / '
@@ -610,11 +643,11 @@ def gen_tools_c(tools, universal, root):
             ## iso c99 forbids an empty array; a null row with a zero
             ## count in the registry stands in for one.
             out.append(f'static const gb_param params_{name}[] = {{')
-            out.append('    { NULL, NULL, NULL, NULL, NULL },')
+            out.append('    { NULL, NULL, NULL, NULL, NULL, NULL },')
             out.append('};')
         else:
             out.append(f'static const gb_param params_{name}[] = {{')
-            out += param_rows(params, '    ', t['choices'])
+            out += param_rows(params, '    ', t['choices'], t['files'])
             out.append('};')
         ## the prose, the usage lines, the inputs, the examples, and
         ## the references: what --help, gb doc, and --describe print.
@@ -778,6 +811,8 @@ def gen_doc_md(t, sibling=False):
                            f'{cell(pdoc)} |')
                 continue
             dv = cell(pdef) if pdef is not None else '`-`'
+            if pname in t['files']:
+                ptype += f', file {t["files"][pname]}'
             out.append(f'| `{pname}=` | {ptype} | {dv} | {cell(pdoc)} |')
         out.append('')
     if t['open']:
@@ -871,6 +906,9 @@ def gen_tools_json(tools):
         kinds  = {p[0]: p[1] for p in t['params'] if p[1] != 'alias'}
         params = [{'name': p[0], 'type': kinds[p[2]] if p[1] == 'alias'
                    else p[1]} for p in t['params']]
+        for row in params:
+            if row['name'] in t['files']:
+                row['file'] = t['files'][row['name']]
         rows.append({
             'name':        t['name'],
             'binary':      CLI_PREFIX + t['name'],
@@ -1127,6 +1165,52 @@ def gen_python(tools, universal):
     return '\n'.join(out) + '\n'
 
 
+def gen_fileparams(tools):
+    '''the python table of the parameters that name a file: for each
+    tool that has one, its parameters whose [[param]] carries the file
+    key, and in or out. the command line of a python-backed tool holds
+    them to the same-file rule by it (gabbro.cliargs), as the C front
+    end does by the registry (issue #306).'''
+    out = [H.header(repo_root / f'python/{PKG_NAME}/fileparams.py',
+                    'the parameters of each tool that name a file, '
+                    'generated from the tool.toml files.',
+                    extra=GENERATED_NOTE).rstrip('\n')]
+    out.append("'''")
+    out.append('the parameters of each tool that name a file.')
+    out.append('')
+    out.append("FILE_PARAMS holds, for every tool with such a parameter, the")
+    out.append("parameter's name and 'in' for a file the tool reads or 'out'")
+    out.append('for one it writes: the file key of its [[param]] in the')
+    out.append("tool's tool.toml (the tool schema under docs/specs). The")
+    out.append('command line holds each to the same-file rule by it')
+    out.append('(cliargs.parse_args with tool=), as the C front end does by')
+    out.append('the registry. NO_INPUT names the tools that read no file by')
+    out.append('position (every [[input]] read by position has the count')
+    out.append('none): one positional alone is the output of such a tool.')
+    out.append('Standard library only, and nothing imported.')
+    out.append("'''")
+    out.append('')
+    out.append('FILE_PARAMS = {')
+    for t in tools:
+        if not t['files']:
+            continue
+        out.append(f"    '{t['name']}': {{")
+        wk = max(len(k) for k in t['files']) + 3
+        for p in t['params']:
+            if p[0] in t['files']:
+                key = f"'{p[0]}':"
+                out.append(f"        {key:<{wk}} '{t['files'][p[0]]}',")
+        out.append('    },')
+    out.append('}')
+    out.append('')
+    out.append('NO_INPUT = (')
+    for t in tools:
+        if all(i['count'] == 'none' for i in t['inputs'] if '=' not in i['name']):
+            out.append(f"    '{t['name']}',")
+    out.append(')')
+    return '\n'.join(out) + '\n'
+
+
 def gen_bash_completion(tools):
     out = [H.header(repo_root / 'completions/gb.bash',
                     f'bash completion for {CLI_PREFIX} and every tool, '
@@ -1202,8 +1286,10 @@ def self_test():
     still fails on a stale generated file, so a header's months are
     taken from the header there, and nothing else is let through.
     then the refusals a tool.toml earns by name: a references key
-    inside a [[param]] or [device], an unknown key, and a file that is
-    not toml, each ending the run with the file named and no traceback;
+    inside a [[param]] or [device], an unknown key, a file key that is
+    neither in nor out or that is on a parameter of another type than
+    string, and a file that is not toml, each ending the run with the
+    file named and no traceback;
     and a description past the 4095 characters of one c99 string
     literal, refused with the tool and its length, one of 4095 let
     through (issue #412).
@@ -1252,6 +1338,14 @@ def self_test():
             ('an unknown key is refused by name',
              text.replace('default = "all that remain"', 'defualt = "all that remain"', 1),
              "tools/window/tool.toml: [[param]] carries an unknown key 'defualt'"),
+            ('a file key that is neither in nor out is refused with the two it may be',
+             text.replace('[[param]]\nname = "rows"', '[[param]]\nfile = "both"\nname = "rows"', 1),
+             'tools/window/tool.toml: param \'rows\' has file = \'both\'; write '
+             'file = "in" for a file the tool reads or file = "out" for one it writes'),
+            ('a file key on a parameter that is no string is refused',
+             text.replace('[[param]]\nname = "n1"', '[[param]]\nfile = "in"\nname = "n1"', 1),
+             "tools/window/tool.toml: param 'n1' has file = 'in' and the type int; "
+             'a parameter that names a file is a string'),
             ('a file that is not toml is refused, the file named, no traceback',
              text + '\n[[param]\n', 'tools/window/tool.toml: not valid toml')):
         toml.write_text(edit)
@@ -1678,7 +1772,8 @@ def main():
                   'actions/checkout) to check them', file=sys.stderr)
     check_verbs(repo_root)
     tools     = load_tools(out_root)
-    universal = load_universal()
+    uni_files = {}
+    universal = load_universal(uni_files)
 
     ## a sibling tool must not shadow a core tool: the binaries share
     ## the cli prefix and the user's PATH, so a name collision would
@@ -1694,7 +1789,7 @@ def main():
     ## is rendered a second time, dated this month, so the written
     ## header is the one --check computes once the file is dirty.
     targets = {
-        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal, out_root),
+        'src/cli/tools.c':      lambda: gen_tools_c(tools, universal, out_root, uni_files),
         'src/cli/tools_decl.h': lambda: gen_decl_h(tools, out_root),
         'src/cli/tools.mk':     lambda: gen_mk(tools, out_root),
         'src/cli/tools.cmake':  lambda: gen_cmake(tools, out_root),
@@ -1703,6 +1798,7 @@ def main():
     }
     if not args.root:
         targets[f'python/{PKG_NAME}/tools/__init__.py'] = lambda: gen_python(tools, universal)
+        targets[f'python/{PKG_NAME}/fileparams.py']     = lambda: gen_fileparams(tools)
         targets['completions/gb.bash'] = lambda: gen_bash_completion(tools)
         targets['docs/tools/tools.json'] = lambda: gen_tools_json(tools)
         targets['docs/api/c.md']         = lambda: gen_capi(repo_root)

@@ -31,6 +31,8 @@ typedef struct {
     const char *def;        /* default as text; null when derived     */
     const char *doc;
     const char *choices;    /* enum: its values, comma-joined; else null */
+    const char *file;       /* names a file: "in" read, "out" written;
+                             * else null (the file key, issue #306)     */
 } gb_param;
 
 typedef int (*gb_tool_fn)(int argc, char **argv);

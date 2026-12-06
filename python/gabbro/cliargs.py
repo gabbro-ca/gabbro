@@ -28,14 +28,17 @@ src/cli/gbcli.c): parse_args refuses a destination that is also an
 input, in the C tools' sentence, before a tool opens anything. A
 python tool used to read its input whole and write over it at exit
 0, where every C tool refused. Bound here, the rule holds for
-gb<tool>, gb <tool> and python -m alike. A tool with side outputs
-hands parse_args its OUTPUTS (ADR 0046), and each file one of those
-parameters names is held to the rule the C tools have for theirs
-(gbcli_output_named): it may be no input and not the output.
+gb<tool>, gb <tool> and python -m alike. A tool hands parse_args its
+name, and the files its parameters name are held to the rule by the
+table generated from the tool.toml files (fileparams.py; the file
+key of a [[param]], issue #306): a file a parameter reads is an
+input, and a file a parameter writes is held to the rule the C tools
+have for theirs (gbcli_output_named), it may be no input and not the
+output.
 
     from gabbro import cliargs
     opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail,
-                                  doc=__doc__)
+                                  doc=__doc__, tool=PROG)
     line     = cliargs.stamp('wiggle', opt, files)
 
 Run as a module, a tool has no manual page of its own, so --help
@@ -65,6 +68,11 @@ UNIVERSAL       = UNIVERSAL_BOOLS | {'input', 'output', 'out', 'binary'}
 ## what the C stamp leaves out of the history line (gbcli.c): none of
 ## these is a parameter of the computation.
 STAMP_SKIP = {'input', 'output', 'out', 'pack', 'binary'}
+
+## the names by which the grammar itself routes a file. a tool's own
+## parameter of one of these names (grey's out=, the picture) is the
+## destination output_clash resolves, and no side output.
+ROUTES = ('input', 'output', 'out')
 
 _KEY = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 
@@ -103,19 +111,46 @@ def _same_as_stdin(path):
             and (sp.st_dev, sp.st_ino) == (si.st_dev, si.st_ino))
 
 
-def output_clash(opt, pos):
+def file_params(tool):
+    '''the parameters of a tool that name a file, by the table
+    generated from the tool.toml files (fileparams.py): the file key
+    of each [[param]], as the C front end reads it from the registry.
+
+    Args:
+        tool: the tool's name, or None
+
+    Returns:
+        (reads, writes, lone): the parameters that name a file the
+        tool reads, those that name one it writes, and whether the
+        tool reads no file by position, so that one positional alone
+        is its output; two empty tuples and False for a tool the
+        table does not hold
+    '''
+    if tool is None:
+        return (), (), False
+    from .fileparams import FILE_PARAMS, NO_INPUT
+    files = FILE_PARAMS.get(tool, {})
+    return (tuple(k for k, v in files.items() if v == 'in' and k not in ROUTES),
+            tuple(k for k, v in files.items() if v == 'out' and k not in ROUTES),
+            tool in NO_INPUT)
+
+
+def output_clash(opt, pos, reads=(), lone=False):
     '''the destination of a call that is also one of its inputs, or
     None: the C front end's rule (gbcli_output) under the python
     tools' reading of a command line. the destination is output= or
     out=, or the last positional when two or more files are named;
-    the inputs are input= and the other positionals, and the file on
-    standard input. a - is the standard output and clashes with
-    nothing. a file a parameter names (recs=, coord=) is not looked
-    at, as the C tools do not look at theirs.
+    the inputs are input= and the other positionals, the file on
+    standard input, and the file each parameter of reads names (recs=,
+    coord=). a - is the standard output and clashes with nothing.
 
     Args:
-        opt: the options parse_args bound
-        pos: the positionals parse_args kept
+        opt:   the options parse_args bound
+        pos:   the positionals parse_args kept
+        reads: the tool's parameters that name a file it reads
+        lone:  the tool reads no file by position (datavec), so one
+               positional alone is its output, which no parameter's
+               file may be
 
     Returns:
         the destination as the call spelled it, or None
@@ -124,34 +159,40 @@ def output_clash(opt, pos):
     dsts  = [opt[k] for k in ('output', 'out') if opt.get(k)]
     if not dsts and len(files) > 1:
         dsts = [files.pop()]
+    named = [opt[k] for k in reads if opt.get(k)]
     for dst in dsts:
         if dst == '-':
             continue
-        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+        if any(_same_file(f, dst) for f in files + named) or _same_as_stdin(dst):
             return dst
+    if lone and not dsts and len(pos) == 1 and not opt.get('input') and pos[0] != '-':
+        if any(_same_file(f, pos[0]) for f in named):
+            return pos[0]
     return None
 
 
-def side_clash(opt, pos, outputs):
+def side_clash(opt, pos, outputs, reads=()):
     '''the first side output of a call that is also one of its inputs
     or its output, or None: the C front end's rule for an output a
     parameter names (gbcli_output_named). the file may be no
     positional (the inputs and the primary output alike), not input=,
-    output= or out=, and not the file on standard input. a - is no
-    file and clashes with nothing. `hypoloc picks.rsf hypo.rsf
+    output= or out=, not the file on standard input, and not the file
+    a parameter of reads names. a - is no file and clashes with
+    nothing. `hypoloc picks.rsf hypo.rsf
     residout=picks.rsf` ran at exit 0 and left the residuals where
     the picks were (found with issue #282).
 
     Args:
         opt:     the options parse_args bound
         pos:     the positionals parse_args kept
-        outputs: the tool's parameters that name a side output, its
-                 OUTPUTS (ADR 0046)
+        outputs: the tool's parameters that name a side output
+        reads:   the tool's parameters that name a file it reads
 
     Returns:
         (the parameter, its value as the call spelled it), or None
     '''
-    files = [opt[k] for k in ('input', 'output', 'out') if opt.get(k)] + list(pos)
+    files  = [opt[k] for k in ROUTES if opt.get(k)] + list(pos)
+    files += [opt[k] for k in reads if opt.get(k)]
     for key in outputs:
         dst = opt.get(key)
         if not dst or dst == '-':
@@ -161,7 +202,8 @@ def side_clash(opt, pos, outputs):
     return None
 
 
-def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=()):
+def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=(),
+               tool=None):
     '''(options dict, positionals) from argv under the C grammar.
 
     Args:
@@ -178,8 +220,13 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=()):
         doc:   the text --help and -h print before exiting 0, as the
                C front end accepts them; None refuses them like any
                unknown option
-        outputs: the tool's parameters that name a side output, its
-               OUTPUTS; the file of each is held to side_clash
+        outputs: parameters that name a side output, for a tool the
+               generated table does not hold (one of another tree);
+               the file of each is held to side_clash
+        tool:  the tool's name: the files its parameters name are
+               held to the same-file rule by the generated table
+               (file_params), those it reads as inputs and those it
+               writes as side outputs
 
     Returns:
         opt: name to value, the last binding winning; a bare --key
@@ -222,11 +269,12 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=()):
         k += 1
     ## a tool cannot read and overwrite one file: the C tools' rule and
     ## their sentence, here before a python tool opens anything
-    dst = output_clash(opt, pos)
+    reads, writes, lone = file_params(tool)
+    dst = output_clash(opt, pos, reads, lone)
     if dst is not None:
         fail(f"output '{dst}' is also an input; a tool cannot read and "
              f"overwrite one file. write to another name, then mv")
-    side = side_clash(opt, pos, outputs)
+    side = side_clash(opt, pos, writes + tuple(k for k in outputs if k not in writes), reads)
     if side is not None:
         fail(f"{side[0]}='{side[1]}' is also an input or the output; a tool "
              f"cannot read and overwrite one file, or write one file twice. "

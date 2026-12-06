@@ -40,7 +40,7 @@ both are float, as it always was.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
-| `dip=` | string | none | a dip file: grid slope per sample, the input's exact shape and axes |
+| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes |
 
 ## Examples
 

@@ -19,35 +19,36 @@
 
 const gb_param gb_universal_params[] = {
     { "input",    "string", NULL,
-      "read from this file instead of stdin", NULL },
+      "read from this file instead of stdin", NULL, "in" },
     { "output",   "string", NULL,
-      "write to this file instead of stdout", NULL },
+      "write to this file instead of stdout", NULL, "out" },
     { "out",      "string", NULL,
-      "same as output, in the older grammar", NULL },
-    { "help",     "bool",   "false", "print usage and exit", NULL },
-    { "version",  "bool",   "false", "print the tool version and exit", NULL },
+      "same as output, in the older grammar", NULL, "out" },
+    { "help",     "bool",   "false", "print usage and exit", NULL, NULL },
+    { "version",  "bool",   "false",
+      "print the tool version and exit", NULL, NULL },
     { "describe", "bool",   "false",
-      "print this schema as json and exit", NULL },
+      "print this schema as json and exit", NULL, NULL },
     { "verbose",  "bool",   "false",
-      "report more about what is happening", NULL },
+      "report more about what is happening", NULL, NULL },
     { "pack",     "bool",   "false",
       "write the binary inline after the header, one self-contained "
-      "file; unset, a named output splits under GB_DATAPATH", NULL },
+      "file; unset, a named output splits under GB_DATAPATH", NULL, NULL },
     { "binary",   "string", NULL,
       "beside: put the binary next to the header as <name>@ (rare; "
-      "packed is better when the two travel together)", NULL },
+      "packed is better when the two travel together)", NULL, NULL },
 };
 const int gb_universal_count =
     (int)(sizeof gb_universal_params / sizeof gb_universal_params[0]);
 
 static const gb_param params_add[] = {
-    { "mode",  "enum",   "add", "add, mul, or div", "add,mul,div" },
+    { "mode",  "enum",   "add", "add, mul, or div", "add,mul,div", NULL },
     { "scale", "string", "1",
       "factors, comma-separated, one per input; a short list "
-      "repeats its last entry", NULL },
+      "repeats its last entry", NULL, NULL },
     { "add",   "string", "0",
       "constants added to each input before its factor, same list "
-      "rules", NULL },
+      "rules", NULL, NULL },
 };
 static const char desc_add[] =
     "Each input becomes scale*(value+add) and the results are\n"
@@ -82,25 +83,25 @@ static const gb_example examples_add[] = {
 
 static const gb_param params_agc[] = {
     { "level", "float", "1",
-      "the rms the output is scaled to, in data units", NULL },
+      "the rms the output is scaled to, in data units", NULL, NULL },
     { "rect1", "int",   "1",
-      "window half-width plus one on axis 1; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 1; 1 leaves the axis out", NULL, NULL },
     { "rect2", "int",   "1",
-      "window half-width plus one on axis 2; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 2; 1 leaves the axis out", NULL, NULL },
     { "rect3", "int",   "1",
-      "window half-width plus one on axis 3; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 3; 1 leaves the axis out", NULL, NULL },
     { "rect4", "int",   "1",
-      "window half-width plus one on axis 4; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 4; 1 leaves the axis out", NULL, NULL },
     { "rect5", "int",   "1",
-      "window half-width plus one on axis 5; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 5; 1 leaves the axis out", NULL, NULL },
     { "rect6", "int",   "1",
-      "window half-width plus one on axis 6; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 6; 1 leaves the axis out", NULL, NULL },
     { "rect7", "int",   "1",
-      "window half-width plus one on axis 7; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 7; 1 leaves the axis out", NULL, NULL },
     { "rect8", "int",   "1",
-      "window half-width plus one on axis 8; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 8; 1 leaves the axis out", NULL, NULL },
     { "rect9", "int",   "1",
-      "window half-width plus one on axis 9; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 9; 1 leaves the axis out", NULL, NULL },
 };
 static const char desc_agc[] =
     "Each sample is divided by the rms amplitude around it: rect<k>=r\n"
@@ -143,8 +144,8 @@ static const char *const refs_agc[] = {
 static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
-      "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total" },
-    { "json", "bool", "false", "emit a json object instead", NULL },
+      "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total", NULL },
+    { "json", "bool", "false", "emit a json object instead", NULL, NULL },
 };
 static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
@@ -187,7 +188,7 @@ static const char *const refs_attr[] = {
 static const gb_param params_backproject[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, NULL },
     { "block",   "string", NULL,
       "the block stacked, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -196,49 +197,51 @@ static const gb_param params_backproject[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL },
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "flo",     "float",  "none",
-      "the band's low corner, Hz; must be given", NULL },
+      "the band's low corner, Hz; must be given", NULL, NULL },
     { "fhi",     "float",  "none",
       "the band's high corner, Hz, below the Nyquist frequency; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vlo",     "float",  "none",
       "the slowest velocity of interest, m/s: the gate and the "
-      "normalisation look within d/vlo of zero lag; must be given", NULL },
+      "normalisation look within d/vlo of zero lag; must be given", NULL, NULL },
     { "vels",    "string", NULL,
-      "the velocities stacked, a comma list in m/s; must be given", NULL },
+      "the velocities stacked, a comma list in m/s; must be given", NULL, NULL },
     { "dx",      "float",  "none",
-      "the grid step in x, metres; must be given", NULL },
-    { "dy",      "float",  "dx",       "the grid step in y, metres", NULL },
+      "the grid step in x, metres; must be given", NULL, NULL },
+    { "dy",      "float",  "dx",
+      "the grid step in y, metres", NULL, NULL },
     { "margin",  "float",  "0",
       "metres the grid reaches beyond the stations' extent on every "
-      "side", NULL },
+      "side", NULL, NULL },
     { "taper",   "float",  "0.1",
       "each corner's raised-cosine flank as a fraction of the "
-      "corner frequency, between 0 and 1", NULL },
+      "corner frequency, between 0 and 1", NULL, NULL },
     { "dmin",    "float",  "0",
-      "the shortest pair kept, metres", NULL },
-    { "dmax",    "float",  "no limit", "the longest pair kept, metres", NULL },
+      "the shortest pair kept, metres", NULL, NULL },
+    { "dmax",    "float",  "no limit",
+      "the longest pair kept, metres", NULL, NULL },
     { "guard",   "float",  "2",
-      "seconds beyond d/vlo before the noise of the ratio begins", NULL },
+      "seconds beyond d/vlo before the noise of the ratio begins", NULL, NULL },
     { "nnoise",  "int",    "10",
       "the fewest noise samples for a ratio; fewer give a ratio of "
-      "zero", NULL },
+      "zero", NULL, NULL },
     { "smin",    "float",  "3",
-      "the smallest signal-to-noise ratio of a pair kept", NULL },
+      "the smallest signal-to-noise ratio of a pair kept", NULL, NULL },
     { "nsub",    "int",    "400000",
       "the most pairs stacked; more are subsampled without "
-      "replacement", NULL },
+      "replacement", NULL, NULL },
     { "seed",    "int",    "2",
       "the seed of the subsample's generator, zero or more; used "
-      "only when a subset is drawn", NULL },
+      "only when a subset is drawn", NULL, NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
-      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both", NULL },
     { "peakout", "string", NULL,
       "where to write each map's peak: float, double for a double "
       "volume, n1 = 6 (velocity, sign, x, y, peak, peak over the "
-      "map's median), n2 = maps", NULL },
+      "map's median), n2 = maps", NULL, NULL },
 };
 static const char desc_backproject[] =
     "Locating a noise source by stacking the correlations themselves\n"
@@ -304,17 +307,17 @@ static const char *const refs_backproject[] = {
 static const gb_param params_bandpass[] = {
     { "flo", "float", "none",
       "low corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut below it; the response is 1/sqrt(2) there", NULL },
+      "seconds): cut below it; the response is 1/sqrt(2) there", NULL, NULL },
     { "fhi", "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL },
+      "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL, NULL },
     { "nlo", "int",   "4",
-      "order of the low cut; steeper is closer to a wall", NULL },
-    { "nhi", "int",   "4",     "order of the high cut", NULL },
+      "order of the low cut; steeper is closer to a wall", NULL, NULL },
+    { "nhi", "int",   "4",     "order of the high cut", NULL, NULL },
     { "pad", "bool",  "false",
       "zero-pad each trace to a fast length at least n plus the "
       "filter's effective length and trim back: the linear "
-      "convolution, where the default is circular", NULL },
+      "convolution, where the default is circular", NULL, NULL },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -373,22 +376,22 @@ static const char *const refs_bandpass[] = {
 static const gb_param params_beamsteer[] = {
     { "recs",  "string", NULL,
       "receiver coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL },
+      "metres), n2 = receivers; must be given", NULL, NULL },
     { "pmax",  "float",  "none",
       "the grid's half-width in slowness, s/m; must be given and "
-      "positive", NULL },
+      "positive", NULL, NULL },
     { "np",    "int",    "51",
-      "grid points per slowness axis; odd, at least 3", NULL },
+      "grid points per slowness axis; odd, at least 3", NULL, NULL },
     { "fmin",  "float",  "0",
-      "the lowest frequency summed, Hz", NULL },
+      "the lowest frequency summed, Hz", NULL, NULL },
     { "fmax",  "float",  "nyquist",
-      "the highest frequency summed, Hz", NULL },
+      "the highest frequency summed, Hz", NULL, NULL },
     { "ref",   "int",    "the centroid",
       "the reference receiver's index, 0-based, the centroid when "
       "omitted; a negative index is refused; the panel does not "
-      "depend on it", NULL },
+      "depend on it", NULL, NULL },
     { "stack", "bool",   "false",
-      "sum the panels over the windows into one", NULL },
+      "sum the panels over the windows into one", NULL, NULL },
 };
 static const char desc_beamsteer[] =
     "Beam steering after Cole (1995), the thesis's fourth QC output\n"
@@ -449,7 +452,7 @@ static const char *const refs_beamsteer[] = {
 static const gb_param params_cat[] = {
     { "axis", "int", "one past the last axis",
       "axis to concatenate along; a new axis unless the inputs "
-      "already have it", NULL },
+      "already have it", NULL, NULL },
 };
 static const char desc_cat[] =
     "Every other axis must agree across the inputs in n and in its\n"
@@ -489,11 +492,11 @@ static const gb_example examples_cat[] = {
 static const gb_param params_clip[] = {
     { "clip",  "float", "none",
       "the symmetric bound, in data units: values outside [-clip, "
-      "clip] are replaced by it", NULL },
+      "clip] are replaced by it", NULL, NULL },
     { "lower", "float", "none",
-      "replace every value below this with it, in data units", NULL },
+      "replace every value below this with it, in data units", NULL, NULL },
     { "upper", "float", "none",
-      "replace every value above this with it, in data units", NULL },
+      "replace every value above this with it, in data units", NULL, NULL },
 };
 static const char desc_clip[] =
     "clip=c replaces every value below -c with -c and above c with c.\n"
@@ -527,37 +530,37 @@ static const gb_example examples_clip[] = {
 
 static const gb_param params_convert[] = {
     { "from",   "enum",   NULL,
-      "the input format: rsf, segy, su, or zarr", "rsf,segy,su,zarr" },
+      "the input format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "to",     "enum",   NULL,
-      "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr" },
+      "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",    "string", NULL,
       "the trace header table: a destination when reading segy (or "
-      "none to drop, stated), a source when writing it", NULL },
+      "none to drop, stated), a source when writing it", NULL, NULL },
     { "text",   "string", NULL,
       "the 3,200-byte textual header as ascii text: a dump "
-      "destination when reading, a source when writing", NULL },
+      "destination when reading, a source when writing", NULL, NULL },
     { "xtext",  "string", NULL,
       "the extended textual records, 40 lines each: a dump "
-      "destination when reading, a source when writing", NULL },
+      "destination when reading, a source when writing", NULL, NULL },
     { "bin",    "string", NULL,
       "reading only: dump the binary reel header, by name, to this "
-      "file", NULL },
+      "file", NULL, NULL },
     { "format", "int",    NULL,
       "writing segy: the data sample format code; unset, the "
       "segy_format key a SEG-Y read left on the cube, else 5 (IEEE, "
       "exact) for float and 2 for int; 1 (IBM) rounds a float32 no "
-      "IBM word holds", NULL },
+      "IBM word holds", NULL, NULL },
     { "endian", "enum",   NULL,
       "reading segy: force big or little; unset, the rev 2 constant "
-      "then the format code settle it", "big,little" },
+      "then the format code settle it", "big,little", NULL },
     { "d1",     "float",  NULL,
       "reading segy: the sample interval in seconds, for a file "
-      "that states none", NULL },
+      "that states none", NULL, NULL },
     { "chunk",  "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
       "order; unset means automatic chunking, chosen by size alone. "
       "the ChunkStore spec's Choosing chunks paragraph says how to "
-      "pick", NULL },
+      "pick", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
@@ -626,7 +629,7 @@ static const char *const refs_convert[] = {
 };
 
 static const gb_param params_convolve[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_convolve[] =
     "Each trace of the first input is convolved with the one-trace\n"
@@ -667,7 +670,7 @@ static const char *const refs_convolve[] = {
 static const gb_param params_correlate[] = {
     { "maxlag", "int", "the longer length less one",
       "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
-      "them", NULL },
+      "them", NULL, NULL },
 };
 static const char desc_correlate[] =
     "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\n"
@@ -710,7 +713,7 @@ static const char *const refs_correlate[] = {
 };
 
 static const gb_param params_cp[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_cp[] =
     "The binary is copied byte for byte and the header is\n"
@@ -733,114 +736,123 @@ static const gb_example examples_cp[] = {
 };
 
 static const gb_param params_cut[] = {
-    { "n1",   "int",   "all that remain", "samples to zero on axis 1", NULL },
-    { "n2",   "int",   "all that remain", "samples to zero on axis 2", NULL },
-    { "n3",   "int",   "all that remain", "samples to zero on axis 3", NULL },
-    { "n4",   "int",   "all that remain", "samples to zero on axis 4", NULL },
-    { "n5",   "int",   "all that remain", "samples to zero on axis 5", NULL },
-    { "n6",   "int",   "all that remain", "samples to zero on axis 6", NULL },
-    { "n7",   "int",   "all that remain", "samples to zero on axis 7", NULL },
-    { "n8",   "int",   "all that remain", "samples to zero on axis 8", NULL },
-    { "n9",   "int",   "all that remain", "samples to zero on axis 9", NULL },
+    { "n1",   "int",   "all that remain",
+      "samples to zero on axis 1", NULL, NULL },
+    { "n2",   "int",   "all that remain",
+      "samples to zero on axis 2", NULL, NULL },
+    { "n3",   "int",   "all that remain",
+      "samples to zero on axis 3", NULL, NULL },
+    { "n4",   "int",   "all that remain",
+      "samples to zero on axis 4", NULL, NULL },
+    { "n5",   "int",   "all that remain",
+      "samples to zero on axis 5", NULL, NULL },
+    { "n6",   "int",   "all that remain",
+      "samples to zero on axis 6", NULL, NULL },
+    { "n7",   "int",   "all that remain",
+      "samples to zero on axis 7", NULL, NULL },
+    { "n8",   "int",   "all that remain",
+      "samples to zero on axis 8", NULL, NULL },
+    { "n9",   "int",   "all that remain",
+      "samples to zero on axis 9", NULL, NULL },
     { "f1",   "int",   "0",
       "first sample to zero on axis 1, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f2",   "int",   "0",
       "first sample to zero on axis 2, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f3",   "int",   "0",
       "first sample to zero on axis 3, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f4",   "int",   "0",
       "first sample to zero on axis 4, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f5",   "int",   "0",
       "first sample to zero on axis 5, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f6",   "int",   "0",
       "first sample to zero on axis 6, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f7",   "int",   "0",
       "first sample to zero on axis 7, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f8",   "int",   "0",
       "first sample to zero on axis 8, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f9",   "int",   "0",
       "first sample to zero on axis 9, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "j1",   "int",   "1",
-      "zero every j-th sample on axis 1", NULL },
+      "zero every j-th sample on axis 1", NULL, NULL },
     { "j2",   "int",   "1",
-      "zero every j-th sample on axis 2", NULL },
+      "zero every j-th sample on axis 2", NULL, NULL },
     { "j3",   "int",   "1",
-      "zero every j-th sample on axis 3", NULL },
+      "zero every j-th sample on axis 3", NULL, NULL },
     { "j4",   "int",   "1",
-      "zero every j-th sample on axis 4", NULL },
+      "zero every j-th sample on axis 4", NULL, NULL },
     { "j5",   "int",   "1",
-      "zero every j-th sample on axis 5", NULL },
+      "zero every j-th sample on axis 5", NULL, NULL },
     { "j6",   "int",   "1",
-      "zero every j-th sample on axis 6", NULL },
+      "zero every j-th sample on axis 6", NULL, NULL },
     { "j7",   "int",   "1",
-      "zero every j-th sample on axis 7", NULL },
+      "zero every j-th sample on axis 7", NULL, NULL },
     { "j8",   "int",   "1",
-      "zero every j-th sample on axis 8", NULL },
+      "zero every j-th sample on axis 8", NULL, NULL },
     { "j9",   "int",   "1",
-      "zero every j-th sample on axis 9", NULL },
+      "zero every j-th sample on axis 9", NULL, NULL },
     { "min1", "float", "axis start",
       "lowest coordinate to zero on axis 1, inclusive; f1 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min2", "float", "axis start",
       "lowest coordinate to zero on axis 2, inclusive; f2 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min3", "float", "axis start",
       "lowest coordinate to zero on axis 3, inclusive; f3 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min4", "float", "axis start",
       "lowest coordinate to zero on axis 4, inclusive; f4 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min5", "float", "axis start",
       "lowest coordinate to zero on axis 5, inclusive; f5 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min6", "float", "axis start",
       "lowest coordinate to zero on axis 6, inclusive; f6 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min7", "float", "axis start",
       "lowest coordinate to zero on axis 7, inclusive; f7 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min8", "float", "axis start",
       "lowest coordinate to zero on axis 8, inclusive; f8 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min9", "float", "axis start",
       "lowest coordinate to zero on axis 9, inclusive; f9 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "max1", "float", "axis end",
       "highest coordinate to zero on axis 1, inclusive; n1 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max2", "float", "axis end",
       "highest coordinate to zero on axis 2, inclusive; n2 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max3", "float", "axis end",
       "highest coordinate to zero on axis 3, inclusive; n3 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max4", "float", "axis end",
       "highest coordinate to zero on axis 4, inclusive; n4 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max5", "float", "axis end",
       "highest coordinate to zero on axis 5, inclusive; n5 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max6", "float", "axis end",
       "highest coordinate to zero on axis 6, inclusive; n6 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max7", "float", "axis end",
       "highest coordinate to zero on axis 7, inclusive; n7 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max8", "float", "axis end",
       "highest coordinate to zero on axis 8, inclusive; n8 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max9", "float", "axis end",
       "highest coordinate to zero on axis 9, inclusive; n9 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
 };
 static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
@@ -868,96 +880,96 @@ static const gb_example examples_cut[] = {
 static const gb_param params_datavec[] = {
     { "eik",      "string", NULL,
       "the eikonal phase velocity, m/s, zero where none: x, y, "
-      "band; must be given", NULL },
+      "band; must be given", NULL, NULL },
     { "eikscat",  "string", NULL,
       "the scatter of the phase slowness over the sources, a "
-      "fraction, on eik='s grid; must be given", NULL },
+      "fraction, on eik='s grid; must be given", NULL, NULL },
     { "eikhits",  "string", NULL,
-      "the sources per cell, on eik='s grid; must be given", NULL },
+      "the sources per cell, on eik='s grid; must be given", NULL, NULL },
     { "eikgroup", "string", NULL,
       "the eikonal group velocity, m/s, on eik='s grid; needed by "
-      "group=", NULL },
+      "group=", NULL, NULL },
     { "tomo",     "string", NULL,
       "the path-tomography phase velocity, m/s, non-positive where "
-      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL },
+      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL, NULL },
     { "checker",  "string", NULL,
       "the checkerboard recovery of each cell, recovered over true, "
-      "on eik='s grid; needed by holes=", NULL },
+      "on eik='s grid; needed by holes=", NULL, NULL },
     { "holes",    "string", NULL,
       "one plane of eik='s grid, 1 where a cell without a station "
-      "may enter on the tomography alone; none by default", NULL },
+      "may enter on the tomography alone; none by default", NULL, NULL },
     { "recs",     "string", NULL,
       "the stations: n1 = 3 (x m, y m, elevation m, positive up) in "
       "the grid's frame, n2 = stations; must be given; "
       "vertical=elevation in its header says the third column is "
       "elevation (put vertical=elevation sets it), a table that "
       "says vertical=depth is refused, and one that says neither is "
-      "taken for elevation, with one line on stderr", NULL },
+      "taken for elevation, with one line on stderr", NULL, NULL },
     { "hv",       "string", NULL,
       "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
       "where none; 1 inside the reference set, 0 outside); no H/V "
-      "row without it", NULL },
+      "row without it", NULL, NULL },
     { "dem",      "string", NULL,
       "the surface elevation, m, x on axis 1 and y on axis 2 in the "
-      "grid's frame, any spacing, nan where none", NULL },
+      "grid's frame, any spacing, nan where none", NULL, NULL },
     { "array",    "string", NULL,
       "array-scale rows in the table's form: n1 = 7, cell -1, "
-      "appended as given", NULL },
+      "appended as given", NULL, NULL },
     { "mode1",    "string", NULL,
       "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, "
-      "group), each error scaled by its group's size; needs lines=", NULL },
+      "group), each error scaled by its group's size; needs lines=", NULL, NULL },
     { "lines",    "string", NULL,
-      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL },
+      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL, NULL },
     { "phase",    "string", "every band of eik=",
       "the bands where the eikonal phase enters, Hz, separated by "
-      "commas; each must be on eik='s axis 3", NULL },
+      "commas; each must be on eik='s axis 3", NULL, NULL },
     { "group",    "string", "none",
       "the bands where the eikonal group enters, Hz, separated by "
-      "commas", NULL },
+      "commas", NULL, NULL },
     { "tomoerr",  "string", "none",
       "band:error pairs separated by commas, the bands where the "
-      "tomography is compared and its relative error there", NULL },
+      "tomography is compared and its relative error there", NULL, NULL },
     { "tomodrop", "string", "none",
       "the bands whose tomography row is withheld, Hz; the eikonal "
-      "row of an agreed cell enters at the carried error", NULL },
+      "row of an agreed cell enters at the carried error", NULL, NULL },
     { "onephase", "bool",   "n",
       "one phase row per agreed cell and band, the tomography's; n "
-      "adds the eikonal row at the same error", NULL },
+      "adds the eikonal row at the same error", NULL, NULL },
     { "floorc",   "float",  "0.05",
-      "the relative error floor of a phase row", NULL },
+      "the relative error floor of a phase row", NULL, NULL },
     { "flooru",   "float",  "0.08",
-      "the relative error of a group row", NULL },
+      "the relative error of a group row", NULL, NULL },
     { "floorh",   "float",  "0.10",
       "the relative error of an H/V row with a station in the "
-      "reference set", NULL },
+      "reference set", NULL, NULL },
     { "floorh2",  "float",  "0.20",
-      "the same without one", NULL },
+      "the same without one", NULL, NULL },
     { "agreek",   "float",  "1",
       "the agreement factor: the cell and band agree within agreek "
-      "times the quadrature sum of the two errors", NULL },
+      "times the quadrature sum of the two errors", NULL, NULL },
     { "nmin",     "int",    "10",
-      "the sources an eikonal cell needs", NULL },
+      "the sources an eikonal cell needs", NULL, NULL },
     { "chkmin",   "float",  "0.5",
-      "the checker recovery a hole cell's band needs", NULL },
+      "the checker recovery a hole cell's band needs", NULL, NULL },
     { "nnz",      "int",    "3",
       "the nearest stations whose mean elevation a hole cell takes "
-      "where the DEM has no value", NULL },
+      "where the DEM has no value", NULL, NULL },
     { "psig",     "float",  "as given",
-      "the relative error of a P refraction row of array=", NULL },
+      "the relative error of a P refraction row of array=", NULL, NULL },
     { "m1sig",    "float",  "the row's own",
       "the error of a mode1= row before the square root of its "
-      "group's size; a row at another error is refused", NULL },
+      "group's size; a row at another error is refused", NULL, NULL },
     { "bandtol",  "float",  "0.006",
-      "Hz within which two band frequencies are one band", NULL },
+      "Hz within which two band frequencies are one band", NULL, NULL },
     { "cellsout", "string", NULL,
       "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface "
-      "m), n2 = cells, jointvs's cells=", NULL },
+      "m), n2 = cells, jointvs's cells=", NULL, NULL },
     { "agreeout", "string", NULL,
       "where to write the agreement: n1 = 8 (c_e, s, n, c_t, "
-      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL },
+      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL, NULL },
     { "textout",  "string", NULL,
       "where to write the table as text: f value sigma_rel type "
-      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL },
+      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL, NULL },
 };
 static const char desc_datavec[] =
     "The data vector of the joint shear-velocity inversion\n"
@@ -1025,11 +1037,11 @@ static const gb_example examples_datavec[] = {
 
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL,
-      "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short" },
+      "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short", NULL },
     { "form",        "enum",   NULL,
-      "native, ascii, or xdr", "native,ascii,xdr" },
+      "native, ascii, or xdr", "native,ascii,xdr", NULL },
     { "data_format", "string", NULL,
-      "name the type and form together, e.g. xdr_float", NULL },
+      "name the type and form together, e.g. xdr_float", NULL, NULL },
 };
 static const char desc_dd[] =
     "type and form default to the input's. Only float has an\n"
@@ -1073,88 +1085,89 @@ static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote; must be given; a nan "
       "or an inf in them where an event reads it stops the run in "
-      "one line that names the event", NULL },
+      "one line that names the event", NULL, NULL },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, NULL },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
-      "positive and finite", NULL },
+      "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL },
+      "surface; must be given", NULL, NULL },
     { "hypo",     "string", NULL,
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
       "hypoloc writes; must be given; an event off the grid of the "
       "fields, or over a column of ground= with no ground, is left "
-      "out, written as given and counted on stderr", NULL },
+      "out, written as given and counted on stderr", NULL, NULL },
     { "maxsep",   "float",  "2000",
-      "a neighbour farther than this is not paired, m", NULL },
+      "a neighbour farther than this is not paired, m", NULL, NULL },
     { "maxngh",   "int",    "10",
-      "the nearest neighbours paired with each event at most", NULL },
+      "the nearest neighbours paired with each event at most", NULL, NULL },
     { "minlnk",   "int",    "8",
-      "the station-phase picks two events must share to be paired", NULL },
-    { "niter",    "int",    "10",   "the iterations of the relocation", NULL },
+      "the station-phase picks two events must share to be paired", NULL, NULL },
+    { "niter",    "int",    "10",
+      "the iterations of the relocation", NULL, NULL },
     { "cut",      "float",  "0.5",
       "before iterc6=, a differential time whose residual is larger "
-      "than this is left out, s", NULL },
+      "than this is left out, s", NULL, NULL },
     { "iterc6",   "int",    "4",
       "the first iteration reweighted by the biweight with cutoff "
-      "c6=", NULL },
+      "c6=", NULL, NULL },
     { "iterc4",   "int",    "7",
-      "the first iteration reweighted with cutoff c4=", NULL },
+      "the first iteration reweighted with cutoff c4=", NULL, NULL },
     { "c6",       "float",  "6",
       "the biweight's first cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "c4",       "float",  "4",
       "the biweight's later cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "wcon",     "float",  "100",
       "the weight of the four rows that hold the mean change of "
-      "each cluster at zero, in median row weights", NULL },
+      "each cluster at zero, in median row weights", NULL, NULL },
     { "damp",     "float",  "0.01",
-      "the damping, in median row weights", NULL },
+      "the damping, in median row weights", NULL, NULL },
     { "mindt",    "int",    "8",
       "an event with fewer weighted rows leaves the system and "
-      "keeps its absolute position", NULL },
+      "keeps its absolute position", NULL, NULL },
     { "densemax", "int",    "6000",
       "unknowns (four an event) up to which the normal equations "
-      "are solved dense; conjugate gradients above", NULL },
+      "are solved dense; conjugate gradients above", NULL, NULL },
     { "madfloor", "float",  "0.1",
       "the floor on the normalised median absolute deviation of the "
-      "weighted residuals", NULL },
+      "weighted residuals", NULL, NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
       "node is the limit; refused when deeper than the fields under "
-      "every column", NULL },
+      "every column", NULL, NULL },
     { "maxstep",  "float",  "500",
-      "a longer step is shortened to this, m", NULL },
+      "a longer step is shortened to this, m", NULL, NULL },
     { "h",        "float",  "50",
       "the central-difference step of the travel-time gradient, m; "
-      "finite, and at most half the extent of ttp= on each axis", NULL },
+      "finite, and at most half the extent of ttp= on each axis", NULL, NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
-      "cube, as in hypoloc", NULL },
+      "cube, as in hypoloc", NULL, NULL },
     { "boot",     "int",    NULL,
       "a bootstrap replicate: the picks drawn as hypoloc's boot= "
       "with the same seed, a row weighed by the root of its two "
-      "counts (sect. 5 item 5)", NULL },
+      "counts (sect. 5 item 5)", NULL, NULL },
     { "pairhypo", "string", NULL,
       "an event table (n1 >= 3: x, y, depth) the pairs are found "
       "from in place of hypo=, the full-data positions of a "
-      "bootstrap", NULL },
+      "bootstrap", NULL, NULL },
     { "pairs",    "string", NULL,
       "the rows as given in place of finding them: float or double, "
       "a table that does not decide the type, n1 = 2 (pick a, pick "
       "b, indices into the picks table), one row each; maxsep=, "
-      "maxngh=, minlnk= and pairhypo= unused", NULL },
+      "maxngh=, minlnk= and pairhypo= unused", NULL, NULL },
     { "pairsout", "string", NULL,
       "where to write the rows used, found or given: float, double "
       "in a double run (then for any count of picks), n1 = 2 (pick "
-      "a, pick b), the layout of pairs=", NULL },
+      "a, pick b), the layout of pairs=", NULL, NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1234,30 +1247,30 @@ static const char *const refs_ddreloc[] = {
 static const gb_param params_deburst[] = {
     { "domain", "enum",  "none",
       "time gains the envelope, freq the spectral magnitude; must "
-      "be given", "time,freq" },
+      "be given", "time,freq", NULL },
     { "pct",    "float", "70",
-      "percentile of each trace's amplitude that sets its threshold", NULL },
+      "percentile of each trace's amplitude that sets its threshold", NULL, NULL },
     { "thresh", "float", "none",
       "the threshold in amplitude units instead of a percentile; "
-      "overrides pct=", NULL },
+      "overrides pct=", NULL, NULL },
     { "clip",   "enum",  "hard",
       "hard brings amplitudes above R to exactly R and leaves the "
-      "rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)", "hard,soft" },
+      "rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)", "hard,soft", NULL },
     { "back",   "enum",  "global",
       "domain=freq: global uses one R per trace; local a threshold "
-      "per bin, ratio= times the running median over rect= bins", "global,local" },
+      "per bin, ratio= times the running median over rect= bins", "global,local", NULL },
     { "rect",   "int",   "none",
       "back=local: half-width plus one of the running median, in "
-      "bins; must be given", NULL },
+      "bins; must be given", NULL, NULL },
     { "ratio",  "float", "3",
       "back=local: the threshold is this many times the running "
-      "median", NULL },
+      "median", NULL, NULL },
     { "niter",  "int",   "1",
       "domain=time: passes; each recomputes the envelope of the "
-      "last and stops early within tol= of R", NULL },
+      "last and stops early within tol= of R", NULL, NULL },
     { "tol",    "float", "1e-3",
       "domain=time: stop once the envelope's maximum is within this "
-      "fraction of the threshold", NULL },
+      "fraction of the threshold", NULL, NULL },
 };
 static const char desc_deburst[] =
     "Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):\n"
@@ -1331,15 +1344,15 @@ static const char *const refs_deburst[] = {
 
 static const gb_param params_deco[] = {
     { "nf",       "int",   "none",
-      "prediction filter taps; must be given and positive", NULL },
+      "prediction filter taps; must be given and positive", NULL, NULL },
     { "gap",      "int",   "1",
-      "prediction distance in samples; 1 is spiking deconvolution", NULL },
+      "prediction distance in samples; 1 is spiking deconvolution", NULL, NULL },
     { "eps",      "float", "0.001",
       "prewhitening: this fraction of the zero lag is added to it; "
-      "0 turns it off", NULL },
+      "0 turns it off", NULL, NULL },
     { "ensemble", "bool",  "false",
       "design one filter from the summed autocorrelation of every "
-      "trace", NULL },
+      "trace", NULL, NULL },
 };
 static const char desc_deco[] =
     "For each trace a prediction filter of nf= taps is designed from\n"
@@ -1386,25 +1399,25 @@ static const char *const refs_deco[] = {
 static const gb_param params_detrend[] = {
     { "type",     "enum",   "spline",
       "spline draws the natural cubic spline through smoothed "
-      "knots; gauss takes the Gaussian running mean", "spline,gauss" },
+      "knots; gauss takes the Gaussian running mean", "spline,gauss", NULL },
     { "knot",     "float",  "none",
-      "type=spline: knot spacing in axis-1 units; must be given", NULL },
+      "type=spline: knot spacing in axis-1 units; must be given", NULL, NULL },
     { "smooth",   "float",  "knot/2",
       "the Gaussian's standard deviation in axis-1 units; spline: "
       "for the knot values (0 takes the sample); gauss: the running "
-      "mean's", NULL },
+      "mean's", NULL, NULL },
     { "npass",    "int",    "1",
-      "passes at most, each on the residual of the last", NULL },
+      "passes at most, each on the residual of the last", NULL, NULL },
     { "conv",     "float",  "1e-4",
       "stop after a pass whose trend rms is below this fraction of "
-      "the data rms; 0 never stops early", NULL },
+      "the data rms; 0 never stops early", NULL, NULL },
     { "taper",    "float",  "0",
       "cosine taper at both ends, in axis-1 units, on the copy the "
-      "trend is estimated from", NULL },
+      "trend is estimated from", NULL, NULL },
     { "subtract", "bool",   "true",
-      "y writes the residual, n the trend", NULL },
+      "y writes the residual, n the trend", NULL, NULL },
     { "trendout", "string", NULL,
-      "where to write the trend beside the residual", NULL },
+      "where to write the trend beside the residual", NULL, NULL },
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
@@ -1415,7 +1428,7 @@ static const gb_param params_detrend[] = {
       "extended trace, so twelve to twenty trace copies in all when "
       "smooth= is short against the trace); the default is 70 "
       "percent of the tightest of the cgroup, SLURM, and node "
-      "limits", NULL },
+      "limits", NULL, NULL },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -1471,16 +1484,16 @@ static const char *const refs_detrend[] = {
 static const gb_param params_dip[] = {
     { "rect1", "int",   "5",
       "smoothing half-width plus one on the time axis, of the "
-      "update's box and the slope's triangle", NULL },
+      "update's box and the slope's triangle", NULL, NULL },
     { "rect2", "int",   "1",
       "smoothing half-width plus one across traces, of the update's "
-      "box and the slope's triangle", NULL },
-    { "niter", "int",   "5", "Gauss-Newton passes", NULL },
+      "box and the slope's triangle", NULL, NULL },
+    { "niter", "int",   "5", "Gauss-Newton passes", NULL, NULL },
     { "p0",    "float", "0",
-      "starting slope, in time samples per trace", NULL },
+      "starting slope, in time samples per trace", NULL, NULL },
     { "pmax",  "float", "2",
       "the estimate is clipped to |p| <= pmax, in time samples per "
-      "trace; must be positive", NULL },
+      "trace; must be positive", NULL, NULL },
 };
 static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
@@ -1539,10 +1552,10 @@ static const char *const refs_dip[] = {
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
       "values per line, at least one; 5 for real data, 3 for "
-      "complex", NULL },
+      "complex", NULL, NULL },
     { "count",  "int", "0",
       "stop after this many elements; 0 means all, and a negative "
-      "count is refused", NULL },
+      "count is refused", NULL, NULL },
 };
 static const char desc_disfil[] =
     "Values are printed in storage order, axis 1 varying fastest,\n"
@@ -1577,39 +1590,39 @@ static const gb_example examples_disfil[] = {
 static const gb_param params_dispersion[] = {
     { "vmin",    "float",  "none",
       "the lowest phase velocity of the panel, in offset units per "
-      "time unit; must be given", NULL },
+      "time unit; must be given", NULL, NULL },
     { "vmax",    "float",  "none",
-      "the highest phase velocity; must be given and exceed vmin=", NULL },
+      "the highest phase velocity; must be given and exceed vmin=", NULL, NULL },
     { "nv",      "int",    "none",
       "phase velocities from vmin= to vmax=, uniform in velocity; "
-      "must be given, at least 2", NULL },
+      "must be given, at least 2", NULL, NULL },
     { "fmin",    "float",  "0",
-      "the lowest frequency kept, in cycles per time unit", NULL },
+      "the lowest frequency kept, in cycles per time unit", NULL, NULL },
     { "fmax",    "float",  "nyquist",
-      "the highest frequency kept, in cycles per time unit", NULL },
+      "the highest frequency kept, in cycles per time unit", NULL, NULL },
     { "x",       "string", NULL,
       "a float or double file of one offset per trace, in place of "
       "o2 and d2; without it an axis 2 that carries no unit (a "
       "Receiver or Trace axis counts traces) is still read as the "
-      "offsets, and one line on stderr says so", NULL },
+      "offsets, and one line on stderr says so", NULL, NULL },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
       "the branches are of offset sign, not of lag (a lag axis "
       "before zero is refused); required when the offsets carry "
-      "both signs, ignored when they do not", "fold,causal,acausal" },
+      "both signs, ignored when they do not", "fold,causal,acausal", NULL },
     { "side",    "alias",  "offsets",
       "the name offsets= had before 2026-09-26, kept as an alias: "
-      "side=fold is offsets=fold", NULL },
+      "side=fold is offsets=fold", NULL, NULL },
     { "norm",    "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
-      "summing, so the panel is a coherence", NULL },
+      "summing, so the panel is a coherence", NULL, NULL },
     { "fnorm",   "bool",   "false",
       "divide each frequency row of the panel by its maximum, for "
-      "display", NULL },
+      "display", NULL, NULL },
     { "pad",     "int",    "n1",
       "transform length; longer than n1 zero-pads for a finer "
-      "frequency axis", NULL },
+      "frequency axis", NULL, NULL },
 };
 static const char desc_dispersion[] =
     "The phase-shift transform of Park, Miller and Xia (1998), the\n"
@@ -1710,7 +1723,7 @@ static const char *const refs_dispersion[] = {
 
 static const gb_param params_dix[] = {
     { "inv", "bool", "false",
-      "inverse: interval velocity in, rms velocity out", NULL },
+      "inverse: interval velocity in, rms velocity out", NULL, NULL },
 };
 static const char desc_dix[] =
     "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\n"
@@ -1752,7 +1765,7 @@ static const gb_param params_eikonal[] = {
     { "recs",            "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
       "metres), n2 = receivers; must be given; a double one makes "
-      "the outputs double, as a double volume does", NULL },
+      "the outputs double, as a double volume does", NULL, NULL },
     { "ref",             "string", NULL,
       "the reference phase-velocity curve, pickdisp's: float or "
       "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
@@ -1764,7 +1777,7 @@ static const gb_param params_eikonal[] = {
       "it cannot be told from pairs written in a row; a double one "
       "making the outputs double; it chooses the phase cycle, the "
       "near field, the stack's moveout, the continuity's reduced "
-      "time and the source-aware model; must be given", NULL },
+      "time and the source-aware model; must be given", NULL, NULL },
     { "block",           "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -1773,147 +1786,147 @@ static const gb_param params_eikonal[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL },
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "fmin",            "float",  "none",
-      "the lowest centre frequency, Hz; must be given", NULL },
+      "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",            "float",  "none",
       "the highest centre frequency, Hz, below the Nyquist "
-      "frequency; must be given", NULL },
+      "frequency; must be given", NULL, NULL },
     { "nf",              "int",    "30",
-      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL, NULL },
     { "vmin",            "float",  "none",
       "the slow edge of the window and of the slownesses kept, m/s; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vmax",            "float",  "none",
       "the fast edge of the window and of the slownesses kept, m/s; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "nx",              "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
-      "or ox= is given, since the default grid takes three", NULL },
+      "or ox= is given, since the default grid takes three", NULL, NULL },
     { "ny",              "int",    "none",
       "cells along y; must be given; 1 or 2 is refused unless dy= "
-      "or oy= is given, since the default grid takes three", NULL },
+      "or oy= is given, since the default grid takes three", NULL, NULL },
     { "dx",              "float",  "the box over nx-2",
-      "cell width, metres", NULL },
+      "cell width, metres", NULL, NULL },
     { "dy",              "float",  "the box over ny-2",
-      "cell height, metres", NULL },
+      "cell height, metres", NULL, NULL },
     { "ox",              "float",  "one cell below the box",
-      "the left edge of cell 0, metres", NULL },
+      "the left edge of cell 0, metres", NULL, NULL },
     { "oy",              "float",  "one cell below the box",
-      "the bottom edge of cell 0, metres", NULL },
+      "the bottom edge of cell 0, metres", NULL, NULL },
     { "radius",          "float",  "800",
       "the neighbourhood of the continuity and of each gradient "
-      "fit, metres", NULL },
+      "fit, metres", NULL, NULL },
     { "nfit",            "int",    "6",
-      "the fewest stations in a gradient fit, at least 3", NULL },
+      "the fewest stations in a gradient fit, at least 3", NULL, NULL },
     { "tres",            "float",  "0.25",
       "the largest rms residual of a phase-time fit, seconds; "
-      "group-time fits allow twice it", NULL },
+      "group-time fits allow twice it", NULL, NULL },
     { "nmin",            "int",    "10",
-      "the fewest sources for a cell to be mapped", NULL },
+      "the fewest sources for a cell to be mapped", NULL, NULL },
     { "cov",             "float",  "0.5",
       "the fraction of eight 45 degree azimuth sectors the phase "
-      "azimuths must fill for the anisotropy fit", NULL },
+      "azimuths must fill for the anisotropy fit", NULL, NULL },
     { "bw",              "float",  "0.2",
       "the gaussian band's half-width as a fraction of its centre "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "side",            "string", "auto",
       "auto, sym, pos or neg, as ftan takes it; srcmode=point and "
-      "plane use the whole trace", NULL },
+      "plane use the whole trace", NULL, NULL },
     { "amin",            "float",  "0.3",
       "side=auto: the |asymmetry| at which the more energetic side "
-      "replaces the fold", NULL },
+      "replaces the fold", NULL, NULL },
     { "smin",            "float",  "3",
-      "the smallest signal-to-noise ratio of a station's pick", NULL },
+      "the smallest signal-to-noise ratio of a station's pick", NULL, NULL },
     { "noise",           "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
       "on both sides (both), or from 2 s after it to the end of the "
       "trace (after); at least 10 samples or the pick is rejected. "
-      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after" },
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after", NULL },
     { "nwl",             "float",  "1",
       "the near field, in wavelengths of the reference; the stack's "
-      "neighbours keep half as many from the source", NULL },
+      "neighbours keep half as many from the source", NULL, NULL },
     { "phi0",            "float",  "0.125",
       "the phase offset of the arrival in cycles; 1/8 is the "
-      "far-field pi/4", NULL },
+      "far-field pi/4", NULL, NULL },
     { "vwin",            "float",  "0",
       "in virtual mode: the window is the lags of the reference "
       "velocity times 1 plus and minus vwin=, at least a period "
-      "wide; 0 keeps vmin= to vmax=", NULL },
+      "wide; 0 keeps vmin= to vmax=", NULL, NULL },
     { "pad",             "int",    "4 n1",
-      "the transform length, rounded up to a power of two", NULL },
+      "the transform length, rounded up to a power of two", NULL, NULL },
     { "t0mute",          "int",    "2",
       "samples zeroed at zero lag against a deconvolution spike, "
-      "ramped back over as many", NULL },
+      "ramped back over as many", NULL, NULL },
     { "mutev",           "float",  "0",
       "m/s; above zero, a gaussian notch at zero lag replaces the "
-      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL, NULL },
     { "muter0",          "float",  "300",
       "metres; the distance at which the gaussian notch has no "
-      "width", NULL },
+      "width", NULL, NULL },
     { "mutesmax",        "float",  "0.5",
-      "seconds; the gaussian notch's largest width", NULL },
+      "seconds; the gaussian notch's largest width", NULL, NULL },
     { "stackr",          "float",  "800",
       "the receiver-side stack's radius, metres; 0 measures each "
-      "station alone", NULL },
+      "station alone", NULL, NULL },
     { "stackwl",         "float",  "1",
       "the stack radius's cap in wavelengths at the reference "
-      "velocity", NULL },
+      "velocity", NULL, NULL },
     { "srcmode",         "string", "virtual",
       "virtual, point or plane: the arrival at r/c of a virtual "
       "source, or one real source's moveout from a point (xsrc=, "
-      "ysrc=) or a plane wave (az=)", NULL },
+      "ysrc=) or a plane wave (az=)", NULL, NULL },
     { "xsrc",            "float",  "none",
       "the point source's x, metres; srcmode=point, or the axis of "
-      "cone= in virtual mode", NULL },
+      "cone= in virtual mode", NULL, NULL },
     { "ysrc",            "float",  "none",
       "the point source's y, metres; srcmode=point, or the axis of "
-      "cone= in virtual mode", NULL },
+      "cone= in virtual mode", NULL, NULL },
     { "az",              "float",  "none",
       "srcmode=plane: the plane wave's propagation azimuth, degrees "
-      "from x toward y", NULL },
+      "from x toward y", NULL, NULL },
     { "sign",            "float",  "1",
       "srcmode=point and plane: 1 for xcorr's lag convention, -1 "
-      "for the opposite one", NULL },
+      "for the opposite one", NULL, NULL },
     { "cone",            "float",  "0",
       "a half-angle in degrees: only the stations within it of the "
       "line from the source through xsrc=, ysrc= are measured, and "
-      "the slope is fitted along that line; 0 takes every station", NULL },
+      "the slope is fitted along that line; 0 takes every station", NULL, NULL },
     { "msub",            "int",    "1",
-      "take only the sources whose index is moff= modulo msub=", NULL },
+      "take only the sources whose index is moff= modulo msub=", NULL, NULL },
     { "moff",            "int",    "0",
-      "the offset of the sources taken, below msub=", NULL },
+      "the offset of the sources taken, below msub=", NULL, NULL },
     { "master",          "int",    "all",
       "take this source alone, a 0-based station index; timesout= "
-      "then writes its times", NULL },
+      "then writes its times", NULL, NULL },
     { "groupout",        "string", NULL,
-      "where to write the group velocity map, m/s", NULL },
+      "where to write the group velocity map, m/s", NULL, NULL },
     { "scatterout",      "string", NULL,
       "where to write the phase slowness's standard deviation over "
-      "the sources over its mean", NULL },
+      "the sources over its mean", NULL, NULL },
     { "groupscatterout", "string", NULL,
       "where to write the group slowness's standard deviation over "
-      "the sources over its mean", NULL },
+      "the sources over its mean", NULL, NULL },
     { "hitsout",         "string", NULL,
       "where to write the sources in each cell's phase sums, the "
-      "map's axes; a count, float whatever the input", NULL },
+      "map's axes; a count, float whatever the input", NULL, NULL },
     { "anisout",         "string", NULL,
       "where to write the phase anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL },
+      "isotropic slowness, zero where no fit was made", NULL, NULL },
     { "fastout",         "string", NULL,
       "where to write the phase fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL },
+      "y, zero where no fit was made", NULL, NULL },
     { "groupanisout",    "string", NULL,
       "where to write the group anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL },
+      "isotropic slowness, zero where no fit was made", NULL, NULL },
     { "groupfastout",    "string", NULL,
       "where to write the group fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL },
+      "y, zero where no fit was made", NULL, NULL },
     { "timesout",        "string", NULL,
       "with master=: where to write its times, n1 = stations, n2 = "
       "frequency, n3 = 4 (group time, phase time, phase time after "
       "the continuity, the phase velocity of the station's fit), "
-      "zero where none", NULL },
+      "zero where none", NULL, NULL },
 };
 static const char desc_eikonal[] =
     "Eikonal tomography of a correlation volume\n"
@@ -2011,13 +2024,13 @@ static const char *const refs_eikonal[] = {
 static const gb_param params_elevslice[] = {
     { "th", "string", NULL,
       "layer thicknesses, metres, the input's axes, the last layer "
-      "a half space; must be given", NULL },
+      "a half space; must be given", NULL, NULL },
     { "zs", "string", NULL,
       "each cell's surface elevation, metres, one slice on the "
-      "input's x and y; must be given", NULL },
+      "input's x and y; must be given", NULL, NULL },
     { "at", "string", "none",
       "the elevations read, metres, separated by commas; must be "
-      "given", NULL },
+      "given", NULL, NULL },
 };
 static const char desc_elevslice[] =
     "A layered model of the shallow crust, one column per cell hung from\n"
@@ -2056,7 +2069,7 @@ static const gb_example examples_elevslice[] = {
 
 static const gb_param params_envelope[] = {
     { "hilbert", "bool", "false",
-      "write the quadrature trace H(x) instead of the envelope", NULL },
+      "write the quadrature trace H(x) instead of the envelope", NULL, NULL },
 };
 static const char desc_envelope[] =
     "The analytic signal of each trace along axis 1 is built in the\n"
@@ -2097,18 +2110,18 @@ static const char *const refs_envelope[] = {
 static const gb_param params_eventmask[] = {
     { "pct",     "float",  "20",
       "percent of each window's samples to zero, the loudest by "
-      "stacked envelope; 0 is refused", NULL },
+      "stacked envelope; 0 is refused", NULL, NULL },
     { "ramp",    "float",  "10",
       "percent of samples below the zeroed ones that get a cosine "
-      "ramp; pct+ramp must stay below 100", NULL },
+      "ramp; pct+ramp must stay below 100", NULL, NULL },
     { "len",     "int",    "150",
       "samples of raised-cosine taper on the excess at each end of "
-      "the window; 0 for none", NULL },
+      "the window; 0 for none", NULL, NULL },
     { "rect",    "int",    "1",
       "box half-width plus one for smoothing the stacked excess; 1 "
-      "leaves it unsmoothed", NULL },
+      "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL },
+      "where to write the masks: float, n1 = samples, n2 = windows", NULL, NULL },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2168,17 +2181,17 @@ static const char *const refs_eventmask[] = {
 
 static const gb_param params_fft1[] = {
     { "inv",  "bool", "false",
-      "inverse: complex half spectrum in, real trace out", NULL },
+      "inverse: complex half spectrum in, real trace out", NULL, NULL },
     { "norm", "enum", "backward",
       "backward, ortho, or forward: which direction carries the "
-      "1/n, as in numpy", "backward,ortho,forward" },
+      "1/n, as in numpy", "backward,ortho,forward", NULL },
     { "n1",   "int",  "the input's n1",
       "forward: zero-pad each trace to this length before "
       "transforming; inverse: the real length to restore when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "opt",  "bool", "false",
       "forward: round the transform length up to the next one whose "
-      "prime factors are 2, 3, 5, 7, and 11", NULL },
+      "prime factors are 2, 3, 5, 7, and 11", NULL, NULL },
 };
 static const char desc_fft1[] =
     "Forward, a real trace of n samples becomes the n/2+1 complex\n"
@@ -2249,21 +2262,21 @@ static const char *const refs_fft1[] = {
 
 static const gb_param params_fft3[] = {
     { "axis",  "int",  "2",
-      "the axis to transform, 1 to the input's count", NULL },
+      "the axis to transform, 1 to the input's count", NULL, NULL },
     { "inv",   "bool", "false",
-      "inverse: spectrum in, data out, the recorded axis restored", NULL },
+      "inverse: spectrum in, data out, the recorded axis restored", NULL, NULL },
     { "norm",  "enum", "backward",
       "backward, ortho, or forward: which direction carries the "
-      "1/n, as in numpy", "backward,ortho,forward" },
+      "1/n, as in numpy", "backward,ortho,forward", NULL },
     { "n",     "int",  "the axis's length",
       "forward: zero-pad the axis to this length before "
-      "transforming", NULL },
+      "transforming", NULL, NULL },
     { "opt",   "bool", "false",
       "forward: round the transform length up to the next one whose "
-      "prime factors are 2, 3, 5, 7, and 11", NULL },
+      "prime factors are 2, 3, 5, 7, and 11", NULL, NULL },
     { "shift", "bool", "true",
       "zero frequency in the middle of the output axis; the inverse "
-      "reads the recorded choice when there is one", NULL },
+      "reads the recorded choice when there is one", NULL, NULL },
 };
 static const char desc_fft3[] =
     "The complex transform along one axis, axis 2 unless told: every\n"
@@ -2332,14 +2345,14 @@ static const char *const refs_fft3[] = {
 static const gb_param params_filter[] = {
     { "f",   "string", "none",
       "breakpoint frequencies, comma-separated, strictly ascending, "
-      "at or below Nyquist", NULL },
+      "at or below Nyquist", NULL, NULL },
     { "a",   "string", "none",
       "breakpoint amplitudes, comma-separated, one per frequency, "
-      "none negative", NULL },
+      "none negative", NULL, NULL },
     { "pad", "bool",   "false",
       "zero-pad each trace to a fast length at least n plus the "
       "response's effective length and trim back: the linear "
-      "convolution, where the default is circular", NULL },
+      "convolution, where the default is circular", NULL, NULL },
 };
 static const char desc_filter[] =
     "f= and a= are matched lists of breakpoints: at frequency f[k] the\n"
@@ -2393,7 +2406,7 @@ static const char *const refs_filter[] = {
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL },
+      "metres), n2 = receivers; must be given", NULL, NULL },
     { "ref",       "string", NULL,
       "the reference phase-velocity curve, pickdisp's: float or "
       "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
@@ -2404,7 +2417,7 @@ static const gb_param params_ftan[] = {
       "stderr; one axis with another unit or none is refused, since "
       "it cannot be told from pairs written in a row; it chooses "
       "the phase cycle, drops pairs shorter than nwl= wavelengths "
-      "and sets the stack's moveout and radius; must be given", NULL },
+      "and sets the stack's moveout and radius; must be given", NULL, NULL },
     { "block",     "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -2413,95 +2426,95 @@ static const gb_param params_ftan[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL },
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "fmin",      "float",  "none",
-      "the lowest centre frequency, Hz; must be given", NULL },
+      "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",      "float",  "none",
       "the highest centre frequency, Hz, below the Nyquist "
-      "frequency; must be given", NULL },
+      "frequency; must be given", NULL, NULL },
     { "nf",        "int",    "30",
-      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL, NULL },
     { "vmin",      "float",  "none",
       "the slow edge of the window, m/s: the window ends at d/vmin; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vmax",      "float",  "none",
       "the fast edge of the window, m/s: the window starts at "
-      "d/vmax; must be given", NULL },
+      "d/vmax; must be given", NULL, NULL },
     { "bw",        "float",  "0.2",
       "the gaussian band's half-width as a fraction of its centre "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "side",      "string", "auto",
       "auto, sym, pos or neg: the fold unless one side holds amin= "
       "of the asymmetry (auto), the fold, the positive lags, or the "
       "negative lags, of the pair's trace in its master's gather; "
       "the receiver's gather reads the same arrival on its reversed "
-      "lags", NULL },
+      "lags", NULL, NULL },
     { "amin",      "float",  "0.3",
       "side=auto: the |asymmetry| at which the more energetic side "
-      "replaces the fold", NULL },
+      "replaces the fold", NULL, NULL },
     { "smin",      "float",  "3",
-      "the smallest signal-to-noise ratio measured", NULL },
+      "the smallest signal-to-noise ratio measured", NULL, NULL },
     { "noise",     "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
       "on both sides (both), or from 2 s after it to the end of the "
       "trace (after); at least 10 samples or the pick is rejected. "
-      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after" },
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after", NULL },
     { "nwl",       "float",  "1",
       "the shortest pair measured, in wavelengths of the reference; "
       "the stack's neighbours keep half as many wavelengths from "
-      "the master", NULL },
+      "the master", NULL, NULL },
     { "phi0",      "float",  "0.125",
       "the phase offset of the arrival in cycles; the default 1/8 "
-      "is the far-field pi/4 (Lin and others 2008)", NULL },
+      "is the far-field pi/4 (Lin and others 2008)", NULL, NULL },
     { "pad",       "int",    "4 n1",
       "the transform length, rounded up to a power of two; at least "
-      "the lags from zero", NULL },
+      "the lags from zero", NULL, NULL },
     { "t0mute",    "int",    "2",
       "samples zeroed at zero lag against a deconvolution spike, "
-      "ramped back over as many", NULL },
+      "ramped back over as many", NULL, NULL },
     { "mutev",     "float",  "0",
       "m/s; above zero, a gaussian notch at zero lag replaces the "
-      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL, NULL },
     { "muter0",    "float",  "300",
       "metres; the pair distance at which the gaussian notch has no "
-      "width", NULL },
+      "width", NULL, NULL },
     { "mutesmax",  "float",  "0.5",
-      "seconds; the gaussian notch's largest width", NULL },
+      "seconds; the gaussian notch's largest width", NULL, NULL },
     { "stackr",    "float",  "800",
       "the receiver-side stack's radius, metres; 0 measures the "
-      "pair's trace alone in each gather", NULL },
+      "pair's trace alone in each gather", NULL, NULL },
     { "stackwl",   "float",  "1",
       "the stack radius's cap in wavelengths at the reference "
-      "velocity", NULL },
+      "velocity", NULL, NULL },
     { "dmin",      "float",  "0",
-      "the shortest pair kept, metres", NULL },
+      "the shortest pair kept, metres", NULL, NULL },
     { "dmax",      "float",  "no limit",
-      "the longest pair kept, metres", NULL },
+      "the longest pair kept, metres", NULL, NULL },
     { "phaseout",  "string", NULL,
       "where to write the phase velocity, m/s: frequency by pair, "
-      "zero where not measured", NULL },
+      "zero where not measured", NULL, NULL },
     { "snrout",    "string", NULL,
       "where to write the signal-to-noise ratio of each "
       "measurement, the mean of the two gathers' where both "
-      "measured: frequency by pair", NULL },
+      "measured: frequency by pair", NULL, NULL },
     { "asymout",   "string", NULL,
       "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of "
       "every pair and band, of the pair's trace in its master's "
-      "gather", NULL },
+      "gather", NULL, NULL },
     { "energyout", "string", NULL,
       "where to write the window energy E+ + E- of every pair and "
-      "band", NULL },
+      "band", NULL, NULL },
     { "margout",   "string", NULL,
       "where to write the phase time's distance from the reference "
-      "in cycles, 0 to 0.5: frequency by pair", NULL },
+      "in cycles, 0 to 0.5: frequency by pair", NULL, NULL },
     { "nstkout",   "string", NULL,
       "where to write the traces stacked in each measurement, "
       "summed over the two gathers: float whatever the input, "
-      "frequency by pair, zero where not measured", NULL },
+      "frequency by pair, zero where not measured", NULL, NULL },
     { "pairout",   "string", NULL,
       "where to write the pair geometry: n1 = 6 (master, receiver, "
       "master x, y, receiver x, y), n2 = pairs; double when the "
-      "volume or recs= is, float when both are", NULL },
+      "volume or recs= is, float when both are", NULL, NULL },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2606,11 +2619,11 @@ static const char *const refs_ftan[] = {
 static const gb_param params_gain[] = {
     { "tpow", "float", "0",
       "multiply by t^tpow; samples at t <= 0 go to zero when tpow "
-      "is nonzero", NULL },
-    { "epow", "float", "0", "multiply by exp(epow * t)", NULL },
+      "is nonzero", NULL, NULL },
+    { "epow", "float", "0", "multiply by exp(epow * t)", NULL, NULL },
     { "gpow", "float", "1",
       "raise to this power with the sign kept: out = sgn(v) "
-      "|v|^gpow; 0 stays 0", NULL },
+      "|v|^gpow; 0 stays 0", NULL, NULL },
 };
 static const char desc_gain[] =
     "Each sample is multiplied by t^tpow and exp(epow * t), with t the\n"
@@ -2650,11 +2663,11 @@ static const char *const refs_gain[] = {
 static const gb_param params_graph[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
-    { "title",  "string", NULL,  "a title over the axes", NULL },
-    { "width",  "float",  "6",   "figure width in inches", NULL },
-    { "height", "float",  "6",   "figure height in inches", NULL },
-    { "dpi",    "int",    "150", "raster resolution for .png", NULL },
+      ".pdf, .svg)", NULL, NULL },
+    { "title",  "string", NULL,  "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",   "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",   "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150", "raster resolution for .png", NULL, NULL },
 };
 static const char desc_graph[] =
     "The axis-1 coordinate runs across and the value up, one curve per\n"
@@ -2689,17 +2702,17 @@ static const gb_example examples_graph[] = {
 static const gb_param params_grey[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
+      ".pdf, .svg)", NULL, NULL },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the color scale saturates at, above 0 "
-      "and at most 1", NULL },
+      "and at most 1", NULL, NULL },
     { "cmap",   "string", "gray_r",
       "the matplotlib colormap; the default draws positive values "
-      "dark", NULL },
-    { "title",  "string", NULL,     "a title over the axes", NULL },
-    { "width",  "float",  "6",      "figure width in inches", NULL },
-    { "height", "float",  "6",      "figure height in inches", NULL },
-    { "dpi",    "int",    "150",    "raster resolution for .png", NULL },
+      "dark", NULL, NULL },
+    { "title",  "string", NULL,     "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",      "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",      "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150",    "raster resolution for .png", NULL, NULL },
 };
 static const char desc_grey[] =
     "Axis 1 runs down, axis 2 across, and the color scale is clipped\n"
@@ -2737,7 +2750,7 @@ static const gb_example examples_grey[] = {
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
-      "and N is the trace index", NULL },
+      "and N is the trace index", NULL, NULL },
 };
 static const char desc_headermath[] =
     "Axis 1 holds one header row per trace; a header key\n"
@@ -2763,13 +2776,13 @@ static const gb_example examples_headermath[] = {
 };
 
 static const gb_param params_histogram[] = {
-    { "n1",  "int",   "101",                "how many bins", NULL },
+    { "n1",  "int",   "101",                "how many bins", NULL, NULL },
     { "min", "float", "the data's minimum",
       "left edge of the first bin, in data units; values below it "
-      "are dropped", NULL },
+      "are dropped", NULL, NULL },
     { "max", "float", "the data's maximum",
       "right edge of the last bin, in data units, which is closed; "
-      "values above it are dropped", NULL },
+      "values above it are dropped", NULL, NULL },
 };
 static const char desc_histogram[] =
     "The whole input, every axis flattened, is counted into n1= bins\n"
@@ -2818,74 +2831,75 @@ static const gb_param params_hypoloc[] = {
       "the P travel-time fields ttfield wrote: depth, x, y, station "
       "on axes 1 to 4; must be given; a nan or an inf in them where "
       "an event reads it stops the run in one line that names the "
-      "event", NULL },
+      "event", NULL, NULL },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, NULL },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
-      "positive and finite", NULL },
+      "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given; an event that starts or ends within "
       "a node spacing plus h= of a column with no ground is not "
-      "marked converged: the fields hold no travel time there", NULL },
+      "marked converged: the fields hold no travel time there", NULL, NULL },
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
       "column per event, each on the grid of ttp= or above it and "
-      "over a column with ground; must be given", NULL },
+      "over a column with ground; must be given", NULL, NULL },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
-      "lowest median absolute residual", NULL },
+      "lowest median absolute residual", NULL, NULL },
     { "catalog",  "bool",   "true",
       "with zstarts=, also start from hypo='s own depths, the last "
-      "start", NULL },
+      "start", NULL, NULL },
     { "tol",      "float",  "0.002",
       "with zstarts=, the starts whose median absolute residual is "
-      "within this of the best bound the systematic depth range, s", NULL },
-    { "maxiter",  "int",    "20",    "Gauss-Newton iterations at most", NULL },
+      "within this of the best bound the systematic depth range, s", NULL, NULL },
+    { "maxiter",  "int",    "20",
+      "Gauss-Newton iterations at most", NULL, NULL },
     { "steptol",  "float",  "5",
       "an event has converged when its full step is shorter than "
       "this after the reweighting began, m; give less for events "
       "near the ground surface or on a coarse grid, which the "
-      "default finds to one or two metres", NULL },
+      "default finds to one or two metres", NULL, NULL },
     { "rwfrom",   "int",    "3",
-      "the iteration from which the biweight reweights the picks", NULL },
+      "the iteration from which the biweight reweights the picks", NULL, NULL },
     { "biweight", "float",  "4.685",
       "the biweight's cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "madfloor", "float",  "0.1",
       "the floor on the normalised median absolute deviation of the "
       "weighted residuals, so that noise-free picks keep their "
-      "weight", NULL },
+      "weight", NULL, NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
       "node is the limit, and an event on it is held at the ground "
       "and not converged; refused when deeper than the fields under "
-      "every column", NULL },
+      "every column", NULL, NULL },
     { "maxstep",  "float",  "500",
-      "a longer step is shortened to this, m", NULL },
+      "a longer step is shortened to this, m", NULL, NULL },
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
       "point would be above the ground surface, and any one "
       "one-sided where a point would be off the grid; finite, and "
       "at most half the extent of ttp= on each axis; give less for "
-      "events near the ground surface or on a coarse grid", NULL },
+      "events near the ground surface or on a coarse grid", NULL, NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
-      "cube", NULL },
+      "cube", NULL, NULL },
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
-      "solution, s: n1 = picks", NULL },
+      "solution, s: n1 = picks", NULL, NULL },
     { "boot",     "int",    NULL,
       "a bootstrap replicate: each event's picks drawn with "
       "replacement under this seed, each pick weighed by its count "
-      "(sect. 4 item 9)", NULL },
+      "(sect. 4 item 9)", NULL, NULL },
 };
 static const char desc_hypoloc[] =
     "The second step of locating earthquakes in a 3D model\n"
@@ -2976,7 +2990,7 @@ static const char *const refs_hypoloc[] = {
 
 static const gb_param params_in[] = {
     { "json", "bool", "false",
-      "emit one json object per file instead of the text report", NULL },
+      "emit one json object per file instead of the text report", NULL, NULL },
 };
 static const char desc_in[] =
     "With no file arguments the header is read from stdin. A named\n"
@@ -3025,10 +3039,10 @@ static const gb_example examples_in[] = {
 static const gb_param params_inmo[] = {
     { "v",   "float",  "none",
       "one rms velocity for the whole gather, in offset units per "
-      "time unit", NULL },
+      "time unit", NULL, NULL },
     { "vel", "string", "none",
       "a velocity file: one trace of rms velocity on the input's "
-      "exact time axis", NULL },
+      "exact time axis", NULL, "in" },
 };
 static const char desc_inmo[] =
     "The inverse of nmo under the same velocity: an event lying flat\n"
@@ -3079,7 +3093,7 @@ static const char *const refs_inmo[] = {
 
 static const gb_param params_interleave[] = {
     { "axis", "int", "2",
-      "axis whose planes alternate between the inputs", NULL },
+      "axis whose planes alternate between the inputs", NULL, NULL },
 };
 static const char desc_interleave[] =
     "Every input must share one shape and one format; the axis\n"
@@ -3109,214 +3123,214 @@ static const gb_param params_jointvs[] = {
     { "start",     "string", NULL,
       "the start column: Vs in m/s per layer, the half space last; "
       "every cell starts there with Vp/Vs kappa0=; must be given "
-      "unless startrule=powerlaw", NULL },
+      "unless startrule=powerlaw", NULL, NULL },
     { "cells",     "string", NULL,
       "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), "
-      "n2 = cells; without it the array rows are one column", NULL },
+      "n2 = cells; without it the array rows are one column", NULL, NULL },
     { "th",        "string", "30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400",
-      "the upper layers' thicknesses, metres, separated by commas", NULL },
+      "the upper layers' thicknesses, metres, separated by commas", NULL, NULL },
     { "thdeep",    "float",  "400",
-      "the thickness of the layers below them, metres", NULL },
+      "the thickness of the layers below them, metres", NULL, NULL },
     { "ndeep",     "int",    "5",
-      "how many such layers", NULL },
+      "how many such layers", NULL, NULL },
     { "hang",      "enum",   "abs",
       "abs stretches each cell's last finite layer so the half "
-      "space tops at zbottom=; fixed keeps the thicknesses", "abs,fixed" },
+      "space tops at zbottom=; fixed keeps the thicknesses", "abs,fixed", NULL },
     { "zbottom",   "float",  "-4000",
-      "hang=abs: the elevation of the half space's top, metres", NULL },
+      "hang=abs: the elevation of the half space's top, metres", NULL, NULL },
     { "zsurf",     "float",  "none",
       "without cells=: the surface elevation of the single column, "
-      "metres; must be given under hang=abs", NULL },
+      "metres; must be given under hang=abs", NULL, NULL },
     { "kappa0",    "float",  "1.8",
-      "the Vp/Vs the field is pulled toward and starts at", NULL },
+      "the Vp/Vs the field is pulled toward and starts at", NULL, NULL },
     { "alphak",    "float",  "3",
       "the weight of (ln Vp/Vs - ln kappa0)^2 per layer in a cell "
-      "with a P datum", NULL },
+      "with a P datum", NULL, NULL },
     { "alphaknop", "float",  "alphak",
-      "the same in a cell without one", NULL },
+      "the same in a cell without one", NULL, NULL },
     { "alphav",    "float",  "0",
       "the weight of (ln Vs - ln start)^2 per layer, the pull "
-      "toward the start column; 0 is none", NULL },
+      "toward the start column; 0 is none", NULL, NULL },
     { "startrule", "enum",   "file",
       "file reads start=; powerlaw makes the start of a single "
       "column (no cells=, no start=): ln Vs linear in ln depth "
       "through its fundamental phase velocities, each c at f put at "
       "Vs = c/0.92 and depth c/(3f), taken at the layers' "
       "mid-depths and 500 m below the half space's top, within "
-      "vmin= and vmax= (spec sect. 4, D4)", "file,powerlaw" },
+      "vmin= and vmax= (spec sect. 4, D4)", "file,powerlaw", NULL },
     { "arraypall", "bool",   "y",
       "an array-scale P refraction counts as a P datum in every "
-      "cell", NULL },
+      "cell", NULL, NULL },
     { "ksmooth",   "float",  "1",
-      "the Vp/Vs field's smoothing weight relative to the Vs field", NULL },
+      "the Vp/Vs field's smoothing weight relative to the Vs field", NULL, NULL },
     { "rnb",       "float",  "2.5",
-      "the lateral neighbourhood radius, in cells", NULL },
+      "the lateral neighbourhood radius, in cells", NULL, NULL },
     { "lapnorm",   "bool",   "y",
       "the lateral term is the deviation from the neighbour mean; n "
-      "is the sum of the differences", NULL },
+      "is the sum of the differences", NULL, NULL },
     { "betas",     "string", "0.3,1,3,10,30,100,300",
-      "the ladder of smoothing weights, separated by commas", NULL },
+      "the ladder of smoothing weights, separated by commas", NULL, NULL },
     { "betalat",   "float",  "the ladder",
       "a fixed lateral weight in place of the ladder (with "
-      "betaver=)", NULL },
+      "betaver=)", NULL, NULL },
     { "betaver",   "float",  "the ladder",
       "a fixed vertical weight in place of the ladder (with "
-      "betalat=)", NULL },
+      "betalat=)", NULL, NULL },
     { "ladder",    "enum",   "alt",
       "alt scans the diagonal, then the lateral, then the vertical "
-      "weight; grid runs every pair", "alt,grid" },
+      "weight; grid runs every pair", "alt,grid", NULL },
     { "disctol",   "float",  "1.1",
       "the pick is the smoothest rung within this factor of the "
-      "best rms", NULL },
+      "best rms", NULL, NULL },
     { "flat",      "enum",   "keep",
       "a pick at an end of the ladder keeps the incoming weight, or "
-      "takes the L-curve corner", "keep,corner" },
+      "takes the L-curve corner", "keep,corner", NULL },
     { "warm",      "bool",   "y",
-      "each rung starts from the previous rung's model", NULL },
+      "each rung starts from the previous rung's model", NULL, NULL },
     { "desc",      "bool",   "y",
-      "each scan runs from the smoothest rung down", NULL },
+      "each scan runs from the smoothest rung down", NULL, NULL },
     { "budget",    "float",  "0",
       "seconds for the ladder: the vertical scan is skipped when it "
-      "would not fit; 0 is no budget", NULL },
+      "would not fit; 0 is no budget", NULL, NULL },
     { "companion", "bool",   "n",
       "also invert at the picked weights over compdiv=, from the "
-      "pick", NULL },
+      "pick", NULL, NULL },
     { "compdiv",   "float",  "10",
-      "the companion's weights are the pick's over this", NULL },
+      "the companion's weights are the pick's over this", NULL, NULL },
     { "fewin",     "float",  "2",
       "the H/V peak is searched from the measured peak over this to "
-      "the peak times this; 0 uses felo= to fehi=", NULL },
+      "the peak times this; 0 uses felo= to fehi=", NULL, NULL },
     { "fegrow",    "int",    "0",
       "times the H/V search grows by fewin= on the side where its "
       "largest ellipticity is at an end of the window; a peak still "
-      "at an end is no prediction; 0 takes the end as the peak", NULL },
+      "at an end is no prediction; 0 takes the end as the peak", NULL, NULL },
     { "felo",      "float",  "0.2",
-      "fewin=0: the lowest frequency of the H/V search, Hz", NULL },
+      "fewin=0: the lowest frequency of the H/V search, Hz", NULL, NULL },
     { "fehi",      "float",  "3",
-      "fewin=0: the highest, Hz", NULL },
+      "fewin=0: the highest, Hz", NULL, NULL },
     { "ne",        "int",    "24",
-      "the H/V search's log-spaced frequencies, at least 3", NULL },
+      "the H/V search's log-spaced frequencies, at least 3", NULL, NULL },
     { "refrpm",    "int",    "1",
       "the layers either side of a refractor depth averaged into a "
-      "refraction datum", NULL },
+      "refraction datum", NULL, NULL },
     { "misssig",   "float",  "3",
       "a datum in play that the model cannot predict counts this "
-      "many sigma", NULL },
+      "many sigma", NULL, NULL },
     { "maskfail",  "bool",   "y",
       "a datum whose forward fails at the start of an iteration is "
-      "out of play for that iteration", NULL },
+      "out of play for that iteration", NULL, NULL },
     { "halffloor", "enum",   "none",
       "the half-space Vs floored at the layer above it or at the "
       "column's fastest layer (a half space slower than the phase "
-      "velocity has no guided Rayleigh mode); none leaves it free", "none,above,max" },
+      "velocity has no guided Rayleigh mode); none leaves it free", "none,above,max", NULL },
     { "mindisp",   "int",    "2",
-      "the dispersion rows a cell needs; one with fewer is dropped", NULL },
+      "the dispersion rows a cell needs; one with fewer is dropped", NULL, NULL },
     { "fdvs",      "float",  "0.02",
-      "the finite-difference step in ln Vs", NULL },
+      "the finite-difference step in ln Vs", NULL, NULL },
     { "fdk",       "float",  "0.02",
-      "the finite-difference step in ln(Vp/Vs)", NULL },
+      "the finite-difference step in ln(Vp/Vs)", NULL, NULL },
     { "vmin",      "float",  "150",
-      "the least Vs, m/s", NULL },
+      "the least Vs, m/s", NULL, NULL },
     { "vmax",      "float",  "5000",
-      "the greatest Vs, m/s", NULL },
+      "the greatest Vs, m/s", NULL, NULL },
     { "kmin",      "float",  "1.5",
-      "the least Vp/Vs, above 2/sqrt(3)", NULL },
+      "the least Vp/Vs, above 2/sqrt(3)", NULL, NULL },
     { "kmax",      "float",  "2.6",
-      "the greatest Vp/Vs", NULL },
+      "the greatest Vp/Vs", NULL, NULL },
     { "stepcap",   "float",  "0.3",
-      "the largest step of any unknown, ln units", NULL },
+      "the largest step of any unknown, ln units", NULL, NULL },
     { "nhalf",     "int",    "6",
-      "halvings of the step before a damped retry", NULL },
+      "halvings of the step before a damped retry", NULL, NULL },
     { "nlm",       "int",    "3",
       "Levenberg-Marquardt retries, the damping 0.01 times the "
-      "diagonal then ten times more each", NULL },
+      "diagonal then ten times more each", NULL, NULL },
     { "niter",     "int",    "12",
       "Gauss-Newton iterations per rung (0 with init=: the model "
-      "evaluated, not moved)", NULL },
+      "evaluated, not moved)", NULL, NULL },
     { "tolstep",   "float",  "0.001",
-      "stop when the largest step is below this, ln units", NULL },
+      "stop when the largest step is below this, ln units", NULL, NULL },
     { "tolcost",   "float",  "0.002",
       "stop when the objective falls by less than this fraction "
-      "with an uncapped step; 0 is off", NULL },
+      "with an uncapped step; 0 is off", NULL, NULL },
     { "tolrms",    "float",  "0",
-      "stop when the rms moves by less than this fraction; 0 is off", NULL },
+      "stop when the rms moves by less than this fraction; 0 is off", NULL, NULL },
     { "finaljac",  "bool",   "n",
       "a fresh Jacobian at the solution for the posterior and the "
-      "sensitivity; n keeps the last iteration's", NULL },
+      "sensitivity; n keeps the last iteration's", NULL, NULL },
     { "cgtol",     "float",  "1e-6",
       "the conjugate gradients stop at this residual relative to "
-      "the right-hand side", NULL },
+      "the right-hand side", NULL, NULL },
     { "cgmaxit",   "int",    "10000",
-      "their iteration limit", NULL },
+      "their iteration limit", NULL, NULL },
     { "pcfloor",   "float",  "1e-6",
       "the floor on each preconditioner block, relative to its "
-      "largest diagonal", NULL },
+      "largest diagonal", NULL, NULL },
     { "nprobe",    "int",    "256",
       "Hutchinson probes for sdout= and sdkout=, run only when one "
-      "of them is named; 0 writes the block-Jacobi estimate there", NULL },
+      "of them is named; 0 writes the block-Jacobi estimate there", NULL, NULL },
     { "hutmaxit",  "int",    "2000",
-      "conjugate-gradient iterations per probe", NULL },
+      "conjugate-gradient iterations per probe", NULL, NULL },
     { "seed",      "int",    "11",
-      "the probes' generator seed", NULL },
+      "the probes' generator seed", NULL, NULL },
     { "sensanom",  "float",  "0.2",
-      "the sensitivity floor is its inverse, written to the header", NULL },
+      "the sensitivity floor is its inverse, written to the header", NULL, NULL },
     { "garda",     "float",  "0.31",
       "Gardner's factor: density in g/cm^3 is garda (Vp in "
-      "m/s)^gardb", NULL },
+      "m/s)^gardb", NULL, NULL },
     { "gardb",     "float",  "0.25",
-      "Gardner's exponent", NULL },
+      "Gardner's exponent", NULL, NULL },
     { "dc",        "float",  "0.005",
-      "the relative step of the kernel's root scan, as rayleigh's", NULL },
+      "the relative step of the kernel's root scan, as rayleigh's", NULL, NULL },
     { "quiet",     "bool",   "n",
-      "leave out the lines per iteration, per rung and per pick", NULL },
+      "leave out the lines per iteration, per rung and per pick", NULL, NULL },
     { "kappaout",  "string", NULL,
-      "where to write Vp/Vs, the volume's axes", NULL },
+      "where to write Vp/Vs, the volume's axes", NULL, NULL },
     { "sdout",     "string", NULL,
       "where to write the posterior standard deviation of ln Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, NULL },
     { "sdkout",    "string", NULL,
       "where to write the posterior standard deviation of ln Vp/Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, NULL },
     { "sdbjout",   "string", NULL,
       "where to write the block-Jacobi standard deviation of ln Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, NULL },
     { "sensout",   "string", NULL,
-      "where to write the sensitivity of Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vs, the volume's axes", NULL, NULL },
     { "senskout",  "string", NULL,
       "where to write the sensitivity of Vp/Vs, the volume's axes; "
       "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
-      "unknown of its own", NULL },
+      "unknown of its own", NULL, NULL },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
-      "volume's axes", NULL },
+      "volume's axes", NULL, NULL },
     { "predout",   "string", NULL,
       "where to write the prediction and the residual of every "
-      "input row: n1 = 2, n2 = rows", NULL },
+      "input row: n1 = 2, n2 = rows", NULL, NULL },
     { "compout",   "string", NULL,
       "companion=y: where to write the companion's Vs, the volume's "
       "axes; companion=y runs the companion whether or not this is "
-      "named", NULL },
+      "named", NULL, NULL },
     { "ladderout", "string", NULL,
       "where to write the ladder: n1 = 6 (betalat, betaver, rms, "
-      "lateral and vertical roughness, iterations), n2 = rungs", NULL },
+      "lateral and vertical roughness, iterations), n2 = rungs", NULL, NULL },
     { "ckpt",      "string", NULL,
       "a directory for every rung's model (ln Vs and ln Vp/Vs per "
-      "cell), written as each rung ends", NULL },
+      "cell), written as each rung ends", NULL, NULL },
     { "polish",    "int",    "0",
       "the pick carried on at its weights for up to this many more "
-      "iterations, tolcost= off (0: none; the ladder only)", NULL },
+      "iterations, tolcost= off (0: none; the ladder only)", NULL, NULL },
     { "init",      "string", NULL,
       "the model to start from, at betalat= and betaver=: a rung of "
       "ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a "
-      "run's Vs cube (with initk=)", NULL },
+      "run's Vs cube (with initk=)", NULL, NULL },
     { "initk",     "string", NULL,
-      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL },
+      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL, NULL },
     { "funcs",     "string", NULL,
       "linear functionals of ln Vs: n1 = 4 (functional, cell, "
       "elevation m, side +1 or -1), n2 = rows; each the mean over "
       "its elevations of the plus cells' mean less the minus cells' "
       "in the layer holding the elevation, a cell whose surface "
-      "lies below it left out", NULL },
+      "lies below it left out", NULL, NULL },
     { "funcout",   "string", NULL,
       "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
       "iterations, residual, elevations), n2 = functionals: the "
@@ -3324,14 +3338,14 @@ static const gb_param params_jointvs[] = {
       "A^-1 w) with A the normal operator at the result, one "
       "conjugate-gradient solve each to cgtol=; funcs= solves the "
       "functionals, and prints their lines, whether or not this is "
-      "named", NULL },
+      "named", NULL, NULL },
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
-      "and betaver=, nprobe=0", NULL },
+      "and betaver=, nprobe=0", NULL, NULL },
     { "kfloor",    "float",  "kmin",
       "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at "
-      "least Vp / kmax)", NULL },
+      "least Vp / kmax)", NULL, NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
@@ -3430,9 +3444,9 @@ static const char *const refs_jointvs[] = {
 
 static const gb_param params_mask[] = {
     { "min", "float", NULL,
-      "lowest value inside, inclusive, in data units", NULL },
+      "lowest value inside, inclusive, in data units", NULL, NULL },
     { "max", "float", NULL,
-      "highest value inside, inclusive, in data units", NULL },
+      "highest value inside, inclusive, in data units", NULL, NULL },
 };
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
@@ -3459,90 +3473,99 @@ static const gb_example examples_mask[] = {
 static const gb_param params_math[] = {
     { "result", "string", NULL,
       "the expression; input is the data, x1..x9 the coordinates, "
-      "pi itself", NULL },
+      "pi itself", NULL, NULL },
     { "expr",   "string", NULL,
-      "same as result, the traditional spelling", NULL },
+      "same as result, the traditional spelling", NULL, NULL },
     { "n1",     "int",    NULL,
-      "samples on axis 1 when generating without an input", NULL },
+      "samples on axis 1 when generating without an input", NULL, NULL },
     { "n2",     "int",    "1",
-      "samples on axis 2 when generating without an input", NULL },
+      "samples on axis 2 when generating without an input", NULL, NULL },
     { "n3",     "int",    "1",
-      "samples on axis 3 when generating without an input", NULL },
+      "samples on axis 3 when generating without an input", NULL, NULL },
     { "n4",     "int",    "1",
-      "samples on axis 4 when generating without an input", NULL },
+      "samples on axis 4 when generating without an input", NULL, NULL },
     { "n5",     "int",    "1",
-      "samples on axis 5 when generating without an input", NULL },
+      "samples on axis 5 when generating without an input", NULL, NULL },
     { "n6",     "int",    "1",
-      "samples on axis 6 when generating without an input", NULL },
+      "samples on axis 6 when generating without an input", NULL, NULL },
     { "n7",     "int",    "1",
-      "samples on axis 7 when generating without an input", NULL },
+      "samples on axis 7 when generating without an input", NULL, NULL },
     { "n8",     "int",    "1",
-      "samples on axis 8 when generating without an input", NULL },
+      "samples on axis 8 when generating without an input", NULL, NULL },
     { "n9",     "int",    "1",
-      "samples on axis 9 when generating without an input", NULL },
+      "samples on axis 9 when generating without an input", NULL, NULL },
     { "d1",     "float",  "0.004",
-      "sampling interval on axis 1 when generating", NULL },
+      "sampling interval on axis 1 when generating", NULL, NULL },
     { "d2",     "float",  "0.1",
-      "sampling interval on axis 2 when generating", NULL },
+      "sampling interval on axis 2 when generating", NULL, NULL },
     { "d3",     "float",  "0.1",
-      "sampling interval on axis 3 when generating", NULL },
+      "sampling interval on axis 3 when generating", NULL, NULL },
     { "d4",     "float",  "0.1",
-      "sampling interval on axis 4 when generating", NULL },
+      "sampling interval on axis 4 when generating", NULL, NULL },
     { "d5",     "float",  "0.1",
-      "sampling interval on axis 5 when generating", NULL },
+      "sampling interval on axis 5 when generating", NULL, NULL },
     { "d6",     "float",  "0.1",
-      "sampling interval on axis 6 when generating", NULL },
+      "sampling interval on axis 6 when generating", NULL, NULL },
     { "d7",     "float",  "0.1",
-      "sampling interval on axis 7 when generating", NULL },
+      "sampling interval on axis 7 when generating", NULL, NULL },
     { "d8",     "float",  "0.1",
-      "sampling interval on axis 8 when generating", NULL },
+      "sampling interval on axis 8 when generating", NULL, NULL },
     { "d9",     "float",  "0.1",
-      "sampling interval on axis 9 when generating", NULL },
+      "sampling interval on axis 9 when generating", NULL, NULL },
     { "o1",     "float",  "0",
-      "origin of axis 1 when generating", NULL },
+      "origin of axis 1 when generating", NULL, NULL },
     { "o2",     "float",  "0",
-      "origin of axis 2 when generating", NULL },
+      "origin of axis 2 when generating", NULL, NULL },
     { "o3",     "float",  "0",
-      "origin of axis 3 when generating", NULL },
+      "origin of axis 3 when generating", NULL, NULL },
     { "o4",     "float",  "0",
-      "origin of axis 4 when generating", NULL },
+      "origin of axis 4 when generating", NULL, NULL },
     { "o5",     "float",  "0",
-      "origin of axis 5 when generating", NULL },
+      "origin of axis 5 when generating", NULL, NULL },
     { "o6",     "float",  "0",
-      "origin of axis 6 when generating", NULL },
+      "origin of axis 6 when generating", NULL, NULL },
     { "o7",     "float",  "0",
-      "origin of axis 7 when generating", NULL },
+      "origin of axis 7 when generating", NULL, NULL },
     { "o8",     "float",  "0",
-      "origin of axis 8 when generating", NULL },
+      "origin of axis 8 when generating", NULL, NULL },
     { "o9",     "float",  "0",
-      "origin of axis 9 when generating", NULL },
+      "origin of axis 9 when generating", NULL, NULL },
     { "label1", "string", "Time",
-      "label of axis 1 when generating", NULL },
+      "label of axis 1 when generating", NULL, NULL },
     { "label2", "string", "Distance",
-      "label of axis 2 when generating", NULL },
+      "label of axis 2 when generating", NULL, NULL },
     { "label3", "string", "Distance",
-      "label of axis 3 when generating", NULL },
+      "label of axis 3 when generating", NULL, NULL },
     { "label4", "string", "Distance",
-      "label of axis 4 when generating", NULL },
+      "label of axis 4 when generating", NULL, NULL },
     { "label5", "string", "Distance",
-      "label of axis 5 when generating", NULL },
+      "label of axis 5 when generating", NULL, NULL },
     { "label6", "string", "Distance",
-      "label of axis 6 when generating", NULL },
+      "label of axis 6 when generating", NULL, NULL },
     { "label7", "string", "Distance",
-      "label of axis 7 when generating", NULL },
+      "label of axis 7 when generating", NULL, NULL },
     { "label8", "string", "Distance",
-      "label of axis 8 when generating", NULL },
+      "label of axis 8 when generating", NULL, NULL },
     { "label9", "string", "Distance",
-      "label of axis 9 when generating", NULL },
-    { "unit1",  "string", "s",        "unit of axis 1 when generating", NULL },
-    { "unit2",  "string", "km",       "unit of axis 2 when generating", NULL },
-    { "unit3",  "string", "km",       "unit of axis 3 when generating", NULL },
-    { "unit4",  "string", "km",       "unit of axis 4 when generating", NULL },
-    { "unit5",  "string", "km",       "unit of axis 5 when generating", NULL },
-    { "unit6",  "string", "km",       "unit of axis 6 when generating", NULL },
-    { "unit7",  "string", "km",       "unit of axis 7 when generating", NULL },
-    { "unit8",  "string", "km",       "unit of axis 8 when generating", NULL },
-    { "unit9",  "string", "km",       "unit of axis 9 when generating", NULL },
+      "label of axis 9 when generating", NULL, NULL },
+    { "unit1",  "string", "s",
+      "unit of axis 1 when generating", NULL, NULL },
+    { "unit2",  "string", "km",
+      "unit of axis 2 when generating", NULL, NULL },
+    { "unit3",  "string", "km",
+      "unit of axis 3 when generating", NULL, NULL },
+    { "unit4",  "string", "km",
+      "unit of axis 4 when generating", NULL, NULL },
+    { "unit5",  "string", "km",
+      "unit of axis 5 when generating", NULL, NULL },
+    { "unit6",  "string", "km",
+      "unit of axis 6 when generating", NULL, NULL },
+    { "unit7",  "string", "km",
+      "unit of axis 7 when generating", NULL, NULL },
+    { "unit8",  "string", "km",
+      "unit of axis 8 when generating", NULL, NULL },
+    { "unit9",  "string", "km",
+      "unit of axis 9 when generating", NULL, NULL },
 };
 static const char desc_math[] =
     "Any name in the expression that is not input, x1..x9, or\n"
@@ -3597,37 +3620,37 @@ static const gb_example examples_math[] = {
 static const gb_param params_membrane[] = {
     { "recs",   "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "stations; must be given", NULL },
+      "stations; must be given", NULL, NULL },
     { "srcs",   "string", NULL,
       "the targets: float, n1 >= 2 (x, y in metres, as noisesrc "
-      "writes them), n2 = targets; must be given", NULL },
+      "writes them), n2 = targets; must be given", NULL, NULL },
     { "ppw",    "float",  "12",
-      "grid steps per slowest wavelength, at least 4", NULL },
+      "grid steps per slowest wavelength, at least 4", NULL, NULL },
     { "hmax",   "float",  "200",
-      "the coarsest grid step, metres", NULL },
+      "the coarsest grid step, metres", NULL, NULL },
     { "margin", "float",  "500",
       "metres of interior beyond the farthest station or target, "
-      "when half= is not given", NULL },
+      "when half= is not given", NULL, NULL },
     { "xc",     "float",  "the middle of the stations' and targets' box",
-      "x of the grid's centre, metres", NULL },
+      "x of the grid's centre, metres", NULL, NULL },
     { "yc",     "float",  "the middle of the stations' and targets' box",
-      "y of the grid's centre, metres", NULL },
+      "y of the grid's centre, metres", NULL, NULL },
     { "half",   "float",  "the farthest station or target from the centre plus margin=",
       "the interior's half width, metres; it must reach every "
-      "station and target", NULL },
+      "station and target", NULL, NULL },
     { "pmlwl",  "float",  "1",
-      "the absorbing layer's thickness in background wavelengths", NULL },
+      "the absorbing layer's thickness in background wavelengths", NULL, NULL },
     { "pmlmin", "int",    "12",
-      "the absorbing layer's least thickness in grid steps", NULL },
+      "the absorbing layer's least thickness in grid steps", NULL, NULL },
     { "rpml",   "float",  "1e-6",
-      "the absorbing layer's nominal reflection, between 0 and 1", NULL },
+      "the absorbing layer's nominal reflection, between 0 and 1", NULL, NULL },
     { "leaf",   "int",    "64",
-      "nodes in a leaf of the nested-dissection order", NULL },
+      "nodes in a leaf of the nested-dissection order", NULL, NULL },
     { "chunk",  "int",    "64",
-      "stations solved together", NULL },
+      "stations solved together", NULL, NULL },
     { "nproc",  "int",    "1",
       "frequencies solved at once, each in its own process with its "
-      "own factor", NULL },
+      "own factor", NULL, NULL },
 };
 static const char desc_membrane[] =
     "The first step of a synthetic noise test\n"
@@ -3690,21 +3713,21 @@ static const char *const refs_membrane[] = {
 
 static const gb_param params_mutter[] = {
     { "t0",    "float", "0",
-      "the mute time at x = x0, in axis-1 units", NULL },
+      "the mute time at x = x0, in axis-1 units", NULL, NULL },
     { "slope", "float", "0",
       "the line's slope in time per offset unit; v0= says the same "
-      "as a velocity", NULL },
+      "as a velocity", NULL, NULL },
     { "v0",    "float", "none",
       "the line's slope as a velocity, slope = 1/v0; not with "
-      "slope=", NULL },
+      "slope=", NULL, NULL },
     { "x0",    "float", "0",
       "the offset the line is centred on, in axis-2 units; the line "
-      "uses |x - x0|", NULL },
+      "uses |x - x0|", NULL, NULL },
     { "tlen",  "float", "0",
       "linear taper length past the line, in axis-1 units; 0 cuts "
-      "sharp", NULL },
+      "sharp", NULL, NULL },
     { "inner", "bool",  "false",
-      "zero after the line instead of before it", NULL },
+      "zero after the line instead of before it", NULL, NULL },
 };
 static const char desc_mutter[] =
     "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
@@ -3751,13 +3774,13 @@ static const char *const refs_mutter[] = {
 static const gb_param params_nmo[] = {
     { "v",   "float",  "none",
       "one rms velocity for the whole gather, in offset units per "
-      "time unit", NULL },
+      "time unit", NULL, NULL },
     { "vel", "string", "none",
       "a velocity file: one trace of rms velocity on the input's "
-      "exact time axis", NULL },
+      "exact time axis", NULL, "in" },
     { "str", "float",  "0",
       "stretch mute: zero a sample whose input time exceeds str "
-      "times its output time; above 1, or 0 for none", NULL },
+      "times its output time; above 1, or 0 for none", NULL, NULL },
 };
 static const char desc_nmo[] =
     "Each sample of the output is read from its hyperbola: at\n"
@@ -3816,15 +3839,17 @@ static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
       "random seed; the same seed always makes the same noise, and "
       "with no seed= given it is 0 every run: two runs without a "
-      "seed are identical, so give each realisation its own seed", NULL },
-    { "type",  "enum",  "normal", "normal or uniform", "normal,uniform" },
+      "seed are identical, so give each realisation its own seed", NULL, NULL },
+    { "type",  "enum",  "normal",
+      "normal or uniform", "normal,uniform", NULL },
     { "var",   "float", "1",
-      "variance of the normal noise, in squared data units", NULL },
+      "variance of the normal noise, in squared data units", NULL, NULL },
     { "range", "float", "1",
-      "half-width of the uniform noise, in data units", NULL },
-    { "mean",  "float", "0",      "mean of the noise, in data units", NULL },
+      "half-width of the uniform noise, in data units", NULL, NULL },
+    { "mean",  "float", "0",
+      "mean of the noise, in data units", NULL, NULL },
     { "rep",   "bool",  "false",
-      "replace the data instead of adding to it", NULL },
+      "replace the data instead of adding to it", NULL, NULL },
 };
 static const char desc_noise[] =
     "Deterministic by construction: runs repeat exactly, and\n"
@@ -3862,32 +3887,32 @@ static const char *const refs_noise[] = {
 static const gb_param params_noisecorr[] = {
     { "srcs",   "string", NULL,
       "the target table membrane was given: float, n1 >= 3 (x, y, "
-      "group), n2 = the input's targets; must be given", NULL },
+      "group), n2 = the input's targets; must be given", NULL, NULL },
     { "seed",   "int",    "1",
       "the group of annulus sources summed; also seeds the cross "
-      "terms", NULL },
+      "terms", NULL, NULL },
     { "pow1",   "float",  "0",
       "the local source's power at and below f1=, relative to the "
-      "annulus total", NULL },
+      "annulus total", NULL, NULL },
     { "pow2",   "float",  "pow1",
-      "the local source's power at and above f2=", NULL },
+      "the local source's power at and above f2=", NULL, NULL },
     { "f1",     "float",  "the first frequency",
-      "Hz; below it the local power is pow1=", NULL },
+      "Hz; below it the local power is pow1=", NULL, NULL },
     { "f2",     "float",  "the last frequency",
-      "Hz; above it the local power is pow2=", NULL },
+      "Hz; above it the local power is pow2=", NULL, NULL },
     { "nstack", "int",    "0",
       "K, the spectral estimates the stack holds; 0 makes the "
-      "sources exactly uncorrelated", NULL },
+      "sources exactly uncorrelated", NULL, NULL },
     { "seedph", "int",    "2000",
-      "added to the seed to seed the cross terms' generator", NULL },
+      "added to the seed to seed the cross terms' generator", NULL, NULL },
     { "ntaper", "int",    "2",
-      "frequencies tapered by a cosine at each end", NULL },
+      "frequencies tapered by a cosine at each end", NULL, NULL },
     { "maxlag", "float",  "half the period of the frequency step",
-      "the largest lag written, seconds", NULL },
+      "the largest lag written, seconds", NULL, NULL },
     { "dt",     "float",  "a quarter period of the highest frequency",
-      "the lag step, seconds", NULL },
+      "the lag step, seconds", NULL, NULL },
     { "chunk",  "int",    "64",
-      "masters summed to lags at once", NULL },
+      "masters summed to lags at once", NULL, NULL },
 };
 static const char desc_noisecorr[] =
     "The second step of a synthetic noise test\n"
@@ -3946,24 +3971,24 @@ static const char *const refs_noisecorr[] = {
 
 static const gb_param params_noisesrc[] = {
     { "x0",      "float",  "none",
-      "x of the annulus's centre, metres; must be given", NULL },
+      "x of the annulus's centre, metres; must be given", NULL, NULL },
     { "y0",      "float",  "none",
-      "y of the annulus's centre, metres; must be given", NULL },
+      "y of the annulus's centre, metres; must be given", NULL, NULL },
     { "r1",      "float",  "none",
       "the annulus's inner radius, metres, at least 0; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "r2",      "float",  "none",
-      "the annulus's outer radius, metres, above r1=; must be given", NULL },
-    { "nsrc",    "int",    "1000", "sources per seed", NULL },
+      "the annulus's outer radius, metres, above r1=; must be given", NULL, NULL },
+    { "nsrc",    "int",    "1000", "sources per seed", NULL, NULL },
     { "seeds",   "string", "1",
       "the seeds, integers of at least 1 separated by commas; each "
-      "is its sources' group", NULL },
+      "is its sources' group", NULL, NULL },
     { "seedpos", "int",    "1000",
-      "added to each seed to seed its generator", NULL },
+      "added to each seed to seed its generator", NULL, NULL },
     { "xloc",    "float",  "off",
-      "x of the local source, metres, with yloc=", NULL },
+      "x of the local source, metres, with yloc=", NULL, NULL },
     { "yloc",    "float",  "off",
-      "y of the local source, metres, with xloc=", NULL },
+      "y of the local source, metres, with xloc=", NULL, NULL },
 };
 static const char desc_noisesrc[] =
     "The sources of a synthetic noise field\n"
@@ -4001,24 +4026,24 @@ static const gb_example examples_noisesrc[] = {
 static const gb_param params_offgather[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, NULL },
     { "doff",     "float",  "the 10th percentile of the distances",
-      "the offset bin width, metres", NULL },
+      "the offset bin width, metres", NULL, NULL },
     { "maxoff",   "float",  "the largest distance",
-      "the largest offset kept, metres", NULL },
+      "the largest offset kept, metres", NULL, NULL },
     { "maxgap",   "int",    "0",
       "the longest run of empty bins interpolated across, between "
-      "filled ones; 0 fills none", NULL },
+      "filled ones; 0 fills none", NULL, NULL },
     { "minfold",  "int",    "1",
-      "a stacked trace with a smaller fold is zeroed", NULL },
+      "a stacked trace with a smaller fold is zeroed", NULL, NULL },
     { "norm",     "bool",   "false",
-      "divide every gathered trace by its own rms", NULL },
+      "divide every gathered trace by its own rms", NULL, NULL },
     { "foldout",  "string", NULL,
-      "where to write the fold: float, n1 = receivers, n2 = bins", NULL },
+      "where to write the fold: float, n1 = receivers, n2 = bins", NULL, NULL },
     { "stackout", "string", NULL,
       "where to write the gather summed over the receivers with a "
       "nonzero fold in each bin, over their count: lag, bins, "
-      "blocks", NULL },
+      "blocks", NULL, NULL },
 };
 static const char desc_offgather[] =
     "The correlation post-processing of docs/specs/chain-tools-v1.md\n"
@@ -4070,50 +4095,50 @@ static const char *const refs_offgather[] = {
 
 static const gb_param params_pad[] = {
     { "beg1",  "int", "0",
-      "zeros before axis 1; the origin moves with them", NULL },
+      "zeros before axis 1; the origin moves with them", NULL, NULL },
     { "beg2",  "int", "0",
-      "zeros before axis 2; the origin moves with them", NULL },
+      "zeros before axis 2; the origin moves with them", NULL, NULL },
     { "beg3",  "int", "0",
-      "zeros before axis 3; the origin moves with them", NULL },
+      "zeros before axis 3; the origin moves with them", NULL, NULL },
     { "beg4",  "int", "0",
-      "zeros before axis 4; the origin moves with them", NULL },
+      "zeros before axis 4; the origin moves with them", NULL, NULL },
     { "beg5",  "int", "0",
-      "zeros before axis 5; the origin moves with them", NULL },
+      "zeros before axis 5; the origin moves with them", NULL, NULL },
     { "beg6",  "int", "0",
-      "zeros before axis 6; the origin moves with them", NULL },
+      "zeros before axis 6; the origin moves with them", NULL, NULL },
     { "beg7",  "int", "0",
-      "zeros before axis 7; the origin moves with them", NULL },
+      "zeros before axis 7; the origin moves with them", NULL, NULL },
     { "beg8",  "int", "0",
-      "zeros before axis 8; the origin moves with them", NULL },
+      "zeros before axis 8; the origin moves with them", NULL, NULL },
     { "beg9",  "int", "0",
-      "zeros before axis 9; the origin moves with them", NULL },
-    { "end1",  "int", "0",         "zeros after axis 1", NULL },
-    { "end2",  "int", "0",         "zeros after axis 2", NULL },
-    { "end3",  "int", "0",         "zeros after axis 3", NULL },
-    { "end4",  "int", "0",         "zeros after axis 4", NULL },
-    { "end5",  "int", "0",         "zeros after axis 5", NULL },
-    { "end6",  "int", "0",         "zeros after axis 6", NULL },
-    { "end7",  "int", "0",         "zeros after axis 7", NULL },
-    { "end8",  "int", "0",         "zeros after axis 8", NULL },
-    { "end9",  "int", "0",         "zeros after axis 9", NULL },
+      "zeros before axis 9; the origin moves with them", NULL, NULL },
+    { "end1",  "int", "0",         "zeros after axis 1", NULL, NULL },
+    { "end2",  "int", "0",         "zeros after axis 2", NULL, NULL },
+    { "end3",  "int", "0",         "zeros after axis 3", NULL, NULL },
+    { "end4",  "int", "0",         "zeros after axis 4", NULL, NULL },
+    { "end5",  "int", "0",         "zeros after axis 5", NULL, NULL },
+    { "end6",  "int", "0",         "zeros after axis 6", NULL, NULL },
+    { "end7",  "int", "0",         "zeros after axis 7", NULL, NULL },
+    { "end8",  "int", "0",         "zeros after axis 8", NULL, NULL },
+    { "end9",  "int", "0",         "zeros after axis 9", NULL, NULL },
     { "n1out", "int", "beg+n+end",
-      "total samples on axis 1; sets end1 when that is not given", NULL },
+      "total samples on axis 1; sets end1 when that is not given", NULL, NULL },
     { "n2out", "int", "beg+n+end",
-      "total samples on axis 2; sets end2 when that is not given", NULL },
+      "total samples on axis 2; sets end2 when that is not given", NULL, NULL },
     { "n3out", "int", "beg+n+end",
-      "total samples on axis 3; sets end3 when that is not given", NULL },
+      "total samples on axis 3; sets end3 when that is not given", NULL, NULL },
     { "n4out", "int", "beg+n+end",
-      "total samples on axis 4; sets end4 when that is not given", NULL },
+      "total samples on axis 4; sets end4 when that is not given", NULL, NULL },
     { "n5out", "int", "beg+n+end",
-      "total samples on axis 5; sets end5 when that is not given", NULL },
+      "total samples on axis 5; sets end5 when that is not given", NULL, NULL },
     { "n6out", "int", "beg+n+end",
-      "total samples on axis 6; sets end6 when that is not given", NULL },
+      "total samples on axis 6; sets end6 when that is not given", NULL, NULL },
     { "n7out", "int", "beg+n+end",
-      "total samples on axis 7; sets end7 when that is not given", NULL },
+      "total samples on axis 7; sets end7 when that is not given", NULL, NULL },
     { "n8out", "int", "beg+n+end",
-      "total samples on axis 8; sets end8 when that is not given", NULL },
+      "total samples on axis 8; sets end8 when that is not given", NULL, NULL },
     { "n9out", "int", "beg+n+end",
-      "total samples on axis 9; sets end9 when that is not given", NULL },
+      "total samples on axis 9; sets end9 when that is not given", NULL, NULL },
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
@@ -4137,7 +4162,7 @@ static const gb_example examples_pad[] = {
 static const gb_param params_pairasym[] = {
     { "recs",   "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, NULL },
     { "block",  "string", NULL,
       "the block measured, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -4146,29 +4171,31 @@ static const gb_param params_pairasym[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL },
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "flo",    "float",  "none",
-      "the band's low corner, Hz; must be given", NULL },
+      "the band's low corner, Hz; must be given", NULL, NULL },
     { "fhi",    "float",  "none",
       "the band's high corner, Hz, below the Nyquist frequency; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vlo",    "float",  "none",
       "the slow edge of the window, m/s: the window ends at d/vlo; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vhi",    "float",  "none",
       "the fast edge of the window, m/s: the window starts at "
-      "d/vhi; must be given", NULL },
+      "d/vhi; must be given", NULL, NULL },
     { "taper",  "float",  "0.1",
       "each corner's raised-cosine flank as a fraction of the "
-      "corner frequency, between 0 and 1", NULL },
-    { "dmin",   "float",  "0",        "the shortest pair kept, metres", NULL },
-    { "dmax",   "float",  "no limit", "the longest pair kept, metres", NULL },
+      "corner frequency, between 0 and 1", NULL, NULL },
+    { "dmin",   "float",  "0",
+      "the shortest pair kept, metres", NULL, NULL },
+    { "dmax",   "float",  "no limit",
+      "the longest pair kept, metres", NULL, NULL },
     { "guard",  "float",  "2",
       "seconds beyond the window's slow edge before the noise of "
-      "the ratio begins", NULL },
+      "the ratio begins", NULL, NULL },
     { "nnoise", "int",    "10",
       "the fewest noise samples for a ratio; fewer write a ratio of "
-      "zero", NULL },
+      "zero", NULL, NULL },
 };
 static const char desc_pairasym[] =
     "The first step of locating a noise source from the correlations\n"
@@ -4236,7 +4263,7 @@ static const char *const refs_pairasym[] = {
 static const gb_param params_pickdisp[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, NULL },
     { "ref",      "string", NULL,
       "the reference curve: float or double, n1 = 2 (frequency Hz, "
       "velocity m/s), n2 = points, as pickpanel refout= writes it; "
@@ -4247,56 +4274,56 @@ static const gb_param params_pickdisp[] = {
       "finite is left out and counted on stderr too; one axis with "
       "another unit or none is refused, since it cannot be told "
       "from pairs written in a row; must be given, every velocity "
-      "positive", NULL },
+      "positive", NULL, NULL },
     { "fmin",     "float",  "none",
-      "the lowest frequency picked, Hz; must be given and positive", NULL },
+      "the lowest frequency picked, Hz; must be given and positive", NULL, NULL },
     { "fmax",     "float",  "none",
-      "the highest frequency picked, Hz; must be given", NULL },
+      "the highest frequency picked, Hz; must be given", NULL, NULL },
     { "vmin",     "float",  "none",
-      "the lowest phase velocity searched, m/s; must be given", NULL },
+      "the lowest phase velocity searched, m/s; must be given", NULL, NULL },
     { "vmax",     "float",  "none",
-      "the highest phase velocity searched, m/s; must be given", NULL },
+      "the highest phase velocity searched, m/s; must be given", NULL, NULL },
     { "df",       "float",  "the transform's bin",
-      "the output frequency step, Hz", NULL },
+      "the output frequency step, Hz", NULL, NULL },
     { "dmin",     "float",  "0",
-      "the shortest pair distance kept, metres", NULL },
+      "the shortest pair distance kept, metres", NULL, NULL },
     { "minlam",   "float",  "0",
       "the shortest pair distance kept at each frequency, in "
       "wavelengths of the reference curve; fractions allowed, 0 is "
-      "off", NULL },
+      "off", NULL, NULL },
     { "minlam2",  "float",  "minlam",
       "the same gate for the tier 2 fallback, usually looser since "
-      "the Bessel picture holds below a wavelength", NULL },
+      "the Bessel picture holds below a wavelength", NULL, NULL },
     { "dmax",     "float",  "unbounded",
-      "the longest pair distance kept, metres", NULL },
+      "the longest pair distance kept, metres", NULL, NULL },
     { "vfmin",    "float",  "vmin",
       "the velocity filter's lowest velocity for the zero-crossing "
-      "trace, m/s", NULL },
+      "trace, m/s", NULL, NULL },
     { "vfmax",    "float",  "vmax",
       "the velocity filter's highest velocity, and the zero-lag "
-      "mute's, m/s", NULL },
+      "mute's, m/s", NULL, NULL },
     { "pad",      "int",    "n1",
       "transform length; longer zero-pads for a finer frequency "
-      "axis", NULL },
+      "axis", NULL, NULL },
     { "nv",       "int",    "300",
-      "velocity samples of the per-pair image", NULL },
+      "velocity samples of the per-pair image", NULL, NULL },
     { "sigma",    "float",  "500",
       "the proximity width's cap, m/s; the width is half the local "
-      "cycle jump within sigmin= and sigma=", NULL },
+      "cycle jump within sigmin= and sigma=", NULL, NULL },
     { "sigmin",   "float",  "50",
       "the proximity width's floor, m/s, never above the local "
       "cycle jump; where a cycle is narrower than this the next "
       "alias falls inside the width and the column is refused, so "
-      "lower it only for a reference that close", NULL },
+      "lower it only for a reference that close", NULL, NULL },
     { "jump",     "float",  "0.65",
       "a pick further than this many widths from the last is "
-      "skipped", NULL },
+      "skipped", NULL, NULL },
     { "amin",     "float",  "0.25",
       "a column's local maxima below this fraction of its maximum "
-      "are ignored", NULL },
+      "are ignored", NULL, NULL },
     { "mute",     "float",  "0.2",
       "the zero-lag mute's cosine roll-on, as a fraction of the "
-      "mute length", NULL },
+      "mute length", NULL, NULL },
     { "kernel",   "enum",   "j0",
       "the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; "
       "dj1, J0 - J2, for RR and TT, the form of their Love and "
@@ -4312,20 +4339,20 @@ static const gb_param params_pickdisp[] = {
       "vanish in a diffuse field; a block given by index meets the "
       "rule of its name in the list, and one the list does not name "
       "(self, an unrotated block, or no list) is the user's to "
-      "match. The curves' header records pickdisp_kernel=", "j0,dj1" },
+      "match. The curves' header records pickdisp_kernel=", "j0,dj1", NULL },
     { "tier",     "enum",   "auto",
       "auto follows the ridge and falls back to the kernel-density "
-      "picker; 1 or 2 forces one", "auto,1,2" },
+      "picker; 1 or 2 forces one", "auto,1,2", NULL },
     { "xstep",    "float",  "0.05",
       "tier 2: the smallest x-step of the schedule, in "
-      "zero-crossing spacings", NULL },
+      "zero-crossing spacings", NULL, NULL },
     { "nstep",    "int",    "6",
-      "tier 2: steps in the geometric x-step schedule", NULL },
+      "tier 2: steps in the geometric x-step schedule", NULL, NULL },
     { "maxiter",  "int",    "4",
       "tier 2: refinement passes with the reference blended toward "
-      "the picks", NULL },
+      "the picks", NULL, NULL },
     { "minpicks", "int",    "4",
-      "a pair with fewer picks is dropped", NULL },
+      "a pair with fewer picks is dropped", NULL, NULL },
     { "block",    "string", NULL,
       "the block picked, by name from xcorr_blocks= or by index; "
       "when it is not given, ZZ where the list names it, the only "
@@ -4336,7 +4363,7 @@ static const gb_param params_pickdisp[] = {
       "or read as the only block, meets the kernel of its name in "
       "the list; a volume whose xcorr_blocks= holds another count "
       "of names than it has blocks, as a window of axis 4 leaves, "
-      "is refused", NULL },
+      "is refused", NULL, NULL },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
       "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "
@@ -4344,7 +4371,7 @@ static const gb_param params_pickdisp[] = {
       "4/T of the pick, T the folded trace's length, v_k the pick "
       "moved along ref='s shape, near one on a ridge and 1/9 for "
       "noise; tier 2: the kernel-density amplitude; the two are not "
-      "comparable, so read tierout= alongside", NULL },
+      "comparable, so read tierout= alongside", NULL, NULL },
     { "qfloor",   "float",  "off",
       "drop a tier 1 pair whose mean quality over its picks (qout=) "
       "is under this, named on stderr, without trying the fallback "
@@ -4352,7 +4379,7 @@ static const gb_param params_pickdisp[] = {
       "synthetics of docs/design/critic-review-2026-09-26.md, "
       "noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 "
       "and above, which is guidance for choosing one, not a value "
-      "to copy", NULL },
+      "to copy", NULL, NULL },
     { "repick",   "bool",   "false",
       "re-pick a tier 1 column more than half a cycle from ref= on "
       "the reference's branch, held to jump= against it, and move a "
@@ -4361,15 +4388,15 @@ static const gb_param params_pickdisp[] = {
       "picks; stderr counts both. Only for a reference within half "
       "a cycle of the pair's true curve, as one picked from these "
       "data can be; a poorer one pulls correct picks onto its own "
-      "branch, so it is off by default", NULL },
+      "branch, so it is off by default", NULL, NULL },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
-      "for the fallback, one value per pair", NULL },
+      "for the fallback, one value per pair", NULL, NULL },
     { "pairout",  "string", NULL,
-      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL },
+      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL, NULL },
     { "zcout",    "string", NULL,
       "where to write the zero crossings and branches: float, n1 = "
-      "4, n2 = crossings", NULL },
+      "4, n2 = crossings", NULL, NULL },
 };
 static const char desc_pickdisp[] =
     "Two-station picking, docs/specs/two-station-v1.md: tier 1 is the\n"
@@ -4491,12 +4518,12 @@ static const gb_param params_pickheatmap[] = {
       "the pair table: float, n1 = 6 (master, receiver, master x, "
       "y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in "
       "km, the program's pairs=), n2 = the dots' pairs; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "curves",   "string", NULL,
       "the diagonal-offset curves the reference is seeded from, as "
       "zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 "
       "= the dots' branches, n2 = offsets, n3 = pairs; this or ref= "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "ref",      "string", NULL,
       "a reference curve: float, frequency on axis 1; n2 = 1 the "
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
@@ -4505,94 +4532,94 @@ static const gb_param params_pickheatmap[] = {
       "which stderr says. Refused: two or more rows on an axis 2 "
       "labelled Pair (the picks of pickdisp, ftan and this tool), "
       "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
-      "and n2 = 2", NULL },
+      "and n2 = 2", NULL, NULL },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
-      "float, n1 = 2 (x, y in metres), n2 = stations", NULL },
+      "float, n1 = 2 (x, y in metres), n2 = stations", NULL, NULL },
     { "fmin",     "float",  NULL,
-      "the first pick frequency, Hz; must be given", NULL },
+      "the first pick frequency, Hz; must be given", NULL, NULL },
     { "fmax",     "float",  NULL,
-      "the last pick frequency, Hz; must be given", NULL },
+      "the last pick frequency, Hz; must be given", NULL, NULL },
     { "nf",       "int",    "40",
-      "the pick frequencies, fmin= to fmax= evenly; at least 2", NULL },
+      "the pick frequencies, fmin= to fmax= evenly; at least 2", NULL, NULL },
     { "cmin",     "float",  "200",
-      "the slowest velocity of the map, m/s", NULL },
+      "the slowest velocity of the map, m/s", NULL, NULL },
     { "cmax",     "float",  "5000",
-      "the fastest velocity of the map, m/s", NULL },
+      "the fastest velocity of the map, m/s", NULL, NULL },
     { "nc",       "int",    "400",
-      "the velocities of the map, cmin= to cmax= evenly; at least 2", NULL },
+      "the velocities of the map, cmin= to cmax= evenly; at least 2", NULL, NULL },
     { "fwidth",   "float",  "3",
       "the kernel's half-width in frequency, times the distance to "
       "the nearest dot of its branch (0.05 Hz for a branch's only "
-      "dot)", NULL },
+      "dot)", NULL, NULL },
     { "cheight",  "float",  "1.2",
       "the kernel's half-height in velocity, times the program's "
       "estimate of the spacing to the neighbouring branches (spec "
-      "D6)", NULL },
+      "D6)", NULL, NULL },
     { "vmin",     "float",  "100",
       "dots slower than this are dropped and no pick is slower, "
-      "m/s; positive", NULL },
+      "m/s; positive", NULL, NULL },
     { "vmax",     "float",  "5000",
-      "dots faster than this are dropped and no pick is faster, m/s", NULL },
+      "dots faster than this are dropped and no pick is faster, m/s", NULL, NULL },
     { "priorup",  "float",  "0.15 with curves=, 2 with ref=",
       "the prior's width above the reference, a fraction of it; "
-      "zero here or in priordn= turns the prior off", NULL },
+      "zero here or in priordn= turns the prior off", NULL, NULL },
     { "priordn",  "float",  "0.5 with curves=, 1 with ref=",
-      "the prior's width below the reference, a fraction of it", NULL },
+      "the prior's width below the reference, a fraction of it", NULL, NULL },
     { "hwup",     "float",  "300 with curves=, 800 with ref=",
-      "the window above the prediction, m/s", NULL },
+      "the window above the prediction, m/s", NULL, NULL },
     { "hwdn",     "float",  "2000 with curves=, 300 with ref=",
-      "the window below the prediction, m/s", NULL },
+      "the window below the prediction, m/s", NULL, NULL },
     { "slopetol", "float",  "25 with curves=, 0 with ref=",
-      "a pick more than this above the last pick is skipped, m/s", NULL },
+      "a pick more than this above the last pick is skipped, m/s", NULL, NULL },
     { "refwt",    "float",  "0.8",
       "after the first pick, the prediction is this times the "
-      "reference plus the rest times the last pick", NULL },
+      "reference plus the rest times the last pick", NULL, NULL },
     { "reflo",    "float",  "100",
       "no pick is taken below this, m/s; with curves= the reference "
-      "is clamped to it too", NULL },
+      "is clamped to it too", NULL, NULL },
     { "refhi",    "float",  "5000",
       "with curves=, and between passes, the reference is clamped "
-      "to this, m/s", NULL },
+      "to this, m/s", NULL, NULL },
     { "p95wt",    "float",  "0.92",
       "ref= with n2 >= 4: the fourth row's weight at fmin=, falling "
-      "linearly to zero at fmax=", NULL },
+      "linearly to zero at fmax=", NULL, NULL },
     { "niter",    "int",    "1",
       "passes; between two, the reference becomes the 75th "
-      "percentile of the picks, smoothed and clamped", NULL },
+      "percentile of the picks, smoothed and clamped", NULL, NULL },
     { "pick",     "enum",   "max",
       "max takes the window's maximum, refined by a parabola (the "
       "program's pick_mode=0); draw draws a velocity in proportion "
       "to the map above its floor, jittered inside the cell "
-      "(pick_mode=1)", "max,draw" },
+      "(pick_mode=1)", "max,draw", NULL },
     { "ireal",    "int",    "0",
       "under pick=draw, the realization: change it to draw an "
-      "ensemble", NULL },
+      "ensemble", NULL, NULL },
     { "seed",     "int",    "42",
-      "under pick=draw, the base of every pair's stream", NULL },
+      "under pick=draw, the base of every pair's stream", NULL, NULL },
     { "spacing",  "enum",   "program",
       "the branch spacing the kernel height scales: program, the "
       "program's f r / b and f r / (b + 2), which reproduces its "
       "picks; zeros, the neighbouring branches' velocities 2 pi f r "
-      "/ z from the zeros of kernel= (spec D6)", "program,zeros" },
+      "/ z from the zeros of kernel= (spec D6)", "program,zeros", NULL },
     { "kernel",   "enum",   "j0",
       "under spacing=zeros, whose zeros the branches are: j0 for "
       "ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the "
       "program that made the dots matched them; when not given, the "
       "dots' own kernel= key decides, as zerocross writes it, and "
-      "j0 without one", "j0,dj1,j1" },
+      "j0 without one", "j0,dj1,j1", NULL },
     { "pairout",  "string", NULL,
       "where to write the pair table: float, n1 = 6 (master, "
       "receiver, master x, y, receiver x, y in metres), n2 = pairs; "
       "with a three-row pairs= the master is i3, as the dots' "
-      "correlation had it", NULL },
+      "correlation had it", NULL, NULL },
     { "qout",     "string", NULL,
       "where to write each pick's ridge dominance on the map "
       "without the prior, in [0, 1], zero where there is no pick: "
-      "the picks' layout", NULL },
+      "the picks' layout", NULL, NULL },
     { "refout",   "string", NULL,
       "where to write the reference curve of the last pass: float, "
-      "n1 = nf, m/s", NULL },
+      "n1 = nf, m/s", NULL, NULL },
 };
 static const char desc_pickheatmap[] =
     "The heatmap picker of the 2023 Kilauea chain\n"
@@ -4673,76 +4700,76 @@ static const char *const refs_pickheatmap[] = {
 static const gb_param params_pickpanel[] = {
     { "f0",     "float",  "the panel's maximum",
       "the frequency the curve starts from, in axis-1 units; under "
-      "method=ridge the bin the seed is taken in", NULL },
+      "method=ridge the bin the seed is taken in", NULL, NULL },
     { "corr",   "float",  "0.2",
       "method=guided: the corridor, each pick within this fraction "
-      "of the previous pick on either side", NULL },
+      "of the previous pick on either side", NULL, NULL },
     { "qmin",   "float",  "0",
       "method=guided: a pick below this fraction of the panel's "
-      "largest value ends the curve on its side", NULL },
+      "largest value ends the curve on its side", NULL, NULL },
     { "nfac",   "float",  "0",
       "method=guided: a pick below this many times the panel's "
       "noise floor, 1/sqrt(m) for the m live traces of "
       "dispersion_live=, ends the curve on its side; 0 sets no such "
-      "floor", NULL },
+      "floor", NULL, NULL },
     { "vmin",   "float",  "the axis",
-      "the lowest velocity searched, in axis-2 units", NULL },
+      "the lowest velocity searched, in axis-2 units", NULL, NULL },
     { "vmax",   "float",  "the axis",
-      "the highest velocity searched, in axis-2 units", NULL },
+      "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL },
+      "curve's axes", NULL, NULL },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
       "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
-      "bins on the curve, a bin outside it left out; one panel only", NULL },
+      "bins on the curve, a bin outside it left out; one panel only", NULL, NULL },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
-      "parameter of the other method is refused", "guided,ridge" },
+      "parameter of the other method is refused", "guided,ridge", NULL },
     { "lam",    "float",  "6",
       "method=ridge: the penalty on (d ln c)^2 per bin, against a "
-      "bin's value over its maximum", NULL },
+      "bin's value over its maximum", NULL, NULL },
     { "dlmax",  "float",  "0.2",
-      "method=ridge: the largest |d ln c| a step may take per bin", NULL },
+      "method=ridge: the largest |d ln c| a step may take per bin", NULL, NULL },
     { "ngap",   "int",    "2",
       "method=ridge: the bins a link may bridge, and the run of "
-      "weak bins that ends the ridge when exceeded", NULL },
+      "weak bins that ends the ridge when exceeded", NULL, NULL },
     { "gpen",   "float",  "0.3",
-      "method=ridge: the score paid per bin bridged", NULL },
+      "method=ridge: the score paid per bin bridged", NULL, NULL },
     { "bias",   "float",  "0.5",
       "method=ridge: subtracted from each state's value over its "
       "bin's maximum, so a bin rewards the path only above this "
-      "fraction", NULL },
+      "fraction", NULL, NULL },
     { "bfac",   "float",  "3",
       "method=ridge: the ridge ends where its value stays below "
-      "this times the bin's median", NULL },
+      "this times the bin's median", NULL, NULL },
     { "bmin",   "float",  "0.02",
       "method=ridge: and where it stays below this, in the panel's "
-      "units", NULL },
+      "units", NULL, NULL },
     { "cfac",   "float",  "3",
       "method=ridge: a state is at least this times its bin's "
-      "median", NULL },
+      "median", NULL, NULL },
     { "prom",   "float",  "0.05",
       "method=ridge: a state's prominence over the higher of its "
-      "flanking minima is at least this fraction of its value", NULL },
+      "flanking minima is at least this fraction of its value", NULL, NULL },
     { "edge",   "int",    "3",
       "method=ridge: velocity samples at either end of the axis "
-      "that are never states", NULL },
+      "that are never states", NULL, NULL },
     { "hwmax",  "float",  "0.9",
       "method=ridge: a state's half-width at half height is at most "
-      "this times its velocity", NULL },
+      "this times its velocity", NULL, NULL },
     { "ridge",  "int",    "1",
       "method=ridge: 1 writes the first ridge; 2 the second, seeded "
       "at the strongest state outside the bins of the first (f0= "
-      "seeds the first only)", NULL },
+      "seeds the first only)", NULL, NULL },
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL },
+      "not an error; the curve's layout", NULL, NULL },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL },
+      "elsewhere; the curve's layout", NULL, NULL },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -4850,7 +4877,7 @@ static const char *const refs_pickpanel[] = {
 static const gb_param params_psd[] = {
     { "taper", "enum", "hann",
       "hann multiplies each trace by the full-length raised cosine; "
-      "none leaves it flat", "hann,none" },
+      "none leaves it flat", "hann,none", NULL },
 };
 static const char desc_psd[] =
     "The first QC output of the ambient QC chain\n"
@@ -4904,7 +4931,7 @@ static const char *const refs_psd[] = {
 };
 
 static const gb_param params_put[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_put[] =
     "  key=value     any header key; numbers stay numbers and\n"
@@ -4945,10 +4972,10 @@ static const gb_example examples_put[] = {
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL },
+      "trace; nan or inf is refused", NULL, NULL },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL },
+      "and axes", NULL, "in" },
 };
 static const char desc_pwd[] =
     "Each trace is predicted from its left neighbour shifted along the\n"
@@ -4996,13 +5023,13 @@ static const char *const refs_pwd[] = {
 static const gb_param params_pwsmooth[] = {
     { "rect", "int",    "3",
       "triangle half-width plus one across traces; 1 changes "
-      "nothing and is refused", NULL },
+      "nothing and is refused", NULL, NULL },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL },
+      "trace; nan or inf is refused", NULL, NULL },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL },
+      "and axes", NULL, "in" },
 };
 static const char desc_pwsmooth[] =
     "Each sample is replaced by a triangle-weighted average of its\n"
@@ -5051,9 +5078,9 @@ static const char *const refs_pwsmooth[] = {
 
 static const gb_param params_quantile[] = {
     { "pct", "string", "50",
-      "percentiles to read, comma-separated, each from 0 to 100", NULL },
+      "percentiles to read, comma-separated, each from 0 to 100", NULL, NULL },
     { "abs", "bool",   "false",
-      "take the percentiles of |x| instead of x", NULL },
+      "take the percentiles of |x| instead of x", NULL, NULL },
 };
 static const char desc_quantile[] =
     "The whole input, every axis flattened, is sorted and read at the\n"
@@ -5105,43 +5132,43 @@ static const char *const refs_quantile[] = {
 static const gb_param params_rayleigh[] = {
     { "kind",      "enum",   "phase",
       "phase or group velocity (m/s), the ellipticity (signed, its "
-      "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak" },
+      "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak", NULL },
     { "fmin",      "float",  "none",
-      "the lowest frequency, Hz; must be given", NULL },
+      "the lowest frequency, Hz; must be given", NULL, NULL },
     { "fmax",      "float",  "none",
-      "the highest frequency, Hz; must be given", NULL },
+      "the highest frequency, Hz; must be given", NULL, NULL },
     { "nf",        "int",    "none",
       "frequencies, evenly spaced from fmin= to fmax=; must be "
-      "given except under kind=hvpeak", NULL },
+      "given except under kind=hvpeak", NULL, NULL },
     { "ne",        "int",    "24",
       "kind=hvpeak: log-spaced frequencies the ellipticity is "
-      "searched on, at least 3", NULL },
+      "searched on, at least 3", NULL, NULL },
     { "mode",      "int",    "0",
       "the mode, 0 the fundamental; kind=ellipticity and "
-      "kind=hvpeak take 0 only", NULL },
+      "kind=hvpeak take 0 only", NULL, NULL },
     { "dc",        "float",  "0.005",
       "the relative step of the root scan in phase velocity; two "
-      "roots closer than this can be missed", NULL },
+      "roots closer than this can be missed", NULL, NULL },
     { "clo",       "float",  "0.85",
       "the scan starts at this fraction of the least Vs of the "
-      "column", NULL },
+      "column", NULL, NULL },
     { "garda",     "float",  "0.31",
       "with n1 = 3, Gardner's factor: density in g/cm^3 is garda "
-      "(Vp in m/s)^gardb", NULL },
+      "(Vp in m/s)^gardb", NULL, NULL },
     { "gardb",     "float",  "0.25",
-      "with n1 = 3, Gardner's exponent", NULL },
+      "with n1 = 3, Gardner's exponent", NULL, NULL },
     { "solver",    "enum",   "kernel",
       "kernel (the propagator of surfwave.py) or fe (the "
       "fundamental by finite elements, an independent check; "
-      "kind=phase|group, mode=0)", "kernel,fe" },
+      "kind=phase|group, mode=0)", "kernel,fe", NULL },
     { "kernelout", "string", NULL,
       "where to write d ln v / d ln p of each layer's Vp, Vs and "
       "density (n1 = 3, n2 = layers, then frequency and the "
       "columns): variational under solver=fe, forward differences "
-      "of fdstep= otherwise", NULL },
+      "of fdstep= otherwise", NULL, NULL },
     { "fdstep",    "float",  "0.02",
       "the step in the log of each parameter of the "
-      "forward-difference kernels (the joint inversion's fdvs=)", NULL },
+      "forward-difference kernels (the joint inversion's fdvs=)", NULL, NULL },
 };
 static const char desc_rayleigh[] =
     "The forward model of the joint shear-velocity inversion\n"
@@ -5230,70 +5257,70 @@ static const char *const refs_rayleigh[] = {
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
       "the pair geometry pickdisp wrote: float or double, n1 = 6, "
-      "n2 = pairs; must be given", NULL },
+      "n2 = pairs; must be given", NULL, NULL },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
-      "or ox= is given, since the default grid takes three", NULL },
+      "or ox= is given, since the default grid takes three", NULL, NULL },
     { "ny",        "int",    "none",
       "cells along y; must be given; 1 or 2 is refused unless dy= "
-      "or oy= is given, since the default grid takes three", NULL },
+      "or oy= is given, since the default grid takes three", NULL, NULL },
     { "dx",        "float",  "the box over nx-2",
-      "cell width, metres", NULL },
+      "cell width, metres", NULL, NULL },
     { "dy",        "float",  "the box over ny-2",
-      "cell height, metres", NULL },
+      "cell height, metres", NULL, NULL },
     { "ox",        "float",  "one cell below the box",
-      "the left edge of cell 0, metres", NULL },
+      "the left edge of cell 0, metres", NULL, NULL },
     { "oy",        "float",  "one cell below the box",
-      "the bottom edge of cell 0, metres", NULL },
+      "the bottom edge of cell 0, metres", NULL, NULL },
     { "vref",      "string", "mean",
       "the reference velocity the perturbation is about: mean or "
-      "median of each frequency's picks, or a velocity in m/s", NULL },
+      "median of each frequency's picks, or a velocity in m/s", NULL, NULL },
     { "reg",       "enum",   "laplacian",
       "laplacian penalises the 5-point Laplacian with Neumann "
-      "edges; diff the first differences between neighbours", "laplacian,diff" },
+      "edges; diff the first differences between neighbours", "laplacian,diff", NULL },
     { "rdamp",     "float",  "0",
       "the roughness weight, in metres, under epsmode=fixed; under "
       "epsmode=coverage the base weight; not read under "
-      "epsmode=lcurve, the default", NULL },
+      "epsmode=lcurve, the default", NULL, NULL },
     { "epsmode",   "enum",   "lcurve",
       "lcurve picks the weight per frequency at the L-curve corner, "
       "and rdamp= is not read; fixed uses rdamp=; coverage scales "
-      "it by the picked fraction", "lcurve,fixed,coverage" },
+      "it by the picked fraction", "lcurve,fixed,coverage", NULL },
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
-      "or curvature", "triangle,curvature" },
+      "or curvature", "triangle,curvature", NULL },
     { "epsmin",    "float",  "100",
-      "epsmode=lcurve: the smallest weight swept, in metres", NULL },
+      "epsmode=lcurve: the smallest weight swept, in metres", NULL, NULL },
     { "epsmax",    "float",  "1e7",
-      "epsmode=lcurve: the largest weight swept, in metres", NULL },
+      "epsmode=lcurve: the largest weight swept, in metres", NULL, NULL },
     { "neps",      "int",    "25",
-      "epsmode=lcurve: weights in the sweep, log-spaced", NULL },
+      "epsmode=lcurve: weights in the sweep, log-spaced", NULL, NULL },
     { "ndamp",     "float",  "0",
-      "the norm weight on the slowness perturbation, in metres", NULL },
+      "the norm weight on the slowness perturbation, in metres", NULL, NULL },
     { "niter",     "int",    "200",
-      "CGLS iterations at most", NULL },
+      "CGLS iterations at most", NULL, NULL },
     { "tol",       "float",  "1e-8",
-      "CGLS stops when the relative residual falls below this", NULL },
+      "CGLS stops when the relative residual falls below this", NULL, NULL },
     { "minrays",   "int",    "4",
-      "a frequency with fewer picked pairs is written as zeros", NULL },
+      "a frequency with fewer picked pairs is written as zeros", NULL, NULL },
     { "vmin",      "float",  "off",
-      "a floor on the output velocity, m/s", NULL },
+      "a floor on the output velocity, m/s", NULL, NULL },
     { "vmax",      "float",  "off",
-      "a ceiling on the output velocity, m/s", NULL },
+      "a ceiling on the output velocity, m/s", NULL, NULL },
     { "slowout",   "string", NULL,
-      "where to write the slowness map, s/m, the map's axes", NULL },
+      "where to write the slowness map, s/m, the map's axes", NULL, NULL },
     { "hitsout",   "string", NULL,
       "where to write the rays per cell, the map's axes; a cell "
-      "whose slowness was set to the reference holds -(1 + rays)", NULL },
+      "whose slowness was set to the reference holds -(1 + rays)", NULL, NULL },
     { "resout",    "string", NULL,
       "where to write the RMS traveltime residual per frequency: n1 "
-      "= frequency, n2 = 2 (before, after)", NULL },
+      "= frequency, n2 = 2 (before, after)", NULL, NULL },
     { "epsout",    "string", NULL,
       "where to write the roughness weight used per frequency: n1 = "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "lcurveout", "string", NULL,
       "epsmode=lcurve: where to write the curves: n1 = 2 (log10 "
-      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL },
+      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL, NULL },
 };
 static const char desc_raytomo[] =
     "The last link of the ambient-noise chain (docs/specs/tomography-v1.md).\n"
@@ -5384,31 +5411,31 @@ static const char *const refs_raytomo[] = {
 static const gb_param params_recovery[] = {
     { "ref",  "string", NULL,
       "the reference field, a true or an observed model, the "
-      "input's x and y; must be given", NULL },
+      "input's x and y; must be given", NULL, NULL },
     { "rec0", "string", NULL,
       "a recovered field whose anomaly is taken from the input's: "
-      "the inverted null model", NULL },
+      "the inverted null model", NULL, NULL },
     { "ref0", "string", NULL,
       "a reference field whose anomaly is taken from ref='s: the "
-      "true null model", NULL },
+      "true null model", NULL, NULL },
     { "xz",   "string", "none",
       "x of each zone's centre, metres, separated by commas; must "
-      "be given", NULL },
+      "be given", NULL, NULL },
     { "yz",   "string", "none",
-      "y of each zone's centre, metres; must be given", NULL },
+      "y of each zone's centre, metres; must be given", NULL, NULL },
     { "rz",   "string", "none",
-      "each zone's radius, metres; must be given", NULL },
+      "each zone's radius, metres; must be given", NULL, NULL },
     { "xr",   "float",  "none",
-      "x of the reference ring's centre, metres; must be given", NULL },
+      "x of the reference ring's centre, metres; must be given", NULL, NULL },
     { "yr",   "float",  "none",
-      "y of the reference ring's centre, metres; must be given", NULL },
+      "y of the reference ring's centre, metres; must be given", NULL, NULL },
     { "r1",   "float",  "none",
-      "the ring's inner radius, metres; must be given", NULL },
+      "the ring's inner radius, metres; must be given", NULL, NULL },
     { "r2",   "float",  "none",
-      "the ring's outer radius, metres; must be given", NULL },
+      "the ring's outer radius, metres; must be given", NULL, NULL },
     { "amin", "float",  "0",
       "the least size of the reference anomaly a ratio is taken "
-      "over", NULL },
+      "over", NULL, NULL },
 };
 static const char desc_recovery[] =
     "The last step of a synthetic recovery test\n"
@@ -5458,52 +5485,54 @@ static const gb_example examples_recovery[] = {
 static const gb_param params_refrhead[] = {
     { "vwin",      "string", "none",
       "the apparent velocities kept, m/s, low and high separated by "
-      "a comma; must be given", NULL },
+      "a comma; must be given", NULL, NULL },
     { "band",      "string", "none",
       "the band, Hz, low and high separated by a comma; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "roff",      "string", "none",
       "the offsets fitted, m, near and far separated by a comma; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "tmin",      "float",  "0.5",
-      "the earliest lag an envelope is searched at, s", NULL },
+      "the earliest lag an envelope is searched at, s", NULL, NULL },
     { "tallow",    "float",  "1.5",
-      "the envelope is searched to r/vlo plus this, s", NULL },
+      "the envelope is searched to r/vlo plus this, s", NULL, NULL },
     { "side",      "enum",   "pos",
-      "pos the causal lags, neg the acausal lags reversed", "pos,neg" },
+      "pos the causal lags, neg the acausal lags reversed", "pos,neg", NULL },
     { "fold",      "string", NULL,
       "pairs per offset bin: n1 = offsets; without it every bin is "
-      "kept", NULL },
-    { "minfold",   "float",  "3",    "the pairs a bin needs", NULL },
+      "kept", NULL, NULL },
+    { "minfold",   "float",  "3",    "the pairs a bin needs", NULL, NULL },
     { "fktaper",   "float",  "0.15",
-      "the f-k window's edge width, a fraction of the slowness", NULL },
+      "the f-k window's edge width, a fraction of the slowness", NULL, NULL },
     { "cmin",      "float",  "500",
-      "the slowest slant-stack velocity, m/s", NULL },
-    { "cmax",      "float",  "8000", "the fastest, m/s", NULL },
-    { "nc",        "int",    "751",  "the slant-stack velocities", NULL },
+      "the slowest slant-stack velocity, m/s", NULL, NULL },
+    { "cmax",      "float",  "8000", "the fastest, m/s", NULL, NULL },
+    { "nc",        "int",    "751",
+      "the slant-stack velocities", NULL, NULL },
     { "nboot",     "int",    "200",
-      "bootstrap draws of the moveout stack", NULL },
+      "bootstrap draws of the moveout stack", NULL, NULL },
     { "nbootc",    "int",    "50",
-      "bootstrap draws of the slant stack, on 301 velocities", NULL },
-    { "seed",      "int",    "0",    "the bootstrap generator's seed", NULL },
-    { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL },
+      "bootstrap draws of the slant stack, on 301 velocities", NULL, NULL },
+    { "seed",      "int",    "0",
+      "the bootstrap generator's seed", NULL, NULL },
+    { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL, NULL },
     { "column",    "string", NULL,
       "the overburden for the depth: n1 = 2 (thickness m, velocity "
-      "m/s), n2 = layers, the last continued", NULL },
+      "m/s), n2 = layers, the last continued", NULL, NULL },
     { "vfac",      "float",  "1",
       "the column's velocities are multiplied by this (1.8 for a P "
-      "refractor under a Vs column)", NULL },
+      "refractor under a Vs column)", NULL, NULL },
     { "split",     "string", NULL,
       "two gathers of independent halves of the virtual sources on "
-      "axis 3, the gather's axes below", NULL },
+      "axis 3, the gather's axes below", NULL, NULL },
     { "splitfold", "string", NULL,
-      "their folds: n1 = offsets, n2 = 2", NULL },
+      "their folds: n1 = offsets, n2 = 2", NULL, NULL },
     { "stackout",  "string", NULL,
       "where to write the moveout stack: n1 = intercept s, n2 = "
-      "moveout velocity m/s", NULL },
+      "moveout velocity m/s", NULL, NULL },
     { "beamout",   "string", NULL,
       "where to write the slant stack: n1 = phase velocity m/s, n2 "
-      "= frequency Hz", NULL },
+      "= frequency Hz", NULL, NULL },
 };
 static const char desc_refrhead[] =
     "The refraction measurement of the Kilauea joint inversion\n"
@@ -5586,13 +5615,13 @@ static const char *const refs_refrhead[] = {
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval, in axis-1 units; must be given "
-      "and positive", NULL },
+      "and positive", NULL, NULL },
     { "o1", "float", "the input's o1",
       "the output origin, in axis-1 units; must lie inside the "
-      "input's span", NULL },
+      "input's span", NULL, NULL },
     { "n1", "int",   "as many as fit",
       "the output sample count; the last sample must lie inside the "
-      "input's span", NULL },
+      "input's span", NULL, NULL },
 };
 static const char desc_resamp[] =
     "The output grid is o1= (the input's origin unless said), stepped\n"
@@ -5636,10 +5665,10 @@ static const char *const refs_resamp[] = {
 static const gb_param params_reverse[] = {
     { "which", "int",  "1",
       "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is "
-      "both, and so on", NULL },
+      "both, and so on", NULL, NULL },
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
-      "leaves the header alone", NULL },
+      "leaves the header alone", NULL, NULL },
 };
 static const char desc_reverse[] =
     "With opt=y a flipped axis keeps its coordinates: d becomes\n"
@@ -5661,23 +5690,23 @@ static const gb_example examples_reverse[] = {
 
 static const gb_param params_rotate[] = {
     { "rot1", "int", "0",
-      "samples to rotate axis 1 by; negative rotates the other way", NULL },
+      "samples to rotate axis 1 by; negative rotates the other way", NULL, NULL },
     { "rot2", "int", "0",
-      "samples to rotate axis 2 by; negative rotates the other way", NULL },
+      "samples to rotate axis 2 by; negative rotates the other way", NULL, NULL },
     { "rot3", "int", "0",
-      "samples to rotate axis 3 by; negative rotates the other way", NULL },
+      "samples to rotate axis 3 by; negative rotates the other way", NULL, NULL },
     { "rot4", "int", "0",
-      "samples to rotate axis 4 by; negative rotates the other way", NULL },
+      "samples to rotate axis 4 by; negative rotates the other way", NULL, NULL },
     { "rot5", "int", "0",
-      "samples to rotate axis 5 by; negative rotates the other way", NULL },
+      "samples to rotate axis 5 by; negative rotates the other way", NULL, NULL },
     { "rot6", "int", "0",
-      "samples to rotate axis 6 by; negative rotates the other way", NULL },
+      "samples to rotate axis 6 by; negative rotates the other way", NULL, NULL },
     { "rot7", "int", "0",
-      "samples to rotate axis 7 by; negative rotates the other way", NULL },
+      "samples to rotate axis 7 by; negative rotates the other way", NULL, NULL },
     { "rot8", "int", "0",
-      "samples to rotate axis 8 by; negative rotates the other way", NULL },
+      "samples to rotate axis 8 by; negative rotates the other way", NULL, NULL },
     { "rot9", "int", "0",
-      "samples to rotate axis 9 by; negative rotates the other way", NULL },
+      "samples to rotate axis 9 by; negative rotates the other way", NULL, NULL },
 };
 static const char desc_rotate[] =
     "What falls off one end comes back on the other. The header\n"
@@ -5699,13 +5728,14 @@ static const gb_example examples_rotate[] = {
 };
 
 static const gb_param params_scale[] = {
-    { "dscale", "float", "1", "multiply every value by this", NULL },
-    { "rscale", "float", "1", "same as dscale, in the older spelling", NULL },
+    { "dscale", "float", "1", "multiply every value by this", NULL, NULL },
+    { "rscale", "float", "1",
+      "same as dscale, in the older spelling", NULL, NULL },
     { "axis",   "int",   "0",
       "normalize instead of scaling: the input is cut into blocks, "
       "each spanning axes 1 through axis, and every block is "
       "divided by its own largest magnitude (axis=1 normalizes each "
-      "trace, axis=2 each panel); 0 normalizes nothing", NULL },
+      "trace, axis=2 each panel); 0 normalizes nothing", NULL, NULL },
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
@@ -5735,9 +5765,9 @@ static const gb_example examples_scale[] = {
 
 static const gb_param params_segment[] = {
     { "len", "int", "-",
-      "samples per segment; must be given, positive, and at most n1", NULL },
+      "samples per segment; must be given, positive, and at most n1", NULL, NULL },
     { "hop", "int", "-",
-      "samples between segment starts; must be given and positive", NULL },
+      "samples between segment starts; must be given and positive", NULL, NULL },
 };
 static const char desc_segment[] =
     "Every trace of axis 1 is cut into segments of len= samples\n"
@@ -5778,21 +5808,21 @@ static const gb_example examples_segment[] = {
 
 static const gb_param params_slant[] = {
     { "p0",  "float", "none",
-      "first slope, in time per offset unit; forward only", NULL },
+      "first slope, in time per offset unit; forward only", NULL, NULL },
     { "dp",  "float", "none",
-      "slope step, in time per offset unit; forward only", NULL },
+      "slope step, in time per offset unit; forward only", NULL, NULL },
     { "np",  "int",   "none",
-      "how many slopes; forward only", NULL },
+      "how many slopes; forward only", NULL, NULL },
     { "inv", "bool",  "false",
-      "the adjoint: spread the tau-p panel back to offset", NULL },
+      "the adjoint: spread the tau-p panel back to offset", NULL, NULL },
     { "x0",  "float", "the recorded slant_o2",
       "inv=y: offset origin to restore, in offset units, when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "dx",  "float", "the recorded slant_d2",
       "inv=y: offset interval to restore, in offset units, when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "nx",  "int",   "the recorded slant_n2",
-      "inv=y: offset count to restore when the header does not say", NULL },
+      "inv=y: offset count to restore when the header does not say", NULL, NULL },
 };
 static const char desc_slant[] =
     "The forward sums each gather along lines t = tau + p x, offset x\n"
@@ -5846,39 +5876,39 @@ static const char *const refs_slant[] = {
 static const gb_param params_smooth[] = {
     { "rect1",  "int",   "1",
       "triangle half-width plus one on axis 1, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect2",  "int",   "1",
       "triangle half-width plus one on axis 2, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect3",  "int",   "1",
       "triangle half-width plus one on axis 3, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect4",  "int",   "1",
       "triangle half-width plus one on axis 4, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect5",  "int",   "1",
       "triangle half-width plus one on axis 5, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect6",  "int",   "1",
       "triangle half-width plus one on axis 6, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect7",  "int",   "1",
       "triangle half-width plus one on axis 7, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect8",  "int",   "1",
       "triangle half-width plus one on axis 8, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "rect9",  "int",   "1",
       "triangle half-width plus one on axis 9, in samples; 1 leaves "
-      "the axis alone", NULL },
+      "the axis alone", NULL, NULL },
     { "repeat", "int",   "1",
-      "apply the whole smoothing this many times", NULL },
+      "apply the whole smoothing this many times", NULL, NULL },
     { "mem",    "float", "70 percent of the memory limit",
       "gigabytes the tool may hold at once: the input, 4 bytes a "
       "sample, and a scratch of at most 40 bytes for each sample of "
       "the widest rect plus 33 kilobytes; an input past it is "
       "refused. the default is 70 percent of the tightest of the "
-      "cgroup, SLURM, and node limits", NULL },
+      "cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
@@ -5908,10 +5938,10 @@ static const char *const refs_smooth[] = {
 };
 
 static const gb_param params_sort[] = {
-    { "order",    "enum", "desc", "desc or asc", "desc,asc" },
+    { "order",    "enum", "desc", "desc or asc", "desc,asc", NULL },
     { "absolute", "bool", "true",
       "sort and write magnitudes; absolute=n keeps the signed "
-      "values", NULL },
+      "values", NULL, NULL },
 };
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
@@ -5935,91 +5965,92 @@ static const gb_example examples_sort[] = {
 };
 
 static const gb_param params_spike[] = {
-    { "n1",     "int",    NULL,       "samples on axis 1, required", NULL },
-    { "n2",     "int",    "1",        "samples on axis 2", NULL },
-    { "n3",     "int",    "1",        "samples on axis 3", NULL },
-    { "n4",     "int",    "1",        "samples on axis 4", NULL },
-    { "n5",     "int",    "1",        "samples on axis 5", NULL },
-    { "n6",     "int",    "1",        "samples on axis 6", NULL },
-    { "n7",     "int",    "1",        "samples on axis 7", NULL },
-    { "n8",     "int",    "1",        "samples on axis 8", NULL },
-    { "n9",     "int",    "1",        "samples on axis 9", NULL },
+    { "n1",     "int",    NULL,
+      "samples on axis 1, required", NULL, NULL },
+    { "n2",     "int",    "1",        "samples on axis 2", NULL, NULL },
+    { "n3",     "int",    "1",        "samples on axis 3", NULL, NULL },
+    { "n4",     "int",    "1",        "samples on axis 4", NULL, NULL },
+    { "n5",     "int",    "1",        "samples on axis 5", NULL, NULL },
+    { "n6",     "int",    "1",        "samples on axis 6", NULL, NULL },
+    { "n7",     "int",    "1",        "samples on axis 7", NULL, NULL },
+    { "n8",     "int",    "1",        "samples on axis 8", NULL, NULL },
+    { "n9",     "int",    "1",        "samples on axis 9", NULL, NULL },
     { "d1",     "float",  "0.004",
-      "sampling interval on axis 1; must be positive", NULL },
+      "sampling interval on axis 1; must be positive", NULL, NULL },
     { "d2",     "float",  "0.1",
-      "sampling interval on axis 2; must be positive", NULL },
+      "sampling interval on axis 2; must be positive", NULL, NULL },
     { "d3",     "float",  "0.1",
-      "sampling interval on axis 3; must be positive", NULL },
+      "sampling interval on axis 3; must be positive", NULL, NULL },
     { "d4",     "float",  "0.1",
-      "sampling interval on axis 4; must be positive", NULL },
+      "sampling interval on axis 4; must be positive", NULL, NULL },
     { "d5",     "float",  "0.1",
-      "sampling interval on axis 5; must be positive", NULL },
+      "sampling interval on axis 5; must be positive", NULL, NULL },
     { "d6",     "float",  "0.1",
-      "sampling interval on axis 6; must be positive", NULL },
+      "sampling interval on axis 6; must be positive", NULL, NULL },
     { "d7",     "float",  "0.1",
-      "sampling interval on axis 7; must be positive", NULL },
+      "sampling interval on axis 7; must be positive", NULL, NULL },
     { "d8",     "float",  "0.1",
-      "sampling interval on axis 8; must be positive", NULL },
+      "sampling interval on axis 8; must be positive", NULL, NULL },
     { "d9",     "float",  "0.1",
-      "sampling interval on axis 9; must be positive", NULL },
-    { "o1",     "float",  "0",        "origin of axis 1", NULL },
-    { "o2",     "float",  "0",        "origin of axis 2", NULL },
-    { "o3",     "float",  "0",        "origin of axis 3", NULL },
-    { "o4",     "float",  "0",        "origin of axis 4", NULL },
-    { "o5",     "float",  "0",        "origin of axis 5", NULL },
-    { "o6",     "float",  "0",        "origin of axis 6", NULL },
-    { "o7",     "float",  "0",        "origin of axis 7", NULL },
-    { "o8",     "float",  "0",        "origin of axis 8", NULL },
-    { "o9",     "float",  "0",        "origin of axis 9", NULL },
-    { "label1", "string", "Time",     "label of axis 1", NULL },
-    { "label2", "string", "Distance", "label of axis 2", NULL },
-    { "label3", "string", "Distance", "label of axis 3", NULL },
-    { "label4", "string", "Distance", "label of axis 4", NULL },
-    { "label5", "string", "Distance", "label of axis 5", NULL },
-    { "label6", "string", "Distance", "label of axis 6", NULL },
-    { "label7", "string", "Distance", "label of axis 7", NULL },
-    { "label8", "string", "Distance", "label of axis 8", NULL },
-    { "label9", "string", "Distance", "label of axis 9", NULL },
-    { "unit1",  "string", "s",        "unit of axis 1", NULL },
-    { "unit2",  "string", "km",       "unit of axis 2", NULL },
-    { "unit3",  "string", "km",       "unit of axis 3", NULL },
-    { "unit4",  "string", "km",       "unit of axis 4", NULL },
-    { "unit5",  "string", "km",       "unit of axis 5", NULL },
-    { "unit6",  "string", "km",       "unit of axis 6", NULL },
-    { "unit7",  "string", "km",       "unit of axis 7", NULL },
-    { "unit8",  "string", "km",       "unit of axis 8", NULL },
-    { "unit9",  "string", "km",       "unit of axis 9", NULL },
-    { "nsp",    "int",    "1",        "number of spikes", NULL },
+      "sampling interval on axis 9; must be positive", NULL, NULL },
+    { "o1",     "float",  "0",        "origin of axis 1", NULL, NULL },
+    { "o2",     "float",  "0",        "origin of axis 2", NULL, NULL },
+    { "o3",     "float",  "0",        "origin of axis 3", NULL, NULL },
+    { "o4",     "float",  "0",        "origin of axis 4", NULL, NULL },
+    { "o5",     "float",  "0",        "origin of axis 5", NULL, NULL },
+    { "o6",     "float",  "0",        "origin of axis 6", NULL, NULL },
+    { "o7",     "float",  "0",        "origin of axis 7", NULL, NULL },
+    { "o8",     "float",  "0",        "origin of axis 8", NULL, NULL },
+    { "o9",     "float",  "0",        "origin of axis 9", NULL, NULL },
+    { "label1", "string", "Time",     "label of axis 1", NULL, NULL },
+    { "label2", "string", "Distance", "label of axis 2", NULL, NULL },
+    { "label3", "string", "Distance", "label of axis 3", NULL, NULL },
+    { "label4", "string", "Distance", "label of axis 4", NULL, NULL },
+    { "label5", "string", "Distance", "label of axis 5", NULL, NULL },
+    { "label6", "string", "Distance", "label of axis 6", NULL, NULL },
+    { "label7", "string", "Distance", "label of axis 7", NULL, NULL },
+    { "label8", "string", "Distance", "label of axis 8", NULL, NULL },
+    { "label9", "string", "Distance", "label of axis 9", NULL, NULL },
+    { "unit1",  "string", "s",        "unit of axis 1", NULL, NULL },
+    { "unit2",  "string", "km",       "unit of axis 2", NULL, NULL },
+    { "unit3",  "string", "km",       "unit of axis 3", NULL, NULL },
+    { "unit4",  "string", "km",       "unit of axis 4", NULL, NULL },
+    { "unit5",  "string", "km",       "unit of axis 5", NULL, NULL },
+    { "unit6",  "string", "km",       "unit of axis 6", NULL, NULL },
+    { "unit7",  "string", "km",       "unit of axis 7", NULL, NULL },
+    { "unit8",  "string", "km",       "unit of axis 8", NULL, NULL },
+    { "unit9",  "string", "km",       "unit of axis 9", NULL, NULL },
+    { "nsp",    "int",    "1",        "number of spikes", NULL, NULL },
     { "mag",    "string", "1",
       "spike magnitudes, comma-separated, one per spike; a short "
-      "list repeats its last entry", NULL },
+      "list repeats its last entry", NULL, NULL },
     { "k1",     "string", "0",
       "1-based spike positions on axis 1, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k2",     "string", "0",
       "1-based spike positions on axis 2, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k3",     "string", "0",
       "1-based spike positions on axis 3, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k4",     "string", "0",
       "1-based spike positions on axis 4, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k5",     "string", "0",
       "1-based spike positions on axis 5, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k6",     "string", "0",
       "1-based spike positions on axis 6, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k7",     "string", "0",
       "1-based spike positions on axis 7, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k8",     "string", "0",
       "1-based spike positions on axis 8, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k9",     "string", "0",
       "1-based spike positions on axis 9, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
 };
 static const char desc_spike[] =
     "Coincident spikes add. A magnitude or position list shorter\n"
@@ -6048,12 +6079,14 @@ static const gb_example examples_spike[] = {
 
 static const gb_param params_spray[] = {
     { "axis",  "int",    "2",
-      "where the new axis goes; the ones above shift up", NULL },
-    { "n",     "int",    NULL, "length of the new axis, required", NULL },
-    { "d",     "float",  "1",  "sampling interval of the new axis", NULL },
-    { "o",     "float",  "0",  "origin of the new axis", NULL },
-    { "label", "string", NULL, "label of the new axis", NULL },
-    { "unit",  "string", NULL, "unit of the new axis", NULL },
+      "where the new axis goes; the ones above shift up", NULL, NULL },
+    { "n",     "int",    NULL,
+      "length of the new axis, required", NULL, NULL },
+    { "d",     "float",  "1",
+      "sampling interval of the new axis", NULL, NULL },
+    { "o",     "float",  "0",  "origin of the new axis", NULL, NULL },
+    { "label", "string", NULL, "label of the new axis", NULL, NULL },
+    { "unit",  "string", NULL, "unit of the new axis", NULL, NULL },
 };
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
@@ -6079,45 +6112,45 @@ static const gb_example examples_spray[] = {
 static const gb_param params_srclocate[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "stations, those of the table; must be given", NULL },
+      "stations, those of the table; must be given", NULL, NULL },
     { "dx",      "float",  "none",
-      "the grid step in x, metres; must be given", NULL },
-    { "dy",      "float",  "dx",    "the grid step in y, metres", NULL },
+      "the grid step in x, metres; must be given", NULL, NULL },
+    { "dy",      "float",  "dx",    "the grid step in y, metres", NULL, NULL },
     { "margin",  "float",  "0",
       "metres the grid reaches beyond the stations' extent on every "
-      "side", NULL },
+      "side", NULL, NULL },
     { "vmin",    "float",  "none",
-      "the slowest velocity scanned, m/s; must be given", NULL },
+      "the slowest velocity scanned, m/s; must be given", NULL, NULL },
     { "vmax",    "float",  "none",
-      "the fastest velocity scanned, m/s; must be given", NULL },
+      "the fastest velocity scanned, m/s; must be given", NULL, NULL },
     { "nv",      "int",    "17",
-      "velocities scanned, evenly from vmin= to vmax=", NULL },
+      "velocities scanned, evenly from vmin= to vmax=", NULL, NULL },
     { "amin",    "float",  "0.5",
       "a pair is one-sided when its asymmetry is at least this in "
-      "size", NULL },
+      "size", NULL, NULL },
     { "smin",    "float",  "3",
-      "the smallest signal-to-noise ratio of a pair fitted", NULL },
+      "the smallest signal-to-noise ratio of a pair fitted", NULL, NULL },
     { "nsub",    "int",    "40000",
       "the most pairs fitted; more are subsampled without "
-      "replacement", NULL },
+      "replacement", NULL, NULL },
     { "seed",    "int",    "1",
       "the seed of the subsample's generator, zero or more; used "
-      "only when a subset is drawn", NULL },
+      "only when a subset is drawn", NULL, NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
-      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both", NULL },
     { "refx",    "float",  "off",
       "x of a reference point, metres, with refy=: its cost and the "
-      "sign test", NULL },
+      "sign test", NULL, NULL },
     { "refy",    "float",  "off",
-      "y of the reference point, metres, with refx=", NULL },
+      "y of the reference point, metres, with refx=", NULL, NULL },
     { "vout",    "string", NULL,
       "where to write each node's best velocity times its sign, the "
-      "map's axes", NULL },
+      "map's axes", NULL, NULL },
     { "bestout", "string", NULL,
       "where to write the best fit: float, double for a double "
       "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
-      "reference cost, pairs fitted)", NULL },
+      "reference cost, pairs fitted)", NULL, NULL },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -6177,13 +6210,13 @@ static const char *const refs_srclocate[] = {
 };
 
 static const gb_param params_stack[] = {
-    { "axis",  "int",  "2",    "axis to collapse", NULL },
+    { "axis",  "int",  "2",    "axis to collapse", NULL, NULL },
     { "op",    "enum", "mean",
-      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median" },
+      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median", NULL },
     { "count", "enum", "all",
       "which samples mean, rms, and median take: all, or live, the "
       "samples that are not exactly zero, dividing by the fold at "
-      "each sample", "all,live" },
+      "each sample", "all,live", NULL },
 };
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
@@ -6238,15 +6271,15 @@ static const char *const refs_stack[] = {
 
 static const gb_param params_stretch[] = {
     { "rule",  "enum",  "pow",
-      "pow (s = t^power) or log (s = log t)", "pow,log" },
+      "pow (s = t^power) or log (s = log t)", "pow,log", NULL },
     { "power", "float", "2",
-      "the exponent of rule=pow; must be positive", NULL },
+      "the exponent of rule=pow; must be positive", NULL, NULL },
     { "n1",    "int",   "the input's n1",
       "forward: output samples across the stretched axis; inverse: "
-      "the count to restore when the header does not say", NULL },
+      "the count to restore when the header does not say", NULL, NULL },
     { "inv",   "bool",  "false",
       "inverse: back from the stretched coordinate to the recorded "
-      "grid", NULL },
+      "grid", NULL, NULL },
 };
 static const char desc_stretch[] =
     "The axis-1 coordinate t is mapped to s = t^power (rule=pow) or\n"
@@ -6294,38 +6327,38 @@ static const char *const refs_stretch[] = {
 
 static const gb_param params_taper[] = {
     { "type", "enum", "hann",
-      "hann or linear: the shape of the taper", "hann,linear" },
+      "hann or linear: the shape of the taper", "hann,linear", NULL },
     { "beg",  "bool", "true",
-      "taper the near end of every tapered axis", NULL },
+      "taper the near end of every tapered axis", NULL, NULL },
     { "end",  "bool", "true",
-      "taper the far end of every tapered axis", NULL },
+      "taper the far end of every tapered axis", NULL, NULL },
     { "len1", "int",  "0",
       "samples tapered at each end of axis 1; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len2", "int",  "0",
       "samples tapered at each end of axis 2; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len3", "int",  "0",
       "samples tapered at each end of axis 3; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len4", "int",  "0",
       "samples tapered at each end of axis 4; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len5", "int",  "0",
       "samples tapered at each end of axis 5; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len6", "int",  "0",
       "samples tapered at each end of axis 6; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len7", "int",  "0",
       "samples tapered at each end of axis 7; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len8", "int",  "0",
       "samples tapered at each end of axis 8; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len9", "int",  "0",
       "samples tapered at each end of axis 9; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
 };
 static const char desc_taper[] =
     "len<k>=L multiplies the first and last L samples of axis k by\n"
@@ -6363,10 +6396,10 @@ static const char *const refs_taper[] = {
 static const gb_param params_threshold[] = {
     { "value", "float", "none",
       "the threshold, in data units; |x| below it goes to zero. "
-      "must be given and positive", NULL },
+      "must be given and positive", NULL, NULL },
     { "mode",  "enum",  "hard",
       "hard leaves the values it keeps as they are; soft shrinks "
-      "them by the threshold", "hard,soft" },
+      "them by the threshold", "hard,soft", NULL },
 };
 static const char desc_threshold[] =
     "mode=hard zeroes every value with |x| below value= and keeps the\n"
@@ -6403,11 +6436,11 @@ static const char *const refs_threshold[] = {
 
 static const gb_param params_transp[] = {
     { "plane", "int",   "12",
-      "the two axes to swap, as two digits, e.g. 13", NULL },
+      "the two axes to swap, as two digits, e.g. 13", NULL, NULL },
     { "mem",   "float", "70 percent of the memory limit",
       "gigabytes the tool may hold at once; the default is 70 "
       "percent of the tightest of the cgroup, SLURM, and node "
-      "limits", NULL },
+      "limits", NULL, NULL },
 };
 static const char desc_transp[] =
     "The axes trade places whole: n, d, o, label, and unit move\n"
@@ -6446,46 +6479,46 @@ static const gb_param params_ttfield[] = {
       "given; vertical=depth in its header says the third column is "
       "depth (put vertical=depth sets it), a table that says "
       "vertical=elevation is refused, and one that says neither is "
-      "taken for depth, with one line on stderr", NULL },
+      "taken for depth, with one line on stderr", NULL, NULL },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
-      "air, m/s", NULL },
+      "air, m/s", NULL, NULL },
     { "r0",       "float",  "10",
       "the radius of the straight-ray start in node spacings, "
       "raised to the station's height above its ground plus a "
       "spacing; one level only; give less where relief or a sharp "
-      "change of velocity lies that close to a station", NULL },
+      "change of velocity lies that close to a station", NULL, NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "boxh",     "int",    "50",
-      "with fine=, the box's half width in fine spacings", NULL },
+      "with fine=, the box's half width in fine spacings", NULL, NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
       "spacings; ground above the box brings the coarse march's "
-      "start in, so let it reach the air", NULL },
+      "start in, so let it reach the air", NULL, NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
-      "spacings", NULL },
+      "spacings", NULL, NULL },
     { "r0f",      "float",  "3",
       "with fine=, the box's straight-ray start in fine spacings, "
-      "raised as r0= is", NULL },
+      "raised as r0= is", NULL, NULL },
     { "frac",     "float",  "0.8",
       "with fine=, the isochron the coarse march starts from, as a "
-      "fraction of the earliest time on the box's sides and bottom", NULL },
+      "fraction of the earliest time on the box's sides and bottom", NULL, NULL },
     { "order",    "int",    "2",
       "the marcher's upwind stencil: 2, second order where the "
-      "nodes allow it, or 1", NULL },
+      "nodes allow it, or 1", NULL, NULL },
     { "step",     "int",    "1",
       "keep every step-th node along each of axes 1 to 3 in the "
       "output, as window j1= j2= j3= would, without holding the "
-      "full fields", NULL },
+      "full fields", NULL, NULL },
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "stations it solves in parallel (each thread holds about 25 "
       "bytes a node of the cube, and 50 a node of the box with "
       "fine=); the default is 70 percent of the tightest of the "
-      "cgroup, SLURM, and node limits", NULL },
+      "cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_ttfield[] =
     "The first step of locating earthquakes in a 3D model\n"
@@ -6576,14 +6609,14 @@ static const char *const refs_ttfield[] = {
 static const gb_param params_velan[] = {
     { "v0",   "float", "none",
       "first trial velocity, in offset units per time unit; must be "
-      "given and positive", NULL },
+      "given and positive", NULL, NULL },
     { "dv",   "float", "none",
       "trial velocity step, in offset units per time unit; must be "
-      "given and positive", NULL },
+      "given and positive", NULL, NULL },
     { "nv",   "int",   "none",
-      "how many trial velocities; must be given and positive", NULL },
+      "how many trial velocities; must be given and positive", NULL, NULL },
     { "rect", "int",   "5",
-      "semblance window half-width plus one on the time axis", NULL },
+      "semblance window half-width plus one on the time axis", NULL, NULL },
 };
 static const char desc_velan[] =
     "For each trial velocity the gather is moveout-corrected as nmo\n"
@@ -6636,32 +6669,32 @@ static const char *const refs_velan[] = {
 static const gb_param params_velbody[] = {
     { "op",    "enum",   "null",
       "null: the disk set to the ring's geometric mean; scale: the "
-      "disk times fac= over a range; column: one column everywhere", "null,scale,column" },
+      "disk times fac= over a range; column: one column everywhere", "null,scale,column", NULL },
     { "x0",    "float",  "none",
       "x of the disk's centre, metres; must be given for null and "
-      "scale", NULL },
+      "scale", NULL, NULL },
     { "y0",    "float",  "none",
       "y of the disk's centre, metres; must be given for null and "
-      "scale", NULL },
+      "scale", NULL, NULL },
     { "rad",   "float",  "none",
       "the disk's radius, metres, cells at most this far from the "
-      "centre; must be given for null and scale", NULL },
+      "centre; must be given for null and scale", NULL, NULL },
     { "r1",    "float",  "rad",
-      "op=null: the ring takes cells farther than this, metres", NULL },
+      "op=null: the ring takes cells farther than this, metres", NULL, NULL },
     { "r2",    "float",  "none",
       "op=null: the ring takes cells at most this far, metres; must "
-      "be given", NULL },
+      "be given", NULL, NULL },
     { "fac",   "float",  "none",
-      "op=scale: the factor, above 0; must be given", NULL },
+      "op=scale: the factor, above 0; must be given", NULL, NULL },
     { "amin",  "float",  "no limit",
-      "op=scale: the least coordinate scaled", NULL },
+      "op=scale: the least coordinate scaled", NULL, NULL },
     { "amax",  "float",  "no limit",
-      "op=scale: the greatest coordinate scaled", NULL },
+      "op=scale: the greatest coordinate scaled", NULL, NULL },
     { "coord", "string", NULL,
       "op=scale: a volume of the field's shape whose samples are "
-      "the coordinates amin= and amax= test, instead of axis 3's", NULL },
+      "the coordinates amin= and amax= test, instead of axis 3's", NULL, NULL },
     { "col",   "string", NULL,
-      "op=column: the column, float, n1 = the field's slices", NULL },
+      "op=column: the column, float, n1 = the field's slices", NULL, NULL },
 };
 static const char desc_velbody[] =
     "The true models of a synthetic recovery test\n"
@@ -6705,49 +6738,50 @@ static const gb_example examples_velbody[] = {
 static const gb_param params_volgrid[] = {
     { "top",     "string", NULL,
       "jointvs's layer tops (topout=), elevation in metres, the "
-      "field's axes; must be given", NULL },
+      "field's axes; must be given", NULL, NULL },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
       "field's frame, with a finite sample under the grid; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "x0",      "float",  NULL,
-      "the first grid node's x, metres; must be given", NULL },
+      "the first grid node's x, metres; must be given", NULL, NULL },
     { "y0",      "float",  NULL,
-      "the first grid node's y, metres; must be given", NULL },
+      "the first grid node's y, metres; must be given", NULL, NULL },
     { "dx",      "float",  NULL,
-      "the grid step in x and y, metres; must be given", NULL },
+      "the grid step in x and y, metres; must be given", NULL, NULL },
     { "nx",      "int",    NULL,
-      "the grid's nodes in x; must be given", NULL },
+      "the grid's nodes in x; must be given", NULL, NULL },
     { "ny",      "int",    NULL,
-      "the grid's nodes in y; must be given", NULL },
+      "the grid's nodes in y; must be given", NULL, NULL },
     { "ztop",    "float",  "1300",
-      "the highest sample of elevation, metres", NULL },
+      "the highest sample of elevation, metres", NULL, NULL },
     { "zbot",    "float",  "-4000",
-      "the lowest sample of elevation, metres", NULL },
-    { "dz",      "float",  "25",    "the step of elevation, metres", NULL },
+      "the lowest sample of elevation, metres", NULL, NULL },
+    { "dz",      "float",  "25",
+      "the step of elevation, metres", NULL, NULL },
     { "rbf",     "float",  "1",
-      "the thin-plate spline's smoothing", NULL },
+      "the thin-plate spline's smoothing", NULL, NULL },
     { "sig",     "float",  "300",
-      "the gaussian after the spline, metres (0: none)", NULL },
+      "the gaussian after the spline, metres (0: none)", NULL, NULL },
     { "maskr",   "float",  "600",
-      "a node farther than this from a cell is left empty, metres", NULL },
+      "a node farther than this from a cell is left empty, metres", NULL, NULL },
     { "demsig",  "float",  "100",
       "the gaussian of the DEM before it is read on the grid, "
-      "metres", NULL },
+      "metres", NULL, NULL },
     { "rawrbf",  "float",  "0.05",
       "hang=cells: the smoothing of the spline of the cells' "
-      "surface less the DEM", NULL },
+      "surface less the DEM", NULL, NULL },
     { "hang",    "string", "cells",
       "cells: the DEM corrected to the cells' surfaces; dem: the "
-      "DEM itself", NULL },
+      "DEM itself", NULL, NULL },
     { "log",     "bool",   "y",
       "the spline of the natural log of the field (a positive "
-      "field)", NULL },
+      "field)", NULL, NULL },
     { "fillout", "string", NULL,
       "where to write the fill class of the nodes: 1 a cell's node, "
-      "2 interpolated, 0 empty", NULL },
+      "2 interpolated, 0 empty", NULL, NULL },
     { "surfout", "string", NULL,
-      "where to write the ground the columns hang from, metres", NULL },
+      "where to write the ground the columns hang from, metres", NULL, NULL },
 };
 static const char desc_volgrid[] =
     "The volumes of a joint shear-velocity inversion on a regular grid\n"
@@ -6796,22 +6830,22 @@ static const char *const refs_volgrid[] = {
 
 static const gb_param params_vsgate[] = {
     { "ref",    "string", NULL,
-      "the volume compared against, the input's axes; must be given", NULL },
+      "the volume compared against, the input's axes; must be given", NULL, NULL },
     { "top",    "string", NULL,
       "the input's layer tops, elevation in metres, the input's "
-      "axes (jointvs topout=); must be given", NULL },
+      "axes (jointvs topout=); must be given", NULL, NULL },
     { "reftop", "string", NULL,
-      "ref='s layer tops, the input's axes; default top=", NULL },
+      "ref='s layer tops, the input's axes; default top=", NULL, NULL },
     { "sens",   "string", NULL,
       "the input's sensitivity, the input's axes (jointvs "
       "sensout=): the cells at or above floor= counted and "
-      "correlated apart", NULL },
+      "correlated apart", NULL, NULL },
     { "floor",  "float",  "the input's jointvs_sens_floor",
-      "the sensitivity floor of sens=", NULL },
+      "the sensitivity floor of sens=", NULL, NULL },
     { "at",     "string", "900,500,0,-500,-1000,-1500,-2000,-3000",
-      "the elevations compared, metres, separated by commas", NULL },
+      "the elevations compared, metres, separated by commas", NULL, NULL },
     { "tol",    "float",  "0.05",
-      "the band about a ratio of 1", NULL },
+      "the band about a ratio of 1", NULL, NULL },
 };
 static const char desc_vsgate[] =
     "The stability gates of a joint shear-velocity inversion\n"
@@ -6854,22 +6888,23 @@ static const char *const refs_vsgate[] = {
 
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
-      "samples in the trace; must be given", NULL },
+      "samples in the trace; must be given", NULL, NULL },
     { "d1",   "float",  "0.004",
-      "sampling interval in seconds", NULL },
+      "sampling interval in seconds", NULL, NULL },
     { "o1",   "float",  "0",
-      "origin of the time axis, in seconds", NULL },
+      "origin of the time axis, in seconds", NULL, NULL },
     { "t0",   "float",  "the middle of the axis",
-      "where the peak is, in seconds", NULL },
+      "where the peak is, in seconds", NULL, NULL },
     { "type", "enum",   "ricker",
-      "ricker or ormsby", "ricker,ormsby" },
+      "ricker or ormsby", "ricker,ormsby", NULL },
     { "freq", "float",  "25",
       "ricker peak frequency in Hz; must be below the Nyquist 1/(2 "
-      "d1)", NULL },
+      "d1)", NULL, NULL },
     { "f",    "string", "none",
       "ormsby corner frequencies f1,f2,f3,f4, comma-separated, "
-      "strictly ascending, f4 below Nyquist", NULL },
-    { "mag",  "float",  "1",                      "the peak amplitude", NULL },
+      "strictly ascending, f4 below Nyquist", NULL, NULL },
+    { "mag",  "float",  "1",
+      "the peak amplitude", NULL, NULL },
 };
 static const char desc_wavelet[] =
     "One float trace of n1= samples at d1= from o1=, holding a wavelet\n"
@@ -6907,18 +6942,18 @@ static const char *const refs_wavelet[] = {
 static const gb_param params_wiggle[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
+      ".pdf, .svg)", NULL, NULL },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the excursion saturates at, above 0 "
-      "and at most 1", NULL },
+      "and at most 1", NULL, NULL },
     { "xcur",   "float",  "1",
-      "the excursion of a clipped amplitude, in trace spacings", NULL },
-    { "skip",   "int",    "1",    "draw every skip-th trace", NULL },
-    { "fill",   "bool",   "true", "fill the positive lobes", NULL },
-    { "title",  "string", NULL,   "a title over the axes", NULL },
-    { "width",  "float",  "6",    "figure width in inches", NULL },
-    { "height", "float",  "6",    "figure height in inches", NULL },
-    { "dpi",    "int",    "150",  "raster resolution for .png", NULL },
+      "the excursion of a clipped amplitude, in trace spacings", NULL, NULL },
+    { "skip",   "int",    "1",    "draw every skip-th trace", NULL, NULL },
+    { "fill",   "bool",   "true", "fill the positive lobes", NULL, NULL },
+    { "title",  "string", NULL,   "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",    "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",    "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150",  "raster resolution for .png", NULL, NULL },
 };
 static const char desc_wiggle[] =
     "Each trace is a curve at its axis-2 coordinate, time running down,\n"
@@ -6953,128 +6988,128 @@ static const gb_example examples_wiggle[] = {
 
 static const gb_param params_window[] = {
     { "n1",      "int",    "all that remain",
-      "samples to keep on axis 1", NULL },
+      "samples to keep on axis 1", NULL, NULL },
     { "n2",      "int",    "all that remain",
-      "samples to keep on axis 2", NULL },
+      "samples to keep on axis 2", NULL, NULL },
     { "n3",      "int",    "all that remain",
-      "samples to keep on axis 3", NULL },
+      "samples to keep on axis 3", NULL, NULL },
     { "n4",      "int",    "all that remain",
-      "samples to keep on axis 4", NULL },
+      "samples to keep on axis 4", NULL, NULL },
     { "n5",      "int",    "all that remain",
-      "samples to keep on axis 5", NULL },
+      "samples to keep on axis 5", NULL, NULL },
     { "n6",      "int",    "all that remain",
-      "samples to keep on axis 6", NULL },
+      "samples to keep on axis 6", NULL, NULL },
     { "n7",      "int",    "all that remain",
-      "samples to keep on axis 7", NULL },
+      "samples to keep on axis 7", NULL, NULL },
     { "n8",      "int",    "all that remain",
-      "samples to keep on axis 8", NULL },
+      "samples to keep on axis 8", NULL, NULL },
     { "n9",      "int",    "all that remain",
-      "samples to keep on axis 9", NULL },
+      "samples to keep on axis 9", NULL, NULL },
     { "f1",      "int",    "0",
       "first sample to keep on axis 1, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f2",      "int",    "0",
       "first sample to keep on axis 2, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f3",      "int",    "0",
       "first sample to keep on axis 3, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f4",      "int",    "0",
       "first sample to keep on axis 4, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f5",      "int",    "0",
       "first sample to keep on axis 5, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f6",      "int",    "0",
       "first sample to keep on axis 6, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f7",      "int",    "0",
       "first sample to keep on axis 7, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f8",      "int",    "0",
       "first sample to keep on axis 8, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f9",      "int",    "0",
       "first sample to keep on axis 9, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "j1",      "int",    "1",
-      "keep every j-th sample on axis 1", NULL },
+      "keep every j-th sample on axis 1", NULL, NULL },
     { "j2",      "int",    "1",
-      "keep every j-th sample on axis 2", NULL },
+      "keep every j-th sample on axis 2", NULL, NULL },
     { "j3",      "int",    "1",
-      "keep every j-th sample on axis 3", NULL },
+      "keep every j-th sample on axis 3", NULL, NULL },
     { "j4",      "int",    "1",
-      "keep every j-th sample on axis 4", NULL },
+      "keep every j-th sample on axis 4", NULL, NULL },
     { "j5",      "int",    "1",
-      "keep every j-th sample on axis 5", NULL },
+      "keep every j-th sample on axis 5", NULL, NULL },
     { "j6",      "int",    "1",
-      "keep every j-th sample on axis 6", NULL },
+      "keep every j-th sample on axis 6", NULL, NULL },
     { "j7",      "int",    "1",
-      "keep every j-th sample on axis 7", NULL },
+      "keep every j-th sample on axis 7", NULL, NULL },
     { "j8",      "int",    "1",
-      "keep every j-th sample on axis 8", NULL },
+      "keep every j-th sample on axis 8", NULL, NULL },
     { "j9",      "int",    "1",
-      "keep every j-th sample on axis 9", NULL },
+      "keep every j-th sample on axis 9", NULL, NULL },
     { "min1",    "float",  "axis start",
       "lowest coordinate to keep on axis 1, inclusive; f1 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min2",    "float",  "axis start",
       "lowest coordinate to keep on axis 2, inclusive; f2 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min3",    "float",  "axis start",
       "lowest coordinate to keep on axis 3, inclusive; f3 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min4",    "float",  "axis start",
       "lowest coordinate to keep on axis 4, inclusive; f4 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min5",    "float",  "axis start",
       "lowest coordinate to keep on axis 5, inclusive; f5 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min6",    "float",  "axis start",
       "lowest coordinate to keep on axis 6, inclusive; f6 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min7",    "float",  "axis start",
       "lowest coordinate to keep on axis 7, inclusive; f7 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min8",    "float",  "axis start",
       "lowest coordinate to keep on axis 8, inclusive; f8 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min9",    "float",  "axis start",
       "lowest coordinate to keep on axis 9, inclusive; f9 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "max1",    "float",  "axis end",
       "highest coordinate to keep on axis 1, inclusive; n1 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max2",    "float",  "axis end",
       "highest coordinate to keep on axis 2, inclusive; n2 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max3",    "float",  "axis end",
       "highest coordinate to keep on axis 3, inclusive; n3 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max4",    "float",  "axis end",
       "highest coordinate to keep on axis 4, inclusive; n4 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max5",    "float",  "axis end",
       "highest coordinate to keep on axis 5, inclusive; n5 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max6",    "float",  "axis end",
       "highest coordinate to keep on axis 6, inclusive; n6 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max7",    "float",  "axis end",
       "highest coordinate to keep on axis 7, inclusive; n7 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max8",    "float",  "axis end",
       "highest coordinate to keep on axis 8, inclusive; n8 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max9",    "float",  "axis end",
       "highest coordinate to keep on axis 9, inclusive; n9 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "rows",    "string", NULL,
       "axis-1 rows to keep by name, comma-separated, in the order "
       "given; needs the keyN= row names of a header table; excludes "
-      "n1, f1, j1, min1, max1", NULL },
+      "n1, f1, j1, min1, max1", NULL, NULL },
     { "squeeze", "bool",   "true",
-      "move length-1 axes behind the others", NULL },
+      "move length-1 axes behind the others", NULL, NULL },
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
@@ -7121,31 +7156,31 @@ static const gb_example examples_window[] = {
 static const gb_param params_winselect[] = {
     { "keep",    "float",  "60",
       "percentile of the window rms values that sets the level; "
-      "windows at or below it are kept", NULL },
+      "windows at or below it are kept", NULL, NULL },
     { "thresh",  "float",  "none",
       "the level in amplitude units instead of a percentile; "
-      "overrides keep=", NULL },
+      "overrides keep=", NULL, NULL },
     { "stat",    "enum",   "rms",
       "rms ranks windows by their rms; stalta by rms over the mean "
-      "rms of the lta= windows around them", "rms,stalta" },
+      "rms of the lta= windows around them", "rms,stalta", NULL },
     { "lta",     "int",    "120",
       "stat=stalta: windows in the long-term average, centred on "
-      "each window and clipped at the ends", NULL },
+      "each window and clipped at the ends", NULL, NULL },
     { "drop",    "string", NULL,
       "an int file of window indices to exclude before the level is "
-      "set", NULL },
+      "set", NULL, NULL },
     { "keepout", "string", NULL,
       "where to write the kept windows' original indices: int, n1 = "
-      "windows kept", NULL },
+      "windows kept", NULL, NULL },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
       "ratio, in input order: the input's type, float or double, n1 "
-      "= windows", NULL },
+      "= windows", NULL, NULL },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
       "are spilled to a scratch file under GB_DATAPATH and the kept "
       "windows read back from there. a file input is read twice and "
-      "never held", NULL },
+      "never held", NULL, NULL },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -7226,7 +7261,7 @@ static const char *const refs_winselect[] = {
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, NULL },
     { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
       "the block, by its name in xcorr_blocks= or by index; a "
       "volume of several blocks, none of them ZZ, needs block= and "
@@ -7236,70 +7271,70 @@ static const gb_param params_zerocross[] = {
       "RT, TR, ZT and TZ are refused, having no diffuse-field "
       "kernel; a volume whose xcorr_blocks= holds another count of "
       "names than it has blocks, as a window of axis 4 leaves, is "
-      "refused", NULL },
+      "refused", NULL, NULL },
     { "kernel",    "enum",   "j0",
       "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - "
       "J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a "
-      "named block decides it, and another kernel= is refused there", "j0,dj1,j1" },
+      "named block decides it, and another kernel= is refused there", "j0,dj1,j1", NULL },
     { "fold",      "enum",   "even",
       "the fold about zero lag: half the sum of the two sides "
       "(even), half their difference (odd), or the causal side "
       "alone (none); when not given, the kernel's parity, odd for "
       "j1; stderr says when the fold does not match the kernel, "
-      "which cancels the signal", "even,odd,none" },
+      "which cancels the signal", "even,odd,none", NULL },
     { "fmin",      "float",  "0.05",
-      "the lowest crossing frequency, Hz", NULL },
+      "the lowest crossing frequency, Hz", NULL, NULL },
     { "fmax",      "float",  "2",
       "the highest crossing frequency, Hz; below the Nyquist "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "dmin",      "float",  "0",
       "the shortest pair, metres; pairs at zero separation are "
-      "dropped and counted", NULL },
+      "dropped and counted", NULL, NULL },
     { "dmax",      "float",  "no limit",
-      "the longest pair, metres", NULL },
+      "the longest pair, metres", NULL, NULL },
     { "pad",       "int",    "four times n1, rounded up to a power of 2",
-      "the transform length, rounded up to a power of 2", NULL },
+      "the transform length, rounded up to a power of 2", NULL, NULL },
     { "ncross",    "int",    "58",
-      "the crossings kept per branch, at most 256", NULL },
+      "the crossings kept per branch, at most 256", NULL, NULL },
     { "nbranch",   "int",    "40",
-      "the branches, the kernel's first zeros, at most 256", NULL },
+      "the branches, the kernel's first zeros, at most 256", NULL, NULL },
     { "smin",      "float",  "2",
       "a crossing whose narrowband ratio is below this is dropped; "
-      "zero keeps every crossing", NULL },
+      "zero keeps every crossing", NULL, NULL },
     { "vmin",      "float",  "0",
       "a dot slower than this is not kept, m/s; zero keeps every "
-      "dot", NULL },
+      "dot", NULL, NULL },
     { "v0min",     "float",  "0",
       "the first point of a curve is at least this, m/s; zero "
-      "leaves it free", NULL },
+      "leaves it free", NULL, NULL },
     { "slopemax",  "float",  "0",
       "the largest dc/df a curve's step may have, m/s per Hz; zero, "
-      "the default, admits no rise", NULL },
+      "the default, admits no rise", NULL, NULL },
     { "kmin",      "int",    "0",
-      "the first diagonal offset of curvesout=", NULL },
+      "the first diagonal offset of curvesout=", NULL, NULL },
     { "kmax",      "int",    "0",
-      "the last diagonal offset of curvesout=", NULL },
+      "the last diagonal offset of curvesout=", NULL, NULL },
     { "t0mute",    "int",    "0",
       "samples zeroed at zero lag, then ramped back by a half "
-      "cosine over as many", NULL },
+      "cosine over as many", NULL, NULL },
     { "t0half",    "bool",   "n",
       "halve the zero-lag sample before the transform, which "
       "removes the constant offset x(0)/2 from the folded trace's "
-      "spectrum; the ratio sees the trace unhalved", NULL },
+      "spectrum; the ratio sees the trace unhalved", NULL, NULL },
     { "curvesout", "string", NULL,
       "where to write the diagonal-offset curves: complex (f, c), "
       "n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the "
-      "points packed from the first", NULL },
+      "points packed from the first", NULL, NULL },
     { "maskout",   "string", NULL,
       "where to write 1 for each dot a curve's rules dropped, 0 "
-      "elsewhere: float, curvesout='s layout", NULL },
+      "elsewhere: float, curvesout='s layout", NULL, NULL },
     { "pairout",   "string", NULL,
       "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+      "receiver, master x, y, receiver x, y), n2 = pairs", NULL, NULL },
     { "gvelout",   "string", NULL,
       "where to write each kept crossing's group velocity: complex "
       "(f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the "
-      "time of the ratio's envelope peak", NULL },
+      "time of the ratio's envelope peak", NULL, NULL },
 };
 static const char desc_zerocross[] =
     "The zero-crossing candidates of the 2023 Kilauea chain\n"

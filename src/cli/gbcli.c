@@ -438,6 +438,8 @@ static void input_note(const char *line)
     fprintf(stderr, "%s: %s\n", note_prog, line);
 }
 
+static int check_files(const gb_args *a, const gb_tool *tool, gb_error *err);
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
@@ -454,7 +456,8 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
         if (parse_one(a, tool, argc, argv, &i, err) != 0) return -1;
     }
     if (check_types(a, tool, err) != 0) return -1;
-    return apply_layout(a, err);
+    if (apply_layout(a, err) != 0)      return -1;
+    return check_files(a, tool, err);
 }
 
 void gbcli_free(gb_args *a)
@@ -788,30 +791,25 @@ static int same_as_stdin(const char *path)
 }
 
 /* whether a parameter of the call names the file as one the tool
- * reads, by the registry: an input row named key=file is read through
- * that parameter (the tool schema under docs/specs), as nmo reads
- * vel= and pwd dip=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and
+ * reads, by the registry: a parameter whose tool.toml says file = "in"
+ * (the tool schema under docs/specs, issue #306), as nmo reads vel=
+ * and eikonal recs=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and
  * wrote over the velocity while it was read (found with issue #282).
- * a file read through a parameter with no such row is not known here
- * (issue #306), and math, whose row names no one key, gives its bound
- * files to gbcli_open_output_reads. */
-static int read_by_param(const gb_args *a, const char *path)
+ * math, whose files are bound to names nobody declared, gives them to
+ * gbcli_open_output_reads. */
+static int read_by_param(const gb_tool *tool, const gb_args *a,
+                         const char *path)
 {
-    const gb_tool *tool = gb_tool_find(a->prog);
-    int            i;
+    int i;
 
     if (tool == NULL) return 0;
-    for (i = 0; i < tool->ninputs; i++) {
-        const char *name = tool->inputs[i].name;
-        const char *eq   = strchr(name, '=');
-        const char *val;
-        char        key[64];
+    for (i = 0; i < tool->nparams; i++) {
+        const gb_param *p = &tool->params[i];
+        const char     *val;
 
-        if (eq == NULL || (size_t)(eq - name) >= sizeof key) continue;
-        memcpy(key, name, (size_t)(eq - name));
-        key[eq - name] = '\0';
-        if (gb_param_find(tool, key) == NULL) continue;
-        val = gb_dict_get(&a->opt, key);
+        if (p->name == NULL || p->file == NULL) continue;
+        if (strcmp(p->file, "in") != 0)         continue;
+        val = gb_dict_get(&a->opt, p->name);
         if (val != NULL && same_file(val, path)) return 1;
     }
     return 0;
@@ -925,7 +923,7 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
         if (in != NULL && same_file(in, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
-    if (read_by_param(a, v)) goto clash;
+    if (read_by_param(gb_tool_find(a->prog), a, v)) goto clash;
     *path = v;
     return 0;
 clash:
@@ -997,13 +995,41 @@ int gbcli_report_begin(const char *path, gb_error *err)
                         strerror(en));
 }
 
+/* whether the file a parameter names as an output is also a
+ * positional (the inputs and the primary output alike), a routed
+ * name, the file on standard input, or a file a parameter names as
+ * an input: fopen("wb") on an input truncates it while it is being
+ * read, and two handles on one output write one header in turn. */
+static int named_clash(const gb_tool *tool, const gb_args *a, const char *v)
+{
+    static const char *const routes[] = { "input", "output", "out" };
+    size_t r;
+    int    i;
+
+    for (i = 0; i < a->npos; i++) {
+        if (same_file(a->pos[i], v)) return 1;
+    }
+    for (r = 0; r < sizeof routes / sizeof routes[0]; r++) {
+        const char *o = gb_dict_get(&a->opt, routes[r]);
+
+        if (o != NULL && same_file(o, v)) return 1;
+    }
+    return same_as_stdin(v) || read_by_param(tool, a, v);
+}
+
+/* the refusal of an output a parameter names, in one place. */
+static int named_refusal(gb_error *err, const char *key, const char *v)
+{
+    return gb_error_set(err, GB_E_USAGE, "%s='%s' is also an input or the "
+                        "output; a tool cannot read and overwrite one file, "
+                        "or write one file twice. write to another name, "
+                        "then mv", key, v);
+}
+
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err)
 {
-    static const char *const routes[] = { "input", "output", "out" };
     const char *v = gb_dict_get(&a->opt, key);
-    size_t      r;
-    int         i;
 
     *path = NULL;
     if (v == NULL) return 0;
@@ -1011,26 +1037,53 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
         return gb_error_set(err, GB_E_USAGE, "%s= names no file", key);
     }
     /* the same rule as the primary output, against every positional
-     * (the inputs and the primary output alike) and the routed names:
-     * fopen("wb") on an input truncates it while it is being read, and
-     * two handles on one output write one header in turn. */
-    for (i = 0; i < a->npos; i++) {
-        if (same_file(a->pos[i], v)) goto clash;
-    }
-    for (r = 0; r < sizeof routes / sizeof routes[0]; r++) {
-        const char *o = gb_dict_get(&a->opt, routes[r]);
-
-        if (o != NULL && same_file(o, v)) goto clash;
-    }
-    if (same_as_stdin(v)) goto clash;
-    if (read_by_param(a, v)) goto clash;
+     * (the inputs and the primary output alike) and the routed names. */
+    if (named_clash(gb_tool_find(a->prog), a, v))
+        return named_refusal(err, key, v);
     *path = v;
     return 0;
-clash:
-    return gb_error_set(err, GB_E_USAGE, "%s='%s' is also an input or the "
-                        "output; a tool cannot read and overwrite one file, "
-                        "or write one file twice. write to another name, "
-                        "then mv", key, v);
+}
+
+/* the same-file rule over the files the registry says the call names,
+ * as the call is parsed and so before a tool opens anything: a
+ * parameter whose tool.toml says file = "in" or file = "out" (the
+ * tool schema under docs/specs, issue #306). a file a parameter
+ * reads is no destination of output= or out= (the destination a
+ * positional names is gbcli_output's to find, since the tool alone
+ * says where it lies), and a file a parameter writes is held to
+ * gbcli_output_named's rule whether or not the tool calls it. the
+ * sentences are those two routines'. a parameter named as the
+ * grammar's own routes are (grey's out=, the picture) is the
+ * destination itself and is held where that is resolved; a value of
+ * - is no file, and an empty one is gbcli_output_named's to refuse.
+ * nothing is looked at when the call asks for the help, the version
+ * or the schema. */
+static int check_files(const gb_args *a, const gb_tool *tool, gb_error *err)
+{
+    const char *dst;
+    int         i;
+
+    if (tool == NULL || a->help || a->version || a->describe) return 0;
+    dst = gb_dict_get(&a->opt, "output");
+    if (dst == NULL) dst = gb_dict_get(&a->opt, "out");
+    if (dst != NULL && strcmp(dst, "-") == 0) dst = NULL;
+    for (i = 0; i < tool->nparams; i++) {
+        const gb_param *p = &tool->params[i];
+        const char     *v;
+
+        if (p->name == NULL || p->file == NULL)  continue;
+        if (strcmp(p->name, "input")  == 0 ||
+            strcmp(p->name, "output") == 0 ||
+            strcmp(p->name, "out")    == 0)      continue;
+        v = gb_dict_get(&a->opt, p->name);
+        if (v == NULL || v[0] == '\0' || strcmp(v, "-") == 0) continue;
+        if (strcmp(p->file, "in") == 0) {
+            if (dst != NULL && same_file(v, dst)) return output_clash(err, dst);
+        } else if (named_clash(tool, a, v)) {
+            return named_refusal(err, p->name, v);
+        }
+    }
+    return 0;
 }
 
 /* a small growable string for composing the history line. */
@@ -1385,6 +1438,12 @@ void gbcli_describe(const gb_tool *tool)
             }
             fputc(']', stdout);
         }
+        /* a parameter that names a file, and whether the tool reads
+         * it or writes it (issue #306). */
+        if (t != NULL && t->file != NULL) {
+            fputs(",\"file\":", stdout);
+            json_str(t->file);
+        }
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
@@ -1396,6 +1455,10 @@ void gbcli_describe(const gb_tool *tool)
         json_str(gb_universal_params[i].name);
         fputs(",\"type\":", stdout);
         json_str(gb_universal_params[i].type);
+        if (gb_universal_params[i].file != NULL) {
+            fputs(",\"file\":", stdout);
+            json_str(gb_universal_params[i].file);
+        }
         fputc('}', stdout);
     }
     fputs("]}\n", stdout);
@@ -1437,6 +1500,8 @@ static int fam_run(const gb_param *p, int nparams, int i, int *pos)
         if (strcmp(a->type, b->type) != 0) break;
         if ((a->def == NULL) != (b->def == NULL)) break;
         if (a->def != NULL && strcmp(a->def, b->def) != 0) break;
+        if ((a->file == NULL) != (b->file == NULL)) break;
+        if (a->file != NULL && strcmp(a->file, b->file) != 0) break;
         if (strlen(a->doc) != strlen(b->doc)) break;
         for (j = 0; a->doc[j] != '\0'; j++)
             if (a->doc[j] != b->doc[j] &&
@@ -1516,6 +1581,9 @@ static void usage_rows(FILE *fp, const gb_param *params, int nparams)
         if (strcmp(params[i].type, "alias") == 0)
             fprintf(fp, "  %-*s  [alias of %s=] ", w, head,
                     params[i].def);
+        else if (params[i].file != NULL)
+            fprintf(fp, "  %-*s  [%s, file %s] ", w, head, params[i].type,
+                    params[i].file);
         else
             fprintf(fp, "  %-*s  [%s] ", w, head, params[i].type);
         /* the doc of the first member, the varying digit widened to

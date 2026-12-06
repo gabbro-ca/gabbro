@@ -26,12 +26,12 @@ static gb_error e;
  * the parser reads types from here: bool takes no value, everything
  * else does, and a name absent from the table is refused. */
 static const gb_param test_params[] = {
-    { "json",   "bool",   "false", "a flag", NULL },
-    { "n1",     "int",    NULL,    "an int", NULL },
-    { "j1",     "int",    NULL,    "an int", NULL },
-    { "o1",     "int",    NULL,    "may be negative", NULL },
-    { "o2",     "float",  NULL,    "may be negative", NULL },
-    { "label1", "string", NULL,    "a string", NULL },
+    { "json",   "bool",   "false", "a flag", NULL, NULL },
+    { "n1",     "int",    NULL,    "an int", NULL, NULL },
+    { "j1",     "int",    NULL,    "an int", NULL, NULL },
+    { "o1",     "int",    NULL,    "may be negative", NULL, NULL },
+    { "o2",     "float",  NULL,    "may be negative", NULL, NULL },
+    { "label1", "string", NULL,    "a string", NULL, NULL },
 };
 
 static const char *const test_usage[] = { "t in.rsf out.rsf" };
@@ -55,10 +55,10 @@ static const gb_tool open_tool = {
 /* a stand-in with aliases, as codegen writes them: type "alias", the
  * target's name in the default slot. */
 static const gb_param alias_params[] = {
-    { "offsets", "enum",  "none",    "a parameter", NULL },
-    { "side",    "alias", "offsets", "its old name", NULL },
-    { "json",    "bool",  "false",   "a flag", NULL },
-    { "flag",    "alias", "json",    "a flag's old name", NULL },
+    { "offsets", "enum",  "none",    "a parameter", NULL, NULL },
+    { "side",    "alias", "offsets", "its old name", NULL, NULL },
+    { "json",    "bool",  "false",   "a flag", NULL, NULL },
+    { "flag",    "alias", "json",    "a flag's old name", NULL, NULL },
 };
 
 static const gb_tool alias_tool = {
@@ -133,10 +133,34 @@ static const char *output_said(const gb_args *a, int pos_idx, char *msg,
     return path;
 }
 
+/* a stand-in whose parameters name files, as codegen writes the file
+ * key of a [[param]]: tab= a file the tool reads, side= and more=
+ * files it writes, out= the picture of a plot tool, a destination by
+ * its name. the input row names no parameter: the key alone says
+ * which parameters are files (issue #306). */
+static const gb_param file_params[] = {
+    { "tab",  "string", NULL, "a table read",     NULL, "in"  },
+    { "side", "string", NULL, "a side output",    NULL, "out" },
+    { "more", "string", NULL, "another one",      NULL, "out" },
+    { "out",  "string", NULL, "the picture",      NULL, "out" },
+    { "name", "string", NULL, "no file at all",   NULL, NULL  },
+};
+
+static const gb_input file_inputs[] = {
+    { "in.rsf", "one", "float", "the data" },
+};
+
+static const gb_tool file_tool = {
+    "t", "a tool whose parameters name files, only in this test",
+    "a description\n", test_usage, 1,
+    file_params, (int)(sizeof file_params / sizeof file_params[0]),
+    file_inputs, 1, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
-    { "device", "string", "auto", "backend", NULL },
+    { "device", "string", "auto", "backend", NULL, NULL },
 };
 
 static const gb_tool dev_tool = {
@@ -203,7 +227,7 @@ static int select_with(const char *kv, gb_device_probe probe,
 /* a stand-in with the one parameter of a memory budget, declared as
  * transp, detrend, ttfield and winselect declare it. */
 static const gb_param mem_params[] = {
-    { "mem", "float", NULL, "gigabytes", NULL },
+    { "mem", "float", NULL, "gigabytes", NULL, NULL },
 };
 
 static const gb_tool mem_tool = {
@@ -414,11 +438,88 @@ int main(void)
         gbcli_free(&a);
     }
 
-    /* a file a parameter names is an input where the registry has an
-     * input row for it (nmo's vel=vrms.rsf): it is no destination and
-     * no side output (found with issue #282). no tool of the tree has
-     * both such a row and an output a parameter names, so the side
-     * output is a key bound here by hand. a parameter with no row
+    /* the files a call names through parameters are held to the
+     * same-file rule as it is parsed, by the file key of the registry
+     * (issue #306), whether or not the tool calls anything: a file a
+     * parameter reads is no destination of out=, -o or output=, a
+     * file a parameter writes is no input, not the output and not a
+     * file a parameter reads, in the sentences of gbcli_output and
+     * gbcli_output_named. a parameter with no key is no file, a - is
+     * none either, a parameter named out is the destination itself,
+     * and a call for the help is not looked at. */
+    {
+        char *bad[][5] = {
+            { "t", "tab=v.rsf", "in.rsf", "out=v.rsf",    NULL },
+            { "t", "tab=v.rsf", "in.rsf", "-o",           "v.rsf" },
+            { "t", "tab=v.rsf", "in.rsf", "--output=v.rsf", NULL },
+            { "t", "side=in.rsf", "in.rsf", "o.rsf",      NULL },
+            { "t", "side=o.rsf",  "in.rsf", "o.rsf",      NULL },
+            { "t", "more=in.rsf", "-i",     "in.rsf",     "o.rsf" },
+            { "t", "side=v.rsf",  "tab=v.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=o.rsf",  "in.rsf", "out=o.rsf",  NULL },
+        };
+        const char *said[] = {
+            "output 'v.rsf' is also an input; a tool cannot read and "
+            "overwrite one file. write to another name, then mv",
+            "output 'v.rsf' is also an input; ",
+            "output 'v.rsf' is also an input; ",
+            "side='in.rsf' is also an input or the output; a tool cannot "
+            "read and overwrite one file, or write one file twice. write "
+            "to another name, then mv",
+            "side='o.rsf' is also an input or the output; ",
+            "more='in.rsf' is also an input or the output; ",
+            "side='v.rsf' is also an input or the output; ",
+            "side='o.rsf' is also an input or the output; ",
+        };
+        char *good[][5] = {
+            { "t", "tab=v.rsf",  "in.rsf", "out=o.rsf",   NULL },
+            { "t", "tab=v.rsf",  "in.rsf", "v.rsf",       NULL },
+            { "t", "tab=in.rsf", "in.rsf", "o.rsf",       NULL },
+            { "t", "name=in.rsf", "in.rsf", "out=in2.rsf", NULL },
+            { "t", "name=o.rsf", "in.rsf", "out=o.rsf",   NULL },
+            { "t", "side=s.rsf", "tab=v.rsf", "in.rsf",   "o.rsf" },
+            { "t", "side=-",     "-",      "o.rsf",       NULL },
+            { "t", "side=",      "in.rsf", "o.rsf",       NULL },
+            { "t", "side=in.rsf", "in.rsf", "--help",     NULL },
+            { "t", "out=o.rsf",  "in.rsf", NULL,          NULL },
+        };
+        size_t      k;
+        const char *path;
+
+        for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            int n = 0;
+
+            while (n < 5 && bad[k][n] != NULL) n++;
+            CHECK_INT(gbcli_parse(&a, &file_tool, n, bad[k], &e), -1);
+            CHECK(strstr(gb_error_msg(&e), said[k]) != NULL);
+            gb_error_clear(&e);
+            gbcli_free(&a);
+        }
+        for (k = 0; k < sizeof good / sizeof good[0]; k++) {
+            int n = 0;
+
+            while (n < 5 && good[k][n] != NULL) n++;
+            CHECK_INT(gbcli_parse(&a, &file_tool, n, good[k], &e), 0);
+            gb_error_clear(&e);
+            gbcli_free(&a);
+        }
+        /* the destination a positional names is the tool's to find:
+         * parsing lets `t tab=v.rsf in.rsf v.rsf` through, and
+         * gbcli_output refuses it for a tool of the registry (nmo,
+         * below). a side output of - or of no name is
+         * gbcli_output_named's, as before. */
+        CHECK_INT(gbcli_parse(&a, &file_tool, 4, good[7], &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "side= names no file") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+    }
+
+    /* a file a parameter names is an input where its [[param]] says
+     * file = "in" (nmo's vel=): it is no destination and no side
+     * output (found with issue #282). no tool of the tree has both
+     * such a parameter and an output a parameter names, so the side
+     * output is a key bound here by hand. a parameter without the key
      * (winselect's drop=, issue #306) is not looked at, and math's
      * bound files reach the rule through gbcli_open_output_reads. */
     {
