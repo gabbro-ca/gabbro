@@ -6534,7 +6534,8 @@ static const gb_param params_volgrid[] = {
       "field's axes; must be given", NULL },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
-      "field's frame; must be given", NULL },
+      "field's frame, with a finite sample under the grid; must be "
+      "given", NULL },
     { "x0",      "float",  NULL,
       "the first grid node's x, metres; must be given", NULL },
     { "y0",      "float",  NULL,
@@ -6583,7 +6584,10 @@ static const char desc_volgrid[] =
     "is jointvs's layer tops (topout=), which give each cell's surface and\n"
     "the layers' depths below it; dem= the ground's elevation in metres on\n"
     "an x and y grid of the same frame (nodata= in its header, default\n"
-    "-9999, filled with the median). Each finite layer is carried onto the\n"
+    "-9999, filled with the median of the other samples; a node beyond the\n"
+    "DEM takes its nearest edge; one line on stderr counts the samples\n"
+    "filled and one the nodes beyond it, and a DEM with no finite sample\n"
+    "under the grid is refused). Each finite layer is carried onto the\n"
     "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
     "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
     "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"

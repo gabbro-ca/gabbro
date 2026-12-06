@@ -14198,6 +14198,73 @@ def test_volgrid(build, work):
         check('volgrid V4 the fill: 1 on a cell, 2 between', fill[0, 0] == 1 and fill[0, 1] == 2 and fill[2, 4] == 1)
     pr = run(build, 'volgrid', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5', work / 'vgr_v.rsf', out=work / 'vgr_x.rsf')
     check('volgrid V5 refuses without top=', pr.returncode != 0 and 'top=' in pr.stderr, pr.stderr)
+    ## V6 and V7 (issue #374, ruled 2026-12-05): 16 cells of three layers under surfaces at 100 m, a grid of
+    ## 7 by 7 nodes at 50 m from the origin, and a DEM that is a ramp in x, 0 to 300 m over x = 0 to 300 m
+    cax  = [rsf.Axis(3, 1, 0, 'layer', None), rsf.Axis(4, 100, 0, 'x', 'm'), rsf.Axis(4, 100, 0, 'y', 'm')]
+    write_input(work / 'vgd_v.rsf', np.tile([500.0, 1000.0, 2000.0], (4, 4, 1)).astype('=f4'), cax)
+    write_input(work / 'vgd_top.rsf', np.tile([100.0, 50.0, 0.0], (4, 4, 1)).astype('=f4'), cax)
+    ramp = np.tile(50.0 * np.arange(7), (7, 1))
+    surf = work / 'vgd_surf.rsf'
+    said = 'volgrid: 16 cells, 2 finite layers onto 7 by 7 by 17; '
+
+    def dem_run(tag, arr, ox=0.0, oy=0.0, d=50.0, hang='dem'):
+        '''volgrid on the DEM arr at (ox, oy): the process, its stderr lines, and the ground it wrote or None'''
+        ny_, nx_ = arr.shape
+        dem = work / f'vgd_dem_{tag}.rsf'
+        write_input(dem, arr.astype('=f4'), [rsf.Axis(nx_, d, ox, 'x', 'm'), rsf.Axis(ny_, d, oy, 'y', 'm')])
+        for f in (surf, work / 'vgd_out.rsf'):
+            f.unlink(missing_ok=True)
+        pr = run(build, 'volgrid', f'top={work / "vgd_top.rsf"}', f'dem={dem}', 'x0=0', 'y0=0', 'dx=50', 'nx=7', 'ny=7',
+                 'ztop=300', 'zbot=-100', 'dz=25', f'hang={hang}', 'demsig=0', 'sig=0', 'maskr=1000',
+                 f'surfout={surf}', work / 'vgd_v.rsf', out=work / 'vgd_out.rsf')
+        return pr, pr.stderr.splitlines(), read_output(surf).reshape(7, 7) if surf.exists() else None
+
+    pr, err, g = dem_run('in', ramp)
+    check('volgrid V6 a DEM that covers the grid and holds no nodata says the summary alone [control]',
+          pr.returncode == 0 and len(err) == 1 and err[0].startswith(said) and np.array_equal(g, ramp),
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V6: a DEM that does not cover the grid keeps its clamp, and the nodes that took its edge are counted
+    pr, err, g = dem_run('utm', ramp, ox=500000.0, oy=4400000.0)
+    check('volgrid V6 a DEM in another frame runs, every node at its corner, and one line counts the 49 nodes',
+          pr.returncode == 0 and len(err) == 2 and err[1].startswith(said) and np.all(g == 0.0)
+          and err[0] == 'volgrid: dem= (x 500000 to 500300 m, y 4400000 to 4400300 m) does not cover 49 of 49 grid '
+                        'nodes, which took the elevation of its nearest edge',
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    pr, err, g = dem_run('half', ramp[:, :4])
+    check('volgrid V6 a DEM over x = 0 to 150 m: the 21 nodes beyond it are counted and hold its edge, 150 m',
+          pr.returncode == 0 and len(err) == 2 and '(x 0 to 150 m, y 0 to 300 m) does not cover 21 of 49 grid nodes,' in err[0]
+          and np.array_equal(g, np.minimum(ramp, 150.0)), f'exit {pr.returncode}: {pr.stderr!r}')
+    pr, err, g = dem_run('halfc', ramp[:, :4], hang='cells')
+    check('volgrid V6 hang=cells: the cells beyond the DEM are counted with the nodes',
+          pr.returncode == 0 and len(err) == 2 and 'does not cover 21 of 49 grid nodes and 8 of 16 cells,' in err[0],
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V7: nodata is filled with the median of the other samples, and the samples filled are counted
+    hole = ramp.copy()
+    hole[:, 2:] = -9999.0
+    hole[3, 2]  = np.nan
+    pr, err, g = dem_run('hole', hole)
+    want = np.where(ramp <= 50.0, ramp, 25.0)
+    check('volgrid V7 a DEM with nodata under the grid runs on the median, and one line counts the 35 samples',
+          pr.returncode == 0 and len(err) == 2 and err[1].startswith(said) and np.array_equal(g, want)
+          and err[0] == 'volgrid: 35 of 49 samples of dem= are nodata (-9999) or not finite and took the median of the '
+                        'others, 25 m', f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V7: only a DEM with no finite sample among those the nodes read is refused, in one line and with no output
+    wide = np.full((15, 15), -9999.0)                                    # x and y from -200 to 500 m
+    wide[:, 0] = 80.0
+    edge = np.full((7, 7), -9999.0)
+    edge[6, 6] = 80.0                                                    # the grid's nodes read the corner at [0, 0]
+    for name, arr, o in (('finite beside the grid alone', wide, -200.0), ('no finite sample at all', np.full((7, 7), np.nan), 0.0),
+                         ('a nodata corner toward the grid, in another frame', edge, 500000.0)):
+        pr, err, g = dem_run('bad', arr, ox=o, oy=o)
+        check(f'volgrid V7 refuses a DEM with no finite sample under the grid: {name}',
+              pr.returncode == 1 and len(err) == 1 and g is None and not (work / 'vgd_out.rsf').exists()
+              and err[0].startswith('volgrid: dem= holds no finite sample under the grid: it spans x ')
+              and err[0].endswith('; give a DEM that holds elevations there'), f'exit {pr.returncode}: {pr.stderr!r}')
+    wide[7, 7] = 120.0                                                   # one sample under the grid, at (150, 150)
+    pr, err, g = dem_run('one', wide, ox=-200.0, oy=-200.0)
+    check('volgrid V7 one finite sample under the grid is enough: the run goes on and counts the 209 filled [control]',
+          pr.returncode == 0 and len(err) == 2 and err[0].startswith('volgrid: 209 of 225 samples of dem= are nodata (-9999)')
+          and g is not None and g[3, 3] == 120.0 and g[0, 0] == 80.0, f'exit {pr.returncode}: {pr.stderr!r}')
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)

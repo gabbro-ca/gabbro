@@ -18,7 +18,10 @@ deviation), a cell holding it where it is finite and above zero; top=
 is jointvs's layer tops (topout=), which give each cell's surface and
 the layers' depths below it; dem= the ground's elevation in metres on
 an x and y grid of the same frame (nodata= in its header, default
--9999, filled with the median). Each finite layer is carried onto the
+-9999, filled with the median of the other samples; a node beyond the
+DEM takes its nearest edge; one line on stderr counts the samples
+filled and one the nodes beyond it, and a DEM with no finite sample
+under the grid is refused). Each finite layer is carried onto the
 grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with
 smoothing rbf= (of the natural log when log=y), a gaussian of sig=
 metres (edges held), and left empty beyond maskr= of the nearest cell.
@@ -44,7 +47,7 @@ numpy only.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `top=` | string | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
-| `dem=` | string | `-` | the ground's elevation in metres on an x, y grid of the field's frame; must be given |
+| `dem=` | string | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
 | `x0=` | float | `-` | the first grid node's x, metres; must be given |
 | `y0=` | float | `-` | the first grid node's y, metres; must be given |
 | `dx=` | float | `-` | the grid step in x and y, metres; must be given |
