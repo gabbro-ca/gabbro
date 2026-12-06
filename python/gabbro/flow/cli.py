@@ -219,7 +219,7 @@ def load_flow(file, workdir, traceback=False):
 
 def cmd_plan(flow, args):
     ## a task that cannot run stops the plan (issue #295)
-    flow.check_inputs()
+    flow.check_inputs(args.verify)
     plan = flow.plan(verify=args.verify)
     if args.json:
         print(json.dumps([{'task': t.name, 'output': t.output,
@@ -488,6 +488,8 @@ def cmd_status(flow, args):
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
+    ## raw data whose binary is gone, in a line (issue #237)
+    flow.say_lost()
     n    = _amend_sidecars(flow, rows)
     if args.json:
         print(json.dumps(rows, indent=1))

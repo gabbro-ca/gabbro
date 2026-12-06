@@ -51,9 +51,10 @@ import warnings
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from stat import S_ISREG
 
 from . import keys
-from .cache import Cache, await_visible, digester, rsf_binary
+from .cache import HDR_MAX, Cache, await_visible, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -1112,8 +1113,10 @@ class Flow:
         immutable; an edit behind it is invisible to plan and run
         until --verify=hash, which rehashes everything, trust
         included (the escape hatch PLAN sect. 6.4 names; review
-        2026-09-25, 2.3). fetch(..., trust=False) exists for data
-        that may move. trust='stat' makes the first
+        2026-09-25, 2.3). a trusted header whose binary is gone
+        makes no task stale either, and is named in a line on stderr
+        (issue #237, check_inputs). fetch(..., trust=False) exists
+        for data that may move. trust='stat' makes the first
         fingerprint a stat (path, size, mtime) instead of a read of
         the content (PLAN sect. 6.4, the D-hash ruling): for inputs
         too large to read once per work directory. returns the sorted
@@ -1987,13 +1990,22 @@ class Flow:
             return False
         return True
 
-    def check_inputs(self):
+    def check_inputs(self, verify='stat'):
         '''refuse a flow in which a task reads a file that is missing
         and that no task produces (issue #295), naming the first such
         input in dependency order: gb plan says so and exits 1, and
         gb run starts nothing, where it used to run every task before
         the one that cannot. plan() itself does not refuse, so that
-        gb status and gb why still report on such a flow.'''
+        gb status and gb why still report on such a flow.
+
+        a header that is there while the binary it names is gone
+        (issue #237: raw data written split, after a purge of the
+        datapath) is refused the same way, but only where a task that
+        reads it would run: that task would be started, fail at the
+        tool, and take its earlier output with it, and nothing makes
+        raw data again. where every task that reads it is up to date
+        the flow passes as it did, since nothing needs the raw data,
+        and one line on stderr names the inputs (say_lost).'''
         self.validate()
         for t in self._toposort():
             for inp in t.inputs:
@@ -2003,6 +2015,62 @@ class Flow:
                                     f'output or through a parameter naming '
                                     f'it; correct the name in inputs=, or '
                                     f'put the file in place before the run')
+        lost = self.lost_inputs()
+        if not lost:
+            return
+        why = {t.name: reason for t, need, reason in self.plan(verify=verify)
+               if need}
+        for t, inp, side in lost:
+            if t.name not in why:
+                continue
+            ## a reason that is the missing binary itself (an input
+            ## that is not trusted, or --verify hash) is not said twice
+            runs = (':' if str(side) in why[t.name]
+                    else f' would run ({why[t.name]}), and its')
+            raise FlowError(f'task {t.name}{runs} input {inp} names the '
+                            f'binary {side}, which is missing, and no task '
+                            f'produces it; fetch the raw data again, or put '
+                            f'the binary back before the run')
+        self.say_lost(lost)
+
+    def lost_inputs(self):
+        '''[(task, input, binary)] for every header that no task
+        produces whose binary is not there, in dependency order. read
+        from the disk now, not from the plan's memo: a stat and one
+        bounded read of each raw input, and a stat of the binary its
+        header names. only a regular file no longer than a header may
+        be is read.'''
+        lost = []
+        for t in self._toposort():
+            for inp in t.inputs:
+                if self.producer(inp) is not None:
+                    continue
+                try:
+                    st = os.stat(inp)
+                except OSError:
+                    continue
+                if not S_ISREG(st.st_mode) or st.st_size > HDR_MAX:
+                    continue
+                side = rsf_binary(inp)
+                if side is not None and not side.exists():
+                    lost.append((t, inp, side))
+        return lost
+
+    def say_lost(self, lost=None):
+        '''one line on stderr for the raw inputs whose binary is gone
+        (issue #237), the first three by name: the tasks that read
+        them are not made stale by it, and cannot be rebuilt.'''
+        if lost is None:
+            lost = self.lost_inputs()
+        names = list(dict.fromkeys(inp for _, inp, _ in lost))
+        if not names:
+            return
+        more = (f' and {len(names) - 3} more' if len(names) > 3 else '')
+        print(f'note: the binary of {len(names)} raw input(s) is gone '
+              f'({", ".join(names[:3])}{more}): the tasks that read them '
+              f'cannot be rebuilt until the raw data is fetched again or '
+              f'the binaries are put back; gb orphans --headers DIR lists '
+              f'such headers', file=sys.stderr, flush=True)
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
@@ -2140,7 +2208,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
-        self.check_inputs()
+        self.check_inputs(verify)
         self.cache.absorb_pending(self._reconcile)
         self.run_errors = []
         if jobs is None:

@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 02:53 MST
+Updated 2026-12-06 08:08 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -468,7 +468,19 @@ we trust the filesystem:
   hashed, trusted ones included.
 - **trusted** (`f.fetch(...)`, or `--trust-inputs GLOB`): a raw input
   we declare immutable is hashed once and never re-read by the stat
-  tier, whatever its fingerprint does.
+  tier, whatever its fingerprint does. That holds when its binary is
+  gone too (a scratch purge took the binary of raw data written
+  split): a task that read it stays up to date, since nothing needs
+  the raw data while its outputs stand, and `gb plan`, `gb run` and
+  `gb status` name such inputs in one line on stderr that begins
+  `note: the binary of 2 raw input(s) is gone` and says that the
+  tasks reading them cannot be rebuilt (issue #237). Once such a task
+  would run for another reason, `gb plan` and `gb run` stop before
+  anything runs, naming the task, why it would run, the header and
+  its binary: the task could not run, and its earlier output would
+  go with the failed run. An input that is not trusted makes its
+  task run by being gone, so it stops them at once; so does
+  `--verify hash`, which cannot rehash what is not there.
 - **trusted by stat** (`f.fetch(..., trust='stat')`, or `--trust-by
   stat`): a trusted input whose first fingerprint is its stat alone
   (path, size, mtime), for an input too large to read even once per
@@ -876,7 +888,8 @@ a way to make it wrong if we do not know it:
 - **What the stat tier cannot see.** An edit that keeps size, inode,
   and the modification time of a fingerprint it trusts, and any edit
   to a trusted input, is invisible until `--verify hash`, as shown
-  above. A rewrite at the same size in the second of a whole-second
+  above. A trusted input whose binary is gone makes no task stale
+  either, but it is named, in one line on stderr. A rewrite at the same size in the second of a whole-second
   time is seen, since such a fingerprint is not trusted until the
   clock is two seconds past its time (issue #221). Keeping a trusted
   fingerprint's time takes a time put back, a filesystem whose clock

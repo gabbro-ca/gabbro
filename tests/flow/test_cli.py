@@ -461,6 +461,136 @@ def missing_inputs(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## raw data brought in with f.fetch, under the trust and with the
+## smoothing length the test names (issue #237)
+FETCHFLOW = '''\
+def build(f):
+    shots = f.fetch('rawdata/shot*.rsf', trust=%r)
+    sm    = f.map('sm-{i}.rsf', shots, pipeline=[('smooth', dict(rect1=%d))])
+    f.run('stack.rsf', inputs=sm, pipeline=[('cat', dict(axis=3)),
+                                            ('stack', dict(axis=3))])
+'''
+
+
+def purged_raw_data(gb, env):
+    '''a fetched input whose binary is gone (issue #237): raw data
+    written split has its binary under the datapath, a purge takes
+    it, and no task makes it again. while every task that reads it is
+    up to date nothing needs it: gb plan, gb run and gb status say on
+    stdout what they said before the purge, at the same exit status,
+    and one line on stderr names the inputs. once a task that reads
+    it would run (a parameter changed), gb plan exits 1 and gb run
+    starts nothing, in one sentence that names the task, why it would
+    run, the header and its binary, and every finished output is
+    still there with its bytes and its sidecar, with nothing recorded
+    as failed: the run started the task, which failed at the tool and
+    took its earlier output with it. an input that is not trusted
+    makes its task run by being gone, so it is refused at once, where
+    the same run lost the output. the binary is moved aside inside
+    the work directory and put back.'''
+    verbs = (('plan',), ('run', '--jobs', '1'), ('status',))
+    for trust in (True, 'stat', False):
+        work = Path(tempfile.mkdtemp(prefix='gb-purged-')).resolve()
+        try:
+            (work / 'rawdata').mkdir()
+            (work / 'datapath').mkdir()
+            for i in (1, 2):
+                binary = work / 'datapath' / f'shot{i}.rsf@'
+                binary.write_bytes(struct.pack('<40f', *range(40)))
+                (work / 'rawdata' / f'shot{i}.rsf').write_text(
+                    'n1=20\nd1=1\no1=0\nn2=2\nd2=1\no2=0\nesize=4\n'
+                    f'data_format="native_float"\nin="{binary}"\n')
+            (work / 'flow.py').write_text(FETCHFLOW % (trust, 5))
+
+            def gb_in(*argv):
+                return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                      capture_output=True, text=True)
+
+            def made():
+                return {f.name: f.read_bytes() for f in sorted(work.iterdir())
+                        if f.name.startswith(('sm-', 'stack.'))}
+
+            p = gb_in('run', '--jobs', '1')
+            check(f'trust={trust!r}: the flow over fetched raw data runs',
+                  p.returncode == 0 and '3 task(s) ran' in p.stdout,
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+            was    = {v: gb_in(*v) for v in verbs}
+            before = made()
+            check(f'trust={trust!r}: it is up to date, three outputs each '
+                  f'with its sidecar, and nothing on stderr',
+                  '0 of 3' in was[verbs[0]].stdout
+                  and '0 task(s) ran, 3 up to date' in was[verbs[1]].stdout
+                  and '3 done' in was[verbs[2]].stdout and len(before) == 6
+                  and not any(p.stderr or p.returncode for p in was.values()),
+                  repr([(p.returncode, p.stdout, p.stderr)
+                        for p in was.values()]))
+
+            gone = work / 'datapath' / 'shot1.rsf@'
+            away = work / 'shot1.away'
+            head = 'rawdata/shot1.rsf'
+            note = (f'note: the binary of 1 raw input(s) is gone ({head}): '
+                    f'the tasks that read them cannot be rebuilt until the '
+                    f'raw data is fetched again or the binaries are put '
+                    f'back; gb orphans --headers DIR lists such headers\n')
+            tail = (f'input {head} names the binary {gone}, which is '
+                    f'missing, and no task produces it; fetch the raw data '
+                    f'again, or put the binary back before the run')
+            gone.rename(away)
+            try:
+                if trust:
+                    ## nothing else changed: as before the purge, and
+                    ## the one line
+                    for v in verbs:
+                        p = gb_in(*v)
+                        check(f'trust={trust!r}: gb {" ".join(v)} after the '
+                              f'purge says on stdout what it said before, '
+                              f'at the same exit status, with one line on '
+                              f'stderr',
+                              p.stdout == was[v].stdout and p.returncode == 0
+                              and p.stderr == note and made() == before,
+                              f'exit {p.returncode}: {p.stdout}{p.stderr}')
+                    ## a task that reads it would run: refused
+                    (work / 'flow.py').write_text(FETCHFLOW % (trust, 7))
+                    want = (f'error: task sm-0 would run (stage 1 (smooth): '
+                            f'param rect1 changed (5 -> 7)), and its {tail}')
+                else:
+                    want = f'error: task sm-0: {tail}'
+                for argv in (('plan',), ('plan', '--tree'),
+                             ('run', '--jobs', '1'), ('run', '--jobs', '2')):
+                    p = gb_in(*argv)
+                    check(f'trust={trust!r}: gb {" ".join(argv)} refuses '
+                          f'a flow in which a task that would run reads an '
+                          f'input whose binary is gone, nothing started '
+                          f'and nothing removed',
+                          p.returncode == 1 and want in p.stderr.splitlines()
+                          and made() == before,
+                          f'exit {p.returncode}: {p.stderr.strip()} '
+                          f'{sorted(made())}')
+                p = gb_in('status')
+                check(f'trust={trust!r}: gb status still reports, and '
+                      f'nothing is recorded as failed',
+                      p.returncode == 0 and 'stale' in p.stdout
+                      and 'failed' not in p.stdout and p.stderr == note,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+                p = gb_in('why', 'sm-0')
+                check(f'trust={trust!r}: and so does gb why',
+                      p.returncode == 0 and 'sm-0 will rebuild because'
+                      in p.stdout,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+            finally:
+                away.rename(gone)
+                (work / 'flow.py').write_text(FETCHFLOW % (trust, 5))
+            for v in verbs:
+                p = gb_in(*v)
+                check(f'trust={trust!r}: gb {" ".join(v)} with the binary '
+                      f'back is up to date and says nothing on stderr',
+                      p.stdout == was[v].stdout and p.returncode == 0
+                      and p.stderr == '' and made() == before,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1978,6 +2108,7 @@ def main():
     plain_tasks(gb, env)
     action_labels(gb, env)
     missing_inputs(gb, env)
+    purged_raw_data(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
     early_interrupts(gb, env)

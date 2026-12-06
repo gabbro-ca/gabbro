@@ -33,6 +33,8 @@ purpose, because a documented blade beats a hidden one.
 '''
 import argparse
 import atexit
+import contextlib
+import io
 import os
 import shutil
 import struct
@@ -79,7 +81,7 @@ def build_flow(work, trust=True, n=4):
     flow = Flow(workdir=work / '.gabbro')
     flow.resolver = resolve
     if trust:
-        raws = flow.fetch(str(work / 'raw' / 's*.rsf'))
+        raws = flow.fetch(str(work / 'raw' / 's*.rsf'), trust=trust)
     else:
         raws = sorted(str(p) for p in (work / 'raw').glob('s*.rsf'))
     shots = flow.map(str(work / 'w-{stem}.rsf'), raws,
@@ -199,6 +201,68 @@ def main():
           stale == {'w-2', 'stack'}, repr(stale))
     done = flow.run(executor=ProcExecutor(flow))
     check('the rebuild runs exactly those two', done == 2, f'ran {done}')
+
+    ## ---- a fetched input whose binary is gone (issue #237) --------
+
+    ## the binary of a fetched split file that a purge took makes no
+    ## up-to-date task stale, under either trust: nothing needs the
+    ## raw data, and check_inputs, which gb plan and gb run call
+    ## first, passes the flow with one line on stderr. without trust
+    ## the missing binary is itself a reason to run, so the flow is
+    ## refused before anything starts. the binary is moved aside
+    ## inside the work directory and put back.
+    gone = work / 'raw' / 's01.rsf@'
+    away = work / 's01.away'
+    head = work / 'raw' / 's01.rsf'
+
+    def checked(flow):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            try:
+                flow.check_inputs()
+                err = None
+            except FlowError as exc:
+                err = str(exc)
+        return err, said.getvalue()
+
+    for trust in (True, 'stat', False):
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: the plan is idle and check_inputs is '
+              f'silent while every binary is there',
+              stale == set() and checked(flow) == (None, ''),
+              repr((stale, checked(flow))))
+        gone.rename(away)
+        try:
+            flow, _, _ = build_flow(work, trust=trust)
+            err, said = checked(flow)
+            stale = {t.name for t, need, _ in flow.plan() if need}
+            if trust:
+                check(f'trust={trust!r}: a fetched input whose binary is '
+                      f'gone leaves its task up to date, and check_inputs '
+                      f'passes with one line that names it',
+                      err is None and stale == set()
+                      and said.count('\n') == 1
+                      and said.startswith(f'note: the binary of 1 raw '
+                                          f'input(s) is gone ({head}): '),
+                      repr((err, stale, said)))
+            else:
+                check(f'trust={trust!r}: without trust the task would run, '
+                      f'and check_inputs refuses the flow, naming the '
+                      f'task, the header and its binary',
+                      err == f'task w-1: input {head} names the binary '
+                             f'{gone}, which is missing, and no task '
+                             f'produces it; fetch the raw data again, or '
+                             f'put the binary back before the run'
+                      and stale == {'w-1', 'stack'} and said == '',
+                      repr((err, stale, said)))
+        finally:
+            away.rename(gone)
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: idle and silent again once the binary '
+              f'is back', stale == set() and checked(flow) == (None, ''),
+              repr((stale, checked(flow))))
 
     ## ---- trust='stat', the D-hash ruling --------------------------
 

@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 07:54 MST
+Updated 2026-12-06 08:08 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -134,8 +134,18 @@ New here? The rules that keep data findable, in one place:
   nothing regenerates it once a purge takes that binary. Write raw
   data with `pack=y`, or keep it where nothing is purged. After a
   purge, `gb orphans --headers DIR` lists every split header under
-  `DIR` whose binary is gone, and `gb plan --verify hash` names every
-  input of a flow whose binary is gone.
+  `DIR` whose binary is gone. A flow whose raw data lost its binary
+  still passes while the tasks that read it are up to date, since
+  nothing needs the raw data then: `gb plan`, `gb run` and
+  `gb status` say what they said before, and add one line on stderr
+  that names the inputs and begins
+  `note: the binary of 2 raw input(s) is gone`. It means that those
+  tasks cannot be rebuilt. Once one of them would run (its
+  parameters, its tool or its output changed),
+  `gb plan` and `gb run` stop before anything runs, naming the task,
+  the header and its binary, and the outputs already made stay as
+  they are until the raw data is fetched again or the binary is put
+  back.
 
 ## The file format
 
@@ -527,7 +537,9 @@ declaring: a task that lists it in `inputs=` runs after the task
 whose parameter names it, and reruns when the file changes. An input
 that is missing and that no task makes (a misspelt name) stops
 `gb plan` and `gb run` before anything runs, naming the task and the
-file. Where a pipeline is the
+file, and so does a header that no task makes whose binary is gone
+(raw data written split, after a scratch purge) once a task that
+reads it would run. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., tool='py', action=fn))`)
