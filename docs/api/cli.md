@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 02:02 MST
+Updated 2026-12-06 02:54 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -375,9 +375,10 @@ overwrite one file. write to another name, then mv`).
 
 `pos_idx` says where on the command line an output may be, the
 inputs before it counted as positionals. When `-i` or `input=` names
-the input, a `pos_idx` above 0 is taken one lower, so that
-`tool -i in.rsf out.rsf` writes `out.rsf` as `tool in.rsf out.rsf`
-does, and a positional after it is one too many:
+the input and no positional is at `pos_idx`, a `pos_idx` above 0 is
+taken one lower, so that `tool -i in.rsf out.rsf` writes `out.rsf` as
+`tool in.rsf out.rsf` does; with two positionals the last is the
+destination, as it always was, and a third is one too many:
 
 | `pos_idx` | the command line | tools |
 |---|---|---|
