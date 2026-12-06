@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `886fe4d6` (2026-12-06) tests: test_named_input_output keeps its own lines for the -i x x check
 - `614d484d` (2026-12-06) gb: a positional no input reads, beside an output an option names, is refused
 - `3577edfc` (2026-12-06) python tools: an output that is also an input is refused, as the C tools refuse it
 - `4e8d48f5` (2026-12-06) gb: with the input named by -i or input=, the first positional is the output
