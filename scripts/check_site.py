@@ -60,10 +60,22 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   api/python/ (its own, or that of the module it is defined in) with
   text under it, and the heading of a class with a constructor of its
   own shows it (issue #277).
+- the copy button: no shell block of the site, read as the theme's
+  copy button reads it, holds a `#` comment. The button takes a
+  block's text while the theme sets data-md-copying on it, and a rule
+  of docs/theme/site.css hides the comments of a shell block for that
+  moment, so the step leaves out the spans the built stylesheet hides
+  and fails on a comment that remains, on a stylesheet without the
+  rule, and on a theme that no longer sets the attribute. A block that
+  starts with `#!` is a script, saved and not pasted at a prompt, and
+  keeps that line. README.md, whose blocks GitHub shows with a button
+  of its own that no stylesheet of ours reaches, must say what zsh
+  needs while a shell line of it carries a comment (issue #272).
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
                           [--build build-make] [--untracked-ok] [--base /dev/]
-    scripts/check_site.py --self-test   the link gate fails each case it should
+    scripts/check_site.py --self-test   the link gate and the copy step fail
+                                        each case they should
 
 --untracked-ok accepts a page whose source exists but is not yet
 committed, for a check before the commit; ci never passes it.
@@ -225,7 +237,8 @@ def check_titles(site, manifest, problems):
 
 def self_test():
     '''a site of two pages and a 404 page, served from /dev/: each bad
-    address is caught, and the good ones pass.'''
+    address is caught, and the good ones pass. then a site of one shell
+    block: each comment the copy button would take is caught.'''
     cases = [('a relative link',                 'install/', 0),
              ('an address below the base',       '/dev/install/', 0),
              ('the base itself',                 '/dev/', 0),
@@ -246,10 +259,59 @@ def self_test():
                 print(f'self-test failed: {what} ({url}): {len(problems)} '
                       f'problems, expected {want}', file=sys.stderr)
                 bad += 1
+    ## the copy step: a page of one shell block, a stylesheet, the
+    ## theme's script and a README, good in every part but the one a
+    ## case replaces
+    rule = ('.language-sh code[data-md-copying] .c1,\n'
+            '.language-bash code[data-md-copying] .c1 { display: none; }\n')
+    c1   = 'make<span class="w">  </span><span class="c1"># all</span>'
+    good = {'css':    rule,
+            'lang':   'sh',
+            'code':   c1,
+            'js':     'e.setAttribute("data-md-copying","")',
+            'readme': '```sh\nmake   # all\n```\nzsh needs `setopt '
+                      'interactivecomments` first.\n'}
+    copies = [
+        ('a comment the rule hides', {}, 0),
+        ('a hash inside a quoted string',
+         {'code': 'echo <span class="s1">\'# no comment\'</span>'}, 0),
+        ('the first line of a script',
+         {'code': '<span class="ch">#!/bin/sh</span>\nmake'}, 0),
+        ('a python block, which keeps its comments', {'lang': 'python'}, 0),
+        ('a README with no comment to take',
+         {'readme': '```sh\nmake\n```\n'}, 0),
+        ('no rule in the stylesheet', {'css': ''}, 1),
+        ('a rule that hides nothing',
+         {'css': rule.replace('none', 'inline')}, 1),
+        ('a shell language the rule does not name', {'lang': 'zsh'}, 1),
+        ('a block that was not highlighted', {'code': 'make  # all'}, 1),
+        ('a theme that sets no such attribute', {'js': ''}, 1),
+        ('a README that does not say what zsh needs',
+         {'readme': '```sh\nmake   # all\n```\n'}, 1)]
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp)
+        (site / 'theme').mkdir()
+        (site / 'assets/javascripts').mkdir(parents=True)
+        for what, change, want in copies:
+            c = dict(good, **change)
+            (site / 'theme/site.css').write_text(c['css'])
+            (site / 'assets/javascripts/bundle.js').write_text(c['js'])
+            (site / 'index.html').write_text(
+                f'<div class="language-{c["lang"]} highlight"><pre>'
+                f'<span></span><code>{c["code"]}\n</code></pre></div>')
+            (site / 'README.md').write_text(c['readme'])
+            problems = []
+            check_copy(site, problems, site / 'README.md')
+            if len(problems) != want:
+                print(f'self-test failed: {what}: {len(problems)} problems, '
+                      f'expected {want}: {problems}', file=sys.stderr)
+                bad += 1
     if bad:
         return 1
     print(f'ok: self-test: {len(cases)} cases, each bad address of 404.html '
           f'caught and each good one passed.')
+    print(f'ok: self-test: {len(copies)} cases of the copy step, each comment '
+          f'the button would take caught and each good block passed.')
     return 0
 
 
@@ -493,6 +555,154 @@ def check_index(site, build, problems):
                             f'in {", ".join(diff)}')
         described += 1
     return tools, found, described
+
+
+## the copy button (issue #272): the languages a shell block is fenced
+## with, the classes pygments gives a comment, the attribute the theme
+## sets while it reads a block, and the selector of a rule that hides
+## a span for that moment
+SHELL_LANGS = ('sh', 'bash', 'shell', 'zsh', 'ksh')
+COMMENTS    = ('c', 'c1', 'cm', 'cp', 'cpf', 'cs')
+HASHBANG    = 'ch'
+COPYING     = 'data-md-copying'
+COPY_RE     = re.compile(r'\.language-([\w+-]+)\s+code\[' + COPYING
+                         + r'\]\s+\.([\w-]+)')
+ZSH_WORD    = 'interactivecomments'
+SRC_FENCE   = re.compile(r'^\s*(```|~~~)\s*([\w+-]*)')
+SRC_TRAIL   = re.compile(r'^\s*[^#\s].*?\s+#(\s.*)?$')
+
+
+class Blocks(HTMLParser):
+    '''the code blocks of a page: (language, pieces) for each, a piece
+    being the classes of the spans around a run of text, and the text.'''
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks, self.lang, self.depth = [], None, 0
+        self.code, self.spans = None, []
+
+    def handle_starttag(self, tag, attrs):
+        cls = (dict(attrs).get('class') or '').split()
+        if tag == 'div':
+            if self.lang is not None:
+                self.depth += 1
+            elif 'highlight' in cls:
+                langs = [c[9:] for c in cls if c.startswith('language-')]
+                if langs:
+                    self.lang, self.depth = langs[0], 1
+        elif tag == 'code' and self.lang is not None and self.code is None:
+            self.code, self.spans = [], []
+        elif tag == 'span' and self.code is not None:
+            self.spans.append(cls)
+
+    def handle_endtag(self, tag):
+        if tag == 'span' and self.code is not None and self.spans:
+            self.spans.pop()
+        elif tag == 'code' and self.code is not None:
+            self.blocks.append((self.lang, self.code))
+            self.code = None
+        elif tag == 'div' and self.lang is not None:
+            self.depth -= 1
+            if self.depth == 0:
+                self.lang = None
+
+    def handle_data(self, data):
+        if self.code is not None:
+            self.code.append(([c for cs in self.spans for c in cs], data))
+
+
+def copy_rule(css):
+    '''{language: the span classes hidden while a block is copied},
+    read from the rules of a stylesheet that set display: none.'''
+    hidden = {}
+    css    = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    for sels, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+        if not re.search(r'display\s*:\s*none', body):
+            continue
+        for sel in sels.split(','):
+            m = COPY_RE.fullmatch(sel.strip())
+            if m:
+                hidden.setdefault(m.group(1), set()).add(m.group(2))
+    return hidden
+
+
+def copied_comments(pieces, hide):
+    '''the `#` comments in what the button takes of one block, whose
+    hidden span classes are hide: a span pygments marked as a comment,
+    or a `#` that starts a word outside every span, as in a block that
+    was not highlighted. the `#!` line of a script is no comment.'''
+    out, text, bare = [], '', ''
+    for classes, data in pieces:
+        if hide.intersection(classes):
+            continue
+        if set(COMMENTS).intersection(classes):
+            out.append(data.strip())
+        text += data
+        bare += ('b' if not classes else 's') * len(data)
+    for m in re.finditer(r'(?m)(?:^|(?<=\s))#', text):
+        if bare[m.start()] == 'b':
+            out.append(text[m.start():].split('\n')[0].strip())
+    return out
+
+
+def source_comments(text):
+    '''the count of lines with a `#` comment in the shell blocks of a
+    markdown source.'''
+    n, lang = 0, None
+    for line in text.split('\n'):
+        f = SRC_FENCE.match(line)
+        if f:
+            lang = (f.group(2) or 'none') if lang is None else None
+        elif lang in SHELL_LANGS and (line.lstrip().startswith('#')
+                                      or SRC_TRAIL.match(line)):
+            n += 1
+    return n
+
+
+def check_copy(site, problems, readme=None):
+    '''the shell blocks of the site as the copy button reads them, and
+    the sentence of README.md. returns (shell blocks, comments the
+    rule leaves out of them, commented shell lines of README.md).'''
+    sheet  = site / 'theme/site.css'
+    hidden = copy_rule(sheet.read_text()) if sheet.is_file() else {}
+    held   = any(hidden.get(lang) for lang in SHELL_LANGS)
+    if not any(COPYING in p.read_text(errors='replace')
+               for p in sorted((site / 'assets/javascripts').glob('*.js'))):
+        problems.append(f'copy: no script of the theme sets {COPYING}, the '
+                        f'attribute the rule of theme/site.css hangs on, so '
+                        f'the copy button takes every comment')
+    nblk = nout = ntaken = 0
+    for html in sorted(site.rglob('*.html')):
+        b = Blocks()
+        b.feed(html.read_text(errors='replace'))
+        taken = []
+        for lang, pieces in b.blocks:
+            if lang not in SHELL_LANGS:
+                continue
+            nblk += 1
+            hide  = hidden.get(lang, set())
+            nout += sum(1 for classes, _ in pieces
+                        if hide.intersection(classes))
+            taken += copied_comments(pieces, hide)
+        ntaken += len(taken)
+        if taken and held:
+            problems.append(f'copy {html.relative_to(site).as_posix()}: the '
+                            f'copy button takes {len(taken)} comment(s) of '
+                            f'its shell blocks, the first: {taken[0]}')
+    if not held:
+        problems.append(f'copy: theme/site.css has no rule that leaves the '
+                        f'comments of a shell block out of what the copy '
+                        f'button takes (.language-sh code[{COPYING}] .c1 '
+                        f'{{ display: none; }}), so the button takes all '
+                        f'{ntaken} of them')
+    readme = repo_root / 'README.md' if readme is None else readme
+    nread  = source_comments(readme.read_text()) if readme.is_file() else 0
+    if nread and ZSH_WORD not in readme.read_text():
+        problems.append(f'copy: {readme.name} has {nread} shell line(s) with '
+                        f'a comment, which the copy button of GitHub takes, '
+                        f'and does not say what zsh needs (setopt '
+                        f'{ZSH_WORD})')
+    return nblk, nout, nread
 
 
 ## the widths a formula must fit: a phone, and a desktop
@@ -916,6 +1126,7 @@ def main():
     tools, found, ndesc = check_index(site, build, problems)
     nform, why = check_formulas(site, problems)
     napi = check_api(site, problems)
+    ncopy, nout, nread = check_copy(site, problems)
     if problems:
         for p in problems:
             print('FAIL ' + p, file=sys.stderr)
@@ -945,6 +1156,10 @@ def main():
           f'column at {" and ".join(map(str, FORMULA_WIDTHS))} px')
     print(f'ok   {napi} public python names each have a heading with text '
           f'under it on api/python/')
+    print(f'ok   {ncopy} shell blocks: the copy button leaves their {nout} '
+          f'comments out'
+          + (f', and README.md says what zsh needs for its {nread} lines '
+             f'with one' if nread else ''))
     return 0
 
 

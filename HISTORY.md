@@ -156,6 +156,7 @@ Newest entries appear at the top of each section.
 - `44122b42` (2026-12-06) orphans: --remove with --json removes what --remove does, and each record says what was done
 - `15a7ea9f` (2026-12-06) ddreloc: the summary line counts the clusters that no pair joins, and the manual and the spec say that one tie holds the mean of them all
 - `4443600b` (2026-12-06) libgb: a failed write keeps a link to nothing given as its output and empties the file it made through it, as the python writer does
+- `e31bbd8b` (2026-12-06) site, README: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs
 - `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `756bf0d1` (2026-12-06) flow verbs: an option is written in full, and the start of one is refused in a line that names it
 - `f92ede9b` (2026-12-06) docs: the device story names the public DispatchExecutor of the engine
