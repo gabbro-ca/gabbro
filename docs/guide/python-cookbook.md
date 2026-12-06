@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-05 22:00 MST
+Updated 2026-12-05 23:03 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -424,8 +424,10 @@ The full rule, with modules, constants and closures, is in
 - Read a file that is not in `inputs`. The engine does not see that
   file change, and the plan says `ok` over a stale output.
 - Write a second file and count on the engine to look after it. It
-  gets no sidecar, `gb clean` leaves it, and nothing remakes it when
-  it is deleted.
+  gets no sidecar and `gb clean` leaves it. When `params` names it
+  and another task lists it in `inputs=`, the engine orders that task
+  after the function and, if the file is deleted, runs the function
+  again to remake it; otherwise nothing remakes it.
 - Change directory. The engine then looks for the output in the
   wrong place, and the run ends in a traceback.
 
