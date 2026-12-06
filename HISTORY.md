@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `503c10bb` (2026-12-05) Merge fix-segy-headers into f-batch-1: writing SEG-Y or SU, convert places the rows of a header table by their names (#288); HISTORY kept newest first
 - `38596738` (2026-12-05) Merge fix-cli-inputs into f-batch-1: convert and the picture tools say a folder or an unreadable input in one line (#395), gb gives SIGPIPE its default action back (#418), --help is gb doc on stdout (#257), and cat, add and interleave say a stdin they do not read (#248); HISTORY kept newest first
 - `5c001078` (2026-12-05) codegen: the generated files after the merge 840289ac into the batch
 - `840289ac` (2026-12-05) Merge fix-270-block-default into f-batch-1: with no block=, the only block of a correlation volume is read, and several blocks with no ZZ are refused with the values to give (#270); HISTORY kept newest first
