@@ -18,7 +18,7 @@ matrix, no regularisation weight and no branch integer: the phase
 cycle is fixed by continuity outward from the source. The input is
 what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
-(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+(n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in metres);
 ref= is the reference phase velocity c(f), pickdisp's curve
 (pickpanel refout= writes one), and must be given. Per source and
@@ -84,7 +84,7 @@ double in, double out.
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does |
 | `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
