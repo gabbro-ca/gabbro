@@ -79,7 +79,7 @@ def build_flow(work, trust=True, n=4):
     flow = Flow(workdir=work / '.gabbro')
     flow.resolver = resolve
     if trust:
-        raws = flow.fetch(str(work / 'raw' / 's*.rsf'))
+        raws = flow.fetch(str(work / 'raw' / 's*.rsf'), trust=trust)
     else:
         raws = sorted(str(p) for p in (work / 'raw').glob('s*.rsf'))
     shots = flow.map(str(work / 'w-{stem}.rsf'), raws,
@@ -199,6 +199,39 @@ def main():
           stale == {'w-2', 'stack'}, repr(stale))
     done = flow.run(executor=ProcExecutor(flow))
     check('the rebuild runs exactly those two', done == 2, f'ran {done}')
+
+    ## ---- a trusted input whose binary is gone (issue #237) --------
+
+    ## trust says that the bytes do not change, not that they are
+    ## there: the binary of a fetched split file that a purge took is
+    ## named by the plain plan, under either trust, where the plan
+    ## had said nothing until verify='hash'. the binary is moved
+    ## aside inside the work directory and put back.
+    gone = work / 'raw' / 's01.rsf@'
+    away = work / 's01.away'
+    want = {'w-1': f'input {gone} is missing',
+            'stack': 'upstream w-1 will rebuild'}
+    for trust in (True, 'stat'):
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: the plan is idle while every binary '
+              f'is there', stale == set(), repr(stale))
+        gone.rename(away)
+        try:
+            flow, _, _ = build_flow(work, trust=trust)
+            said = {t.name: r for t, need, r in flow.plan() if need}
+            check(f'trust={trust!r}: the plan names a trusted input '
+                  f'whose binary is gone', said == want, repr(said))
+            said = {t.name: r for t, need, r in flow.plan(verify='hash')
+                    if need}
+            check(f'trust={trust!r}: and says the same under '
+                  f'verify=hash', said == want, repr(said))
+        finally:
+            away.rename(gone)
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: the plan is idle again once the binary '
+              f'is back', stale == set(), repr(stale))
 
     ## ---- trust='stat', the D-hash ruling --------------------------
 

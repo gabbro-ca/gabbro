@@ -1112,7 +1112,9 @@ class Flow:
         immutable; an edit behind it is invisible to plan and run
         until --verify=hash, which rehashes everything, trust
         included (the escape hatch PLAN sect. 6.4 names; review
-        2026-09-25, 2.3). fetch(..., trust=False) exists for data
+        2026-09-25, 2.3). it is not a statement that the data is
+        there: a trusted header whose binary is gone is named by the
+        plan (issue #237). fetch(..., trust=False) exists for data
         that may move. trust='stat' makes the first
         fingerprint a stat (path, size, mtime) instead of a read of
         the content (PLAN sect. 6.4, the D-hash ruling): for inputs
@@ -1853,6 +1855,19 @@ class Flow:
             if self.producer(inp) is None and not Path(inp).exists():
                 return (f'input {inp} is missing and no task produces it',
                         None)
+
+        ## trust says that the bytes of an input do not change, not
+        ## that they are there: its digest is the recorded one, taken
+        ## without a look at the file, so the binary its header names
+        ## is looked for here, by one stat and no read of it (issue
+        ## #237). a purge of the datapath takes the binaries of raw
+        ## data written split, and no task makes them again.
+        for inp in task.inputs:
+            if self._verify_of(inp, 'stat') == 'stat':
+                continue
+            side = self.cache.binary_of(inp)
+            if side is not None and not side.exists():
+                return f'input {side} is missing', None
 
         try:
             parts = self._parts(task, verify)

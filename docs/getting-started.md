@@ -134,8 +134,9 @@ New here? The rules that keep data findable, in one place:
   nothing regenerates it once a purge takes that binary. Write raw
   data with `pack=y`, or keep it where nothing is purged. After a
   purge, `gb orphans --headers DIR` lists every split header under
-  `DIR` whose binary is gone, and `gb plan --verify hash` names every
-  input of a flow whose binary is gone.
+  `DIR` whose binary is gone, and `gb plan` and `gb status` name
+  every input of a flow whose binary is gone, one brought in with
+  `f.fetch` included.
 
 ## The file format
 

@@ -461,6 +461,85 @@ def missing_inputs(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## raw data brought in with f.fetch, under the trust the test names
+## (issue #237)
+FETCHFLOW = '''\
+def build(f):
+    shots = f.fetch('rawdata/shot*.rsf', trust=%r)
+    sm    = f.map('sm-{i}.rsf', shots, pipeline=[('smooth', dict(rect1=5))])
+    f.run('stack.rsf', inputs=sm, pipeline=[('cat', dict(axis=3)),
+                                            ('stack', dict(axis=3))])
+'''
+
+
+def a_trusted_input_that_is_gone(gb, env):
+    '''gb plan, gb status and gb why name a fetched input whose
+    binary is gone (issue #237): raw data written split has its
+    binary under the datapath, a purge takes it, and no task makes it
+    again. trust says that the bytes do not change, not that they are
+    there; the plan said ok and the status done until --verify hash.
+    the binary is moved aside inside the work directory and put
+    back.'''
+    for trust in (True, 'stat'):
+        work = Path(tempfile.mkdtemp(prefix='gb-purged-')).resolve()
+        try:
+            (work / 'rawdata').mkdir()
+            (work / 'datapath').mkdir()
+            for i in (1, 2):
+                binary = work / 'datapath' / f'shot{i}.rsf@'
+                binary.write_bytes(struct.pack('<40f', *range(40)))
+                (work / 'rawdata' / f'shot{i}.rsf').write_text(
+                    'n1=20\nd1=1\no1=0\nn2=2\nd2=1\no2=0\nesize=4\n'
+                    f'data_format="native_float"\nin="{binary}"\n')
+            (work / 'flow.py').write_text(FETCHFLOW % (trust,))
+
+            def gb_in(*argv):
+                return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                      capture_output=True, text=True)
+
+            p = gb_in('run', '--jobs', '1')
+            check(f'trust={trust!r}: the flow over fetched raw data runs',
+                  p.returncode == 0 and '3 task(s) ran' in p.stdout,
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+            p = gb_in('plan')
+            check(f'trust={trust!r}: and plans idle',
+                  p.returncode == 0 and '0 of 3' in p.stdout, p.stdout)
+
+            gone = work / 'datapath' / 'shot1.rsf@'
+            away = work / 'shot1.away'
+            gone.rename(away)
+            try:
+                why = f'input {gone} is missing'
+                p = gb_in('plan')
+                rows = [' '.join(l.split()) for l in p.stdout.splitlines()]
+                check(f'trust={trust!r}: gb plan names the fetched input '
+                      f'whose binary is gone',
+                      p.returncode == 0 and f'run sm-0 {why}' in rows
+                      and 'ok sm-1' in rows
+                      and 'run stack upstream sm-0 will rebuild' in rows
+                      and '2 of 3 task(s) would run' in rows,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+                p = gb_in('status')
+                rows = [' '.join(l.split()) for l in p.stdout.splitlines()]
+                check(f'trust={trust!r}: gb status says stale, with the '
+                      f'reason',
+                      p.returncode == 0 and f'stale sm-0 - {why}' in rows
+                      and 'done sm-1 -' in rows,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+                p = gb_in('why', 'sm-0')
+                check(f'trust={trust!r}: gb why gives it as the reason',
+                      p.returncode == 0 and why in p.stdout,
+                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+            finally:
+                away.rename(gone)
+            p = gb_in('plan')
+            check(f'trust={trust!r}: the plan is idle again once the '
+                  f'binary is back',
+                  p.returncode == 0 and '0 of 3' in p.stdout, p.stdout)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1978,6 +2057,7 @@ def main():
     plain_tasks(gb, env)
     action_labels(gb, env)
     missing_inputs(gb, env)
+    a_trusted_input_that_is_gone(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
     early_interrupts(gb, env)
