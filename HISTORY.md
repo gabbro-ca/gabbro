@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `06615e1e` (2026-12-05) Merge fix-260-complex-refusal into f-batch-2: a complex file is refused with the truth, not with run dd first, and dd says when it drops an imaginary part (#260); HISTORY kept newest first
 - `e8abfe9c` (2026-12-05) tools: a complex file is refused with the truth, not with "run dd first", and dd says when it drops an imaginary part
 - `6f008fbe` (2026-12-05) Merge fix-segy-headers into f-batch-2: nmo, inmo, mutter, velan and slant say in one line that axis 2 is still a trace number (#284); HISTORY kept newest first
 - `aed62fb1` (2026-12-05) nmo, inmo, mutter, velan, slant: an axis 2 that is still a trace number is said so in one line on stderr
