@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d0fcba74` (2026-12-05) tests: the smoke suite runs with SIGPIPE at its default action, so a writer whose reader has gone says nothing to the guard
 - `2f2b8344` (2026-12-05) sac: read returns a float word of the header as the shortest decimal that names its four-byte float
 - `2dccd6c0` (2026-12-05) pickpanel: refout= writes the picked curve as the (frequency, velocity) pairs that ref= reads
 - `d137c3bb` (2026-12-05) Merge scripts-python-version: the scripts stop under a python older than 3.11 with one sentence, and check_python_floor holds them to it (closes #301); HISTORY kept newest first
@@ -281,6 +282,7 @@ Newest entries appear at the top of each section.
 - `64e45803` (2026-12-03) segment: the record's epoch1 moves to epoch2 with the window starts, and axis 1 carries none
 - `102163b7` (2026-12-03) flow: Task(inputs=[task]) takes the task's output, edge and all, as f.run does
 - `0ab6cde3` (2026-12-03) cli: gb doc and the tool pages say the manual examples run with GB_DATAPATH set
+- `3814851f` (2026-12-03) tests: the smoke suite fails a check after which a stage printed on stderr, and the dispersion offset check reaches dispersion
 - `c5478b77` (2026-12-03) cli: an example that needs a python module says so in gb doc, on its page and in --describe
 - `23141e40` (2026-12-03) flow: a python action that writes no output or changes directory is refused in one line
 - `935e1de9` (2026-12-03) python: gabbro.tools says that in and from= take a trailing underscore
