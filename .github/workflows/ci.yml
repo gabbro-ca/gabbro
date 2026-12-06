@@ -617,9 +617,11 @@ jobs:
 
       ## make install into a temporary prefix over a stale link, then
       ## make uninstall (issues 267, 310); ctest above does the same
-      ## for cmake --install --prefix (issue 300).
-      - name: make install takes away stale links and make uninstall what it placed
-        run: python3 -B tests/install/test_install.py --build build-make
+      ## for cmake --install --prefix (issue 300). given the cmake build
+      ## too, the two trees are compared: they differ by the shared
+      ## libgb alone, which getting started names (issue 299).
+      - name: make install takes away stale links, make uninstall what it placed, and the two installs differ by the shared libgb alone
+        run: python3 -B tests/install/test_install.py --build build-make --cmake build
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of

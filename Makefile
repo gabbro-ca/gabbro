@@ -734,10 +734,13 @@ corpus: $(CORPUS_BIN)
 	@mkdir -p $(SCRATCH)/corpus
 	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
-## the same tree cmake --install lays down: a downstream C consumer
-## needs the headers and the archive, and NOTICE says pocketfft's BSD
-## text must travel with any binary redistribution, so both installs
-## place them. a change here belongs in CMakeLists.txt too.
+## the tree cmake --install lays down, but for the shared libgb that
+## cmake builds and installs beside the archive (GB_SHARED) and this
+## build does not (issue 299; tests/install/test_install.py compares
+## the two): a downstream C consumer needs the headers and the archive,
+## and NOTICE says pocketfft's BSD text must travel with any binary
+## redistribution, so both installs place them. a change here belongs
+## in CMakeLists.txt too.
 install: tools
 	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR) $(INCDIR) $(LIBDIR) $(DOCDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)

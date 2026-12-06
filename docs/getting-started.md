@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-04 23:24 MST
+Updated 2026-12-05 21:23 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -73,7 +73,12 @@ them) in `$PREFIX/bin`, the python package in
 `$PREFIX/lib/gabbro/python`, where the launcher looks for it on its
 own, the bash completion, the libgb headers and archive
 under `include/gb` and `lib` for a C consumer, and the licence texts
-under `share/doc/gabbro`. Nothing needs sourcing: PATH is
+under `share/doc/gabbro`. The cmake install also places the shared
+libgb in `lib` (`libgb.so` with its versioned names, or
+`libgb.dylib` on macOS), which nothing in the install uses: a C
+program of our own linked with `-lgb` against a cmake install takes
+it before the archive and needs it found when it runs, where against
+a make install it takes the archive. Nothing needs sourcing: PATH is
 the whole environment, so `gb run` works from any directory. The
 install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
