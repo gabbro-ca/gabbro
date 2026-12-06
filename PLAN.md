@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-06 01:35 MST
+Updated 2026-12-06 13:05 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -603,6 +603,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 
 A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed by the stat tier. `--verify=hash` beats trust (item 3 above): a content-trusted input is rehashed and a stat-trusted one is re-stat'ed, still never read.
 
+*Amended 2026-12-06 13:05 MST, the maintainer's ruling of 2026-12-06 about 12:45 MST on issue #237, form b of the two that were built: a raw input whose binary is gone makes no up-to-date task stale. The stat tier never looks at a trusted input's binary, and raw data written split has its binary under `GB_DATAPATH`, where a scratch purge takes it. While every task that reads such an input is up to date, `gb plan`, `gb run` and `gb status` pass as before, the same lines on stdout and the same exit status, with one line on stderr that names the inputs and says that the tasks reading them cannot be rebuilt until the raw data is fetched again or the binaries are put back. Once a task that reads one would run, by the plan at the tier asked for, the run is refused before anything starts: `gb plan` exits 1 and `gb run` starts nothing and removes nothing, in one sentence that names the task, why it would run, the input and the missing binary. An input that is not trusted makes its task run by being gone, so it is refused at once, and so is a trusted one under `--verify=hash`, which cannot rehash what is not there. The check is `Flow.check_lost` of `python/gabbro/flow/graph.py`, one stat per raw input where a plan was just made (`gb plan`, the SLURM submitters), and it moves no task key. Form a, a refusal at plan time whenever a raw binary is gone, was not taken: it refuses a finished flow whose raw data was purged. `docs/guide/rebuild-model.md` (the trust levels) is the reader's page.*
+
 For RSF specifically: the header is always hashed in full (it is kilobytes); the binary binary uses the tiering above.
 
 **Explainability is a feature.** `gb why out.rsf` must print:
@@ -696,6 +698,8 @@ and input and output digests (ADR 0021). `gb graph --html` is struck:
 verb can never take a tool's name. `gb plan --dot | dot -Tsvg` and
 `gb plan --boxy` serve the interactive-DAG need today, and
 `gb plan --html` is the spelling if one is ever built.*
+
+*Amended 2026-12-06 13:05 MST, the maintainer's ruling of 2026-12-06 about 12:45 MST on issue #246 ("amend plan now"): `gb run` as built takes neither `--dry-run` nor `--force`, and the list above stands as the plan of its day. `gb plan` took the place of `--dry-run`: it prints what would run, and why, and starts nothing. Three things come in 1.1: targets (`gb run T ...` brings the named targets and what they read up to date and nothing else), `--force` (a finished task run again, defined as `gb clean --targets T` followed by `gb run T`), and `--verbose` (each task's command printed as it starts). Until then `gb run` brings the whole flow up to date and refuses each of the three as an unrecognized argument, at exit 2; `docs/help.md` states the limit, and `docs/m8r-differences.md` gives the lines that serve meanwhile (to make one output again, `gb clean --targets out.rsf` and then `gb run`). Nothing is built by this amendment.*
 
 `gb plan --dot | dot -Tsvg` must work. It is the single most useful debugging tool you will ship.
 
@@ -813,6 +817,8 @@ The *user experience* of selfdoc is excellent and we keep all of it. The *mechan
 4. **The examples rot.** Selfdoc examples are never executed. Half of them stopped working three releases ago.
 
 **Our inversion:** documentation is not extracted from code. **Code is generated from documentation.** `tools/<name>/tool.toml` (§5.1) is the single source of truth, and it emits the C parser, `--help`, `--describe` JSON, the Python wrapper, the docs page, and shell completions. The comment and the `getpar` call cannot disagree because there is only one of them. This is the same idea as OpenAPI, `clap`'s derive macros, or protobuf: declare the contract, generate the implementation.
+
+*Amended 2026-12-06 13:02 MST, the maintainer's ruling of 2026-12-06 about 12:45 MST on issue #303 ("correct it now"): "cannot disagree because there is only one of them" does not hold for a parameter's default. The manual, `--describe`, the docs page and the completions are generated from `tool.toml`, but each tool reads its values by hand (sect. 5.1's amendment of 2026-10-09), so a default is written twice: the `default` of `tool.toml`, which the manual, `--describe` and the task key of the flow engine read, and the last argument of the getter in the tool's source (`gbcli_int(&a, "n", 3)`), or the keyword default of `run()` in a tool written in python, which is the one the tool computes with. No getter reads the first and no gate compares the two, so they are kept equal by hand, as `docs/api/cli.md`, `docs/guide/writing-a-tool.md` and `docs/tutorials/04-first-tool.md` say. On the tree of this amendment no tool's two defaults differ: the survey script of the issue paired 566 of them (368 in C getters, 198 in `run()` keywords), and the 64 it cannot pair, with the one it reports (a default in words, `block=` of `zerocross`), were read in the source. A gate in `make check` that pairs the two comes in 1.1, and one literal for both waits for 2.0.*
 
 **What we keep from selfdoc, exactly:**
 
