@@ -1307,16 +1307,23 @@ static void usage_tail(FILE *fp, const gb_tool *tool)
             uni[nuni++] = gb_universal_params[i];
     fprintf(fp, "\nuniversal options:\n");
     usage_rows(fp, uni, nuni);
-    fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
-            "is it as json.\n", GB_CLI_PREFIX, tool->name,
-            GB_CLI_PREFIX, tool->name);
+    fprintf(fp, "\n`%s%s --help` and `%s doc %s` print this text; "
+            "`%s%s --describe` is it as json.\n", GB_CLI_PREFIX,
+            tool->name, GB_CLI_PREFIX, tool->name, GB_CLI_PREFIX,
+            tool->name);
 }
 
+/* a help that was asked for is output: the text of gb doc, on stdout,
+ * so that it pipes and pages (issue #257). the short usage answers a
+ * slip, a bare call at a terminal, and stays on stderr. */
 void gbcli_usage(const gb_tool *tool, int full)
 {
     if (tool == NULL) return;
+    if (full) {
+        gbcli_doc(tool);
+        return;
+    }
     usage_body(stderr, tool);
-    if (full) usage_tail(stderr, tool);
 }
 
 /* an example's command after the prompt, one line of it per line: a
@@ -1347,7 +1354,7 @@ void gbcli_doc(const gb_tool *tool)
     int i;
 
     if (tool == NULL) return;
-    /* the same renderer as --help, on stdout: one text, two doors. */
+    /* what --help prints too, on stdout: one text, two doors. */
     usage_body(stdout, tool);
     usage_tail(stdout, tool);
     if (tool->nexamples > 0) {

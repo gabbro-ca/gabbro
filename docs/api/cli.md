@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 17:32 MST
+Updated 2026-12-05 23:04 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -136,10 +136,11 @@ parameters before anything runs.
 tool was run with no argument at all and stdin is a terminal; else 0.
 A tool with no argument and a file or a pipe on stdin runs.
 
-**`gbcli_usage`** prints the help on stderr: the summary, the usage
-lines, the description and the inputs, and with `full` set the
-parameters and the universal options as well. The version has no
-call: the tool prints its name and `GB_VERSION`.
+**`gbcli_usage`** prints the help. With `full` set, the help was
+asked for and is output: the text of `gb doc <tool>`, on stdout.
+Without it, it is the short usage of a bare call at a terminal, on
+stderr: the summary, the usage lines, the description and the inputs.
+The version has no call: the tool prints its name and `GB_VERSION`.
 
 ```c
 /* tools/clip/main.c */
@@ -589,7 +590,7 @@ it returns -1, with the message printed, for `device=cuda` when no
 gpu is usable and for a value that is not `auto`, `cpu` or `cuda`.
 
 **`gbcli_usage_head`** and **`gbcli_usage_tail`** print parts of the
-help, and **`gbcli_doc`** is what `gb doc <tool>` prints.
+help, and **`gbcli_doc`** is what `gb doc <tool>` and `--help` print.
 
 ## Other languages
 

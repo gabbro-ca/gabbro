@@ -735,8 +735,8 @@ check "neither wrote anything" "absent" \
 # and a file whose name starts with two dashes could not be named.
 check "help=y prints the help like --help" "0" \
     "$("$GB"spike n1=5 help=y >/dev/null 2>&1; echo $?)"
-check "and it is the help" "1" \
-    "$("$GB"spike n1=5 help=y 2>&1 >/dev/null | grep -c '^usage:')"
+check "and it is the help, on stdout" "1" \
+    "$("$GB"spike n1=5 help=y 2>/dev/null | grep -c '^usage:')"
 check "verbose=y is not stamped into provenance" "0" \
     "$("$GB"spike n1=5 verbose=y | grep -a '^# spike' | grep -c 'verbose')"
 check "--pack y is pack=y" 'in="stdin"' \
@@ -1720,10 +1720,72 @@ check "tool --version exits 0" "0" \
 check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 # --help carries the full generated reference, PLAN sect. 5.2.
-check "help ends with the generated reference" "1" \
-    "$("$GB"window --help 2>&1 | grep -c 'squeeze=true')"
+check "help carries the generated reference" "1" \
+    "$("$GB"window --help 2>/dev/null | grep -c 'squeeze=true')"
 check "help shows the universal options too" "1" \
-    "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
+    "$("$GB"cp --help 2>/dev/null | grep -c 'universal options:')"
+# a help that was asked for is output: --help, -h and help=y print on
+# stdout the bytes gb doc prints, for every tool of gb list, and
+# nothing on stderr, so the sentence under the universal options is
+# true through either door (issue #257).
+check "--help is gb doc on stdout for every tool, by link and by name" "" \
+    "$("$GB" list | while read -r name rest; do
+           tool=${name#"$PREFIX"}
+           "$GB" doc "$tool" > "$WORK/doc.out"
+           "$BUILD/$name" --help > "$WORK/help.out" 2> "$WORK/help.err" \
+               || echo "$name --help exits $?"
+           cmp -s "$WORK/doc.out" "$WORK/help.out" \
+               || echo "$name --help is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$name --help writes on stderr"
+           "$GB" "$tool" help=y 2>> "$WORK/help.err" | cmp -s - "$WORK/doc.out" \
+               || echo "$PREFIX $tool help=y is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$PREFIX $tool help=y writes on stderr"
+       done)"
+check "-h is --help" "0" \
+    "$("$GB"window -h 2>&1 | cmp -s - "$WORK/doc_bare.txt"; echo $?)"
+both="\`${PREFIX}window --help\` and \`$PREFIX doc window\` print this text; "
+check "the sentence under the universal options names both doors" "1 1" \
+    "$("$GB"window --help | grep -c "^$both") $("$GB" doc window | grep -c "^$both")"
+check "the launcher's help says doc and --help are one manual" "1 1" \
+    "$("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX doc <tool>  *a tool's manual, on stdout") $("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX <tool> --help  *the same manual")"
+# the short usage answers a slip, a bare call at a terminal, and stays
+# on stderr at exit 1 with nothing on stdout.
+onpty() {
+    # onpty <seconds> <tool> [args...]: the tool with its standard
+    # input on a pseudo-terminal nobody types at, its stdout in
+    # pty.out and its stderr in pty.err. prints the exit status, or
+    # "waits" when the tool was still reading after the seconds given
+    # (it is stopped then), or "nopty" where the machine has no
+    # pseudo-terminal.
+    _wait=$1
+    shift
+    "$PY" -c '
+import os, subprocess, sys
+wait, work, argv = float(sys.argv[1]), sys.argv[2], sys.argv[3:]
+try:
+    m, s = os.openpty()
+except (AttributeError, OSError):
+    print("nopty")
+    sys.exit(0)
+with open(work + "/pty.out", "wb") as out, open(work + "/pty.err", "wb") as err:
+    p = subprocess.Popen(argv, stdin=s, stdout=out, stderr=err)
+    os.close(s)
+    try:
+        print(p.wait(timeout=wait))
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        print("waits")
+os.close(m)
+' "$_wait" "$WORK" "$@"
+}
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "a bare call at a terminal keeps the short usage on stderr, exit 1" "1 0 1 0" \
+    "$(onpty 10 "$GB"window) $(wc -c < "$WORK/pty.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/pty.err") $(grep -c '^universal options:' "$WORK/pty.err")"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside

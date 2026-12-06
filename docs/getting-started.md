@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 21:23 MST
+Updated 2026-12-05 23:04 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -296,11 +296,17 @@ gb doc window                   # the manual, on stdout: usage, inputs,
                                 # parameters, examples
 gb find triangle                # search names, summaries, parameters,
                                 # descriptions
-gbwindow --help                 # usage and the reference, on stderr:
-                                # 2>&1 | less to page it
+gbwindow --help                 # the same manual, from the tool itself:
+                                # gbwindow --help | less pages it
 gbwindow --describe             # the same reference as json
 source completions/gb.bash      # tab completion, in bash
 ```
+
+`gbwindow --help` (or `-h`, or `help=y`) prints on stdout exactly what
+`gb doc window` prints, at exit 0. A bare `gbwindow` typed at a
+terminal is taken for the same question and answered with the short
+usage (the summary, the usage lines, the description and the inputs)
+on stderr, at exit 1.
 
 `gb find` reads all its words as one pattern, a case-insensitive
 extended regular expression (`gb find 'agc|gain'` finds either), and

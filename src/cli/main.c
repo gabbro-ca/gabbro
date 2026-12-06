@@ -47,9 +47,8 @@ static int list_tools(void)
     return 0;
 }
 
-/* doc is the tool's own --help rendered to stdout, plus the examples
- * and references: one renderer, two entry points, so the pair cannot
- * drift apart (gbcli_doc). */
+/* doc is the tool's own --help: one renderer on stdout (gbcli_doc),
+ * two entry points, so the pair cannot drift apart. */
 static int doc_tool(const char *name)
 {
     const size_t   plen = strlen(GB_CLI_PREFIX);
@@ -256,11 +255,12 @@ static int usage(void)
             "\n"
             "  %s help              this text (also --help, -h)\n"
             "  %s list              every tool and what it does\n"
-            "  %s doc <tool>        a tool's --help text, on stdout\n"
+            "  %s doc <tool>        a tool's manual, on stdout: usage, inputs,\n"
+            "                       parameters, examples and references\n"
             "  %s find <pattern>    search names, summaries, parameters and\n"
             "                       descriptions: the words are one extended\n"
             "                       regular expression, case ignored\n"
-            "  %s <tool> --help     usage for one tool\n"
+            "  %s <tool> --help     the same manual, from the tool itself\n"
             "  %s plan | why | run | clean | status | cancel | resources\n"
             "                       the flow verbs, on ./flow.py\n"
             "  %s lineage <file>    where a file came from, from its sidecars\n"
