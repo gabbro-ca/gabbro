@@ -136,6 +136,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `1d1968ed` (2026-12-06) Merge fix-rulings-pages into f-batch-9: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand (#303), the plan records gb plan in the place of --dry-run (#246) and the ruling on raw data whose binary is gone (#237), and rsf-v1 records the header key vertical (#371); HISTORY kept newest first
+- `5e3411ce` (2026-12-06) codegen: the registry of a tree with a holder or a license of its own says which part is the project's
 - `55c741f1` (2026-12-06) spec: rsf-v1 records the header key vertical, which says whether a station table holds elevation or depth
 - `f36fe7cb` (2026-12-06) plan: sect. 6.4 records the ruling on raw data whose binary is gone: an up-to-date task stays up to date, and a run that needs the binary is refused before it starts
 - `052ad454` (2026-12-06) plan: sect. 6.6 says that gb plan took the place of --dry-run, and that targets, --force and --verbose come in 1.1
