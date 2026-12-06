@@ -636,7 +636,10 @@ def _resid_of(runs, ib, iev):
 ## ---- the double difference, sect. 5 ------------------------------------
 
 def grid_box(model):
-    '''the first and the last node of each axis of the fields [m], as (x, y, elevation), and the rounding of a float table there'''
+    '''
+    the first and the last node of each axis of the fields [m], as
+    (x, y, elevation), and the rounding of a float table at them
+    '''
     blo, bhi = model.fp.box()
     return blo, bhi, np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
 
@@ -849,7 +852,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     blo, bhi, eps = grid_box(model)
     off, void     = left_out(model, pos)
     out           = off | void
-    ong      = ~out
+    ong           = ~out
     w0[out[ei] | out[ej]] = 0.0
     if out.any() and not (w0 > 0).any():
         what = ' or '.join(t for t, k in (('off the grid of ttp=', off), ('over a column of ground= with no ground', void))
