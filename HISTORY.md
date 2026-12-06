@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0d0049c3` (2026-12-05) Merge flow-run-output into flow-plan-checks: round 10 and the run-output fixes under the plan checks (#241, #245, with #398, #299, #343 and batch F from round 10); HISTORY kept newest first
 - `fa81fec9` (2026-12-05) Merge round-10 into flow-run-output: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
 - `92f50d8c` (2026-12-05) flow: a file one task's stage writes through a parameter is that task's product, and its readers are ordered after it
 - `a34fcbb5` (2026-12-05) flow: a task with an action whose tool= label is the name of a tool is refused at plan time
