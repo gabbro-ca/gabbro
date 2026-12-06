@@ -139,12 +139,12 @@ cmd     = '''
 expect  = "0:             1            2            2            2"
 
 [[example]]
-title   = "A weak panel of 131 traces: nfac=1 ends the curve at the noise floor, 0.087, which a bin of 0.08 does not clear"
+title   = "A weak panel of 131 traces: nfac=1 ends the curve at the noise floor, 0.087, before the bin at 0.08 that qmin=0.3 keeps"
 cmd     = '''
-{gb}math n1=5 n2=3 d1=1 o1=-2 d2=1 o2=1 result="exp(-1.14*x1^2-9*(x2-2)^2)/4" |
+{gb}math n1=4 n2=3 d1=1 d2=1 o2=1 result="exp(-0.57*x1-9*(x2-2)^2)/4" |
 {gb}put dispersion_live=131 dispersion_norm=y > weak.rsf
-{gb}pickpanel qmin=0.3 nfac=1 < weak.rsf | {gb}disfil'''
-expect  = "0:             0            0            2            0            0"
+{gb}pickpanel nfac=1 qmin=0.3 < weak.rsf | {gb}disfil'''
+expect  = "0:             2            2            0            0"
 
 [[example]]
 title   = "A parameter of the other method is refused"
