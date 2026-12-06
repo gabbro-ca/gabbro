@@ -46,7 +46,14 @@ import os
 import posixpath
 import re
 import subprocess
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from pathlib import Path
 
 from mkdocs.structure.files import File

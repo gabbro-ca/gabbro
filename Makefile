@@ -35,6 +35,8 @@
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
 ##     make checklink              no fftw, gsl, or readline in the link map
 ##     make checkvendor            third_party/ matches its manifests
+##     make checkpython            the scripts under a python older than
+##                                 3.11 stop with one sentence
 ##     make benchfft               time the vendored fft
 ##     make install PREFIX=<dir>   gb, the gb* links, the python package,
 ##                                 the completion file, a modulefile,
@@ -263,7 +265,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean checkwidth
+.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean checkwidth checkpython
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -334,7 +336,7 @@ sweeptmp:
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam checkinstall checkwidth
+       exampleflows checkcite checkseam checkinstall checkwidth checkpython
 	@echo "check: every suite passed"
 
 asan:
@@ -538,6 +540,13 @@ checkheaders:
 ## gsl, or readline. reads every binary under $(BUILD) with nm and ldd.
 checklink: all
 	@$(PYTHON) -B scripts/check_link_map.py --build $(BUILD)
+
+## the scripts read toml with tomllib, which python carries from 3.11;
+## under an older python3 each stops with one sentence naming the
+## version, not a traceback (#301). the run under an older python is
+## made where the machine has one (macOS and Rocky 9 carry 3.9).
+checkpython:
+	@$(PYTHON) -B scripts/check_python_floor.py
 
 ## PLAN sect. 7.4 gate 5, in the form the tree enforces: every vendored
 ## file is byte for byte what its MANIFEST.toml says, under a permitted

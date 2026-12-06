@@ -152,6 +152,7 @@ Newest entries appear at the top of each section.
 - `b8186323` (2026-12-05) Merge rayleigh-fe: rayleigh: an independent finite-element solver and the kernels (solver=fe, kernelout=) (#120); HISTORY kept newest first
 - `7e84e39c` (2026-12-05) Merge merge-r8-c: Batch C: flow, cli and build (#335, #399, #401, #396, #400, #318, #387, #342, #352, #354, #355, #356, #357, #364, #379, #383, #390) (#407); HISTORY kept newest first
 - `55505095` (2026-12-05) provenance: the two math spans of the attr entry render on GitHub as on the site (issue #107)
+- `8954577c` (2026-12-05) scripts: under a python older than 3.11 each script stops with one sentence naming the version, not a tomllib traceback
 - `b99be82e` (2026-12-04) docs: the side-by-side page is migrating/build-file-to-flow.md, so no file name of the site's menu names the other project's build file (clean-room gate)
 - `ac09358b` (2026-12-04) u18: pickdisp's example of the converted ref= curve is exempt, as its pair geometry does not depend on the band (#362's example)
 - `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
