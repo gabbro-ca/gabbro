@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `156d70f0` (2026-12-05) Merge fix-239-orphans into f-batch-2: gb orphans --remove names the directories it read and warns of moved headers, and --read DIR adds to them (#239); HISTORY kept newest first
 - `e6f58cf0` (2026-12-05) orphans: --remove names the directories it read and warns of moved headers, and --read DIR adds to them
 - `503c10bb` (2026-12-05) Merge fix-segy-headers into f-batch-1: writing SEG-Y or SU, convert places the rows of a header table by their names (#288); HISTORY kept newest first
 - `38596738` (2026-12-05) Merge fix-cli-inputs into f-batch-1: convert and the picture tools say a folder or an unreadable input in one line (#395), gb gives SIGPIPE its default action back (#418), --help is gb doc on stdout (#257), and cat, add and interleave say a stdin they do not read (#248); HISTORY kept newest first
