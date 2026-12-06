@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ab19dc69` (2026-12-06) libgb, cli, rsf.py: an output that is a terminal gets the header alone, and the bytes held back are counted
 - `2dd82fd7` (2026-12-06) codegen, stamp_headers: --institution, --holder and --license state whose a tree under --root is
 - `f14f80fa` (2026-12-06) codegen: a description past the 4095 characters of one C99 string literal is refused, the tool and its length named
 - `715edc54` (2026-12-06) attr, disfil, in: a second file is refused by attr and disfil, and output=, out= and -o write the report to the file named
