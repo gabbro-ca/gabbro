@@ -31,11 +31,13 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -713,6 +715,8 @@ def action_slips(gb, env):
 
 ## a slow python action and a slow tool, the tool a script that waits
 ## and writes its output, the last of its arguments without an =.
+## each says in a file that it has started, act.go and tool.go, which
+## is what a check waits for before it interrupts (issue #427).
 INTFLOW = '''\
 import os
 import time
@@ -720,6 +724,7 @@ from pathlib import Path
 from gabbro.flow import Task, ToolInfo
 
 def slow(inputs, output, params):
+    Path('act.go').write_text('')
     time.sleep(params['s'])
     Path(output).write_text('written to the end')
 
@@ -732,10 +737,43 @@ def build(f):
 '''
 
 SLOWTOOL = '''#!/bin/sh
+: > tool.go
 sleep 30
 for a; do case "$a" in *=*) ;; *) out=$a ;; esac; done
 echo written > "$out"
 '''
+
+
+def interrupt(p):
+    '''an interrupt to a run's process group, as a terminal's Ctrl-C
+    sends it; nothing when the run has ended already.'''
+    try:
+        os.killpg(p.pid, signal.SIGINT)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def wait_for(sign, p, limit=120.0):
+    '''wait for a sign of where a run is (a file a task writes, a line
+    on its stderr) and not for a clock time, which on a loaded machine
+    falls anywhere, inside gb's own start-up too (issue #427). false
+    when the run ended or the limit passed and the sign never came.'''
+    end = time.monotonic() + limit
+    while not sign():
+        if p.poll() is not None or time.monotonic() > end:
+            return sign()
+        time.sleep(0.01)
+    return True
+
+
+def ended(p, limit=120.0):
+    '''a run's stdout and stderr once it has ended; a run that does
+    not end within the limit is killed with its group.'''
+    try:
+        return p.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        return p.communicate()
 
 
 def interrupts(gb, env):
@@ -744,36 +782,50 @@ def interrupts(gb, env):
     interrupted and what was running, the status of an interrupt, and
     no output left without its sidecar, at one task at a time and in
     a pool, where an action that was running finishes and is recorded,
-    and a second interrupt stops the wait and removes its output.'''
-    import signal
-    import time
+    and a second interrupt stops the wait and removes its output.
+    each interrupt is sent on a sign of where the run is (issue #427):
+    the first once the tasks have said they started, both of them in
+    a pool and the first of them one at a time, the second once the
+    run has said it waits.'''
     work = Path(tempfile.mkdtemp(prefix='gb-int-'))
+    go   = [work / 'act.go', work / 'tool.go']
+    errf = work / 'run.err'
     try:
         (work / 'slowtool.sh').write_text(SLOWTOOL)
         (work / 'slowtool.sh').chmod(0o755)
-        for jobs, s, sigs in (('2', 3, (1.5,)), ('2', 30, (1.5, 2.0)),
-                              ('1', 30, (1.5,))):
+        for jobs, s, n in (('2', 3, 1), ('2', 30, 2), ('1', 30, 1)):
             (work / 'flow.py').write_text(INTFLOW % {'s': s})
             shutil.rmtree(work / '.gabbro', ignore_errors=True)
-            t0 = time.monotonic()
-            p  = subprocess.Popen([str(gb), 'run', '--jobs', jobs], cwd=work,
-                                  env=env, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, text=True,
-                                  start_new_session=True)
-            for at in sigs:
-                time.sleep(max(0.0, t0 + at - time.monotonic()))
-                os.killpg(p.pid, signal.SIGINT)
-            try:
-                out, err = p.communicate(timeout=60)
-            except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
-                out, err = p.communicate()
+            began = all if jobs == '2' else any
+            signs = [('the tasks started',
+                      lambda: began(g.exists() for g in go)),
+                     ('the run said it waits',
+                      lambda: 'interrupted; waiting' in errf.read_text())]
+            lost  = []
+            with open(errf, 'w') as fe:
+                p = subprocess.Popen([str(gb), 'run', '--jobs', jobs],
+                                     cwd=work, env=env, stderr=fe,
+                                     stdout=subprocess.DEVNULL,
+                                     start_new_session=True)
+                for what, sign in signs[:n]:
+                    if not wait_for(sign, p):
+                        lost.append(what)
+                        break
+                    ## the engine is a statement or two from waiting
+                    ## on what it started, or on what it said
+                    time.sleep(0.2)
+                    interrupt(p)
+                t0 = time.monotonic()
+                ended(p, 5 if lost else 60)
             took = time.monotonic() - t0
-            how  = f'--jobs {jobs}, {len(sigs)} interrupt(s)'
+            err  = errf.read_text()
+            how  = f'--jobs {jobs}, {n} interrupt(s)'
             check(f'an interrupted run says so in lines, {how}',
-                  p.returncode == 130 and 'Traceback' not in err
+                  not lost and p.returncode == 130 and 'Traceback' not in err
                   and 'interrupted while' in err and took < 20,
-                  f'exit {p.returncode} after {took:.1f} s: {err}')
+                  (f'no sign that {lost[0]}; ' if lost else '')
+                  + f'exit {p.returncode}, {took:.1f} s after the last '
+                    f'interrupt: {err}')
             bare = [o for o in ('act.txt', 'tool.txt')
                     if (work / o).exists()
                     != (work / f'{o}.prov.json').exists()]
@@ -787,6 +839,101 @@ def interrupts(gb, env):
             for o in ('act.txt', 'tool.txt'):
                 for f in (work / o, work / f'{o}.prov.json'):
                     f.unlink(missing_ok=True)
+            for g in go:
+                g.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## a flow file that says in a file that it is being loaded and then
+## waits, so that an interrupt reaches gb while it is still starting.
+EARLYFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+Path('loading').write_text('')
+time.sleep(20)
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name='a', tool='mk', inputs=[], output='a.txt', action=mk))
+'''
+
+## python's own start held up: site imports the sitecustomize it finds
+## on the path, and this one says so in a file and waits for another.
+HOLDSITE = '''\
+import os
+import time
+open(%(at)r, 'w').close()
+for _ in range(3000):
+    if os.path.exists(%(go)r):
+        break
+    time.sleep(0.01)
+'''
+
+
+def early_interrupts(gb, env):
+    '''an interrupt that reaches a flow verb while it is still
+    starting (issue #427) ends in the one line and the status of an
+    interrupt, never in a traceback: while python itself comes up,
+    held there by a sitecustomize; while the flow file loads; and at
+    moments spread from the launcher's first instant to the load,
+    where the one ending besides the line is the signal's own, with
+    nothing said, before the launcher has run its first statement.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-early-'))
+    line = 'interrupted\n'
+    try:
+        (work / 'flow.py').write_text(EARLYFLOW)
+
+        def start(verb, env=env):
+            return subprocess.Popen([str(gb), verb], cwd=work, env=env,
+                                    stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True,
+                                    start_new_session=True)
+
+        (work / 'site').mkdir()
+        (work / 'site' / 'sitecustomize.py').write_text(
+            HOLDSITE % {'at': str(work / 'starting'), 'go': str(work / 'go')})
+        p    = start('plan', dict(env, PYTHONPATH=str(work / 'site')))
+        seen = wait_for((work / 'starting').exists, p)
+        interrupt(p)
+        (work / 'go').write_text('')
+        _, err = ended(p)
+        check('an interrupt while python starts is said in one line',
+              seen and p.returncode == 130 and err == line,
+              ('' if seen else 'python never said it was starting; ')
+              + f'exit {p.returncode}: {err}')
+
+        for verb in ('plan', 'run'):
+            (work / 'loading').unlink(missing_ok=True)
+            t0   = time.monotonic()
+            p    = start(verb)
+            seen = wait_for((work / 'loading').exists, p)
+            span = time.monotonic() - t0
+            interrupt(p)
+            _, err = ended(p)
+            check(f'an interrupt while the flow file loads is said in '
+                  f'one line, gb {verb}',
+                  seen and p.returncode == 130 and err == line,
+                  ('' if seen else 'the flow file was never loaded; ')
+                  + f'exit {p.returncode}: {err}')
+            bad = []
+            for k in range(8):
+                at = span * k / 8
+                t0 = time.monotonic()
+                p  = start(verb)
+                time.sleep(max(0.0, t0 + at - time.monotonic()))
+                interrupt(p)
+                _, err = ended(p)
+                if not (p.returncode == 130 and err == line
+                        or p.returncode == -signal.SIGINT and not err):
+                    bad.append(f'at {at:.3f} s: exit {p.returncode}: {err}')
+            check(f'an interrupt at any of 8 early moments of gb {verb} '
+                  f'ends in the line or by the signal, never in a '
+                  f'traceback', not bad, '\n'.join(bad))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1833,6 +1980,7 @@ def main():
     missing_inputs(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
+    early_interrupts(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

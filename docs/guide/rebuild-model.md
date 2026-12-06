@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 01:35 MST
+Updated 2026-12-06 02:53 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -40,7 +40,10 @@ of a pool, so the run says which tasks it waits for and records each
 as it finishes; a second interrupt ends the wait and removes their
 outputs. One task at a time, the action takes the interrupt where it
 is and its output is removed. The run says in a line or two that it
-was interrupted and what was running, and exits with status 130.
+was interrupted and what was running, and exits with status 130. An
+interrupt that comes earlier, while `gb` is still starting or the flow
+file is being loaded, ends any verb in the one line `interrupted`,
+with the same status.
 
 ## The task key
 
