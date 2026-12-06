@@ -136,15 +136,19 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `18fb581d` (2026-12-05) Merge flow-plan-checks into f-batch-1: a plain task of a tool whose positionals are all inputs names its output with output= (#416), and the cookbook and docstring follow-ups; HISTORY kept newest first
+- `ec98fbd4` (2026-12-05) ddreloc: the lines of relocate_dd that name the events left out are aligned
 - `bcfb2ebb` (2026-12-05) Merge flow-plan-checks: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it (closes #295); a plain task's and an action's parameters count as writing a file, a missing side output reruns its writer, and a python action is labeled tool='py' in the docstring example and getting started; HISTORY kept newest first
 - `17cc9f7c` (2026-12-05) docs: the gabbro.flow docstring example drops a tool registration nothing uses
 - `4d18072d` (2026-12-05) docs: the python cookbook says when the engine remakes a second file a function writes
 - `abe26da2` (2026-12-05) flow: a plain task of a tool whose positionals are all inputs names its output with output=
+- `d9cd0ee9` (2026-12-05) ddreloc: an event left out of the system is in no pair
 - `5489b202` (2026-12-05) docs: the gabbro.flow docstring example and getting started label a python action tool='py'
+- `c32cd5f5` (2026-12-05) ddreloc: an event that hypo= gives over a column with no ground is left out and counted
 - `34a17aaa` (2026-12-05) flow: a missing side output reruns the task that writes it
 - `1ea30389` (2026-12-05) flow: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it
 - `804b8b18` (2026-12-05) flow: a plain task's and an action's string parameters count as writing a file, as a stage's do
 - `11d08c91` (2026-12-05) Merge flow-plan-checks: a pipeline stage takes output= and verbose= and refuses the options the engine sets (closes #289), a plain task's tool and parameters are checked at plan time (closes #286), a task with an action labeled with a tool's name is refused at plan time (closes #281), and a file a task writes through a parameter is its product (closes #243); HISTORY kept newest first
+- `98302d14` (2026-12-05) ddreloc: the summary line counts the events held on a face of the grid and on the ground limit
 - `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
 - `0d0049c3` (2026-12-05) Merge flow-run-output into flow-plan-checks: round 10 and the run-output fixes under the plan checks (#241, #245, with #398, #299, #343 and batch F from round 10); HISTORY kept newest first
 - `d9a25bb1` (2026-12-05) tests: the smoke check of find's one row for smooth's rect1 to rect9 counts the rows under smooth alone

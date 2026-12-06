@@ -31,13 +31,17 @@ differences through the travel-time fields, four weighted rows tying
 the mean change of the events in the system to zero, the weights cut
 and then reweighted by Tukey's biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
-the grid of the fields, and an event that hypo= gives off the grid is
-left out and written as given. With pairs= the rows are given, in
-place of finding them. numpy only.
+the grid of the fields, and an event that hypo= gives off the grid,
+or over a column of ground= with no ground, is left out and written as
+given. With pairs= the rows are given, in place of finding them. numpy
+only.
 
 run() reports each iteration on the logger at DEBUG and the summary
 at INFO; the command line prints the first with verbose=y, and the
-second always. Its inputs reach the arithmetic (hypocore) as hypoloc's
+second always. The summary counts the events relocated, those of
+hypo= left out, and those relocated onto a face of the grid of the
+fields or onto the ground limit, which are held there and written as
+relocated. Its inputs reach the arithmetic (hypocore) as hypoloc's
 do: by path, a store held elsewhere written to a temporary folder of
 the call's own first.
 '''
@@ -164,9 +168,11 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
                 ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
             else:
                 ppos = pos0
-            prs = hc.make_pairs(ppos, pk, n_ev, par)
+            ## an event that hypo= gives off the grid or over a column with no ground is in no pair
+            prs = hc.make_pairs(ppos, pk, n_ev, par, np.logical_or(*hc.left_out(model, pos0)))
         mult  = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
-        if prs['n_pairs'] == 0:
+        ## where the only pairs were those of such events, relocate_dd refuses in a line that counts them
+        if prs['n_pairs'] == 0 and not prs.get('n_out'):
             hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
 
         def say(st):
@@ -186,6 +192,12 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
+    if dc['void'].any():
+        gone += f'; {int(dc["void"].sum())} of hypo= over a column with no ground, written as given'
+    ## an event relocated onto a face of the grid or onto the ground limit is held there, and counted
+    for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
+                     (int(dc['limit'].sum()), 'the ground limit')):
+        gone += f'; {n} held on {where}' if n else ''
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '
              f'{len(prs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s{gone}')
     if odt == '=f4':
