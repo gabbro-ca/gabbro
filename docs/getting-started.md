@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 22:05 MST
+Updated 2026-12-05 22:50 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -457,13 +457,16 @@ names it. Every other input is handed to the first tool of the
 pipeline by position, and a tool that reads one input takes a second
 positional as its output and writes over it: list a file in
 `inputs=` only when the first tool reads it or a parameter names it,
-never to order two tasks. A file a stage writes through a parameter
-(`winselect keepout=idx.rsf`) needs no declaring: a task that lists
-it in `inputs=` runs after the task whose stage names it, and reruns
-when the file changes. Where a pipeline is the
+never to order two tasks. A file a task writes through a parameter
+(`winselect keepout=idx.rsf`, `convert hdr=hdr.rsf`) needs no
+declaring: a task that lists it in `inputs=` runs after the task
+whose parameter names it, and reruns when the file changes. An input
+that is missing and that no task makes (a misspelt name) stops
+`gb plan` and `gb run` before anything runs, naming the task and the
+file. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
-(`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
+(`f.add(Task(..., tool='py', action=fn))`)
 remains for tasks no tool covers, and `guide/python-cookbook.md`
 says what such a function receives, what it must write, and what
 makes the engine run it again. A flow imports its own helper

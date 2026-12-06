@@ -1161,20 +1161,22 @@ class Flow:
     def _param_paths(task):
         '''the values that may name a file a task writes through a
         parameter (issue #243): every string parameter of its
-        pipeline's stages. a plain task's and an action's params are
-        not counted.'''
-        dicts = [ps for _, ps in task.pipeline] if task.pipeline else []
+        pipeline's stages, or of a plain task or an action (a tool's
+        convert hdr=, a second file a function writes).'''
+        dicts = [ps for _, ps in task.pipeline] if task.pipeline else \
+            [task.params]
         return [normpath(v) for d in dicts for v in d.values()
                 if isinstance(v, str) and v]
 
     def side_outputs(self):
         '''{path: the task that writes it through a parameter} (issue
         #243): a file in some task's inputs= that no task outputs and
-        that is the value of a string parameter of another task's
-        stage, which does not list it among its own inputs. that task
-        is the file's producer: its readers are ordered after it and
-        digest the file after it ran. two tasks writing one file so
-        are refused, naming both and a reader.'''
+        that is the value of a string parameter of another task (of
+        a stage, a plain task or an action), which does not list it
+        among its own inputs. that task is the file's producer: its
+        readers are ordered after it and digest the file after it
+        ran. two tasks writing one file so are refused, naming both
+        and a reader.'''
         if self._side is not None:
             return self._side
         read = {}
@@ -1716,6 +1718,13 @@ class Flow:
         except FileNotFoundError as exc:
             return f'input {exc.filename} is missing', None
 
+        ## a file the task writes through a parameter that a reader
+        ## needs is its product too (side_outputs): gone, it is made
+        ## again by running the task, as a lost output is
+        for path, writer in self.side_outputs().items():
+            if writer is task and not Path(path).exists():
+                return f'its side output {path} is missing', parts
+
         cached = self.cache.get_task(self._key(parts))
         if cached is None:
             return self._explain_miss(task, parts), parts
@@ -1830,6 +1839,23 @@ class Flow:
         except OSError:
             return False
         return True
+
+    def check_inputs(self):
+        '''refuse a flow in which a task reads a file that is missing
+        and that no task produces (issue #295), naming the first such
+        input in dependency order: gb plan says so and exits 1, and
+        gb run starts nothing, where it used to run every task before
+        the one that cannot. plan() itself does not refuse, so that
+        gb status and gb why still report on such a flow.'''
+        self.validate()
+        for t in self._toposort():
+            for inp in t.inputs:
+                if self.producer(inp) is None and not Path(inp).exists():
+                    raise FlowError(f'task {t.name}: input {inp} is missing '
+                                    f'and no task produces it, as its '
+                                    f'output or through a parameter naming '
+                                    f'it; correct the name in inputs=, or '
+                                    f'put the file in place before the run')
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
@@ -1967,7 +1993,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
-        self.validate()
+        self.check_inputs()
         self.cache.absorb_pending(self._reconcile)
         self.run_errors = []
         if jobs is None:

@@ -135,6 +135,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5489b202` (2026-12-05) docs: the gabbro.flow docstring example and getting started label a python action tool='py'
+- `34a17aaa` (2026-12-05) flow: a missing side output reruns the task that writes it
+- `1ea30389` (2026-12-05) flow: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it
+- `804b8b18` (2026-12-05) flow: a plain task's and an action's string parameters count as writing a file, as a stage's do
 - `11d08c91` (2026-12-05) Merge flow-plan-checks: a pipeline stage takes output= and verbose= and refuses the options the engine sets (closes #289), a plain task's tool and parameters are checked at plan time (closes #286), a task with an action labeled with a tool's name is refused at plan time (closes #281), and a file a task writes through a parameter is its product (closes #243); HISTORY kept newest first
 - `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
 - `0d0049c3` (2026-12-05) Merge flow-run-output into flow-plan-checks: round 10 and the run-output fixes under the plan checks (#241, #245, with #398, #299, #343 and batch F from round 10); HISTORY kept newest first

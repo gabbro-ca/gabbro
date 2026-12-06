@@ -59,6 +59,7 @@ from gabbro import tools as T                                      # noqa: E402
 from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
                          FlowError, ProcError, ProcExecutor, Task, ToolInfo,
                          describe, resolve)
+from gabbro.flow.graph import ActionError                          # noqa: E402
 
 fails  = []
 checks = 0
@@ -819,6 +820,110 @@ def main():
           got == f"tasks 'quiet' and 'quiet1' both write {idx} through a "
                  f"parameter, and task 'loud' reads it; one task per "
                  f"output", got)
+
+    ## a plain task and an action write through a parameter as a stage
+    ## does (ruled 2026-12-05): the reader, declared first, runs after
+    ## either writer.
+    def clear_side():
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+
+    def plain_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        f.add(Task(name='quiet', tool='winselect', inputs=[str(win)],
+                   output=str(sw / 'quiet.rsf'),
+                   params={'keep': 50, 'keepout': str(idx)}))
+        return f
+
+    def write_side(inputs, output, params):
+        Path(params['side']).write_text('side\n')
+        Path(output).write_text('main\n')
+
+    def read_side(inputs, output, params):
+        Path(output).write_text(Path(inputs[0]).read_text().upper())
+
+    def action_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=write_side))
+        return f
+
+    for what, make, done_ok in (
+            ('a plain task', plain_writer,
+             lambda: windows(sw / 'loud.rsf') == 3),
+            ('an action', action_writer,
+             lambda: (sw / 'read.txt').read_text() == 'SIDE\n')):
+        for jobs in (1, 2):
+            clear_side()
+            f = make()
+            try:
+                done, err = f.run(executor=DispatchExecutor(f), jobs=jobs), ''
+            except (FlowError, ProcError, ActionError) as exc:
+                done, err = 0, str(exc)
+            check(f'the reader of a file {what} writes through a parameter '
+                  f'runs after it (jobs={jobs})',
+                  done == 2 and done_ok() and make().stale() == set(),
+                  f'ran {done}: {err}')
+
+    ## a side output deleted is made again by its writer, as a lost
+    ## output is (ruled 2026-12-05, item 11): the plan names it, the
+    ## run reruns the writer, and the reader is judged on the file
+    ## the writer made, the same bytes here, so it is up to date.
+    clear_side()
+    f = side_flow()
+    f.run(executor=ProcExecutor(f))
+    idx.unlink()
+    f = side_flow()
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a deleted side output reruns its writer; its reader, given '
+          'the same bytes, stays current',
+          reasons.get('quiet') == f'its side output {idx} is missing'
+          and reasons.get('loud') == 'upstream quiet will rebuild'
+          and done == 1 and idx.exists() and side_flow().stale() == set()
+          and windows(sw / 'loud.rsf') == 3,
+          f'{reasons} ran {done}: {err}')
+
+    ## a writer that leaves its side file unwritten is run again by
+    ## every run: its reader fails, and the next plan names the file
+    def never_side(inputs, output, params):
+        Path(output).write_text('main\n')
+
+    def unwritten():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=never_side))
+        return f
+
+    clear_side()
+    said = []
+    for _ in range(2):
+        f = unwritten()
+        try:
+            f.run(executor=DispatchExecutor(f), jobs=1)
+        except ActionError:
+            pass
+        said.append({t.name: r for t, _, r in unwritten().plan()}
+                    .get('writer'))
+    check('a writer that leaves its side file unwritten reruns each run',
+          said == [f'its side output {sw / "side.txt"} is missing'] * 2
+          and (sw / 'main.txt').exists(), repr(said))
 
     ## the universal options in a pipeline stage (issue #289): out= and
     ## output= are taken on the last stage naming the task's output,

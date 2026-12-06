@@ -24,7 +24,7 @@ own.
     f.tool(ToolInfo(name='window', tool_id='window@0.1',
                     binary='/usr/local/bin/gbwindow',
                     defaults={'squeeze': True}))
-    f.add(Task(name='w0', tool='window', inputs=['a.rsf'],
+    f.add(Task(name='w0', tool='py', inputs=['a.rsf'],
                output='b.rsf', params={'n1': 400}, action=run_window))
 
     f.plan()          # what would run, and why

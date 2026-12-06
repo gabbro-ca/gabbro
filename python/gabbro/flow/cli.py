@@ -217,6 +217,8 @@ def load_flow(file, workdir, traceback=False):
 ## ---- the verbs ----------------------------------------------------------
 
 def cmd_plan(flow, args):
+    ## a task that cannot run stops the plan (issue #295)
+    flow.check_inputs()
     plan = flow.plan(verify=args.verify)
     if args.json:
         print(json.dumps([{'task': t.name, 'output': t.output,
