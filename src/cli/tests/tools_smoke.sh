@@ -34,14 +34,15 @@ PY=$(command -v python3 || true)
 ## had its line) is ended by SIGPIPE without a word while the signal
 ## has its default action. slurm starts its tasks with SIGPIPE
 ## ignored, the linux ci legs ran make test so, and a shell cannot
-## restore a signal ignored when it started (posix): each such stage
-## then says "Broken pipe" on stderr, which the guard below counts
-## against the check (issue #312). so the script runs itself once more
-## with SIGPIPE at its default action and unblocked, through python3
-## when there is one; python ignores SIGPIPE and SIGXFSZ as it starts,
-## so both go back to their default before the exec. without python3
-## the check below that a writer whose reader has gone ends without a
-## word says what is wrong.
+## restore a signal ignored when it started (posix): a stage that is
+## not a tool of the launcher (printf, sed, cat) then says "Broken
+## pipe" on stderr, which the guard below counts against the check
+## (issue #312); the launcher's own tools give the signal its default
+## action back themselves (issue #418). so the script runs itself once
+## more with SIGPIPE at its default action and unblocked, through
+## python3 when there is one; python ignores SIGPIPE and SIGXFSZ as it
+## starts, so both go back to their default before the exec. without
+## python3 the guard names the line such a stage printed.
 if [ -z "${TOOLS_SMOKE_SIGPIPE:-}" ] && [ -n "$PY" ] && [ -f "$0" ] \
     && "$PY" -c '' > /dev/null 2>&1; then
     TOOLS_SMOKE_SIGPIPE=default
@@ -130,6 +131,19 @@ refuses() {
 ## reader that reads nothing, so every run meets the case.
 check "a writer whose reader has gone ends without a word" "" \
     "$( ("$GB"spike n1=1000000 | true) 2>&1)"
+
+## the same pipe started with SIGPIPE ignored, as every task of a
+## slurm job is: the launcher gives the signal its default action
+## back as a tool starts, so the writer is ended by it there too,
+## by link and by name, and says nothing (issue #418).
+check "a writer started with SIGPIPE ignored ends without a word" "" \
+    "$( (trap '' PIPE; "$GB"spike n1=1000000 | true) 2>&1)"
+check "and is ended by the signal, by link and by name" "141 141" \
+    "$( (trap '' PIPE
+         { "$GB"spike  n1=1000000; echo $? > "$WORK/sigpipe_link.rc"; } | true
+         { "$GB" spike n1=1000000; echo $? > "$WORK/sigpipe_name.rc"; } | true
+        ) > /dev/null 2>&1
+        echo "$(cat "$WORK/sigpipe_link.rc") $(cat "$WORK/sigpipe_name.rc")")"
 
 
 # a 3x2 file of known values, written by hand so the expectations below

@@ -11,6 +11,7 @@
  * Provenance: original work.
  */
 #include <regex.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -287,6 +288,14 @@ int main(int argc, char **argv)
 
     gbcli_set_argv0(argv[0]);
     gbcli_build_hash = gb_tool_build_hash;
+
+    /* a writer whose reader has gone is ended by SIGPIPE without a
+     * word. a task of a slurm job starts with the signal ignored,
+     * which no shell under it can undo, and the write then fails
+     * with "Broken pipe" at exit 1: so the signal gets its default
+     * action back here, and a pipeline reads the same inside a job
+     * as outside one (issue #418). */
+    signal(SIGPIPE, SIG_DFL);
 
     /* argv[0] dispatch: <prefix>in resolves to the `in` tool. a link
      * named after no tool (stale, from a removed one) says so, rather

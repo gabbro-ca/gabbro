@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-05 21:14 MST
+Updated 2026-12-05 22:53 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -416,18 +416,27 @@ signal it was started with ignored. Inside such a task, a stage of a
 pipeline whose reader has gone (a later `head`, a `window` that has
 its rows, or a stage that refused its input) is not ended quietly by
 the signal, as it is in a shell started the usual way: its next write
-fails, and it says so and exits 1.
+fails, and it says so, in a line that ends with `Broken pipe`, and
+exits 1.
 
-```text
-spike: cannot write binary: Broken pipe
-```
+gabbro's tools do not leave this to the shell. `gb` gives SIGPIPE its
+default action back as each tool starts, called by name (`gb spike`)
+or by link (`gbspike`), so a tool whose reader has gone ends without
+a word inside a job as it does outside one. A flow is not affected
+either: `gb run` starts each stage with SIGPIPE's default action under
+every executor.
 
-The line is harmless when a later stage stopped on purpose; when one
-refused, its own message, printed before, names the cause. A flow is
-not affected: `gb run` starts each stage with SIGPIPE's default action
-under every executor. To run a pipeline script of your own with the
-default action inside a job, start it through GNU `env` (coreutils
-8.31 or later):
+Two kinds of stage are outside that. A python-backed tool (`gbgrey`,
+`gbrayleigh` and the others whose manual says so) behaves the same in
+a job as out of one for a reason of its own: python ignores SIGPIPE
+itself as it starts, wherever it is started, so what `gb` does to the
+signal changes nothing for it. A stage that is not gabbro's (`cat`,
+`awk`, a script of your own) meets the signal as the job left it, and
+inside a job says `Broken pipe`. That line is harmless when a later
+stage stopped on purpose; when one refused, its own message, printed
+before, names the cause. To run a pipeline script of your own with
+the default action inside a job, start it through GNU `env`
+(coreutils 8.31 or later):
 
 ```sh
 srun -n1 env --default-signal=PIPE bash pipeline.sh
