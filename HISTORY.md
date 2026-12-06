@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cc3fd38a` (2026-12-06) Merge flow-slurm-worker-input into f-batch-6: a batch job whose action ran code that is not the text of its file leaves the task unrecorded, as a local run does (part of #338); HISTORY kept newest first
 - `f36a7f2d` (2026-12-06) flow: a batch job whose action ran code that is not the text of its file leaves the task unrecorded, as a local run does
 - `d6ad543f` (2026-12-06) Merge flow-slurm-worker-input into f-batch-6: a batch job whose task has an input missing when it starts ends in the engine's sentence, not in a traceback (part of #295), and getting-started says what a positional beside an output an option names does (part of #282); HISTORY kept newest first
 - `9b06fd43` (2026-12-06) docs: the grammar of getting-started says what a positional no input reads does beside an output an option names
