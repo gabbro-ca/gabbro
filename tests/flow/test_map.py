@@ -205,13 +205,14 @@ def main():
     ## trust says that the bytes do not change, not that they are
     ## there: the binary of a fetched split file that a purge took is
     ## named by the plain plan, under either trust, where the plan
-    ## had said nothing until verify='hash'. the binary is moved
-    ## aside inside the work directory and put back.
+    ## had said nothing until verify='hash'; without trust it always
+    ## was [control]. the binary is moved aside inside the work
+    ## directory and put back.
     gone = work / 'raw' / 's01.rsf@'
     away = work / 's01.away'
     want = {'w-1': f'input {gone} is missing',
             'stack': 'upstream w-1 will rebuild'}
-    for trust in (True, 'stat'):
+    for trust in (True, 'stat', False):
         flow, _, _ = build_flow(work, trust=trust)
         stale = {t.name for t, need, _ in flow.plan() if need}
         check(f'trust={trust!r}: the plan is idle while every binary '
@@ -226,12 +227,31 @@ def main():
                     if need}
             check(f'trust={trust!r}: and says the same under '
                   f'verify=hash', said == want, repr(said))
+            ## and the run is refused before anything starts, by the
+            ## check gb plan and gb run make first
+            try:
+                flow.check_inputs()
+                said = 'no error'
+            except FlowError as exc:
+                said = str(exc)
+            check(f'trust={trust!r}: check_inputs refuses the flow, '
+                  f'naming the task, the header and its binary',
+                  said == f'task w-1: input {work / "raw" / "s01.rsf"} '
+                          f'names the binary {gone}, which is missing, and '
+                          f'no task produces it; fetch the raw data again, '
+                          f'or put the binary back before the run', said)
         finally:
             away.rename(gone)
         flow, _, _ = build_flow(work, trust=trust)
         stale = {t.name for t, need, _ in flow.plan() if need}
         check(f'trust={trust!r}: the plan is idle again once the binary '
               f'is back', stale == set(), repr(stale))
+        try:
+            flow.check_inputs()
+            check(f'trust={trust!r}: and check_inputs passes', True)
+        except FlowError as exc:
+            check(f'trust={trust!r}: and check_inputs passes', False,
+                  str(exc))
 
     ## ---- trust='stat', the D-hash ruling --------------------------
 

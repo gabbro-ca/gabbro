@@ -53,7 +53,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from . import keys
-from .cache import Cache, await_visible, digester, rsf_binary
+from .cache import HDR_MAX, Cache, await_visible, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -2008,16 +2008,48 @@ class Flow:
         input in dependency order: gb plan says so and exits 1, and
         gb run starts nothing, where it used to run every task before
         the one that cannot. plan() itself does not refuse, so that
-        gb status and gb why still report on such a flow.'''
+        gb status and gb why still report on such a flow.
+
+        a header that is there while the binary it names is gone is
+        such a file too (issue #237): raw data written split, after a
+        purge of the datapath. the task that reads it would be
+        started, fail at the tool, and take its earlier output with
+        it, and nothing makes raw data again, so the flow is refused
+        before anything starts, trusted input or not. a file longer
+        than a header may be is no header and is not read.'''
         self.validate()
         for t in self._toposort():
             for inp in t.inputs:
-                if self.producer(inp) is None and not Path(inp).exists():
+                if self.producer(inp) is not None:
+                    continue
+                if not Path(inp).exists():
                     raise FlowError(f'task {t.name}: input {inp} is missing '
                                     f'and no task produces it, as its '
                                     f'output or through a parameter naming '
                                     f'it; correct the name in inputs=, or '
                                     f'put the file in place before the run')
+                side = self._lost_binary(inp)
+                if side is not None:
+                    raise FlowError(f'task {t.name}: input {inp} names the '
+                                    f'binary {side}, which is missing, and '
+                                    f'no task produces it; fetch the raw '
+                                    f'data again, or put the binary back '
+                                    f'before the run')
+
+    @staticmethod
+    def _lost_binary(inp):
+        '''the binary the header inp names when that binary is not
+        there, else None. read from the file now, not from the plan's
+        memo, since the refusal is about the disk as it is.'''
+        try:
+            if os.path.isdir(inp) or os.path.getsize(inp) > HDR_MAX:
+                return None
+        except OSError:
+            return None
+        side = rsf_binary(inp)
+        if side is None or side.exists():
+            return None
+        return side
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''

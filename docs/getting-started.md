@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 07:41 MST
+Updated 2026-12-06 07:47 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -134,9 +134,12 @@ New here? The rules that keep data findable, in one place:
   nothing regenerates it once a purge takes that binary. Write raw
   data with `pack=y`, or keep it where nothing is purged. After a
   purge, `gb orphans --headers DIR` lists every split header under
-  `DIR` whose binary is gone, and `gb plan` and `gb status` name
-  every input of a flow whose binary is gone, one brought in with
-  `f.fetch` included.
+  `DIR` whose binary is gone. A flow that reads raw data whose binary
+  is gone, brought in with `f.fetch` or not, is stopped by `gb plan`
+  and `gb run` before anything runs, naming the header and its
+  binary; `gb status` and `gb why` name it too. The outputs already
+  made stay as they are, and the flow runs again once the raw data
+  is fetched again or the binary is put back.
 
 ## The file format
 
@@ -528,7 +531,8 @@ declaring: a task that lists it in `inputs=` runs after the task
 whose parameter names it, and reruns when the file changes. An input
 that is missing and that no task makes (a misspelt name) stops
 `gb plan` and `gb run` before anything runs, naming the task and the
-file. Where a pipeline is the
+file, and so does a header that no task makes whose binary is gone
+(raw data written split, after a scratch purge). Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., tool='py', action=fn))`)

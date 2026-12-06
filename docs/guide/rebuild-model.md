@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 07:41 MST
+Updated 2026-12-06 07:47 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -471,8 +471,14 @@ we trust the filesystem:
   tier, whatever its fingerprint does. Trust says that the bytes do
   not change, not that they are there: the stat tier still looks for
   the binary a trusted header names, by one stat and no read, and
-  when it is gone (a scratch purge took it) `gb plan`, `gb status`
-  and `gb why` say `input <the binary> is missing` (issue #237).
+  when it is gone (a scratch purge took it) `gb status` and `gb why`
+  say `input <the binary> is missing` (issue #237). `gb plan` and
+  `gb run` stop on such a flow before anything runs, naming the
+  task, the header and its binary, for a trusted input and for any
+  other header that no task makes: the task could not run, and its
+  earlier output would go with the failed run. Nothing is removed,
+  and the flow runs again once the raw data is fetched again or the
+  binary is put back.
 - **trusted by stat** (`f.fetch(..., trust='stat')`, or `--trust-by
   stat`): a trusted input whose first fingerprint is its stat alone
   (path, size, mtime), for an input too large to read even once per
@@ -881,7 +887,7 @@ a way to make it wrong if we do not know it:
   and the modification time of a fingerprint it trusts, and any edit
   to a trusted input, is invisible until `--verify hash`, as shown
   above. A trusted input whose binary is gone is not such an edit:
-  the plan names it at once. A rewrite at the same size in the second of a whole-second
+  `gb plan` names it at once. A rewrite at the same size in the second of a whole-second
   time is seen, since such a fingerprint is not trusted until the
   clock is two seconds past its time (issue #221). Keeping a trusted
   fingerprint's time takes a time put back, a filesystem whose clock

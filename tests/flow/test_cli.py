@@ -473,14 +473,19 @@ def build(f):
 
 
 def a_trusted_input_that_is_gone(gb, env):
-    '''gb plan, gb status and gb why name a fetched input whose
-    binary is gone (issue #237): raw data written split has its
-    binary under the datapath, a purge takes it, and no task makes it
-    again. trust says that the bytes do not change, not that they are
-    there; the plan said ok and the status done until --verify hash.
-    the binary is moved aside inside the work directory and put
-    back.'''
-    for trust in (True, 'stat'):
+    '''a fetched input whose binary is gone (issue #237): raw data
+    written split has its binary under the datapath, a purge takes
+    it, and no task makes it again. gb plan exits 1 and gb run starts
+    nothing, in one sentence that names the task, the header and its
+    binary, and every finished output is still there with its bytes
+    and its sidecar, with nothing recorded as failed; gb status and
+    gb why still report, with the binary as the reason. trust says
+    that the bytes do not change, not that they are there: under
+    either trust the plan said ok and the status done until --verify
+    hash, and gb run then lost a finished output to a task that could
+    not run, as it did at once for an input that is not trusted. the
+    binary is moved aside inside the work directory and put back.'''
+    for trust in (True, 'stat', False):
         work = Path(tempfile.mkdtemp(prefix='gb-purged-')).resolve()
         try:
             (work / 'rawdata').mkdir()
@@ -497,6 +502,10 @@ def a_trusted_input_that_is_gone(gb, env):
                 return subprocess.run([str(gb), *argv], cwd=work, env=env,
                                       capture_output=True, text=True)
 
+            def made():
+                return {f.name: f.read_bytes() for f in sorted(work.iterdir())
+                        if f.name.startswith(('sm-', 'stack.'))}
+
             p = gb_in('run', '--jobs', '1')
             check(f'trust={trust!r}: the flow over fetched raw data runs',
                   p.returncode == 0 and '3 task(s) ran' in p.stdout,
@@ -504,27 +513,37 @@ def a_trusted_input_that_is_gone(gb, env):
             p = gb_in('plan')
             check(f'trust={trust!r}: and plans idle',
                   p.returncode == 0 and '0 of 3' in p.stdout, p.stdout)
+            before = made()
+            check(f'trust={trust!r}: three outputs, each with its sidecar',
+                  len(before) == 6, repr(sorted(before)))
 
             gone = work / 'datapath' / 'shot1.rsf@'
             away = work / 'shot1.away'
             gone.rename(away)
             try:
-                why = f'input {gone} is missing'
-                p = gb_in('plan')
-                rows = [' '.join(l.split()) for l in p.stdout.splitlines()]
-                check(f'trust={trust!r}: gb plan names the fetched input '
-                      f'whose binary is gone',
-                      p.returncode == 0 and f'run sm-0 {why}' in rows
-                      and 'ok sm-1' in rows
-                      and 'run stack upstream sm-0 will rebuild' in rows
-                      and '2 of 3 task(s) would run' in rows,
-                      f'exit {p.returncode}: {p.stdout}{p.stderr}')
+                why  = f'input {gone} is missing'
+                want = (f'task sm-0: input rawdata/shot1.rsf names the '
+                        f'binary {gone}, which is missing, and no task '
+                        f'produces it; fetch the raw data again, or put '
+                        f'the binary back before the run')
+                for argv in (('plan',), ('plan', '--tree'),
+                             ('run', '--jobs', '1'), ('run', '--jobs', '2')):
+                    p = gb_in(*argv)
+                    check(f'trust={trust!r}: gb {" ".join(argv)} refuses '
+                          f'a fetched input whose binary is gone, nothing '
+                          f'started and nothing removed',
+                          p.returncode == 1 and want in p.stderr
+                          and made() == before,
+                          f'exit {p.returncode}: {p.stderr.strip()} '
+                          f'{sorted(made())}')
                 p = gb_in('status')
                 rows = [' '.join(l.split()) for l in p.stdout.splitlines()]
-                check(f'trust={trust!r}: gb status says stale, with the '
-                      f'reason',
+                check(f'trust={trust!r}: gb status still reports, stale '
+                      f'with the reason, and nothing is recorded as '
+                      f'failed',
                       p.returncode == 0 and f'stale sm-0 - {why}' in rows
-                      and 'done sm-1 -' in rows,
+                      and 'done sm-1 -' in rows
+                      and 'failed' not in p.stdout,
                       f'exit {p.returncode}: {p.stdout}{p.stderr}')
                 p = gb_in('why', 'sm-0')
                 check(f'trust={trust!r}: gb why gives it as the reason',
@@ -536,6 +555,13 @@ def a_trusted_input_that_is_gone(gb, env):
             check(f'trust={trust!r}: the plan is idle again once the '
                   f'binary is back',
                   p.returncode == 0 and '0 of 3' in p.stdout, p.stdout)
+            p = gb_in('run', '--jobs', '1')
+            check(f'trust={trust!r}: and gb run finds everything up to '
+                  f'date, the outputs as they were',
+                  p.returncode == 0
+                  and '0 task(s) ran, 3 up to date' in p.stdout
+                  and made() == before,
+                  f'exit {p.returncode}: {p.stdout}{p.stderr}')
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
