@@ -34,6 +34,7 @@ allows; the spec's conversion-rules section says exactly which
 nonconforming words are corrected instead of preserved.
 '''
 import builtins
+import os
 import struct
 from pathlib import Path
 
@@ -415,11 +416,13 @@ class SegyFile:
 
     def __init__(self, path, endian=None):
         self.path = Path(path)
-        size = self.path.stat().st_size
-        if size < REEL_LEN:
-            raise SegyError(f'{path}: {size} bytes is shorter than the '
-                            f'3,600-byte reel header')
+        ## opened before it is measured: a folder, or a file we may
+        ## not read, is refused as that and not as a short file (#395)
         with builtins.open(self.path, 'rb') as fh:
+            size = os.fstat(fh.fileno()).st_size
+            if size < REEL_LEN:
+                raise SegyError(f'{path}: {size} bytes is shorter than '
+                                f'the 3,600-byte reel header')
             head = fh.read(REEL_LEN)
         self.text_bytes = head[:TEXT_LEN]
         block = head[TEXT_LEN:]

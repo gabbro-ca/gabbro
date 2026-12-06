@@ -12,10 +12,11 @@ gbinterleave [axis=2] a.rsf b.rsf ... > out.rsf
 
 Every input must share one shape and one format; the axis
 grows by the input count, its planes alternating a1 b1 a2
-b2 ... The standard input joins only where a '-' names it.
-The output is the standard output or -o; positionals are
-all inputs. The inputs stream one plane at a time; nothing is
-held whole.
+b2 ... The standard input joins only where a '-' names it:
+without one, a pipe or a file on the standard input is not
+read, and one line on stderr says so. The output is the
+standard output or -o; positionals are all inputs. The inputs
+stream one plane at a time; nothing is held whole.
 
 ## Inputs
 

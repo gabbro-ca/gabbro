@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 17:32 MST
+Updated 2026-12-05 23:14 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -136,10 +136,11 @@ parameters before anything runs.
 tool was run with no argument at all and stdin is a terminal; else 0.
 A tool with no argument and a file or a pipe on stdin runs.
 
-**`gbcli_usage`** prints the help on stderr: the summary, the usage
-lines, the description and the inputs, and with `full` set the
-parameters and the universal options as well. The version has no
-call: the tool prints its name and `GB_VERSION`.
+**`gbcli_usage`** prints the help. With `full` set, the help was
+asked for and is output: the text of `gb doc <tool>`, on stdout.
+Without it, it is the short usage of a bare call at a terminal, on
+stderr: the summary, the usage lines, the description and the inputs.
+The version has no call: the tool prints its name and `GB_VERSION`.
 
 ```c
 /* tools/clip/main.c */
@@ -293,6 +294,8 @@ const char *gbcli_pos (const gb_args *a, int i);
 
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
+
+void gbcli_stdin_unread(const gb_args *a, const char *prog);
 ```
 
 **`gbcli_input`** returns the path of input `idx`, counted from 0:
@@ -308,6 +311,14 @@ positional, the output's too: `tool a.rsf out.rsf` gives 2. The
 tools that take any number of inputs (`cat`, `add`, `interleave`)
 therefore take no output on the command line and write to stdout,
 `-o` or `out=`.
+
+**`gbcli_stdin_unread`** is for a tool whose inputs are its
+positionals alone. When a pipe or a regular file is on stdin and no
+input reads it, it prints one line on stderr in `prog`'s name
+(`cat: the standard input is a pipe and no - names it, so it is not
+read`, or `a file`); for `/dev/null`, a terminal or a closed stdin it
+prints nothing. It changes neither the exit status nor the output.
+`cat`, `add` and `interleave` call it before they open their inputs.
 
 **`gbcli_npos`** and **`gbcli_pos`** are the positionals as typed;
 `gbcli_pos` returns `NULL` past the last. No tool in `tools/` calls
@@ -589,7 +600,7 @@ it returns -1, with the message printed, for `device=cuda` when no
 gpu is usable and for a value that is not `auto`, `cpu` or `cuda`.
 
 **`gbcli_usage_head`** and **`gbcli_usage_tail`** print parts of the
-help, and **`gbcli_doc`** is what `gb doc <tool>` prints.
+help, and **`gbcli_doc`** is what `gb doc <tool>` and `--help` print.
 
 ## Other languages
 

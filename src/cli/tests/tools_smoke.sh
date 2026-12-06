@@ -34,14 +34,15 @@ PY=$(command -v python3 || true)
 ## had its line) is ended by SIGPIPE without a word while the signal
 ## has its default action. slurm starts its tasks with SIGPIPE
 ## ignored, the linux ci legs ran make test so, and a shell cannot
-## restore a signal ignored when it started (posix): each such stage
-## then says "Broken pipe" on stderr, which the guard below counts
-## against the check (issue #312). so the script runs itself once more
-## with SIGPIPE at its default action and unblocked, through python3
-## when there is one; python ignores SIGPIPE and SIGXFSZ as it starts,
-## so both go back to their default before the exec. without python3
-## the check below that a writer whose reader has gone ends without a
-## word says what is wrong.
+## restore a signal ignored when it started (posix): a stage that is
+## not a tool of the launcher (printf, sed, cat) then says "Broken
+## pipe" on stderr, which the guard below counts against the check
+## (issue #312); the launcher's own tools give the signal its default
+## action back themselves (issue #418). so the script runs itself once
+## more with SIGPIPE at its default action and unblocked, through
+## python3 when there is one; python ignores SIGPIPE and SIGXFSZ as it
+## starts, so both go back to their default before the exec. without
+## python3 the guard names the line such a stage printed.
 if [ -z "${TOOLS_SMOKE_SIGPIPE:-}" ] && [ -n "$PY" ] && [ -f "$0" ] \
     && "$PY" -c '' > /dev/null 2>&1; then
     TOOLS_SMOKE_SIGPIPE=default
@@ -52,6 +53,13 @@ for sig in (signal.SIGPIPE, signal.SIGXFSZ):
 signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGPIPE])
 os.execvp(sys.argv[1], sys.argv[1:])' sh "$0" "$@"
 fi
+## the standard input this script was started with is a terminal at a
+## prompt, a pipe under ci and /dev/null in a batch job, and a tool
+## that reads no stdin still looks at it: cat, add and interleave say
+## when a pipe or a file is there and no - names it (issue #248). so
+## every tool below starts on /dev/null, as a flow starts its first
+## stage, unless its check gives it an input.
+exec < /dev/null
 ## the python-backed tools need numpy; a python without it skips
 ## their checks out loud, so that `make test` stays true to the
 ## readme's "no python needed".
@@ -130,6 +138,19 @@ refuses() {
 ## reader that reads nothing, so every run meets the case.
 check "a writer whose reader has gone ends without a word" "" \
     "$( ("$GB"spike n1=1000000 | true) 2>&1)"
+
+## the same pipe started with SIGPIPE ignored, as every task of a
+## slurm job is: the launcher gives the signal its default action
+## back as a tool starts, so the writer is ended by it there too,
+## by link and by name, and says nothing (issue #418).
+check "a writer started with SIGPIPE ignored ends without a word" "" \
+    "$( (trap '' PIPE; "$GB"spike n1=1000000 | true) 2>&1)"
+check "and is ended by the signal, by link and by name" "141 141" \
+    "$( (trap '' PIPE
+         { "$GB"spike  n1=1000000; echo $? > "$WORK/sigpipe_link.rc"; } | true
+         { "$GB" spike n1=1000000; echo $? > "$WORK/sigpipe_name.rc"; } | true
+        ) > /dev/null 2>&1
+        echo "$(cat "$WORK/sigpipe_link.rc") $(cat "$WORK/sigpipe_name.rc")")"
 
 
 # a 3x2 file of known values, written by hand so the expectations below
@@ -721,8 +742,8 @@ check "neither wrote anything" "absent" \
 # and a file whose name starts with two dashes could not be named.
 check "help=y prints the help like --help" "0" \
     "$("$GB"spike n1=5 help=y >/dev/null 2>&1; echo $?)"
-check "and it is the help" "1" \
-    "$("$GB"spike n1=5 help=y 2>&1 >/dev/null | grep -c '^usage:')"
+check "and it is the help, on stdout" "1" \
+    "$("$GB"spike n1=5 help=y 2>/dev/null | grep -c '^usage:')"
 check "verbose=y is not stamped into provenance" "0" \
     "$("$GB"spike n1=5 verbose=y | grep -a '^# spike' | grep -c 'verbose')"
 check "--pack y is pack=y" 'in="stdin"' \
@@ -1706,10 +1727,108 @@ check "tool --version exits 0" "0" \
 check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 # --help carries the full generated reference, PLAN sect. 5.2.
-check "help ends with the generated reference" "1" \
-    "$("$GB"window --help 2>&1 | grep -c 'squeeze=true')"
+check "help carries the generated reference" "1" \
+    "$("$GB"window --help 2>/dev/null | grep -c 'squeeze=true')"
 check "help shows the universal options too" "1" \
-    "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
+    "$("$GB"cp --help 2>/dev/null | grep -c 'universal options:')"
+# a help that was asked for is output: --help, -h and help=y print on
+# stdout the bytes gb doc prints, for every tool of gb list, and
+# nothing on stderr, so the sentence under the universal options is
+# true through either door (issue #257).
+check "--help is gb doc on stdout for every tool, by link and by name" "" \
+    "$("$GB" list | while read -r name rest; do
+           tool=${name#"$PREFIX"}
+           "$GB" doc "$tool" > "$WORK/doc.out"
+           "$BUILD/$name" --help > "$WORK/help.out" 2> "$WORK/help.err" \
+               || echo "$name --help exits $?"
+           cmp -s "$WORK/doc.out" "$WORK/help.out" \
+               || echo "$name --help is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$name --help writes on stderr"
+           "$GB" "$tool" help=y 2>> "$WORK/help.err" | cmp -s - "$WORK/doc.out" \
+               || echo "$PREFIX $tool help=y is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$PREFIX $tool help=y writes on stderr"
+       done)"
+check "-h is --help" "0" \
+    "$("$GB"window -h 2>&1 | cmp -s - "$WORK/doc_bare.txt"; echo $?)"
+both="\`${PREFIX}window --help\` and \`$PREFIX doc window\` print this text; "
+check "the sentence under the universal options names both doors" "1 1" \
+    "$("$GB"window --help | grep -c "^$both") $("$GB" doc window | grep -c "^$both")"
+check "the launcher's help says doc and --help are one manual" "1 1" \
+    "$("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX doc <tool>  *a tool's manual, on stdout") $("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX <tool> --help  *the same manual")"
+# the short usage answers a slip, a bare call at a terminal, and stays
+# on stderr at exit 1 with nothing on stdout.
+onpty() {
+    # onpty <seconds> <tool> [args...]: the tool with its standard
+    # input on a pseudo-terminal nobody types at, its stdout in
+    # pty.out and its stderr in pty.err. prints the exit status, or
+    # "waits" when the tool was still reading after the seconds given
+    # (it is stopped then), or "nopty" where the machine has no
+    # pseudo-terminal.
+    _wait=$1
+    shift
+    "$PY" -c '
+import os, subprocess, sys
+wait, work, argv = float(sys.argv[1]), sys.argv[2], sys.argv[3:]
+try:
+    m, s = os.openpty()
+except (AttributeError, OSError):
+    print("nopty")
+    sys.exit(0)
+with open(work + "/pty.out", "wb") as out, open(work + "/pty.err", "wb") as err:
+    p = subprocess.Popen(argv, stdin=s, stdout=out, stderr=err)
+    os.close(s)
+    try:
+        print(p.wait(timeout=wait))
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        print("waits")
+os.close(m)
+' "$_wait" "$WORK" "$@"
+}
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "a bare call at a terminal keeps the short usage on stderr, exit 1" "1 0 1 0" \
+    "$(onpty 10 "$GB"window) $(wc -c < "$WORK/pty.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/pty.err") $(grep -c '^universal options:' "$WORK/pty.err")"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
+# ---- an input on stdin that no - names -------------------------------
+# cat, add and interleave read their positionals alone, so a call
+# ported without the - never reads what was piped in. the result has a
+# plausible shape and the exit is 0, so the tool says it in one line,
+# for a pipe and for a file; the output and the exit status do not
+# change, and nothing is said for /dev/null (what a flow gives a first
+# stage), a closed descriptor, a terminal, or a - that reads the input
+# (issue #248).
+for t in cat add interleave; do
+    "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < /dev/null \
+        > "$WORK/unread_null.rsf" 2> "$WORK/unread_null.err"
+    check "$t with /dev/null on stdin says nothing" "0 0" \
+        "$? $(wc -c < "$WORK/unread_null.err" | tr -d ' ')"
+    check "$t says a pipe on stdin that no - names is not read" \
+        "0 $t: the standard input is a pipe and no - names it, so it is not read" \
+        "$(cat "$WORK/a.rsf" | "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_pipe.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t says a file on stdin that no - names is not read" \
+        "0 $t: the standard input is a file and no - names it, so it is not read" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_file.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t writes the same bytes whatever is on stdin" "0 0" \
+        "$(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_pipe.rsf"; echo $?) $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_file.rsf"; echo $?)"
+    check "$t with a closed stdin says nothing" "0 0 0" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" <&- 2> "$WORK/unread.err" > "$WORK/unread_shut.rsf"; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ') $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_shut.rsf"; echo $?)"
+    check "$t says nothing where a - names the pipe" "0 0" \
+        "$("$GB"cp < "$WORK/a.rsf" | "$GB$t" pack=y - "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ')"
+done
+check "interleave, one file short, says first that the pipe is not read" \
+    "1 interleave: the standard input is a pipe and no - names it, so it is not read interleave: between 2 and 64 inputs" \
+    "$("$GB"cp < "$WORK/a.rsf" | "$GB"interleave "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(tr '\n' ' ' < "$WORK/unread.err" | sed 's/ $//')"
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "cat with a terminal on stdin says nothing" "0 0" \
+    "$(onpty 10 "$GB"cat pack=y "$WORK/a.rsf" "$WORK/a.rsf") $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside

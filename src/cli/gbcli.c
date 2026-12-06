@@ -742,6 +742,29 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
+/* a pipe or a regular file on standard input that no input reads:
+ * cat, add and interleave take their inputs from the positionals
+ * alone, so a call ported without the - loses what was piped in, at
+ * exit 0 and with a plausible shape. one line says so and the tool
+ * goes on, since the call is valid (issue #248). /dev/null, a
+ * terminal and a closed descriptor are neither, so a flow's first
+ * stage and a batch job hear nothing. call it before the inputs
+ * open: a file opened on a closed descriptor 0 would be taken for
+ * the standard input. */
+void gbcli_stdin_unread(const gb_args *a, const char *prog)
+{
+    struct stat si;
+    int         i, n = gbcli_ninput(a);
+
+    for (i = 0; i < n; i++)
+        if (gbcli_input(a, i) == NULL) return;
+    if (fstat(STDIN_FILENO, &si) != 0)                    return;
+    if (!S_ISFIFO(si.st_mode) && !S_ISREG(si.st_mode))    return;
+    fprintf(stderr, "%s: the standard input is a %s and no - names it, "
+            "so it is not read\n", prog,
+            S_ISFIFO(si.st_mode) ? "pipe" : "file");
+}
+
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err)
 {
@@ -1307,16 +1330,23 @@ static void usage_tail(FILE *fp, const gb_tool *tool)
             uni[nuni++] = gb_universal_params[i];
     fprintf(fp, "\nuniversal options:\n");
     usage_rows(fp, uni, nuni);
-    fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
-            "is it as json.\n", GB_CLI_PREFIX, tool->name,
-            GB_CLI_PREFIX, tool->name);
+    fprintf(fp, "\n`%s%s --help` and `%s doc %s` print this text; "
+            "`%s%s --describe` is it as json.\n", GB_CLI_PREFIX,
+            tool->name, GB_CLI_PREFIX, tool->name, GB_CLI_PREFIX,
+            tool->name);
 }
 
+/* a help that was asked for is output: the text of gb doc, on stdout,
+ * so that it pipes and pages (issue #257). the short usage answers a
+ * slip, a bare call at a terminal, and stays on stderr. */
 void gbcli_usage(const gb_tool *tool, int full)
 {
     if (tool == NULL) return;
+    if (full) {
+        gbcli_doc(tool);
+        return;
+    }
     usage_body(stderr, tool);
-    if (full) usage_tail(stderr, tool);
 }
 
 /* an example's command after the prompt, one line of it per line: a
@@ -1347,7 +1377,7 @@ void gbcli_doc(const gb_tool *tool)
     int i;
 
     if (tool == NULL) return;
-    /* the same renderer as --help, on stdout: one text, two doors. */
+    /* what --help prints too, on stdout: one text, two doors. */
     usage_body(stdout, tool);
     usage_tail(stdout, tool);
     if (tool->nexamples > 0) {

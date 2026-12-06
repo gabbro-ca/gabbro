@@ -28,9 +28,11 @@ an axis of one sample. The output takes its header from the
 first input: on the joined axis n is the sum and d and o are the
 first input's, and a d that differs there is said in one line.
 A created axis gets d=1 and o=0. The standard input
-joins only where a '-' names it. The output is the standard
-output or -o; positionals are all inputs. Each input streams
-block by block; nothing is held whole.
+joins only where a '-' names it: without one, a pipe or a file
+on the standard input is not read, and one line on stderr says
+so. The output is the standard output or -o; positionals are
+all inputs. Each input streams block by block; nothing is held
+whole.
 """
 
 [[input]]

@@ -150,6 +150,15 @@ const char *gbcli_pos (const gb_args *a, int i);
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
 
+/* for a tool whose inputs are its positionals alone (cat, add,
+ * interleave): one line on stderr, in prog's name, when a pipe or a
+ * regular file is on standard input and no input reads it, so that a
+ * call ported without the - does not lose its piped input without a
+ * word (issue #248). nothing for /dev/null, a terminal or a closed
+ * descriptor; the exit status and the output are not changed. call
+ * it before the inputs open. */
+void gbcli_stdin_unread(const gb_args *a, const char *prog);
+
 /* the destination: -o/--output, then the m8r-style out= key, then the
  * positional at pos_idx when one is there. pass a negative pos_idx for
  * a tool that takes no positional destination. *path is the name, or
@@ -192,17 +201,19 @@ int gbcli_wants_usage(const gb_args *a, int argc);
 
 void gbcli_usage_head(const char *prog, const char *summary);
 
-/* the tool's whole help, from the registry the toml built: name and
- * summary, the usage lines, the description, what it expects of its
- * inputs, and, when full, the parameter reference and the universal
- * options. nothing here is hand-maintained (PLAN.md sect. 5.2, 7.5).
- * to stderr, as usage has always been. */
+/* the tool's help, from the registry the toml built; nothing here is
+ * hand-maintained (PLAN.md sect. 5.2, 7.5). when full, the help was
+ * asked for (--help, -h, help=y) and is output: the text of gbcli_doc,
+ * on stdout. otherwise it is the short usage of a bare call at a
+ * terminal, on stderr: name and summary, the usage lines, the
+ * description, and what the tool expects of its inputs. */
 void gbcli_usage(const struct gb_tool *tool, int full);
 
-/* the generated parameter reference alone, the tail of gbcli_usage. */
+/* the generated parameter reference alone, to stderr. */
 void gbcli_usage_tail(const struct gb_tool *tool);
 
-/* gb doc: the full help plus the examples and references, to stdout. */
+/* gb doc and --help: the short usage, the parameter reference, the
+ * universal options, the examples and the references, to stdout. */
 void gbcli_doc(const struct gb_tool *tool);
 
 /* parameter i of a tool as one row: an axis family (rect1 to rect9)

@@ -24,6 +24,7 @@ that is the phase 6 exit condition in miniature.
 '''
 import contextlib
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -178,6 +179,31 @@ def main():
         refuses('pipes refused', 'seekable named files',
                 'from=segy', 'to=rsf', '-', str(tmp / 'x.rsf'),
                 'hdr=none')
+
+        ## an input that is a folder, or a file we may not read, is
+        ## one line naming it and the reason, for every pair that
+        ## reads a file (issue #395); a folder is never measured as
+        ## a short SEG-Y or SU file.
+        adir, noread = tmp / 'adir', tmp / 'noread.dat'
+        adir.mkdir()
+        noread.write_bytes(b'x')
+        noread.chmod(0)
+        cases = [(adir, 'is a folder')]
+        if not os.access(noread, os.R_OK):
+            cases.append((noread, 'permission denied'))
+        for frm, to in (('rsf', 'segy'), ('rsf', 'su'), ('rsf', 'zarr'),
+                        ('segy', 'rsf'), ('segy', 'zarr'), ('su', 'rsf')):
+            for src, why in cases:
+                try:
+                    rc, err = run(f'from={frm}', f'to={to}', 'hdr=none',
+                                  str(src), str(tmp / 'never.out'))
+                except Exception as exc:
+                    rc, err = 2, f'{type(exc).__name__}: {exc}'
+                said = err.strip().splitlines()
+                check(rc == 1 and said == [f'convert: {src}: {why}'],
+                      f'{frm} to {to}, {src.name}: rc={rc}, '
+                      f'stderr={err.strip()!r}')
+        noread.chmod(0o600)
 
         ## an 8-byte float line is native_double, exact; a format rsf
         ## cannot hold points at zarr by name.

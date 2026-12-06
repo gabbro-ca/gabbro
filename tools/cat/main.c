@@ -69,6 +69,7 @@ int gb_tool_cat(int argc, char **argv)
         return rc;
     }
 
+    gbcli_stdin_unread(&a, "cat");
     nin = gbcli_ninput(&a);
     if (nin > (int)(sizeof in / sizeof in[0])) {
         fprintf(stderr, "cat: more than %d inputs\n",

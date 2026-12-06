@@ -87,12 +87,15 @@ def skip(name, why):
 
 
 def run(build, tool, *args, out=None):
-    '''run one tool; returns the completed process.'''
+    '''run one tool; returns the completed process. the tool starts on
+    /dev/null, as a flow starts it, and not on the standard input of
+    this suite (a pipe under ci), which cat, add and interleave would
+    say they do not read (issue #248).'''
     cmd = [str(Path(build) / 'gb'), tool] + [str(a) for a in args]
     if out is not None:
         cmd.append(str(out))
     env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
-    return subprocess.run(cmd, capture_output=True, text=True, env=env)
+    return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
 
 
 def write_input(path, arr, axes):

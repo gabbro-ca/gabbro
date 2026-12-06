@@ -133,8 +133,8 @@ def main(argv):
     except rsf.RsfError as exc:
         print(f'{tool}: {exc}', file=sys.stderr)
         return 1
-    except FileNotFoundError as exc:
-        print(f'{tool}: {exc.filename}: no such file', file=sys.stderr)
+    except OSError as exc:
+        print(f'{tool}: {cliargs.os_line(exc)}', file=sys.stderr)
         return 1
     except ValueError as exc:
         print(f'{tool}: {exc}', file=sys.stderr)
