@@ -59,6 +59,7 @@ from gabbro import tools as T                                      # noqa: E402
 from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
                          FlowError, ProcError, ProcExecutor, Task, ToolInfo,
                          describe, resolve)
+from gabbro.flow.graph import ActionError                          # noqa: E402
 
 fails  = []
 checks = 0
@@ -819,6 +820,60 @@ def main():
           got == f"tasks 'quiet' and 'quiet1' both write {idx} through a "
                  f"parameter, and task 'loud' reads it; one task per "
                  f"output", got)
+
+    ## a plain task and an action write through a parameter as a stage
+    ## does (ruled 2026-12-05): the reader, declared first, runs after
+    ## either writer.
+    def clear_side():
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+
+    def plain_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        f.add(Task(name='quiet', tool='winselect', inputs=[str(win)],
+                   output=str(sw / 'quiet.rsf'),
+                   params={'keep': 50, 'keepout': str(idx)}))
+        return f
+
+    def write_side(inputs, output, params):
+        Path(params['side']).write_text('side\n')
+        Path(output).write_text('main\n')
+
+    def read_side(inputs, output, params):
+        Path(output).write_text(Path(inputs[0]).read_text().upper())
+
+    def action_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=write_side))
+        return f
+
+    for what, make, done_ok in (
+            ('a plain task', plain_writer,
+             lambda: windows(sw / 'loud.rsf') == 3),
+            ('an action', action_writer,
+             lambda: (sw / 'read.txt').read_text() == 'SIDE\n')):
+        for jobs in (1, 2):
+            clear_side()
+            f = make()
+            try:
+                done, err = f.run(executor=DispatchExecutor(f), jobs=jobs), ''
+            except (FlowError, ProcError, ActionError) as exc:
+                done, err = 0, str(exc)
+            check(f'the reader of a file {what} writes through a parameter '
+                  f'runs after it (jobs={jobs})',
+                  done == 2 and done_ok() and make().stale() == set(),
+                  f'ran {done}: {err}')
 
     ## the universal options in a pipeline stage (issue #289): out= and
     ## output= are taken on the last stage naming the task's output,

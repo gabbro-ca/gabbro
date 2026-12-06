@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-05 22:05 MST
+Updated 2026-12-05 22:46 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -754,9 +754,11 @@ a way to make it wrong if we do not know it:
 - **Files a task reads without declaring them.** The engine digests
   the `inputs=` of a task and nothing else. A file a tool reads through
   a parameter (`winselect drop=idx.rsf`) must also be listed in
-  `inputs=`, or editing it rebuilds nothing. A file a pipeline stage
-  writes through a parameter (`winselect keepout=idx.rsf`) is that
-  task's product once another task lists it in `inputs=`: the engine
+  `inputs=`, or editing it rebuilds nothing. A file a task writes
+  through a parameter (a stage's `winselect keepout=idx.rsf`, a plain
+  task's `convert hdr=hdr.rsf`, a path an action is handed in
+  `params`) is that task's product once another task lists it in
+  `inputs=`: the engine
   orders the reader after the writer, in the pool too, and digests the
   file after the writer has run, so a change to the writer reruns the
   reader in the same run. The file gets no record and no sidecar of

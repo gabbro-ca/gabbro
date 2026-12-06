@@ -1161,20 +1161,22 @@ class Flow:
     def _param_paths(task):
         '''the values that may name a file a task writes through a
         parameter (issue #243): every string parameter of its
-        pipeline's stages. a plain task's and an action's params are
-        not counted.'''
-        dicts = [ps for _, ps in task.pipeline] if task.pipeline else []
+        pipeline's stages, or of a plain task or an action (a tool's
+        convert hdr=, a second file a function writes).'''
+        dicts = [ps for _, ps in task.pipeline] if task.pipeline else \
+            [task.params]
         return [normpath(v) for d in dicts for v in d.values()
                 if isinstance(v, str) and v]
 
     def side_outputs(self):
         '''{path: the task that writes it through a parameter} (issue
         #243): a file in some task's inputs= that no task outputs and
-        that is the value of a string parameter of another task's
-        stage, which does not list it among its own inputs. that task
-        is the file's producer: its readers are ordered after it and
-        digest the file after it ran. two tasks writing one file so
-        are refused, naming both and a reader.'''
+        that is the value of a string parameter of another task (of
+        a stage, a plain task or an action), which does not list it
+        among its own inputs. that task is the file's producer: its
+        readers are ordered after it and digest the file after it
+        ran. two tasks writing one file so are refused, naming both
+        and a reader.'''
         if self._side is not None:
             return self._side
         read = {}
