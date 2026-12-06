@@ -35,7 +35,10 @@ A task that fails must not leave a plausible output behind: the engine
 hashes whatever file is present, and a partial binary with a healthy
 header would be recorded as this key's result and reported up to date
 forever after. So on any failure the output and its sidecar are
-removed before the error is raised.
+removed before the error is raised. A task that succeeds and wrote on
+stderr has it said on the driver's stderr, each line led by the task's
+name, and kept whole under <workdir>/logs/<task>/ (_keep_stderr, issue
+#245): a tool's warning is never thrown away.
 
 A packed pipeline output is hashed as it is written (ADR 0019): the
 last stage's stdout goes through a copy loop in the driver that
@@ -60,6 +63,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from . import keys
@@ -122,6 +127,10 @@ class ProcError(RuntimeError):
 ## the tool versions already said to differ from the package's, so
 ## each is said once in a process (issue #169)
 _VERSIONS_SAID = set()
+
+## one task's stderr block at a time on the driver's stderr: the tasks
+## of the local pool finish side by side (issue #245)
+_SAY_LOCK = threading.Lock()
 
 
 def _say_version(binary, name, version):
@@ -634,7 +643,43 @@ class ProcExecutor:
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
+        self._keep_stderr(task, [p.stderr])
         return None
+
+    def _keep_stderr(self, task, chunks):
+        '''what a succeeded task wrote on stderr, one chunk of bytes
+        per stage (issue #245): nothing when it is blank; else kept
+        whole in <workdir>/logs/<task>/local-<time>.err, beside the
+        logs a SLURM job keeps there, and said on the driver's stderr
+        as one block, each line with the task's name in front, since
+        tasks finish side by side. the path kept, or None.'''
+        if not b''.join(chunks).strip():
+            return None
+        lines = [f'{task.name}: {line}'
+                 for c in chunks if c.strip()
+                 for line in c.decode(errors='replace').rstrip().splitlines()]
+        logdir = Path(self.flow.workdir) / 'logs' / task.name
+        stamp  = time.strftime('%Y%m%dT%H%M%S')
+        path   = None
+        try:
+            logdir.mkdir(parents=True, exist_ok=True)
+            ## a rerun inside the same second never writes over a log
+            n = 1
+            while path is None:
+                name = f'local-{stamp}' + (f'-{n}' if n > 1 else '') + '.err'
+                try:
+                    with open(logdir / name, 'xb') as fh:
+                        fh.write(b''.join(chunks))
+                    path = logdir / name
+                except FileExistsError:
+                    n += 1
+        except OSError as exc:
+            lines.append(f'{task.name}: this stderr is not kept in '
+                         f'{logdir}: {exc}')
+        with _SAY_LOCK:
+            sys.stderr.write(''.join(f'{line}\n' for line in lines))
+            sys.stderr.flush()
+        return path
 
     def streams(self, task):
         '''whether the task's output is hashed as it is written (ADR
@@ -745,14 +790,15 @@ class ProcExecutor:
                                 f'{task.output}: {exc}') from None
             procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
-        errs = []
+        raws = []
         ## a tool's stderr is whatever bytes it wrote: undecodable ones
         ## are replaced, so the exit codes decide and a failure is
         ## named and discarded as any other (issue #165).
         for ef in errfs:
             ef.seek(0)
-            errs.append(ef.read().decode(errors='replace').strip())
+            raws.append(ef.read())
             ef.close()
+        errs = [r.decode(errors='replace').strip() for r in raws]
 
         if any(rcs):
             self._discard(task.output)
@@ -770,6 +816,7 @@ class ProcExecutor:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: the pipeline exited 0 '
                             f'but wrote nothing to {task.output}')
+        self._keep_stderr(task, raws)
         ## the digest stands only when the file is exactly the bytes
         ## that passed through the loop, and is self-contained: a
         ## file some stage also wrote by name, or a header pointing
