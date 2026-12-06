@@ -173,9 +173,11 @@ void gbcli_stdin_unread(const gb_args *a, const char *prog);
  * places means. returns 0, or -1 with err set when the destination is
  * also an input or a positional sits past it: a refusal the tool
  * reports and exits on, like every other error (the 2026-10-10
- * review, L8). so is a positional that no input reads, beside a
- * destination an option names (`tool a.rsf out=o.rsf b.rsf`); the
- * destination named again in its own place is not one. */
+ * review, L8). a positional that no input reads, beside a
+ * destination an option names (`tool a.rsf out=o.rsf b.rsf`), is no
+ * refusal: the option wins as it always has, and one line on stderr,
+ * in the tool's name, says the file is not read. the destination
+ * named again in its own place is not such a file. */
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err);
 

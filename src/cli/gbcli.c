@@ -794,6 +794,26 @@ void gbcli_stdin_unread(const gb_args *a, const char *prog)
             S_ISFIFO(si.st_mode) ? "pipe" : "file");
 }
 
+/* the line gbcli_output prints for positional i, which no input
+ * reads: the file, how the destination was named, and how many inputs
+ * the tool reads by position (slot of them). in the tool's name, as
+ * gbcli_stdin_unread says its line. */
+static void unread_note(const gb_args *a, int i, int slot)
+{
+    static const char *const reads[] = { "no input", "one input",
+                                         "two inputs" };
+    const char *key = gb_dict_get(&a->opt, "output") != NULL
+                    ? "-o or output=" : "out=";
+    const char *by  = (slot == 0 || !gbcli_has(a, "input")) ? ""
+                    : (slot == 1) ? ", named by -i or input="
+                    :               ", the first named by -i or input=";
+
+    fprintf(stderr, "%s: '%s' is not read: the output is named by %s, and "
+            "%s reads ", a->prog, a->pos[i], key, a->prog);
+    if (slot < 3) fprintf(stderr, "%s%s\n", reads[slot], by);
+    else          fprintf(stderr, "%d inputs%s\n", slot, by);
+}
+
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err)
 {
@@ -819,30 +839,17 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
     /* with the destination named by -o, output= or out=, every
      * positional is an input, and the tool reads as many by position
      * as lie before its destination, one fewer when -i or input= names
-     * the first. one more was read by nothing: `tool a.rsf out=o.rsf
-     * b.rsf` ran on a.rsf and left b.rsf out without a word (found
-     * with issue #282). the destination named a second time, in its
-     * own place, is no other file and is taken as before. */
+     * the first. one more is read by nothing: `tool a.rsf out=o.rsf
+     * b.rsf` runs on a.rsf, the option's destination winning as it
+     * always has, and it left b.rsf out without a word (found with
+     * issue #282). the call runs as before and one line on stderr
+     * names each file that is not read. the destination named a second
+     * time, in its own place, is no other file and nothing is said. */
     if (v != NULL && slot >= 0) {
         int nin = slot - ((slot > 0 && gbcli_has(a, "input")) ? 1 : 0);
 
-        if (a->npos > nin &&
-            !(a->npos == nin + 1 && same_file(a->pos[nin], v))) {
-            if (nin == 0)
-                return gb_error_set(err, GB_E_USAGE, "expected no positional "
-                                    "beside the output '%s', got %d: '%s' "
-                                    "would not be read", v, a->npos,
-                                    a->pos[nin]);
-            if (nin == 1)
-                return gb_error_set(err, GB_E_USAGE, "expected one input "
-                                    "beside the output '%s', got %d "
-                                    "positionals: '%s' would not be read", v,
-                                    a->npos, a->pos[nin]);
-            return gb_error_set(err, GB_E_USAGE, "expected %d inputs beside "
-                                "the output '%s', got %d positionals: '%s' "
-                                "would not be read", nin, v, a->npos,
-                                a->pos[nin]);
-        }
+        if (!(a->npos == nin + 1 && same_file(a->pos[nin], v)))
+            for (i = nin; i < a->npos; i++) unread_note(a, i, slot);
     }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return 0;
