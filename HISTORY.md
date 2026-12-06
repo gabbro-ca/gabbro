@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a4a8fd90` (2026-12-06) Merge fix-31-count into f-batch-9: the copy step of the site check counts blocks of commands alone, so its count agrees with the step for scripts (part of #272); HISTORY kept newest first
 - `ed59b163` (2026-12-06) Merge fix-42-registry-license into f-batch-9: the registry of a tree with a holder or a license of its own says which part is the project's (part of #308); HISTORY kept newest first
 - `1d1968ed` (2026-12-06) Merge fix-rulings-pages into f-batch-9: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand (#303), the plan records gb plan in the place of --dry-run (#246) and the ruling on raw data whose binary is gone (#237), and rsf-v1 records the header key vertical (#371); HISTORY kept newest first
 - `dae64e5a` (2026-12-06) scripts: the copy step of the site check counts blocks of commands alone, so its count agrees with the step for scripts
