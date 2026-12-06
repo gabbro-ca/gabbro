@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 22:47 MST
+Updated 2026-12-05 22:50 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -466,7 +466,7 @@ that is missing and that no task makes (a misspelt name) stops
 file. Where a pipeline is the
 wrong granularity (an intermediate worth caching or inspecting),
 give it its own `f.run`, as `wind.rsf` above; the python-action form
-(`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
+(`f.add(Task(..., tool='py', action=fn))`)
 remains for tasks no tool covers, and `guide/python-cookbook.md`
 says what such a function receives, what it must write, and what
 makes the engine run it again. A flow imports its own helper
