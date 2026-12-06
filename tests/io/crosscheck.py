@@ -983,8 +983,11 @@ def a_failed_write_keeps_what_was_there(build, work):
     made is gone, by the C writer (remove_output) and by the python
     writer alike, in each layout. the python writer unlinked all of
     them, and under a removed link it left the file the link names
-    holding a healthy header. a caller that kept w.array past the
-    failed block still reads it.'''
+    holding a healthy header. a link to nothing is a name that was
+    there as well: the link stays and the file the write made through
+    it is emptied, where both writers removed the link and left the
+    file. a caller that kept w.array past the failed block still
+    reads it.'''
     here = (work / 'kept').resolve()
     here.mkdir(exist_ok=True)
     was  = os.environ.get('GB_DATAPATH')
@@ -1053,6 +1056,26 @@ def a_failed_write_keeps_what_was_there(build, work):
                       and all(after[k][1] == before[k][1] for k in want),
                       repr((failed, {k: v[0] for k, v in after.items()})))
 
+                ## a link to nothing is a name that was there too: the
+                ## link stays, and the file the write made through it
+                ## is emptied. both writers counted the name as made,
+                ## removed the link and left that file, python with a
+                ## healthy header over zeros
+                e = here / f'{how}_{who}_nothing'
+                e.mkdir()
+                os.environ['GB_DATAPATH'] = str(e / 'dp')
+                (e / 'link.rsf').symlink_to('made.rsf')
+                ino    = os.lstat(e / 'link.rsf').st_ino
+                failed = write(who, e / 'link.rsf', lay, kw, True)
+                left   = seen(e)
+                check(f'{who}: a failed {how} write to a link to nothing '
+                      f'keeps the link and empties the file it made '
+                      f'through it',
+                      failed and {k: v[0] for k, v in left.items()}
+                      == {'link.rsf': 'link', 'made.rsf': 0}
+                      and left['link.rsf'][1] == ino,
+                      repr((failed, {k: v[0] for k, v in left.items()})))
+
         ## a link planted at the binary of a header that was there: the
         ## write is refused, and the header keeps its name, emptied
         from gabbro import datapath
@@ -1101,6 +1124,30 @@ def a_failed_write_keeps_what_was_there(build, work):
                   f'kept empties the file that was there, and the array '
                   f'still reads',
                   left == want and float(np.asarray(arr).sum()) == 24.0,
+                  repr(left))
+            del arr
+
+            ## the same under a link to nothing: the link stays
+            e = here / f'held_{how}_nothing'
+            e.mkdir()
+            os.environ['GB_DATAPATH'] = str(e / 'dp')
+            (e / 'link.rsf').symlink_to('made.rsf')
+            arr = None
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+                    with rsf.create(e / 'link.rsf', axes=[8], **kw) as w:
+                        arr    = w.array
+                        arr[:] = 3.0
+                        raise KeyError('a block that fails')
+            except KeyError:
+                pass
+            left = {k: v[0] for k, v in seen(e).items()}
+            check(f'python: a failed {how} block to a link to nothing '
+                  f'whose array the caller kept keeps the link and empties '
+                  f'the file it made through it, and the array still reads',
+                  left == {'link.rsf': 'link', 'made.rsf': 0}
+                  and float(np.asarray(arr).sum()) == 24.0,
                   repr(left))
             del arr
     finally:

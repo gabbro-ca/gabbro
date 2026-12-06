@@ -142,10 +142,12 @@ Newest entries appear at the top of each section.
 - `bd24e82a` (2026-12-06) site: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
 - `d71d950b` (2026-12-06) gb: help, --help and -h print the launcher's usage on stdout
+- `4443600b` (2026-12-06) libgb: a failed write keeps a link to nothing given as its output and empties the file it made through it, as the python writer does
 - `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `f92ede9b` (2026-12-06) docs: the device story names the public DispatchExecutor of the engine
 - `493ddadd` (2026-12-06) docs: the rebuild model no longer says an action's code is always its file's text under gb
 - `5fc01436` (2026-12-06) ddreloc: the line of hypo= names the event over a column with no ground
+- `5d7d01ea` (2026-12-06) rsf.py: a failed block keeps a link to nothing given as its output and empties the file the write made through it
 - `8dcf34fe` (2026-12-06) pickdisp: a NaN in ref= is refused in the sentence ftan and eikonal say, and the manual says ref= may be double
 - `45ba851f` (2026-12-06) rsf.py: a coord_<name>_axis of any length is read as an integer, and one that names no axis is ignored with a warning
 - `327f4549` (2026-12-06) Merge fix-param-file-output into f-batch-6: a file a parameter names as an input is no destination, and a python tool's side output is held to the C tools' rule (part of #282); HISTORY kept newest first
