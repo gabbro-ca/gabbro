@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5fc01436` (2026-12-06) ddreloc: the line of hypo= names the event over a column with no ground
 - `8dcf34fe` (2026-12-06) pickdisp: a NaN in ref= is refused in the sentence ftan and eikonal say, and the manual says ref= may be double
 - `45ba851f` (2026-12-06) rsf.py: a coord_<name>_axis of any length is read as an integer, and one that names no axis is ignored with a warning
 - `327f4549` (2026-12-06) Merge fix-param-file-output into f-batch-6: a file a parameter names as an input is no destination, and a python tool's side output is held to the C tools' rule (part of #282); HISTORY kept newest first
