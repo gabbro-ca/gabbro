@@ -42,12 +42,15 @@ anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A dipping ramp at its own slope is destroyed exactly**
 
 ```sh
-gbmath n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbpwd p=0.5 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbpwd p=0.5 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

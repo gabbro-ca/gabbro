@@ -60,7 +60,8 @@ import numpy as np
 
 from . import specfem2d as _sf2
 from . import specfem3d as _sf3
-from .specfem3d import GLL_GAP, NGLL, Specfem3dError, _limit, _num, _slack
+from .specfem3d import (GLL_GAP, INT4, NGLL, Specfem3dError, _json_dumps, _json_number, _limit, _num,
+                        _numbers_of, _slack)
 
 SHOULDER     = 2.5                        # [x fpeak] the wavelet's high-frequency shoulder
 COURANT      = 0.4                        # of the smallest GLL spacing over the fastest vp
@@ -175,7 +176,8 @@ def _whole(v, least):
 
 
 def _check_settings(s, bad):
-    '''every SurveySettings value that cannot work, one sentence each.'''
+    '''every SurveySettings value that cannot work, one sentence each;
+    returns the names of the check limits among them.'''
     fin = math.isfinite
     one = (('fpeak',   s.fpeak is not None,   lambda v: fin(v) and v > 0,
             'the peak frequency [Hz] must be finite and above zero'),
@@ -225,7 +227,9 @@ def _check_settings(s, bad):
     if not isinstance(s.par, dict):
         bad.append(f'SurveySettings.par = {s.par!r}: a dict of Par_file keys and values')
     ## a limit is only compared: an infinite one can work, and a NaN one
-    ## switches its check off without a word (_limit)
+    ## switches its check off without a word (_limit). a refused one is
+    ## read by its own check alone, which _resolution leaves out
+    off = set()
     for name, what in (('ppw_warn',      'GLL points per minimum wavelength that warn'),
                        ('ppw_refuse',    'GLL points per minimum wavelength that refuse'),
                        ('aspect_warn',   'element aspect ratio that warns'),
@@ -234,7 +238,9 @@ def _check_settings(s, bad):
                        ('msub_refuse',   'solver steps per wavelet sample that refuse')):
         v = getattr(s, name)
         if not _limit(v):
+            off.add(name)
             bad.append(f'SurveySettings.{name} = {v!r}: the {what} must be a number, not NaN')
+    return off
 
 
 ## ---------------------------------------------------------------- inputs
@@ -667,15 +673,19 @@ def _aspect(h, hz):
     return max(h, hz) / min(h, hz) if min(h, hz) > 0 else float('inf')
 
 
-def _resolution(layers, h, fpeak, m, s):
+def _resolution(layers, h, fpeak, m, s, off=()):
     '''
     Per layer, the GLL points per minimum wavelength on its largest
     element dimension, the aspect ratio at the worse of its two
-    heights, and the solver steps per wavelet sample (sect. 11.5).
+    heights, and the solver steps per wavelet sample (sect. 11.5). A
+    check whose limit is named in off, refused by _check_settings, is
+    left out, and every other check is made.
 
     Returns:
         tuple: (rows, warnings, refusals).
     '''
+    def ok(name):
+        return name not in off
     f_hi = SHOULDER * fpeak
     rows, warn, refuse = [], [], []
     for ly in layers:
@@ -690,27 +700,27 @@ def _resolution(layers, h, fpeak, m, s):
                      'fmax': f_hi, 'hsem': h, 'hz': h_lo, 'hz_max': h_hi, 'h_eff': h_eff,
                      'ppw': ppw, 'aspect': aspect, 'rows': ly['rows']})
         tag = f'the {ly["name"]}'
-        if ppw < s.ppw_refuse:
+        if ok('ppw_refuse') and ppw < s.ppw_refuse:
             refuse.append(f'{tag}: {ppw:.2f} GLL points per minimum wavelength (vmin '
                           f'{ly["vmin"]:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
                           f'element {h_eff:g} m), below {s.ppw_refuse:g}')
-        elif ppw < s.ppw_warn:
+        elif ok('ppw_warn') and ppw < s.ppw_warn:
             warn.append(f'{tag}: only {ppw:.2f} GLL points per minimum wavelength (vmin '
                         f'{ly["vmin"]:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
                         f'element {h_eff:g} m): dispersion at the wavelet\'s shoulder; '
                         f'lower hsem, add rows, or lower fpeak')
-        if aspect > s.aspect_refuse:
+        if ok('aspect_refuse') and aspect > s.aspect_refuse:
             why = ('the layer is far thinner than an element and collapses the time step'
                    if h_asp < h else 'its elements are far taller than they are wide')
             refuse.append(f'{tag}: element aspect ratio {aspect:.0f}:1 (hsem {h:g} m, '
                           f'height {h_asp:g} m), above {s.aspect_refuse:g}; {why}')
-        elif aspect > s.aspect_warn:
+        elif ok('aspect_warn') and aspect > s.aspect_warn:
             warn.append(f'{tag}: element aspect ratio {aspect:.1f}:1 (hsem {h:g} m, height '
                         f'{h_asp:g} m)')
-    if m > s.msub_refuse:
+    if ok('msub_refuse') and m > s.msub_refuse:
         refuse.append(f'{m} solver steps per wavelet sample, above {s.msub_refuse}: a layer '
                       f'far thinner than an element collapses the time step')
-    elif m > s.msub_warn:
+    elif ok('msub_warn') and m > s.msub_warn:
         warn.append(f'{m} solver steps per wavelet sample')
     return rows, warn, refuse
 
@@ -750,7 +760,7 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     s, M  = settings, model
     bad   = []
     notes = list(M.notes)
-    _check_settings(s, bad)
+    off   = _check_settings(s, bad)
     marine = M.kind == 'marine'
     ## the keys of the other kind of model
     if marine:
@@ -803,7 +813,9 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     if abs(wav[-1]) > 0.02 * np.abs(wav).max():
         notes.append(f'the wavelet has not decayed at its last sample ({abs(wav[-1]) / np.abs(wav).max():.2g} '
                      f'of its peak): its FFT resampling rings over the last solver steps')
-    if bad:
+    ## a refused limit is read by its own check alone (_resolution), so
+    ## it stops no other check, as in sect. 4
+    if len(bad) > len(off):
         raise _refused(bad)
     nx, ny, nz = M.n
     hx, hy, dz = M.d
@@ -932,7 +944,15 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     m   += m % 2
     m    = max(m, 2)
     DT   = dt / m
-    rows, warn, refuse = _resolution(layers, hsem, fpeak, m, s)
+    ## a step count above a four-byte integer is noted: what the solver
+    ## reads NSTEP into we haven't clarified yet (issue #329)
+    if (nt + 1) * m > INT4:
+        notes.append(f'NSTEP = {(nt + 1) * m}, the steps of the wavelet\'s nt = {nt} samples at '
+                     f'dt = {dt!r} s in m = {m} solver steps each, written as NSTEP and '
+                     f'NTSTEP_BETWEEN_OUTPUT_SEISMOS of the Par_file, is above 2^31 - 1 = {INT4}, '
+                     f'the largest four-byte signed integer; whether xspecfem3D reads it into one '
+                     f'we haven\'t clarified yet')
+    rows, warn, refuse = _resolution(layers, hsem, fpeak, m, s, off)
     for w_ in warn:
         log(f'warning, resolution: {w_}')
     if s.resolution:
@@ -1289,7 +1309,9 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
     '''
     Check and write the input files of one survey (sect. 11.4): DATA/,
     the mesher's files, the tomography file, OUTPUT_FILES/DATABASES_MPI
-    and deck.json. Nothing is written when anything is refused.
+    and deck.json, a float that is not finite as the text NaN,
+    Infinity or -Infinity (sect. 3). Nothing is written when anything
+    is refused.
 
     Args:
         root              (str)           : the folder (its own run folder)
@@ -1360,7 +1382,7 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
                        ('mesh_par_template', mesh_par_template)) if v is not None}
     deck.update({'settings': asdict(s), 'written': time.strftime('%Y-%m-%d %H:%M %Z'),
                  'gabbro': __version__, 'seconds': round(time.time() - t_start, 1)})
-    (root / 'deck.json').write_text(json.dumps(deck, indent=1, default=_json) + '\n')
+    (root / 'deck.json').write_text(_json_dumps(deck, _json))
     b = plan['box']
     log(f'survey {root} ({plan["kind"]}): box x {b["xmin"]:g} to {b["xmax"]:g} m, y '
         f'{b["ymin"]:g} to {b["ymax"]:g} m, depth {plan["zb"]:g} m; {plan["nex"]} x '
@@ -1432,6 +1454,14 @@ def _deck_of(root):
         raise Specfem3dError(f'{root}/deck.json is not a survey\'s (mode '
                              f'{deck.get("mode")!r}); import_position reads the earthquake '
                              f'mode\'s runs')
+    ## the parts that hold numbers, a float that is not finite as its
+    ## text (_json_number); the input paths and the warnings are text
+    for part in ('origin', 'box', 'mesh', 'solid', 'source', 'time', 'node_offsets', 'resolution',
+                 'clean_until', 'counts', 'stations', 'absorb', 'water', 'seafloor', 'topo', 'seconds'):
+        if part in deck:
+            deck[part] = _json_number(deck[part])
+    if isinstance(deck.get('settings'), dict):
+        deck['settings'] = _numbers_of(SurveySettings, deck['settings'])
     return deck
 
 

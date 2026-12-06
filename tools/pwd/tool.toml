@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -55,7 +55,11 @@ doc    = "grid slope in samples per trace, the input's exact shape and axes; or 
 
 [[example]]
 title   = "A dipping ramp at its own slope is destroyed exactly"
-cmd     = "{gb}math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | {gb}pwd p=0.5 | {gb}threshold value=1e-6 | {gb}disfil"
+cmd     = '''
+{gb}math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+{gb}pwd p=0.5 |
+{gb}threshold value=1e-6 |
+{gb}disfil'''
 expect  = "0:             0            0            0            0            0"
 
 [[example]]

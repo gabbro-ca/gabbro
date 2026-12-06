@@ -96,6 +96,15 @@ class RsfLayoutWarning(UserWarning):
 
 @dataclass(frozen=True)
 class Axis:
+    '''one axis of an RSF file: its samples run from o in steps of d.
+
+    Attributes:
+        n (int): the number of samples.
+        d (float): the sampling interval.
+        o (float): the first sample's coordinate.
+        label (str): what the axis is, as `label<i>` of the header.
+        unit (str): its unit, as `unit<i>` of the header.
+    '''
     n:     int
     d:     float = 1.0
     o:     float = 0.0
@@ -341,7 +350,7 @@ class RsfFile:
         numpy datetime64[ns] where epoch<i> is bound on an axis whose
         unit is s, else None. with no epoch<i> on it, the first axis
         labelled time takes the legacy starttime= (float seconds since
-        1970 UTC). sample j of axis i sits at epochs[i-1] + o + j*d.'''
+        1970 UTC). sample j of axis i is at epochs[i-1] + o + j*d.'''
         out = [None] * self.ndim
         for i in range(1, self.ndim + 1):
             text = self.header.get(f'epoch{i}')
@@ -657,7 +666,7 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     where the binary goes is the one rule every writer shares (the
     tools' pack= and binary=, docs/getting-started.md): pack=True is
     one self-contained file; otherwise the header is at `path` and
-    the binary sits in the GB_DATAPATH mirror, and with no GB_DATAPATH
+    the binary is in the GB_DATAPATH mirror, and with no GB_DATAPATH
     the call is refused; binary='beside' is the rare escape that puts
     `<path>@` next to the header, and says so.
 
@@ -754,7 +763,7 @@ class RsfWriter:
             self.binary = self.path.with_name(self.path.name + '@')
             self.in_val = self.binary.name
             warnings.warn(f'{self.path}: binary=beside: the binary will '
-                          f'sit next to the header as a second file; a '
+                          f'be written next to the header as a second file; a '
                           f'packed file (pack=True) is one file and cannot '
                           f'be orphaned', RsfLayoutWarning, stacklevel=3)
         elif pack:

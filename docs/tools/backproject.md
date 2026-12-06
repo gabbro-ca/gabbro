@@ -56,7 +56,7 @@ int); complex is refused.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | `-` | the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `block=` | string | `-` | the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |
 | `vlo=` | float | none | the slowest velocity of interest, m/s: the gate and the normalisation look within d/vlo of zero lag; must be given |
@@ -77,12 +77,17 @@ int); complex is refused.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && gbwindow n1=4 < peaks.rsf | gbdisfil
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |
+gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \
+    margin=500 peakout=peaks.rsf out=maps.rsf &&
+gbwindow n1=4 < peaks.rsf |
+gbdisfil
 ```
 
 prints:
@@ -94,7 +99,9 @@ prints:
 **The velocities must be said**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |
+gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf
 ```
 
 refuses with:

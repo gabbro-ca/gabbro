@@ -21,21 +21,42 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   on the site is absent from git;
 - links: every relative href and src of every page resolves to a file
   of the site, and every #fragment to an id on its page. External
-  links are not fetched; the site is checked offline;
+  links are not fetched; the site is checked offline. 404.html, the
+  one page written with addresses that start at the host, is read too:
+  its addresses must start with the path the site is served from
+  (--base, by default the path of mkdocs.yml's site_url, which must be
+  set) and resolve below it, so a 404 page inside a version directory
+  of mike loads its own files (issue #276);
 - the tool index: tools.json lists every tool once with a page on the
   site, the query "crop" finds window under the rule tool-index.js
   states, and, given --build, each entry agrees with what its binary's
   --describe prints;
 - file names: every block a page's source marks `<!-- file: NAME -->`
   shows NAME as its title on the built page, in order (issue #274).
+- display formulas: every display formula of the site, as MathJax
+  draws it in a headless Chrome, is no wider than its text column at
+  a phone's width and at a desktop's (issue #275). Without a Chrome
+  (GB_CHROME, or one on PATH) or without the network MathJax is
+  loaded from, the step says so and is skipped, as the javascript
+  engine of the index step is.
+- the python API page: every name in the __all__ of each module that
+  docs/versioning.md sect. 2.2 counts by its __all__ has a heading on
+  api/python/ (its own, or that of the module it is defined in) with
+  text under it, and the heading of a class with a constructor of its
+  own shows it (issue #277).
 
     scripts/check_site.py [--site build-site/site] [--manifest build-site/pages.json]
-                          [--build build-make] [--untracked-ok]
+                          [--build build-make] [--untracked-ok] [--base /dev/]
+    scripts/check_site.py --self-test   the link gate fails each case it should
 
 --untracked-ok accepts a page whose source exists but is not yet
 committed, for a check before the commit; ci never passes it.
 '''
 import argparse
+import functools
+import http.server
+import importlib
+import inspect
 import json
 import os
 import posixpath
@@ -44,6 +65,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -103,33 +126,51 @@ def check_pages(site, manifest, untracked_ok, problems):
     return len(pages)
 
 
-def resolve(site, page_rel, url):
-    '''the site file a relative url names from page_rel, or None.'''
+def site_url_path():
+    '''the path of mkdocs.yml's site_url, or None when it sets none.'''
+    text = (repo_root / 'mkdocs.yml').read_text()
+    m    = re.search(r'^site_url:\s*(\S+)', text, re.M)
+    if not m:
+        return None
+    path = urlsplit(m.group(1)).path or '/'
+    return path if path.endswith('/') else path + '/'
+
+
+def resolve(site, page_rel, url, base='/'):
+    '''the site file a url names from page_rel, or None; a url that
+    starts at the host is resolved below base, the path the site is
+    served from, and names nothing when it leaves it.'''
     path = unquote(urlsplit(url).path)
-    base = posixpath.dirname(page_rel)
-    target = posixpath.normpath(posixpath.join(base, path)) if path else page_rel
+    if path.startswith('/'):
+        if not path.startswith(base) and path + '/' != base:
+            return None
+        page_rel, path = '', path[len(base):]
+        if not path:
+            path = './'
+    dirn = posixpath.dirname(page_rel)
+    target = posixpath.normpath(posixpath.join(dirn, path)) if path else page_rel
     cand = site / target
     if path.endswith('/') or cand.is_dir():
         cand = cand / 'index.html'
     return cand if cand.is_file() else None
 
 
-def check_links(site, problems):
+def check_links(site, problems, base='/'):
     parsed = {p: parse(p) for p in site.rglob('*.html')}
     n = 0
     for html, page in sorted(parsed.items()):
         rel = html.relative_to(site).as_posix()
-        if rel == '404.html':
-            continue
         for tag, url in page.links:
             parts = urlsplit(url)
             if parts.scheme or url.startswith(('//', 'mailto:', 'javascript:')):
                 continue
             n += 1
-            target = resolve(site, rel, url)
+            target = resolve(site, rel, url, base)
             if target is None:
-                problems.append(f'link {rel}: <{tag}> {url} names no file of '
-                                f'the site')
+                where = (f'names no file below {base}, where the site is '
+                         f'served from' if url.startswith('/') else
+                         'names no file of the site')
+                problems.append(f'link {rel}: <{tag}> {url} {where}')
                 continue
             if parts.fragment and target.suffix == '.html':
                 ids = parsed.get(target, parse(target)).ids
@@ -164,6 +205,36 @@ def check_titles(site, manifest, problems):
             problems.append(f'titles {rel}: its source {src} marks the '
                             f'files {want}, the page titles {have}')
     return n
+
+
+def self_test():
+    '''a site of two pages and a 404 page, served from /dev/: each bad
+    address is caught, and the good ones pass.'''
+    cases = [('a relative link',                 'install/', 0),
+             ('an address below the base',       '/dev/install/', 0),
+             ('the base itself',                 '/dev/', 0),
+             ('an address at the host root',     '/install/', 1),
+             ('an address below the base, absent', '/dev/nothing/', 1),
+             ('a relative link, absent',         'nothing/', 1)]
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp)
+        (site / 'install').mkdir()
+        (site / 'index.html').write_text('<p>home</p>')
+        (site / 'install/index.html').write_text('<p>install</p>')
+        for what, url, want in cases:
+            (site / '404.html').write_text(f'<a href="{url}">x</a>')
+            problems = []
+            check_links(site, problems, '/dev/')
+            if len(problems) != want:
+                print(f'self-test failed: {what} ({url}): {len(problems)} '
+                      f'problems, expected {want}', file=sys.stderr)
+                bad += 1
+    if bad:
+        return 1
+    print(f'ok: self-test: {len(cases)} cases, each bad address of 404.html '
+          f'caught and each good one passed.')
+    return 0
 
 
 def matches(tool, query, synonyms):
@@ -278,6 +349,229 @@ def check_index(site, build, problems):
     return tools, found, described
 
 
+## the widths a formula must fit: a phone, and a desktop
+FORMULA_WIDTHS = (390, 1280)    # [px] viewport widths
+FORMULA_WAIT   = 30000          # [ms] virtual time for MathJax to draw
+
+CHROMES = ['google-chrome', 'google-chrome-stable', 'chromium',
+           'chromium-browser', 'chrome',
+           '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+           '/Applications/Chromium.app/Contents/MacOS/Chromium']
+
+## the harness: one frame per page and width, each measured once
+## MathJax has drawn every display formula of it; the answers are
+## written into the harness's own page, which chrome then prints
+HARNESS = '''<!doctype html><html><body style="margin:0">
+<pre id="gb-out">pending</pre>
+<script>
+var jobs = %s, done = [], t0 = Date.now();
+function measure(job, fr) {
+  var d = fr.contentDocument;
+  var divs = d ? d.querySelectorAll('.md-typeset div.arithmatex') : [];
+  var drawn = d ? d.querySelectorAll('.md-typeset div.arithmatex mjx-math') : [];
+  if (!divs.length || drawn.length < divs.length) {
+    if (Date.now() - t0 < %d) { setTimeout(function () { measure(job, fr); }, 250); return; }
+    done.push({page: job[0], width: job[1], drawn: false});
+  } else {
+    var rows = [];
+    divs.forEach(function (div) {
+      var m = div.querySelector('mjx-math');
+      rows.push({tex: div.textContent.trim().slice(0, 60),
+                 formula: Math.ceil(m.getBoundingClientRect().width),
+                 column: div.clientWidth});
+    });
+    done.push({page: job[0], width: job[1], drawn: true, rows: rows});
+  }
+  if (done.length === jobs.length) {
+    document.getElementById('gb-out').textContent = JSON.stringify(done);
+  }
+}
+jobs.forEach(function (job) {
+  var fr = document.createElement('iframe');
+  fr.style.width = job[1] + 'px';
+  fr.style.height = '900px';
+  fr.onload = function () { measure(job, fr); };
+  fr.src = 'site/' + job[0];
+  document.body.appendChild(fr);
+});
+</script></body></html>
+'''
+
+
+def chrome():
+    '''a headless-capable chrome on this machine, or None.'''
+    for exe in [os.environ.get('GB_CHROME')] + CHROMES:
+        if not exe:
+            continue
+        path = shutil.which(exe) or (exe if Path(exe).is_file() else None)
+        if path:
+            return path
+    return None
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check_formulas(site, problems):
+    '''every display formula against its column at each FORMULA_WIDTHS,
+    as MathJax draws it in a headless chrome. Returns (formulas
+    measured, why the step was skipped or None).'''
+    pages = sorted(p.relative_to(site).as_posix() for p in site.rglob('*.html')
+                   if 'div class="arithmatex"' in p.read_text(errors='replace'))
+    if not pages:
+        return 0, None
+    exe = chrome()
+    if exe is None:
+        return 0, 'no chrome here (GB_CHROME, or google-chrome or chromium on PATH)'
+    jobs = [[p, w] for p in pages for w in FORMULA_WIDTHS]
+    root = Path(tempfile.mkdtemp(prefix='gb-check-formulas-'))
+    (root / 'site').symlink_to(site)
+    (root / 'harness.html').write_text(HARNESS % (json.dumps(jobs),
+                                                  FORMULA_WAIT - 2000))
+    srv = http.server.ThreadingHTTPServer(
+        ('127.0.0.1', 0), functools.partial(_Quiet, directory=str(root)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        p = subprocess.run([exe, '--headless=new', '--disable-gpu',
+                            '--no-first-run', '--no-default-browser-check',
+                            f'--user-data-dir={root / "profile"}',
+                            '--window-size=1400,1000',
+                            f'--virtual-time-budget={FORMULA_WAIT}',
+                            '--dump-dom',
+                            f'http://127.0.0.1:{srv.server_address[1]}/harness.html'],
+                           capture_output=True, text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return 0, f'{Path(exe).name} did not finish in 180 s'
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(root, ignore_errors=True)
+    out = p.stdout
+    a, b = out.find('<pre id="gb-out">'), out.find('</pre>')
+    text = out[a + len('<pre id="gb-out">'):b] if 0 <= a < b else ''
+    if not text.startswith('['):
+        return 0, f'{Path(exe).name} printed no measurement'
+    res = json.loads(unescape(text))
+    if not any(r['drawn'] for r in res):
+        return 0, 'MathJax drew nothing (it is loaded from the network)'
+    n = 0
+    for r in res:
+        if not r['drawn']:
+            problems.append(f'formula {r["page"]}: MathJax drew it at '
+                            f'{r["width"]} px on no page load')
+            continue
+        for row in r['rows']:
+            n += 1
+            if row['formula'] > row['column']:
+                problems.append(f'formula {r["page"]} at {r["width"]} px: '
+                                f'{row["formula"]} px wide in a column of '
+                                f'{row["column"]} px: {row["tex"]}')
+    return n, None
+
+
+class Headings(HTMLParser):
+    '''each heading of a page by id: its text, and the text under it up
+    to the next heading.'''
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.objs, self.cur, self.in_h, self.skip = {}, None, False, 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if re.fullmatch(r'h[2-6]', tag):
+            self.cur  = self.objs.setdefault(a.get('id') or '',
+                                             {'head': '', 'body': ''})
+            self.in_h = True
+        if tag == 'a' and 'headerlink' in (a.get('class') or ''):
+            self.skip += 1
+
+    def handle_endtag(self, tag):
+        if re.fullmatch(r'h[2-6]', tag):
+            self.in_h = False
+        if tag == 'a' and self.skip:
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if self.cur is not None and not self.skip:
+            self.cur['head' if self.in_h else 'body'] += data
+
+
+def api_modules():
+    '''the modules docs/versioning.md sect. 2.2 counts by their __all__.'''
+    text = (repo_root / 'docs/versioning.md').read_text()
+    return re.findall(r'^- `([\w.]+)`: the names in its `__all__`', text, re.M)
+
+
+def _named(path):
+    '''the object a dotted heading id names, or None.'''
+    parts = path.split('.')
+    for i in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module('.'.join(parts[:i]))
+        except ImportError:
+            continue
+        try:
+            for a in parts[i:]:
+                obj = getattr(obj, a)
+        except AttributeError:
+            return None
+        return obj
+    return None
+
+
+def _own_init(obj):
+    '''a class constructed by an __init__ of the project's, not one
+    inherited from python's own (an exception's message).'''
+    return inspect.isclass(obj) and any(
+        '__init__' in c.__dict__ for c in obj.__mro__
+        if c.__module__ != 'builtins')
+
+
+def check_api(site, problems):
+    '''each public name of the modules api_modules() names has a heading
+    with text under it on api/python/; a class or function may be shown
+    under the module it is defined in. returns the count checked.'''
+    page = site / 'api/python/index.html'
+    if not page.is_file():
+        problems.append('api: api/python/ is not on the site')
+        return 0
+    sys.path.insert(0, str(repo_root / 'python'))
+    src  = page.read_text(errors='replace')
+    h    = Headings()
+    h.feed(src[src.find('<article'):src.find('</article>')])
+    mods = api_modules()
+    if not mods:
+        problems.append('api: docs/versioning.md sect. 2.2 names no module '
+                        'by its __all__')
+    n = 0
+    for name in mods:
+        mod = importlib.import_module(name)
+        for attr in mod.__all__:
+            if attr.startswith('__'):
+                continue
+            n  += 1
+            obj = getattr(mod, attr)
+            ids = [f'{name}.{attr}']
+            if inspect.isclass(obj) or inspect.isfunction(obj):
+                ids += [k for k in h.objs if k.endswith('.' + attr)
+                        and _named(k) is obj]
+            ids = [k for k in ids if k in h.objs]
+            if not ids:
+                problems.append(f'api: {name}.{attr} has no heading on '
+                                f'api/python/')
+            elif not any(h.objs[k]['body'].strip() for k in ids):
+                problems.append(f'api: {name}.{attr} has a heading on '
+                                f'api/python/ and nothing under it')
+            elif _own_init(obj) and \
+                    not any('(' in h.objs[k]['head'] for k in ids):
+                problems.append(f'api: the heading of {name}.{attr} on '
+                                f'api/python/ shows no constructor')
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--site',     default='build-site/site')
@@ -286,7 +580,15 @@ def main():
                     help='a build directory, to hold the index to --describe')
     ap.add_argument('--untracked-ok', action='store_true',
                     help='accept a page whose source is not yet committed')
+    ap.add_argument('--base',     default=None,
+                    help='the path the site is served from, as /dev/ for '
+                         'a version mike built; default the path of '
+                         'mkdocs.yml\'s site_url')
+    ap.add_argument('--self-test', action='store_true',
+                    help='hold the link gate to cases it must fail')
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
 
     site = (repo_root / args.site).resolve()
     if not (site / 'index.html').is_file():
@@ -297,17 +599,27 @@ def main():
     build    = (repo_root / args.build).resolve() if args.build else None
 
     problems = []
+    base = args.base or site_url_path()
+    if base is None:
+        problems.append('mkdocs.yml sets no site_url, so 404.html is written '
+                        'with addresses at the host root, outside the '
+                        'version directory mike serves it from')
+        base = '/'
+    base = base if base.endswith('/') else base + '/'
     npages = check_pages(site, manifest, args.untracked_ok, problems)
-    nlinks = check_links(site, problems)
+    nlinks = check_links(site, problems, base)
     ntitle = check_titles(site, manifest, problems)
     tools, found, ndesc = check_index(site, build, problems)
+    nform, why = check_formulas(site, problems)
+    napi = check_api(site, problems)
     if problems:
         for p in problems:
             print('FAIL ' + p, file=sys.stderr)
         print(f'check_site: {len(problems)} problem(s)', file=sys.stderr)
         return 1
     print(f'ok   {npages} pages, each from a file git tracks')
-    print(f'ok   {nlinks} relative links and their fragments resolve')
+    print(f'ok   {nlinks} links and their fragments resolve, those of '
+          f'404.html below {base}')
     print(f'ok   {ntitle} blocks marked as files show the file name as '
           f'their title')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
@@ -319,6 +631,11 @@ def main():
           '(node or jsc); the restatement alone was checked')
     if build is not None:
         print(f'ok   {ndesc} index entries agree with their --describe')
+    print(f'skip display formulas not measured: {why}' if why else
+          f'ok   {nform} display formula measurements, each within its '
+          f'column at {" and ".join(map(str, FORMULA_WIDTHS))} px')
+    print(f'ok   {napi} public python names each have a heading with text '
+          f'under it on api/python/')
     return 0
 
 

@@ -1,6 +1,6 @@
 # Programmed gain and automatic gain control
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-03 18:07 MST
 
 We correct a trace that decays with time in two ways: `gain` undoes a
 decay it is told exactly, and `agc` flattens a decay it is not told,
@@ -38,7 +38,7 @@ the decaying one under `agc`, one above the other.
 decay             run  this task has not run before
 |-- gain          run  upstream decay will rebuild
 |   |-- gain-agc  run  upstream gain will rebuild
-|   `-- draw      run  upstream decay will rebuild
+|   `-- draw      run  upstream decay, gain and agc will rebuild
 |-- agc           run  upstream decay will rebuild
 |   `-- draw      ...  shown above
 `-- draw          ...  shown above

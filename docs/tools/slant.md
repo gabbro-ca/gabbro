@@ -15,7 +15,11 @@ on axis 2, and axis 2 becomes the slope axis p0=, dp=, np= (all
 three needed, in time per offset unit): a linear event maps to a
 point at its intercept and slope. Values off the grid are shared
 between the two neighbouring time samples by linear weights, and
-what the sum needs outside the data is zero.
+what the sum needs outside the data is zero, the sample just past
+either end of a trace included: a line that leaves a trace less
+than one sample outside still takes the end sample by its weight,
+so the panel moves with the slope no more than its lines do, and no
+sample is kept or dropped whole on the last digit of p0= or dp=.
 
 inv=y is the exact adjoint, spreading each tau-p value back along
 its line with the same weights, so the pair passes a dot-product
@@ -47,12 +51,15 @@ beside it. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A linear event of three spikes stacks to 3 at its intercept and slope**
 
 ```sh
-gbspike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | gbslant p0=0 dp=1 np=2 | gbwindow f2=1 f1=2 n1=1 | gbdisfil
+gbspike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 |
+gbslant p0=0 dp=1 np=2 |
+gbwindow f2=1 f1=2 n1=1 |
+gbdisfil
 ```
 
 prints:

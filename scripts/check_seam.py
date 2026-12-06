@@ -57,7 +57,12 @@ the tree to that:
    through getattr or a context class is not placed;
 5. the lines the engine starts a module with (PY_BOOT of the
    package's flow/proc.py) are the launcher's (PY_BOOT of
-   src/cli/gbutil.c), so the two ways in cannot drift apart.
+   src/cli/gbutil.c), so the two ways in cannot drift apart;
+6. every module with run is held to its command line by the function
+   suite, tests/tools/test_functions.py: the suite imports the module
+   and takes its run (issue 304). A new python-backed tool whose
+   block was never written fails here by name, where the suite alone
+   would pass with one function fewer than the tree has.
 
 Standard library only; nothing is imported from the package, so the
 gate runs where numpy is not installed.
@@ -311,6 +316,27 @@ def _c_boot(text):
     return body.replace('\\n', '\n').replace('\\"', '"').replace("\\'", "'").replace('\\\\', '\\')
 
 
+def _held(suite):
+    '''the modules of the package whose run a test file takes: each
+    imported module, dotted from the package root, that the file names
+    as <alias>.run.'''
+    tree  = ast.parse(suite.read_text())
+    alias = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            head = node.module.split('.')
+            if head[0] == PACKAGE:
+                for a in node.names:
+                    alias[a.asname or a.name] = '.'.join(head[1:] + [a.name])
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                if a.asname and a.name.split('.')[0] == PACKAGE:
+                    alias[a.asname] = '.'.join(a.name.split('.')[1:])
+    return {alias[n.value.id] for n in ast.walk(tree)
+            if isinstance(n, ast.Attribute) and n.attr == 'run'
+            and isinstance(n.value, ast.Name) and n.value.id in alias}
+
+
 def problems(root, not_yet=None):
     '''(every way the tree at root breaks the rule, one sentence each;
     the modules of the table, those with run, the modules scanned).'''
@@ -431,6 +457,15 @@ def problems(root, not_yet=None):
         out.append(f'PY_BOOT of {_PY}/flow/proc.py is not the launcher\'s '
                    '(src/cli/gbutil.c): the engine and the shell would start a module '
                    'differently')
+
+    ## 6. each converted run held to its command line by the suite
+    suite = root / 'tests' / 'tools' / 'test_functions.py'
+    held  = _held(suite) if suite.is_file() else set()
+    for mod, fn, tree, rel in converted:
+        if mod not in held:
+            out.append(f'{rel} has run() and tests/tools/test_functions.py never takes '
+                       f'{mod.split(".")[-1]}.run: write the block that holds it to its '
+                       f'command line')
     return out, len(trees), len(converted), len(seen)
 
 
@@ -452,6 +487,7 @@ _PAGE = 'name = "{n}"\n[[param]]\nname = "x0"\ntype = "float"\n[[param]]\nname =
 _RUN  = "OUTPUTS = ('sideout',)\n\n\ndef run(v, *, x0=None):\n    return v\n\n\ndef main(argv):\n    return 0\n"
 _OLD  = 'def main(argv):\n    return 0\n'
 _POOL = 'import concurrent.futures as cf\nimport multiprocessing as mp\n\n\ndef f():\n    return {}\n'
+_SUITE = f'from {PACKAGE}.passive import aa, bb\n\naa.run(1)\nprint(bb.run)\n'
 
 
 def _tree(tmp, **over):
@@ -471,6 +507,7 @@ def _tree(tmp, **over):
         f'{_PY}/passive/helper.py': 'import os\n',
         f'{_PY}/io/info.py':        _OLD,
         f'{_PY}/plot/cli.py':       _OLD,
+        'tests/tools/test_functions.py': _SUITE,
     }
     files.update(over)
     root = Path(tempfile.mkdtemp(prefix='check-seam-', dir=tmp))
@@ -498,7 +535,8 @@ def self_test():
         ('a module with no run that is on no list', {f'{_PY}/passive/bb.py': _OLD}, ny, 1),
         ('an exempt module with no run', {}, set(), 0),
         ('a module on the list that has run', {f'{_PY}/plot/cli.py': 'def run(*, x=1):\n    return x\n\n\n' + _OLD,
-                                               'tools/pp/tool.toml': 'name = "pp"\n[[param]]\nname = "x"\ntype = "int"\n'}, ny, 1),
+                                               'tools/pp/tool.toml': 'name = "pp"\n[[param]]\nname = "x"\ntype = "int"\n',
+                                               'tests/tools/test_functions.py': _SUITE + f'from {PACKAGE}.plot import cli\ncli.run\n'}, ny, 1),
         ('a name put on the list that was never on it', {f'{_PY}/passive/bb.py': _OLD}, ny | {'passive.bb'}, 1),
         ('a run with an argument the page lacks',
          {f'{_PY}/passive/bb.py': _RUN.replace('x0=None', 'x0=None, extra=1')}, ny, 1),
@@ -600,6 +638,10 @@ def self_test():
          {f'{_PY}/passive/helper.py': _POOL.format("mp.set_start_method(method='forkserver')")}, ny, 1),
         ('the fork start method set',
          {f'{_PY}/passive/helper.py': _POOL.format("mp.set_start_method('fork')")}, ny, 0),
+        ('a module with run() the function suite never takes',
+         {'tests/tools/test_functions.py': _SUITE.replace('print(bb.run)', 'bb.main([])')}, ny, 1),
+        ('a module with run() the function suite does not import',
+         {'tests/tools/test_functions.py': _SUITE.replace(', bb', '')}, ny, 1),
         ('boot lines that differ from the launcher\'s',
          {f'{_PY}/flow/proc.py': _BOOT_PY.replace('x = 1', 'x = 2')}, ny, 1),
     ]
@@ -632,7 +674,8 @@ def main():
         print(f'{len(out)} problem(s): scripts/check_seam.py says what the rule is',
               file=sys.stderr)
         return 1
-    print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages, '
+    print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages and '
+          f'by the function suite, '
           f'{len(NOT_YET)} still to convert, {len(EXEMPT)} exempt; {nseen} modules start '
           f'no program; the engine and the launcher start a module the same way.')
     return 0

@@ -86,12 +86,28 @@ Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; gbttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; gbspike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; gbspike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; gbddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && gbwindow n1=1 f1=2 < dd.rsf | gbmath result="floor(input+0.5)" | gbdisfil
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+gbttfield stations=sta.rsf vel.rsf ttp.rsf
+gbspike n1=5 n2=10 nsp=33 \
+    k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,\
+0.05,0.05,0.05,0.05 > picks.rsf
+gbspike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 \
+    mag=500,500,530,500,500,370 > abs.rsf
+gbddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf \
+    dd.rsf &&
+gbwindow n1=1 f1=2 < dd.rsf |
+gbmath result="floor(input+0.5)" |
+gbdisfil
 ```
 
 prints:
@@ -103,7 +119,8 @@ prints:
 **The start must be given**
 
 ```sh
-gbspike n1=5 n2=1 > picks.rsf; gbddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf
+gbspike n1=5 n2=1 > picks.rsf
+gbddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf
 ```
 
 refuses with:

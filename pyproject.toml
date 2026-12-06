@@ -119,3 +119,4 @@ seeked      = "seeked"
 unparseable = "unparseable"
 PN          = "PN"
 OFR         = "OFR"
+GTI         = "GTI"           # a station type of the 2023 Kilauea array

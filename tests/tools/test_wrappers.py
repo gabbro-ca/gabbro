@@ -133,6 +133,72 @@ def parser_table(gb):
                   f'{p.stderr.strip()[:120]}')
 
 
+def listed_once(gb):
+    '''
+    No tool lists a parameter name twice: in gb doc, the rows of its
+    parameters and of its universal options; in --describe, params and
+    universal together. A tool's own parameter replaces the universal
+    one of the same name (issue #256: grey's out= is the picture).
+
+    Args:
+        gb  (str): the gb binary
+    '''
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    tools = subprocess.run([gb, 'list'], capture_output=True, text=True,
+                           env=env).stdout.split()
+    tools = [t[len('gb'):] for t in tools if t.startswith('gb')]
+    check('gb list names the tools', len(tools) > 50, str(tools[:5]))
+    for name in tools:
+        doc  = subprocess.run([gb, 'doc', name], capture_output=True,
+                              text=True, env=env).stdout.splitlines()
+        rows = []
+        sect = False
+        for line in doc:
+            if line in ('parameters:', 'universal options:'):
+                sect = True
+            elif not line.strip():
+                sect = False
+            elif sect and line.startswith('  ') and not line.startswith('   '):
+                rows.append(line.split()[0].split('=')[0])
+        dup = sorted({r for r in rows if rows.count(r) > 1})
+        check(f'gb doc {name} lists no parameter twice', not dup, str(dup))
+        d     = json.loads(subprocess.run([gb, name, '--describe'],
+                                          capture_output=True, text=True,
+                                          env=env).stdout)
+        names = [q['name'] for q in d['params'] + d['universal']]
+        dup   = sorted({n for n in names if names.count(n) > 1})
+        check(f'{name} --describe lists no parameter twice', not dup, str(dup))
+
+
+def picture_ignores_layout(gb):
+    '''
+    The picture tools keep pack= and binary= among their universal
+    options, and their help and gb doc say these are ignored, the
+    picture being the one file written (issue #256, ruling (a)).
+
+    Args:
+        gb  (str): the gb binary
+    '''
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    bdir = os.path.dirname(gb)
+    for name in ('grey', 'wiggle', 'graph'):
+        for argv in ([gb, 'doc', name], [os.path.join(bdir, f'gb{name}'),
+                                         '--help']):
+            p    = subprocess.run(argv, capture_output=True, text=True,
+                                  env=env)
+            text = p.stdout + p.stderr
+            flat = ' '.join(text.split())
+            uni  = text.split('universal options:')[-1]
+            rows = [l.split()[0].split('=')[0] for l in uni.splitlines()
+                    if l.startswith('  ') and not l.startswith('   ')]
+            what = ' '.join(argv[1:]) if argv[0] == gb else f'gb{name} --help'
+            check(f'{what} keeps pack and binary among the universal options',
+                  'pack' in rows and 'binary' in rows, str(rows))
+            check(f'{what} says pack= and binary= are ignored',
+                  'pack= and binary= stay among the universal options and '
+                  'are ignored here' in flat, flat[:200])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -150,6 +216,13 @@ def main():
           T.cp() == ('cp', {}))
     check('a keyword-named tool gets the trailing underscore',
           T.in_(json=True) == ('in', {'json': 'y'}))
+    check('a keyword-named parameter gets the trailing underscore',
+          T.convert(from_='segy', to='rsf')
+          == ('convert', {'from': 'segy', 'to': 'rsf'}))
+    check('the module docstring names both underscored spellings',
+          'in_()' in T.__doc__ and 'from_=' in T.__doc__)
+    check("convert's docstring names from_",
+          'from_' in T.convert.__doc__)
     check('an open tool takes extra keywords',
           T.math(expr='input-y', y='o.rsf')
           == ('math', {'expr': 'input-y', 'y': 'o.rsf'}))
@@ -237,6 +310,8 @@ def main():
                   f'wrapper-only {sig - declared}, '
                   f'describe-only {declared - sig}')
         parser_table(str(gb))
+        listed_once(str(gb))
+        picture_ignores_layout(str(gb))
     else:
         print(f'test_wrappers: no gb under {args.build}; '
               'skipping the describe cross-check', file=sys.stderr)

@@ -202,7 +202,7 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         path   (str or Path): the file to write
         data   (array)      : the samples, written as float32
         delta  (float)      : [s] the sample interval
-        b      (float)      : [s] the time of the first sample
+        b      (float)      : [s] the time of the first sample, finite
         little (bool)       : little-endian (True) or big-endian
         **keys              : further header values by name (the
                               FLOATS, INTS and CHARS tables)
@@ -230,16 +230,24 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         number beyond the range of its four-byte word, text that is
         not ASCII; e beyond its word, from b and delta that fit
         theirs, is refused naming b and delta. Text that reads as a
-        number is written as that number. A NaN or an infinity for a
-        float word the writer neither computes nor checks is written
-        as given: issue #216 leaves whether to refuse it to the
-        maintainer.
+        number is written as that number. A NaN or an infinity for b
+        is refused in one sentence naming it, before the file is
+        written, since the time axis and e are computed from b. For
+        any other float word the writer neither computes nor checks
+        (depmin, depmax and depmen among them when there are no
+        samples) a NaN or an infinity is written as SAC's unset value,
+        -12345.0, which is how SAC says a value is not known, in the
+        footer of header version 7 too; a finite value is written as
+        given.
     '''
     x  = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     dt = _num(float, delta)
     if not (math.isfinite(dt) and dt > 0):
         raise SacError(f'delta {_show(delta)} is not a positive sample interval')
-    b = 0.0 if b is None else _word('b', b)
+    given = b
+    b     = 0.0 if b is None else _word('b', b)
+    if not math.isfinite(b):
+        raise SacError(f'b={_show(given)} is not a finite time of the first sample')
     ## a key given as None is left out, as if not given: a computed
     ## value is computed, any other word the writer does not check is
     ## its default or unset
@@ -282,7 +290,12 @@ def write(path, data, delta, b=0.0, little=True, **keys):
            f'b={b!r}, delta={dt!r} and npts={n},')
     for k, v in vals.items():
         if k in FLOATS:
-            flt[FLOATS[k]] = _word(k, v, how if k == 'e' else '')
+            f = _word(k, v, how if k == 'e' else '')
+            ## a NaN or an infinity the writer neither computes nor checks
+            ## is unset, as SAC marks a value not known, in the footer too
+            if k not in calc and not math.isfinite(f):
+                f = vals[k] = UNDEF_F
+            flt[FLOATS[k]] = f
         elif k in INTS:
             its[INTS[k]] = _word(k, v)
         elif k in CHARS:

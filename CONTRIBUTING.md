@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-04 14:15 MST
+Updated 2026-12-04 23:22 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -139,7 +139,7 @@ Declare it in your PR:
 or
 
 > I have read Madagascar source code within the last 12 months. My
-> contribution is confined to <area>, which does not intersect the
+> contribution is confined to `<area>`, which does not intersect the
 > RSF I/O or `libgb` implementation, and I have not read the
 > Madagascar counterpart of any tool it touches.
 
@@ -189,7 +189,13 @@ The independent reference test is a function in
 `tests/tools/test_reference.py` (analytic or numpy), with a few
 hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
 test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
-fails the build for a tool missing any of the above.
+fails the build for a tool missing any of the above. A tool also has
+its own line in `PROVENANCE.md`, in name order, which
+`scripts/check_citations.py` (`make checkcite`) holds to the tool's
+header and its `references`; the line of `tools/clip/` is the form
+for original work that cites no published method.
+`docs/guide/writing-a-tool.md` walks a second tool after tutorial 4,
+and `docs/api/cli.md` lists the calls of `gbcli.h` and `gbutil.h`.
 
 A tool whose work is done by the python package (ADR 0046: a
 translation that should stay close to its source, or sparse linear
@@ -204,7 +210,8 @@ on stderr through `gabbro.cliargs.notes`.
 `python/gabbro/passive/velbody.py` is the pattern.
 `tests/tools/test_functions.py` holds `run()` to the command line
 byte for byte, and `scripts/check_seam.py` fails the build for a
-python-backed tool without `run()`.
+python-backed tool without `run()`, and for a `run()` that
+`tests/tools/test_functions.py` never imports and takes.
 
 ## 4. PR checklist
 
@@ -214,7 +221,10 @@ these are the maintainer's self-hosted machines; once it is public
 they are GitHub's runners, with Rocky 9 and RHEL 8 as containers. The
 header comment of `.github/workflows/ci.yml` names each and what it
 carries.
-Before pushing, run locally what ci will: `make -j"$(nproc)"` and
+The scripts under `scripts/` need python 3.11 or newer, as the
+package does; an older `python3` stops them with
+`ModuleNotFoundError: No module named 'tomllib'`. Before pushing, run
+locally what ci will: `make -j4` and
 `make test WERROR=1` (the quick gate), `make check` (every suite,
 about seven minutes), and the policy scripts ci runs first
 (`scripts/check_provenance.py`, `scripts/check_third_party.py`,
@@ -222,6 +232,7 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/check_hardcoded_name.py`, `scripts/check_version.py`,
 `scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
+`scripts/check_citations.py`, `scripts/check_seam.py`,
 `scripts/stamp_headers.py --check`, and `reuse lint` from a venv). New C compiles with
 `-Werror=sign-conversion` on the cmake legs, which the Makefile does
 not always apply.
@@ -248,6 +259,14 @@ merge, not on a pull request, and puts the same table in its summary
 pull request's own coverage, run `make coverage` locally. It reports
 and never gates: a test that runs a new line is welcome, never
 required.
+
+**The website.** `make site` builds it into `build-site/site` from
+the pages under `docs/` and the examples, in strict mode: a page that
+does not build, or a link that does not resolve, fails it, and ci's
+"build and check the website" runs the same. It needs the package's
+`docs` and `plot` extras, which nothing else in the build does:
+`python3 -m pip install -e ".[plot,docs]"` in the venv. `make
+checksite` then runs the site's gates.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
@@ -277,7 +296,7 @@ required.
 Clean up with `gb clean --all` in each example directory before
 running the repository's policy scripts: `scripts/check_no_m8r.py`
 reads every file in the tree, binary outputs included, and after an
-in-place run of all ten examples it failed on 19 outputs whose random
+in-place run of the ten examples there were then it failed on 19 outputs whose random
 bytes happened to spell an identifier it looks for.
 
 **Opening the pull request.** The template asks for a description, a
