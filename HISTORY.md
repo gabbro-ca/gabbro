@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d9a25bb1` (2026-12-05) tests: the smoke check of find's one row for smooth's rect1 to rect9 counts the rows under smooth alone
 - `02ea2df8` (2026-12-05) codegen: the generated files after float64-3 merged into round 11
 - `58317dbd` (2026-12-05) Merge float64-3: float64 through the tools, the third tranche: eikonal, ttfield, beamsteer, dispersion, hypoloc and ddreloc take native_double (third pull request of #195); HISTORY kept newest first
 - `abde3b13` (2026-12-05) codegen: the generated files after fix-250-dip merged into round 11
