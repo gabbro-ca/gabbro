@@ -11918,6 +11918,171 @@ def eq_boot_mult(iev, n_ev, seed):
     return mult
 
 
+def eq_clusters(build, work):
+    """the catalogue of issue #429: a cube of 31 nodes of 100 m, 3000 m/s
+    under one layer of air nodes, sixteen stations on the ground, and
+    three clusters of twenty events 1100 m or more apart and 700 m or
+    more from every face, their starts about 40 m off on each axis. the
+    P times of every event at every station are read from the fields
+    between the nodes, and the noise is drawn once, to be scaled.
+    returns the cube, the fields, the completed ttfield, the events
+    (60, 3), the starts (60, 4), the times (60, 16) and the draws
+    (60, 16, 2)."""
+    cube, _ = eq_cube(work, 'clu', lambda h: 3000.0 + 0.0 * h, n1=31, n2=31, n3=31, d=100.0, nair=1)
+    g   = (350.0, 1150.0, 1950.0, 2750.0)
+    sta = eq_table(work, 'clusta', [(x, y, 0.0) for x in g for y in g])
+    ttp = work / 'eq_cluttp.rsf'
+    p   = run(build, 'ttfield', f'stations={sta}', cube, out=ttp)
+    if p.returncode != 0:
+        return cube, ttp, p, None, None, None, None
+    f     = read_output(ttp).astype('=f8')
+    axes  = list(rsf.open(ttp).axes)
+    cen   = np.array([(900.0, 900.0, 1000.0), (2100.0, 1100.0, 1900.0), (1300.0, 2100.0, 1500.0)])
+    rng   = np.random.default_rng(1)
+    true  = np.concatenate([c + rng.normal(0, 60, (20, 3)) for c in cen])
+    start = np.c_[true + rng.normal(0, 40, true.shape), np.zeros(len(true))]
+    tt    = np.array([eq_trilinear(f, axes, *e) for e in true])
+    draw  = np.random.default_rng(2).normal(0, 1, (len(true), tt.shape[1], 2))
+    return cube, ttp, p, true, start, tt, draw
+
+
+def eq_cluster_picks(tt, draw, scale, sel):
+    """the P and S picks of the events sel, numbered from 0 in that
+    order: the times (event, station), and scale times a noise of 5 ms
+    on P and 10 ms on S from the draws."""
+    rows = []
+    for k, e in enumerate(sel):
+        for s in range(tt.shape[1]):
+            rows.append((k, s, 0, tt[e, s] + scale * 0.005 * draw[e, s, 0], 0.02))
+            rows.append((k, s, 1, 1.75 * tt[e, s] + scale * 0.010 * draw[e, s, 1], 0.04))
+    return rows
+
+
+def test_ddreloc_clusters(build, work):
+    """L26: a catalogue whose pairs make several clusters (#429, sect. 5
+    item 3)"""
+    cube, ttp, p, true, start, tt, draw = eq_clusters(build, work)
+    check('ddreloc L26 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    n_ev  = len(true)
+    each  = [np.arange(20 * k, 20 * (k + 1)) for k in range(3)]
+    count = lambda n: f'; {n} clusters that no pair joins'
+
+    def reloc(tag, hypo, picks, *args):
+        """one run: the completed process, and the table or None when it failed"""
+        out = work / f'eq_clu_{tag}.rsf'
+        p   = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}',
+                  f'hypo={eq_table(work, f"clu_{tag}_hypo", hypo)}', *args,
+                  eq_table(work, f'clu_{tag}_picks', picks), out=out)
+        return p, (read_output(out).reshape(-1, 6).astype('=f8') if p.returncode == 0 else None)
+
+    ## the catalogue, noise of 5 ms on P and 10 ms on S: no pair joins two of the three clusters, with maxsep=600 and
+    ## with maxsep= at its default, the ten nearest of each event being of its own cluster. nothing said so (#429)
+    cat  = eq_cluster_picks(tt, draw, 1, np.arange(n_ev))
+    rows = work / 'eq_clu_rows.rsf'
+    hcat = None
+    for name, args in (('maxsep=600', ['maxsep=600', f'pairsout={rows}']), ('maxsep= at its default', [])):
+        p, h = reloc('cat', start, cat, *args)
+        hcat = h if hcat is None else hcat
+        check(f'ddreloc L26 the catalogue of three clusters runs with {name}, every event relocated',
+              h is not None and bool((h[:, 4] == 1).all()), p.stderr)
+        check(f'ddreloc L26 with {name} the summary line counts the three clusters that no pair joins',
+              p.returncode == 0 and p.stderr.count('\n') == 1 and '60 of 60 events relocated from 383 pairs' in p.stderr
+              and p.stderr.rstrip().endswith(count(3)), p.stderr)
+    ## [control] one cluster: pairs 1100 m long join the three with maxngh=25, and each cluster run alone is one
+    p, h = reloc('cat', start, cat, 'maxngh=25')
+    check('ddreloc L26 [control] with maxngh=25 pairs join the three clusters, and the summary line counts no cluster',
+          p.returncode == 0 and p.stderr.count('\n') == 1 and '60 of 60 events relocated' in p.stderr
+          and 'clusters' not in p.stderr, p.stderr)
+    for k, sel in enumerate(each):
+        p, h = reloc(f'one{k}', start[sel], eq_cluster_picks(tt, draw, 1, sel), 'maxsep=600')
+        check(f'ddreloc L26 [control] cluster {k} run alone is one cluster: the summary line counts none',
+              p.returncode == 0 and p.stderr.count('\n') == 1 and '20 of 20 events relocated' in p.stderr
+              and 'clusters' not in p.stderr, p.stderr)
+    ## each cluster has its own tie (#429): in one catalogue each keeps the centroid of its starts, with exact picks and
+    ## at both noises, as it does run alone, and every event is written within 2 m of where the run of its cluster
+    ## alone writes it (the median weight and the scale of the reweighting are the catalogue's). under one tie for the
+    ## catalogue the three centroids were written 9 to 22 m off with exact picks, 63 to 191 m with the noise and 192
+    ## to 620 m with twice the noise. by conjugate gradients (densemax=4) the same
+    moved = lambda h, sel, s0: float(np.linalg.norm(h[:, :3][sel].mean(0) - s0[:, :3].mean(0)))
+    for scale, what in ((0, 'exact picks'), (1, 'noise of 5 ms on P and 10 ms on S'),
+                        (2, 'noise of 10 ms on P and 20 ms on S')):
+        pk   = eq_cluster_picks(tt, draw, scale, np.arange(n_ev))
+        p, h = reloc('tie', start, pk, 'maxsep=600')
+        q, g = reloc('tiecg', start, pk, 'maxsep=600', 'densemax=4')
+        one  = [reloc(f'alone{k}', start[sel], eq_cluster_picks(tt, draw, scale, sel), 'maxsep=600')[1]
+                for k, sel in enumerate(each)]
+        ok   = h is not None and g is not None and all(o is not None for o in one)
+        check(f'ddreloc L26 {what}: the catalogue, dense and by conjugate gradients, and each cluster alone run', ok,
+              p.stderr + q.stderr)
+        if not ok:
+            continue
+        mv = [moved(h, sel, start[sel]) for sel in each]
+        check(f'ddreloc L26 {what}: each cluster of the catalogue is written with its centroid within 5 m of that of its '
+              'starts', max(mv) < 5.0 and p.stderr.rstrip().endswith(count(3)), f'{mv} {p.stderr}')
+        mv = [moved(o, slice(None), start[sel]) for o, sel in zip(one, each)]
+        check(f'ddreloc L26 {what} [control]: each cluster run alone keeps its centroid within 5 m of that of its starts',
+              max(mv) < 5.0, f'{mv}')
+        far = [float(np.linalg.norm(h[sel, :3] - o[:, :3], axis=1).max()) for o, sel in zip(one, each)]
+        check(f'ddreloc L26 {what}: every event of the catalogue is written within 2 m of where the run of its cluster '
+              'alone writes it', max(far) < 2.0, f'{far}')
+        mv = [moved(g, sel, start[sel]) for sel in each]
+        dg = float(np.linalg.norm(g[:, :3] - h[:, :3], axis=1).max())
+        check(f'ddreloc L26 {what}: by conjugate gradients (densemax=4) each centroid is within 5 m of that of its starts, '
+              'and every event within 1 cm of the dense solution', max(mv) < 5.0 and dg < 0.01, f'{mv} {dg}')
+    ## the clusters are those of the rows in use, not of the pairs as given: a sixty-first event between the first two
+    ## clusters, with rows to event 0 of the one and to event 20 of the other. with three rows to each it has fewer
+    ## than mindt=8, leaves the system, and its rows join nothing; with eight to each it is in the system and joins
+    ## the two
+    if not rows.exists():
+        return
+    mid   = np.array([1500.0, 1000.0, 1450.0])
+    tmid  = eq_trilinear(read_output(ttp).astype('=f8'), list(rsf.open(ttp).axes), *mid)
+    pk    = cat + [(n_ev, s, 0, tmid[s], 0.02) for s in range(len(tmid))]
+    hy    = np.r_[start, [np.r_[mid, 0.0]]]
+    found = read_output(rows).reshape(-1, 2)
+    for n, want, said in ((3, 60, count(3)), (8, 61, count(2))):
+        more  = [(32 * n_ev + s, 32 * e + 2 * s) for e in (0, 20) for s in range(n)]
+        given = eq_table(work, 'clu_given', np.r_[found, more])
+        p, h  = reloc('mid', hy, pk, f'pairs={given}')
+        check(f'ddreloc L26 an event with {n} rows to an event of each of two clusters: {want} of 61 relocated, and the '
+              f'summary line ends "{said[2:]}", the clusters of the rows in use',
+              h is not None and int(h[:, 4].sum()) == want and h[n_ev, 5] == 2 * n
+              and f'{want} of 61 events relocated from 385 pairs' in p.stderr and p.stderr.rstrip().endswith(said),
+              p.stderr + (f' {h[n_ev]}' if h is not None else ''))
+    ## an event in the system with no row in use is a cluster of one, and its own tie holds it: three more events, the
+    ## first with five rows to each of the other two, which have fewer than mindt=8 and leave the system. the first
+    ## has ten rows of weight, none of them in use. it is written where hypo= gives it, relocated, and the sixty are
+    ## as they are without the three. under one tie its change cost the rows nothing and it took what made the sum of
+    ## the catalogue zero: the sixty were written up to 290 m from where they are without the three, and the event was
+    ## driven out of the system, 60 of 63 relocated
+    lone = np.array([(1500.0, 1600.0, 800.0), (1550.0, 1600.0, 800.0), (1500.0, 1650.0, 830.0)])
+    pk   = list(cat)
+    for k, e in enumerate(lone):
+        tl  = eq_trilinear(read_output(ttp).astype('=f8'), list(rsf.open(ttp).axes), *e)
+        pk += [(n_ev + k, s, 0, tl[s], 0.02) for s in range(len(tl))]
+    hy   = np.r_[start, np.c_[lone, np.zeros(len(lone))]]
+    more = [(32 * n_ev + s, 32 * n_ev + 16 * k + s) for k in (1, 2) for s in range(5)]
+    for name, args in (('', []), (' by conjugate gradients (densemax=4)', ['densemax=4'])):
+        p, h = reloc('lone', hy, pk, f'pairs={eq_table(work, "clu_lonerows", np.r_[found, more])}', *args)
+        check(f'ddreloc L26 an event in the system with no row in use{name}: the run counts it relocated and a cluster of '
+              'one, 61 of 63 and four clusters',
+              h is not None and '61 of 63 events relocated from 385 pairs' in p.stderr
+              and p.stderr.rstrip().endswith(count(4)), p.stderr)
+        if h is None or hcat is None:
+            continue
+        check(f'ddreloc L26 an event in the system with no row in use{name} is written where hypo= gives it, relocated, '
+              'with its ten rows of weight, and the two that left the system as given, not relocated',
+              bool(np.array_equal(h[n_ev:, :4], hy[n_ev:].astype('=f4')) and (h[n_ev:, 4] == (1, 0, 0)).all()
+                   and (h[n_ev:, 5] == (10, 5, 5)).all()), f'{h[n_ev:]}')
+        dc = float(np.linalg.norm(h[:n_ev, :3] - hcat[:, :3], axis=1).max())
+        mv = [moved(h, sel, start[sel]) for sel in each]
+        check(f'ddreloc L26 with an event in the system with no row in use{name} the sixty are written within 1 m of '
+              'where they are without it, each centroid within 5 m of that of its starts',
+              dc < 1.0 and max(mv) < 5.0, f'{dc} {mv}')
+
+
 def test_locboot(build, work):
     """L21: the bootstrap of the arrivals (sect. 4 item 9, sect. 5 item 5)"""
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -16417,6 +16582,7 @@ def main():
         test_ttfield(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
+        test_ddreloc_clusters(build, work)
         test_locboot(build, work)
         test_locpairs(build, work)
         test_pipeline(build, work)

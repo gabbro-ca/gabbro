@@ -755,11 +755,43 @@ def given_pairs(path, picks):
     return dict(pi=pp[:, 0], pj=pp[:, 1], ka=ka, kb=kb, rp=rp.ravel(), n_pairs=len(pp))
 
 
-def _normal(gc, gv, d, na, wc, lam):
+def clusters(n, a, b):
+    '''
+    The connected clusters of n events under the links a[k] to b[k]:
+    two events are of one cluster when a chain of links joins them, and
+    an event that no link names is a cluster of one. numpy only: each
+    event takes the least label among its own and its neighbours' until
+    none changes.
+
+    Args:
+        n (int):   the events
+        a (array): one event of each link, 0 to n - 1
+        b (array): the other
+
+    Returns:
+        tuple: (the label of each event's cluster, (n,) int, 0 to the count less one in the order of each
+               cluster's first event; the count)
+    '''
+    lab = np.arange(n)
+    while True:
+        new = lab.copy()
+        np.minimum.at(new, a, lab[b])
+        np.minimum.at(new, b, lab[a])
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    first, lab = np.unique(lab, return_inverse=True)
+    return lab.ravel(), len(first)
+
+
+def _normal(gc, gv, d, na, wc, lam, cl):
     '''
     the damped normal equations of the double difference, dense: G'G from
-    the eight entries of each row, the four constraint rows' C'C, and
-    lam^2 on the diagonal; with G'd.
+    the eight entries of each row, the constraint rows' C'C, four rows
+    for each cluster of the labels cl (clusters), and lam^2 on the
+    diagonal; with G'd. with one cluster the equations are those of
+    one tie for every event, term for term.
     '''
     nu  = 4 * na
     N   = np.zeros(nu * nu)
@@ -767,16 +799,19 @@ def _normal(gc, gv, d, na, wc, lam):
     N  += np.bincount(ii.ravel(), (gv[:, :, None] * gv[:, None, :]).ravel(), nu * nu)
     N   = N.reshape(nu, nu)
     k   = np.arange(nu)
-    N  += (wc * wc) * (k[:, None] % 4 == k[None, :] % 4)
+    ce  = cl[k // 4]
+    N  += (wc * wc) * ((k[:, None] % 4 == k[None, :] % 4) & (ce[:, None] == ce[None, :]))
     N[k, k] += lam * lam
     rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
     return N, rhs
 
 
-def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
+def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     '''
     the same normal equations by conjugate gradients, matrix free, for a
-    system too large to hold dense (sect. 5 D5)
+    system too large to hold dense (sect. 5 D5): the tie's term is the
+    sum of each kind of unknown over each of the nc clusters of the
+    labels cl, given to every event of the cluster
     '''
     nu  = 4 * na
     rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
@@ -784,8 +819,13 @@ def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
     def apply(v):
         gvv = (gv * v[gc]).sum(1)
         out = np.bincount(gc.ravel(), (gv * gvv[:, None]).ravel(), nu)
-        cs  = v.reshape(na, 4).sum(0)
-        out += (wc * wc) * np.tile(cs, na)
+        v4  = v.reshape(na, 4)
+        ## one cluster: the sum as it was taken for one tie, so that such a catalogue keeps its bytes
+        if nc == 1:
+            cs = np.tile(v4.sum(0), na)
+        else:
+            cs = np.stack([np.bincount(cl, v4[:, q], nc) for q in range(4)], -1)[cl].ravel()
+        out += (wc * wc) * cs
         return out + lam * lam * v
 
     diag = np.bincount(gc.ravel(), (gv * gv).ravel(), nu) + wc * wc + lam * lam
@@ -813,10 +853,19 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     '''
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
-    the mean change of the active events at zero, the reweighting
-    schedule, and the step cap, the rule of the faces and the ground
-    rule of the absolute locations: a step is cut at a face of the
-    grid of the fields, and no event in the system leaves the grid.
+    the mean change of each cluster of the active events at zero, the
+    reweighting schedule, and the step cap, the rule of the faces and
+    the ground rule of the absolute locations: a step is cut at a face
+    of the grid of the fields, and no event in the system leaves the
+    grid.
+    The four rows are written once for each connected cluster of the
+    active events, the clusters found in each iteration from the rows
+    in use in it and counted for the last: where no row joins two
+    clusters each keeps its own mean, as it does run alone, and with
+    one cluster the equations are those of one tie for every active
+    event (issue #429). An active event with no row in use, each of
+    its rows of weight being with an event that is not active, is a
+    cluster of one: its tie holds it and it does not move.
     An event given off the grid, or over a column with no ground, is
     out of the system from the start, its rows without weight: it is
     not active and is not moved. A below_m under the last node of the
@@ -835,7 +884,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               grid, or on it over a column with no ground; face and
               limit (n_ev,) whether each active event ends on a face
               of the grid (x, y or the last depth node), or else on
-              the ground limit of its column
+              the ground limit of its column; n_clu, the connected
+              clusters of the active events under the rows in use at
+              the last iteration, an active event with no row in use
+              a cluster of one
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -900,6 +952,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         na  = int(act.sum())
         ci  = col[ei[idx]]
         cj  = col[ej[idx]]
+        ## the clusters of the active events under the pairs that have a row in use (issue #429)
+        up  = np.unique(pairs['rp'][idx])
+        cl, ncl = clusters(na, col[pairs['pi'][up]], col[pairs['pj'][up]])
         gc  = np.stack([4 * ci, 4 * ci + 1, 4 * ci + 2, 4 * ci + 3, 4 * cj, 4 * cj + 1, 4 * cj + 2, 4 * cj + 3], -1)
         a, b = ka[idx], kb[idx]
         gv  = np.stack([1e3 * gx[a], 1e3 * gy[a], 1e3 * gz[a], np.ones(len(idx)),
@@ -908,10 +963,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         wc  = par['w_con'] * np.median(w[idx])
         lam = par['damp'] * np.median(w[idx])
         if 4 * na <= par['dense_max']:
-            N, rhs = _normal(gc, gv, d, na, wc, lam)
+            N, rhs = _normal(gc, gv, d, na, wc, lam, cl)
             sol = np.linalg.solve(N, rhs)
         else:
-            sol = _solve_cg(gc, gv, d, na, wc, lam)
+            sol = _solve_cg(gc, gv, d, na, wc, lam, cl, ncl)
         dm   = sol.reshape(na, 4)
         dx   = np.zeros((n_ev, 3))
         dtau = np.zeros(n_ev)
@@ -944,7 +999,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
         hist.append(dict(it=it, n_rows=int(len(idx)), n_act=na, rms_s=rms,
                          step_med_m=float(np.median(step[act])), step_max_m=float(step[act].max()),
-                         n_clamped=int(hi.sum())))
+                         n_clamped=int(hi.sum()), n_clu=ncl))
         if verbose is not None:
             verbose(hist[-1])
     t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
@@ -957,4 +1012,4 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim)
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])

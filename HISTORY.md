@@ -147,9 +147,11 @@ Newest entries appear at the top of each section.
 - `5a429b43` (2026-12-06) docs: getting started says that raw data written split is lost with its binary, and to keep it packed or off scratch
 - `0364e371` (2026-12-06) Merge fix-small-leftovers into f-batch-7: a point of pickdisp's ref= that is not finite is left out and counted, a coord axis key of any length is read as an integer, and five pages and manual lines say what is true now; HISTORY kept newest first
 - `bd24e82a` (2026-12-06) site: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines
+- `fa0340d0` (2026-12-06) ddreloc: the tie of the mean is one for each connected cluster of the rows in use, so a catalogue of several clusters is written as its clusters run alone are
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
 - `d71d950b` (2026-12-06) gb: help, --help and -h print the launcher's usage on stdout
 - `44122b42` (2026-12-06) orphans: --remove with --json removes what --remove does, and each record says what was done
+- `15a7ea9f` (2026-12-06) ddreloc: the summary line counts the clusters that no pair joins, and the manual and the spec say that one tie holds the mean of them all
 - `4443600b` (2026-12-06) libgb: a failed write keeps a link to nothing given as its output and empties the file it made through it, as the python writer does
 - `c4b0fd59` (2026-12-06) docs, flow: eight words in three specs, two docstrings and a comment say the plain thing
 - `756bf0d1` (2026-12-06) flow verbs: an option is written in full, and the start of one is refused in a line that names it

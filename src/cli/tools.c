@@ -1111,8 +1111,8 @@ static const gb_param params_ddreloc[] = {
       "the biweight's later cutoff in normalised median absolute "
       "deviations", NULL },
     { "wcon",     "float",  "100",
-      "the weight of the four rows that hold the mean change at "
-      "zero, in median row weights", NULL },
+      "the weight of the four rows that hold the mean change of "
+      "each cluster at zero, in median row weights", NULL },
     { "damp",     "float",  "0.01",
       "the damping, in median row weights", NULL },
     { "mindt",    "int",    "8",
@@ -1169,10 +1169,19 @@ static const char desc_ddreloc[] =
     "squares of their uncertainties. Each of niter= iterations solves for\n"
     "every event's change of position and origin shift by damped least\n"
     "squares (damp= times the median weight) through the normal\n"
-    "equations, with four rows of wcon= times the median weight tying the\n"
-    "mean change of the events in the system to zero, so the cluster stays\n"
-    "near where the absolute locations put it: the tie is a weighted row,\n"
-    "not an exact constraint, and a larger wcon= holds it harder. The first iterations, below\n"
+    "equations, with four rows of wcon= times the median weight for each\n"
+    "connected cluster of events, tying the mean change of the cluster to\n"
+    "zero, so each cluster stays near where the absolute locations put it:\n"
+    "the tie is a weighted row, not an exact constraint, and a larger wcon=\n"
+    "holds it harder. A cluster is the events in the system that the rows\n"
+    "in use of an iteration join. Where the pairs make several clusters\n"
+    "with no pair between two of them, as two swarms of more than maxngh=\n"
+    "events each do at any maxsep=, each has its own tie and is written as\n"
+    "it is when run alone, and the summary line on stderr counts them,\n"
+    "those of the last iteration. An event in the system with no row to\n"
+    "another event in it is a cluster of one: it stays where hypo= gives it\n"
+    "and is written as relocated. The\n"
+    "first iterations, below\n"
     "iterc6=, keep the rows whose residual is at most cut= seconds; then\n"
     "Tukey's biweight about the median weighted residual, with a cutoff of\n"
     "c6= normalised median absolute deviations (floored at madfloor=) until\n"

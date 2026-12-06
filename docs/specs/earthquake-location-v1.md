@@ -1,6 +1,82 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-06 00:55 MST
+Updated 2026-12-06 07:38 MST
+
+**Changed 2026-12-06 07:38 MST, issue #429: `ddreloc` ties the mean of
+each cluster.** The four rows of sect. 5 item 3 were one tie for the
+catalogue, which let each cluster move where the pairs made several
+(the note below). They are now written once for each connected cluster
+of the events in the system, the clusters that the note below counts:
+found in each iteration from the rows in use in it, each with four
+rows that tie the sum of the changes of its events to zero, of the
+weight the one tie had, `wcon=` times the median row weight of the
+system. A catalogue of several clusters is then written as its
+clusters run alone are. On L26's catalogue the three centroids are
+written 0.0 m from those of their starts with exact picks, with noise
+of 5 ms on P and 10 ms on S, and with twice that noise, where they
+were written 21.6, 9.3 and 15.1 m, 62.9, 191.3 and 138.5 m, and 437.8,
+620.2 and 192.3 m from them. At 5 and 10 ms the events are 27.8, 25.3
+and 19.0 m from where they are in the median, where they were 78.6,
+205.5 and 145.0 m, and each cluster run alone gives 27.8, 25.3 and
+18.9 m; at each noise every event is written within 1.1 m of where the
+run of its cluster alone writes it. The two differ at all because the
+median row weight, and the median and the deviation of the
+reweighting, are taken over the system. By conjugate gradients
+(`densemax=4`) the catalogue is written as by the dense solution, to
+the float table. An event in the system with no row in use, each of
+its rows of weight being with an event that has left the system, is a
+cluster of one. Its own tie holds it: its change is zero, and it is
+written where `hypo=` gives it, as relocated, with its rows of weight
+in column 6. Under the one tie the change of such an event cost the
+rows nothing and it took whatever made the sum of the catalogue zero,
+as an event with no derivative did before #112 (D17): with one such
+event added to L26's catalogue the sixty were written up to 290 m from
+where they are without it, and the event was driven out of the system;
+now the sixty are within 0.05 m, and the event stays. A catalogue
+whose rows join its events into one cluster in every iteration has the
+equations it had, term for term, and is written the same to the byte:
+every file that the two tools write in the location group of the
+reference suite as it was before #429, in the examples of their
+manuals, by the command lines of the functions test and in
+`examples/earthquake_location`; each cluster of L26 run alone, at each
+noise; and the tools' side of the parity run L7, whose forty events
+make one cluster in each of its twenty iterations (sect. 6). The
+summary line counts the clusters as in the note below. L26 (sect. 6)
+is the test.
+
+**Changed 2026-12-06 06:59 MST, issue #429: `ddreloc` counts the
+clusters that no pair joins.** The four rows of sect. 5 item 3 are one
+tie for the catalogue: they hold the sum of the changes of every event
+in the system at zero. Nothing in item 1 makes the pairs one cluster,
+and where they make several, with no pair between two of them, the tie
+holds the mean of them all and nothing holds a cluster. Each is then
+placed by its own differences, which see a shift of all its events
+together only weakly, and the noise of the picks goes into that shift.
+On a cube of 31 nodes of 100 m with sixteen stations and three
+clusters of twenty events 1100 m or more apart (L26): with noise of
+5 ms on P and 10 ms on S the three centroids are written 62.9, 191.3
+and 138.5 m from those of their starts, and with exact picks 21.6, 9.3
+and 15.1 m, at exit 0 with all sixty relocated, where each cluster run
+alone keeps its centroid to 0.0 m. It needs no small `maxsep=`: the
+ten nearest of each event (`maxngh=10`) are of its own cluster of
+twenty, so two swarms of more than `maxngh=` events each are two
+clusters at any `maxsep=`. A larger `wcon=` mends nothing, the mean of
+the catalogue being held already, to 0.00 m. The arithmetic is not
+changed here. The connected clusters of the events in the system are
+found in each iteration from the rows in use in it, those with weight
+between two events in the system, and not from the pairs as found: the
+rows in use are what the system of that iteration holds. An event in
+the system with no row in use is a cluster of one. The summary line on
+stderr counts the clusters of the last iteration when there is more
+than one, "3 clusters that no pair joins", and says nothing of one
+(sect. 2, sect. 5 item 3, D6, D17). Such a catalogue is to be run one
+cluster at a time; `pairsout=` gives the rows to find the clusters
+from. No location changes: every file that the two tools write in the
+location group of the reference suite as it was, in the examples of
+their manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte, and no summary
+line of those runs gains a count, each being of one cluster. L26
+(sect. 6) is the test.
 
 **Changed 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
 2026-12-05: a station table says whether it holds depth or elevation.**
@@ -687,6 +763,13 @@ reader finds them from the rows: an x or y equal to the first or the
 last node of `ttp=`, a depth equal to its last node, or a depth that
 is `below=` under the ground surface of its column (#229).
 
+The summary line counts the clusters too, when there is more than one:
+the connected clusters of the events in the system under the rows in
+use at the last iteration, no pair joining two of them (sect. 5 item
+3, #429). Each has its own tie of the mean and is written as it is
+when run alone. An event in the system with no row in use is one of
+them, and is written where `hypo=` gives it.
+
 ## 3. The travel times, pinned (`ttfield`)
 
 1. **Ground and air.** A node is air when its velocity $v$ is not
@@ -893,16 +976,27 @@ is `below=` under the ground surface of its column (#229).
    leaves the system for that iteration.
 3. **The system.** The rows' derivatives in s/km, by central
    differences of `h=` on the interpolant everywhere, without the
-   exceptions of sect. 4 item 1 (D10, D12, D17); four rows of weight
-   `wcon=` times the median row weight tying the sum of the changes of
-   the events in the system to zero, a damping of `damp=` times the
-   median row weight; solved through its normal equations, dense up to
-   `densemax=` unknowns, by conjugate gradients to a relative residual
-   of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
-   constraint (D6). A time or a derivative that is not finite stops
-   the run as in sect. 4 item 1; until #118 a row that read one lost
-   its weight without a word. `h=` and `below=` are held as in sect. 4
-   items 1 and 3 (#119).
+   exceptions of sect. 4 item 1 (D10, D12, D17); for each connected
+   cluster of the events in the system, four rows of weight `wcon=`
+   times the median row weight of the system tying the sum of the
+   changes of the cluster's events to zero; a damping of `damp=` times
+   the median row weight; solved through its normal equations, dense
+   up to `densemax=` unknowns, by conjugate gradients to a relative
+   residual of $10^{-12}$ above (D5). The tie is a weighted row, not
+   an exact constraint (D6). The clusters are those of the iteration:
+   the rows in use in it, those with weight between two events in the
+   system, join those events into connected clusters, and a pair of
+   item 1 whose rows have no weight, or one of whose events has left
+   the system, joins nothing. With one cluster the rows are the four
+   of one tie for every event in the system, as before #429; with
+   several, each cluster keeps the mean of its own events, as it does
+   run alone. An event in the system with no row in use is a cluster
+   of one: its tie and the damping hold it, and its change is zero
+   (#429, D6). The clusters of the last iteration are counted in the
+   summary line when there is more than one (sect. 2). A time
+   or a derivative that is not finite stops the run as in sect. 4 item
+   1; until #118 a row that read one lost its weight without a word.
+   `h=` and `below=` are held as in sect. 4 items 1 and 3 (#119).
 4. **The steps** are capped, held to the grid of the fields and kept
    below the ground as in sect. 4 item 3, the origin shift scaled with
    the position. A step longer than `maxstep=` is shortened to it; a
@@ -1010,7 +1104,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   less (checked on the script's inputs, the picks' times read by
   `hypocore`). `hypoloc` now refuses that depth, and the script runs
   the five. The parity with the source was not run again: it needs the
-  source tree.
+  source tree. **Changed 2026-12-06 07:38 MST** (#429): the tie is one
+  for each connected cluster of the rows in use (sect. 5 item 3). The
+  tools' side of the script was run again on its draws, the picks'
+  times read by `hypocore` as above, with the tree before the change
+  and with it: 252 pairs, the forty events one cluster in each of the
+  twenty iterations, and the forty rows that `ddreloc` writes the same
+  to the byte. The parity with the source was not run again.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
@@ -1230,6 +1330,39 @@ this spec, and `tests/tools/parity_location.py` for the source:
   double `ground=` and `pairhypo=`, or a double `pairs=`, of the
   values of the float run's, write `native_float`, the float run to
   the byte [control].
+- **L26, a catalogue of several clusters** (#429, 2026-12-06 06:59
+  MST, `test_ddreloc_clusters`): a cube of 31 nodes of 100 m at
+  3000 m/s under one layer of air nodes, sixteen stations on the
+  ground, and three clusters of twenty events 1100 m or more apart and
+  700 m or more from every face, from starts about 40 m off on each
+  axis, the picks read from the fields between the nodes with noise of
+  5 ms on P and 10 ms on S. With `maxsep=600` and with `maxsep=` at
+  its default the 383 pairs join no two clusters: every event is
+  relocated and the summary line ends "3 clusters that no pair joins",
+  where it said nothing before #429. With `maxngh=25` pairs join the
+  three, and each cluster run alone is one: the line counts none
+  [control]. A sixty-first event between two of the clusters, given
+  rows to one event of each with `pairs=`: with three rows to each it
+  has fewer than `mindt=8` and leaves the system, 60 of 61 are
+  relocated and the line still counts three, the clusters being those
+  of the rows in use; with eight to each it is in the system and joins
+  the two, 61 of 61, and the line counts two. Each cluster has its own
+  tie (2026-12-06 07:38 MST): with exact picks, with the noise and
+  with twice the noise, each cluster of the catalogue is written with
+  its centroid within 5 m of that of its starts (0.0 m; under the one
+  tie 9 to 22 m, 63 to 191 m and 192 to 620 m), as each cluster run
+  alone is [control]; every event is within 2 m of where the run of
+  its cluster alone writes it (1.1 m at most); and by conjugate
+  gradients (`densemax=4`) the centroids are held the same and every
+  event is within 1 cm of the dense solution. Three more events given
+  with `pairs=`, the first with five rows to each of the other two:
+  those two have fewer than `mindt=8` rows and leave the system, and
+  the first, with ten rows of weight and none in use, is a cluster of
+  one. 61 of 63 are relocated and the line counts four clusters; the
+  event is written where `hypo=` gives it, relocated, the other two as
+  given, not relocated; and the sixty are within 1 m of where they are
+  without the three (0.05 m; under the one tie up to 290 m, with 60 of
+  63 relocated), dense and by conjugate gradients.
 
 ## 7. Out of scope, on purpose
 
@@ -1279,7 +1412,21 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   hold no time. With the cube at 1600 m no event of the example leaves
   the grid and the centroid moves 0.0005 m, so the example no longer
   shows the tie moving the mean. The flag is left for a case that
-  does.
+  does. **Changed 2026-12-06 06:59 MST** (#429): a case that does, and
+  not by `wcon=`. The tie is one for the catalogue, and where the rows
+  make several clusters that no pair joins, the mean of each moves
+  under a mean of the catalogue held to 0.00 m: 62.9, 191.3 and
+  138.5 m on L26's catalogue with noise of 5 and 10 ms, and 62.9,
+  191.4 and 138.5 m with `wcon=10000`. The rows hold the sum they are
+  given, and for such a catalogue it is the sum over clusters that
+  nothing joins. The summary line counts them (sect. 5 item 3); the
+  tie is as it was. **Changed 2026-12-06 07:38 MST** (#429): the tie
+  is one for each connected cluster of the rows in use (sect. 5 item
+  3), still a weighted row and of the same weight. On that catalogue
+  each centroid is then written 0.0 m from that of its starts, with
+  `wcon=` at its default as with `wcon=10000`. With one cluster the
+  rows are those of the one tie, and the default of `wcon=` is as it
+  was.
 - **D7, the source's constants are defaults**, the scale-dependent
   ones included (`below=`, `maxstep=`, `maxsep=`, `h=`, `steptol=`,
   `r0=` in node spacings): they are the published workflow's.
@@ -1912,6 +2059,21 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   events of `hypo=` just off the grid and near the others (the note at
   the top has the numbers); the run with three of `hypo=` more than
   `maxsep=` from every other event, which no pair held, does not move.
+  **Changed 2026-12-06 06:59 MST** (#429), of the centroid: "the
+  double difference keeps the centroid of its starts" is true of a
+  catalogue whose rows join its events into one cluster, and of a
+  catalogue of several only for all its events together (sect. 5 item
+  3). The sixty events in three clusters of the trials below were
+  compared byte for byte between two builds that carry the same tie,
+  and not with where the events are: issue #429 made that catalogue
+  again from its seeds and found the three centroids written 255.9,
+  55.1 and 261.0 m from those of their starts, and 0.0 m with each
+  cluster run alone. The summary line now counts the clusters of such
+  a catalogue (L26). **Changed 2026-12-06 07:38 MST** (#429): each
+  cluster has its own tie, so the sentence is true of each cluster of
+  a catalogue (sect. 5 item 3). The runs of the trials below that hold
+  three clusters in one catalogue are then no longer written as they
+  were; they were not made again.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:
