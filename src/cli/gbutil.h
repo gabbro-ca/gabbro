@@ -52,6 +52,14 @@ int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 
+/* for the tools that take the offset of a trace from o2 and d2: when
+ * axis 2 of f is labeled as the trace number a SEG-Y or SU read
+ * leaves there (label2="Trace" and no unit2, what convert writes),
+ * say so in one line on stderr, in prog's name, with the put that
+ * sets offsets on the axis; else say nothing. the caller runs on the
+ * file as it is either way (issue #284). */
+void gbcli_warn_trace_axis(const gb_file *f, const char *prog);
+
 /* float to int, the same on every architecture: the fraction is
  * dropped toward zero, a value past the type's range saturates at its
  * limit, and NaN is 0. a plain cast leaves the last two undefined,

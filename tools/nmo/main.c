@@ -260,6 +260,7 @@ int gb_tool_nmo(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    gbcli_warn_trace_axis(in, "nmo");
 
     for (rest = 0; rest < nrest; rest++) {
         for (j = 0; j < n2; j++) {

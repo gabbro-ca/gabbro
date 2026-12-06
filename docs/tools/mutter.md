@@ -24,6 +24,12 @@ is held in memory. Float or double data; run dd first for
 anything else. The weights are double either way, and the output
 keeps the input's type: double in, double out.
 
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
+
 ## Inputs
 
 | input | count | format | meaning |

@@ -241,6 +241,7 @@ int gb_tool_inmo(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    gbcli_warn_trace_axis(in, "inmo");
 
     for (j = 0; j < n2; j++) {
         double x = ax2.o + (double)j * ax2.d;
