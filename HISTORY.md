@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d6d2f6de` (2026-12-06) libgb, in, rsf.py: an in= that names a named pipe ends the C tools at once, in the line every reader gives
 - `8763445a` (2026-12-06) libgb, in, rsf.py: an in= that names a directory or a device is said to name one, in the same words by every reader
 - `18e568a9` (2026-12-06) rsf.py: a failed block empties a file that was there before it and keeps its name, as the C writer does
 - `96db8d40` (2026-12-06) libgb, rsf.py: an integer esize of any length that disagrees with the format is refused, by both readers, in one line
