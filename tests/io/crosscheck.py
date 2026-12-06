@@ -824,6 +824,140 @@ def terminal_gets_the_header_alone(build, work):
         os.close(m)
 
 
+## ---- a device or a named pipe is packed, and left where it is -----------
+
+def a_device_is_packed_and_kept(build, work):
+    '''a device that is no terminal, or a named pipe, given as the
+    output (out=/dev/null) has no place for a binary of its own and is
+    not the writer's to remove (part of issue #266). both writers pack
+    it, whatever the layout asked for, with the same bytes after the C
+    tool's stamp line, and neither leaves a binary under GB_DATAPATH
+    for a header that was never kept; a python block that fails leaves
+    the node where it is, as the C writer's discard does (test_file.c
+    holds that one). the node tested is a named pipe this run makes;
+    /dev/null is only ever written to.'''
+    import select
+    import stat
+    here = (work / 'devices').resolve()
+    here.mkdir(exist_ok=True)
+    dp   = here / 'dp'
+    fifo = here / 'pipe.rsf'
+    try:
+        os.mkfifo(fifo)
+        rd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+    except (AttributeError, OSError):
+        print('  no named pipe here; the device checks are skipped')
+        return
+    was = os.environ.get('GB_DATAPATH')
+    os.environ['GB_DATAPATH'] = str(dp)
+    env = {'GB_DATAPATH': str(dp), 'PATH': '/usr/bin:/bin'}
+
+    def received():
+        got = b''
+        while select.select([rd], [], [], 0.2)[0]:
+            try:
+                chunk = os.read(rd, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            got += chunk
+        return got
+
+    def mirrored():
+        return sorted(str(q) for q in dp.rglob('*') if not q.is_dir())
+
+    def is_pipe():
+        try:
+            return stat.S_ISFIFO(os.lstat(fifo).st_mode)
+        except OSError:
+            return False
+
+    text = (b'n1=6\nd1=0.004\no1=0\nlabel1="Time"\nunit1="s"\nesize=4\n'
+            b'data_format="native_float"\nin="stdin"\n')
+    body = b'\n\x0c\x0c\x04' + np.ones(6, dtype='=f4').tobytes()
+    axis = rsf.Axis(6, 0.004, 0.0, 'Time', 's')
+    try:
+        p = subprocess.run([str(Path(build) / 'gbspike'), 'n1=6', 'pack=n',
+                            f'out={fifo}'], capture_output=True, env=env)
+        c = received()
+        check('C: a named pipe given as the output is packed, whatever '
+              'pack= says', p.returncode == 0 and c.startswith(b'# spike ')
+              and c.endswith(text + body), repr((p.stderr, c)))
+
+        p = subprocess.run([str(Path(build) / 'gbspike'), 'n1=4', 'pack=n',
+                            'out=/dev/null'], capture_output=True, env=env)
+        check('C: /dev/null takes a split write packed, with no binary of '
+              'its own', p.returncode == 0 and not p.stderr
+              and not mirrored(), repr((p.stderr, mirrored())))
+
+        py = said = b''
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always')
+                with rsf.create(fifo, axes=[axis]) as w:
+                    w.array[:] = 1.0
+            said = repr([str(x.message) for x in caught]).encode()
+        except (OSError, rsf.RsfError) as exc:
+            said = repr(exc).encode()
+        py = received()
+        check('python: a named pipe given as the path is packed, with the '
+              'bytes the C writer gives it after its stamp line',
+              py == text + body and py == c.split(b'\n', 1)[-1]
+              and said == b'[]', repr((said, py)))
+        check('python: no binary is made under GB_DATAPATH for a named '
+              'pipe', not mirrored(), repr(mirrored()))
+
+        ## binary='beside' is asked of the pipe and never of /dev/null:
+        ## a writer that took it at its word would make /dev/null@
+        for how, kw, out, what in (
+                ('split', {}, '/dev/null', '/dev/null'),
+                ('packed', {'pack': True}, '/dev/null', '/dev/null'),
+                ('beside', {'binary': 'beside'}, fifo, 'a named pipe')):
+            got = ''
+            try:
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter('always')
+                    with rsf.create(out, axes=[4], **kw) as w:
+                        w.array[:] = 1.0
+                        got = repr((w.binary, w.in_val, w.held,
+                                    [str(x.message) for x in caught]))
+            except (OSError, rsf.RsfError) as exc:
+                got = repr(exc)
+            received()
+            left = mirrored() + [str(q) for q in here.glob('*@')]
+            check(f'python: {what} takes a {how} write packed, with no '
+                  f'binary of its own',
+                  got == "(None, 'stdin', 0, [])" and not left,
+                  repr((got, left)))
+        try:
+            with rsf.create(fifo, axes=[6]) as w:
+                raise KeyError('a block that fails')
+        except KeyError:
+            pass
+        received()
+        check('python: a block that fails leaves the named pipe where it '
+              'is, and no binary under GB_DATAPATH',
+              is_pipe() and not mirrored(), repr((is_pipe(), mirrored())))
+
+        with rsf.create(here / 'a_file.rsf', axes=[axis]) as w:
+            w.array[:] = 1.0
+            binary = w.binary
+        back = rsf.open(here / 'a_file.rsf')
+        check('[control] a file by the same call is split, its binary in '
+              'the mirror',
+              binary is not None and str(binary) in mirrored()
+              and float(np.asarray(back.array).sum()) == 6.0,
+              repr((binary, mirrored())))
+        back.close()
+    finally:
+        os.close(rd)
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -1382,6 +1516,8 @@ def main():
     never_through_a_link(args.build, work)
     print('== a terminal gets the header alone ==')
     terminal_gets_the_header_alone(args.build, work)
+    print('== a device or a named pipe is packed, and left where it is ==')
+    a_device_is_packed_and_kept(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     integers_digit_for_digit(work)

@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 02:54 MST
+Updated 2026-12-06 03:46 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -148,6 +148,7 @@ by `rsf.create` in python, and by the flow engine:
 |---|---|---|---|
 | a pipe | ignored | ignored | packed, always |
 | a terminal | ignored | ignored | the header alone; the binary is held back and counted |
+| a device or a named pipe given by name (`out=/dev/null`) | ignored | ignored | packed; a run that fails leaves it where it is |
 | named file or redirect | `y` | ignored | packed |
 | named file or redirect | unset or `n` | set | header there, binary in the mirror |
 | named file or redirect | unset or `n` | unset | refused, naming `GB_DATAPATH` and `pack=y` |
