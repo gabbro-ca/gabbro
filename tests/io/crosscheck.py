@@ -973,6 +973,143 @@ def a_device_is_packed_and_kept(build, work):
             os.environ['GB_DATAPATH'] = was
 
 
+## ---- a write that fails keeps what was there before it -------------------
+
+def a_failed_write_keeps_what_was_there(build, work):
+    '''a write that fails removes what it made and nothing else (part
+    of issue #266): a header or a binary that was there before the run
+    is emptied and keeps its name and its inode, a link to a file
+    stays a link and the file it names is emptied, and a name the run
+    made is gone, by the C writer (remove_output) and by the python
+    writer alike, in each layout. the python writer unlinked all of
+    them, and under a removed link it left the file the link names
+    holding a healthy header. a caller that kept w.array past the
+    failed block still reads it.'''
+    here = (work / 'kept').resolve()
+    here.mkdir(exist_ok=True)
+    was  = os.environ.get('GB_DATAPATH')
+    ## a packed stream that ends 400000 samples early: the C tool has
+    ## written rows, and so opened its binary, when the read fails
+    short = (b'n1=1000\nn2=1000\nesize=4\ndata_format="native_float"\n'
+             b'in="stdin"\n\n' + SEP + bytes(4 * 600000))
+
+    def write(who, out, lay, kw, fail):
+        if who == 'C':
+            args = (['gbscale', 'dscale=2'] if fail else ['gbspike', 'n1=8'])
+            p = subprocess.run([str(Path(build) / args[0]), *args[1:], lay,
+                                f'out={out}'], capture_output=True,
+                               input=short if fail else None,
+                               env={'GB_DATAPATH': os.environ['GB_DATAPATH'],
+                                    'PATH': '/usr/bin:/bin'})
+            return p.returncode != 0
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+                with rsf.create(out, axes=[8], **kw) as w:
+                    w.array[:2] = 1.0
+                    if fail:
+                        raise KeyError('a block that fails')
+        except KeyError:
+            return True
+        return False
+
+    def seen(d):
+        '''every file and link under d: its name (dp/ before it in
+        the mirror) to ("link" or its size, its inode).'''
+        out = {}
+        for q in d.rglob('*'):
+            st = os.lstat(q)
+            if q.is_dir() and not q.is_symlink():
+                continue
+            name = ('dp/' if (d / 'dp') in q.parents else '') + q.name
+            out[name] = ('link' if q.is_symlink() else st.st_size, st.st_ino)
+        return out
+
+    try:
+        for how, lay, kw, side in (
+                ('packed', 'pack=y', {'pack': True}, None),
+                ('split', 'pack=n', {}, 'dp/'),
+                ('beside', 'binary=beside', {'binary': 'beside'}, '')):
+            for who in ('C', 'python'):
+                d = here / f'{how}_{who}'
+                d.mkdir()
+                os.environ['GB_DATAPATH'] = str(d / 'dp')
+                write(who, d / 'there.rsf', lay, kw, False)
+                write(who, d / 'target.rsf', lay, kw, False)
+                (d / 'link.rsf').symlink_to('target.rsf')
+                before = seen(d)
+                failed = [write(who, d / n, lay, kw, True)
+                          for n in ('there.rsf', 'link.rsf', 'new.rsf')]
+                after = seen(d)
+                want  = {'there.rsf': 0, 'target.rsf': 0, 'link.rsf': 'link'}
+                if side is not None:
+                    want[f'{side}there.rsf@']  = 0
+                    want[f'{side}target.rsf@'] = 32
+                check(f'{who}: a failed {how} write empties a file that was '
+                      f'there and keeps its name, keeps a link and empties '
+                      f'the file it names, and removes what it made',
+                      all(failed) and set(before) == set(want)
+                      and {k: v[0] for k, v in after.items()} == want
+                      and all(after[k][1] == before[k][1] for k in want),
+                      repr((failed, {k: v[0] for k, v in after.items()})))
+
+        ## a link planted at the binary of a header that was there: the
+        ## write is refused, and the header keeps its name, emptied
+        from gabbro import datapath
+        for who in ('C', 'python'):
+            d = here / f'planted_{who}'
+            d.mkdir()
+            os.environ['GB_DATAPATH'] = str(d / 'dp')
+            hdr = d / 'kept.rsf'
+            write(who, hdr, 'pack=n', {}, False)
+            ino    = os.stat(hdr).st_ino
+            binary = datapath.mirror(hdr, d / 'dp')[0]
+            binary.unlink()
+            (d / 'victim.txt').write_text('precious\n')
+            binary.symlink_to(d / 'victim.txt')
+            try:
+                refused = write(who, hdr, 'pack=n', {}, False)
+            except rsf.RsfError:
+                refused = True
+            check(f'{who}: a write refused for a link at its binary keeps '
+                  f'the header that was there, emptied',
+                  refused and hdr.is_file() and os.stat(hdr).st_size == 0
+                  and os.stat(hdr).st_ino == ino
+                  and (d / 'victim.txt').read_text() == 'precious\n',
+                  repr((refused, hdr.exists())))
+
+        ## the caller keeps the array past the block: the file is
+        ## emptied under its name all the same, and the array reads
+        for how, kw in (('packed', {'pack': True}), ('split', {})):
+            d = here / f'held_{how}'
+            d.mkdir()
+            os.environ['GB_DATAPATH'] = str(d / 'dp')
+            write('python', d / 'there.rsf', '', kw, False)
+            arr = None
+            try:
+                with rsf.create(d / 'there.rsf', axes=[8], **kw) as w:
+                    arr    = w.array
+                    arr[:] = 3.0
+                    raise KeyError('a block that fails')
+            except KeyError:
+                pass
+            left = {k: v[0] for k, v in seen(d).items()}
+            want = {'there.rsf': 0}
+            if how == 'split':
+                want['dp/there.rsf@'] = 0
+            check(f'python: a failed {how} block whose array the caller '
+                  f'kept empties the file that was there, and the array '
+                  f'still reads',
+                  left == want and float(np.asarray(arr).sum()) == 24.0,
+                  repr(left))
+            del arr
+    finally:
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -1607,6 +1744,8 @@ def main():
     terminal_gets_the_header_alone(args.build, work)
     print('== a device or a named pipe is packed, and left where it is ==')
     a_device_is_packed_and_kept(args.build, work)
+    print('== a write that fails keeps what was there before it ==')
+    a_failed_write_keeps_what_was_there(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     integers_digit_for_digit(work)

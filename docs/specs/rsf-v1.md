@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 05:20 MST
+Updated 2026-12-06 05:24 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -517,6 +517,16 @@ tool sees a header that describes no shape it could act on.
   Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
   file under its reader, so rewriting a file from its own reader
   wrote zeros.
+- A write that fails removes what the writer made and nothing else,
+  in both writers: a header or a binary that was there before the
+  write is emptied and keeps its name, and a link to a file stays a
+  link, the file it names emptied (`remove_output` in
+  `src/libgb/file.c`, `_take_back` in the python writer). Added
+  2026-12-06 05:24 MST (part of issue #266): the python writer unlinked
+  a file that was there before it, and removed a link and left the
+  file it names holding a healthy header. Where the caller of a failed
+  `with rsf.create(...)` block still holds its array, those bytes stay
+  with the array and an empty file takes the name.
 - The python writer writes an integer value of any integral type,
   python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
   is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue

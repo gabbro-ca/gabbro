@@ -50,7 +50,7 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from stat import S_ISCHR, S_ISLNK, S_ISREG
+from stat import S_IMODE, S_ISCHR, S_ISLNK, S_ISREG
 
 import numpy as np
 
@@ -736,6 +736,46 @@ def _removable(path):
     return S_ISREG(mode) or S_ISLNK(mode)
 
 
+def _take_back(path, made, follow=False, free=True):
+    '''what a failed write does to one of its names, the C writer's
+    rule (remove_output in src/libgb/file.c): a file the writer made
+    is unlinked; one that was there before it is emptied and keeps its
+    name, since the writer never deletes what it did not create. the
+    header is followed where it is a link (follow), as its write
+    followed it, so the link stays and the file it names is emptied;
+    the binary never is. where the caller still holds a map of the
+    file (free is False) its bytes stay with the map, since a file
+    emptied under a map ends the process at the next read of it: the
+    name is unlinked and an empty file made under it.'''
+    if not _removable(path):
+        return
+    if made:
+        Path(path).unlink(missing_ok=True)
+        return
+    flags = (os.O_WRONLY | getattr(os, 'O_NONBLOCK', 0)
+             | (0 if follow else getattr(os, 'O_NOFOLLOW', 0)))
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return
+    try:
+        st = os.fstat(fd)
+        if not S_ISREG(st.st_mode):
+            return
+        if free:
+            os.ftruncate(fd, 0)
+            return
+        real = os.path.realpath(path)
+        if _ident(real, os.lstat) == (st.st_dev, st.st_ino):
+            os.unlink(real)
+            os.close(os.open(real, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                             S_IMODE(st.st_mode)))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def create(path, axes, dtype='float32', data_format=None, keys=None,
            pack=None, binary=None, history=None):
     '''write a header and return a writer whose .array you fill.
@@ -752,7 +792,9 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     prose parses as nothing, so a reader is unaffected.
 
     used as `with rsf.create(...) as w:`, a block that raises removes
-    the header and the binary the writer made.
+    the header and the binary the writer made; one that was there
+    before the call is emptied and keeps its name, and a link to a
+    file stays, the file it names emptied.
 
     a path that names a terminal (out=/dev/stdout at a prompt) gets
     the header text alone, as the C writer gives a terminal: the
@@ -901,6 +943,13 @@ class RsfWriter:
                 warnings.warn(f'{self.path}: {note}', RsfLayoutWarning,
                               stacklevel=3)
 
+        ## whether each name is this writer's to remove: one that was
+        ## there before it is emptied by a failed block and kept. the
+        ## header is followed where it is a link, the binary never is,
+        ## as the C writer asks (hdr_made and bin_made).
+        self._hdr_made = not os.path.exists(self.path)
+        self._bin_made = (self.binary is not None
+                          and not os.path.lexists(self.binary))
         self._spare_readers()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         ## written in place, under the names the header states, as the
@@ -995,7 +1044,7 @@ class RsfWriter:
         try:
             fd = os.open(self.binary, flags, 0o666)
         except OSError as exc:
-            self.path.unlink(missing_ok=True)
+            _take_back(self.path, self._hdr_made, follow=True)
             if self.binary.is_symlink():
                 raise RsfError(
                     f"cannot create binary '{self.binary}': it is a "
@@ -1081,21 +1130,38 @@ class RsfWriter:
             elif not self.held:
                 arr.flush()
 
+    def _release(self):
+        '''drop the array, and say whether nothing else holds its
+        map: a caller that kept w.array, or a view of it, past a
+        failed block still reads it, and a view keeps the array it
+        was taken from.'''
+        arr, self._array = self._array, None
+        if not isinstance(arr, np.memmap):
+            return True
+        ref = weakref.ref(arr)
+        del arr
+        return ref() is None
+
     def discard(self):
         '''drop what this writer made, the header and a binary of its
         own: a block that failed must not leave a full-size file of
         zeros under a healthy header, which a reader takes for data
-        (the C tools' gb_discard).'''
-        self._array = None
+        (the C tools' gb_discard). a header or a binary that was there
+        before the writer is emptied and keeps its name, and a link
+        to a file stays, the file it names emptied (_take_back).'''
+        free = self._release()
         self._drop_stream()
         ## a terminal is not ours to remove, nor a device or a named
         ## pipe given as the path (out=/dev/null), nor a link that
         ## names one: the writer removes only a file the name holds
         if self.held or self._piped:
             return
-        for p in (self.path, self.binary):
-            if p is not None and _removable(p):
-                Path(p).unlink(missing_ok=True)
+        ## the map is of the header's own file when packed, else of
+        ## the binary
+        _take_back(self.path, self._hdr_made, follow=True,
+                   free=free or self.binary is not None)
+        if self.binary is not None:
+            _take_back(self.binary, self._bin_made, free=free)
 
     def __enter__(self):
         return self
