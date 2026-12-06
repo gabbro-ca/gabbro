@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `92f50d8c` (2026-12-05) flow: a file one task's stage writes through a parameter is that task's product, and its readers are ordered after it
 - `a34fcbb5` (2026-12-05) flow: a task with an action whose tool= label is the name of a tool is refused at plan time
 - `50a6781f` (2026-12-05) flow: a plain task resolves its tool as a pipeline stage does, and its parameters are checked at plan time
 - `00e5e7bc` (2026-12-05) flow: a pipeline stage takes output= as it takes out=, and verbose=; input=, pack= and binary= are refused as the engine's to set
