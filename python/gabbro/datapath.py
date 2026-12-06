@@ -134,8 +134,12 @@ def invert(binary, root):
     '''the header a mirrored binary belongs to, exactly. a binary under
     <root>/myhome reads back through the home, so with no home (home()
     is None) it reads back to no header and is refused with NoHome
-    (issue #219).'''
-    rel = Path(binary).resolve().relative_to(Path(root).resolve())
+    (issue #219). the path read is the binary's own: its directory is
+    resolved and its name is kept, so a symbolic link at the name
+    reads back to the header its own path names, never its target's
+    (issues #327, #339).'''
+    b   = Path(binary)
+    rel = (b.parent.resolve() / b.name).relative_to(Path(root).resolve())
     if not rel.name.endswith('@'):
         raise ValueError(f'{binary} is not a mirrored binary')
     name = rel.name[:-1]
@@ -285,7 +289,9 @@ def scan(root):
                    a binary under <root>/myhome, which reads back to
                    no header (issue #219)
         misplaced  a header or sidecar, i.e. work living under the root
-        foreign    anything else that is not a mirrored binary
+        foreign    anything else that is not a mirrored binary, a
+                   <name>@ that is a symbolic link among them: no
+                   writer makes one (issues #327, #339)
     only orphan and detached are stale. a renamed header's binary is
     in use and sits at the wrong mirror path; the header's in= is the
     record, the mirror is the index. a binary under myhome with no
@@ -307,6 +313,12 @@ def scan(root):
                 kind = 'misplaced' if (name.endswith('.rsf') or
                                        name.endswith('.prov.json')) else 'foreign'
                 out.append((b, None, kind, size))
+                continue
+            ## a <name>@ that is a symbolic link is no writer's: it is
+            ## reported by its own path and never inverted or stale, and
+            ## a target under the root is judged where the walk finds it
+            if b.is_symlink():
+                out.append((b, None, 'foreign', size))
                 continue
             try:
                 h = invert(b, root)

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -37,7 +37,11 @@ doc    = "the files to combine, in order; stdin joins only where a - names it"
 
 [[example]]
 title   = "Subtract one file from another"
-cmd     = "{gb}spike n1=4 mag=1 > a.rsf; {gb}spike n1=4 mag=2 > b.rsf; {gb}add scale=1,-1 a.rsf b.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=4 mag=1 > a.rsf
+{gb}spike n1=4 mag=2 > b.rsf
+{gb}add scale=1,-1 a.rsf b.rsf |
+{gb}disfil'''
 expect  = "0:            -1           -1           -1           -1"
 
 [[example]]

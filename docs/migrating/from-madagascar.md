@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-12-03 19:21 MST
+Updated 2026-12-04 23:23 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -68,19 +68,19 @@ call, we read the tool's manual and its entry in
 | `sfcat` | [`gbcat`](../tools/cat.md) |
 | `sfclip` | [`gbclip`](../tools/clip.md) |
 | `sfconvolve` | [`gbconvolve`](../tools/convolve.md) |
-| `sfcorrelate` | [`gbcorrelate`](../tools/correlate.md) |
+| `sfcorrelate` (not in Madagascar 4.2; see below) | [`gbcorrelate`](../tools/correlate.md) |
 | `sfcp` | [`gbcp`](../tools/cp.md) |
 | `sfcut` | [`gbcut`](../tools/cut.md) |
 | `sfdd` | [`gbdd`](../tools/dd.md) |
-| `sfdeco` | [`gbdeco`](../tools/deco.md) |
+| `sfdeco` (not in Madagascar 4.2; see below) | [`gbdeco`](../tools/deco.md) |
 | `sfdip` | [`gbdip`](../tools/dip.md) |
 | `sfdisfil` | [`gbdisfil`](../tools/disfil.md) |
 | `sfdix` | [`gbdix`](../tools/dix.md) |
 | `sfenvelope` | [`gbenvelope`](../tools/envelope.md) |
 | `sffft1` | [`gbfft1`](../tools/fft1.md) |
 | `sffft3` | [`gbfft3`](../tools/fft3.md) |
-| `sffilter` | [`gbfilter`](../tools/filter.md) |
-| `sfgain` | [`gbgain`](../tools/gain.md) |
+| `sffilter` (not in Madagascar 4.2; see below) | [`gbfilter`](../tools/filter.md) |
+| `sfgain` (not in Madagascar 4.2; see below) | [`gbgain`](../tools/gain.md) |
 | `sfheadermath` | [`gbheadermath`](../tools/headermath.md) |
 | `sfhistogram` | [`gbhistogram`](../tools/histogram.md) |
 | `sfin` | [`gbin`](../tools/in.md) |
@@ -111,25 +111,56 @@ call, we read the tool's manual and its entry in
 | `sfthreshold` | [`gbthreshold`](../tools/threshold.md) |
 | `sftransp` | [`gbtransp`](../tools/transp.md) |
 | `sfvelan` | [`gbvelan`](../tools/velan.md) |
-| `sfwavelet` | [`gbwavelet`](../tools/wavelet.md) |
+| `sfwavelet` (not in Madagascar 4.2; see below) | [`gbwavelet`](../tools/wavelet.md) |
 | `sfwindow` | [`gbwindow`](../tools/window.md) |
 
-Fifteen tools here have no counterpart claimed in this guide:
+Five names of the table, `sfcorrelate`, `sfdeco`, `sffilter`,
+`sfgain` and `sfwavelet`, are not programs of the Madagascar 4.2
+we checked the table against on 2026-12-03: they come from this
+project's plan, and an installation of another version may or may
+not have them. The tools they point to stand on their own manuals.
+
+Thirty-eight tools here have no counterpart claimed in this guide,
+which with the fifty-two above makes the 90 that `gb list` prints on
+the date above:
+[`gbbackproject`](../tools/backproject.md),
 [`gbbeamsteer`](../tools/beamsteer.md),
 [`gbconvert`](../tools/convert.md),
+[`gbdatavec`](../tools/datavec.md),
+[`gbddreloc`](../tools/ddreloc.md),
 [`gbdeburst`](../tools/deburst.md),
 [`gbdetrend`](../tools/detrend.md),
 [`gbdispersion`](../tools/dispersion.md),
+[`gbeikonal`](../tools/eikonal.md),
+[`gbelevslice`](../tools/elevslice.md),
 [`gbeventmask`](../tools/eventmask.md),
+[`gbftan`](../tools/ftan.md),
 [`gbgraph`](../tools/graph.md),
 [`gbgrey`](../tools/grey.md),
+[`gbhypoloc`](../tools/hypoloc.md),
+[`gbjointvs`](../tools/jointvs.md),
+[`gbmembrane`](../tools/membrane.md),
+[`gbnoisecorr`](../tools/noisecorr.md),
+[`gbnoisesrc`](../tools/noisesrc.md),
 [`gboffgather`](../tools/offgather.md),
+[`gbpairasym`](../tools/pairasym.md),
 [`gbpickdisp`](../tools/pickdisp.md),
+[`gbpickheatmap`](../tools/pickheatmap.md),
 [`gbpickpanel`](../tools/pickpanel.md),
 [`gbpsd`](../tools/psd.md),
+[`gbrayleigh`](../tools/rayleigh.md),
 [`gbraytomo`](../tools/raytomo.md),
-[`gbwiggle`](../tools/wiggle.md), and
-[`gbwinselect`](../tools/winselect.md). The differences page has
+[`gbrecovery`](../tools/recovery.md),
+[`gbrefrhead`](../tools/refrhead.md),
+[`gbsegment`](../tools/segment.md),
+[`gbsrclocate`](../tools/srclocate.md),
+[`gbttfield`](../tools/ttfield.md),
+[`gbvelbody`](../tools/velbody.md),
+[`gbvolgrid`](../tools/volgrid.md),
+[`gbvsgate`](../tools/vsgate.md),
+[`gbwiggle`](../tools/wiggle.md),
+[`gbwinselect`](../tools/winselect.md), and
+[`gbzerocross`](../tools/zerocross.md). The differences page has
 entries for `convert`, `grey`, `wiggle`, and `graph`.
 
 Where a program there has no row, we look for our tool by the job
@@ -158,10 +189,11 @@ This section shows how a project's processing moves. There, a
 project's processing lives in a build file; here it lives in
 `flow.py`, a python module that defines one function, `build(f)`. The
 engine imports the module and calls `build` with a flow object, and
-we declare tasks on that object (ADR 0010). We show the move from our
-side only, on two flows of our own: the shot gather example of this
-repository, run step by step, and the passive chain of the sibling
-package, the larger case.
+we declare tasks on that object (ADR 0010). Here we show the move on
+two flows of our own: the shot gather example of this repository, run
+step by step, and the passive chain of the sibling package, the larger
+case. [From an SConstruct to a flow.py](build-file-to-flow.md) shows a
+small project written both ways, line by line.
 
 ### The shot gather example
 
@@ -208,7 +240,8 @@ def build(f):
                  pipeline=[T.window(max1=c['tmax'], n2=c['ntr'])])
     filt = f.map('{stem}-filt.rsf', wind,
                  pipeline=[T.bandpass(flo=c['flo'], fhi=c['fhi'],
-                                      nlo=c['order'], nhi=c['order'])])
+                                      nlo=c['order'], nhi=c['order'],
+                                      pad=True)])
 
     png = f.add(Task(name='draw', tool='py',
                      inputs=[wind[1].output, filt[1].output],
@@ -402,7 +435,9 @@ flow.py.bak
 ### The passive chain, the larger case
 
 The passive chain is the ambient-noise processing of the sibling
-package, `gabbro-passive`, written as one flow:
+package, `gabbro-passive`
+(<https://github.com/gabbro-ca/gabbro-passive>; `docs/install.md`
+says how to build it beside the core), written as one flow:
 `examples/wa_dnr/flow.py` in that repository. It is larger on every
 count: 119 tasks, raw inputs brought in from outside the flow, a
 fan-out over components, bands, and blocks, pipelines of three stages,
@@ -599,7 +634,8 @@ pipe always packs, `pack=y` packs, and any other named output splits:
 cd ~/gb-migrating
 gbspike n1=4 n2=2 k1=2 mag=3 pack=y > packed.rsf
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
-grep -a '^in=' packed.rsf split.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+grep -a '^in=' packed.rsf split.rsf |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
 python3 -c "
 import gabbro
 for name in ('packed.rsf', 'split.rsf'):
@@ -654,11 +690,28 @@ made.
 
 **A counterpart for every program.** Coverage one for one is not a
 goal (`PLAN.md` sect. 2.3): we aim at about 120 tools, the core
-registry holds 67 today, and a program with no row in the table above
+registry holds 90 on the date above, and a program with no row in the table above
 has no counterpart claimed here. What we have instead is a way to fill
 a gap: a python function as a task in a flow, as the passive chain
 does four times, and a new tool from a `tool.toml` and a C source
 (`docs/tutorials/04-first-tool.md`).
+
+**Tools for some everyday jobs.** These are jobs a processing
+session reaches for and finds no tool for here, with what we do
+instead. `gb find <word>` prints nothing when nothing matches, so the
+list saves the search:
+
+| the job | here |
+|---|---|
+| the value of one header key, for a script (`sfget`) | `gbin --json` gives the axes and `gbattr want=max` one statistic of the samples; a key of our own is read in python, `rsf.open('f.rsf').header['key']` |
+| the real part, the imaginary part or the magnitude of complex data, or complex data made from two real files (`sfreal`, `sfimag`, `sfcabs`, `sfcmplx`) | `gbmath` takes real data only (`math: float or double data only`); in python the array is complex and numpy does the rest (`docs/guide/python-cookbook.md`) |
+| a derivative or a running integral along an axis (`sfderiv`, `sfcausint`) | no tool; numpy in a python task |
+| picking a curve from a panel, such as the velocity of the largest semblance at each time (`sfpick`) | no general tool: `examples/velocity_analysis` picks in a python function, and `gbpickpanel` and `gbpickdisp` pick dispersion panels |
+| sorting, windowing or binning traces by a header value (`sfheadersort`, `sfheaderwindow`, `sfintbin`) | no tool; one index in python, applied to the data and to the header table (`docs/guide/formats.md`) |
+| contours, dots, and several plots in one figure (`sfcontour`, `sfdots`, and the vplot programs) | matplotlib, through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
+| migration, and modelling with the wave equation | no tool in this package |
+| removing or renaming a file together with its binary (`sfrm`, `sfmv`) | a packed file is one file, so `rm` and `mv` are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by `gb orphans` (`docs/getting-started.md`) |
+| reading miniSEED, HDF5 or a DAS format | not read; a reader of our own and `rsf.create` (`docs/guide/formats.md`) |
 
 **A plotting system, and a window.** We write no plot format of our
 own and read none of the other package's, and nothing here needs X11
@@ -670,7 +723,8 @@ extension of `out=`:
 
 <!-- run -->
 ```sh
-gbwavelet n1=101 d1=0.004 freq=20 | gbspray axis=2 n=12 d=0.05 label=Offset unit=km pack=y > gather.rsf
+gbwavelet n1=101 d1=0.004 freq=20 |
+    gbspray axis=2 n=12 d=0.05 label=Offset unit=km pack=y > gather.rsf
 gbgrey out=gather.png < gather.rsf
 gbwiggle out=gather.pdf < gather.rsf
 gbwindow n2=1 < gather.rsf | gbgraph out=trace.svg

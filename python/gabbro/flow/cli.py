@@ -36,6 +36,7 @@ import linecache
 import os
 import shutil
 import sys
+import threading
 from pathlib import Path
 
 from . import lineage, repro, viz
@@ -321,10 +322,23 @@ def _run(flow, args):
                         executor=DispatchExecutor(flow, jobs=jobs,
                                                   gpus=args.gpus))
     except (FlowError, ProcError, ActionError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        _say_failed(flow, exc)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
     return 0
+
+
+def _say_failed(flow, exc):
+    '''the error that stopped a run in full, and the first line of
+    every other task that failed in it (issue #290), which gb status
+    and gb why keep saying until the task succeeds.'''
+    print(f'error: {exc}', file=sys.stderr)
+    others = [e for e in flow.run_errors if e is not exc]
+    for e in others:
+        print(f'error: {str(e).splitlines()[0]}', file=sys.stderr)
+    if others:
+        print(f'{len(others) + 1} task(s) failed; gb status lists them',
+              file=sys.stderr)
 
 
 def _run_srun(flow, args):
@@ -342,7 +356,7 @@ def _run_srun(flow, args):
         print(f'error: {exc}', file=sys.stderr)
         return 2
     except (ProcError, ActionError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        _say_failed(flow, exc)
         return 1
     print(f'{done} task(s) ran as srun steps of job '
           f'{os.environ.get("SLURM_JOB_ID")}, '
@@ -361,6 +375,16 @@ def _run_slurm(flow, args):
               'allocates cards from Resources.gpus', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
+    ## a job that completed while its output is not visible here yet
+    ## (issue #233) is not run again: nothing is submitted until its
+    ## record is absorbed or, after two minutes, given up
+    flow.cache.absorb_pending(flow._reconcile)
+    if flow.cache.held:
+        print(f'{len(flow.cache.held)} task(s) completed and their outputs '
+              f'are not visible here yet: '
+              + ' '.join(sorted(flow.cache.held))
+              + '. nothing submitted; run this again in a minute')
+        return 0
     ex = SlurmArrayExecutor(flow, args.file, throttle=args.throttle)
     try:
         ids = ex.submit(verify=args.verify)
@@ -377,7 +401,7 @@ def _run_slurm(flow, args):
         return 0
     print(f'submitted {len(ids)} job(s): '
           + ' '.join(f'{t}={j}' for t, j in ids.items()))
-    print(f'logs land in {flow.workdir}/logs/<task>/; rerun gb plan '
+    print(f'logs are written to {flow.workdir}/logs/<task>/; rerun gb plan '
           f'after the queue drains to see what completed')
     return 0
 
@@ -402,6 +426,9 @@ def _status_rows(flow, verify):
     jobs = _jobs_of(flow)
     q    = queue_state(jobs.values())
     rows = []
+    kept = flow.failures()
+    fail = {t.name: flow.failure(t, None, verify)
+            for t, need, _ in plan if need and t.name in kept}
     for t, need, reason in plan:
         jid  = jobs.get(t.name)
         info = q.get(jid, {}) if jid else {}
@@ -411,6 +438,11 @@ def _status_rows(flow, verify):
                 'node': info.get('node'), 'detail': ''}
         if not need:
             row['state'] = 'done'
+        elif jid is None and fail.get(t.name) is not None:
+            ## a task that failed in a local run (issue #290)
+            row['state']  = 'failed'
+            row['detail'] = (f'in the run of {fail[t.name]["when"]}: '
+                             f'{fail[t.name]["error"]}')
         elif jid is None:
             ## the plan's reason (issue #244): where nothing was ever
             ## submitted, "not submitted" tells the reader nothing
@@ -429,6 +461,11 @@ def _status_rows(flow, verify):
             row['state']  = 'failed'
             row['detail'] = (f'{st.lower()} exit {info.get("exit")}; '
                              f'see {flow.workdir}/logs/{t.group or t.name}/')
+        elif st == 'COMPLETED' and t.name in flow.cache.held:
+            ## the output is not visible here yet (issue #233): still
+            ## pending, so a loop that waits on the queue waits on it
+            row['state']  = 'pending'
+            row['detail'] = 'completed; its output is not visible here yet'
         elif st == 'COMPLETED':
             row['state']  = 'unverified'
             row['detail'] = 'the job completed but no verified result ' \
@@ -528,7 +565,8 @@ def _downstream(flow, names):
 
 
 def cmd_cancel(flow, args):
-    from .slurm import SlurmError, base_of, cancel_jobs
+    from .slurm import LIVE_STATES, SlurmError, base_of, cancel_jobs, \
+        queue_state
     jobs = _jobs_of(flow)
     if not jobs:
         print('nothing submitted; no jobs to cancel')
@@ -545,12 +583,28 @@ def cmd_cancel(flow, args):
                 return 2
         ## a dependent of a cancelled job can never be satisfied, so
         ## it goes too: the reaping PLAN sect. 6.5 asks for.
-        ids = sorted({jobs[n] for n in _downstream(flow, names)
-                      if n in jobs})
+        mine = {jobs[n] for n in _downstream(flow, names) if n in jobs}
     else:
-        ## whole submissions: an array as one, but never a step's
-        ## allocation, which is the user's own session.
-        ids = sorted({j if '.' in j else base_of(j) for j in jobs.values()})
+        mine = set(jobs.values())
+    ## without targets, whole submissions: an array as one, but never
+    ## a step's allocation, which is the user's own session.
+    whole = {j: j if args.targets or '.' in j else base_of(j) for j in mine}
+    ## a job the queue no longer holds has ended and is not cancelled
+    ## (issue #236); one neither squeue nor sacct knows is left to
+    ## scancel, which says so itself.
+    try:
+        q = queue_state(mine)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    ended = {j for j in mine
+             if q.get(j, {}).get('state') not in (None, *LIVE_STATES)}
+    ids   = sorted({whole[j] for j in mine - ended})
+    gone  = sorted({whole[j] for j in ended} - set(ids))
+    if not ids:
+        print('nothing to cancel; every job has ended: ' + ' '.join(gone)
+              if gone else 'nothing to cancel')
+        return 0
     try:
         refused = cancel_jobs(ids)
     except SlurmError as exc:
@@ -560,6 +614,8 @@ def cmd_cancel(flow, args):
         print(f'scancel {jid}: {why}', file=sys.stderr)
     print(f'cancelled {len(ids) - len(refused)} job(s): '
           + ' '.join(j for j in ids if j not in dict(refused)))
+    if gone:
+        print('already ended, not cancelled: ' + ' '.join(gone))
     return 1 if refused else 0
 
 
@@ -1016,6 +1072,33 @@ def main(argv=None):
         ## unreadable action): a sentence, not a traceback.
         print(f'error: {exc}', file=sys.stderr)
         return 1
+    except KeyboardInterrupt as exc:
+        return _interrupted(exc, args.verb)
+
+
+def _interrupted(exc, verb):
+    '''an interrupt from the keyboard, said in a line or two (issue
+    #238), with the status of an interrupt. the run lock is released
+    by now. a python action still running in a thread of the pool
+    cannot be stopped, and the interpreter would wait for it at exit:
+    its output is removed already, so the process then ends at once.'''
+    run  = getattr(exc, 'running', None)
+    gone = getattr(exc, 'abandoned', [])
+    head = 'interrupted'
+    if run:
+        head += f' while {" ".join(run)} ran'
+    print(head, file=sys.stderr)
+    if verb == 'run':
+        what = 'what finished is recorded'
+        if gone:
+            what += (f'; the output of {" ".join(gone)}, which did not '
+                     f'finish, is removed')
+        print(f'{what}. gb run continues from here', file=sys.stderr)
+    if threading.active_count() > 1:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(130)
+    return 130
 
 
 if __name__ == '__main__':

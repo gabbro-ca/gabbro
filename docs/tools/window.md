@@ -19,7 +19,9 @@ the order listed, renamed key1..keym in the output; it
 replaces f1, j1, n1, min1, and max1. A window of axis 1 by
 those renames the rows kept the same way. Where squeeze moves a
 single kept row behind the other axes, no key1..keym is written.
-Other keys are kept as they were. A min or max on an axis whose
+Where squeeze moves an axis, epoch<i>, coord<i>, and the axis
+coord_<name>_axis names move with it. Other keys are kept as
+they were. A min or max on an axis whose
 d is 0, or one that is not a number, is refused too. The input
 streams one row of axis 1 at a time.
 
@@ -83,7 +85,7 @@ streams one row of axis 1 at a time.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Keep three samples starting at the third**
 
@@ -112,7 +114,11 @@ window: n1=5 wants more than the axis holds
 **Header rows by name, kept in the order asked**
 
 ```sh
-gbspike n1=4 n2=2 d1=1 | gbmath expr=x1 | gbput key1=year key2=day key3=hour key4=minute | gbwindow rows=hour,minute | gbdisfil
+gbspike n1=4 n2=2 d1=1 |
+gbmath expr=x1 |
+gbput key1=year key2=day key3=hour key4=minute |
+gbwindow rows=hour,minute |
+gbdisfil
 ```
 
 prints:

@@ -777,7 +777,7 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
     where they state another value (_derived_rows). reel
     holds named binary header fields to carry (structural ones are
     derived and win); binhdr is a carried 400-byte raw block whose
-    rowless vendor bytes survive underneath the named fields. text
+    rowless vendor bytes are kept underneath the named fields. text
     is the 3,200-byte record as bytes, or a string to encode, or
     None for a fresh header. xtext is a list of 3,200-byte records
     or strings. fmt is the format code; None means the format the

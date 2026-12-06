@@ -1,6 +1,6 @@
 # Smoothing and filtering compared
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-12-03 19:24 MST
 
 We measure the frequency responses of three low-pass filters,
 triangle smoothing (`smooth`), a Butterworth low-pass (`bandpass`),
@@ -27,7 +27,7 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 `math` makes a panel of 49 traces, trace $j$ holding
 $\cos(2 \pi f_j t)$ with $f_j$ from 0 to 120 Hz in steps of 2.5 Hz,
 the trace's own axis-2 coordinate; the traces are 2 s long, so every
-tone sits on the 0.5 Hz grid of their transform. Three tasks filter
+tone is on the 0.5 Hz grid of their transform. Three tasks filter
 the same panel: `smooth rect1=4`, `bandpass fhi=30 nhi=4`, and
 `filter f=20,40 a=1,0`. A python action draws each filter's measured
 gain over its theoretical response; the functions that compute both
@@ -38,7 +38,7 @@ live in `flow.py`, where `check.py` imports them.
 ```
 tones         run  this task has not run before
 |-- smooth    run  upstream tones will rebuild
-|   `-- draw  run  upstream tones will rebuild
+|   `-- draw  run  upstream tones, smooth, bandpass and filter will rebuild
 |-- bandpass  run  upstream tones will rebuild
 |   `-- draw  ...  shown above
 |-- filter    run  upstream tones will rebuild

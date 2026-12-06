@@ -41,6 +41,10 @@
 ##                                 the libgb headers and archive, and
 ##                                 the licence texts (the same tree
 ##                                 cmake --install lays down)
+##     make uninstall PREFIX=<dir> what make install placed there, and
+##                                 nothing else
+##     make checkinstall           install into a scratch prefix over a
+##                                 stale link, then uninstall it
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
@@ -55,6 +59,7 @@ THIRD_READER ?=
 WERROR       ?=
 PREFIX       ?= /usr/local
 DESTDIR      ?=
+TMP_HOURS    ?= 24
 
 WARN     = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes
 OPT     ?= -O2 -g
@@ -94,11 +99,64 @@ LDLIBS    += -lm
 ## run their traces in parallel, the same bytes at any thread count.
 ## without it the same code runs on one thread, which is how apple's
 ## clang builds. OPENMP=n turns it off.
-OPENMP ?= $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
-ifeq ($(OPENMP),y)
-ALL_CFLAGS += -fopenmp
-LDLIBS     += -fopenmp
+##
+## apple's clang refuses -fopenmp, and compiles the same pragmas under
+## -Xpreprocessor -fopenmp against homebrew's libomp (brew install
+## libomp). a mac builds that way when asked, OPENMP=y, and on one
+## thread otherwise, as before: with openmp on, 14 threads and the
+## machine busy, the reference suite's check of bandpass's peak memory
+## failed in 2 runs of 20 (issue #171), so it is not the default there.
+## LIBOMP is where libomp is, `brew --prefix libomp` when brew is on
+## PATH (LIBOMP=<dir> names another). under OPENMP=y it counts only
+## when a program compiles and links against it, since brew names the
+## place whether or not anything is installed there, and its headers
+## are read as system headers: omp.h does not pass -Wpedantic in c99.
+## the build says in one line, once, whether openmp is on, and on a
+## mac that has libomp how to ask for it. a build tree is one or the
+## other: make clean before changing, and say OPENMP=y on every make
+## of a tree built with it.
+OMP_CFLAGS := -fopenmp
+OMP_LDLIBS := -fopenmp
+OMP_SAYS   := off (OPENMP=$(OPENMP))
+ifneq ($(filter undefined,$(origin OPENMP))$(filter y,$(OPENMP)),)
+OMP_ASKED := $(filter y,$(OPENMP))
+OMP_HAVE  := $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
+OMP_SAYS  := on ($(CC) -fopenmp)
+ifneq ($(OMP_HAVE),y)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp)
+ifeq ($(shell uname -s),Darwin)
+ifeq ($(origin LIBOMP),undefined)
+LIBOMP := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
 endif
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp; after brew install libomp, make OPENMP=y builds with it)
+ifneq ($(wildcard $(LIBOMP)/include/omp.h),)
+OMP_SAYS := off, the tools run on one thread (libomp is at $(LIBOMP): make clean, then make OPENMP=y builds with it)
+ifeq ($(OMP_ASKED),y)
+OMP_HAVE := $(shell d=$$(mktemp -d 2>/dev/null) && { \
+    printf '\043include <omp.h>\nint main(void) { return omp_get_max_threads() > 0 ? 0 : 1; }\n' \
+    | $(CC) -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include -x c - \
+          -L$(LIBOMP)/lib -lomp -o "$$d/a.out" 2>/dev/null && echo y; \
+    rm -rf "$$d"; })
+ifeq ($(OMP_HAVE),y)
+OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include
+OMP_LDLIBS := -L$(LIBOMP)/lib -lomp
+OMP_SAYS   := on (libomp at $(LIBOMP))
+endif
+endif
+endif
+endif
+endif
+ifneq ($(OMP_ASKED),y)
+OPENMP := $(OMP_HAVE)
+else ifneq ($(OMP_HAVE),y)
+OMP_SAYS := on (OPENMP=y, though the probe found no way to compile it)
+endif
+endif
+ifeq ($(OPENMP),y)
+ALL_CFLAGS += $(OMP_CFLAGS)
+LDLIBS     += $(OMP_LDLIBS)
+endif
+$(info openmp: $(OMP_SAYS))
 
 ## the project name and the cli prefix are derived constants, read from
 ## the one file that states them, never written into a source file.
@@ -194,11 +252,23 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+## a link in directory $(1) that points at the launcher and names no
+## tool of the list $(2) is stale (a tool removed or renamed since it
+## was made): take it away. a link that points anywhere else is
+## another tree's and is left alone. `make uninstall` passes an empty
+## list, so every link of the launcher goes.
+PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
+    [ -L "$$l" ] && [ "$$(readlink "$$l")" = "$(CLI_PREFIX)" ] || continue; \
+    n=$${l\#\#*/$(CLI_PREFIX)}; \
+    case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
+done
+
+.PHONY: all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean checkwidth
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
 tools: $(CLI_BIN) $(CLI_LINK)
+	@$(call PRUNE_LINKS,$(BUILD),$(TOOL_NAMES))
 
 $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 	@mkdir -p $(dir $@)
@@ -244,6 +314,18 @@ test: all
 	if [ $$rc -eq 0 ]; then echo "all tests passed"; else echo "FAILURES"; fi; \
 	exit $$rc
 
+## before each python suite, the folders older runs left under the
+## temp root (a failed run's, or one stopped by a signal) once
+## nothing in them has changed for TMP_HOURS (#389).
+SUITES = reference fixtures wrappers functions device examples properties crosscheck \
+         golden plot segy bridge interchange reviews scenarios realtool adversarial \
+         flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench \
+         tutorials exampleflows
+$(SUITES): sweeptmp
+
+sweeptmp:
+	@$(PYTHON) -B scripts/sweep_tmp.py --hours $(TMP_HOURS)
+
 ## the gate the release is judged by, in one word: the C tests, then
 ## every python suite ci runs, the flow suites last. each target is
 ## its own line below, so a single suite can be rerun alone. the
@@ -252,7 +334,7 @@ test: all
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows checkcite checkseam
+       exampleflows checkcite checkseam checkinstall checkwidth
 	@echo "check: every suite passed"
 
 asan:
@@ -361,8 +443,10 @@ golden: tools
 	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
 
 ## every compute tool against an independent numpy reference, the
-## tool exit criterion of PLAN sect. 5.5. needs numpy.
+## tool exit criterion of PLAN sect. 5.5. needs numpy. --self-test
+## first holds --only, which runs one tool's functions (issue 309).
 reference: tools
+	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD) --self-test
 	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD)
 
 ## the review's independent fixtures (2026-09-26 review sect. 4.9): each
@@ -427,6 +511,13 @@ checkcite:
 checkseam:
 	@$(PYTHON) -B scripts/check_seam.py --self-test
 	@$(PYTHON) -B scripts/check_seam.py
+
+## no line of a shell block on the reader's pages is wider than the 80
+## characters a code box of the site shows (issue #273); the self-test
+## proves a long line is caught and a broken one is not. stdlib only.
+checkwidth:
+	@$(PYTHON) -B scripts/check_code_width.py --self-test
+	@$(PYTHON) -B scripts/check_code_width.py
 
 ## the manual as one searchable pdf, toc and index included, from the
 ## guides, the generated tool pages, and the specs (pet-peeves 21).
@@ -527,17 +618,29 @@ tutorials: tools
 ## figures, and every tutorial that marks a figure, then mkdocs over
 ## docs/ in strict mode, into build-site/site.
 ## needs the python package's docs and plot extras; nothing else in the
-## build does. NO_MKDOCS_2_WARNING silences a banner, not a warning.
+## build does, so the first line says so before the minute of flows and
+## tutorials that comes ahead of mkdocs.
+## NO_MKDOCS_2_WARNING silences a banner, not a warning.
 site: tools
+	@$(PYTHON) -c 'import mkdocs, material, mkdocstrings' 2>/dev/null || { \
+	    echo 'make site: $(PYTHON) has no mkdocs, mkdocs-material or mkdocstrings: the site needs the docs and plot extras, $(PYTHON) -m pip install -e ".[plot,docs]"' >&2; \
+	    exit 1; }
 	@$(PYTHON) -B scripts/build_gallery.py --build $(BUILD)
 	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD) --figures build-site/figures
 	@NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build
 
 ## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and
 ## 9c): every page from a tracked file, every link resolving, the tool
-## index agreeing with --describe, and the brand swappable.
+## index agreeing with --describe, every display formula within its
+## column at a phone's width and a desktop's (headless chrome, skipped
+## out loud without one), and the brand swappable. the site is
+## built a second time as mike builds the version dev, and its 404 page
+## held to /dev/, the directory that version is served from (#276).
 checksite: site
+	@$(PYTHON) -B scripts/check_site.py --self-test
 	@$(PYTHON) -B scripts/check_site.py --build $(BUILD)
+	@MIKE_DOCS_VERSION=dev NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build --quiet --site-dir build-site/version-dev
+	@$(PYTHON) -B scripts/check_site.py --site build-site/version-dev --base /dev/
 	@$(PYTHON) -B scripts/check_brand.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
@@ -557,6 +660,7 @@ install: tools
 	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR) $(INCDIR) $(LIBDIR) $(DOCDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)
 	@for t in $(TOOL_NAMES); do ln -sf $(CLI_PREFIX) $(BINDIR)/$(CLI_PREFIX)$$t; done
+	@$(call PRUNE_LINKS,$(BINDIR),$(TOOL_NAMES))
 	@rm -rf $(PYDIR)/$(PROJ_NAME)
 	@cp -R python/$(PROJ_NAME) $(PYDIR)/
 	@find $(PYDIR) -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -573,6 +677,36 @@ install: tools
 	@echo "installed $(PROJ_NAME) $(VERSION) under $(PREFIX)"
 	@echo "  PATH:   $(PREFIX)/bin"
 	@echo "  module: module use $(PREFIX)/share/modulefiles && module load $(PROJ_NAME)"
+
+## what install placed, named from the same lists install uses, and
+## nothing else: the launcher and each link that points at it, the
+## python package, the completion file, this version's modulefile,
+## the headers, the archive and the licence texts. a directory goes
+## only when it is one of ours and empty, so bin, lib and share stay,
+## as does another version's modulefile.
+uninstall:
+	rm -f $(BINDIR)/$(CLI_PREFIX)
+	@$(call PRUNE_LINKS,$(BINDIR),)
+	rm -rf $(PYDIR)/$(PROJ_NAME)
+	rm -f $(COMPDIR)/$(CLI_PREFIX) $(MODDIR)/$(VERSION) $(LIBDIR)/$(notdir $(LIB))
+	rm -f $(addprefix $(INCDIR)/,$(notdir $(wildcard src/libgb/include/gb/*.h)))
+	rm -f $(DOCDIR)/LICENSE $(DOCDIR)/NOTICE
+	@for d in third_party/*/; do \
+	    n=$$(basename $$d); \
+	    for f in $$d/LICENSE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
+	    rmdir $(DOCDIR)/third_party/$$n 2>/dev/null; \
+	done; \
+	for d in $(DOCDIR)/third_party $(DOCDIR) $(INCDIR) $(MODDIR) $(PYDIR) $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME); do \
+	    rmdir $$d 2>/dev/null; \
+	done; \
+	echo "uninstalled $(PROJ_NAME) $(VERSION) from $(PREFIX)"
+
+## make install into a scratch prefix over a stale link of the launcher
+## and beside another tree's link, then make uninstall: the stale link
+## goes, the other stays, and nothing of ours is left (issues 267, 310).
+## make only; no cmake, nothing installed outside the scratch prefix.
+checkinstall: tools
+	@$(PYTHON) -B tests/install/test_install.py --build $(BUILD)
 
 clean:
 	rm -rf $(BUILD) $(BUILD)-asan $(BUILD)-cov

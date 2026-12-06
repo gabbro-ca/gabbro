@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -63,7 +63,7 @@ def main() -> int:
     print(f'  {args.from_c_library!r:20s} -> {now["c_library"]!r}')
     print()
     print('phase 0 stub: no files are edited yet. once the codegen system')
-    print('lands, this script will do the substitution and update the ADR.')
+    print('is in place, this script will do the substitution and update the ADR.')
     return 0
 
 if __name__ == '__main__':
