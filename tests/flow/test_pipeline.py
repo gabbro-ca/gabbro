@@ -28,6 +28,7 @@ import argparse
 import atexit
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -692,6 +693,72 @@ def main():
           and prov['output_hash'] ==
           fresh.file_digest(str(hw / 'big.rsf'), verify='hash'),
           f'ran {done}')
+
+    ## a file one task writes through a stage's parameter and another
+    ## lists in inputs= (issue #243): winselect keepout= writes which
+    ## windows it kept, drop= reads them. the reader is declared
+    ## first; the engine orders it after the writer, serial and in
+    ## the pool, and after a change to the writer one run leaves the
+    ## reader current. six windows of rms 1 to 6.
+    sw = work / 'side'
+    sw.mkdir()
+    win, idx = sw / 'win.rsf', sw / 'idx.rsf'
+    with open(win, 'wb') as fh:
+        subprocess.run([str(build / 'gbspike'), 'n1=2', 'n2=1', 'n3=6',
+                        'nsp=6', 'k3=1,2,3,4,5,6', 'mag=1,2,3,4,5,6',
+                        'pack=y'], stdout=fh, check=True)
+
+    def side_flow(keep=50, writers=1):
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        for n in range(writers):
+            f.run(str(sw / f'quiet{n or ""}.rsf'), inputs=[str(win)],
+                  pipeline=[('winselect', dict(keep=keep,
+                                               keepout=str(idx)))])
+        return f
+
+    def windows(path):
+        p = subprocess.run([str(build / 'gbin'), str(path)],
+                           capture_output=True, text=True)
+        m = re.search(r'n3=(\d+)', p.stdout)
+        return int(m.group(1)) if m else None
+
+    for jobs in (1, 2, 2, 2):
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+        f = side_flow()
+        try:
+            done, err = f.run(executor=ProcExecutor(f), jobs=jobs), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'the reader of a side file, declared first, runs after its '
+              f'writer (jobs={jobs})',
+              done == 2 and windows(sw / 'loud.rsf') == 3, f'ran {done}: {err}')
+    f = side_flow(keep=34)
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f), jobs=2), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a change to the writer reruns the reader after it, in one run',
+          reasons.get('loud') == 'upstream quiet will rebuild' and done == 2
+          and side_flow(keep=34).stale() == set()
+          and windows(sw / 'loud.rsf') == 4,
+          f'{reasons} ran {done}: {err}')
+    try:
+        side_flow(writers=2).plan()
+        got = 'no error'
+    except FlowError as exc:
+        got = str(exc)
+    check('two tasks writing one file through a parameter are refused',
+          got == f"tasks 'quiet' and 'quiet1' both write {idx} through a "
+                 f"parameter, and task 'loud' reads it; one task per "
+                 f"output", got)
 
     ## the universal options in a pipeline stage (issue #289): out= and
     ## output= are taken on the last stage naming the task's output,

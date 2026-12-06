@@ -127,7 +127,7 @@ def _upstream(flow, names):
             continue
         closure.add(name)
         for inp in flow.by_name[name].inputs:
-            prod = flow.by_out.get(inp)
+            prod = flow.producer(inp)
             if prod is not None:
                 stack.append(prod.name)
     return closure
@@ -485,6 +485,7 @@ def _prune(flow, keep):
     flow.tasks   = [t for t in flow.tasks if t.name in keep]
     flow.by_name = {n: t for n, t in flow.by_name.items() if n in keep}
     flow.by_out  = {o: t for o, t in flow.by_out.items() if t.name in keep}
+    flow._side   = None
 
 
 def _contained(flow, root):

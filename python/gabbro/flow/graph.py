@@ -882,6 +882,9 @@ class Flow:
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
         self.resolver = None
+        ## side_outputs(), a path a task writes through a parameter to
+        ## that task; None until asked, dropped by add (issue #243)
+        self._side = None
         ## an action's label to the binary the resolver found for it,
         ## or None (issue #281)
         self._label_bins = {}
@@ -936,6 +939,7 @@ class Flow:
         self.tasks.append(task)
         self.by_name[task.name] = task
         self.by_out[task.output] = task
+        self._side = None
         return task
 
     def _tool_of(self, task):
@@ -1122,7 +1126,11 @@ class Flow:
         parameters checked against the tool's interface (issue #286).
         a task with an action whose label is the name of a tool is
         refused, whatever the rest of the flow uses (issue #281): the
-        run would start the tool and never call the function.'''
+        run would start the tool and never call the function. the
+        files tasks write through a parameter are found afresh, and
+        two writers of one are refused (issue #243).'''
+        self._side = None
+        self.side_outputs()
         for t in self.tasks:
             if t.pipeline:
                 continue
@@ -1139,6 +1147,58 @@ class Flow:
             if t.tool not in self.tools:
                 self.tool(self.resolver(t.tool))
             self._check_params(t.tool, self.tools[t.tool], t.params)
+
+    @staticmethod
+    def _param_paths(task):
+        '''the values that may name a file a task writes through a
+        parameter (issue #243): every string parameter of its
+        pipeline's stages. a plain task's and an action's params are
+        not counted.'''
+        dicts = [ps for _, ps in task.pipeline] if task.pipeline else []
+        return [normpath(v) for d in dicts for v in d.values()
+                if isinstance(v, str) and v]
+
+    def side_outputs(self):
+        '''{path: the task that writes it through a parameter} (issue
+        #243): a file in some task's inputs= that no task outputs and
+        that is the value of a string parameter of another task's
+        stage, which does not list it among its own inputs. that task
+        is the file's producer: its readers are ordered after it and
+        digest the file after it ran. two tasks writing one file so
+        are refused, naming both and a reader.'''
+        if self._side is not None:
+            return self._side
+        read = {}
+        for t in self.tasks:
+            for i in t.inputs:
+                read.setdefault(i, t)
+        side = {}
+        for t in self.tasks:
+            for p in self._param_paths(t):
+                if p not in read or p in self.by_out or p in t.inputs:
+                    continue
+                other = side.get(p)
+                if other is not None and other is not t:
+                    raise FlowError(f'tasks {other.name!r} and {t.name!r} '
+                                    f'both write {p} through a parameter, '
+                                    f'and task {read[p].name!r} reads it; '
+                                    f'one task per output')
+                side[p] = t
+        self._side = side
+        return side
+
+    def producer(self, path):
+        '''the task that makes a path: its output, else the file its
+        stage writes through a parameter (side_outputs); None for a
+        file no task makes.'''
+        task = self.by_out.get(path)
+        return task if task is not None else self.side_outputs().get(path)
+
+    def producers(self):
+        '''{path: task} of every file a task makes, its outputs and
+        the files written through a parameter: the edges the graph
+        draws.'''
+        return {**self.side_outputs(), **self.by_out}
 
     def _binary_of_label(self, label):
         '''the binary of the tool a label names, in a flow with a
@@ -1551,7 +1611,7 @@ class Flow:
                 return
             seen.add(t.name)
             for inp in t.inputs:
-                producer = self.by_out.get(inp)
+                producer = self.producer(inp)
                 if producer is not None:
                     visit(producer)
             order.append(t)
@@ -1604,7 +1664,7 @@ class Flow:
         from an output stem may hold a space (review 2026-09-26,
         1.7).'''
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if producer is not None and producer.name in will_rebuild:
                 return producer
         return None
@@ -1615,7 +1675,7 @@ class Flow:
         several is not explained by the first alone.'''
         out = []
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if (producer is not None and producer.name in will_rebuild
                     and producer not in out):
                 out.append(producer)
@@ -1637,7 +1697,7 @@ class Flow:
             return f'upstream {names} will rebuild', None
 
         for inp in task.inputs:
-            if self.by_out.get(inp) is None and not Path(inp).exists():
+            if self.producer(inp) is None and not Path(inp).exists():
                 return (f'input {inp} is missing and no task produces it',
                         None)
 
@@ -2096,8 +2156,8 @@ class Flow:
         only one.
         '''
         order     = self._toposort()
-        producers = {t.name: {self.by_out[i].name for i in t.inputs
-                              if i in self.by_out}
+        made      = self.producers()
+        producers = {t.name: {made[i].name for i in t.inputs if i in made}
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
