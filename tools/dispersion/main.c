@@ -307,6 +307,23 @@ int gb_tool_dispersion(int argc, char **argv)
     } else {
         for (j = 0; j < n2; j++) put(xoff, dxof, j, ax2.o + j * ax2.d);
         xunit = ax2.unit;
+        /* an axis 2 with no unit is not known to hold offsets: a
+         * correlation volume's Receiver axis and a SEG-Y read's Trace
+         * axis count traces, d2 = 1. say what is read and go on
+         * (issue #372, ruled 2026-12-05). */
+        if (xunit == NULL || xunit[0] == '\0') {
+            const char *path = gbcli_input(&a, 0);
+            int         lab  = ax2.label != NULL && ax2.label[0] != '\0';
+            char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "dispersion: axis 2 of %s (%s%s%s, o2=%s, "
+                    "d2=%s, no unit2) is read as the offsets; if it does "
+                    "not hold them, give one offset per trace with x=\n",
+                    path != NULL ? path : "the input",
+                    lab ? "label2=\"" : "no label2",
+                    lab ? ax2.label : "", lab ? "\"" : "",
+                    num(b1, ax2.o), num(b2, ax2.d));
+        }
     }
     /* offsets=, side= before the ruling of 2026-09-26 and its alias
      * since: surface-wave-v1.md D1, ruled 2026-09-24. a one-sided

@@ -6419,6 +6419,100 @@ def test_dispersion_side(build, work):
           repr(peak))
 
 
+def test_dispersion_axis2(build, work):
+    '''surface-wave-v1.md sect. 2, issue #372, ruled 2026-12-05: without
+    x=, an axis 2 that carries no unit is read as the offsets as
+    before, and one line on stderr says so and names x=. One master of
+    a noisecorr volume is the case: its Receiver axis counts traces.'''
+    sta = np.array([[0.0, 0.0], [300.0, 0.0], [600.0, 0.0]])  # [m]
+    write_input(work / 'dax_recs.rsf', sta, [rsf.Axis(2), rsf.Axis(3)])
+    cc   = work / 'dax_cc.rsf'
+    made = [run(build, 'noisesrc', 'x0=300', 'y0=0', 'r1=3000', 'r2=5000',
+                'nsrc=40', f'out={work / "dax_srcs.rsf"}'),
+            run(build, 'math', 'n1=3', 'n2=3', 'n3=8', 'd1=4000', 'd2=4000',
+                'o1=-4000', 'o2=-4000', 'd3=0.5', 'o3=0.5', 'result=1000',
+                f'out={work / "dax_c.rsf"}'),
+            run(build, 'membrane', f'recs={work / "dax_recs.rsf"}',
+                f'srcs={work / "dax_srcs.rsf"}', work / 'dax_c.rsf',
+                work / 'dax_g.rsf'),
+            run(build, 'noisecorr', f'srcs={work / "dax_srcs.rsf"}',
+                'maxlag=4', 'dt=0.02', work / 'dax_g.rsf', cc)]
+    mst = work / 'dax_master.rsf'
+    made.append(run(build, 'window', 'n3=1', 'f3=0', 'min1=0', cc, out=mst))
+    ok = all(m.returncode == 0 for m in made)
+    check('dispersion #372 a master of a noisecorr volume is made', ok,
+          ' | '.join(m.stderr.strip() for m in made if m.returncode != 0))
+    if not ok:
+        return
+    ax2 = rsf.RsfFile(mst).axes[1]
+    check('dispersion #372 the master\'s axis 2 counts receivers: '
+          'Receiver, d2 = 1, no unit [control]',
+          ax2.label == 'Receiver' and ax2.d == 1.0 and not ax2.unit,
+          f'{ax2}')
+    grid = ['vmin=100', 'vmax=3000', 'nv=30']
+    out  = work / 'dax_panel.rsf'
+    p    = run(build, 'dispersion', *grid, mst, out=out)
+    line = p.stderr.strip().splitlines()
+    check('dispersion #372 a Receiver axis read as offsets is said in one '
+          'line that names the axis and x=, and the run goes on',
+          p.returncode == 0 and len(line) == 1
+          and line[0].startswith(f'dispersion: axis 2 of {mst} ')
+          and 'label2="Receiver", o2=0, d2=1, no unit2' in line[0]
+          and 'is read as the offsets' in line[0]
+          and line[0].endswith('with x='),
+          f'exit {p.returncode}: {p.stderr!r}')
+    if p.returncode != 0:
+        return
+    ## the run goes on as before: the panel of offsets 0, 1 and 2, and a
+    ## velocity axis with no unit
+    u   = read_output(mst).reshape(3, -1)
+    d1  = rsf.RsfFile(mst).axes[0].d
+    ref, _, _ = dispersion_ref(u, d1, np.arange(3.0), 100.0, 3000.0, 30,
+                               0.0, 0.5 / d1)
+    got = read_output(out).reshape(30, -1)
+    check('dispersion #372 the panel is the one of offsets 0, 1 and 2, '
+          'as before',
+          got.shape == ref.shape
+          and np.allclose(got, ref, rtol=1e-5, atol=1e-5)
+          and not rsf.RsfFile(out).axes[1].unit,
+          f'{got.shape} vs {ref.shape}')
+    ## the same master read from stdin is named as the input
+    with open(mst, 'rb') as fh:
+        q = subprocess.run([str(Path(build) / 'gb'), 'dispersion', *grid,
+                            f'out={work / "dax_stdin.rsf"}'], stdin=fh,
+                           capture_output=True, text=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('dispersion #372 a master on stdin is named as the input',
+          q.returncode == 0
+          and q.stderr.startswith('dispersion: axis 2 of the input (label2='),
+          f'exit {q.returncode}: {q.stderr!r}')
+    ## the offsets given by x=: nothing to say, and the panel is in m/s
+    xf = work / 'dax_x.rsf'
+    write_input(xf, sta[:, 0], [rsf.Axis(3, 1.0, 0.0, 'Offset', 'm')])
+    p = run(build, 'dispersion', *grid, f'x={xf}', mst, out=out)
+    check('dispersion #372 with x= the same master says nothing',
+          p.returncode == 0 and p.stderr == ''
+          and rsf.RsfFile(out).axes[1].unit == 'm/s',
+          f'exit {p.returncode}: {p.stderr!r}')
+    ## an axis 2 with a unit holds offsets, whatever its label, and one
+    ## with neither a label nor a unit is named as it is
+    for name, lab, unit, says in [('offsets in m', 'Offset', 'm', None),
+                                  ('a labeled axis with a unit', 'Receiver',
+                                   'm', None),
+                                  ('no label and no unit', None, None,
+                                   '(no label2, o2=0, d2=300, no unit2)')]:
+        src = work / 'dax_in.rsf'
+        write_input(src, u, [rsf.Axis(u.shape[1], d1, 0.0, 'Lag', 's'),
+                             rsf.Axis(3, 300.0, 0.0, lab, unit)])
+        p = run(build, 'dispersion', *grid, src, out=out)
+        check(f'dispersion #372 axis 2 with {name}: '
+              f'{"one line" if says else "nothing said"}',
+              p.returncode == 0
+              and (p.stderr == '' if says is None
+                   else p.stderr.count('\n') == 1 and says in p.stderr),
+              f'exit {p.returncode}: {p.stderr!r}')
+
+
 def test_dispersion(build, work):
     n, d = 1024, 0.004
     nx, dx = 24, 10.0
@@ -14597,6 +14691,7 @@ def main():
         test_psd(build, work)
         test_dispersion(build, work)
         test_dispersion_side(build, work)
+        test_dispersion_axis2(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_pickdisp_kernel(build, work)

@@ -1532,7 +1532,9 @@ static const gb_param params_dispersion[] = {
       "the highest frequency kept, in cycles per time unit", NULL },
     { "x",       "string", NULL,
       "a float or double file of one offset per trace, in place of "
-      "o2 and d2", NULL },
+      "o2 and d2; without it an axis 2 that carries no unit (a "
+      "Receiver or Trace axis counts traces) is still read as the "
+      "offsets, and one line on stderr says so", NULL },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
