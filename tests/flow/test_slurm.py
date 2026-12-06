@@ -108,6 +108,37 @@ def build(f):
                action=bad))
 '''
 
+## a task whose input is missing when its job starts (issue #295):
+## the task before the reader removes a file both name, and the
+## mender writes its own missing input as it runs.
+GONEFLOW = '''
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def eats(inputs, output, params):
+    Path(inputs[0]).unlink()
+    Path(output).write_text('first')
+
+
+def no_read(inputs, output, params):
+    Path(output).write_text('made without reading')
+
+
+def mends(inputs, output, params):
+    Path(inputs[0]).write_text('put back')
+    Path(output).write_text('mended')
+
+
+def build(f):
+    f.add(Task(name='first', tool='py', inputs=['extra.txt'],
+               output='first.txt', action=eats))
+    f.add(Task(name='reader', tool='py', inputs=['first.txt', 'extra.txt'],
+               output='read.txt', action=no_read))
+    f.add(Task(name='mender', tool='py', inputs=['late.txt'],
+               output='mended.txt', action=mends))
+'''
+
 ## a pipeline over a cat shim, so a worker and a step have a packed
 ## output to hash as they write it (ADR 0019).
 STREAMFLOW = '''
@@ -900,6 +931,81 @@ def body(root):
     check('a failing task leaves no pending record',
           not list(Path('.gabbro/pending').glob('*.json')))
 
+    ## a job whose task has an input missing when it starts (issue
+    ## #295): the worker takes the key parts before the task runs, and
+    ## the read of the missing file ended the job in a traceback in
+    ## its log. it ends in one line, the engine's sentence for a task
+    ## that ran with an input missing before and after it, at the exit
+    ## status of a failed task, with no output and no record; a task
+    ## whose input is there once it has run is recorded with the key
+    ## taken then, as in a local run.
+    work = root / 'input-gone'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    env  = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    gonefile = work / 'flow.py'
+    gonefile.write_text(GONEFLOW)
+    (work / 'extra.txt').write_text('extra')
+    (work / 'late.txt').write_text('late')
+    flow = load_flow(gonefile, '.gabbro')
+    ids  = SlurmSubmitExecutor(flow, gonefile, sbatch=str(stub / 'sbatch'),
+                               scancel=str(stub / 'scancel')).submit()
+    check('the flow with an input a task removes submits three jobs',
+          sorted(ids) == ['first', 'mender', 'reader'], repr(ids))
+
+    def gone_job(name):
+        return subprocess.run(['sh', f'.gabbro/slurm/{name}.sb'], cwd=work,
+                              env=env, capture_output=True, text=True)
+
+    def gone_recs():
+        return sorted(json.loads(q.read_text())['task']
+                      for q in Path('.gabbro/pending').glob('*.json'))
+
+    ## the job of a task that fails, for its exit status
+    failed = subprocess.run([sys.executable, '-B', '-m', 'gabbro.flow.slurm',
+                             '--worker', '--flow', str(failfile),
+                             '--workdir', '.gabbro', '--task', 'x'],
+                            cwd=failfile.parent, env=env,
+                            capture_output=True, text=True)
+    p = gone_job('first')
+    check('the job that removes the input runs',
+          p.returncode == 0 and not Path('extra.txt').exists()
+          and gone_recs() == ['first'], p.stderr)
+    p = gone_job('reader')
+    check('a job whose input is missing before and after its task ends '
+          'in one line, the engine\'s sentence naming the task and the '
+          'input',
+          p.stderr == 'error: task reader: input extra.txt was missing '
+                      'before the task ran and is missing after it, so '
+                      'nothing is recorded and its output read.txt is '
+                      'removed; put the file in place, or take it out of '
+                      'inputs= if the task does not read it\n',
+          p.stderr)
+    check('at the exit status of a job whose task failed',
+          failed.returncode == 1 and 'injected failure' in failed.stderr
+          and p.returncode == failed.returncode,
+          f'{p.returncode} and {failed.returncode}: {failed.stderr}')
+    check('and it leaves no output, no sidecar and no record',
+          not Path('read.txt').exists()
+          and not Path('read.txt.prov.json').exists()
+          and gone_recs() == ['first'], repr(gone_recs()))
+    (work / 'extra.txt').write_text('extra')
+    p = gone_job('reader')
+    check('[control] the same job with the input in place is recorded',
+          p.returncode == 0 and p.stderr == ''
+          and gone_recs() == ['first', 'reader'], p.stderr)
+    (work / 'late.txt').unlink()
+    p = gone_job('mender')
+    check('a job whose input appears while its task runs is recorded',
+          p.returncode == 0 and p.stderr == ''
+          and Path('mended.txt.prov.json').exists()
+          and gone_recs() == ['first', 'mender', 'reader'], p.stderr)
+    flow = load_flow(gonefile, '.gabbro')
+    need = sorted(t.name for t, n, _ in flow.plan() if n)
+    check('and the driver takes its record: nothing is left to run',
+          need == [] and gone_recs() == [], f'{need} {gone_recs()}')
+
     ## the first real cluster run found this: filesystems like the
     ## scratch Lustre hand out device and inode numbers past 2^63,
     ## and sqlite integers are signed 64-bit, so the fingerprint
@@ -1166,6 +1272,33 @@ def body(root):
                   'injected failure' in str(exc), str(exc))
     check('a failing step leaves no output behind',
           not Path('x.rsf').exists() and not Path('x.rsf.prov.json').exists())
+
+    ## [control] the same missing input under srun (issue #295): the
+    ## step takes no key, the driver does once the step has finished
+    ## (Flow._record), and the run ends in the same sentence.
+    work = root / 'srun-input-gone'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'flow.py').write_text(GONEFLOW)
+    (work / 'extra.txt').write_text('extra')
+    (work / 'late.txt').write_text('late')
+    flow = load_flow(work / 'flow.py', '.gabbro')
+    with env_of(inside):
+        ex = SrunExecutor(flow, work / 'flow.py', srun=str(stub / 'srun'),
+                          jobs=1)
+        try:
+            flow.run(executor=ex, jobs=ex.jobs)
+            err = None
+        except Exception as exc:                              # noqa: BLE001
+            err = exc
+    check('[control] a step whose input is missing before and after it '
+          'fails in the same sentence',
+          str(err).startswith('task reader: input extra.txt was missing '
+                              'before the task ran and is missing after it')
+          and not Path('read.txt').exists()
+          and 'reader' in flow.failures(),
+          f'{type(err).__name__}: {err}')
 
     ## ---- gb status, gb cancel, gb resources suggest ---------------
     ## the reporting surface over a submitted flow. the cache is the

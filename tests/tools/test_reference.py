@@ -1873,6 +1873,26 @@ def test_named_output_extra(build, work):
           and p.stderr.count('\n') == 1 and not o.exists() and b.read_bytes() == keep,
           f'exit {p.returncode}: {p.stderr[:300]!r}')
 
+    ## the grammar section of docs/getting-started.md gives the call and
+    ## the line: the call is run here as the page writes it, and the
+    ## page holds the line scale prints for it
+    said_dir = work / 'ne_page'
+    said_dir.mkdir()
+    shutil.copy(a, said_dir / 'a.rsf')
+    shutil.copy(b, said_dir / 'b.rsf')
+    call = 'gbscale a.rsf out=o.rsf b.rsf'
+    argv = call.split()
+    p    = subprocess.run([os.path.abspath(Path(build) / argv[0])] + argv[1:], cwd=said_dir, env=env,
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    page = ' '.join((HERE.parent.parent / 'docs' / 'getting-started.md').read_text().split())
+    line = p.stderr.strip()
+    check('docs/getting-started.md gives the call of a positional no input reads and the line '
+          'scale prints for it',
+          p.returncode == 0 and line.startswith("scale: 'b.rsf' is not read") and '\n' not in line
+          and (said_dir / 'o.rsf').exists() and f'`{call}`' in page and f'`{line}`' in page,
+          f'exit {p.returncode}, the tool says {line!r}; the page has the call: '
+          f'{f"`{call}`" in page}, the line: {f"`{line}`" in page}')
+
 
 ## ---- math ----------------------------------------------------------
 
