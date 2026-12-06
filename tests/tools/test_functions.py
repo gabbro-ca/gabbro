@@ -832,6 +832,10 @@ def main():
                  'mag=1000,1300,1500')
     pref  = make(build, 'pdref.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
                  'mag=1,1000,8,1000')
+    ## the same reference as the curve pickpanel writes: one axis in Hz,
+    ## a velocity per bin, the bin at 0 Hz zero and left out (issue #358)
+    pcur  = make(build, 'pdcur.rsf', 'math', 'n1=9', 'd1=1', 'o1=0', 'unit1=Hz',
+                 'result=1000*x1/(x1+1e-30)')
     band  = dict(recs=precs, ref=pref, fmin=1, fmax=6, vmin=500, vmax=2000, df=0.5)
     bargs = [f'recs={precs}', f'ref={pref}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=0.5']
     names = ['out'] + list(pickdisp.OUTPUTS)
@@ -843,6 +847,8 @@ def main():
         ('a horizontal kernel on a block by index', dict(band, kernel='dj1', block=0, nv=101,
                                                          vfmin=600, vfmax=1800, pad=1024),
          bargs + ['kernel=dj1', 'block=0', 'nv=101', 'vfmin=600', 'vfmax=1800', 'pad=1024']),
+        ('a reference on one axis in Hz', dict(band, ref=pcur),
+         bargs[:1] + [f'ref={pcur}'] + bargs[2:]),
     ]
     for i, (what, kw, argv) in enumerate(calls):
         outs = {n: f'pd{i}_{n}.rsf' for n in names}
@@ -858,6 +864,16 @@ def main():
         check(f'pickdisp {what}: run() prints nothing and reports the command line\'s stderr lines',
               printed == '' and [f'pickdisp: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
+    check('pickdisp a reference on one axis in Hz: the bin left out is said, and the curves '
+          'are those of the pairs',
+          heard == [f'ref={pcur}: 1 of its 9 frequency bins are zero, outside the curve, and '
+                    'left out', '3 pairs picked (0 by the fallback), 0 dropped']
+          and np.asarray(rsf.open('pd3_out.rsf').array).tobytes()
+          == np.asarray(rsf.open('pd0_out.rsf').array).tobytes(), str(heard))
+    res, _, _ = hear('pickdisp', pickdisp.run, pdc,
+                     **dict(band, ref=held_copy(pcur, rsf, store, np)))
+    same_as_file('pickdisp from a reference on one axis in Hz held in memory, out', res['out'],
+                 'pd3_out.rsf', rsf, np)
     res, _, _ = hear('pickdisp', pickdisp.run, held_copy(pdc, rsf, store, np),
                      **dict(band, recs=held_copy(precs, rsf, store, np)))
     for n in names:

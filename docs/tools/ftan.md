@@ -21,7 +21,7 @@ xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis
 (n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in
 metres); ref= is the reference phase velocity c(f), pickdisp's
-curve (pickpanel refout= writes one; linear between its points, its
+curve (pickpanel writes one; linear between its points, its
 end values beyond them), and must be given. Per master the two sides
 of every receiver's correlation, the positive lags and the negative
 lags reversed, are
@@ -85,7 +85,7 @@ nstkout= stays float.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -147,6 +147,26 @@ gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
 gbbandpass fhi=8 |
 gbput xcorr_blocks=self |
 gbftan recs=recs.rsf ref=ref.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \
+    phi0=0 phaseout=phase.rsf out=group.rsf &&
+gbdisfil phase.rsf
+```
+
+prints:
+
+```
+0:          1000         1000         1000         1000
+```
+
+**The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbmath n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+gbpickpanel qmin=0.2 > curve.rsf
+gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
+gbbandpass fhi=8 |
+gbftan recs=recs.rsf ref=curve.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \
     phi0=0 phaseout=phase.rsf out=group.rsf &&
 gbdisfil phase.rsf
 ```

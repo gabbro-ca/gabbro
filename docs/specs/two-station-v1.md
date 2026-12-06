@@ -1,6 +1,23 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-05 23:26 MST
+Updated 2026-12-06 01:49 MST
+
+**Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
+read as the curve on its frequency axis.** `pickpanel` writes its
+curve on one axis, a velocity per frequency bin, and since issue #271
+that file was refused as `ref=` and had to be made into pairs first,
+by `refout=` or by hand. `pickdisp` now reads a `ref=` of one axis
+whose `unit1` is `Hz` as that curve, and `ftan` and `eikonal` read it
+the same way (docs/specs/ftan-eikonal-v1.md sect. 2): bin $k$ is the
+point at frequency $o_1 + k\thinspace d_1$, held in the file's type
+as `refout=` writes it, with the bin's sample as its velocity, and a
+bin of zero, which is what `pickpanel` writes outside the curve, is
+left out and counted on stderr. Every output is that of the same
+curve given as pairs, to the bit. One axis with another unit or none
+stays refused, since nothing in the file tells it from pairs written
+in a row (#271), in a line that now says what to add, and every
+`ref=` of $n_1 = 2$ on two axes is read as before (sect. 2). D9 has
+the choices and T4 the test.
 
 **Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
 2026-12-05: the only block of a volume is read when `block=` is not
@@ -253,11 +270,14 @@ Inputs:
 - `recs=`: float, `n1 = 2` (x, y in metres), `n2` = receivers, as
   `xcorr` and `beamsteer` take it.
 - `ref=`: float, `n1 = 2` (frequency in Hz, phase velocity in m/s),
-  `n2` = points, frequency strictly increasing. Required in v1
-  (D2); `pickpanel refout=` on a `dispersion` panel of the
-  virtual-shot gather writes one, a bin outside the curve left out;
-  the curve of its main output, on one axis of a velocity per
-  frequency bin, is refused (D9).
+  `n2` = points, frequency strictly increasing; or one axis whose
+  `unit1` is `Hz`, a velocity per frequency bin, read as the points
+  $(o_1 + k\thinspace d_1, v_k)$ of the bins that are not zero (D9,
+  issue #358). Required in v1 (D2); `pickpanel` on a `dispersion`
+  panel of the virtual-shot gather writes both: `refout=` the pairs,
+  a bin outside the curve left out, and its main output the curve on
+  one axis, zero in such a bin. One axis with another unit or none
+  is refused, with what to add (D9).
 
 Parameters: `dmin=`, `dmax=` (metres, default 0 and unbounded),
 `minlam=` (the shortest distance kept at each frequency, in
@@ -565,6 +585,15 @@ arithmetic the reference repeats, exact where it moves values:
   of one axis, twenty velocities rising, twenty falling and nineteen,
   is refused in one line that names the file and its count, and
   $n_1 = 2$ with a trailing axis of one is still read as a curve.
+  Amended 2026-12-06 01:25 MST (#358): those three files carry no unit,
+  and the line says what to add; on T1's volume, with a reference
+  bowed about $c_0$ so that the quality of the picks moves with it,
+  a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\thinspace J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
@@ -981,3 +1010,36 @@ sweeps are the maintainer's own.
   what someone passing `pickpanel`'s output means. That reading would
   have to come to `ftan` and `eikonal` at the same time, so that the
   three tools take the same files; it is issue #358.
+  **Amended 2026-12-06 01:25 MST** (#358, milestone 1.1): that reading is
+  made, in `pickdisp`, `ftan` and `eikonal` alike. The issue left
+  three points to the change; each is taken so that nothing that ran
+  before is refused or moves, and nothing is guessed.
+  *Which files.* One axis, trailing axes of one sample not counted,
+  whose `unit1` is `Hz` to the letter, as `dispersion` writes it
+  for a gather whose time axis is in `s`, and `pickpanel` after it.
+  One axis with another unit or none cannot be told from pairs
+  written in a row, the reading #271 came from, and stays refused,
+  the curve of a gather that carried no time unit among them, in one
+  line that says what to add:
+  "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in
+  m/s), n2 >= 2 points, or one axis of a velocity per frequency bin,
+  unit1=Hz; ref=curve.rsf has one axis of 20 values and no unit1, so
+  give it unit1=Hz with put if o1 and d1 place its bins in Hz"
+  (a unit that is not `Hz` is named in place of "no unit1", as
+  "unit1=s" for the axis `math` and `spike` make by default). A file
+  of $n_1 = 2$ on two axes is pairs as before, whatever its `unit1`;
+  one axis of two values in Hz, which was refused as a single pair,
+  is a curve of two bins.
+  *The frequencies.* Bin $k$ is at $o_1 + k\thinspace d_1$, computed
+  in double with the product rounded before the sum, then held in
+  the file's type, float for a float file: the number `refout=`
+  writes and `math result=x1` gives, so the curve and its pairs are
+  the same numbers and the outputs the same bytes.
+  *Bins with no pick.* `pickpanel` writes zero outside the curve. A
+  bin of zero is left out, as `refout=` leaves it out, and stderr
+  counts them: "ref=curve.rsf: 13 of its 28 frequency bins are zero,
+  outside the curve, and left out". A curve with fewer than two bins
+  left is refused in one line, and what remains meets the checks each
+  tool makes of pairs, in the same words: a $d_1$ that is not
+  positive is a frequency that does not increase, and a negative
+  velocity is refused as it is in pairs.

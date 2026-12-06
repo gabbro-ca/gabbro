@@ -1,6 +1,20 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-05 23:26 MST
+Updated 2026-12-06 01:25 MST
+
+**Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
+read as the curve on its frequency axis.** `ftan` and `eikonal` took
+`ref=` as (frequency, velocity) pairs only and refused the curve
+`pickpanel` writes on one axis, a velocity per frequency bin. Both
+now read a `ref=` of one axis whose `unit1` is `Hz` as that curve, as
+`pickdisp` does: bin $k$ is the point at $o_1 + k\thinspace d_1$ in
+the file's type, float or double, a bin of zero is left out and
+counted on stderr, and every output is that of the same curve given
+as pairs, to the bit; a double curve makes `eikonal`'s outputs double
+as double pairs do. One axis with another unit or none is refused in
+one line that names the file and says what to add, where the line
+named neither before; pairs are read as before (sect. 2;
+docs/specs/two-station-v1.md D9 has the choices). F5 and E1 hold it.
 
 **Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
 2026-12-05: the only block of a volume is read when `block=` is not
@@ -109,7 +123,13 @@ leaves (issue #368). `recs=`: float (or double: `ftan` below,
 (or double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
 $n_2 \ge 2$ points in increasing frequency, positive velocities
 (the two clauses added 2026-12-03 15:30 MST, issue #195, and
-amended for `eikonal` 2026-12-04 17:58 MST, which read both as float).
+amended for `eikonal` 2026-12-04 17:58 MST, which read both as float);
+or one axis whose `unit1` is `Hz`, a velocity per frequency bin as
+`pickpanel` writes its curve, read as the points
+$(o_1 + k\thinspace d_1, v_k)$ of the bins that are not zero, in
+the file's type, and held to the same two checks, with one axis of
+another unit or none refused (added 2026-12-06 01:25 MST, issue #358;
+docs/specs/two-station-v1.md D9).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
@@ -421,7 +441,14 @@ Numpy constructions and synthetics with known velocities
   3 km pair, rejects the pick under `noise=both` and not under
   `noise=after`, each as numpy has it (D6); a missing `ref=`,
   $n_3 \ne n_2$, `fmax=` at Nyquist and an unknown `side=` or
-  `noise=` refuse.
+  `noise=` refuse. Added 2026-12-06 01:25 MST (issue #358): on F1's packets,
+  with a reference falling through 1090 m/s at 1 Hz whose bin there
+  is zero, a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line.
 - **F6, real data**: the Kilauea `owills` ZZ cube, black-box on
   Wendian, against the program's outputs at `f868090` and against
   `METHODS.md` sect. 11 item 5 (phase velocities of pairs shorter
@@ -438,7 +465,16 @@ Numpy constructions and synthetics with known velocities
 - **E1, the numpy evaluation**: 49 stations, a noisy symmetric
   arrival at $r/1000$, two bands; with a 300 m stack and without
   one: the cells mapped are numpy's and all nine maps equal numpy's
-  to `rtol=1e-4`; the same bytes at one and three threads.
+  to `rtol=1e-4`; the same bytes at one and three threads. Added
+  2026-12-06 01:25 MST (issue #358): on the same volume with the stack,
+  E1's reference on a frequency axis float32 cannot hold,
+  a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line; the double
+  curve's maps are double.
 - **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
   symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
   over a curved front averages its normals, so the map reads fast by

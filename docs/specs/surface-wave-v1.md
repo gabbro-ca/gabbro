@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-05 23:54 MST
+Updated 2026-12-06 01:25 MST
 
 **Change of 2026-12-05 23:54 MST, issue #372, ruled by the maintainer on
 2026-12-05: an axis 2 with no unit is read as offsets, and said.**
@@ -208,7 +208,11 @@ under either method, as the (frequency, velocity) pairs `ref=` of
 bins on the curve, a bin outside it left out, and the frequency of bin
 $k$ that of the panel's axis 1, $o_1 + k\thinspace d_1$. Pairs carry
 one curve, so with `refout=` the input is one panel, and one of more
-panels is refused in one line (issue #269). This is the
+panels is refused in one line (issue #269). The main output of one
+panel is itself read as `ref=` by the three, a curve on its frequency
+axis in Hz with the zeros left out, to the bytes the pairs give
+(added 2026-12-06 01:25 MST, issue #358; docs/specs/two-station-v1.md
+D9). This is the
 guided-maximum picker of every MASW practice, MASWaves included,
 made automatic by the corridor; it is not a Viterbi path and claims
 no optimality (sect. 9, D3).
@@ -295,7 +299,8 @@ examples, in ci with the first commit:
   the same with it and without, but for the history line; a curve
   with no bin on it writes $n_2 = 0$; two panels are refused with it
   and picked without it; and the pairs, as `ref=` of `pickdisp` and
-  `ftan`, give the bytes the same pairs written by numpy give.
+  `ftan`, give the bytes the same pairs written by numpy give, and
+  so does the main output given as `ref=` (issue #358).
 - **S3, `beamsteer` on a plane wave**: 16 receivers on a 4 by 4
   grid at 50 m, a band-limited plane wave at known $\vec p$
   synthesised by the same frequency-domain delay, zero-padded so

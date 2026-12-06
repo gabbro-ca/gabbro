@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
 - `7b12d29f` (2026-12-06) Merge f-batch-3: header numbers that do not parse are said (closes #373), an action's output is not recorded under the wrong code (closes #338, #333), volgrid counts what it clamps and fills (closes #374), and a station table says elevation or depth (closes #371); HISTORY kept newest first
 - `1638a41a` (2026-12-06) tests: the dispersion check of #372 writes its master by hand where scipy is missing
 - `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first

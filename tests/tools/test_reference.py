@@ -7505,6 +7505,90 @@ def pd_ref(work, fr, vr, name='pd_ref.rsf'):
     return p
 
 
+## ---- ref= as a curve on its frequency axis (issue #358) --------------
+## pickdisp, ftan and eikonal read a ref= of one axis whose unit is Hz
+## as the curve pickpanel writes: bin k at o1 + k d1 in the file's
+## type, its sample the velocity, a bin of zero left out. each tool's
+## group holds it to the same curve written as pairs by numpy.
+
+RC_LAYOUT = ('ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 '
+             'points, or one axis of a velocity per frequency bin, unit1=Hz')
+
+
+def rc_files(work, tag, o1, d1, vals, unit='Hz', dbl=False, unit2=None):
+    '''a curve of one velocity per bin of a frequency axis, and the same
+    curve as (frequency, velocity) pairs by numpy, float or double:
+    (curve path, pairs path, the count of pairs)'''
+    v   = np.asarray(vals, dtype='=f8' if dbl else '=f4')
+    fq  = (o1 + d1 * np.arange(len(v))).astype(v.dtype)     # [Hz]
+    on  = v != 0
+    prs = np.column_stack([fq[on], v[on]])
+    put = write_double if dbl else write_input
+    cur, par = work / f'rc_{tag}_curve.rsf', work / f'rc_{tag}_pairs.rsf'
+    put(cur, v, [rsf.Axis(len(v), d1, o1, 'Frequency', unit)])
+    put(par, prs, [rsf.Axis(2, 1.0, 0.0, None, unit2), rsf.Axis(len(prs), 1.0, 0.0, None, None)])
+    return cur, par, len(prs)
+
+
+def rc_same(a, b):
+    '''two runs' outputs, name to array, hold the same types and bytes,
+    and not zeros alone'''
+    return (a is not None and b is not None and a.keys() == b.keys()
+            and all(a[k].dtype == b[k].dtype and a[k].tobytes() == b[k].tobytes() for k in a)
+            and any(bool(np.any(x != 0)) for x in a.values()))
+
+
+def ref_curve_checks(work, tool, go, o1, d1, vals):
+    '''issue #358 for one tool. go(ref) runs it on a case whose outputs
+    move with the reference and returns (process, name to array, or
+    None); vals is a curve with bins of zero in it.'''
+    v     = np.asarray(vals, float)
+    n, nz = len(v), int(np.sum(v == 0))
+    g0    = None
+    for kind, dbl in (('float', False), ('double', True)):
+        cur, par, _ = rc_files(work, f'{tool}_{kind}', o1, d1, v, dbl=dbl)
+        pc, gc = go(cur)
+        pp, gp = go(par)
+        check(f'{tool} a {kind} ref= of one axis in Hz is read as the curve on its frequency '
+              'axis: every output holds the bytes of the same curve given as pairs (issue #358)',
+              pc.returncode == 0 and pp.returncode == 0 and rc_same(gc, gp),
+              pc.stderr[-300:] + pp.stderr[-300:])
+        check(f'{tool} counts on stderr the bins of zero a {kind} curve leaves out',
+              f'{tool}: ref={cur}: {nz} of its {n} frequency bins are zero, outside the curve, '
+              'and left out' in pc.stderr.splitlines() and nz > 0, pc.stderr[-300:])
+        g0 = gp if g0 is None else g0
+    ## the same velocities one bin up the axis are another reference:
+    ## the outputs move, so the equalities above are held by the axis
+    cur, _, _ = rc_files(work, f'{tool}_up', o1 + d1, d1, v)
+    pu, gu = go(cur)
+    check(f'[control] {tool} the same velocities one bin up the frequency axis give other bytes',
+          pu.returncode == 0 and g0 is not None and gu is not None and not rc_same(gu, g0),
+          pu.stderr[-300:])
+    ## pairs keep their reading whatever unit1 says
+    _, par, _ = rc_files(work, f'{tool}_hz', o1, d1, v, unit2='Hz')
+    ph, gh = go(par)
+    check(f'[control] {tool} n1 = 2 on two axes is read as pairs as before, unit1=Hz or not',
+          ph.returncode == 0 and rc_same(gh, g0), ph.stderr[-300:])
+    ## one axis with another unit or none cannot be told from pairs
+    ## written in a row (issue #271): refused in one line, with what to add
+    for unit, has in ((None, 'no unit1'), ('s', 'unit1=s')):
+        cur, _, _ = rc_files(work, f'{tool}_u{unit}', o1, d1, v, unit=unit)
+        pr, _ = go(cur)
+        check(f'{tool} refuses a ref= of one axis with {has} in one line that says what to add',
+              pr.returncode != 0 and pr.stderr.strip() == f'{tool}: {RC_LAYOUT}; ref={cur} has '
+              f'one axis of {n} values and {has}, so give it unit1=Hz with put if o1 and d1 '
+              'place its bins in Hz', pr.stderr[-400:])
+    lone = np.zeros(n)
+    k    = int(np.flatnonzero(v)[0])
+    lone[k] = v[k]
+    cur, _, _ = rc_files(work, f'{tool}_lone', o1, d1, lone)
+    pr, _ = go(cur)
+    check(f'{tool} refuses a curve with one bin on it in one line',
+          pr.returncode != 0 and pr.stderr.strip() == f'{tool}: ref={cur} '
+          f'holds 1 of its {n} frequency bins on the curve, the rest zero, where a reference '
+          'needs two', pr.stderr[-400:])
+
+
 def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
@@ -7704,24 +7788,39 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
-    ## a ref= of one axis is refused in ftan's words, whatever its count:
-    ## the curve pickpanel writes (one velocity per frequency bin) with
-    ## velocities rising was read as (velocity, velocity) points (issue
-    ## #271). n1 = 2 with a trailing axis of one is still a curve.
+    ## a ref= of one axis with no unit is refused in ftan's words,
+    ## whatever its count: twenty velocities rising were read two by
+    ## two as (velocity, velocity) points (issue #271), and nothing in
+    ## the file tells them from pairs written in a row. n1 = 2 with a
+    ## trailing axis of one is still a curve.
     for vals, what in [(np.linspace(920.0, 1010.0, 20), 'twenty rising'),
                        (np.linspace(1010.0, 920.0, 20), 'twenty falling'),
                        (np.linspace(920.0, 1010.0, 19), 'nineteen')]:
         ref1 = work / 'pd_ref_one.rsf'
         write_input(ref1, vals.astype('=f4'),
-                    [rsf.Axis(len(vals), 0.25, 1.0, 'Frequency', 'Hz')])
+                    [rsf.Axis(len(vals), 0.25, 1.0, None, None)])
         p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref1}', 'fmin=2',
                 'fmax=7', 'vmin=800', 'vmax=2500', src, out=out)
-        check(f'pickdisp T4 refuses a ref= of one axis ({what} values) in one '
-              'line, as ftan does (issue #271)',
+        check(f'pickdisp T4 refuses a ref= of one axis and no unit ({what} values) in '
+              'one line, as ftan does (issue #271)',
               p.returncode != 0 and len(p.stderr.strip().splitlines()) == 1 and
-              'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
-              f'n2 >= 2 points; ref={ref1} has one axis of {len(vals)} values'
+              f'{RC_LAYOUT}; ref={ref1} has one axis of {len(vals)} values and no unit1'
               in p.stderr, p.stderr[-300:])
+    ## with unit1=Hz the axis says where each velocity is, and the file
+    ## is read as the curve pickpanel writes (issue #358): a reference
+    ## bowed about c0, so the quality of T1's picks moves with it
+    def pd_go(rf):
+        outs = {k: work / f'pd_rc_{k}.rsf' for k in ('out', 'q', 'tier', 'pairs', 'zc')}
+        p    = run(build, 'pickdisp', f'recs={recs}', f'ref={rf}', 'fmin=2', 'fmax=7',
+                   'vmin=800', 'vmax=2500', 'nv=341', f'qout={outs["q"]}',
+                   f'tierout={outs["tier"]}', f'pairout={outs["pairs"]}',
+                   f'zcout={outs["zc"]}', src, out=outs['out'])
+        return p, ({k: read_output(v) for k, v in outs.items()} if p.returncode == 0 else None)
+
+    fb  = 0.7 + 0.3 * np.arange(26)                         # [Hz]
+    vb  = c0 - 20.0 + 5.0 * (fb - 4.5) ** 2                 # [m/s]
+    vb[[0, 1, 10, 25]] = 0.0
+    ref_curve_checks(work, 'pickdisp', pd_go, 0.7, 0.3, vb)
     ref3d = work / 'pd_ref_3d.rsf'
     write_input(ref3d, np.column_stack([[1.0, 8.0], [c0, c0]]).astype('=f4')[None],
                 [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, 'Point', None),
@@ -11820,6 +11919,18 @@ def test_ftan(build, work):
               'as numpy has it',
               same and bool(g['group'][0, 0] > 0) == kept, p.stderr if g is None else
               f'{g["group"][0, 0]} {g["snr"][0, 0]} numpy {rn["group"][0, 0]} {rn["snr"][0, 0]}')
+    ## ref= as the curve pickpanel writes (issue #358), on F1's packets:
+    ## a reference falling through 1090 m/s at 1 Hz, whose bin there is
+    ## zero, so the band reads between its neighbours as the pairs do
+    fb  = 0.3 + 0.1 * np.arange(14)                         # [Hz]
+    vb  = 1160.0 - 100.0 * (fb - 0.3)                       # [m/s]
+    vb[[0, 1, 7, 13]] = 0.0
+    def ft_go(rf):
+        p, g = ft_run(build, work, 'rc', vp, rp, f'ref={rf}', 'fmin=1', 'fmax=1', 'nf=1',
+                      'phi0=0', *win)
+        return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
+
+    ref_curve_checks(work, 'ftan', ft_go, 0.3, 0.1, vb)
     p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a missing ref=',
@@ -12065,6 +12176,17 @@ def test_eikonal(build, work):
                     if got is not None else None)
     check('eikonal E1 is the same bytes at one and three threads',
           outs[0] is not None and outs[0] == outs[1])
+
+    ## E1, ref= as the curve pickpanel writes (issue #358), on E1's
+    ## volume: E1's reference on a frequency axis float32 cannot hold,
+    ## the bin beside the first band zero. a double curve makes the
+    ## maps double, as double pairs do
+    fb  = 1.3 + 0.4 * np.arange(12)                         # [Hz]
+    vb  = 1080.0 - 40.0 * (fb - 1.0) / 7.0                  # [m/s]
+    vb[[0, 5, 11]] = 0.0
+    ref_curve_checks(work, 'eikonal',
+                     lambda rf: ek_run(build, work, 'rc', vp, rp, *base, f'ref={rf}',
+                                       'stackr=300'), 1.3, 0.4, vb)
 
     ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
     ## reference 1e-9 m/s off float32's, each as native_double, alone and
@@ -13277,7 +13399,7 @@ def test_pickpanel_refout(build, work):
     pdargs = [f'recs={recs}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=1']
     ftargs = [f'recs={recs}', 'fmin=1', 'fmax=4', 'nf=4', 'vmin=500', 'vmax=2000', 'phi0=0']
     got = {}
-    for r in (ref, rnp):
+    for r in (ref, rnp, cur):
         pp = work / 'pr_e2e_pairs.rsf'
         a  = run(build, 'pickdisp', *pdargs, f'ref={r}', f'pairout={pp}', vols['pd'],
                  out=work / 'pr_e2e_pd.rsf')
@@ -13299,6 +13421,14 @@ def test_pickpanel_refout(build, work):
     check('pickpanel refout= ftan measures 1000 m/s in every band from it, as from numpy\'s pairs',
           g[5] is not None and h[5] is not None and np.array_equal(g[5], h[5])
           and np.allclose(g[5], 1000.0, atol=0.5), f'{g[5]} vs {h[5]}')
+    ## the main output itself, one axis in Hz with zeros outside the
+    ## curve, is read as ref= too, to the bytes of refout='s pairs (issue #358)
+    c = got[cur]
+    check('pickpanel the curve of its main output is taken as ref= by pickdisp and ftan, '
+          'which give what they give from refout= (issue #358)',
+          c[0] == 0 and c[1] == 0 and all(c[k] is not None and g[k] is not None
+                                          and c[k].tobytes() == g[k].tobytes() for k in (3, 4, 5)),
+          c[2][-400:])
 
 
 ## ---- zerocross ------------------------------------------------------
