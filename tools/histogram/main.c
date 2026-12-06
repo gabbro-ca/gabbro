@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "tools.h"
 
 /* a number for a message, through the header formatter: positional,
@@ -47,12 +48,13 @@ int gb_tool_histogram(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's values */
     int32_t  *cnt  = NULL;
     gb_axis   oax;
     char      b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     double    lo, hi, width;
     int64_t   total, i, dropped, nnan;
-    int       nbin, k;
+    int       nbin, k, dbl;
     ssize_t   got;
     int       rc = 0;
 
@@ -88,29 +90,32 @@ int gb_tool_histogram(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("histogram", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "histogram: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "histogram: " GB_REAL_REFUSE "\n");
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         fprintf(stderr, "histogram: the input holds nothing to count\n");
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
+    /* a float input is held as float, a double one as double */
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
     cnt  = calloc((size_t)nbin, sizeof *cnt);
-    if (data == NULL || cnt == NULL) {
+    if ((data == NULL && ddat == NULL) || cnt == NULL) {
         fprintf(stderr, "histogram: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("histogram", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "histogram: the input ended early\n");
@@ -125,7 +130,7 @@ int gb_tool_histogram(int argc, char **argv)
     lo   = HUGE_VAL;
     hi   = -HUGE_VAL;
     for (i = 0; i < total; i++) {
-        double v = data[i];
+        double v = dbl ? ddat[i] : data[i];
 
         if (isnan(v)) { nnan++; continue; }
         if (v < lo) lo = v;
@@ -164,7 +169,7 @@ int gb_tool_histogram(int argc, char **argv)
 
     dropped = 0;
     for (i = 0; i < total; i++) {
-        double v = data[i];
+        double v = dbl ? ddat[i] : data[i];
 
         if (isnan(v)) continue;
         if (!(v >= lo && v <= hi)) {
@@ -188,9 +193,11 @@ int gb_tool_histogram(int argc, char **argv)
         rc = gbcli_fail("histogram", &e);
         goto done;
     }
+    /* a double input's axis is written as binned: fifteen figures
+     * would move the centres of a narrow double range by whole bins */
     oax.n     = nbin;
-    oax.d     = gb_snap(width);
-    oax.o     = gb_snap(lo + width / 2.0);
+    oax.d     = dbl ? width            : gb_snap(width);
+    oax.o     = dbl ? lo + width / 2.0 : gb_snap(lo + width / 2.0);
     oax.label = "Value";
     oax.unit  = NULL;
     if (gb_format_set(out, GB_NATIVE_INT, &e) != 0 ||
@@ -205,6 +212,7 @@ int gb_tool_histogram(int argc, char **argv)
 
 done:
     free(data);
+    free(ddat);
     free(cnt);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);

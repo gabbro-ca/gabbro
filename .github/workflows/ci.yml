@@ -502,6 +502,17 @@ jobs:
       - name: the scripts under an older python stop with one sentence
         run: python3 -B scripts/check_python_floor.py
 
+      ## a rebuild with no change gives the same gb under both build
+      ## systems, and a finished flow stays up to date (#240): the
+      ## macos linker writes object times into gb unless the link has
+      ## ZERO_AR_DATE=1. the other legs' linkers write none.
+      - name: a rebuild with no change gives the same gb (macos)
+        if: runner.os == 'macOS'
+        run: |
+          make linkrepro
+          python3 -B tests/link/test_link_repro.py --system cmake \
+            --scratch build/scratch-linkrepro
+
       ## nothing built under either build system references or links
       ## fftw, gsl, or readline: every object, archive, and executable
       ## read with nm and ldd. the self-test compiles one stub per
@@ -606,9 +617,11 @@ jobs:
 
       ## make install into a temporary prefix over a stale link, then
       ## make uninstall (issues 267, 310); ctest above does the same
-      ## for cmake --install --prefix (issue 300).
-      - name: make install takes away stale links and make uninstall what it placed
-        run: python3 -B tests/install/test_install.py --build build-make
+      ## for cmake --install --prefix (issue 300). given the cmake build
+      ## too, the two trees are compared: they differ by the shared
+      ## libgb alone, which getting started names (issue 299).
+      - name: make install takes away stale links, make uninstall what it placed, and the two installs differ by the shared libgb alone
+        run: python3 -B tests/install/test_install.py --build build-make --cmake build
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of
@@ -692,6 +705,13 @@ jobs:
         run: |
           python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
           python3 -B tests/flow/test_repro.py --build build-make
+
+      ## each tool keyed by what it is built from (#240, ADR 0076): the
+      ## tools built from a scratch copy of the tree, one tool's edit
+      ## moving its hash alone, a shared edit or a flag moving all, and
+      ## a finished flow rerunning only the edited tool's tasks.
+      - name: a tool's identity is its build hash
+        run: python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
 
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
@@ -809,6 +829,7 @@ jobs:
           python3 -B tests/flow/test_map.py --build build-make
           python3 -B tests/flow/test_recovery.py --build build-make
           python3 -B tests/flow/test_repro.py --build build-make
+          python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
 
       - name: the tutorials and the guide run as written
         run: python3 -B tests/docs/run_tutorials.py --build build-make

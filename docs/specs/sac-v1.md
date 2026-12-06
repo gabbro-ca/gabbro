@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-03 21:42 MST
+Updated 2026-12-05 18:06 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -87,6 +87,27 @@ checks, a NaN or an infinity is written as SAC's unset value
 $-12345.0$, so the file is the one written without the key (sect. 3).
 A finite value is written as given, and no file written before from
 finite values changes.
+
+**Changed 2026-12-05 18:06 MST (issue #287, ruled by the maintainer on
+2026-12-05): a float word of the header reads as the shortest decimal
+that names it.** `read` returned each four-byte float word as
+python's `float` of it, the float widened, so a file of header version
+6 written with `delta=0.01, b=0.1` read back `delta=0.009999999776482582`,
+`b=0.10000000149011612` and `e=0.5899999737739563`, where the version
+7 file of the same trace read 0.01, 0.1 and 0.59 from its footer. An
+RSF axis made from the version 6 values was on a grid no tool's file
+is on: `gbadd` and `gbcat` refused it beside `d1=0.01 o1=0.1`. Each
+float word is now returned as the shortest decimal that names its
+four-byte float, the rule ADR 0006 gives the RSF writer for its own
+numbers (sect. 3), so the two versions read alike. That decimal packs
+to the same word, so a value read writes back as the word it came
+from, and every file the module's tests and the bridge tests write is
+the same to the byte as before. A header as read also writes back the
+bytes of a file `write` made from decimal `b` and `delta`: before, a
+version 6 trace of 100000 samples at `delta=0.01` came back with
+another `e`, which the writer computed from `b` and `delta` widened.
+The footer's doubles, an unset word, a NaN and an infinity read as
+before.
 
 ## 1. Scope
 
@@ -187,6 +208,17 @@ unset by the writer and ignored by the reader.
   the value. A finite value is written as given. A computed value
   given as a NaN agrees with no computation and is refused as above,
   and `delta` given as one is no positive sample interval.
+- **Float words as read.** `read` returns each float word of the
+  header that is set as the shortest decimal that names its four-byte
+  float, the rule ADR 0006 gives the RSF writer for its own numbers:
+  the fewest significant digits, nine at most, whose decimal packs to
+  the same four bytes. The word that holds 0.01 reads 0.01, not
+  0.009999999776482582, the float widened to python's double, so a
+  header version 6 file reads as the version 7 file of the same trace,
+  and its values go into an RSF axis as they come. Each value read
+  packs to the word it was read from, so `write` given a header as
+  read writes those words again. A NaN or an infinity is returned as
+  it is, and an unset word is omitted as above.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -245,3 +277,18 @@ behind; a NaN or an infinity for each float key the writer neither
 computes nor checks, with five samples and with none, in header
 versions 6 and 7, the file the same to the byte as without the key,
 with the control that 19.25 is written as given and reads back.
+Float words as read (#287): a version 6 file written with
+`delta=0.01` and `b=0.1` reads 0.01, 0.1 and `e` 0.59, its header
+that of the version 7 file but for `nvhdr`, in both byte orders, with
+the control that each of those words widened is another number; every
+named float word of 41 files built by `struct.pack` alone, random
+words of every exponent and the edges (the largest float, the
+smallest subnormal, a signed zero), reads as numpy's shortest repr of
+its four-byte float and packs back to its word, a NaN and an infinity
+as they are and $-12345$ unset; a header as read writes back the
+bytes of its file, both versions and both byte orders, at 50 and
+100000 samples; and an RSF axis made from the values read takes
+`gbadd` and `gbcat` beside the tools' `d1=0.01 o1=0.1`, a version 6
+file as a version 7 one (said and skipped where no build is found).
+The control of the footer reads the same header without it: `delta`
+0.1 as the footer has it, `b` and `evlo` to single precision.

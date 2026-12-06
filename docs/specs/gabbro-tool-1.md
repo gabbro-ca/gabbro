@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-04 23:24 MST
+Updated 2026-12-05 21:15 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -13,6 +13,7 @@ remove or retype one, without bumping the version.
   "schema":      "gabbro.tool/1",
   "name":        "window",
   "version":     "0.0.0",
+  "build_hash":  "9ca7e36e83dfbfa8264d5c4f48051fcb",
   "summary":     "Keep a portion of a hypercube.",
   "open":        false,
   "description": "Each output axis starts at o+f*d ...\n",
@@ -30,6 +31,13 @@ remove or retype one, without bumping the version.
 
 - `name` is the bare tool name; the binary is the cli prefix plus
   the name (`meta/project.toml`).
+- `build_hash`, present only on a tool whose launcher links the
+  table the build writes (every tool of the core), is 32 hex digits
+  of a digest of what the tool is built from: its own folder, all of
+  the shared C code, the compiler and the flags
+  (`docs/design/per-tool-hash.md`, ADR 0076; added 2026-12-04). The
+  flow engine keys the tool by it, and by the binary's digest when it
+  is absent.
 - `open` is true for a tool that accepts keys it does not declare
   (`put`, `math`); a validator defers unknown keys to the tool then
   and refuses them otherwise.

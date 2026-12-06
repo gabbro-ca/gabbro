@@ -13,12 +13,14 @@ gbstack op=rms count=live < in.rsf > out.rsf
 The axis stays in the header with one sample on it.
 The row names key1=, key2=, ... of a header table name the rows
 of axis 1, so a stack along axis 1 drops them, and a stack along
-another axis keeps them. Arithmetic runs in double. Float data only; run dd first
+another axis keeps them. Arithmetic runs in double. Float or
+double data, and the output keeps the input's type, so a double
+input is stacked and written at its own precision; run dd first
 for anything else. The input streams one block below the
 stacked axis at a time; nothing is held whole, except under
 op=median, which holds the blocks along the stacked axis at
-once (for axis=2, the whole gather at each position above it)
-to sort the values of each sample; an even count takes the mean
+once (for axis=2, the whole gather at each position above it),
+in the input's type, to sort the values of each sample; an even count takes the mean
 of the middle two, and a nan among them gives nan, as the mean
 would. min and max give nan too when any sample along the axis is
 nan, wherever it falls.
@@ -41,7 +43,7 @@ and prod, which divide by nothing.
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

@@ -33,8 +33,8 @@ name    = "pickpanel"
 summary = "A dispersion curve from a panel: the guided maximum, or a tracked ridge."
 
 usage = [
-    "{gb}pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
-    "{gb}pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
+    "{gb}pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
+    "{gb}pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "{gb}pickpanel corr=0.1 < panel.rsf > curve.rsf",
 ]
 
@@ -45,7 +45,12 @@ axis 2; every index beyond is another panel, picked on its own. The
 search is held to vmin= to vmax= (default the whole axis). Outside
 the curve the output is zero; qout= writes the panel value at every
 pick. Axis 1 of the output is the panel's frequency axis, one
-velocity per bin; the panel axes beyond 2 follow.
+velocity per bin; the panel axes beyond 2 follow. refout= writes the
+same curve as (frequency, velocity) pairs, the ref= of pickdisp,
+ftan and eikonal: n1 = 2, n2 = the bins on the curve, each frequency
+that of its bin on axis 1, and a bin outside the curve left out.
+Pairs carry one curve, so refout= takes one panel; window one out of
+an input of more.
 
 method=guided (the default) is the guided maximum of MASW practice,
 made automatic by a corridor (docs/specs/surface-wave-v1.md sect.
@@ -118,6 +123,14 @@ cmd     = '''
 expect  = "0:             2            2            2"
 
 [[example]]
+title   = "The curve as (frequency, velocity) pairs for ref=, the bins past qmin= left out"
+cmd     = '''
+{gb}math n1=4 n2=4 d1=1 o1=1 d2=1 o2=1 result="exp(-(x2-2)^2-x1)" |
+{gb}pickpanel qmin=0.3 refout=ref.rsf > curve.rsf &&
+{gb}disfil ref.rsf'''
+expect  = "0:             1            2            2            2"
+
+[[example]]
 title   = "A parameter of the other method is refused"
 cmd     = '''
 {gb}math n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" |
@@ -165,6 +178,11 @@ doc  = "the highest velocity searched, in axis-2 units"
 name = "qout"
 type = "string"
 doc  = "where to write the panel value at every pick: float, the curve's axes"
+
+[[param]]
+name = "refout"
+type = "string"
+doc  = "where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only"
 
 [[param]]
 name = "method"

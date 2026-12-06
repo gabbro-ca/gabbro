@@ -979,6 +979,8 @@ static void json_list(const char *s)
 /* the schema is stable and versioned because the flow engine parses
  * it. adding a field is safe; changing the meaning of one is not, and
  * would need the schema version raised. */
+const char *(*gbcli_build_hash)(const char *name) = NULL;
+
 /* 1 when the tool declares a parameter of this name itself: its own
  * row is the one that governs (grey's out= is the picture, not the
  * universal alias of output=), so the universal row is not listed
@@ -1000,7 +1002,15 @@ void gbcli_describe(const gb_tool *tool)
 
     printf("{\"schema\":\"" GB_SCHEMA("tool") "\",\"name\":");
     json_str(tool != NULL ? tool->name : "");
-    printf(",\"version\":\"%s\",\"summary\":", GB_VERSION);
+    printf(",\"version\":\"%s\"", GB_VERSION);
+    /* what the tool was built from, hashed by the build; the flow
+     * engine's identity of the tool (ADR 0076). */
+    if (tool != NULL && gbcli_build_hash != NULL) {
+        const char *h = gbcli_build_hash(tool->name);
+
+        if (h != NULL) printf(",\"build_hash\":\"%s\"", h);
+    }
+    fputs(",\"summary\":", stdout);
     json_str(tool != NULL ? tool->summary : "");
     /* an open-parameter tool takes keys nobody declared (put, math);
      * the flow engine's plan-time validation defers those keys to the

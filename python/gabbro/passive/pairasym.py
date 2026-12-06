@@ -164,7 +164,7 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vhi=None, t
         nnoise (int):          the fewest noise samples for a signal-to-noise ratio
 
     Returns:
-        (MemoryStore): float32, n1 = 9 (master, receiver, distance, asymmetry, peak lag, apparent velocity, snr, causal energy, acausal energy), one pair per row
+        (MemoryStore): float32, float64 when the volume is double, n1 = 9 (master, receiver, distance, asymmetry, peak lag, apparent velocity, snr, causal energy, acausal energy), one pair per row
 
     Raises:
         ToolError: the refusal the command line prints
@@ -241,13 +241,13 @@ def run(vol, *, recs=None, block=None, flo=None, fhi=None, vlo=None, vhi=None, t
     if nempty:
         log.info(f'{nempty} pair(s) whose window holds no lag of the volume dropped')
     if ncut:
-        log.info(f'{ncut} pair(s) whose two windows do not hold the same lags of the '
-                 f'volume dropped')
+        log.info(f'{ncut} pair(s) whose two windows do not hold the same lags of the volume dropped')
     if len(tab) == 0:
         fail('no pair to measure: check dmin=, dmax= and the window')
-    axes = [rsf.Axis(9, 1.0, 0.0, None, None),
-            rsf.Axis(len(tab), 1.0, 0.0, 'Pair', None)]
-    arr  = tab.astype('=f4')
+    axes = [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(len(tab), 1.0, 0.0, 'Pair', None)]
+    arr  = tab
+    if cp.out_type(src) == '=f4':
+        arr  = tab.astype('=f4')
     a    = tab[:, 3]
     log.info(f'{len(tab)} pairs, {flo:g} to {fhi:g} Hz: median |asymmetry| '
              f'{np.median(np.abs(a)):.3f}, {100 * (np.abs(a) >= 0.5).mean():.1f} percent '

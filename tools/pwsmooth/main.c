@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -19,6 +19,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -57,9 +58,18 @@ static int sat_int(double v)
     return (int)v;
 }
 
-/* read a trace at fractional position q with the clamped three-point
+/* sample k of a buffer held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* read the trace at sample tr of the data (float xf or double xd, the
+ * other NULL) at fractional position q with the clamped three-point
  * lagrange stencil pwd uses. */
-static double read3(const float *tr, int n1, double q)
+static double read3(const float *xf, const double *xd, int64_t tr, int n1,
+                    double q)
 {
     int    c = sat_int(floor(q + 0.5));
     double u, w0, w1, w2;
@@ -70,26 +80,27 @@ static double read3(const float *tr, int n1, double q)
     w0 = 0.5 * u * (u - 1.0);
     w1 = (1.0 - u) * (1.0 + u);
     w2 = 0.5 * u * (u + 1.0);
-    return w0 * (double)tr[c - 1] + w1 * (double)tr[c]
-         + w2 * (double)tr[c + 1];
+    return w0 * val(xf, xd, tr + c - 1) + w1 * val(xf, xd, tr + c)
+         + w2 * val(xf, xd, tr + c + 1);
 }
 
 /* the slope of trace j at fractional position q, linearly
- * interpolated in time and clamped to the axis. */
-static double slope_at(const float *dip, double pconst, int n1,
-                       int64_t at, double q)
+ * interpolated in time and clamped to the axis; the field is float
+ * (sf) or double (sd), and neither is pconst. */
+static double slope_at(const float *sf, const double *sd, double pconst,
+                       int n1, int64_t at, double q)
 {
     int    k;
     double f;
 
-    if (dip == NULL) return pconst;
+    if (sf == NULL && sd == NULL) return pconst;
     if (!(q >= 0.0))          q = 0.0;
     if (q > (double)(n1 - 1)) q = (double)(n1 - 1);
     k = sat_int(q);
     if (k > n1 - 2) k = n1 - 2;
     f = q - (double)k;
-    return (1.0 - f) * (double)dip[at + k]
-         + f         * (double)dip[at + k + 1];
+    return (1.0 - f) * val(sf, sd, at + k)
+         + f         * val(sf, sd, at + k + 1);
 }
 
 int gb_tool_pwsmooth(int argc, char **argv)
@@ -102,12 +113,15 @@ int gb_tool_pwsmooth(int argc, char **argv)
     float    *data = NULL;
     float    *dip  = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* the double path: a double input or */
+    double   *ddip = NULL;      /* dip file promotes all three        */
+    double   *dres = NULL;
     double   *q    = NULL;
     double   *acc  = NULL;
     double   *wsum = NULL;
     gb_axis   ax1, ax2;
     double    pconst;
-    int       have_p, have_dip, rect, n1, n2, i, j, m;
+    int       have_p, have_dip, rect, n1, n2, i, j, m, dbl;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -160,12 +174,11 @@ int gb_tool_pwsmooth(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("pwsmooth", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to smooth across");
         goto done;
@@ -192,13 +205,31 @@ int gb_tool_pwsmooth(int argc, char **argv)
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = malloc((size_t)total * sizeof *res);
+
+    /* a double dip file promotes a float input: the sums are double
+     * either way, and the output keeps the dip's precision */
+    if (have_dip) {
+        df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
+        if (df == NULL) { rc = gbcli_fail("pwsmooth", &e); goto done; }
+        if (gb_real_kind(df) == GB_REAL_NONE) {
+            rc = fail_msg("the dip file must be float or double; run dd "
+                          "first");
+            goto done;
+        }
+        if (gb_real_kind(df) == GB_REAL_DOUBLE) dbl = 1;
+    }
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)total * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)total * sizeof *res);
+    }
     q     = malloc((size_t)n1 * sizeof *q);
     acc   = malloc((size_t)n1 * sizeof *acc);
     wsum  = malloc((size_t)n1 * sizeof *wsum);
-    if (data == NULL || res == NULL || q == NULL || acc == NULL ||
-        wsum == NULL) {
+    if ((dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) ||
+        q == NULL || acc == NULL || wsum == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -206,14 +237,6 @@ int gb_tool_pwsmooth(int argc, char **argv)
     if (have_dip) {
         gb_axis dax1, dax2;
 
-        df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
-        if (df == NULL) { rc = gbcli_fail("pwsmooth", &e); goto done; }
-        if (gb_format_get(df) != GB_NATIVE_FLOAT &&
-            gb_format_get(df) != GB_XDR_FLOAT &&
-            gb_format_get(df) != GB_ASCII_FLOAT) {
-            rc = fail_msg("the dip file must be float");
-            goto done;
-        }
         dax1 = gb_axis_get(df, 1);
         dax2 = gb_axis_get(df, 2);
         if (gb_size(df) != total || dax1.n != n1 || dax2.n != n2 ||
@@ -223,9 +246,14 @@ int gb_tool_pwsmooth(int argc, char **argv)
                           "and axes");
             goto done;
         }
-        dip = malloc((size_t)total * sizeof *dip);
-        if (dip == NULL) { rc = fail_msg("out of memory"); goto done; }
-        got = gb_read_floats(df, dip, (size_t)total, &e);
+        if (dbl) ddip = malloc((size_t)total * sizeof *ddip);
+        else     dip  = malloc((size_t)total * sizeof *dip);
+        if (dip == NULL && ddip == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        got = dbl ? gb_read_reals(df, ddip, (size_t)total, &e)
+                  : gb_read_floats(df, dip, (size_t)total, &e);
         if (got < (ssize_t)total) {
             rc = got < 0 ? gbcli_fail("pwsmooth", &e)
                          : fail_msg("the dip file ended early");
@@ -233,7 +261,8 @@ int gb_tool_pwsmooth(int argc, char **argv)
         }
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("pwsmooth", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -241,15 +270,20 @@ int gb_tool_pwsmooth(int argc, char **argv)
     }
 
     for (rest = 0; rest < nrest; rest++) {
-        const float *panel = data + rest * n1 * n2;
-        const float *dp    = dip != NULL ? dip + rest * n1 * n2 : NULL;
+        /* the panel, its slopes and the output are each float or
+         * double, the other NULL; the slopes NULL both for p= */
+        int64_t       pan = rest * n1 * n2;
+        const float  *pf  = data != NULL ? data + pan : NULL;
+        const double *pd  = ddat != NULL ? ddat + pan : NULL;
+        const float  *sf  = dip  != NULL ? dip  + pan : NULL;
+        const double *sd  = ddip != NULL ? ddip + pan : NULL;
 
         for (j = 0; j < n2; j++) {
-            float *dst = res + (rest * n2 + j) * n1;
-            double w0  = (double)rect / ((double)rect * (double)rect);
+            int64_t dst = (rest * n2 + j) * n1;
+            double  w0  = (double)rect / ((double)rect * (double)rect);
 
             for (i = 0; i < n1; i++) {
-                acc[i]  = w0 * (double)panel[j * n1 + i];
+                acc[i]  = w0 * val(pf, pd, j * n1 + i);
                 wsum[i] = w0;
             }
 
@@ -261,9 +295,10 @@ int gb_tool_pwsmooth(int argc, char **argv)
                           / ((double)rect * (double)rect);
 
                 for (i = 0; i < n1; i++) {
-                    q[i] += slope_at(dp, pconst, n1,
+                    q[i] += slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j + m - 1) * n1, q[i]);
-                    acc[i]  += wm * read3(panel + (j + m) * n1, n1, q[i]);
+                    acc[i]  += wm * read3(pf, pd, (int64_t)(j + m) * n1,
+                                          n1, q[i]);
                     wsum[i] += wm;
                 }
             }
@@ -276,15 +311,18 @@ int gb_tool_pwsmooth(int argc, char **argv)
                           / ((double)rect * (double)rect);
 
                 for (i = 0; i < n1; i++) {
-                    q[i] -= slope_at(dp, pconst, n1,
+                    q[i] -= slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j - m) * n1, q[i]);
-                    acc[i]  += wm * read3(panel + (j - m) * n1, n1, q[i]);
+                    acc[i]  += wm * read3(pf, pd, (int64_t)(j - m) * n1,
+                                          n1, q[i]);
                     wsum[i] += wm;
                 }
             }
 
-            for (i = 0; i < n1; i++)
-                dst[i] = (float)(acc[i] / wsum[i]);
+            for (i = 0; i < n1; i++) {
+                if (dres != NULL) dres[dst + i] = acc[i] / wsum[i];
+                else              res[dst + i]  = (float)(acc[i] / wsum[i]);
+            }
         }
     }
 
@@ -298,7 +336,12 @@ int gb_tool_pwsmooth(int argc, char **argv)
         rc = gbcli_fail("pwsmooth", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+    if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
+        rc = gbcli_fail("pwsmooth", &e);
+        goto done;
+    }
+    if ((dbl ? gb_write_reals(out, dres, (size_t)total, &e)
+             : gb_write_floats(out, res, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("pwsmooth", &e);
         goto done;
     }
@@ -307,6 +350,9 @@ done:
     free(data);
     free(dip);
     free(res);
+    free(ddat);
+    free(ddip);
+    free(dres);
     free(q);
     free(acc);
     free(wsum);
