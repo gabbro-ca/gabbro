@@ -35,6 +35,7 @@ import json
 import linecache
 import os
 import shutil
+import signal
 import sys
 import threading
 from pathlib import Path
@@ -885,6 +886,19 @@ def _missing_binaries(args):
 ## ---- entry --------------------------------------------------------------
 
 def main(argv=None):
+    '''the verbs. an interrupt at any moment of them, the start
+    included, ends in a line and the status of an interrupt, never in
+    a traceback (issue #427). the launcher holds one that comes while
+    python starts and the modules load (run_flow_verb of
+    src/cli/main.c), and it is let in here, where it can be said.'''
+    try:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+        return _main(argv)
+    except KeyboardInterrupt as exc:
+        return _interrupted(exc, None)
+
+
+def _main(argv):
     ap = argparse.ArgumentParser(
         prog='gb', description='flow verbs: plan, why, run, clean, '
                                'status, cancel, resources, lineage, '

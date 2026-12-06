@@ -213,9 +213,20 @@ static int is_flow_verb(const char *name)
  * lives in gbutil.c as gbcli_exec_python, shared with the
  * python-backed tools; argv[0] here is the verb, and the python
  * module receives it unchanged, so exit codes and streams pass
- * through untouched. */
+ * through untouched.
+ * an interrupt is held from here on (issue #427): one that came
+ * while python was starting ended in a traceback, of python's own
+ * start or of an import, where nothing in the module could catch it.
+ * the mask is kept across the exec, and the module lets the
+ * interrupt in as the first act of its main, inside the try that
+ * says it in a line (main of flow/cli.py). */
 static int run_flow_verb(int argc, char **argv)
 {
+    sigset_t hold;
+
+    sigemptyset(&hold);
+    sigaddset(&hold, SIGINT);
+    sigprocmask(SIG_BLOCK, &hold, NULL);
     return gbcli_exec_python("flow.cli", argc, argv);
 }
 
