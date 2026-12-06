@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `351b443d` (2026-12-06) flow: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (issue #336)
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
 - `df5d000b` (2026-12-06) Merge fix-cli-inputs into f-batch-2: a tool given parameters and no input at a terminal says so (part of #266), the stale-link message names a tool tree's launcher (part of #308), and attr, disfil and in write their report where output= says, attr and disfil refusing a second file (#282); HISTORY kept newest first
 - `f0a03b98` (2026-12-06) dispersion: an axis 2 with no unit read as offsets is said on stderr
