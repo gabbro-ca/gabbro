@@ -135,6 +135,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
+- `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
+- `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
+- `847b9682` (2026-12-05) Merge fix-240-tool-hash: each tool is keyed by a hash of what it is built from, not by the digest of gb, and gb is linked with ZERO_AR_DATE=1 on macOS (#398, #397; ADR 0076 accepted; parts 1 and 2 of #240); HISTORY kept newest first
+- `a45124f5` (2026-12-05) Merge ci-site-budget: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner (closes #414); HISTORY kept newest first
 - `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
 - `2f49322d` (2026-12-05) codegen: the generated files after main's round 9 merged into float64-2
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
