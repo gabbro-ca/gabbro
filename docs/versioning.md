@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-12-05 21:52 MST
+Updated 2026-12-06 06:44 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
@@ -49,7 +49,10 @@ Four surfaces are covered. Anything not named here is not (sect. 7).
   `--version`, `--describe` and the rest).
 - The `gb` verbs and their arguments: `list`, `doc`, `find`, and the
   flow verbs `plan`, `why`, `run`, `clean`, `status`, `cancel`,
-  `resources`, `lineage`, `orphans` and `repro`.
+  `resources`, `lineage`, `orphans` and `repro`. An option of a flow
+  verb is its full name: the start of one (`--rem` for `--remove`) is
+  refused, so that an option added later cannot change what a call
+  already written means.
 - Whether a call succeeds or fails, as its exit status reports it.
 
 ### 2.2 The python API

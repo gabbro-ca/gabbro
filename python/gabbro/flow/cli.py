@@ -27,6 +27,7 @@ which registers tools and tasks through the engine's own API; the CLI
 adds nothing to the DSL. Stdlib only, like everything in this package.
 '''
 import argparse
+import functools
 import glob
 import importlib.abc
 import importlib.machinery
@@ -898,12 +899,34 @@ def main(argv=None):
         return _interrupted(exc, None)
 
 
+def _unknown(ap, p, extra):
+    '''refuse the arguments no option of the verb takes. an option is
+    written in full: where one of them is the start of an option, or
+    of several, the line names what to write. nothing else is said
+    differently than argparse says it.'''
+    for e in extra:
+        stem = e.split('=', 1)[0]
+        full = [s for s in p._option_string_actions
+                if s.startswith('--') and s.startswith(stem)]
+        if len(stem) > 2 and full:
+            p.error(f'{stem} is not an option; write '
+                    f'{" or ".join(full)} in full')
+    ap.error(f'unrecognized arguments: {" ".join(extra)}')
+
+
 def _main(argv):
-    ap = argparse.ArgumentParser(
+    ## an option is its full name and nothing shorter (from issue
+    ## #239): argparse reads a unique prefix as the option unless each
+    ## parser is told not to, so a call written --re ran as --remove
+    ## until --read arrived, and any option added later could end a
+    ## call that ran before it.
+    exact = functools.partial(argparse.ArgumentParser, allow_abbrev=False)
+    ap    = exact(
         prog='gb', description='flow verbs: plan, why, run, clean, '
                                'status, cancel, resources, lineage, '
                                'orphans, repro')
-    sub = ap.add_subparsers(dest='verb', required=True)
+    sub   = ap.add_subparsers(dest='verb', required=True,
+                              parser_class=exact)
 
     def common(p):
         p.add_argument('-f', '--file', default='flow.py',
@@ -1069,7 +1092,9 @@ def _main(argv):
                         'everything upstream of them (default: every task)')
     p.set_defaults(fn=cmd_repro)
 
-    args = ap.parse_args(argv)
+    args, extra = ap.parse_known_args(argv)
+    if extra:
+        _unknown(ap, sub.choices[args.verb], extra)
     if args.verb == 'repro':
         return cmd_repro(args)
     if args.verb == 'lineage':
