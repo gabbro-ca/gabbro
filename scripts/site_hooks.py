@@ -28,6 +28,13 @@ read from a tracked file:
   `<!-- figure: NAME -->`; an example page's marker, which GitHub does
   not render either, shows the gallery's figure, and nothing when no
   gallery holds it, since the page already names and links it;
+- the names the migration guide claims: the built copy of the
+  synonym table the filter box of the Tools page reads (mkdocs.yml's
+  extra.gb_synonyms) gains one entry for each row of the guide's table
+  (extra.gb_names) that pairs a program name of the other package
+  with a tool, so the box finds a tool by a name the guide claims and
+  by no other, and no second tracked file repeats the names (issue
+  #278);
 - file names: a block a page marks with `<!-- file: NAME -->`, which
   the tutorial runner writes to NAME, carries NAME as its title on the
   site, so the reader sees which file to save it as (issue #274);
@@ -56,6 +63,7 @@ except ModuleNotFoundError:
                      f'{python_version()}') from None
 from pathlib import Path
 
+from mkdocs.exceptions import PluginError
 from mkdocs.structure.files import File
 
 repo_root = Path(__file__).resolve().parent.parent
@@ -67,6 +75,11 @@ FIG_RE   = re.compile(r'^<!--\s*figure:\s*(.*?)\s*-->\s*$')
 FILE_RE  = re.compile(r'^<!--\s*file:\s*(.*?)\s*-->\s*$')
 OPEN_RE  = re.compile(r'^(`{3,})\s*([A-Za-z0-9_+-]*)\s*$')
 URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
+
+## a row of the guide's table that pairs a name with a tool: the name
+## as code in the first cell, a link to the tool's manual in the second
+NAME_ROW = re.compile(r'^\|\s*`([a-z0-9_]+)`[^|]*\|\s*\[`[^`]+`\]'
+                      r'\(\.\./tools/([a-z0-9_]+)\.md\)\s*\|\s*$')
 
 ## state shared between the events of one build
 _state = {'extra': {}, 'gallery': None, 'figures': None, 'manifest': {}}
@@ -277,7 +290,42 @@ def on_page_markdown(markdown, page, config, files):
     return '\n'.join(out)
 
 
+def _claimed(text):
+    '''{a program name of the other package: the tool the guide claims
+    as its counterpart}, one for each such row of the guide's table.'''
+    return {m.group(1): m.group(2)
+            for m in map(NAME_ROW.match, text.split('\n')) if m}
+
+
+def _add_claimed(config):
+    '''the names the guide claims, added to the built synonym table.
+    a site whose mkdocs.yml names no guide or no table is left as it
+    is.'''
+    page = config['extra'].get('gb_names')
+    syns = config['extra'].get('gb_synonyms')
+    if not page or not syns:
+        return
+    table = Path(config['site_dir']) / syns
+    guide = Path(config['docs_dir']) / page
+    for path, key in ((guide, 'gb_names'), (table, 'gb_synonyms')):
+        if not path.is_file():
+            raise PluginError(f'site_hooks: no file {path}, which '
+                              f'mkdocs.yml names as extra.{key}')
+    pairs = _claimed(guide.read_text())
+    if not pairs:
+        raise PluginError(f'site_hooks: no row of {page} pairs a program '
+                          f'name with a tool, so the filter box of the '
+                          f'Tools page would find no tool by one; a row '
+                          f'reads | `name` | [`tool`](../tools/tool.md) |')
+    syn = json.loads(table.read_text())
+    for name, tool in sorted(pairs.items()):
+        if tool not in syn.setdefault(name, []):
+            syn[name].append(tool)
+    table.write_text(json.dumps(syn, indent=1) + '\n')
+
+
 def on_post_build(config):
+    _add_claimed(config)
     path = config['extra'].get('gb_manifest')
     if not path:
         return

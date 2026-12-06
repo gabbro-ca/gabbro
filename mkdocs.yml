@@ -106,6 +106,8 @@ extra:
   gb_gallery:  build-site/gallery
   gb_figures:  build-site/figures
   gb_manifest: build-site/pages.json
+  gb_names:    migrating/from-madagascar.md
+  gb_synonyms: theme/synonyms.json
 
 markdown_extensions:
   - admonition

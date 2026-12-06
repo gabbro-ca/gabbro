@@ -150,6 +150,7 @@ Newest entries appear at the top of each section.
 - `bd24e82a` (2026-12-06) site: the copy button takes a script whole, so the batch script of tutorial 3 keeps its #SBATCH lines
 - `fa0340d0` (2026-12-06) ddreloc: the tie of the mean is one for each connected cluster of the rows in use, so a catalogue of several clusters is written as its clusters run alone are
 - `05cdbe7d` (2026-12-06) pickdisp: a point of ref= that is not finite is left out and counted, where 8dcf34fe refused it
+- `56e89005` (2026-12-06) site: the filter box of the Tools page finds a tool by a program name the migration guide claims, and says so in one line for a name it does not
 - `d71d950b` (2026-12-06) gb: help, --help and -h print the launcher's usage on stdout
 - `44122b42` (2026-12-06) orphans: --remove with --json removes what --remove does, and each record says what was done
 - `15a7ea9f` (2026-12-06) ddreloc: the summary line counts the clusters that no pair joins, and the manual and the spec say that one tie holds the mean of them all

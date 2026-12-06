@@ -31,6 +31,13 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   site, the query "crop" finds window under the rule tool-index.js
   states, and, given --build, each entry agrees with what its binary's
   --describe prints;
+- the names of the other package: the synonym table of the built site,
+  which the filter box reads, holds the tracked table and one entry
+  for each row of the migration guide's table that pairs a program
+  name with a tool, and nothing else; each such name finds its tool; a
+  name the guide does not claim finds nothing and gets the one line
+  whose link to the guide resolves; and the tracked table repeats no
+  name of the guide (issue #278);
 - file names: every block a page's source marks `<!-- file: NAME -->`
   shows NAME as its title on the built page, in order (issue #274).
 - display formulas: every display formula of the site, as MathJax
@@ -246,6 +253,46 @@ def self_test():
     return 0
 
 
+## how a program name of the other package begins, a row of the
+## guide's table that pairs a name with a tool, as scripts/site_hooks.py
+## reads it, and the address tool-index.js gives the guide
+THERE    = 'sf'
+NAME_ROW = re.compile(r'^\|\s*`([a-z0-9_]+)`[^|]*\|\s*\[`[^`]+`\]'
+                      r'\(\.\./tools/([a-z0-9_]+)\.md\)\s*\|\s*$')
+GUIDE_RE = re.compile(r'^\s*var GUIDE = "([^"]+)";', re.M)
+
+
+def names_page():
+    '''the guide whose table pairs the names, as mkdocs.yml's
+    extra.gb_names gives it, from the root of the repository; None
+    when it names none.'''
+    text = (repo_root / 'mkdocs.yml').read_text()
+    m    = re.search(r'^\s+gb_names:\s*(\S+)', text, re.M)
+    return f'docs/{m.group(1)}' if m else None
+
+
+def claimed(page):
+    '''{a program name of the other package: the tool the guide claims
+    as its counterpart}, read from the guide's table.'''
+    text = (repo_root / page).read_text()
+    return {m.group(1): m.group(2)
+            for m in map(NAME_ROW.match, text.split('\n')) if m}
+
+
+def unclaimed(tools, query, synonyms):
+    '''the second rule of docs/theme/tool-index.js, restated: the
+    first word of the query that begins as a program name of the other
+    package does, finds no tool, and begins no name of the table; None
+    when the table holds no such name.'''
+    names = [k for k in synonyms if k.startswith(THERE)]
+    for w in (query.lower().split() if names else []):
+        if w.startswith(THERE) and \
+                not any(k.startswith(w) for k in names) and \
+                not any(matches(t, w, synonyms) for t in tools):
+            return w
+    return None
+
+
 def matches(tool, query, synonyms):
     '''the rule of docs/theme/tool-index.js, restated: every word of
     the query is in the tool's text, or is a synonym naming the tool.'''
@@ -287,9 +334,10 @@ def check_rule_in_js(tools, synonyms, queries, problems):
            'var out = (typeof console !== "undefined" && console.log)\n'
            '          ? console.log.bind(console) : print;\n'
            'out(JSON.stringify(queries.map(function (q) {\n'
-           '  return tools.filter(function (t) {\n'
+           '  return [tools.filter(function (t) {\n'
            '    return window.gb_tool_index.matches(t, q, syn);\n'
-           '  }).map(function (t) { return t.name; });\n'
+           '  }).map(function (t) { return t.name; }),\n'
+           '  window.gb_tool_index.unclaimed(tools, q, syn)];\n'
            '})));\n')
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as fp:
         fp.write(drv)
@@ -303,17 +351,105 @@ def check_rule_in_js(tools, synonyms, queries, problems):
                         f'{p.stderr.strip()[-500:]}')
         return exe
     got = json.loads(p.stdout.strip().splitlines()[-1])
-    for q, names in zip(queries, got):
+    for q, (names, word) in zip(queries, got):
         want = [t['name'] for t in tools if matches(t, q, synonyms)]
         if names != want:
             problems.append(f'index: for {q!r} tool-index.js finds {names}, '
                             f'its restatement {want}')
+        want = unclaimed(tools, q, synonyms)
+        if word != want:
+            problems.append(f'index: for {q!r} tool-index.js takes {word!r} '
+                            f'for a name with no claimed counterpart, its '
+                            f'restatement {want!r}')
     return exe
+
+
+def check_names(site, tools, src, syn, problems):
+    '''the names of the other package in the built synonym table syn,
+    against the guide's table and the tracked table src. returns the
+    queries the rule of tool-index.js is then run over.'''
+    page  = names_page()
+    pairs = claimed(page) if page else {}
+    names = [t['name'] for t in tools]
+    check_names.count = len(pairs)
+    if page is None:
+        problems.append('index: mkdocs.yml names no guide (extra.gb_names) '
+                        'whose table pairs the names of the other package '
+                        'with tools')
+    elif not pairs:
+        problems.append(f'index: no row of {page} pairs a program name '
+                        f'with a tool')
+    for name in sorted(set(src) & set(pairs)):
+        problems.append(f'index: docs/theme/synonyms.json repeats {name!r}, '
+                        f'a name the site build takes from {page}')
+    for w, targets in sorted(src.items()):
+        if w not in pairs and syn.get(w) != targets:
+            problems.append(f'index: the built synonym table has '
+                            f'{syn.get(w)} for {w!r}, the tracked one '
+                            f'{targets}')
+    for w in sorted(set(syn) - set(src) - set(pairs)):
+        problems.append(f'index: the built synonym table holds {w!r}, '
+                        f'which neither the tracked table nor a row of '
+                        f'{page} gives it')
+    absent = sorted(n for n in pairs if n not in syn)
+    if absent:
+        problems.append(f'index: the built synonym table lacks '
+                        f'{len(absent)} of the {len(pairs)} names '
+                        f'{page} claims a counterpart for, the first '
+                        f'{absent[0]!r}; the filter box finds no tool by one')
+    for name, tool in sorted(pairs.items()):
+        if name in absent:
+            continue
+        found = [t['name'] for t in tools if matches(t, name, syn)]
+        if tool not in found:
+            problems.append(f'index: the query {name!r} finds {found}, not '
+                            f'{tool}, which {page} claims for it')
+        if unclaimed(tools, name, syn) is not None:
+            problems.append(f'index: {name!r} is claimed in {page} '
+                            f'and the box would say that it is not')
+    ## a name the guide does not claim: the prefix before a tool that
+    ## no row of its table names
+    free = [THERE + n for n in names if n not in pairs.values()
+            and THERE + n not in pairs]
+    if pairs and not absent and free:
+        q = free[0]
+        found = [t['name'] for t in tools if matches(t, q, syn)]
+        if found:
+            problems.append(f'index: the query {q!r}, a name {page} '
+                            f'does not claim, finds {found}')
+        if unclaimed(tools, q, syn) != q:
+            problems.append(f'index: the query {q!r}, a name {page} '
+                            f'does not claim, gets no line that says so')
+    ## the address of the line's link, from the Tools page
+    js = (repo_root / 'docs/theme/tool-index.js').read_text()
+    m  = GUIDE_RE.search(js)
+    if not m:
+        problems.append('index: tool-index.js names no guide for the line '
+                        'of a name with no claimed counterpart')
+    else:
+        target = resolve(site, 'tools/index.html', m.group(1))
+        frag   = urlsplit(m.group(1)).fragment
+        if target is None:
+            problems.append(f'index: the guide tool-index.js links to, '
+                            f'{m.group(1)}, names no file of the site from '
+                            f'tools/')
+        elif frag and unquote(frag) not in parse(target).ids:
+            problems.append(f'index: the guide tool-index.js links to, '
+                            f'{m.group(1)}, names no #{frag} on its page')
+    some = sorted(pairs)[:1]
+    return free[:1] + [f'{q} n1' for q in free[:1]] + \
+        [n[:-1] for n in some] + [f'{n} {q}' for n in some for q in free[:1]]
 
 
 def check_index(site, build, problems):
     idx  = json.loads((repo_root / 'docs/tools/tools.json').read_text())
-    syn  = json.loads((repo_root / 'docs/theme/synonyms.json').read_text())
+    src  = json.loads((repo_root / 'docs/theme/synonyms.json').read_text())
+    ## the table the filter box reads is the built one, to which the
+    ## site build adds the names the migration guide claims
+    built = site / 'theme/synonyms.json'
+    syn   = json.loads(built.read_text()) if built.is_file() else {}
+    if not built.is_file():
+        problems.append('index: theme/synonyms.json is not on the site')
     tools = idx['tools']
     names = [t['name'] for t in tools]
     if len(names) != len(set(names)):
@@ -333,6 +469,7 @@ def check_index(site, build, problems):
         problems.append('index: tools.json is not on the site')
     queries = ['crop', 'Crop', 'window', 'fft', 'segy header', 'n1',
                'no such thing', ''] + sorted(syn)
+    queries += check_names(site, tools, src, syn, problems)
     check_index.engine = check_rule_in_js(tools, syn, queries, problems)
     if build is None:
         return tools, found, 0
@@ -793,6 +930,9 @@ def main():
           f'line it shows')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
           f'{", ".join(found)}')
+    print(f'ok   {check_names.count} program names the migration guide '
+          f'claims each find their tool in the filter box; a name it does '
+          f'not claim finds none and gets the line that links to the guide')
     eng = check_index.engine
     print(f'ok   tool-index.js run under {Path(eng).name} agrees with its '
           f'restatement' if eng else
