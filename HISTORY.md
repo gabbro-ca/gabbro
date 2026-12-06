@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `697e3b53` (2026-12-06) Merge held-27-no-abbrev into f-batch-8: an option of a flow verb is written in full, and the start of one is refused in a line that names it (ruled 2026-12-06, items 26 and 27); HISTORY kept newest first
 - `cfc683aa` (2026-12-06) Merge held-49-dangling-link into f-batch-8: a write through a link to nothing is refused before the binary is made, in the python writer and in C (ruled 2026-12-06, item 49); HISTORY kept newest first
 - `1d10afe2` (2026-12-06) Merge held-25-gb-help-stdout into f-batch-8: gb help, --help and -h print the usage on stdout at exit 0 (ruled 2026-12-06, item 25); HISTORY kept newest first
 - `257284b8` (2026-12-06) ci: numpy's OpenBLAS runs on one thread in the ci and coverage workflows, so a loaded runner no longer stalls the reference suite
