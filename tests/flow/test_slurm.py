@@ -139,6 +139,29 @@ def build(f):
                output='mended.txt', action=mends))
 '''
 
+## an action in a helper the flow file loads with a loader of its own,
+## which reads python's bytecode cache where an import of the flow's
+## tree is compiled from its text (issue #338).
+ACT_TPL = ("from pathlib import Path\n\n\n"
+           "def action(inputs, output, params):\n"
+           "    Path(output).write_text('algorithm v%d')\n")
+
+BYPATHFLOW = '''
+import importlib.util
+from pathlib import Path
+from gabbro.flow import Task
+
+spec  = importlib.util.spec_from_file_location(
+    'steps', Path(__file__).with_name('steps.py'))
+steps = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(steps)
+
+
+def build(f):
+    f.add(Task(name='t1', tool='py', inputs=[], output='out.txt',
+               action=steps.action))
+'''
+
 ## a pipeline over a cat shim, so a worker and a step have a packed
 ## output to hash as they write it (ADR 0019).
 STREAMFLOW = '''
@@ -1005,6 +1028,92 @@ def body(root):
     need = sorted(t.name for t, n, _ in flow.plan() if n)
     check('and the driver takes its record: nothing is left to run',
           need == [] and gone_recs() == [], f'{need} {gone_recs()}')
+
+    ## a job whose action runs code that is not the text of its file
+    ## (issue #338): a helper the flow file loads with a loader of its
+    ## own is read through python's bytecode cache, and one rewritten
+    ## at its own size within a second keeps its old code there, in a
+    ## new process too. the driver says so in its plan and records
+    ## nothing for such a task; the worker recorded it under the new
+    ## text's key, with a sidecar, and a later gb that read no stale
+    ## cache called the old code's output up to date. the job runs
+    ## the task, writes no record and no sidecar, removes the sidecar
+    ## of the result it replaced, and says why in its log.
+    work = root / 'old-code'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    env  = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    env.pop('PYTHONDONTWRITEBYTECODE', None)
+    codefile = work / 'flow.py'
+    codefile.write_text(BYPATHFLOW)
+    mod = work / 'steps.py'
+    sec = (int(os.stat(work).st_mtime) - 5) * 10**9
+    mod.write_text(ACT_TPL % 1)
+    os.utime(mod, ns=(sec, sec))
+
+    def code_job():
+        flow = load_flow(codefile, '.gabbro')
+        why  = {t.name: r for t, need, r in flow.plan() if need}
+        ids  = SlurmSubmitExecutor(flow, codefile,
+                                   sbatch=str(stub / 'sbatch'),
+                                   scancel=str(stub / 'scancel')).submit()
+        p    = None
+        if 't1' in ids:
+            p = subprocess.run(['sh', '.gabbro/slurm/t1.sb'], cwd=work,
+                               env=env, capture_output=True, text=True)
+        return why, p
+
+    def code_recs():
+        return [q.name for q in Path('.gabbro/pending').glob('*.json')]
+
+    ## a python that imports the helper leaves its bytecode behind, as
+    ## a session or a test that used it does
+    subprocess.run([sys.executable, '-c', 'import steps'], cwd=work, env=env)
+    why, p = code_job()
+    check('[control] the job of code that is its text is recorded',
+          p is not None and p.returncode == 0 and p.stderr == ''
+          and Path('out.txt').read_text() == 'algorithm v1'
+          and len(code_recs()) == 1 and Path('out.txt.prov.json').exists(),
+          f'{why} {p and p.stderr}')
+    mod.write_text(ACT_TPL % 2)
+    os.utime(mod, ns=(sec + 5 * 10**8, sec + 5 * 10**8))
+    subprocess.run([sys.executable, '-B', '-c',
+                    'import steps; steps.action([], "probe.txt", {})'],
+                   cwd=work, env=env)
+    check('[control] python takes the bytecode cache of the rewritten '
+          'helper for current',
+          Path('probe.txt').exists()
+          and Path('probe.txt').read_text() == 'algorithm v1')
+    said = ("the action's code is not the text of its file: steps.py "
+            "(action); the task runs and nothing is recorded for it, so "
+            "load the file again (under python -B if a bytecode cache "
+            "holds its old code)")
+    why, p = code_job()
+    check('[control] the driver plans the task of the old code as one '
+          'it is unsure of',
+          why.get('t1') == said, repr(why))
+    check('the job of an action whose code is not its text runs the '
+          'task and says in its log that nothing is recorded',
+          p is not None and p.returncode == 0
+          and Path('out.txt').read_text() == 'algorithm v1'
+          and p.stderr == f'task t1: {said}\n', p and p.stderr)
+    check('it writes no record and no sidecar, and the sidecar of the '
+          'result it replaced is removed',
+          code_recs() == [] and not Path('out.txt.prov.json').exists(),
+          f'{code_recs()} {Path("out.txt.prov.json").exists()}')
+    ## gb after the cache is gone: the text is the code again
+    shutil.rmtree(work / '__pycache__', ignore_errors=True)
+    why, p = code_job()
+    check('a later gb that reads no stale cache rebuilds the task, and '
+          'its job runs the new code and is recorded',
+          't1' in why and why['t1'] != said and p is not None
+          and p.returncode == 0 and p.stderr == ''
+          and Path('out.txt').read_text() == 'algorithm v2'
+          and len(code_recs()) == 1 and Path('out.txt.prov.json').exists(),
+          f'{why} {p and p.stderr} {Path("out.txt").read_text()!r}')
+    why, p = code_job()
+    check('and nothing is left to run', why == {} and p is None, repr(why))
 
     ## the first real cluster run found this: filesystems like the
     ## scratch Lustre hand out device and inode numbers past 2^63,

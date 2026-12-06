@@ -80,7 +80,7 @@ import threading
 import time
 from pathlib import Path
 
-from .graph import ActionError
+from .graph import UNSURE_REASON, ActionError
 from .proc import ProcError, ProcExecutor
 
 ## the worker and the step are this interpreter run on -m, which puts
@@ -843,7 +843,11 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
     key parts, as it does in a local run, and the key is taken once
     it has finished; with the input missing still it fails in the
     sentence of Flow._unkeyed, which main prints in one line (issue
-    #295).'''
+    #295). a task whose action ran code that is not the text of its
+    file (a helper the flow loads through a bytecode cache python
+    took for current) has run and is not recorded, as Flow._record
+    leaves it, and the job's log says so in the plan's words (issue
+    #338).'''
     from .cli import DispatchExecutor
     workdir = Path(workdir)
     want    = None
@@ -886,6 +890,16 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
                 parts = flow._parts(task, 'stat')
             except FileNotFoundError as exc:
                 raise flow._unkeyed(task, exc.filename) from None
+        ## code that is not the text its key was taken from (issue
+        ## #338): the task has run, and no record and no sidecar is
+        ## written for it, as Flow._record leaves it, so the next plan
+        ## that loads the file afresh rebuilds.
+        doubt = flow._unsure.get(task.name)
+        if doubt:
+            flow._leave_unrecorded(task)
+            print(f'task {task.name}: '
+                  + UNSURE_REASON % ', '.join(doubt), file=sys.stderr)
+            return
         ## the digest taken as the output was written (ADR 0019),
         ## else a read of the file; the driver re-verifies either
         ## when it absorbs the record.
