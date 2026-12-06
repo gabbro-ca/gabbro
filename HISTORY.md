@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `56d98048` (2026-12-06) Merge fix-336-107 into f-batch-4: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (#336), and one more math span renders on GitHub (part of #107); HISTORY kept newest first
 - `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
 - `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
 - `31f5c8ec` (2026-12-06) docs: the one math span GitHub still left as text, inside an italic amendment of the qc-chain spec, renders on GitHub as on the site (issue #107)
