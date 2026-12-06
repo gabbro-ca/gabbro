@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5c001078` (2026-12-05) codegen: the generated files after the merge 840289ac into the batch
 - `840289ac` (2026-12-05) Merge fix-270-block-default into f-batch-1: with no block=, the only block of a correlation volume is read, and several blocks with no ZZ are refused with the values to give (#270); HISTORY kept newest first
 - `6aa75d8e` (2026-12-05) passive readers: with no block=, the only block of a volume is read, and several blocks with no ZZ are refused with the values to give
 - `169a259c` (2026-12-05) codegen: the generated tools.json after fix-ddreloc-faces merged into f-batch-1
