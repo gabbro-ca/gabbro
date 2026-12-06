@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-06 01:36 MST
+Updated 2026-12-06 07:02 MST
 
 **Change of 2026-12-06 01:36 MST, issue #70, ruled by the maintainer on
 2026-12-03: `nfac=`, a floor in units of the panel's noise floor.**
@@ -655,7 +655,7 @@ maintainers are the authors of the usage papers.
   2), so the floor is $1/\sqrt{m}$ for the live count $m$, which
   `dispersion_live=` gives; the WA DNR numbers above were read on
   the old scale and want measuring again. The decision itself is
-  unchanged and still open.
+  unchanged and not yet made.
 
   **Ruled 2026-12-03 14:56 MST, the maintainer (issue #70): `qmin=` keeps
   its meaning, and a second parameter beside it gives the floor in

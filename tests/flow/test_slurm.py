@@ -716,7 +716,7 @@ def body(root):
 
     ## a trusted input replaced on disk (review 2026-09-26, 1.3): the
     ## driver keys it by the digest it recorded at first sight, the
-    ## worker by reading the file, and the record landed under a key
+    ## worker by reading the file, and the record was written under a key
     ## the driver never computed, so every gb run --executor slurm
     ## resubmitted the task. the driver now adopts the worker's digest
     ## of a trusted input when the record differs in nothing else.

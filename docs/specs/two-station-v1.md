@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-06 01:49 MST
+Updated 2026-12-06 07:02 MST
 
 **Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
 read as the curve on its frequency axis.** `pickpanel` writes its
@@ -543,7 +543,7 @@ arithmetic the reference repeats, exact where it moves values:
   alias), so nobody mistakes v1 for v2.
 - **T3, the zero crossings**: on a synthetic
   $\mathrm{Re}\thinspace S_s = J_0(2\pi f r / c_0)$ built from a numpy
-  series, the crossings sit at the Bessel zeros within one
+  series, the crossings lie at the Bessel zeros within one
   transform bin, the branch-0 velocities equal $c_0$ within one
   percent, and the zeros of $J_0$ agree with scipy's when scipy is
   importable (skipped out loud otherwise).
@@ -572,7 +572,7 @@ arithmetic the reference repeats, exact where it moves values:
   18): on the same 10.5 km volume, under `tier=1 sigmin=10` and under
   `tier=2`, no column above 4.38 Hz, where the arrival passes the 8 s
   of lag, is kept, and stderr says the 43 unpicked; the columns tier
-  1 keeps sit within one percent of $c(f)$. Added 2026-09-27 11:04 MDT
+  1 keeps lie within one percent of $c(f)$. Added 2026-09-27 11:04 MDT
   (rulings 33 and 34): under `tier=2 repick=y` the same pair keeps 38
   columns within one percent of $c(f)$ and stderr says the curve
   moved four branches slower; on an image whose ridge drifts 0.3 of
@@ -597,7 +597,7 @@ arithmetic the reference repeats, exact where it moves values:
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\thinspace J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
-  delayed pulse is not one, its cosine zeros sit an eighth of a
+  delayed pulse is not one, its cosine zeros lie an eighth of a
   cycle off the Bessel zeros) through `tier=2` with a reference 5 percent
   off: the curve is within 2 percent of $c(f)$ wherever picked and
   covers at least a third of the band (the picker's early exit

@@ -39,7 +39,7 @@ plan showed, so it refuses when they differ (review 2026-09-26,
 E25). Jobs requeue on NODE_FAIL and PREEMPTED (the
 --requeue directive) and never on their own nonzero exit;
 --kill-on-invalid-dep reaps dependents of a cancelled producer even
-on sites without kill_invalid_depend. stdout and stderr land in
+on sites without kill_invalid_depend. stdout and stderr are written to
 <workdir>/logs/<task>/, never the flow directory.
 
 A pipeline task runs as one shell pipe inside its single job, so a
@@ -831,7 +831,7 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
     '''execute one task inside a job and record completion.
 
     the flow is rebuilt against a private scratch cache, so nothing
-    here touches the shared cache.db; the completion record lands in
+    here touches the shared cache.db; the completion record arrives in
     <workdir>/pending/ by atomic rename. a failing task discards its
     output and sidecars and leaves no record, exactly as a local run
     leaves nothing plausible behind. with a job manifest (every job
