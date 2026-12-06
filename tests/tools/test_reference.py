@@ -1613,15 +1613,34 @@ def test_named_input_output(build, work):
                   p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
                   and Path(src).read_bytes() == keep,
                   f'exit {p.returncode}: {p.stderr[:200]!r}')
-        extra = work / 'no_extra.rsf'
-        for f in (out, extra):
+        ## with two positionals beside -i the call is read as it always
+        ## was, the last the output and the first not made: the flow
+        ## engine writes a plain task so when a parameter names its
+        ## input (docs/guide/formats.md). the python-backed tools take
+        ## every file before the last for an input, and refuse.
+        other, last = work / 'no_other.rsf', work / 'no_last.rsf'
+        for f in (other, last):
             f.unlink(missing_ok=True)
-        p = raw(tool, *args, '-i', src, out, extra)
-        check(f'{control}{tool} -i x out extra is refused, and writes nothing',
-              p.returncode == 1 and p.stdout == b'' and not out.exists()
-              and not extra.exists(),
-              f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, extra '
-              f'{"there" if extra.exists() else "not there"}: {p.stderr[:200]!r}')
+        p = raw(tool, *args, 'pack=y', '-i', src, other, last)
+        if control:
+            check(f'{control}{tool} -i x other last is refused, and writes nothing',
+                  p.returncode == 1 and p.stdout == b'' and not other.exists()
+                  and not last.exists(), f'exit {p.returncode}: {p.stderr[:200]!r}')
+        else:
+            check(f'{tool} -i x other last writes last as before, and other is not made',
+                  want is not None and p.returncode == 0 and p.stdout == b''
+                  and not other.exists() and last.exists()
+                  and last.read_bytes() == want,
+                  f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, last '
+                  f'{"there" if last.exists() else "not there"}: {p.stderr[:200]!r}')
+            extra = work / 'no_extra.rsf'
+            for f in (other, last, extra):
+                f.unlink(missing_ok=True)
+            p = raw(tool, *args, '-i', src, other, last, extra)
+            check(f'{tool} -i x other last extra is refused, and writes nothing',
+                  p.returncode == 1 and p.stdout == b''
+                  and not any(f.exists() for f in (other, last, extra)),
+                  f'exit {p.returncode}: {p.stderr[:200]!r}')
         ## with no positional the output is still the standard output
         p = raw(tool, *args, 'pack=y', '-i', src)
         if tool != 'velbody':

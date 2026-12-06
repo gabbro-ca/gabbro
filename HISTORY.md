@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d31387b3` (2026-12-06) gb: beside -i or input=, two positionals are read as they always were, the last the output
 - `b058e6aa` (2026-12-06) Merge fix-followups into f-batch-4: pickpanel nfac=, a floor in units of the panel's noise floor (#70), a complex file is told the truth when SU is written and the sample tools refuse a type as the tools do (part of #260), and with -i or input= every positional of cat, add, interleave and in is read and the first positional of a one-input tool is the output (part of #282); HISTORY kept newest first
 - `dc03287c` (2026-12-06) pickpanel: the manual's nfac= example changes when its first number does
 - `00512ecf` (2026-12-06) Merge fix-cli-later into f-batch-4: codegen refuses a description past C99's 4095 characters (#412), --institution, --holder and --license state whose a tree under --root is (#308), and an output that is a terminal gets the header alone with the bytes held back counted (#266); HISTORY kept newest first
