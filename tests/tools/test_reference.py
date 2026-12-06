@@ -10634,6 +10634,144 @@ def test_pickpanel_ridge(build, work):
     check('pickpanel R6 a refusal leaves nothing behind', not (work / 'rg_refused.rsf').exists())
 
 
+## ---- pickpanel refout= ---------------------------------------------
+## the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan
+## and eikonal (issue #269; docs/specs/surface-wave-v1.md sect. 3):
+## numpy reads the main output, drops its zeros and takes each bin's
+## frequency o1 + k d1 from its axis 1, and the pairs are that to the
+## bit; the main output is the same with refout= and without.
+
+def pr_panel(work, tag, nk, o1, d1, cf, amp, nv=76, o2=500.0, d2=20.0, n3=1):
+    '''a panel of a gaussian ridge at cf(f) [m/s] of height amp(f), as
+    dispersion writes one; n3 panels of it. (path, f, c)'''
+    f = o1 + d1 * np.arange(nk)                          # [Hz]
+    c = o2 + d2 * np.arange(nv)                          # [m/s]
+    B = amp(f)[:, None] * np.exp(-((c[None, :] - cf(f)[:, None]) / 60.0) ** 2)
+    pin = work / f'pr_{tag}_panel.rsf'
+    axes = [rsf.Axis(nk, d1, o1, 'Frequency', 'Hz'), rsf.Axis(nv, d2, o2, 'Velocity', 'm/s')]
+    if n3 > 1:
+        axes.append(rsf.Axis(n3, 1.0, 0.0, None, None))
+    write_input(pin, np.broadcast_to(B.T, (n3, nv, nk)).astype('=f4').squeeze(), axes)
+    return pin, f, c
+
+
+def pr_pairs(curve):
+    '''the main output read by numpy: its nonzero bins as (frequency,
+    velocity) pairs, float32, and the count of its zeros'''
+    v  = read_output(curve).reshape(-1)
+    a1 = rsf.RsfFile(curve).axes[0]
+    fq = a1.o + a1.d * np.arange(a1.n)                   # [Hz]
+    on = v != 0
+    return np.column_stack([fq[on], v[on].astype('=f8')]).astype('=f4'), int(np.sum(~on))
+
+
+def test_pickpanel_refout(build, work):
+    ## the guided maximum ending at qmin= on both sides, and the ridge
+    ## ending where the panel fades: bins outside the curve, zero in it
+    pin, f, c = pr_panel(work, 'a', 40, 0.3, 0.1, lambda f: 1503.0 - 150.0 * f,
+                         lambda f: np.exp(-((f - 2.2) / 0.8) ** 2))
+    for tag, args in (('guided', ['qmin=0.3']), ('ridge', ['method=ridge'])):
+        cur, ref = work / f'pr_{tag}_curve.rsf', work / f'pr_{tag}_ref.rsf'
+        p = run(build, 'pickpanel', *args, f'refout={ref}', pin, out=cur)
+        if p.returncode != 0:
+            check(f'pickpanel refout= runs, method={tag}', False, p.stderr)
+            continue
+        want, nz = pr_pairs(cur)
+        got = rsf.RsfFile(ref)
+        check(f'pickpanel refout= method={tag}: [control] the curve has bins outside it',
+              0 < nz < len(f), f'{nz} zeros of {len(f)}')
+        check(f'pickpanel refout= method={tag} is the main output\'s nonzero bins as '
+              '(o1 + k d1, velocity) pairs, to the bit',
+              [a.n for a in got.axes][:2] == [2, len(want)] and got.data_format == 'native_float'
+              and np.array_equal(read_output(ref).reshape(-1, 2), want),
+              f'{[a.n for a in got.axes]} vs {want.shape}')
+    ## the main output with refout= and without: its binary the same to
+    ## the byte, its header too but for the history line, which names
+    ## refout= as it names every parameter
+    cur, ref = work / 'pr_same_curve.rsf', work / 'pr_same_ref.rsf'
+    p0 = run(build, 'pickpanel', 'qmin=0.3', 'qout=' + str(work / 'pr_same_q.rsf'), pin, out=cur)
+    h0 = cur.read_text(errors='replace') if p0.returncode == 0 else None
+    b0 = Path(rsf.RsfFile(cur).binary_path).read_bytes() if p0.returncode == 0 else None
+    q0 = read_output(work / 'pr_same_q.rsf') if p0.returncode == 0 else None
+    p1 = run(build, 'pickpanel', 'qmin=0.3', 'qout=' + str(work / 'pr_same_q.rsf'),
+             f'refout={ref}', pin, out=cur)
+    h1 = cur.read_text(errors='replace') if p1.returncode == 0 else None
+    b1 = Path(rsf.RsfFile(cur).binary_path).read_bytes() if p1.returncode == 0 else None
+    check('pickpanel refout= leaves the main output and qout= as they are without it',
+          h0 is not None and h1 is not None and b0 == b1 and h0 != h1
+          and h1.replace(f' refout:{ref}', '') == h0
+          and np.array_equal(read_output(work / 'pr_same_q.rsf'), q0),
+          (p0.stderr + p1.stderr)[-400:])
+    ## a curve with no bin on it writes no pair: n2 = 0
+    ref = work / 'pr_empty_ref.rsf'
+    p = run(build, 'pickpanel', 'qmin=2', f'refout={ref}', pin, out=work / 'pr_empty.rsf')
+    check('pickpanel refout= of a curve with no bin on it holds no pair',
+          p.returncode == 0 and [a.n for a in rsf.RsfFile(ref).axes][:2] == [2, 0]
+          and read_output(ref).size == 0, p.stderr)
+    ## pairs carry one curve: more panels than one are refused with
+    ## refout=, in one line, nothing written; without it they are picked
+    pin2, _, _ = pr_panel(work, 'two', 40, 0.3, 0.1, lambda f: 1503.0 - 150.0 * f,
+                          lambda f: np.exp(-((f - 2.2) / 0.8) ** 2), n3=2)
+    cur, ref = work / 'pr_two_curve.rsf', work / 'pr_two_ref.rsf'
+    p = run(build, 'pickpanel', f'refout={ref}', pin2, out=cur)
+    check('pickpanel refout= with two panels is refused in one line, nothing written',
+          p.returncode != 0 and p.stderr.strip() == 'pickpanel: refout= writes the curve of '
+          'one panel, and the input holds 2 panels; window one out first'
+          and not cur.exists() and not ref.exists(), p.stderr)
+    p = run(build, 'pickpanel', pin2, out=cur)
+    check('pickpanel [control] two panels without refout= are picked, one curve each',
+          p.returncode == 0 and read_output(cur).size == 80, p.stderr)
+
+    ## end to end, as the issue has it: pickpanel refout= on a panel at
+    ## 1000 m/s whose ends fall below qmin=, then ref= of pickdisp and
+    ## ftan, each held to the run with the same pairs written by numpy
+    pin, f, c = pr_panel(work, 'e2e', 28, 0.5, 0.25, lambda f: np.full_like(f, 1000.0),
+                         lambda f: np.exp(-((f - 3.0) / 1.5) ** 2))
+    cur, ref, rnp = work / 'pr_e2e_curve.rsf', work / 'pr_e2e_ref.rsf', work / 'pr_e2e_np.rsf'
+    p = run(build, 'pickpanel', 'qmin=0.2', f'refout={ref}', pin, out=cur)
+    check('pickpanel refout= on the panel the readers take runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    want, nz = pr_pairs(cur)
+    write_input(rnp, want, [rsf.Axis(2, 1.0, 0.0, None, None),
+                            rsf.Axis(len(want), 1.0, 0.0, None, None)])
+    recs = work / 'pr_recs.rsf'
+    write_input(recs, np.array([[0.0, 0.0], [1000.0, 0.0]], dtype='=f4'),
+                [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)])
+    vols = {}
+    for name, n1, o1, k1 in (('pd', 401, -2.0, 301), ('ft', 2001, -10.0, 1101)):
+        raw = work / f'pr_{name}_spike.rsf'
+        vols[name] = work / f'pr_{name}_vol.rsf'
+        run(build, 'spike', f'n1={n1}', 'n2=2', 'n3=2', 'nsp=1', f'k1={k1}', 'k2=2', 'k3=1',
+            'd1=0.01', f'o1={o1}', out=raw)
+        run(build, 'bandpass', 'fhi=8', raw, out=vols[name])
+    pdargs = [f'recs={recs}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=1']
+    ftargs = [f'recs={recs}', 'fmin=1', 'fmax=4', 'nf=4', 'vmin=500', 'vmax=2000', 'phi0=0']
+    got = {}
+    for r in (ref, rnp):
+        pp = work / 'pr_e2e_pairs.rsf'
+        a  = run(build, 'pickdisp', *pdargs, f'ref={r}', f'pairout={pp}', vols['pd'],
+                 out=work / 'pr_e2e_pd.rsf')
+        b  = run(build, 'ftan', *ftargs, f'ref={r}', 'phaseout=' + str(work / 'pr_e2e_ph.rsf'),
+                 vols['ft'], out=work / 'pr_e2e_gr.rsf')
+        got[r] = (a.returncode, b.returncode, a.stderr + b.stderr,
+                  read_output(work / 'pr_e2e_pd.rsf') if a.returncode == 0 else None,
+                  read_output(pp).reshape(-1) if a.returncode == 0 else None,
+                  read_output(work / 'pr_e2e_ph.rsf') if b.returncode == 0 else None)
+    g, h = got[ref], got[rnp]
+    check('pickpanel refout= [control] its ends are outside the curve, so pairs are left out',
+          nz > 0 and len(want) == 28 - nz, f'{nz} zeros')
+    check('pickpanel refout= is taken as ref= by pickdisp and ftan (issue #269)',
+          g[0] == 0 and g[1] == 0, g[2][-400:])
+    check('pickpanel refout= pickdisp picks the pair from it as from the same pairs written by numpy',
+          g[3] is not None and h[3] is not None and np.count_nonzero(g[3]) > 0
+          and np.array_equal(g[3], h[3]) and np.array_equal(g[4], [0, 1, 0, 0, 1000, 0]),
+          f'{g[3]} vs {h[3]}')
+    check('pickpanel refout= ftan measures 1000 m/s in every band from it, as from numpy\'s pairs',
+          g[5] is not None and h[5] is not None and np.array_equal(g[5], h[5])
+          and np.allclose(g[5], 1000.0, atol=0.5), f'{g[5]} vs {h[5]}')
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -12575,6 +12713,7 @@ def main():
         test_eikonal(build, work)
         test_pickheatmap(build, work)
         test_pickpanel_ridge(build, work)
+        test_pickpanel_refout(build, work)
         test_zerocross(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)

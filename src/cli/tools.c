@@ -1820,9 +1820,10 @@ static const char desc_eikonal[] =
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
     "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in metres);\n"
-    "ref= is the reference phase velocity c(f), pickdisp's curve, and\n"
-    "must be given. Per source and centre frequency the arrival times at\n"
-    "every other station are measured as ftan measures a pair, on the\n"
+    "ref= is the reference phase velocity c(f), pickdisp's curve\n"
+    "(pickpanel refout= writes one), and must be given. Per source and\n"
+    "centre frequency the arrival times at every other station are\n"
+    "measured as ftan measures a pair, on the\n"
     "receiver-side stack about the station (its manual and the spec's\n"
     "sect. 3): the group time at the envelope peak inside the window from\n"
     "r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time\n"
@@ -2393,9 +2394,10 @@ static const char desc_ftan[] =
     "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in\n"
     "metres); ref= is the reference phase velocity c(f), pickdisp's\n"
-    "curve (linear between its points, its end values beyond them), and\n"
-    "must be given. Per master the two sides of every receiver's\n"
-    "correlation, the positive lags and the negative lags reversed, are\n"
+    "curve (pickpanel refout= writes one; linear between its points, its\n"
+    "end values beyond them), and must be given. Per master the two sides\n"
+    "of every receiver's correlation, the positive lags and the negative\n"
+    "lags reversed, are\n"
     "muted at zero lag (t0mute= samples zeroed and ramped back over as\n"
     "many or, with mutev= above zero, a gaussian notch of width\n"
     "(d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),\n"
@@ -4190,8 +4192,8 @@ static const char desc_pickdisp[] =
     "0072). recs= is the station\n"
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
-    "velocity in m/s), n2 = points, and must be given: pickpanel's\n"
-    "one-axis curve is refused until made pairs (examples). There is\n"
+    "velocity in m/s), n2 = points, and must be given: pickpanel\n"
+    "refout= writes one from a dispersion panel (examples). There is\n"
     "no default on purpose. A two-station phase measurement is\n"
     "ambiguous by whole cycles and the reference is what chooses the\n"
     "branch, so a reference from the wrong setting does not fail\n"
@@ -4263,8 +4265,8 @@ static const gb_example examples_pickdisp[] = {
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    out=curves.rsf",
       "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values", 1,
       NULL, NULL },
-    { "The same curve made into (frequency, velocity) pairs, which ref= takes",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf\n" GB_CLI_PREFIX "math result=x1 < curve.rsf > freq.rsf\n" GB_CLI_PREFIX "cat axis=2 freq.rsf curve.rsf | " GB_CLI_PREFIX "transp > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
+    { "The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref=",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=28 d1=0.25 o1=0.5 n2=76 d2=20 o2=500 \\\n    result=\"exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.2 refout=ref.rsf > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    df=1 out=curves.rsf pairout=pairs.rsf &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
       "0:             0            1            0            0         1000", 0,
       NULL, NULL },
     { "The reference curve must be given",
@@ -4487,6 +4489,10 @@ static const gb_param params_pickpanel[] = {
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: float, the "
       "curve's axes", NULL },
+    { "refout", "string", NULL,
+      "where to write the curve as (frequency, velocity) pairs, the "
+      "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
+      "bins on the curve, a bin outside it left out; one panel only", NULL },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
@@ -4542,7 +4548,12 @@ static const char desc_pickpanel[] =
     "search is held to vmin= to vmax= (default the whole axis). Outside\n"
     "the curve the output is zero; qout= writes the panel value at every\n"
     "pick. Axis 1 of the output is the panel's frequency axis, one\n"
-    "velocity per bin; the panel axes beyond 2 follow.\n"
+    "velocity per bin; the panel axes beyond 2 follow. refout= writes the\n"
+    "same curve as (frequency, velocity) pairs, the ref= of pickdisp,\n"
+    "ftan and eikonal: n1 = 2, n2 = the bins on the curve, each frequency\n"
+    "that of its bin on axis 1, and a bin outside the curve left out.\n"
+    "Pairs carry one curve, so refout= takes one panel; window one out of\n"
+    "an input of more.\n"
     "\n"
     "method=guided (the default) is the guided maximum of MASW practice,\n"
     "made automatic by a corridor (docs/specs/surface-wave-v1.md sect.\n"
@@ -4581,8 +4592,8 @@ static const char desc_pickpanel[] =
     "it came from. The whole input is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
-    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
-    "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
 static const gb_input inputs_pickpanel[] = {
@@ -4597,6 +4608,10 @@ static const gb_example examples_pickpanel[] = {
     { "The tracked ridge of the same kind of panel picks 2 everywhere",
       "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge |\n" GB_CLI_PREFIX "disfil",
       "0:             2            2            2", 0,
+      NULL, NULL },
+    { "The curve as (frequency, velocity) pairs for ref=, the bins past qmin= left out",
+      "" GB_CLI_PREFIX "math n1=4 n2=4 d1=1 o1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2-x1)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.3 refout=ref.rsf > curve.rsf &&\n" GB_CLI_PREFIX "disfil ref.rsf",
+      "0:             1            2            2            2", 0,
       NULL, NULL },
     { "A parameter of the other method is refused",
       "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",

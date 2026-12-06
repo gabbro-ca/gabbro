@@ -20,9 +20,10 @@ what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
 index; recs= is the station coordinates (n1 = 2, x and y in metres);
-ref= is the reference phase velocity c(f), pickdisp's curve, and
-must be given. Per source and centre frequency the arrival times at
-every other station are measured as ftan measures a pair, on the
+ref= is the reference phase velocity c(f), pickdisp's curve
+(pickpanel refout= writes one), and must be given. Per source and
+centre frequency the arrival times at every other station are
+measured as ftan measures a pair, on the
 receiver-side stack about the station (its manual and the spec's
 sect. 3): the group time at the envelope peak inside the window from
 r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time
