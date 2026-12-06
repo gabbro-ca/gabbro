@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `aed62fb1` (2026-12-05) nmo, inmo, mutter, velan, slant: an axis 2 that is still a trace number is said so in one line on stderr
 - `1994b873` (2026-12-05) convert: a header table is written back by the names of its rows, in any order
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
