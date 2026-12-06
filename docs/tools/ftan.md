@@ -48,7 +48,8 @@ when the peak is at least smin= times the rms of the band beyond
 the window by 2 s, on both sides (noise=both) or after it
 (noise=after); the phase time is the group time less (the phase at
 the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The
-two gathers' group times are averaged, and their phase
+default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others
+2008). The two gathers' group times are averaged, and their phase
 times as phases, then put on the cycle nearest d/c(f); a gather
 that measures nothing leaves the other's. A trace of zeros or with
 a sample that is not finite is no trace: it is not measured and
@@ -64,28 +65,27 @@ asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the
 pair's trace in m's gather, for every pair and band. xcorr puts
 energy that reaches the master later at positive lag, so a source
 nearer the receiver makes the asymmetry positive. pairout= writes
-raytomo's pairs= (n1 = 6), double when the volume or recs= is. The
-volume is read once, a master at a time, with one master's spectra
-in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes
-a pair and band (68 double); the receivers run in parallel (OpenMP)
-with the same bytes at any thread count. stderr says the fraction
-measured, how much in both gathers, and the mean stack. Float or
-double: the velocities and measurements take the volume's type;
-nstkout= stays float.
+n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's
+pairs=. The volume is read once, a master at a time, with one
+master's spectra in memory, about 32 n2 (pad + n1) bytes, and the
+outputs, 44 bytes a pair and band; the receivers run in parallel
+(OpenMP) with the same bytes at any thread count. stderr says the
+fraction measured, how much in both gathers, and the mean stack.
+Float data only.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
@@ -95,9 +95,9 @@ nstkout= stays float.
 | `side=` | string | auto | auto, sym, pos or neg: the fold unless one side holds amin= of the asymmetry (auto), the fold, the positive lags, or the negative lags, of the pair's trace in its master's gather; the receiver's gather reads the same arrival on its reversed lags |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio measured |
-| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5 |
 | `nwl=` | float | 1 | the shortest pair measured, in wavelengths of the reference; the stack's neighbours keep half as many wavelengths from the master |
-| `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; the default 1/8 is the far-field pi/4 (Lin and others 2008) |
+| `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
 | `pad=` | int | 4 n1 | the transform length, rounded up to a power of two; at least the lags from zero |
 | `t0mute=` | int | 2 | samples zeroed at zero lag against a deconvolution spike, ramped back over as many |
 | `mutev=` | float | 0 | m/s; above zero, a gaussian notch at zero lag replaces the fixed mute, of width (d - muter0)/mutev seconds |
@@ -112,17 +112,23 @@ nstkout= stays float.
 | `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
 | `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
 | `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
-| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
-| `pairout=` | string | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
+| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: frequency by pair, zero where not measured |
+| `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | gbbandpass fhi=8 | gbftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout=phase.rsf out=group.rsf 2>/dev/null && gbdisfil phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |
+gbbandpass fhi=8 |
+gbftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \
+    phi0=0 phaseout=phase.rsf out=group.rsf &&
+gbdisfil phase.rsf
 ```
 
 prints:
@@ -134,7 +140,9 @@ prints:
 **The reference must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf
 ```
 
 refuses with:
@@ -146,7 +154,9 @@ ftan: ref= must be given
 **The band must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf
 ```
 
 refuses with:

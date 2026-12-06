@@ -1,6 +1,6 @@
 # SEG-Y round trips
 
-Updated 2026-09-26 11:10 MDT
+Updated 2026-12-03 19:28 MST
 
 We convert a cube to SEG-Y and back with `convert`: IEEE floats come
 back bit for bit, IBM floats come back rounded by no more than the
@@ -37,8 +37,10 @@ a second time, as format 1 again because it was read so.
 
 Reading SEG-Y takes `hdr=none`, which states that the trace header
 table is dropped. A task has one output, and the table is a second
-file `convert` would write beside the cube; the flow cannot declare
-it, so it does not ask for it.
+file `convert` would write beside the cube; this flow does not need
+it, so it does not ask for it. `docs/guide/formats.md` shows a flow
+that does: the read writes the table as a side file named by `hdr=`,
+and a second task reads it.
 
 `gb plan --tree` on a fresh copy:
 

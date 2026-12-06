@@ -66,7 +66,7 @@ only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A spike's envelope is brought to the threshold, and the spike with it**
 
@@ -107,7 +107,10 @@ prints:
 **back=local brings a lone tone down to its empty neighbourhood**
 
 ```sh
-gbmath n1=16 d1=1 result="cos(2*pi*x1/4)" | gbdeburst domain=freq back=local rect=3 ratio=2 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=16 d1=1 result="cos(2*pi*x1/4)" |
+gbdeburst domain=freq back=local rect=3 ratio=2 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

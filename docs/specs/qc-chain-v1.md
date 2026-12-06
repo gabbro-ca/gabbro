@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-03 15:14 MST
+Updated 2026-12-05 21:26 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -8,6 +8,22 @@ four tools are held to, and real data holds the veto.
 **2026-09-16, later the same day: the four tools are built, Q1 to
 Q5 are green in the reference suite, and the real-data anchor Q6
 waits on the dataset.**
+
+**Changed 2026-12-04 00:08 MST, issue #366: `eventmask` and `winselect` refuse
+the windows `segment` writes until they are put last.** `segment
+len= hop=`, the route this spec gives for overlapping windows (the
+table of the three senses below, D6), writes its windows on a new
+axis 2 labelled `Window` and shifts the receivers up to axis 3. Both
+tools read receivers on axis 2 and windows last (sect. 2), so that
+output went through with the two swapped, at exit 0: `winselect
+keep=60` ranked and dropped receivers, `eventmask` stacked each
+receiver's windows into one mask, and a segmented single trace,
+(time, Window), was one window of many receivers. Both now refuse an
+input whose axis 2 is labelled `Window`, exactly as `segment` writes
+it, and the refusal says to run `transp plane=23` first. The table
+row, sect. 2 and D9 name that step; `deburst` and `psd` work trace
+by trace and need no change. Every input without that label gives
+the same bytes as before.
 
 **Change of 2026-09-26 11:08 MDT, D8 settled: the code's hard step is the
 anchor.** Ruling 12 of the 2026-09-26 triage
@@ -36,7 +52,7 @@ word, and only the middle one is D6's subject:
 | sense | what it does | how | cost |
 |---|---|---|---|
 | **crop** | keep a sub-range of an axis: a time range, a set of stations, every `j`th sample | the `window` tool, `f`/`n`/`j`/`min`/`max` per axis | writes the subset |
-| **segment** | cut a continuous record into analysis windows | `put`, a relabelling: contiguous windows are already adjacent in the file, so `n1=ntd*nw` becomes `n1=ntd, n2=nw` and no byte moves; `segment len= hop=` for overlapping ones (D6, amended 2026-10-16) | none; the overlap's duplicates |
+| **segment** | cut a continuous record into analysis windows | `put`, a relabelling: contiguous windows are already adjacent in the file, so `n1=ntd*nw` becomes `n1=ntd, n2=nw` and no byte moves; `segment len= hop=` for overlapping ones (D6, amended 2026-10-16), then `transp plane=23`, since segment writes the windows on axis 2 and the chain reads them last (D9, issue #366) | none; the overlap's duplicates |
 | **select** | keep or drop whole windows on a QC verdict | `winselect` | writes the kept subset |
 
 The first sense is a core tool and the chain leans on it
@@ -145,6 +161,18 @@ and the chain-as-flow (handoff item 6) decides whether one is
 needed. The thesis's window is 4096 samples at 8 ms, about 30 s,
 zero overlap; nothing here depends on that length or on
 `n1` being a power of two.
+
+*Amended 2026-12-04 00:08 MST, issue #366.* Overlapping windows come from
+`segment len= hop=` (D6, amended 2026-10-16), which writes them on a
+new axis 2 labelled `Window` and shifts the receivers up to axis 3:
+(time, Window, receivers), or (time, Window) for a single trace.
+`transp plane=23` turns that into the windowed volume, (time,
+receivers, windows), and a single trace into (time, 1, windows), one
+receiver and every window. `eventmask` and `winselect` refuse an
+input whose axis 2 is labelled `Window` and say so (D9).
+`deburst` and `psd` act on each trace along axis 1 alone, so the
+order of the axes above it does not change what they compute, and
+they take `segment`'s output as it is.
 
 Every tool refuses non-float input ("run dd first"), validates
 every parameter before opening the output, and stamps the output
@@ -653,6 +681,25 @@ dated note at the top of this spec, the correlator's tradition.
   ramped 0.100). That behaviour is the anchor. Q1's sentence that
   the event-dominated window's ends are exactly zero is struck
   (sect. 7).
+- **D9, the window axis `segment` writes** (2026-12-04 00:08 MST, issue #366,
+  ruled by the maintainer on 2026-12-03: fixed before 1.0.0 as a
+  refusal). `segment` puts its windows on axis 2, next to the time
+  axis they were cut from, and this chain reads them last; neither layout is wrong, but the chain read the first as the
+  second without a word. `eventmask` and `winselect` refuse an input
+  whose axis 2 carries the label `Window`, matched exactly as
+  `segment` writes it: case is not folded and no other label is
+  read as a window axis, so the test refuses what `segment` writes
+  and leaves every other header, including
+  this chain's own volumes with `Window` on axis 3, untouched. The
+  refusal names the file, or stdin, and says to run `transp
+  plane=23` first. A label the user typed in another case is the
+  user's own header and is not second-guessed. `eventmask`'s own
+  `maskout=` puts one trace per window on axis 2 and labels that
+  axis `Window` when the input's window axis carries that label or
+  the input is 2-D; both tools refuse it too, and rightly: read as a
+  volume it was one window of many receivers. Transposing inside
+  the tools was not taken: a refusal changes no output silently,
+  and the flow keeps one visible step.
 - **The mask is a mean over receivers, not a sum**, so `maskout=`
   and `thresh=`-style parameters stay in the data's units.
 - **A quiet window still loses its loudest `pct` percent** under

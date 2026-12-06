@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -57,7 +57,7 @@ whose pick falls below qmin=, a fraction of the panel's largest
 value, ends the curve there, and the seed must clear it. Under
 norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for
 the m traces live at a frequency (dispersion writes the fewest as
-dispersion_live=), so check that qmin= times the panel maximum lands
+dispersion_live=), so check that qmin= times the panel maximum is
 above that floor, or the curve can follow noise while appearing
 guarded.
 
@@ -103,17 +103,25 @@ doc    = "the panel, frequency on axis 1 and phase velocity on axis 2; stdin whe
 
 [[example]]
 title   = "A ridge at velocity 2 on every frequency picks 2 everywhere"
-cmd     = "{gb}math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | {gb}pickpanel | {gb}disfil"
+cmd     = '''
+{gb}math n1=3 n2=4 d1=1 d2=1 o2=1 result="exp(-(x2-2)^2)" |
+{gb}pickpanel |
+{gb}disfil'''
 expect  = "0:             2            2            2"
 
 [[example]]
 title   = "The tracked ridge of the same kind of panel picks 2 everywhere"
-cmd     = "{gb}math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | {gb}pickpanel method=ridge | {gb}disfil"
+cmd     = '''
+{gb}math n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" |
+{gb}pickpanel method=ridge |
+{gb}disfil'''
 expect  = "0:             2            2            2"
 
 [[example]]
 title   = "A parameter of the other method is refused"
-cmd     = "{gb}math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | {gb}pickpanel method=ridge corr=0.1"
+cmd     = '''
+{gb}math n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" |
+{gb}pickpanel method=ridge corr=0.1'''
 expect  = "pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin="
 refuses = true
 

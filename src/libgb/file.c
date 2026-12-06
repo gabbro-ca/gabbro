@@ -1190,9 +1190,27 @@ static int plan_beside(gb_file *f, const char *path, gb_error *err)
     return 0;
 }
 
+/* the refusal when a directory GB_DATAPATH asks for cannot be made
+ * (issue #249): the directory alone names a path the user may never
+ * have typed, so the variable, its value and the output are named
+ * too, with what to do. where is "of" for the root's own directories
+ * and "under" for the mirror below it. */
+static int datapath_dir_fail(gb_error *err, const char *dir,
+                             const char *where, const char *root,
+                             const char *hdr, int eno)
+{
+    return gb_error_set(err, GB_E_IO,
+                        "cannot create directory '%s' %s GB_DATAPATH=%s "
+                        "for the binary of '%s': %s; point GB_DATAPATH at "
+                        "a directory you can write, or pack=y", dir, where,
+                        root, hdr, strerror(eno));
+}
+
 /* create every directory above the final component of an absolute
- * path; an existing one is fine. */
-static int mkdir_p(char *path, gb_error *err)
+ * path, the root GB_DATAPATH names for the binary of hdr; an
+ * existing one is fine. */
+static int mkdir_p(char *path, const char *root, const char *hdr,
+                   gb_error *err)
 {
     char *p;
 
@@ -1200,9 +1218,7 @@ static int mkdir_p(char *path, gb_error *err)
         if (*p != '/') continue;
         *p = '\0';
         if (mkdir(path, 0777) != 0 && errno != EEXIST) {
-            int rc = gb_error_set(err, GB_E_IO,
-                                  "cannot create directory '%s': %s", path,
-                                  strerror(errno));
+            int rc = datapath_dir_fail(err, path, "of", root, hdr, errno);
             *p = '/';
             return rc;
         }
@@ -1216,8 +1232,10 @@ static int mkdir_p(char *path, gb_error *err)
  * and not a symbolic link. the path mirrors a realpath, so no link
  * belongs in it: one planted under a root that someone else can write
  * to would send the binary, and whatever is written after it, to
- * wherever the link points. */
-static int mirror_dirs(char *path, size_t rlen, gb_error *err)
+ * wherever the link points. root and hdr, as given, name GB_DATAPATH
+ * and the output in a refusal. */
+static int mirror_dirs(char *path, size_t rlen, const char *root,
+                       const char *hdr, gb_error *err)
 {
     char *p;
 
@@ -1229,9 +1247,7 @@ static int mirror_dirs(char *path, size_t rlen, gb_error *err)
         if (*p != '/') continue;
         *p = '\0';
         if (mkdir(path, 0777) != 0 && errno != EEXIST)
-            rc = gb_error_set(err, GB_E_IO,
-                              "cannot create directory '%s': %s", path,
-                              strerror(errno));
+            rc = datapath_dir_fail(err, path, "under", root, hdr, errno);
         else if (lstat(path, &st) != 0)
             rc = gb_error_set(err, GB_E_IO, "cannot read '%s': %s", path,
                               strerror(errno));
@@ -1331,7 +1347,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
         memcpy(tmp, root, n);
         tmp[n]     = '/';
         tmp[n + 1] = '\0';
-        rc = mkdir_p(tmp, err);
+        rc = mkdir_p(tmp, root, path, err);
         free(tmp);
         if (rc != 0) return rc;
         rc = -1;
@@ -1402,7 +1418,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
         goto done;
     }
 
-    if (mirror_dirs(out, rlen, err) != 0) goto done;
+    if (mirror_dirs(out, rlen, root, path, err) != 0) goto done;
     f->in_val = dup_str(out);
     if (f->in_val == NULL) {
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
@@ -1675,6 +1691,19 @@ void gb_discard(gb_file *f)
     remove_output(f->hdr_fp, f->hdr_path, f->hdr_made, f->hdr_keep);
     if (f->bin_path != NULL) {
         remove_output(f->bin_fp, f->bin_path, f->bin_made, -1);
+        /* the binary's own stream is closed before its directories
+         * are taken back. on NFS a file unlinked while a process
+         * holds it open is not removed: the client keeps it in the
+         * same directory under another name until the last close, so
+         * the directory is not empty yet and the rmdir of
+         * prune_mirror fails at its first step, leaving the mirror
+         * directories behind (issue #234). a discarded handle writes
+         * nothing more, and a write tried on it is refused for want
+         * of a stream. */
+        if (f->own_bin && f->bin_fp != NULL && f->bin_fp != f->hdr_fp) {
+            fclose(f->bin_fp);
+            f->bin_fp = NULL;
+        }
         prune_mirror(f->bin_path, f->mirror_root);
     }
 }

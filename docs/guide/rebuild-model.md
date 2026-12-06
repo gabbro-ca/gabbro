@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-04 23:24 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -31,11 +31,22 @@ engine decides again after each upstream task finishes, so a producer
 that rebuilds to byte-identical output spares its consumers (an
 example below shows it).
 
+A run can be interrupted at any time, with Ctrl-C or a SIGINT to its
+process group, and `gb run` again continues from where it stopped:
+every task that finished is recorded, and no output is left without
+its record. A tool that was running takes the interrupt and its
+output is removed. A python action cannot be stopped in the middle
+of a pool, so the run says which tasks it waits for and records each
+as it finishes; a second interrupt ends the wait and removes their
+outputs. One task at a time, the action takes the interrupt where it
+is and its output is removed. The run says in a line or two that it
+was interrupted and what was running, and exits with status 130.
+
 ## The task key
 
 The key is a digest of six components:
 
-$$\text{key} = H(\text{tool identity} \thinspace\Vert\thinspace \text{canonical params} \thinspace\Vert\thinspace \text{input digests} \thinspace\Vert\thinspace \text{env subset} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output})$$
+$$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \\ &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
 - **Tool identity**: the tool's name and version (`window@0.1.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
@@ -216,7 +227,9 @@ behind a header that does not change:
 ```sh
 mkdir -p ~/gb-guide/rebuild-model/split && cd ~/gb-guide/rebuild-model/split
 gbspike n1=100 n2=4 k1=30 > raw.rsf
-printf "from gabbro import tools as T\n\n\ndef build(f):\n    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])\n" > flow.py
+printf '%s\n' 'from gabbro import tools as T' '' '' 'def build(f):' \
+    "    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])" \
+    > flow.py
 gb run --jobs 1
 python3 -c "
 from gabbro.io import rsf
@@ -307,7 +320,9 @@ comparison gives way to one phrase:
 
 <!-- run -->
 ```sh
-sed -i.bak 's/pipeline=\[T.smooth(rect1=5)\]/pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]/' flow.py
+old='pipeline=\[T.smooth(rect1=5)\]'
+new='pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]'
+sed -i.bak "s/$old/$new/" flow.py
 gb why smooth.rsf
 ```
 
@@ -472,7 +487,7 @@ local pool: 2 cpus (--jobs)
 
 The stat tier missed the edit, as designed, and `--verify hash`
 caught it. The run then shows the decision made again at run time:
-the flipped byte sits in sample 1000 of the last trace, which
+the flipped byte is in sample 1000 of the last trace, which
 `window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
 bytes and `smooth2`, planned to run, was spared.
 
@@ -574,9 +589,13 @@ def build(f):
 ```
 
 Editing the constant in the helper module the flow imports, which
-the action reaches only through `steps.summary`, rebuilds the task;
-the change shows as the tool, and the action's `Path` is the standard
-library's, reached and not followed:
+the action reaches only through `steps.summary`, rebuilds the task.
+`gb why` says that the action's code changed and names the file and
+the function whose digest moved, here `steps.summary`, which reads
+the constant (the record keeps a digest per function and class the
+walk followed, beside the key; a record made before it kept them is
+answered with the first half of the sentence alone). The action's
+`Path` is the standard library's, reached and not followed:
 
 <!-- run -->
 ```sh
@@ -594,7 +613,7 @@ local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 2.0 a
 report will rebuild because:
-  tool changed
+  the action's code changed: steps.py (summary)
 reached and not followed, the environment (installed packages, the standard library, gabbro):
   /usr/lib/python3.11/pathlib.py
 local pool: 1 cpus (--jobs)
@@ -603,7 +622,7 @@ peak 3.0 a
 ```
 <!-- expect: peak 2.0 a -->
 <!-- expect: report will rebuild because: -->
-<!-- expect:   tool changed -->
+<!-- expect:   the action's code changed: steps.py (summary) -->
 <!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
 <!-- expect: /pathlib -->
 <!-- expect: peak 3.0 a -->
@@ -616,7 +635,9 @@ way in two processes, so it is refused at plan time, naming it:
 
 <!-- run: refuses -->
 ```sh
-sed -i.bak "s/params={'tag': 'a'}/params={'tag': 'a', 'lock': __import__('threading').Lock()}/" flow.py
+old="params={'tag': 'a'}"
+new="params={'tag': 'a', 'lock': __import__('threading').Lock()}"
+sed -i.bak "s/$old/$new/" flow.py
 gb plan
 ```
 
@@ -653,6 +674,17 @@ except FlowError as exc:
 ```text
 the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
 ```
+
+An action is held to what a tool is held to. One that raises stops
+the run with one line naming the task and the exception, and the
+engine removes what it left at `output`. One that returns without
+writing `output` stops the run with one line too,
+`error: task <name>: its action returned without writing its output
+<output>`, and nothing is recorded for it. One that changes the
+working directory is put back and refused in one line, its output
+removed: the engine names its files relative to that directory, the
+run lock among them, and in a pool the directory is that of every
+task running beside it.
 
 ## What the engine does not track
 

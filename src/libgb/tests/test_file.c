@@ -946,6 +946,49 @@ static void check_layouts(const float *src)
     CHECK_NULL(f);
     CHECK_INT(e.code, GB_E_USAGE);
 
+    /* a GB_DATAPATH that cannot be written, as the root itself and as
+     * a root whose own directories cannot be made: the refusal names
+     * the variable, its value, the output and pack=y (issue #249), not
+     * only a directory below the root. the root is held to mode 555,
+     * which binds no one running as root, so the checks are then
+     * skipped out loud. */
+    {
+        char ro[2048], deep[2100], cwd[1024];
+
+        if (work[0] == '/' || getcwd(cwd, sizeof cwd) == NULL)
+            snprintf(ro, sizeof ro, "%s/datapath_ro", work);
+        else
+            snprintf(ro, sizeof ro, "%s/%s/datapath_ro", cwd, work);
+        mkdir(ro, 0777);
+        chmod(ro, 0555);
+        snprintf(deep, sizeof deep, "%s/sub/dir", ro);
+        if (access(ro, W_OK) == 0) {
+            printf("  SKIP an unwritable GB_DATAPATH: this user writes "
+                   "every directory\n");
+        } else {
+            char want_ro[5120], want_deep[5120];
+
+            snprintf(want_ro, sizeof want_ro, "under GB_DATAPATH=%s for "
+                     "the binary of '%s'", ro, scratch("ro.rsf"));
+            setenv("GB_DATAPATH", ro, 1);
+            f = gb_open_write(scratch("ro.rsf"), &e);
+            CHECK_NULL(f);
+            CHECK_INT(e.code, GB_E_IO);
+            CHECK(strstr(gb_error_msg(&e), want_ro) != NULL);
+            CHECK(strstr(gb_error_msg(&e), "or pack=y") != NULL);
+
+            snprintf(want_deep, sizeof want_deep, "cannot create "
+                     "directory '%s/sub' of GB_DATAPATH=%s for the binary "
+                     "of '%s'", ro, deep, scratch("ro.rsf"));
+            setenv("GB_DATAPATH", deep, 1);
+            f = gb_open_write(scratch("ro.rsf"), &e);
+            CHECK_NULL(f);
+            CHECK_INT(e.code, GB_E_IO);
+            CHECK(strstr(gb_error_msg(&e), want_deep) != NULL);
+        }
+        chmod(ro, 0755);
+    }
+
     unsetenv("GB_DATAPATH");
     gb_layout_set(GB_LAYOUT_BESIDE);
 }

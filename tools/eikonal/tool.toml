@@ -102,18 +102,31 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | {gb}eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+{gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+{gb}eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \
+    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&
+{gb}disfil map.rsf'''
 expect  = "0:             0            0            0            0"
 
 [[example]]
 title   = "The reference must be given"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | {gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+{gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \
+    out=phase.rsf'''
 expect  = "eikonal: ref= must be given"
 refuses = true
 
 [[example]]
 title   = "The grid must be said"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | {gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+{gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf'''
 expect  = "eikonal: nx= must be given"
 refuses = true
 
@@ -130,7 +143,7 @@ doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "fmin"
@@ -257,7 +270,7 @@ name = "noise"
 type = "enum"
 choices = ["both", "after"]
 default = "both"
-doc  = "where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected"
+doc  = "where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5"
 
 [[param]]
 name = "nwl"

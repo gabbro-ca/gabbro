@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -136,7 +136,7 @@ int gb_tool_reverse(int argc, char **argv)
             gb_axis oax = gb_axis_get(in, ax);
 
             if (!flip[ax]) continue;
-            oax.o  = gb_snap(oax.o + (double)(oax.n - 1) * oax.d);
+            oax.o  = gb_snap_sum(oax.o, (double)(oax.n - 1) * oax.d);
             oax.d  = -oax.d;
             if (gb_axis_set(out, ax, oax, &e) != 0) {
                 rc = gbcli_fail("reverse", &e);

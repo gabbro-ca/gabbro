@@ -1,6 +1,6 @@
 # The spectrum of three tones in white noise
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-12-03 19:24 MST
 
 We take a trace of three tones in white noise to its spectrum with
 `fft1` and back with `fft1 inv=y`, and to its power spectral density
@@ -29,7 +29,7 @@ amplitude 1, 0.5, and 0.3 at 10, 25, and 60 Hz, on 1000 samples 4 ms
 apart, and `noise` adds seeded white noise of variance
 $\sigma^2 = 0.0025$ in the same pipeline. The trace is 4 s long, so
 the transform's bins are $1 / (n\thinspace\Delta t) = 0.25$ Hz apart and every
-tone sits exactly on one. One task each runs `fft1`, `fft1 inv=y` on
+tone is exactly on one. One task each runs `fft1`, `fft1 inv=y` on
 its output, and `psd taper=none`; a python action draws the density
 on a log scale with `gabbro.plot.graph`.
 

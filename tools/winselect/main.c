@@ -38,6 +38,23 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* segment writes its windows on a new axis 2 labelled Window and
+ * shifts the receivers up; this tool reads receivers on axis 2 and
+ * windows last (qc-chain-v1.md sect. 2), so that layout would be read
+ * with the two swapped. only the exact label segment writes is
+ * matched (issue #366). */
+static int window_on_axis2(const gb_file *in, const char *path)
+{
+    const char *lab = gb_axis_get(in, 2).label;
+
+    if (lab == NULL || strcmp(lab, "Window") != 0) return 0;
+    fprintf(stderr, "winselect: %s has axis 2 labelled Window, as segment "
+            "writes it, but the QC chain reads receivers on axis 2 and "
+            "windows last; run transp plane=23 first\n",
+            path != NULL ? path : "stdin");
+    return 1;
+}
+
 /* a number for a message, through the header formatter: positional,
  * never an exponent. */
 static const char *num(char *buf, double v)
@@ -218,6 +235,10 @@ int gb_tool_winselect(int argc, char **argv)
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
         rc = fail_msg(GB_REAL_REFUSE);
+        goto done;
+    }
+    if (window_on_axis2(in, gbcli_input(&a, 0))) {
+        rc = 1;
         goto done;
     }
     /* a float input is held as float, a double one as double: the

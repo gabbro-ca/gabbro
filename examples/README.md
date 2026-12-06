@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-11-16 20:46 MST
+Updated 2026-12-03 22:37 MST
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -25,6 +25,11 @@ under `gb repro`.
 | [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within `2^-21`, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
 | [earthquake_location](earthquake_location/README.md) | thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster | math, ttfield, hypoloc, ddreloc | plain tasks naming their fields through parameters, python actions writing rsf files and a png |
 
+Many of the flows have a python function as a task, the "python
+action" of the last column, which draws a figure or picks a curve;
+`docs/guide/python-cookbook.md` says how such a task is written and
+what makes the engine run it again.
+
 Each example's README states what it shows, the command to run it,
 its graph as `gb plan --tree` prints it, what `check.py` asserts and
 why that is the right claim, and its figure where it makes one. The
@@ -37,20 +42,19 @@ site shows the one drawn from the commit the site was built from.
 From a source checkout, after `make`:
 
 ```sh
-python3 -m venv .venv                           # a python of its own (3.11 or newer),
-. .venv/bin/activate                            # used from here on
-python3 -m pip install --upgrade pip            # an old pip fails on the editable install
-python3 -m pip install -e ".[test,zarr,plot]"   # the package, numpy and matplotlib;
-                                                # test and zarr are what make check needs
-export PATH=$PWD/build-make:$PATH               # gb and the tools
-export PYTHONPATH=$PWD/python                   # the package, for check.py: replace,
-                                                # do not append, any existing PYTHONPATH
+python3 -m venv .venv                   # a python of its own (3.11 or newer),
+. .venv/bin/activate                    # used from here on
+python3 -m pip install --upgrade pip    # an old pip fails the editable install
+python3 -m pip install -e ".[plot]"     # the package, numpy and matplotlib
+export PATH=$PWD/build-make:$PATH       # gb and the tools
+export PYTHONPATH=$PWD/python           # the package, for check.py: replace,
+                                        # do not append, any existing PYTHONPATH
 cd examples/shot_gather
-gb plan --tree                                  # what would run, and why
-gb run                                          # make every output
-python3 check.py                                # hold the outputs to the claim
-gb repro                                        # rerun apart, compare bit for bit
-gb clean --all                                  # remove the outputs and the cache
+gb plan --tree                          # what would run, and why
+gb run                                  # make every output
+python3 check.py                        # hold the outputs to the claim
+gb repro                                # rerun apart, compare bit for bit
+gb clean --all                          # remove the outputs and the cache
 ```
 
 The first four lines are the install block of
@@ -99,24 +103,25 @@ c-core job of `ci.yml`, which runs on every push, and `nightly.yml`,
 which runs it on each toolchain every night. Without numpy or
 matplotlib the gate skips out loud; the two workflows pass
 `--require-deps`, which makes that a failure, so a runner that lost
-its packages cannot pass by skipping. `make exampleflows` on a
-four-core Linux machine, after `make -j4`, printed:
+its packages cannot pass by skipping. `make exampleflows` on an
+Apple-silicon Mac with 14 cores, after `make`, printed:
 
 ```
 ok: self-test: 6 wrong commands refused, one right one accepted.
 ok: flow self-test: 5 broken examples failed at the step that catches each, one sound one passed.
 ok: a missing dependency skips the flows out loud, and fails them under --require-deps.
-ok   deconvolution        1.0 s  (plan 0.2, run 0.2, check 0.1, idle 0.2, repro 0.3)
-ok   dip_smoothing        2.8 s  (plan 0.2, run 1.1, check 0.2, idle 0.2, repro 1.1)
-ok   fk_3d                0.9 s  (plan 0.2, run 0.2, check 0.1, idle 0.2, repro 0.2)
-ok   gain_agc             2.2 s  (plan 0.2, run 0.9, check 0.1, idle 0.2, repro 0.9)
-ok   segy_roundtrip       1.8 s  (plan 0.1, run 0.7, check 0.2, idle 0.2, repro 0.6)
-ok   shot_gather          2.4 s  (plan 0.2, run 0.8, check 0.2, idle 0.3, repro 0.9)
-ok   slant_stack          2.6 s  (plan 0.2, run 1.0, check 0.2, idle 0.2, repro 1.0)
-ok   smooth_vs_filter     2.2 s  (plan 0.2, run 0.8, check 0.2, idle 0.2, repro 0.9)
-ok   spectra              2.8 s  (plan 0.2, run 1.1, check 0.2, idle 0.2, repro 1.1)
-ok   velocity_analysis    3.9 s  (plan 0.2, run 1.5, check 0.2, idle 0.4, repro 1.6)
-flow examples: 10 run, 0 failed, 22.5 s
+ok   deconvolution          0.7 s  (plan 0.1, run 0.2, check 0.1, idle 0.1, repro 0.2)
+ok   dip_smoothing          1.9 s  (plan 0.1, run 0.6, check 0.2, idle 0.3, repro 0.7)
+ok   earthquake_location    3.3 s  (plan 0.2, run 1.3, check 0.1, idle 0.3, repro 1.2)
+ok   fk_3d                  0.7 s  (plan 0.1, run 0.1, check 0.1, idle 0.1, repro 0.2)
+ok   gain_agc               1.6 s  (plan 0.1, run 0.5, check 0.1, idle 0.2, repro 0.6)
+ok   segy_roundtrip         1.6 s  (plan 0.2, run 0.5, check 0.1, idle 0.2, repro 0.5)
+ok   shot_gather            1.8 s  (plan 0.2, run 0.6, check 0.1, idle 0.3, repro 0.6)
+ok   slant_stack            1.7 s  (plan 0.1, run 0.6, check 0.1, idle 0.2, repro 0.6)
+ok   smooth_vs_filter       1.7 s  (plan 0.1, run 0.5, check 0.1, idle 0.3, repro 0.6)
+ok   spectra                1.9 s  (plan 0.1, run 0.7, check 0.2, idle 0.3, repro 0.7)
+ok   velocity_analysis      2.4 s  (plan 0.1, run 0.9, check 0.2, idle 0.3, repro 0.9)
+flow examples: 11 run, 0 failed, 19.4 s
 ```
 
 ## Adding an example

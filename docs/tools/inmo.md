@@ -21,18 +21,15 @@ them and not both. A velocity that makes the moveout non-monotone
 at some offset cannot be inverted and is refused. nmo then inmo
 is close, not bit-exact: both directions interpolate. The time
 axis must start at or after zero. The whole input is held in
-memory, and the output beside it. Float or double data, the
-gather and vel= alike; run dd first for anything else. The
-inversion is double either way; the output is double when the
-gather or vel= is, and float, as it always was, when both are
-float.
+memory, and the output beside it. Float data only; run dd first
+for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `flat.rsf` | one | float or double | a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named |
-| `vel=vrms.rsf` | one or none | float or double | rms velocity, one trace on the input's exact time axis; or give one v= |
+| `flat.rsf` | one | float | a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `vel=vrms.rsf` | one or none | float | rms velocity, one trace on the input's exact time axis; or give one v= |
 
 ## Parameters
 
@@ -43,12 +40,15 @@ float.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
-**The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 arrives at t=5 on the x=4 trace**
+**The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 comes out at t=5 on the x=4 trace**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | gbinmo v=1 | gbwindow f2=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 |
+gbinmo v=1 |
+gbwindow f2=1 |
+gbdisfil
 ```
 
 prints:

@@ -57,3 +57,25 @@
   font-size: 0.7rem;
   opacity: 0.7;
 }
+
+/* the copy button of a shell block leaves the trailing comments out.
+ * the theme reads a block's text while data-md-copying is set on it,
+ * and an interactive zsh, the default shell of a Mac, does not take #
+ * for a comment: a line pasted with its comment failed there ("head:
+ * #: No such file or directory"). the page still shows the comments.
+ * a python block keeps its own, which belong to the file it is. */
+.language-sh code[data-md-copying] .c1,
+.language-bash code[data-md-copying] .c1,
+.language-shell code[data-md-copying] .c1 {
+  display: none;
+}
+
+/* an output block wraps: a code box shows 80 characters and cuts the
+ * rest of a line, and output cannot be reflowed without departing
+ * from what the tool printed. a command is kept to 80 characters by
+ * scripts/check_code_width.py instead, so a shell block is never
+ * wrapped and reads as it is typed (issue #273). */
+.md-typeset .language-text pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

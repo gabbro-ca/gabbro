@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -346,7 +346,7 @@ int gb_tool_dispersion(int argc, char **argv)
             if (xoff[j] == xoff[i]) {
                 char b1[GB_NUM_MAX];
 
-                fprintf(stderr, "dispersion: traces %d and %d sit at the "
+                fprintf(stderr, "dispersion: traces %d and %d are at the "
                         "same offset %s\n", j, i, num(b1, xoff[j]));
                 rc = 1;
                 goto done;

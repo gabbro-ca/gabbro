@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-03 03:05 MST
+Updated 2026-12-04 17:40 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -155,6 +155,18 @@ an unlucky filesystem or a hostile user would:
   may never be fatal. When first run, a08 crashed the engine; the
   cache now moves a corrupt db aside and starts empty, which is a full
   rebuild.
+- **a10 to a13** what makes a file a header (2026-08-31). **a10**
+  text that binds `in=` but no axis is not a header: editing the file
+  it merely mentions rebuilds nothing, and editing the text itself
+  rebuilds. **a11** a header without `esize` and **a12** one without
+  `data_format` are still headers, so a binary edit behind either
+  rebuilds. **a13** a binary truncated behind an intact header
+  rebuilds; classification tightens on structure only, never on the
+  binary's state (the phase 3 gate's size-equality ruling).
+- **a14** a renamed target (2026-08-31, found by the phase 4
+  orphan-clean test): the new name does not exist, so the plan must
+  not answer up to date, and the run builds it. The recorded result
+  must be for this task's output, not merely for its key.
 - **a15 to a18** the four holes the external review of 2026-09-25
   found in the key (`docs/design/critic-review-2026-09-25.md`, sect.
   2.1 to 2.4), each CRITICAL against the engine as it stood: the tool
@@ -203,6 +215,42 @@ an unlucky filesystem or a hostile user would:
   outputs. The output path is a key component (`engine_version` 2),
   so the two have two records, an edit to the shared raw file
   rebuilds both and the stack, and the run after it leaves nothing.
+- **a31 to a33** code an action reaches without naming it in a
+  global (outside review 2026-10-08, recorded in ADR 0008): an
+  import in the action's own body, a submodule reached as an
+  attribute (`kit.tools.shift()`), and a helper picked by name with
+  `getattr`, whose module is taken whole. Editing the helper, or a
+  constant it reads, rebuilds the output.
+- **a34, a35** what the reader reads (review 2026-10-10, P1 and P2):
+  a header whose unit is not ASCII (the micro sign in utf-8 or
+  latin-1) is a header, so a binary edit behind it rebuilds; a
+  history line that opens with prose and carries `in=` binds
+  nothing, so editing the decoy rebuilds nothing and editing the real
+  binary rebuilds everything.
+- **a36** one function over two arrays (outside review 2026-12-01,
+  issue #163): two tasks, each a partial over a 2000-element array of
+  its own, then one array changed in place. The memo of an action's
+  identity was keyed by `repr()`, which numpy shortens past 1000
+  elements, so the second task took the first's identity. Now an
+  edit to either array rebuilds that array's task alone, and its
+  output holds the new value.
+- **a37** a header with an axis and `in=` and neither `esize` nor
+  `data_format` (outside review 2026-12-01, issue #164): both readers
+  read it as `native_float`, so the key follows its binary.
+- **a38 to a40** rewrites in the second of a whole-second time
+  (issue #221, recorded in ADR 0008), simulated on any filesystem by
+  giving a file the whole second the clock is in, as HFS+ or BeeGFS
+  would. **a38** a raw binary rewritten in place at its own size in
+  the second it was fingerprinted, nothing put back: both tasks
+  rebuild, from the bytes on disk. **a39** the same with `b.rsf`
+  deleted, so its task rebuilds anyway: the run keys it, and its
+  sidecar records it, by the raw binary on disk. **a40** the output
+  side: an output whose digest was taken as it was written
+  (`Cache.remember`) and then rewritten in that second rebuilds.
+  Unlike a02 and a07, the stat tier's stated blind spot, nothing is
+  put back here, and a fingerprint is kept with a whole-second time
+  only once the clock is two seconds past it (`PLAN.md` sect. 6.4,
+  amended 2026-12-04).
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

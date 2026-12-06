@@ -11,7 +11,7 @@ gbwavelet n1=101 d1=0.004 type=ormsby f=5,10,40,50 out.rsf
 ```
 
 One float trace of n1= samples at d1= from o1=, holding a wavelet
-whose peak of mag= sits at t0= (the middle of the axis unless
+whose peak of mag= is at t0= (the middle of the axis unless
 said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq
 (t-t0))^2 and freq= the peak frequency; type=ormsby is the
 sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,
@@ -33,15 +33,15 @@ The trace is built in memory and written whole.
 | `n1=` | int | none | samples in the trace; must be given |
 | `d1=` | float | 0.004 | sampling interval in seconds |
 | `o1=` | float | 0 | origin of the time axis, in seconds |
-| `t0=` | float | the middle of the axis | where the peak sits, in seconds |
+| `t0=` | float | the middle of the axis | where the peak is, in seconds |
 | `type=` | enum | ricker | ricker or ormsby |
-| `freq=` | float | 25 | ricker peak frequency in Hz; must sit below the Nyquist 1/(2 d1) |
+| `freq=` | float | 25 | ricker peak frequency in Hz; must be below the Nyquist 1/(2 d1) |
 | `f=` | string | none | ormsby corner frequencies f1,f2,f3,f4, comma-separated, strictly ascending, f4 below Nyquist |
 | `mag=` | float | 1 | the peak amplitude |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The peak is mag= at t0, here the middle sample**
 

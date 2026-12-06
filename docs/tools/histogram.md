@@ -13,8 +13,8 @@ gbhistogram n1=... [min=...] [max=...] < in.rsf > counts.rsf
 The whole input, every axis flattened, is counted into n1= bins
 of equal width across [min=, max=], which default to the data's
 own extremes. The bins follow numpy.histogram: each spans
-[edge, next edge) and the last is closed, so the maximum lands in
-the top bin. With an explicit range, values outside it are
+[edge, next edge) and the last is closed, so the maximum is counted
+in the top bin. With an explicit range, values outside it are
 dropped from the count, and the tally printed on stderr says how
 many. The output is one axis of n1 int counts whose coordinates
 are the bin centres. A nan value is neither below nor above any
@@ -49,12 +49,15 @@ so the centres of a narrow double range stay on its bins.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp 0 1 2 3 in two bins of two**
 
 ```sh
-gbspike n1=4 d1=1 o1=0 | gbgain tpow=1 | gbhistogram n1=2 min=0 max=4 | gbdisfil
+gbspike n1=4 d1=1 o1=0 |
+gbgain tpow=1 |
+gbhistogram n1=2 min=0 max=4 |
+gbdisfil
 ```
 
 prints:

@@ -1,6 +1,6 @@
 # ADR 0072: Two-station picking reads RR and TT with the $J_0 - J_2$ kernel; ZR and RZ wait for their sign
 
-**Status:** accepted, as proposed
+**Status:** accepted, as proposed; amended 2026-12-04 (issue #368, below)
 **Date:** 2026-11-15 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
 **Supersedes:** ADR 0060 (two-station picking uses the vertical-component branches only)
@@ -10,7 +10,7 @@ and D5, `docs/specs/surface-wave-v1.md` D6,
 sect. 8 (the mixed components), `third_party/seislib/MANIFEST.toml`,
 `docs/specs/ftan-eikonal-v1.md`
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-04 00:11 MST
 
 ## Context
 
@@ -97,7 +97,9 @@ nothing pins.
    field. A block given by index, `xcorr`'s single-component `self`,
    or an unrotated block stays the user's to match, as before. The
    curves' header records `pickdisp_kernel=`, in the spirit of
-   surface-wave D6.
+   surface-wave D6. Amended 2026-12-04 for a block given by index
+   that the list names, and for a list that no longer matches its
+   blocks (issue #368): see the amendment below.
 6. **ZR and RZ wait.** The sign of their $J_1$ follows the
    Rayleigh wave's sense of motion. Tier 1's far-field phase and
    tier 2's crossing directions both need that sign. Over a strong
@@ -124,3 +126,64 @@ nothing pins.
   with a port of that program, if one comes.
 - On acceptance, ADR 0060's status reads "superseded by ADR 0072",
   and `two-station-v1.md` D5 points here.
+
+## Amendment, 2026-12-04 00:11 MST: a block by index, and a list that no longer matches its blocks
+
+**Ruled** by the maintainer on 2026-12-03: fix before 1.0.0, as a
+refusal (issue #368).
+
+**New evidence.** A read-only pass over the readers on 2026-12-03,
+then a reproduction on a volume built in `xcorr`'s block order with
+its header keys, showed two ways around item 5:
+
+1. *By index.* On a rotated volume, `block=0` is the block
+   `xcorr_blocks=` names RR. `pickdisp` read it with the default
+   `kernel=j0` at exit 0, while `block=RR` was refused. `block=1`
+   (RT) and `block=2` (RZ) were read the same way. `zerocross` read
+   `block=0` with `j0` and `block=1` (RT) at exit 0.
+2. *After a window of axis 4.* `window n4=1 f4=<b>` copies the
+   header, so the result carries every name over one block. The
+   default ZZ, or a name given with `block=`, then resolved to its
+   index in the old list. On a `ZZ,RR` volume windowed to RR, the
+   default read the RR data as ZZ with $J_0$. On the nine blocks
+   windowed to ZZ, `block=RR` read the ZZ data in `pickdisp`,
+   `zerocross`, `ftan`, `eikonal`, `pairasym` and `backproject`, all
+   at exit 0. No reader checked that the list had one name per block.
+
+When item 5 was written, a block given by index was taken to be a
+block the header does not name. On a rotated volume it is named,
+and the name is in the header the reader already holds.
+
+**Amendment.**
+
+- Where `xcorr_blocks=` names the block that a numeric `block=`
+  picks, the name decides the kernel exactly as if it had been
+  given. `pickdisp` refuses a kernel that does not match it, and
+  refuses ZR, RZ, RT, TR, ZT and TZ by index as it does by name;
+  `zerocross` takes the name's kernel when `kernel=` is not given,
+  refuses another one, and refuses RT, TR, ZT and TZ by index
+  (crossing-heatmap D14). The refusal names both, for example
+  "block 0 (RR) reads with kernel=dj1, not kernel=j0".
+- Every reader that selects a block (`pickdisp`, `zerocross`,
+  `ftan`, `eikonal`, `pairasym`, `backproject`) refuses a volume
+  whose `xcorr_blocks=` holds another count of names than it has
+  blocks, in one line that names the file and both counts and says
+  the list no longer matches, as after a window of axis 4.
+- An index stays the user's to match where the header gives the
+  block no name in the map: `xcorr`'s single-component `self`, an
+  unrotated block (NN, NE and the rest), or a volume with no
+  `xcorr_blocks=`. These read as before, with the same bytes.
+
+**Checked before refusing.** No flow, test or example in the
+repository windows axis 4 of a correlation volume ahead of a reader
+(2026-12-04: the one window of axis 4 is a `ttfield` smoke check).
+In `gabbro-passive`, the wa_dnr flow windows axis 4 only to export
+each block as SEG-Y, and its `pickdisp` reads the whole volume with
+`block=ZZ`.
+
+**Consequences.** Volumes that were read silently with the wrong
+kernel or the wrong block are now refused, or, in `zerocross` with
+no `kernel=`, read with the kernel of the block's name: a changed
+behaviour, stated in the changelog. The tests are `pickdisp` K5 and K6, `zerocross`
+Z10, and a check in the groups of `pairasym` (S3), `backproject`
+(S6), `ftan` (F1) and `eikonal` (E1).

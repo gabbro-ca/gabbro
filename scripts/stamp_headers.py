@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,8 +17,8 @@ written and updated months true to git.
 The header is scripts/gbheader.py's; this script puts it on files
 and checks it. A file's purpose line is read from its existing
 header, or, for a file that has never had one, from the first line
-of its docstring or banner comment; a file with neither is reported
-and must be given one by hand. The Provenance line and any Decision
+of its docstring (a python file) or else of its banner comment; a
+file with neither is reported and must be given one by hand. The Provenance line and any Decision
 lines after it are kept as they are.
 
     scripts/stamp_headers.py              stamp every source file
@@ -34,7 +34,9 @@ lines after it are kept as they are.
 
 A header already on a file keeps its author; a new one names --author,
 else GIT_AUTHOR_NAME, else git's user.name. A shebang stays line 1; a purpose taken from a
-banner comment leaves the banner, so it is not said twice; and a
+banner comment leaves the banner, so it is not said twice, while a
+python file's banner above its docstring stays as written unless it
+is the docstring's first sentence; and a
 header is its own block, a blank line between it and what follows
 unless that is a python docstring or C.
 
@@ -203,10 +205,14 @@ def stamp(path, check=False, now=None):
     if purpose is None:
         purpose = derive_purpose(path, body, style)
         ## a purpose taken from the banner leaves it, so the header
-        ## does not say it twice (a docstring keeps its first line).
+        ## does not say it twice (a docstring keeps its first line). a
+        ## python file's purpose is its docstring's, and the banner
+        ## above that docstring is left as written unless it opens
+        ## with that same sentence (issue 311).
         if (purpose is not None and style in ('#', '##')
                 and Path(path).name != 'tool.toml'
-                and not body.lstrip('\n').startswith(DOCSTRING)):
+                and not body.lstrip('\n').startswith(DOCSTRING)
+                and first_sentence(leading_comment(body, style)) == purpose):
             body = drop_sentence(body, purpose)
     if purpose is None:
         return 'no purpose line: add a first comment line saying what the file is for'
@@ -236,6 +242,9 @@ SELF_TEST_FILES = {
     'scripts/one.sh':      '## one: a one-sentence banner.\n\nset -eu\n',
     'tools/foo/tool.toml': 'name    = "foo"\nsummary = "Do foo."\n',
     'scripts/theirs.py':   '"""\ntheirs: someone else\'s script.\n"""\n',
+    'scripts/whiten.py':   ("# the whiten tool: each trace's spectrum flattened, its phase kept.\n"
+                            "'''\nthe whiten tool, as a function and as a command line.\n'''\nimport sys\n"),
+    'scripts/twice.py':    "# twice: said twice.\n'''\ntwice: said twice.\n'''\nimport sys\n",
 }
 
 
@@ -292,6 +301,14 @@ def self_test():
         ('a one-sentence banner goes into the header whole',
          one.count('a one-sentence banner') == 1
          and '# Provenance: original work.\n\nset -eu\n' in one),
+        ('a python banner sharing its opening words with the docstring stays whole',
+         got['scripts/whiten.py'].startswith(
+             '# the whiten tool, as a function and as a command line.\n')
+         and ("# Provenance: original work.\n\n# the whiten tool: each trace's "
+              "spectrum flattened, its phase kept.\n'''\n") in got['scripts/whiten.py']),
+        ("a python banner that is the docstring's sentence goes",
+         got['scripts/twice.py'].count('twice: said twice.') == 2
+         and "# Provenance: original work.\n'''\ntwice: said twice.\n" in got['scripts/twice.py']),
         ('a tool.toml has a blank line before name =',
          '# Provenance: original work.\n\nname    = "foo"\n' in toml),
         ('the stamped files pass --check',

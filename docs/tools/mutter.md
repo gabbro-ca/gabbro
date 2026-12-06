@@ -14,7 +14,7 @@ The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1
 coordinate and x the axis-2 coordinate; v0= is the same line said
 as a velocity, slope = 1/v0, and the two spellings do not mix.
 The default zeroes every sample before the line (an outer mute; a
-sample exactly on it survives), inner=y zeroes every sample after
+sample exactly on it is kept), inner=y zeroes every sample after
 it. tlen= widens the cut into a linear taper over that much of
 the time axis, from zero on the line to one tlen past it. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
@@ -43,7 +43,7 @@ keeps the input's type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The line t = x on a constant gather of ones**
 

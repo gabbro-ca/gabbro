@@ -157,7 +157,7 @@ int gb_tool_convolve(int argc, char **argv)
         fabs(lag - whole) > fmax(1e-6, 2.0 * DBL_EPSILON * fabs(lag))) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
-        fprintf(stderr, "convolve: the filter's o1=%s does not land on "
+        fprintf(stderr, "convolve: the filter's o1=%s is not on "
                 "the data's grid of d1=%s\n", num(b1, axf.o), num(b2, ax1.d));
         rc = 1;
         goto done;

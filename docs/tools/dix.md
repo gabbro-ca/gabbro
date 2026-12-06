@@ -38,7 +38,7 @@ the input's type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two layers by hand: vrms 1 and sqrt(5/2) on t = 1, 2 give vint 1 and 2**
 
