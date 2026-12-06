@@ -139,6 +139,7 @@ Newest entries appear at the top of each section.
 - `ed59b163` (2026-12-06) Merge fix-42-registry-license into f-batch-9: the registry of a tree with a holder or a license of its own says which part is the project's (part of #308); HISTORY kept newest first
 - `1d1968ed` (2026-12-06) Merge fix-rulings-pages into f-batch-9: tutorial 4 and the plan say that a parameter's default is written twice and kept equal by hand (#303), the plan records gb plan in the place of --dry-run (#246) and the ruling on raw data whose binary is gone (#237), and rsf-v1 records the header key vertical (#371); HISTORY kept newest first
 - `dae64e5a` (2026-12-06) scripts: the copy step of the site check counts blocks of commands alone, so its count agrees with the step for scripts
+- `ce1c7928` (2026-12-06) inmo: the refusal of a folding velocity says how much of the gather folds, and the manual says which velocities fold
 - `5e3411ce` (2026-12-06) codegen: the registry of a tree with a holder or a license of its own says which part is the project's
 - `55c741f1` (2026-12-06) spec: rsf-v1 records the header key vertical, which says whether a station table holds elevation or depth
 - `f36fe7cb` (2026-12-06) plan: sect. 6.4 records the ruling on raw data whose binary is gone: an up-to-date task stays up to date, and a run that needs the binary is refused before it starts

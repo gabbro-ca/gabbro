@@ -48,6 +48,39 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* what the refusal says of a gather whose moveout map folds: at how
+ * many of its offsets (nfold), and where the fold reaches deepest,
+ * offset jdeep and sample ideep. at one offset the map folds before
+ * the last sample at which it fails to rise; from there on it rises. */
+static void fold_extent(const double *vel, gb_axis ax1, gb_axis ax2,
+                        int *nfold, int *jdeep, int *ideep)
+{
+    int i, j;
+
+    *nfold = 0;
+    *jdeep = 0;
+    *ideep = 0;
+    for (j = 0; j < ax2.n; j++) {
+        double x    = ax2.o + (double)j * ax2.d;
+        double prev = 0.0;
+        int    last = 0;
+
+        for (i = 0; i < ax1.n; i++) {
+            double t0 = ax1.o + (double)i * ax1.d;
+            double xv = x / vel[i];
+            double t  = sqrt(t0 * t0 + xv * xv);
+
+            if (i > 0 && !(t > prev)) last = i;
+            prev = t;
+        }
+        if (last > 0) (*nfold)++;
+        if (last > *ideep) {
+            *ideep = last;
+            *jdeep = j;
+        }
+    }
+}
+
 /* sample k of a buffer held as float (fv) or as double (dv, the other
  * NULL), read as a double. */
 static double get(const float *fv, const double *dv, int64_t k)
@@ -255,11 +288,23 @@ int gb_tool_inmo(int argc, char **argv)
 
             tmap[i] = sqrt(t0 * t0 + xv * xv);
             if (i > 0 && !(tmap[i] > tmap[i - 1])) {
-                char b1[GB_NUM_MAX];
+                char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+                int  nfold, jdeep, ideep;
 
+                /* the message says how much of the gather folds: the
+                 * offsets, the first of them, and the zero-offset
+                 * time the fold reaches at its deepest (issue 259) */
+                fold_extent(vel, ax1, ax2, &nfold, &jdeep, &ideep);
                 fprintf(stderr, "inmo: the velocity makes the moveout "
-                        "non-monotone at offset %s; that cannot be "
-                        "inverted\n", num(b1, x));
+                        "non-monotone at %d of %d offsets, first at "
+                        "offset %s, before zero-offset time %s at "
+                        "offset %s; that cannot be inverted%s\n",
+                        nfold, n2,
+                        num(b1, gb_snap_sum(ax2.o, (double)j * ax2.d)),
+                        num(b2, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
+                        num(b3, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)),
+                        have_vel ? " (one v=, or a velocity flat at "
+                                   "zero time, can)" : "");
                 rc = 1;
                 goto done;
             }

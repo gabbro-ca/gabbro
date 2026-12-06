@@ -4911,6 +4911,31 @@ def test_inmo(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'inmo {args[0].split("=")[0]}= matches numpy', ok, detail)
 
+    ## issue #259: a velocity that rises from zero time folds the map
+    ## (it falls before it rises) past a small offset and is refused;
+    ## the message says how much of the gather folds, read here from
+    ## the same map in numpy: the offsets, the first of them, and the
+    ## last sample that fails to rise at the offset where it is latest
+    vrise = (1500.0 + 4000.0 * t).astype('=f4')
+    rsrc  = work / 'inm_vrise.rsf'
+    write_input(rsrc, vrise, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    last = []
+    for xj in x:
+        tm  = np.sqrt(t ** 2 + (xj / vrise.astype('=f8')) ** 2)
+        bad = np.nonzero(~(tm[1:] > tm[:-1]))[0]
+        last.append(int(bad[-1]) + 1 if bad.size else 0)
+    fold  = [j for j, k in enumerate(last) if k > 0]
+    jdeep = int(np.argmax(last))
+    want  = (f'at {len(fold)} of {n2} offsets, first at offset '
+             f'{x[fold[0]]:g}, before zero-offset time '
+             f'{round(last[jdeep] * d1, 9):g} at offset {x[jdeep]:g};')
+    p = run(build, 'inmo', f'vel={rsrc}', src, out=work / 'inm_fold.rsf')
+    check('inmo refuses a velocity that rises from zero time',
+          p.returncode == 1 and 0 < len(fold) < n2 and last[jdeep] > 4,
+          f'exit {p.returncode}, folds {last}')
+    check('inmo names how much of the gather folds', want in p.stderr,
+          f'wanted "{want}" in: {p.stderr}')
+
     ## a wide gaussian bump survives the round trip: smooth data,
     ## so two linear interpolations cost little, and the window
     ## stays clear of both maps' out-of-range zeros.
