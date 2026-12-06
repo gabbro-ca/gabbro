@@ -461,6 +461,75 @@ def missing_inputs(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## one pipeline, for the calls that only need a flow to plan.
+ONEFLOW = '''\
+def build(f):
+    f.run('raw.rsf', pipeline=[('spike', dict(n1=100, n2=4, k1=50))])
+'''
+
+
+def options_in_full(gb, env):
+    '''an option of a flow verb is written in full (from issue #239):
+    the start of one is refused at exit 2 before anything is read or
+    run, in one line that names the option or options it starts, with
+    a value given after = or after a space, and whether one option
+    or several begin that way. the option in full runs [control], and
+    an argument that starts no option gets argparse's own line
+    [control].'''
+    work = Path(tempfile.mkdtemp(prefix='gb-full-'))
+    try:
+        (work / 'flow.py').write_text(ONEFLOW)
+        mirror = work / 'mirror'
+        mirror.mkdir()
+
+        def gb_in(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        for argv, stem, full in (
+                (('plan', '--js'), '--js', ('--json',)),
+                (('plan', '--verif=stat'), '--verif', ('--verify',)),
+                (('plan', '--work', '.gabbro'), '--work', ('--workdir',)),
+                (('run', '--job', '1'), '--job', ('--jobs',)),
+                (('clean', '--al'), '--al', ('--all',)),
+                (('lineage', '--tre', 'raw.rsf'), '--tre', ('--tree',)),
+                (('repro', '--kee'), '--kee', ('--keep',)),
+                (('orphans', '--root', str(mirror), '--rem'), '--rem',
+                 ('--remove',)),
+                (('orphans', '--root', str(mirror), '--re'), '--re',
+                 ('--remove', '--read')),
+                (('orphans', '--h'), '--h', ('--help', '--headers'))):
+            p    = gb_in(*argv)
+            said = [ln for ln in p.stderr.splitlines()
+                    if not ln.startswith(('usage:', ' '))]
+            want = (f'gb {argv[0]}: error: {stem} is not an option; write '
+                    f'{" or ".join(full)} in full')
+            check(f'gb {argv[0]} {stem}: the start of an option is '
+                  f'refused in one line naming {" and ".join(full)}, '
+                  f'nothing run',
+                  p.returncode == 2 and said == [want] and p.stdout == ''
+                  and not (work / 'raw.rsf').exists()
+                  and not (work / '.gabbro').exists(),
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+
+        p = gb_in('plan', '--json')
+        check('gb plan --json, the option in full, runs [control]',
+              p.returncode == 0 and json.loads(p.stdout)[0]['task'] == 'raw',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('orphans', '--root', str(mirror), '--remove')
+        check('gb orphans --remove, the option in full, runs [control]',
+              p.returncode == 0 and 'would be removed' in p.stdout,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('plan', '--nonesuch')
+        check('an argument that starts no option gets argparse\'s line '
+              '[control]',
+              p.returncode == 2 and p.stderr.rstrip().endswith(
+                  'gb: error: unrecognized arguments: --nonesuch'),
+              f'exit {p.returncode}: {p.stderr.strip()}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1978,6 +2047,7 @@ def main():
     plain_tasks(gb, env)
     action_labels(gb, env)
     missing_inputs(gb, env)
+    options_in_full(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
     early_interrupts(gb, env)
