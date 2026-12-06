@@ -976,8 +976,10 @@ class RsfWriter:
         ## whether each name is this writer's to remove: one that was
         ## there before it is emptied by a failed block and kept. the
         ## header is followed where it is a link, the binary never is,
-        ## as the C writer asks (hdr_made and bin_made).
-        self._hdr_made = not os.path.exists(self.path)
+        ## as the C writer asks (hdr_made and bin_made). a link to
+        ## nothing is a name that was there: the link is kept and the
+        ## file the write makes through it is emptied.
+        self._hdr_made = not os.path.lexists(self.path)
         self._bin_made = (self.binary is not None
                           and not os.path.lexists(self.binary))
         self._spare_readers()
@@ -1178,7 +1180,8 @@ class RsfWriter:
         zeros under a healthy header, which a reader takes for data
         (the C tools' gb_discard). a header or a binary that was there
         before the writer is emptied and keeps its name, and a link
-        to a file stays, the file it names emptied (_take_back).'''
+        stays, the file it names emptied, whether that file was there
+        or the write made it through the link (_take_back).'''
         free = self._release()
         self._drop_stream()
         ## a terminal is not ours to remove, nor a device or a named
