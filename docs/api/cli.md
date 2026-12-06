@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 23:56 MST
+Updated 2026-12-06 01:32 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -446,6 +446,17 @@ int gbcli_stamp(gb_file *out, const struct gb_tool *tool,
 <version> <parameters> < <inputs>`, and sets it. It returns 0, or -1
 with `err` set. A tool calls it once for each output handle, right
 after the handle is opened.
+
+The same call prints the writer's placement note, when there is one,
+and asks the writer to hold the binary back when the handle's stream
+is a terminal (`gb_hold_terminal` of [the C API](c.md)): the header
+is then written alone, every write succeeds and is counted, and when
+the tool returns 0 the launcher prints one line on stderr through
+`gbcli_held_note`, `<tool>: the output is a terminal, so the header
+alone is written and <n> bytes of binary are held back: redirect it
+(> out.rsf) or name the output (out=out.rsf) to keep them`. A tool
+does nothing for this beyond the stamp; an `ascii_float` output is
+text and is written whole.
 
 `ninput` is how many inputs the line names after `<`: 1 in most
 tools, 0 in a generator (the line then has no `<`), 2 in `correlate`,

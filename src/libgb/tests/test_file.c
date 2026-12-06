@@ -877,6 +877,28 @@ static void check_layouts(const float *src)
     }
     read_expect(scratch("pk.rsf"), "stdin", src);
 
+    /* gb_hold_terminal on a stream that is no terminal: it answers 0,
+     * leaves the caller's count alone, and the file is written whole.
+     * the terminal itself is held to by the smoke suite and by
+     * tests/io/crosscheck.py, each on a pseudo-terminal. */
+    {
+        int64_t held = 7;
+
+        f = gb_open_write(scratch("nt.rsf"), &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_hold_terminal(f, &held), 0);
+            CHECK_INT(gb_hold_terminal(f, NULL), 0);
+            gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
+            gb_axis_set(f, 2, mkaxis(NY, 1.0, 0.0, NULL, NULL), &e);
+            CHECK_INT(gb_write_floats(f, src, NELEM, &e), NELEM);
+            CHECK_INT(gb_close(f, &e), 0);
+        }
+        CHECK_INT(gb_hold_terminal(NULL, &held), 0);
+        CHECK(held == 7);
+        read_expect(scratch("nt.rsf"), "stdin", src);
+    }
+
     /* BESIDE: <path>@ with a bare relative in=. */
     gb_layout_set(GB_LAYOUT_BESIDE);
     write_floats(scratch("bs.rsf"), GB_NATIVE_FLOAT, src);

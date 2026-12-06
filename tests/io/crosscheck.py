@@ -709,6 +709,121 @@ def never_through_a_link(build, work):
             os.environ['GB_DATAPATH'] = was
 
 
+## ---- a terminal gets the header alone -----------------------------------
+
+def terminal_gets_the_header_alone(build, work):
+    '''an output that is a terminal keeps no binary, by either writer
+    (issue #266): a terminal cannot hold it as data. each writes its
+    header text alone, with no blank line, separator or binary after
+    it, holds the binary back and hands its caller the count, which
+    the C tool prints in one line and the python writer warns of and
+    keeps in .held; the two texts end alike. the python writer makes
+    no binary under GB_DATAPATH for it, and a block that fails leaves
+    the device where it was. the terminal is a pseudo-terminal that
+    passes bytes as they are; the C tool has it for its standard
+    output, and python is given its name, as out=/dev/stdout gives it
+    at a prompt.'''
+    import select
+    try:
+        import termios
+        m, sl = os.openpty()
+    except (ImportError, AttributeError, OSError):
+        print('  no pseudo-terminal here; the terminal checks are skipped')
+        return
+    attr = termios.tcgetattr(sl)
+    attr[1] &= ~termios.OPOST
+    termios.tcsetattr(sl, termios.TCSANOW, attr)
+    name = os.ttyname(sl)
+
+    def received():
+        got = b''
+        while select.select([m], [], [], 0.2)[0]:
+            try:
+                chunk = os.read(m, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            got += chunk
+        return got
+
+    def under_datapath():
+        return sorted(str(q) for q in Path(GB_DATAPATH_DIR).rglob('*'))
+
+    try:
+        p   = subprocess.run([str(Path(build) / 'gbspike'), 'n1=6'],
+                             stdin=subprocess.DEVNULL, stdout=sl,
+                             stderr=subprocess.PIPE,
+                             env={'GB_DATAPATH': GB_DATAPATH_DIR,
+                                  'PATH': '/usr/bin:/bin'})
+        c   = received()
+        err = p.stderr.decode(errors='replace')
+        tail = b'esize=4\ndata_format="native_float"\nin="stdin"\n'
+        check('C: a terminal gets the header text alone, exit 0',
+              p.returncode == 0 and c.startswith(b'# spike ')
+              and c.endswith(b'n1=6\nd1=0.004\no1=0\nlabel1="Time"\n'
+                             b'unit1="s"\n' + tail), repr(c))
+        check('C: the tool counts the 24 bytes held back in one line',
+              err.count('\n') == 1 and err.startswith(
+                  'spike: the output is a terminal, so the header alone is '
+                  'written and 24 bytes of binary are held back'), err)
+
+        before = under_datapath()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            with rsf.create(name, axes=[rsf.Axis(6, 0.004, 0.0, 'Time', 's')],
+                            history='# spike') as w:
+                w.array[:] = 1.0
+                held = getattr(w, 'held', None)
+        py  = received()
+        msg = [str(x.message) for x in caught
+               if issubclass(x.category, rsf.RsfLayoutWarning)]
+        check('python: a terminal gets the header text alone',
+              py == b'# spike\nn1=6\nd1=0.004\no1=0\nlabel1="Time"\n'
+              b'unit1="s"\n' + tail, repr(py))
+        check('python: the writer counts the 24 bytes held back, and '
+              'warns once', held == 24 and len(msg) == 1
+              and 'is a terminal' in msg[0] and '24 bytes of binary are '
+              'held back' in msg[0], repr((held, msg)))
+        check('python: no binary is made under GB_DATAPATH for a terminal',
+              under_datapath() == before, repr(under_datapath()))
+        check('the two writers end the text alike: no blank line, no '
+              'separator, no binary',
+              c.split(b'\n', 1)[1] == py.split(b'\n', 1)[1],
+              repr((c, py)))
+
+        left = ''
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                with rsf.create(name, axes=[6], pack=True) as w:
+                    raise KeyError('a block that fails')
+        except KeyError:
+            pass
+        except OSError as exc:
+            left = f'the writer went on to: {exc}'
+        received()
+        check('python: a block that fails leaves the terminal in place, '
+              'and asks nothing more of it',
+              os.path.exists(name) and not left, left)
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            with rsf.create(work / 'not_a_tty.rsf', axes=[6], pack=True) as w:
+                w.array[:] = 1.0
+                held = getattr(w, 'held', None)
+        back = rsf.open(work / 'not_a_tty.rsf')
+        check('[control] a file is written whole, with nothing held back '
+              'and no warning',
+              held == 0 and not caught
+              and float(np.asarray(back.array).sum()) == 6.0,
+              repr((held, caught)))
+        back.close()
+    finally:
+        os.close(sl)
+        os.close(m)
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -1195,6 +1310,8 @@ def main():
     print('== a key is a key, and no binary through a link ==')
     keys_are_keys(args.build, work)
     never_through_a_link(args.build, work)
+    print('== a terminal gets the header alone ==')
+    terminal_gets_the_header_alone(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     integers_digit_for_digit(work)

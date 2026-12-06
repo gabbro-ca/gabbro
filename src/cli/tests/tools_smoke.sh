@@ -1874,6 +1874,93 @@ else
     printf 'tools_smoke: skipping 13 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
     skips=$((skips + 13))
 fi
+# ---- an output that is a terminal -----------------------------------
+# a tool whose output is a terminal (the redirect forgotten, or a
+# pipeline that ends without one) wrote its header and then the
+# binary there, bytes that are not text. it now writes the header
+# alone, with no blank line and no separator after it, holds the
+# binary back, and says so in one line on stderr that counts the
+# bytes, at exit 0. an ascii output is text and is written as a pipe
+# receives it; a named output is whole, with nothing on the terminal;
+# a refusal stays alone; and a terminal named as the output
+# (out=/dev/stdout) is a terminal too (issue #266).
+ontty() {
+    # ontty <command line>: the line, run by sh -c with $GB and $WORK
+    # set, its standard output on a pseudo-terminal that passes bytes
+    # as they are, its standard input on /dev/null. what the terminal
+    # received goes to tty.out and stderr to pty.err; prints the exit
+    # status of the line, or "waits" after 30 seconds.
+    GB="$GB" WORK="$WORK" "$PY" -c '
+import os, select, subprocess, sys, termios, time
+work, line = sys.argv[1], sys.argv[2]
+m, s = os.openpty()
+attr = termios.tcgetattr(s)
+attr[1] &= ~termios.OPOST
+termios.tcsetattr(s, termios.TCSANOW, attr)
+with open(work + "/pty.err", "wb") as err:
+    p = subprocess.Popen(["sh", "-c", line], stdin=subprocess.DEVNULL,
+                         stdout=s, stderr=err)
+os.close(s)
+got, done, t0 = b"", False, time.time()
+while time.time() - t0 < 30:
+    ready, _, _ = select.select([m], [], [], 0.05)
+    if ready:
+        try:
+            chunk = os.read(m, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        got += chunk
+    elif done:
+        break
+    elif p.poll() is not None:
+        done = True
+try:
+    print(p.wait(timeout=max(1.0, 30 - (time.time() - t0))))
+except subprocess.TimeoutExpired:
+    p.kill()
+    p.wait()
+    print("waits")
+os.close(m)
+with open(work + "/tty.out", "wb") as out:
+    out.write(got)
+' "$WORK" "$1"
+}
+if [ -n "$PY" ] && [ "$(ontty true)" = "0" ]; then
+held_line() {
+    printf '%s: the output is a terminal, so the header alone is written and %s bytes of binary are held back: redirect it (> out.rsf) or name the output (out=out.rsf) to keep them\n' "$1" "$2"
+}
+header_of() {
+    # the header text of a packed stream: its lines before the blank
+    # line that closes it.
+    LC_ALL=C sed -n '/^$/q;p' "$1"
+}
+"$GB"spike n1=1000 n2=100 | cat > "$WORK/tty_pipe.rsf"
+check "spike at a terminal writes its header alone and counts the bytes held back, exit 0" "0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100') $(header_of "$WORK/tty_pipe.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line spike 400000 | cmp -s - "$WORK/pty.err"; echo $?)"
+check "and no byte that is not text reaches the terminal" "0" \
+    "$(LC_ALL=C tr -d '\11\12\40-\176' < "$WORK/tty.out" | wc -c | tr -d ' ')"
+"$GB"spike n1=1000 n2=100 | "$GB"bandpass fhi=20 | cat > "$WORK/tty_pipe2.rsf"
+check "a pipeline that ends at a terminal: the last stage holds its binary back and says so" "0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100 | "$GB"bandpass fhi=20') $(header_of "$WORK/tty_pipe2.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line bandpass 400000 | cmp -s - "$WORK/pty.err"; echo $?)"
+"$GB"spike n1=4 | "$GB"cp | cat > "$WORK/tty_pipe3.rsf"
+check "a tool that copies bytes holds them back at a terminal too" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"cp') $(header_of "$WORK/tty_pipe3.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line cp 16 | cmp -s - "$WORK/pty.err"; echo $?)"
+"$GB"spike n1=4 | "$GB"dd form=ascii | cat > "$WORK/tty_ascii.rsf"
+check "an ascii output is written to a terminal as a pipe receives it, without a line" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"dd form=ascii') $(cmp -s "$WORK/tty_ascii.rsf" "$WORK/tty.out"; echo $?) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "a named output is whole, with nothing on the terminal and no line" "0 0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100 pack=y out="$WORK/tty_named.rsf"') $(wc -c < "$WORK/tty.out" | tr -d ' ') $(wc -c < "$WORK/pty.err" | tr -d ' ') $(cmp -s "$WORK/tty_pipe.rsf" "$WORK/tty_named.rsf"; echo $?)"
+check "a refusal at a terminal stays alone" "1 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"window n1=9') $(grep -c 'held back' "$WORK/pty.err") $(wc -c < "$WORK/tty.out" | tr -d ' ')"
+"$GB"spike n1=4 | cat > "$WORK/tty_pipe4.rsf"
+check "a terminal named as the output holds the binary back as well" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 out=/dev/stdout') $(header_of "$WORK/tty_pipe4.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line spike 16 | cmp -s - "$WORK/pty.err"; echo $?)"
+else
+    printf 'tools_smoke: skipping 8 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 8))
+fi
 # ---- a name that begins with the prefix and names no tool -----------
 # the launcher reads such a name as a tool's link. it is a link left
 # behind by a tool that is gone, or the launcher of a tool tree

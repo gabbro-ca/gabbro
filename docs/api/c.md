@@ -184,6 +184,21 @@ gb_file *gb_open_write(const char *path, gb_error *err);
  * history that took the room, and nothing is written. */
 int gb_flush_header(gb_file *f, gb_error *err);
 
+/* a terminal cannot keep a binary as data, and raw bytes written to
+ * one can leave it in another character set. the library prints
+ * nothing, so it holds a binary back only for a caller that will say
+ * so: called on a write handle before its first write, this returns
+ * 1 when the handle's stream is a terminal, and the writer then
+ * writes the header text alone (no blank line, no separator), lets
+ * every binary write succeed without writing a byte, and adds the
+ * bytes it held back to *held, which the caller owns, keeps past
+ * gb_close and reports (the cli does, in one line on stderr). an
+ * ascii_float output is text, which a terminal shows as numbers, and
+ * is written whole as before. returns 0, and never touches *held,
+ * when the stream is no terminal, on a read handle, or once the
+ * header is out. */
+int gb_hold_terminal(gb_file *f, int64_t *held);
+
 /* abandon a write: the header file (a named output, or the file behind
  * a redirected stdout) and the planned binary (mirror or beside) are
  * unlinked, and gb_close then writes nothing. a tool calls it on every
