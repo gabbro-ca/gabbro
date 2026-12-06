@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-04 17:47 MST
+Updated 2026-12-05 21:15 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -8,13 +8,13 @@ beside it, trace it back to the data it came from, and then prove it:
 output to its record. We watch it pass, break it on purpose in five
 ways and read what it says each time, and end with what it cannot
 prove and with what a reader needs to reproduce the result from a
-paper. It takes about twenty minutes and needs nothing beyond tutorial
-1's setup, with matplotlib for the figure as in tutorial 2.
+paper. It takes about forty-five minutes and needs nothing beyond
+tutorial 1's setup, with matplotlib for the figure as in tutorial 2.
 
 The flow is tutorial 2's, changed in two ways a real result needs:
 the gather becomes recorded data that the flow reads rather than
 makes, and a python action measures one number from the filtered
-gather. We use it rather than one of the ten flows under `examples/`
+gather. We use it rather than one of the eleven flows under `examples/`
 because we wrote it line by line in tutorial 2 and its three tasks
 keep every report below short enough to read whole. Every block
 marked as run below is executed in ci by
@@ -45,7 +45,8 @@ on we treat `gather.rsf` as recorded data:
 tx='sqrt(0.16+(x2/2)^2)'                # [s] traveltime at offset x2
 arg="(pi*20*(x1-$tx))^2"                # ricker argument at 20 Hz
 gbmath n1=500 d1=0.004 n2=48 d2=0.025 label2=Offset unit2=km \
-       result="(1-2*$arg)*exp(-$arg)" | gbnoise seed=1 var=0.04 pack=y > gather.rsf
+       result="(1-2*$arg)*exp(-$arg)" |
+    gbnoise seed=1 var=0.04 pack=y > gather.rsf
 ```
 
 The flow reads it, filters it and draws it as tutorial 2 did, and
@@ -165,6 +166,14 @@ host           vm
 ```
 <!-- expect: schema         gabbro.prov/1 -->
 <!-- expect: tool_id        window|bandpass -->
+
+The digests, the key and the times are those of the run this listing
+was pasted from, and ours differ. Every tool writes its name and
+version into the header's history line, so the digest of an RSF file
+changes with each release of the tools, and the digest of a file
+made on another kind of processor can differ in its last bits
+(`docs/guide/provenance.md`). The names and the parameters are the
+part to compare.
 <!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
 <!-- expect: engine_version 3 -->
 <!-- expect: 46 params -->
@@ -277,7 +286,7 @@ head -n 2 gather.rsf
 
 The history names the tools and their parameters, with no digest and
 no clock. That is less than a sidecar says, but it is inside the file
-and survives any copy: here it is the whole command that made the
+and goes with it through any copy: here it is the whole command that made the
 gather.
 
 ## Prove it
@@ -706,11 +715,11 @@ them; in short:
   size and modification time kept changes with nothing to say so.
 - **That a match will last.** One rerun that agrees shows the bytes can
   be made again, not that they always will be. A race between threads,
-  or a read of memory never written, that lands the same way twice
+  or a read of memory never written, that comes out the same way twice
   reads as reproduced. The clock above was caught because it changes
   every run.
 - **A write it was not told about.** A write to a path a parameter
-  names lands in a copy inside the scratch tree; a write to a path
+  names goes to a copy inside the scratch tree; a write to a path
   nothing names, one spelled out in an action's code, reaches the
   original through its link. `gb repro` names every file of the flow
   directory that changed while the rerun ran and exits 1, but it
@@ -811,5 +820,5 @@ agree, with a note on each tool task that its `tool_hash` moved
   through a link, and a run on a cluster.
 - `docs/specs/gabbro-prov-1.md` is the sidecar's normative table, and
   ADR 0021 is the decision behind `gb repro`, its caveats included.
-- `examples/README.md` lists ten flows that the ci gate holds to
+- `examples/README.md` lists eleven flows that the ci gate holds to
   `gb repro` after every change.

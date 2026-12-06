@@ -38,12 +38,15 @@ only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two deltas one sample apart correlate to a spike at lag one**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=5 d1=1 k1=2 | gbcorrelate a.rsf - maxlag=2 | gbdisfil
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=5 d1=1 k1=2 |
+gbcorrelate a.rsf - maxlag=2 |
+gbdisfil
 ```
 
 prints:
@@ -55,7 +58,9 @@ prints:
 **A lag past any overlap is refused**
 
 ```sh
-gbspike n1=3 d1=1 > a.rsf; gbspike n1=3 d1=1 | gbcorrelate a.rsf - maxlag=5
+gbspike n1=3 d1=1 > a.rsf
+gbspike n1=3 d1=1 |
+gbcorrelate a.rsf - maxlag=5
 ```
 
 refuses with:

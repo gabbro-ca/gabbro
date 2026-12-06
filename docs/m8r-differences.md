@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-03 00:15 MST
+Updated 2026-12-03 21:48 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -86,7 +86,7 @@ verified black-box during development.
   frequency parameter.
 - **`convolve` reads its lags from the filter's own axis**: the
   second input's `o1` is the first tap's lag (a causal filter starts
-  at 0, a zero-phase one at a negative origin) and must land on the
+  at 0, a zero-phase one at a negative origin) and must be on the
   data's grid; the interval must match exactly; the output stays on
   the input's grid with transient (zero) edges. There is no lag= or
   mode= parameter to disagree with the file.
@@ -170,7 +170,7 @@ verified black-box during development.
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update
   is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
   edges, stepped by at most one sample per trace per pass, clipped
-  to `pmax=`, and started at `p0=`, which must sit inside the cap;
+  to `pmax=`, and started at `p0=`, which must lie inside the cap;
   the output is grid slope, samples per trace, exactly what `pwd`
   and `pwsmooth` read. The iteration is deterministic and an
   independent numpy rendition reproduces it.
@@ -182,6 +182,48 @@ verified black-box during development.
   edge clips it, so a constant stays constant and a plane wave at
   its own dip passes through unchanged. The slope grammar is
   `pwd`'s exactly.
+
+## Parameters with another name
+
+The parameters of the reference programs that a ported call meets under
+another name here, or not at all. Checked on 2026-12-03 against the
+`--help` of the Madagascar 4.2 programs (names and defaults only; the
+read is logged in `PROVENANCE.md`). A parameter that has the same name
+on both sides is left out, unless its meaning differs.
+
+| program | there | here |
+|---|---|---|
+| `bandpass` | `nplo=`, `nphi=` (default 6 each) | `nlo=`, `nhi=` (default 4 each) |
+| `bandpass` | `phase=y`, minimum phase | none: the filter is zero phase |
+| `nmo`, `inmo` | `velocity=` a file | `vel=` a file, or `v=` one velocity |
+| `nmo`, `inmo` | `half=y` (the default): axis 2 is half offset | none: axis 2 is the full offset |
+| `nmo`, `inmo` | `offset=` a file of offsets | none: offsets come from axis 2 (issue 285) |
+| `mutter` | `slope0=` | `slope=`, or `v0=` as a velocity |
+| `mutter` | `tp=`, `slopep=` (the end of the taper) | `tlen=`, the taper's length in time |
+| `mutter` | `half=`, `hyper=`, `offset=` | none |
+| `headermath` | `output=` the expression | `expr=`; `output=` here names the output file, as on every tool |
+| `headermath` | `key=`, `segy=` | none: the output is one value per trace |
+| `math` | `output=` the expression, `type=complex` | `result=` (or `expr=`); real data only |
+| `dd` | `format=`, `line=` (text output) | `form=ascii`, and `gbdisfil number=` for the layout |
+| `dd` | `ibm=y` | none: `gbconvert` reads and writes IBM floats |
+| `disfil` | `col=` | `number=` |
+| `envelope` | `hilb=y` | `hilbert=y`; there is no `phase=` |
+| `fft1` | `sym=y`, symmetric scaling | `norm=ortho` |
+| `slant` | `adj=y` makes the tau-p panel | the default makes it; `inv=y` goes back to offset |
+| `sort` | `ascmode=y` | `order=asc` |
+| `histogram` | `o1=`, `d1=` of the bins | `min=`, `max=` and `n1=` |
+| `quantile` | `pclip=` one percentage | `pct=`, a list of percentages |
+| `scale`, `threshold` | `pclip=` | none: read the value with `gbquantile` and pass it |
+| `grey`, `wiggle`, `graph` | `pclip=99` | `clip=0.99`, a fraction |
+| `grey`, `wiggle` | `clip=` an amplitude | none: `clip=` here is the fraction above |
+| `grey`, `graph` | `color=` | `cmap=`, a matplotlib name (`grey` only) |
+| `grey`, `wiggle`, `graph` | `scalebar=`, `allpos=`, `bias=`, `minval=`, `maxval=`, `transp=`, `yreverse=`, `xreverse=`, `title=` and the rest of the frame | `title=` alone; the rest is matplotlib through `gabbro.plot` (`docs/guide/looking-at-data.md`) |
+| `add` | `abs=`, `log=`, `sqrt=`, `exp=` | none: `gbmath` |
+| `cat` | `order=`, `space=` | none |
+| `spike` | `l#=`, `p#=` (plane spikes) | none: `gbmath` |
+| `window` | `d#=` | none: `j#=` |
+| `dix` | `rect#=`, `niter=`, `weight=` | none: the inversion is direct |
+| `pwsmooth` | `ns=` | `rect=` |
 
 ## Strictness the reference lacks
 
@@ -277,7 +319,18 @@ verified black-box during development.
 - **A derived origin carries no arithmetic noise.** `pad`, `window`,
   and `reverse` snap the origin they compute to 15 significant
   digits, so `0.2 - 20 * 0.004` is stored as `0.12`, not
-  `0.12000000000000001`; what was typed is stored as typed.
+  `0.12000000000000001`; what was typed is stored as typed. Where the
+  origin cancels (`window min1=0` on an axis from `o1=-2` by
+  `d1=0.01`), it is also rounded at the power of ten at or above
+  $3\varepsilon$ of the larger operand ($\varepsilon$ the double's
+  machine epsilon), twice what the operands as stored can differ from
+  the numbers typed, so it is stored as `0`, not as a residue near
+  $10^{-17}$ that
+  `dispersion` would take for a start before zero; and an axis the
+  tool does not change keeps its `o` and `d` exactly as read, all
+  seventeen digits of a float widened to a double included.
+  *Amended 2026-12-03 21:10 MST: issues #268 and #294; before, every axis went
+  through the snap and a cancelled origin kept the residue.*
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.
@@ -309,7 +362,9 @@ verified black-box during development.
   is no guessing from extensions and no reading a format the call
   did not name; the pairs join rsf with segy, su, and zarr, and
   segy with zarr. The conversion rules are normative in
-  `docs/specs/segy-v1.md` and `docs/specs/chunkstore-v1.md`.
+  `docs/specs/segy-v1.md` and `docs/specs/chunkstore-v1.md`, and
+  `docs/guide/formats.md` walks a read with its header table, says
+  what is not read, and what to do then.
 - **`hdr=` is demanded when reading traces**: the counterpart's
   `tfile=` is optional and the headers quietly vanish without it;
   here dropping them is spelled `hdr=none`. The table is 92 rows to
@@ -342,8 +397,10 @@ verified black-box during development.
 - **The chunked store has no counterpart**: `to=zarr` carries one
   cube with its axes, keys, and history into a Zarr v3 array
   (chunked, compressed, object-store-ready), and the SEG-Y sample
-  formats RSF cannot hold (8-byte floats, wide integers) convert
-  there losslessly instead of being refused outright.
+  formats RSF cannot hold (the 8-byte integers) convert there
+  losslessly instead of being refused outright. An 8-byte float is
+  no longer among them: it converts to RSF as `native_double`, exact
+  both ways (`docs/specs/segy-v1.md`).
 
 ## The flow engine replaces SConstruct
 
@@ -356,6 +413,7 @@ fit; what replaces it is a python API, not an SCons dialect
 | a build file with magic globals | `flow.py` defining `build(f)`, importable and testable |
 | a build rule whose command is a pipe of two programs | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
 | `scons` | `gb run` (`--jobs N` for `scons -jN`) |
+| a build run inside a batch script, or spread over the nodes of a cluster | `gb run --executor slurm` submits one job per task, each waiting on its producers, and exits; `gb run --executor srun` runs the tasks as steps of the allocation it is started in (`docs/tutorials/03-same-flow-on-slurm.md`, `docs/guide/resources-and-executors.md`) |
 | `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
@@ -363,10 +421,22 @@ fit; what replaces it is a python API, not an SCons dialect
 | MD5 of every file, every run (the SCons signature model) | stat-tiered BLAKE2 content digests in `.gabbro/cache.db`, computed only when the stat fingerprint misses; `--verify hash` rehashes everything |
 | a rule that fetches raw data | `f.fetch(...)`: raw data ingested trusted, hashed once and never rehashed until `--verify=hash` (built in phase 4 with `f.map`) |
 | a result figure, drawn by vplot | `f.result(...)` collects targets (phase 4); pictures come from `gbgrey`/`gbwiggle`/`gbgraph` writing png, pdf, or svg (phase 6). vplot stays dead |
+| one rule per shot, made in a loop | `f.map(...)`: one task per element, each with its own key and output, and one job array under SLURM (`docs/tutorials/03-same-flow-on-slurm.md`) |
+| a rule whose command is a python function of our own | `f.add(Task(..., tool='py', action=fn))` (`docs/guide/python-cookbook.md`) |
+| a rule with two targets | a task has one output. A second file is written through the parameter that names it (`gbconvert hdr=`, `gbwinselect keepout=`), and a later task that reads it lists it and the first task's output (`docs/guide/formats.md`, "The same read inside a flow") |
+| one target brought up to date and nothing else | no counterpart: `gb run` brings the whole flow up to date, and takes no target. `gb plan` says which tasks that is, and `gb why <target>` what one target waits for |
+| a rebuild forced whatever the signatures say | no flag: a task runs when something it was made from has changed. To make one output again, `gb clean --targets out.rsf` and then `gb run`, which runs that task and what depends on it |
+| a parameter given on the command line of the build | no counterpart: the numbers are in the flow file, which the examples keep in one dictionary at its top. Editing one runs again exactly the tasks that use it, and `gb why` names it |
+| the commands printed as they run | `gb run` prints none. Every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
+| the message of a command that failed | the run stops with one line that names the task, the stage, and what the tool said; under SLURM each job's output is in `.gabbro/logs/<task>/` |
+| several plots composed into one figure, side by side or one over another | one python function drawing on matplotlib axes (`docs/guide/looking-at-data.md`); there are no movies |
 
 *Amended 2026-09-26 10:44 MDT: the left column names the other package's
 constructs in words and quotes none of its build-file syntax, the
-rule the migration guide keeps (the maintainer, 2026-09-26).*
+rule the migration guide keeps (the maintainer, 2026-09-26).
+Amended again 2026-12-03 by the maintainer: a page may show a build
+file beside its `flow.py`, written for the page and copied from no
+file of the other package; `migrating/build-file-to-flow.md` does.*
 
 A pipeline string there is a `pipeline=[...]` list here, still one
 DAG node, still one shell pipe, intermediates still never on disk.

@@ -3,7 +3,7 @@
 
 # gbwinselect
 
-Keep the windows whose rms sits below a global threshold.
+Keep the windows whose rms is below a global threshold.
 
 ```sh
 gbwinselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf
@@ -14,13 +14,13 @@ Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The
 input is a windowed volume, one window per index of axis 3, and
 each window's rms is taken over every sample of its n1 by n2
 plane. The windows whose rms is at or below one global level
-survive, in their original order, compacted along axis 3; the
+are kept, in their original order, compacted along axis 3; the
 axis keeps its origin and spacing, and keepout= records which
-original indices survived (int, one per survivor) since the
+original indices were kept (int, one per window kept) since the
 header cannot say the spacing is no longer uniform. keep=K sets
 the level at the K-th percentile of the window rms values of this
 input, linearly interpolated as quantile does, so about K percent
-of the windows survive and a tie at the level survives; thresh=T
+of the windows are kept and a tie at the level is kept too; thresh=T
 sets the level in amplitude units instead and overrides keep=,
 which is how a level found on one hour is applied unchanged to
 the rest of a survey. stat=stalta ranks each window by its rms
@@ -35,6 +35,9 @@ statistic the selection used, rms or ratio, one per window in
 input order, before any refusal, so the diagnostic outlives a run
 that keeps nothing; keeping nothing is refused. An axis beyond 3 with
 more than one index is refused; put the windows on axis 3 first.
+So is an input whose axis 2 is labelled Window, as segment writes
+it, since its windows lie where the receivers belong; transp
+plane=23 puts them on axis 3.
 A file input is read twice and never held whole, a few windows
 at a time in the ranking pass and one in the copying pass; a
 piped input is held whole within mem= and spilled to a scratch
@@ -50,23 +53,25 @@ file past it. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `keep=` | float | 60 | percentile of the window rms values that sets the level; windows at or below it survive |
+| `keep=` | float | 60 | percentile of the window rms values that sets the level; windows at or below it are kept |
 | `thresh=` | float | none | the level in amplitude units instead of a percentile; overrides keep= |
 | `stat=` | enum | rms | rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them |
 | `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
 | `drop=` | string | `-` | an int file of window indices to exclude before the level is set |
-| `keepout=` | string | `-` | where to write the surviving windows' original indices: int, n1 = survivors |
+| `keepout=` | string | `-` | where to write the kept windows' original indices: int, n1 = windows kept |
 | `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: float, n1 = windows |
-| `mem=` | float | 70 percent of the memory limit | gigabytes a piped input may be held in; past it the windows are spilled to a scratch file under GB_DATAPATH and the survivors read back from there. a file input is read twice and never held |
+| `mem=` | float | 70 percent of the memory limit | gigabytes a piped input may be held in; past it the windows are spilled to a scratch file under GB_DATAPATH and the kept windows read back from there. a file input is read twice and never held |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
-**Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive**
+**Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect keep=50 | gbdisfil
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect keep=50 |
+gbdisfil
 ```
 
 prints:
@@ -75,10 +80,12 @@ prints:
 0:             1            1            2            2
 ```
 
-**An absolute level keeps only what sits below it**
+**An absolute level keeps only what is below it**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect thresh=1.5 | gbin
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect thresh=1.5 |
+gbin
 ```
 
 prints:
@@ -90,7 +97,9 @@ n3=1           d3=0.1         o3=0          label3="Distance" unit3="km"
 **stat=stalta judges each window against its neighbours**
 
 ```sh
-gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect stat=stalta lta=3 thresh=1 | gbin
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |
+gbwinselect stat=stalta lta=3 thresh=1 |
+gbin
 ```
 
 prints:
@@ -109,6 +118,18 @@ refuses with:
 
 ```
 winselect: no window has rms at or below 0.5; the quietest is 1
+```
+
+**Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last**
+
+```sh
+gbspike n1=8 | gbsegment len=4 hop=2 | gbwinselect keep=50
+```
+
+refuses with:
+
+```
+winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first
 ```
 
 ## References

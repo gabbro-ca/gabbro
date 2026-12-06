@@ -34,13 +34,16 @@ concurrency:
 ## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
 ## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
 ## 2.28 and gcc 8.5). the jobs that need no machine of their own run
-## on the label pool, which agirard-gpu and the two instances on gpu2
-## (ubuntu 24.04, a shared workstation without root, label pool only)
-## carry (the maintainer's word of 2026-12-03, when the queue on
-## agirard-gpu alone ran to hours); the slurm job and the ubuntu24
-## leg of c-core stay on agirard-gpu, which holds the one-node slurm
-## cluster and gh. the day the repository is public, every job
-## moves to github's runners with no edit here: the runs-on
+## on the label pool, which agirard-gpu and five instances on gpu2
+## carry: gpu2-1, gpu2-2 and gpu2-4 to gpu2-6 (ubuntu 24.04, a shared
+## workstation without root; the maintainer's words of 2026-12-03,
+## when the queue on agirard-gpu alone ran to hours, and of
+## 2026-12-04). the slurm job stays on agirard-gpu, which holds the
+## one-node slurm cluster and gh. the ubuntu24 leg of c-core runs on
+## agirard-gpu or on gpu2-3, a sixth instance on gpu2 registered with
+## the labels self-hosted and ubuntu24 only, so that it takes no job
+## that asks for the label Linux. the day the repository is public,
+## every job moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
 ## (github's own guidance on self-hosted runners and public
@@ -157,6 +160,12 @@ jobs:
         run: |
           python3 scripts/check_hardcoded_name.py --self-test
           python3 scripts/check_hardcoded_name.py
+
+      ## the sweep the Makefile runs before each suite removes only a
+      ## suite's stale folders of the user's own, never a fresh one,
+      ## a slurm step's cache or another program's (#389).
+      - name: the temp sweep removes only stale suite folders
+        run: python3 scripts/sweep_tmp.py --self-test
 
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.
@@ -582,7 +591,9 @@ jobs:
       ## against an independent numpy reference, never another
       ## implementation's committed output.
       - name: tools match their numpy references
-        run: python3 -B tests/tools/test_reference.py --build build-make
+        run: |
+          python3 -B tests/tools/test_reference.py --build build-make --self-test
+          python3 -B tests/tools/test_reference.py --build build-make
 
       ## the review's fixtures: each tool against an analytic or
       ## hand-worked answer, not a transcription of its loop.
@@ -591,6 +602,12 @@ jobs:
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
+
+      ## make install into a temporary prefix over a stale link, then
+      ## make uninstall (issues 267, 310); ctest above does the same
+      ## for cmake --install --prefix (issue 300).
+      - name: make install takes away stale links and make uninstall what it placed
+        run: python3 -B tests/install/test_install.py --build build-make
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of

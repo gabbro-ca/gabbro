@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -37,6 +37,23 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "eventmask: %s\n", msg);
+    return 1;
+}
+
+/* segment writes its windows on a new axis 2 labelled Window and
+ * shifts the receivers up; this tool reads receivers on axis 2 and
+ * windows last (qc-chain-v1.md sect. 2), so that layout would be read
+ * with the two swapped. only the exact label segment writes is
+ * matched (issue #366). */
+static int window_on_axis2(const gb_file *in, const char *path)
+{
+    const char *lab = gb_axis_get(in, 2).label;
+
+    if (lab == NULL || strcmp(lab, "Window") != 0) return 0;
+    fprintf(stderr, "eventmask: %s has axis 2 labelled Window, as segment "
+            "writes it, but the QC chain reads receivers on axis 2 and "
+            "windows last; run transp plane=23 first\n",
+            path != NULL ? path : "stdin");
     return 1;
 }
 
@@ -253,6 +270,10 @@ int gb_tool_eventmask(int argc, char **argv)
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
         rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    if (window_on_axis2(in, gbcli_input(&a, 0))) {
+        rc = 1;
         goto done;
     }
 

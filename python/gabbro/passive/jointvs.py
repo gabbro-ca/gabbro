@@ -88,7 +88,7 @@ PARS    = ('th', 'thdeep', 'ndeep', 'hang', 'zbottom', 'zsurf', 'kappa0', 'alpha
            'misssig', 'maskfail', 'halffloor', 'mindisp', 'fdvs', 'fdk', 'vmin', 'vmax', 'kmin',
            'kmax', 'stepcap', 'nhalf', 'nlm', 'niter', 'tolstep', 'tolcost', 'tolrms', 'finaljac',
            'cgtol', 'cgmaxit', 'pcfloor', 'nprobe', 'hutmaxit', 'seed', 'sensanom', 'garda',
-           'gardb', 'dc', 'quiet', 'polish', 'kfloor')
+           'gardb', 'dc', 'quiet', 'polish', 'kfloor', 'alphav', 'startrule')
 
 ## the defaults: the settings of the Kilauea run of record (the
 ## program's PAR with the run3 parameter file over it)
@@ -130,6 +130,11 @@ PAR = {
     'half_floor'   : 'none',     # the half-space Vs floored at the layer 'above' it, at the column's 'max', or 'none'
     'alpha_k'      : 3.0,        # Vp/Vs pull in a cell with a P datum
     'alpha_k_nop'  : 3.0,        # and without one
+    'alpha_v'      : 0.0,        # pull of ln Vs toward the start column (0: none)
+    'start_rule'   : 'file',     # the start column from start= ('file') or the power law through the lambda/3 points ('powerlaw')
+    'start_frac'   : 1.0 / 3.0,  # powerlaw: a phase velocity c at f samples the depth start_frac c / f
+    'start_vr'     : 0.92,       # powerlaw: and the Vs c / start_vr there
+    'start_zhalf'  : 0.5,        # [km] powerlaw: the half space's Vs taken this far below its top
     'k_smooth'     : 1.0,        # Vp/Vs smoothing weight relative to Vs
     'r_nb'         : 2.5,        # [cells] lateral neighbourhood radius
     'lap_norm'     : True,       # the Laplacian as the deviation from the neighbour mean
@@ -551,13 +556,15 @@ def neighbours(cells, r_nb):
     return [[pos[q] for q in ((c['ix'] + dx, c['iy'] + dy) for dx, dy in offs) if q in pos] for c in cells]
 
 
-def operators(cells, par):
+def operators(cells, par, vs0=None):
     '''
     the regularization on the stacked unknowns (cell, then field, then
     layer): the lateral graph Laplacian (rows, cols, vals over the
     cells), the vertical second difference of one cell scaled by the
-    field weights (Kv), the field weights s, the Vp/Vs pull alpha and
-    prior m_k0 per unknown.
+    field weights (Kv), the field weights s, the pull alpha and prior
+    m_k0 per unknown: Vp/Vs toward kappa0 and, under alpha_v, Vs toward
+    the start column vs0 [km/s]. Without alpha_v (constants that lack it
+    count as 0) the Vs half of both is zero, as it was before alpha_v.
     '''
     nc = len(cells)
     nl = len(cells[0]['th'])
@@ -576,8 +583,13 @@ def operators(cells, par):
     for i in range(nl - 2):
         D2[i, i:i + 3] = (1.0, -2.0, 1.0)
     Kv = np.kron(np.eye(2), D2) * s[None, :]
-    alpha = np.array([np.r_[np.zeros(nl), np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])] for c in cells])
-    m_k0  = np.tile(np.r_[np.zeros(nl), np.full(nl, np.log(par['kappa0']))], (nc, 1))
+    av    = par.get('alpha_v', 0.0)
+    if av > 0 and vs0 is None:
+        raise ValueError('the Vs pull alpha_v needs the start column')
+    a_v   = np.full(nl, av) if av > 0 else np.zeros(nl)
+    m_v0  = np.log(vs0) if av > 0 else np.zeros(nl)
+    alpha = np.array([np.r_[a_v, np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])] for c in cells])
+    m_k0  = np.tile(np.r_[m_v0, np.full(nl, np.log(par['kappa0']))], (nc, 1))
     lap   = (np.array(rows, int), np.array(cols, int), np.array(vals, float))
     dlat  = np.bincount(lap[1], weights=lap[2] ** 2, minlength=nc)
     return dict(lap=lap, Kv=Kv, Rv=Kv.T @ Kv, s=s, alpha=alpha, m_k0=m_k0, dlat=dlat, nb=nb,
@@ -588,11 +600,12 @@ def tied_operators(ops, nl):
     '''
     the regularization of the fixed-Vp mode (vpfix=): the unknowns are
     ln Vs alone, so the lateral and vertical smoothing act on the Vs
-    field only and there is no Vp/Vs pull.
+    field only and there is no Vp/Vs pull; the pull of ln Vs toward the
+    start column (alphav=, the Vs half of alpha and m_k0, zero without
+    it) is kept.
     '''
-    nc = ops['alpha'].shape[0]
     Kv = ops['Kv'][:nl - 2, :nl]
-    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=np.zeros((nc, nl)), m_k0=np.zeros((nc, nl)))
+    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=ops['alpha'][:, :nl], m_k0=ops['m_k0'][:, :nl])
 
 
 def tie_rows(J, nl):
@@ -1140,6 +1153,32 @@ def task_cpus():
     return max(1, os.cpu_count() or 1)
 
 
+def powerlaw_start(data, th, par):
+    '''
+    the start column of a single column (D4): ln Vs linear in ln depth
+    through the points of the fundamental Rayleigh phase rows, a phase
+    velocity c at f giving Vs = c / start_vr at the depth start_frac c / f,
+    taken at each layer's mid-depth and start_zhalf below the half
+    space's top, within vmin and vmax.
+
+    Args:
+        data (dict) : the column's rows
+        th   (array): [km] its layers, the half space last
+        par  (dict) : the constants
+
+    Returns:
+        array: Vs [km/s] per layer, the half space last
+    '''
+    k = (data['typ'] == 0) & (data['mode'] == 0)
+    if k.sum() < 3:
+        fail(f'startrule=powerlaw needs three fundamental phase rows; the column has {int(k.sum())}')
+    c    = 1e-3 * data['val'][k]                                      # [km/s]
+    b, a = np.polyfit(np.log(par['start_frac'] * c / data['f'][k]), np.log(c / par['start_vr']), 1)
+    zt   = layer_tops(th)
+    zm   = np.r_[0.5 * (zt[:-1] + zt[1:]), zt[-1] + par['start_zhalf']]
+    return np.clip(np.exp(a + b * np.log(zm)), par['vmin'], par['vmax'])
+
+
 def start_model(cells, vs0, par):
     '''every cell at the start column and Vp/Vs kappa0, (nc, 2 nl)'''
     nl = len(cells[0]['th'])
@@ -1173,10 +1212,10 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
         dict: run, lad, comp (or None), post, sens (each None without
         diag), m0, ops, cells, adata
     '''
-    ops    = operators(cells, par)
     nl     = len(cells[0]['th'])
     if len(vs0) != nl:
         fail(f'the start column has {len(vs0)} layers; the parametrization has {nl}')
+    ops    = operators(cells, par, vs0)
     m0     = start_model(cells, vs0, par) if m_init is None else np.asarray(m_init, float)
     single = len(cells) == 1 and cells[0]['id'] == -1
     adata  = None if single else select(data, data['cell'] == -1)
@@ -1455,7 +1494,7 @@ def par_from(opt):
     for key, name in (('kappa0', 'kappa0'), ('fe_lo', 'felo'), ('fe_hi', 'fehi'), ('fe_win', 'fewin'),
                       ('miss_sig', 'misssig'), ('fd_vs', 'fdvs'), ('fd_k', 'fdk'), ('kmin', 'kmin'), ('kmax', 'kmax'),
                       ('step_cap', 'stepcap'), ('tol_step', 'tolstep'), ('tol_rms', 'tolrms'), ('tol_cost', 'tolcost'),
-                      ('alpha_k', 'alphak'), ('k_smooth', 'ksmooth'), ('r_nb', 'rnb'), ('disc_tol', 'disctol'),
+                      ('alpha_k', 'alphak'), ('alpha_v', 'alphav'), ('k_smooth', 'ksmooth'), ('r_nb', 'rnb'), ('disc_tol', 'disctol'),
                       ('companion_div', 'compdiv'), ('budget_s', 'budget'), ('cg_tol', 'cgtol'), ('pc_floor', 'pcfloor'),
                       ('sens_anom', 'sensanom'), ('gard_a', 'garda'), ('gard_b', 'gardb')):
         p[key] = getf(opt, name, PAR[key])
@@ -1480,6 +1519,11 @@ def par_from(opt):
     p['flat_fallback'] = opt.get('flat', PAR['flat_fallback'])
     if p['flat_fallback'] not in ('keep', 'corner'):
         fail(f'flat={p["flat_fallback"]} is not keep or corner')
+    p['start_rule'] = opt.get('startrule', PAR['start_rule'])
+    if p['start_rule'] not in ('file', 'powerlaw'):
+        fail(f'startrule={p["start_rule"]} is not file or powerlaw')
+    if p['alpha_v'] < 0:
+        fail('alphav= must not be negative')
     p['half_floor'] = opt.get('halffloor', PAR['half_floor'])
     if p['half_floor'] not in ('none', 'above', 'max'):
         fail(f'halffloor={p["half_floor"]} is not none, above or max')
@@ -1634,7 +1678,7 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
         nhalf=6, nlm=3, niter=12, tolstep=1e-3, tolcost=0.002, tolrms=0.0, finaljac=False,
         cgtol=1e-6, cgmaxit=10000, pcfloor=1e-6, nprobe=256, hutmaxit=2000, seed=11, sensanom=0.2,
         garda=0.31, gardb=0.25, dc=0.005, quiet=False, ckpt=None, polish=0, init=None, initk=None,
-        funcs=None, vpfix=None, kfloor=None):
+        funcs=None, vpfix=None, kfloor=None, alphav=None, startrule=None):
     '''
     A shear-velocity volume from phase velocities, array dispersion,
     H/V peaks and refractions: every cell at once, the smoothing
@@ -1651,7 +1695,7 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
 
     Args:
         table     (str or Store): the data: n1 = 7 (frequency [Hz], value, sigma, type, mode, cell, depth [m]), n2 = rows
-        start     (str or Store): the start column: Vs [m/s] per layer, the half space last; must be given
+        start     (str or Store): the start column: Vs [m/s] per layer, the half space last; must be given unless startrule is powerlaw
         cells     (str or Store): the cells: n1 = 5 (ix, iy, x [m], y [m], surface elevation [m]), n2 = cells; the array rows as one column when None
         th        (tuple):        the upper layers' thicknesses [m]
         thdeep    (float):        the thickness of the layers below them [m]
@@ -1719,6 +1763,8 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
         funcs     (str or Store): linear functionals of ln Vs: n1 = 4 (functional, cell, elevation [m], side +1 or -1), n2 = rows; needs cells
         vpfix     (str or Store): a Vp cube [m/s] of init's layout held fixed, at betalat and betaver, nprobe=0 and without funcs
         kfloor    (float):        with vpfix, the least Vp/Vs; kmin when None
+        alphav    (float):        the weight of (ln Vs - ln start)^2 per layer, the pull toward the start column; none when None
+        startrule (str):          file reads start; powerlaw makes the start of a single column (no cells) from its fundamental phase velocities; file when None
 
     Returns:
         (dict): name to store, in this order, each float32 but funcout: out, Vs [m/s] on (layer, x, y) with the run's keys (jointvs_beta_lat, jointvs_rms and the others); kappaout, Vp/Vs; sdout and sdkout, the posterior standard deviation of ln Vs and of ln Vp/Vs; sdbjout, the block-Jacobi standard deviation of ln Vs; sensout and senskout, the sensitivity of Vs and of Vp/Vs (sdkout and senskout zero under vpfix); topout, each layer top's elevation [m]; predout, the prediction and the residual of every row (n1 = 2); compout, the companion's Vs, when companion and a ladder; ladderout, the rungs (n1 = 6), with a ladder; funcout, float64, the functionals (n1 = 6), with funcs
@@ -1732,15 +1778,18 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
     ## th= given as the page's own tuple keeps PAR's thicknesses, as the command line does without th=
     opt   = {k: spelled(given[k]) for k in PARS
              if given[k] is not None and not (k == 'th' and th is TH)}
-    if start is None:
-        fail('start= must be given: the start column, Vs in m/s per layer')
+    if start is None and startrule in (None, 'file'):
+        fail('start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)')
     par   = par_from(opt)
+    if par['start_rule'] == 'powerlaw' and (start is not None or cells is not None):
+        fail('startrule=powerlaw makes the start of a single column: no start= and no cells=')
     data  = read_table(table)
     clist = read_cells(cells) if cells is not None else None
-    st    = store.as_store(start)
-    vs0   = np.asarray(st.array, dtype='=f8').ravel() * 1e-3
-    if np.any(vs0 <= 0):
-        fail('the start column must be positive')
+    if par['start_rule'] == 'file':
+        st  = store.as_store(start)
+        vs0 = np.asarray(st.array, dtype='=f8').ravel() * 1e-3
+        if np.any(vs0 <= 0):
+            fail('the start column must be positive')
     if clist is not None and len(clist) and data['cell'].max() >= len(clist):
         fail(f'a row names cell {data["cell"].max()}; cells= holds {len(clist)}')
     if clist is None and par['depth_mode'] == 'hang_abs' and not np.isfinite(par['z_surf']):
@@ -1754,6 +1803,10 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
         fail(str(e))
     if dropped:
         say('cells dropped, fewer than %d dispersion rows: %d: %s' % (par['min_disp'], len(dropped), '; '.join(dropped)))
+    if par['start_rule'] == 'powerlaw':
+        vs0 = powerlaw_start(cl[0]['data'], cl[0]['th'], par)
+        say('start column: the power law through the lambda/3 points, Vs [m/s] '
+            + ' '.join('%.0f' % (1e3 * v) for v in vs0))
     nd = np.array([len(c['data']['f']) for c in cl])
     say('data: %d rows: %s; cells with data %d, rows per cell %d to %d, with an H/V peak %d, with a P datum %d'
         % (len(data['f']), ', '.join('%s %d' % (TYPES[t], (data['typ'] == t).sum()) for t in np.unique(data['typ'])),
@@ -1891,8 +1944,8 @@ def main(argv):
             fail(f'one data table; got {len(files)}')
         if out in (None, '-', ''):
             fail('the volume is written to a named file: out=vs.rsf or a second positional')
-        if 'start' not in opt:
-            fail('start= must be given: the start column, Vs in m/s per layer')
+        if 'start' not in opt and opt.get('startrule', 'file') == 'file':
+            fail('start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)')
         ## the typed arguments, read in the order par_from() reads them
         kw = {name: opt[name] for name in FILES if opt.get(name)}
         if 'th' in opt:
@@ -1900,7 +1953,7 @@ def main(argv):
         for name in PARS + ('betalat', 'betaver', 'companion'):
             if name not in opt or name == 'th':
                 continue
-            if name in ('hang', 'ladder', 'flat', 'halffloor'):
+            if name in ('hang', 'ladder', 'flat', 'halffloor', 'startrule'):
                 kw[name] = opt[name]
             elif name == 'betas':
                 kw[name] = getlist(opt, name, None)

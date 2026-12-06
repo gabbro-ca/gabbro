@@ -43,7 +43,7 @@ output keeps the input's type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp 0 1 2 at twice the sampling**
 

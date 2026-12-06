@@ -33,6 +33,7 @@ usage = [
     "{gb}jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf",
     "{gb}jointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf",
     "{gb}jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
+    "{gb}jointvs startrule=powerlaw alphav=0.3 zsurf=1090 table.rsf column.rsf",
 ]
 
 description = """
@@ -46,7 +47,8 @@ array row; depth a refraction's refractor depth. A non-positive value
 or sigma, or a refraction without a depth, is refused with the row
 named. cells= holds n1 = 5 (ix, iy, x m, y m, surface elevation m) on
 a regular grid; without it the array rows are one column with its
-surface at zsurf=. start= is the start column, Vs in m/s per layer.
+surface at zsurf=. start= is the start column, Vs in m/s per layer,
+or startrule=powerlaw makes it (D4).
 
 Unknowns: ln Vs and ln(Vp/Vs) per layer per cell, the layers th= and
 ndeep= of thdeep= (m) over a half space, hung from each cell's surface
@@ -54,12 +56,13 @@ with the last finite layer stretched to zbottom= (hang=abs); Gardner
 density. The objective: the squared residuals (ln data - ln
 prediction) over sigma, betalat times the squared lateral Laplacian
 over cells within rnb= cells, betaver times the squared vertical
-second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln
+second difference (Vp/Vs weighted ksmooth=), alphak= times (ln
 Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P
-datum). The forward is rayleigh's kernel; the H/V peak is searched
-within the measured peak over and times fewin=, grown fegrow= times
-by fewin= on the side where the largest ellipticity sits at an end of
-the window; a refraction is the
+datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward
+is rayleigh's kernel; the H/V peak is searched within the measured
+peak over and times fewin=, grown fegrow= times by fewin= on the side
+where the largest ellipticity is at an end of the window; a
+refraction is the
 thickness-weighted mean Vs or Vp over the layer holding the depth and
 refrpm= layers either side; an array row is the mean of the cells'
 predictions. A cell with fewer than mindisp= dispersion rows is
@@ -118,19 +121,27 @@ doc    = "the data table: n1 = 7 (frequency Hz, value m/s or Hz, relative sigma,
 
 [[example]]
 title   = "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used"
-cmd     = "{gb}spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; {gb}spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; {gb}jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf"
+cmd     = '''
+{gb}spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 \
+    mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf
+{gb}spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf
+{gb}jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 \
+    quiet=y t.rsf vs.rsf &&
+grep jointvs_beta_ver vs.rsf'''
 expect  = "jointvs_beta_ver=\"1\""
 
 [[example]]
 title   = "The start column must be said"
-cmd     = "{gb}spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; {gb}jointvs t.rsf vs.rsf"
-expect  = "jointvs: start= must be given: the start column, Vs in m/s per layer"
+cmd     = '''
+{gb}spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf
+{gb}jointvs t.rsf vs.rsf'''
+expect  = "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)"
 refuses = true
 
 [[param]]
 name = "start"
 type = "string"
-doc  = "the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given"
+doc  = "the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given unless startrule=powerlaw"
 
 [[param]]
 name = "cells"
@@ -191,6 +202,19 @@ name    = "alphaknop"
 type    = "float"
 default = "alphak"
 doc     = "the same in a cell without one"
+
+[[param]]
+name    = "alphav"
+type    = "float"
+default = "0"
+doc     = "the weight of (ln Vs - ln start)^2 per layer, the pull toward the start column; 0 is none"
+
+[[param]]
+name    = "startrule"
+type    = "enum"
+choices = ["file", "powerlaw"]
+default = "file"
+doc     = "file reads start=; powerlaw makes the start of a single column (no cells=, no start=): ln Vs linear in ln depth through its fundamental phase velocities, each c at f put at Vs = c/0.92 and depth c/(3f), taken at the layers' mid-depths and 500 m below the half space's top, within vmin= and vmax= (spec sect. 4, D4)"
 
 [[param]]
 name    = "arraypall"
@@ -294,7 +318,7 @@ doc     = "the H/V peak is searched from the measured peak over this to the peak
 name    = "fegrow"
 type    = "int"
 default = "0"
-doc     = "times the H/V search grows by fewin= on the side where its largest ellipticity sits at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak"
+doc     = "times the H/V search grows by fewin= on the side where its largest ellipticity is at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak"
 
 [[param]]
 name    = "felo"

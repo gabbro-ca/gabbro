@@ -317,6 +317,20 @@ def _number(v):
     return x if math.isfinite(x) else None
 
 
+def _flag(v):
+    '''the refine json's fit_ok as a flag, 1 or 0, or None: a json
+    boolean as itself, the numbers 1 and 0 as given, and text that
+    reads as one of them (true or false in any case, or a number, as
+    _number reads it, blanks around it set aside) as that flag; null,
+    a list, an object, NaN, other text or another number is none.'''
+    if isinstance(v, bool):
+        return int(v)
+    if isinstance(v, str) and v.strip().lower() in ('true', 'false'):
+        return int(v.strip().lower() == 'true')
+    x = _number(v)
+    return int(x) if x in (0, 1) else None
+
+
 def _jtext(v, n=40):
     '''a value of the refine json as the json writes it, cut to n
     characters.'''
@@ -383,8 +397,12 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
     family whose name makes no header key (letters, digits and
     underscores, a dot written p) is left out of the header and said
     once through log, naming the file, the key and the value. fit_ok
-    is a flag, written 1 when the json's fit_ok is true by python's
-    truth and 0 otherwise, absent and null among them.
+    is a flag, read by its json form: a json boolean, the numbers 1
+    and 0, and text that reads as one of them (true or false in any
+    case, or a number, blanks around it set aside) are written as that
+    flag, 1 or 0, and null or no fit_ok as 0; anything else (a list,
+    an object, NaN, other text or another number) is left out of the
+    header and said the same way.
 
     Refine output that breaks the driver contract is refused, naming
     the file: a json or an npz that is missing, a json that does not
@@ -490,12 +508,18 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr)
             left.append(f'{k} is {_jtext(v)}, not a json object')
         return v if isinstance(v, dict) else {}
 
+    def flag(v):
+        x = _flag(v)
+        if x is None and v is not None:
+            left.append(f'fit_ok is {_jtext(v)}, not a flag (true or false, 1 or 0)')
+        return 0 if v is None else x
+
     bf, db = obj('best_full'), obj('dbic_at_zbest')
     keys = {'run_name': run_name, 'best_depth_km': num(res.get('best_depth_km'), 'best_depth_km'),
             'delta_lo': d95[0], 'delta_hi': d95[1], 'ess': num(res.get('ess'), 'ess'),
             'gamma_best': num(bf.get('gamma'), 'gamma of best_full'),
             'delta_best': num(bf.get('delta'), 'delta of best_full'),
-            'mw_best': num(bf.get('mw'), 'mw of best_full'), 'fit_ok': int(bool(res.get('fit_ok'))),
+            'mw_best': num(bf.get('mw'), 'mw of best_full'), 'fit_ok': flag(res.get('fit_ok')),
             'nsamples': int(len(w)), 'ndropped': int(ndrop), 'source': js.name}
     for fam, v in db.items():
         k = 'dbic_' + fam.replace('.', 'p')

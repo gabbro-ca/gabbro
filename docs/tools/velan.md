@@ -40,12 +40,15 @@ it. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The 3-4-5 spike gather scores semblance one at its own velocity**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbvelan v0=0.5 dv=0.5 nv=2 rect=1 | gbwindow n2=1 f2=1 f1=3 n1=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |
+gbvelan v0=0.5 dv=0.5 nv=2 rect=1 |
+gbwindow n2=1 f2=1 f1=3 n1=1 |
+gbdisfil
 ```
 
 prints:

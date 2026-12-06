@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -14,6 +14,7 @@
  */
 #include <ctype.h>
 #include <errno.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -149,6 +150,30 @@ double gb_snap(double v)
     if (!isfinite(v)) return v;
     if (snprintf(buf, sizeof buf, "%.15g", v) < 0) return v;
     return strtod(buf, NULL);
+}
+
+double gb_snap_sum(double a, double b)
+{
+    const double s = a + b;
+    const double m = fmax(fabs(a), fabs(b));
+    char         buf[GB_NUM_MAX];
+    int          em, dec;
+    double       r;
+
+    if (!isfinite(s) || m == 0.0) return gb_snap(s);
+
+    /* the operands as doubles are off the decimals they name by up to
+     * 1.5 DBL_EPSILON of the larger (each rounded once, the product
+     * once more): the sum is rounded at the power of ten at or above
+     * 3 DBL_EPSILON of it, where that is coarser than its own 15
+     * digits, so that such an error, under half of it, rounds away. */
+    em = (int)ceil(log10(3.0 * DBL_EPSILON * m));
+    if (s != 0.0 && (int)floor(log10(fabs(s))) - 14 >= em) return gb_snap(s);
+    dec = -em;
+    if (dec < 0 || dec > 340) return gb_snap(s);
+    if (snprintf(buf, sizeof buf, "%.*f", dec, s) < 0) return gb_snap(s);
+    r = strtod(buf, NULL);
+    return r == 0.0 ? 0.0 : gb_snap(r);
 }
 
 /* a token is only accepted when the conversion consumes all of it,

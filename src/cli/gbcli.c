@@ -411,7 +411,7 @@ static int apply_layout(const gb_args *a, gb_error *err)
                                 "binary= takes 'beside' and nothing "
                                 "else; a packed file is pack=y");
         gb_layout_set(GB_LAYOUT_BESIDE);
-        fprintf(stderr, "%s: binary=beside: the binary will sit next "
+        fprintf(stderr, "%s: binary=beside: the binary will be written next "
                         "to the header as a second file; a packed "
                         "file (pack=y) is one file and cannot be "
                         "orphaned\n", a->prog);
@@ -958,14 +958,47 @@ static void json_str(const char *s)
     fputc('"', stdout);
 }
 
+/* a comma list of the registry as json strings, nothing for NULL. */
+static void json_list(const char *s)
+{
+    while (s != NULL && *s != '\0') {
+        const char *c = strchr(s, ',');
+        size_t      n = (c != NULL) ? (size_t)(c - s) : strlen(s);
+        char        buf[128];
+
+        snprintf(buf, sizeof buf, "%.*s", (int)n, s);
+        json_str(buf);
+        s += n;
+        if (c != NULL) {
+            fputc(',', stdout);
+            s++;
+        }
+    }
+}
+
 /* the schema is stable and versioned because the flow engine parses
  * it. adding a field is safe; changing the meaning of one is not, and
  * would need the schema version raised. */
 const char *(*gbcli_build_hash)(const char *name) = NULL;
 
-void gbcli_describe(const gb_tool *tool)
+/* 1 when the tool declares a parameter of this name itself: its own
+ * row is the one that governs (grey's out= is the picture, not the
+ * universal alias of output=), so the universal row is not listed
+ * beside it (issue #256). */
+static int tool_declares(const gb_tool *tool, const char *name)
 {
     int i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->nparams; i++)
+        if (tool->params[i].name != NULL &&
+            strcmp(tool->params[i].name, name) == 0) return 1;
+    return 0;
+}
+
+void gbcli_describe(const gb_tool *tool)
+{
+    int i, first;
 
     printf("{\"schema\":\"" GB_SCHEMA("tool") "\",\"name\":");
     json_str(tool != NULL ? tool->name : "");
@@ -1034,7 +1067,10 @@ void gbcli_describe(const gb_tool *tool)
         fputs("{\"title\":", stdout);  json_str(e->title);
         fputs(",\"cmd\":", stdout);    json_str(e->cmd);
         fputs(",\"expect\":", stdout); json_str(e->expect);
-        printf(",\"refuses\":%s}", e->refuses ? "true" : "false");
+        printf(",\"refuses\":%s", e->refuses ? "true" : "false");
+        fputs(",\"needs\":[", stdout);
+        json_list(e->needs);
+        fputs("]}", stdout);
     }
     fputs("],\"references\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nreferences; i++) {
@@ -1087,8 +1123,10 @@ void gbcli_describe(const gb_tool *tool)
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
-    for (i = 0; i < gb_universal_count; i++) {
-        if (i > 0) fputc(',', stdout);
+    for (i = 0, first = 1; i < gb_universal_count; i++) {
+        if (tool_declares(tool, gb_universal_params[i].name)) continue;
+        if (!first) fputc(',', stdout);
+        first = 0;
         fputs("{\"name\":", stdout);
         json_str(gb_universal_params[i].name);
         fputs(",\"type\":", stdout);
@@ -1160,6 +1198,36 @@ static void row_head(char *head, size_t sz, const gb_param *p,
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
+int gbcli_param_row(const struct gb_tool *tool, int i, char *head,
+                    size_t hsz, char *doc, size_t dsz)
+{
+    const gb_param *p = tool->params;
+    const char     *da, *dz;
+    int             run, pos;
+    size_t          k = 0;
+
+    run = fam_run(p, tool->nparams, i, &pos);
+    if (run > 1)
+        snprintf(head, hsz, "%.*s[%c-%c]%s", pos, p[i].name,
+                 p[i].name[pos], (char)(p[i].name[pos] + run - 1),
+                 p[i].name + pos + 1);
+    else
+        snprintf(head, hsz, "%s", p[i].name);
+    /* the doc of the first member, the varying digit widened to the
+     * family's range, as usage_rows prints it. */
+    da = p[i].doc;
+    dz = p[i + run - 1].doc;
+    for (; *da != '\0' && k + 4 < dsz; da++, dz++) {
+        if (*da != *dz) {
+            doc[k++] = *da;
+            doc[k++] = '-';
+        }
+        doc[k++] = *dz;
+    }
+    if (dsz > 0) doc[k < dsz ? k : dsz - 1] = '\0';
+    return run;
+}
+
 static void usage_rows(FILE *fp, const gb_param *params, int nparams)
 {
     int i, run, pos;
@@ -1224,6 +1292,9 @@ static void usage_body(FILE *fp, const gb_tool *tool)
 /* the parameter reference and the universal options, to fp. */
 static void usage_tail(FILE *fp, const gb_tool *tool)
 {
+    gb_param uni[64];
+    int      i, nuni = 0;
+
     if (tool->nparams > 0 && tool->params[0].name != NULL) {
         fprintf(fp, "\nparameters:\n");
         usage_rows(fp, tool->params, tool->nparams);
@@ -1231,8 +1302,11 @@ static void usage_tail(FILE *fp, const gb_tool *tool)
     if (tool->open_params)
         fprintf(fp, "\nany other key is accepted; the text above "
                 "says what they mean here.\n");
+    for (i = 0; i < gb_universal_count && nuni < 64; i++)
+        if (!tool_declares(tool, gb_universal_params[i].name))
+            uni[nuni++] = gb_universal_params[i];
     fprintf(fp, "\nuniversal options:\n");
-    usage_rows(fp, gb_universal_params, gb_universal_count);
+    usage_rows(fp, uni, nuni);
     fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
             "is it as json.\n", GB_CLI_PREFIX, tool->name,
             GB_CLI_PREFIX, tool->name);
@@ -1245,6 +1319,29 @@ void gbcli_usage(const gb_tool *tool, int full)
     if (full) usage_tail(stderr, tool);
 }
 
+/* an example's command after the prompt, one line of it per line: a
+ * line after the first is set under the first, six spaces in, unless
+ * the line before ends a word in a backslash (a value list broken
+ * mid-word), where a space would split the word when pasted. */
+static void doc_cmd(const char *cmd)
+{
+    const char *s    = cmd;
+    int         glue = 0;
+
+    fputs("    $ ", stdout);
+    for (;;) {
+        const char *nl = strchr(s, '\n');
+        size_t      n  = (nl != NULL) ? (size_t)(nl - s) : strlen(s);
+
+        if (s != cmd && !glue) fputs("      ", stdout);
+        fwrite(s, 1, n, stdout);
+        fputc('\n', stdout);
+        if (nl == NULL) break;
+        glue = n >= 2 && s[n - 1] == '\\' && s[n - 2] != ' ';
+        s    = nl + 1;
+    }
+}
+
 void gbcli_doc(const gb_tool *tool)
 {
     int i;
@@ -1254,11 +1351,16 @@ void gbcli_doc(const gb_tool *tool)
     usage_body(stdout, tool);
     usage_tail(stdout, tool);
     if (tool->nexamples > 0) {
-        printf("\nexamples (each one runs in ci and prints what it says):\n");
+        printf("\nexamples (each one runs in ci with GB_DATAPATH set, and "
+               "prints what it says):\n");
         for (i = 0; i < tool->nexamples; i++) {
             const gb_example *e = &tool->examples[i];
 
-            printf("\n  %s\n    $ %s\n    %s %s\n", e->title, e->cmd,
+            printf("\n  %s\n", e->title);
+            if (e->needs_doc != NULL)
+                printf("    needs: %s\n", e->needs_doc);
+            doc_cmd(e->cmd);
+            printf("    %s %s\n",
                    e->refuses ? "refuses:" : "prints:  ", e->expect);
         }
     }
@@ -1312,6 +1414,8 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
     }
     gbcli_free(&a);
 
+    /* the launcher names the tool in a refusal it prints (PY_BOOT) */
+    setenv("GB_TOOL", name, 1);
     if (!pass_name)
         return gbcli_exec_python(tail, argc - 1, argv + 1);
 

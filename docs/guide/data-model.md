@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-04 17:47 MST
+Updated 2026-12-05 21:15 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -56,7 +56,7 @@ in="stdin"
 The keys, in the order a reader needs them:
 
 - `n1` to `n9` are the axis lengths; `d#` the sampling interval, `o#`
-  the origin, so sample $i$ of axis $k$ sits at $o_k + i\thinspace d_k$;
+  the origin, so sample $i$ of axis $k$ is at $o_k + i\thinspace d_k$;
   `label#` and `unit#` name it. A missing axis has length 1.
 - `data_format` names the element type and byte order; `esize` is the
   bytes per element, and must agree with it.
@@ -135,7 +135,9 @@ header with `@` appended, and records its absolute path in `in=`:
 ```sh
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
 wc -c < split.rsf
-grep '^in=' split.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+export dp=$(cd "$GB_DATAPATH" && pwd -P)  # the spellings the writer records:
+export here=$(pwd -P)                     # resolved, where a link is on the way
+grep '^in=' split.rsf | sed "s|$dp|\$GB_DATAPATH|; s|$here|\$PWD|"
 ```
 
 <!-- output -->
@@ -147,18 +149,26 @@ in="$GB_DATAPATH$PWD/split.rsf@"
 
 The header is a few hundred bytes of text on backed-up storage, and
 the samples went to scratch. The mirror path spells out where the
-header is: here `$GB_DATAPATH` followed by the header's absolute
-directory, because this ran outside the home directory; a header
-under the home directory maps to `$GB_DATAPATH/myhome/` and its path
-below home; a top-level `myhome`, `myhome_` and so on outside the home
-takes one underscore more, so the two never meet. The mapping runs
+header is. Under the home directory, where the setup block above puts
+us, a header maps to `$GB_DATAPATH/myhome/` and its path below home,
+so a reader sees `in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"`.
+The output above is the one the project's checks print: they run this
+page in a temporary directory outside the home, and there the mirror
+is `$GB_DATAPATH` followed by the header's absolute directory. The
+home is the one the password file names, not `$HOME`, so setting
+`HOME` does not move it. A top-level `myhome`, `myhome_` and so on
+outside the home takes one underscore more, so the two never meet.
+Where the home or `GB_DATAPATH` is reached through a symbolic link,
+the path is written as it resolves, which is why the `sed` lines above
+resolve theirs first. The mapping runs
 backwards exactly, which is what lets
 `gb orphans` find binaries whose header is gone:
 
 <!-- run -->
 ```sh
 rm split.rsf
-gb orphans | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
+gb orphans | sed -e "s|$dp|\$GB_DATAPATH|g" \
+    -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
 ```
 
 <!-- output -->
@@ -188,7 +198,7 @@ grep '^in=' beside.rsf
 
 <!-- expect -->
 ```text
-spike: binary=beside: the binary will sit next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
+spike: binary=beside: the binary will be written next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
 beside.rsf
 beside.rsf@
 in="beside.rsf@"
@@ -208,7 +218,9 @@ file:
 
 <!-- run: refuses -->
 ```sh
-python3 -c "b = open('spikes.rsf', 'rb').read(); open('short.rsf', 'wb').write(b[:-4])"
+python3 -c "
+b = open('spikes.rsf', 'rb').read()
+open('short.rsf', 'wb').write(b[:-4])"
 gbattr short.rsf
 ```
 
@@ -292,7 +304,7 @@ local pool: 1 cpus (--jobs)
 ```
 
 The two records are complementary. The history lines travel inside
-the file and survive a copy anywhere, but carry no digests; the
+the file and go with it through any copy, but carry no digests; the
 sidecar carries the digests and the key, and describes the bytes
 currently beside it (a task that fails removes output and sidecar
 together). `gb lineage` draws a file's ancestry from its sidecars, and

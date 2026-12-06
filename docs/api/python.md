@@ -1,9 +1,11 @@
 # The Python API
 
-Updated 2026-12-03 18:10 MST
+Updated 2026-12-04 23:25 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
+Worked recipes for these names are in
+[the python cookbook](../guide/python-cookbook.md).
 
 ## RSF files
 
@@ -129,7 +131,9 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro.flow
     options:
-      members: [Flow, Task, Resources, FlowError]
+      members: [Flow, Task, Resources, FlowError, ALL_CPUS, Cache, ToolInfo,
+                ENGINE_VERSION, ProcError, ProcExecutor, describe,
+                find_tool, local_budget, node_cpus, resolve]
 
 ## Plotting
 

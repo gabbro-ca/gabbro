@@ -103,6 +103,7 @@ int gb_tool_window(int argc, char **argv)
     int           *ridx  = NULL;  /* their 0-based axis-1 indices       */
     int            nrows = 0;
     int            squeeze, named, moved, cut, k;
+    int            to[GB_MAX_DIM];
     int            rc = 0;
 
     gb_error_clear(&e);
@@ -223,8 +224,13 @@ int gb_tool_window(int argc, char **argv)
         }
         oax[ax]    = iax;
         oax[ax].n  = w[ax].n;
-        oax[ax].o  = gb_snap(iax.o + (double)w[ax].f * iax.d);
-        oax[ax].d  = gb_snap(iax.d * (double)w[ax].j);
+        /* what the window does not change is written as it was read
+         * (issue #294); what it derives is snapped, and an origin
+         * that cancels is zero (issue #268). */
+        if (w[ax].f != 0)
+            oax[ax].o = gb_snap_sum(iax.o, (double)w[ax].f * iax.d);
+        if (w[ax].j != 1)
+            oax[ax].d = gb_snap(iax.d * (double)w[ax].j);
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -249,16 +255,22 @@ int gb_tool_window(int argc, char **argv)
     named = nrows > 0;
     for (k = 0; k < gb_key_count(in) && !named; k++)
         named = row_key(gb_key_at(in, k)) > 0;
+    /* where each axis goes under the squeeze below, so the keys bound
+     * to an axis by number follow it (issue #367). */
+    nu = 0;
+    for (ax = 1; ax <= nd; ax++)
+        to[ax - 1] = (!squeeze || oax[ax].n != 1) ? ++nu : 0;
+    for (ax = 1; ax <= nd; ax++)
+        if (to[ax - 1] == 0) to[ax - 1] = nu > 0 ? ++nu : ax;
     if (named && (cut || moved)) {
         int pk = 0;
 
-        if (gb_format_set(out, gb_format_get(in), &e) != 0 ||
-            gb_copy_meta_skip(in, out, "key", &e) != 0 ||
+        if (gb_copy_meta_moved(in, out, to, nd, "key", &e) != 0 ||
             (pk = put_keys(in, out, w[1], rname, nrows, !moved, &e)) != 0) {
             rc = pk == -2 ? 1 : gbcli_fail("window", &e);
             goto done;
         }
-    } else if (gb_copy_meta(in, out, &e) != 0) {
+    } else if (gb_copy_meta_moved(in, out, to, nd, NULL, &e) != 0) {
         rc = gbcli_fail("window", &e);
         goto done;
     }

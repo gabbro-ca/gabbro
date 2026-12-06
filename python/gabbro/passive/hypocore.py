@@ -839,7 +839,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         use  = (w > 0) & act[ei] & act[ej]
         idx  = np.flatnonzero(use)
         if len(idx) == 0:
-            fail(f'no differential time survives iteration {it}: lower mindt= or raise cut=')
+            fail(f'no differential time remains after iteration {it}: lower mindt= or raise cut=')
         col = -np.ones(n_ev, int)
         col[act] = np.arange(act.sum())
         na  = int(act.sum())

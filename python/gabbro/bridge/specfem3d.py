@@ -74,7 +74,7 @@ import shlex
 import shutil
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -92,6 +92,8 @@ NGLL     = 5                                  # GLL points per element edge
 GLL_GAP  = (1.0 - math.sqrt(3.0 / 7.0)) / 2.0 # smallest GLL spacing per element size
 DYNE_CM  = 1.0e7                              # [dyne cm] per [N m]
 SOLVED   = 'End of the simulation'            # the solver's closing line
+INT4     = 2 ** 31 - 1                        # the largest four-byte signed integer
+NONFIN   = ('NaN', 'Infinity', '-Infinity')   # deck.json's text of a float not finite
 SURVEY   = ('SurveySettings', 'SurveyModel', 'read_survey_model', 'check_survey',
             'write_survey', 'import_survey', 'survey_records')
 
@@ -822,13 +824,17 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     refused; the highest inner interface, the model top, a source's
     depth and the checks of the top layer when an elevation is; the
     start and the top of the model and every check per layer when its
-    z axis is; and a check per layer whose limit is refused. The
+    z axis is; a check per layer whose limit is refused; and the ratio
+    vp/vs and every check per layer when vp, vs and rho are not on one
+    grid (their axes or the shapes of their arrays differ), which is
+    refused naming the three. The
     checks per layer are made only when no check of the geometry or
     the model refuses the deck, whose table would mislead. A value
     that only the runs read and that cannot work (_run_values: f_unit
     or force_stf for the force runs, a zero m0_unit for the moment
     runs) is not refused here: it warns, and write_source refuses the
-    runs that read it.
+    runs that read it. A step count above INT4 builds and warns,
+    naming NSTEP, t_rec and dt (issue #329).
 
     Args:
         mesh      (Mesh)    : the block
@@ -906,6 +912,19 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
         if zt >= float(tz.min()):
             bad.append(f'the highest inner interface ({zt:.1f} m) reaches '
                        f'the lowest topography ({float(tz.min()):.1f} m)')
+    ## the three cubes on one grid, as write_tomography writes them: the
+    ## shapes of their arrays and each axis, by its n alone where an
+    ## origin or a spacing is refused (_grids). vs and rho are read at
+    ## vp's nodes only when they share it (issue #330)
+    shapes = {k: np.shape(model[k][0]) for k in ('vp', 'vs', 'rho')}
+    grids  = {k: [tuple(ax) if grid_ok(a) else ax[2] for a, ax in zip('xyz', model[k][1])]
+              for k in ('vp', 'vs', 'rho')}
+    one    = shapes['vp'] == shapes['vs'] == shapes['rho'] and grids['vp'] == grids['vs'] == grids['rho']
+    if not one:
+        bad.append('vp, vs and rho are on different grids: '
+                   + '; '.join(f'{k} on the axes (o, d, n) {[tuple(ax) for ax in model[k][1]]} in an '
+                               f'array of shape {shapes[k]}' for k in ('vp', 'vs', 'rho'))
+                   + '; the three must share one grid')
     ## the model: SI, physical, and covering the block
     for name in ('vp', 'vs', 'rho'):
         a = model[name][0]
@@ -924,8 +943,8 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
         if model['rho'][0].max() < 100.0:
             bad.append(f'rho reaches only {model["rho"][0].max():g}: g/cm^3, '
                        f'not kg/m^3; convert first')
-        r = vp / vs
-        if r.min() <= math.sqrt(4.0 / 3.0):
+        r = vp / vs if one else None
+        if r is not None and r.min() <= math.sqrt(4.0 / 3.0):
             bad.append(f'vp/vs falls to {r.min():.3f}, at or below sqrt(4/3) '
                        f'(a negative bulk modulus)')
     ## along each axis of the model that passed
@@ -947,6 +966,13 @@ def check_deck(mesh, frame, settings, model, top, stations, positions=()):
     ## the run's time axes
     if ok('dt', 't_rec') and settings.nstep < 1:
         bad.append(f'dt={settings.dt} and t_rec={settings.t_rec} give no time step')
+    ## a step count above a four-byte integer builds with a warning: what
+    ## the solver reads NSTEP into we haven't clarified yet (issue #329)
+    elif ok('dt', 't_rec') and settings.nstep > INT4:
+        warn.append(f'NSTEP = {settings.nstep}, the steps of t_rec = {settings.t_rec!r} s at '
+                    f'dt = {settings.dt!r} s, written as NSTEP and NTSTEP_BETWEEN_OUTPUT_SEISMOS '
+                    f'of both Par_files, is above 2^31 - 1 = {INT4}, the largest four-byte '
+                    f'signed integer; whether xspecfem3D reads it into one we haven\'t clarified yet')
     if ok('dt', 'dt_sample') and (abs(settings.nsample * settings.dt - settings.dt_sample)
                                   > 1e-9 * settings.dt_sample):
         bad.append(f'dt_sample={settings.dt_sample} is not a multiple of '
@@ -1226,6 +1252,48 @@ def write_force(path, settings, x, y, depth_km, comp):
     Path(path).write_text('\n'.join(rows) + '\n')
 
 
+def _json_text(v):
+    '''
+    v as deck.json records it, RFC 8259 json: a float that is not
+    finite as the text that names it (NONFIN), through dicts, lists
+    and tuples; every other value as it is.
+    '''
+    if isinstance(v, dict):
+        return {k: _json_text(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_text(x) for x in v]
+    if isinstance(v, float) and not math.isfinite(v):
+        return NONFIN[0] if math.isnan(v) else NONFIN[1 if v > 0 else 2]
+    return v
+
+
+def _json_dumps(v, default):
+    '''the text of deck.json: v as _json_text records it, a value json
+    does not take through default and then _json_text.'''
+    return json.dumps(_json_text(v), indent=1, allow_nan=False,
+                      default=lambda o: _json_text(default(o))) + '\n'
+
+
+def _json_number(v):
+    '''
+    v of deck.json where a number is expected, read back: the text of
+    a float that is not finite (NONFIN) as that float, through dicts
+    and lists.
+    '''
+    if isinstance(v, dict):
+        return {k: _json_number(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_json_number(x) for x in v]
+    return float(v) if isinstance(v, str) and v in NONFIN else v
+
+
+def _numbers_of(cls, rec):
+    '''the fields of a dataclass cls that deck.json records in rec,
+    each read by _json_number but text and dicts.'''
+    text = {f.name for f in fields(cls) if f.type in (str, dict)}
+    return {k: v if k in text else _json_number(v) for k, v in rec.items()}
+
+
 def _settings_of(d):
     '''the settings, mesh and frame a deck.json records.'''
     man = json.loads(Path(d, 'deck.json').read_text())
@@ -1233,7 +1301,11 @@ def _settings_of(d):
         raise Specfem3dError(f'{d} holds a survey (the spec\'s sect. 11), whose source is '
                              f'written with it; write_source writes the earthquake mode\'s '
                              f'runs')
-    return Settings(**man['settings']), Mesh(**man['mesh']), Frame(**man['frame']), man
+    for part in ('checks', 'tomography'):
+        if part in man:
+            man[part] = _json_number(man[part])
+    return (Settings(**_numbers_of(Settings, man['settings'])), Mesh(**_numbers_of(Mesh, man['mesh'])),
+            Frame(**_numbers_of(Frame, man['frame'])), man)
 
 
 def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
@@ -1241,7 +1313,8 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     '''
     Check and write the deck of one model: the tomography file, the
     mesher files, STATIONS and its map, the two Par_files, and
-    deck.json, which records every input and the checks.
+    deck.json, which records every input and the checks, a float that
+    is not finite as the text NaN, Infinity or -Infinity (_json_text).
 
     Args:
         root              (str)     : the deck folder (DATA/ and
@@ -1299,7 +1372,7 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
            'stations': nsta, 'tomography': tomo, 'checks': rep,
            'conventions': 'docs/specs/specfem3d-bridge-v1.md',
            'seconds': round(time.time() - t0, 1)}
-    (root / 'deck.json').write_text(json.dumps(man, indent=1, default=float) + '\n')
+    (root / 'deck.json').write_text(_json_dumps(man, float))
     return man
 
 

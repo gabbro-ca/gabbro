@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -47,6 +47,9 @@ class LockHeld(Exception):
 class RunLock:
     def __init__(self, workdir, verb, argv=None):
         self.path = Path(workdir) / LOCK
+        ## removed by this, so a python action that moved the process
+        ## elsewhere does not leave the lock behind (issue #279)
+        self.abs  = Path(os.path.abspath(self.path))
         self.verb = verb
         self.argv = list(sys.argv[1:] if argv is None else argv)
         self.held = False
@@ -131,7 +134,7 @@ class RunLock:
         if self._prev is not None:
             signal.signal(signal.SIGTERM, self._prev)
             self._prev = None
-        self.path.unlink(missing_ok=True)
+        self.abs.unlink(missing_ok=True)
 
     def _holder(self):
         '''who holds the lock, and the inode of the file that says so,

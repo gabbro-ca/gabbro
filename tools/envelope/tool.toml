@@ -51,7 +51,11 @@ expect  = "0:             1            1            1            1            1"
 
 [[example]]
 title   = "The quadrature of that cosine is the sine"
-cmd     = "{gb}math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | {gb}envelope hilbert=y | {gb}threshold value=1e-6 | {gb}disfil"
+cmd     = '''
+{gb}math n1=8 d1=1 result="cos(2*pi*x1/4)" |
+{gb}envelope hilbert=y |
+{gb}threshold value=1e-6 |
+{gb}disfil'''
 expect  = "0:             0            1            0           -1            0"
 
 [[param]]

@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-04 23:18 MST
+Updated 2026-12-05 21:15 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -596,6 +596,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 1. **`stat` fingerprint** `(dev, inode, size, mtime_ns)` cached in a local SQLite `.gabbro/cache.db`. If it matches, reuse the previously computed content hash. This is what `ccache` and `bazel` do.
 2. **Full content hash** with xxHash3 (multi-GB/s) computed lazily, only when the stat fingerprint misses.
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
+
+*Amended 2026-12-04 17:40 MST (issue #334, recording issue #221 and ADR 0008): a filesystem that keeps whole seconds (HFS+, BeeGFS) gives every write in one second that second's time, so a file rewritten in place at its own size in the second it was fingerprinted keeps `(dev, inode, size, mtime_ns)` with nothing put back. A whole-second time is therefore kept in a fingerprint only once the clock is two seconds past it (`settled()` and `SETTLE_NS` in `python/gabbro/flow/cache.py`), whether the fingerprint follows a read (`Cache.content_hash`) or the digest taken as an output was written (`Cache.remember`, ADR 0019). Until then the row keeps the digest without a time, which no stat matches, so tier 1 does not reuse it: the content hash is computed at each look until the time is two seconds old, and once more at the first look after that, although the file's fingerprint has not moved. A time with a fraction of a second is kept at once, so items 1 and 2 hold as written where times have one. Adversarial scenarios a38 to a40 hold the engine to this.*
 
 A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed by the stat tier. `--verify=hash` beats trust (item 3 above): a content-trusted input is rehashed and a stat-trusted one is re-stat'ed, still never read.
 

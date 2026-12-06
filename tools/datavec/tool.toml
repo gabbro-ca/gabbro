@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -75,12 +76,20 @@ doc    = "the maps and tables are named: eik=, eikscat=, eikhits= and recs= must
 
 [[example]]
 title   = "One station on a two-cell grid, one band of eikonal phase: one phase row"
-cmd     = "{gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; {gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; {gb}datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf
+{gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf
+{gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf
+{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf
+{gb}datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&
+grep datavec_rows t.rsf'''
 expect  = "datavec_rows=\"1\""
 
 [[example]]
 title   = "The eikonal maps must be said"
-cmd     = "{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; {gb}datavec recs=r.rsf t.rsf"
+cmd     = '''
+{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf
+{gb}datavec recs=r.rsf t.rsf'''
 expect  = "datavec: eik= must be given"
 refuses = true
 

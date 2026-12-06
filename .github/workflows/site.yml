@@ -77,7 +77,16 @@ jobs:
           test "$dt" -lt 180
 
       - name: every page from a tracked file, every link resolving, the index true
-        run: python3 -B scripts/check_site.py --build build-make
+        run: |
+          python3 -B scripts/check_site.py --self-test
+          python3 -B scripts/check_site.py --build build-make
+
+      ## built as `mike deploy dev` builds it, the 404 page loads its
+      ## files from /dev/, the directory the version is served from (#276)
+      - name: the 404 page of a version, as mike builds it
+        run: |
+          MIKE_DOCS_VERSION=dev NO_MKDOCS_2_WARNING=1 python3 -B -m mkdocs build --quiet --site-dir build-site/version-dev
+          python3 -B scripts/check_site.py --site build-site/version-dev --base /dev/
 
       - name: the brand swaps with two lines (gate 9c)
         run: python3 -B scripts/check_brand.py
@@ -153,3 +162,19 @@ jobs:
             NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases dev latest
             NO_MKDOCS_2_WARNING=1 mike set-default --push latest
           fi
+
+      ## github pages answers a missing address with /404.html at the
+      ## root of gh-pages, where mike writes none. latest's names its
+      ## files and links by addresses inside a version directory (/dev/,
+      ## which latest is a copy of), so it serves there as it is (#276)
+      - name: the 404 page at the root of the host
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git worktree add "$RUNNER_TEMP/gh-pages" gh-pages
+          cd "$RUNNER_TEMP/gh-pages"
+          cp latest/404.html 404.html
+          git add 404.html
+          git diff --cached --quiet || {
+            git commit -m "404.html at the root, from latest" &&
+            git push origin gh-pages; }
+          cd - && git worktree remove "$RUNNER_TEMP/gh-pages"
