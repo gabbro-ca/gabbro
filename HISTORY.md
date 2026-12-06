@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `83daef66` (2026-12-06) tools: the 67 files a tool reads whole through a parameter carry file = "in", so a call that names one as its output is refused
 - `fd16d1b3` (2026-12-06) cli: two side outputs of one call that name one file are refused, in the sentence of a side output
 - `c0f1cc7f` (2026-12-06) tools: every file a tool writes through a parameter carries file = "out", curves= and ref= of pickheatmap carry file = "in", and a gate holds the key to the source
 - `f4cde54c` (2026-12-06) cli: a parameter that names a file says so with file = "in" or "out" in its tool.toml, and the same-file rule reads that key
