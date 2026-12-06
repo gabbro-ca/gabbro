@@ -2485,15 +2485,16 @@ class Flow:
         output removed; a python action cannot be stopped in its
         thread, so the tasks running are waited for, said in a line,
         and recorded when they finish. a second interrupt ends the
-        wait, and what is still running has its output removed.
-        returns the Interrupted the cli reports.'''
+        wait, and what is still running has its output removed; one
+        that comes while the wait is being said ends it the same way
+        (issue #427). returns the Interrupted the cli reports.'''
         names = [t.name for t, *_ in running.values()]
         left  = dict(running)
-        if not all(f.done() for f in left):
-            print(f'interrupted; waiting for the task(s) running to '
-                  f'finish: {" ".join(names)} (interrupt again to stop '
-                  f'without them)', file=sys.stderr, flush=True)
         try:
+            if not all(f.done() for f in left):
+                print(f'interrupted; waiting for the task(s) running to '
+                      f'finish: {" ".join(names)} (interrupt again to stop '
+                      f'without them)', file=sys.stderr, flush=True)
             for fut in list(left):
                 t, t0, _, _, parts = left[fut]
                 try:

@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -62,7 +63,8 @@ from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
                          FlowError, ProcError, ProcExecutor, Task, ToolInfo,
                          describe, resolve)
 from gabbro.flow import cache as cache_mod                         # noqa: E402
-from gabbro.flow.graph import ActionError                          # noqa: E402
+from gabbro.flow import graph as graph_mod                         # noqa: E402
+from gabbro.flow.graph import ActionError, Interrupted             # noqa: E402
 
 fails  = []
 checks = 0
@@ -424,6 +426,59 @@ def read_once(sw):
           w.waits == [] and kept(c, f) == (None,),
           f'waits {w.waits}, row {kept(c, f)}')
     c.close()
+
+
+def second_interrupt(sw):
+    '''a second interrupt that comes while the wavefront says it is
+    waiting for the tasks running ends the run as one that comes
+    during the wait does (issue #427): the Interrupted naming the task
+    and saying it was left, its output removed, not a bare
+    KeyboardInterrupt with the partial output kept. no signal is
+    sent: the first interrupt is raised from the wavefront's wait once
+    the task has written and holds, the second from the print of the
+    waiting line, the two statements a signal would reach. the task
+    is run by an executor of the test's own, in a thread of the pool
+    as a python action is.'''
+    sw.mkdir(parents=True)
+    began, go = threading.Event(), threading.Event()
+    said      = []
+
+    class Holds:
+        def run(self, task, **kw):
+            Path(task.output).write_text('partial\n')
+            began.set()
+            go.wait(60)
+
+    def first(*a, **k):
+        began.wait(60)
+        raise KeyboardInterrupt
+
+    def second(*a, **k):
+        said.append(str(a[0]) if a else '')
+        raise KeyboardInterrupt
+
+    f = Flow(workdir=sw / '.gabbro')
+    f.tool(ToolInfo(name='stub', tool_id='stub@1', binary_hash='0' * 64))
+    f.add(Task(name='held', tool='stub', inputs=[],
+               output=str(sw / 'held.txt')))
+    real = graph_mod.wait
+    graph_mod.wait, graph_mod.print = first, second
+    try:
+        f.run(executor=Holds(), jobs=2)
+        err = None
+    except BaseException as exc:                              # noqa: BLE001
+        err = exc
+    finally:
+        graph_mod.wait = real
+        del graph_mod.print
+        go.set()
+    check('a second interrupt at the waiting line ends the run as the '
+          'second interrupt does',
+          isinstance(err, Interrupted) and err.running == ['held']
+          and err.abandoned == ['held'] and not (sw / 'held.txt').exists()
+          and len(said) == 1 and said[0].startswith('interrupted; waiting'),
+          f'{type(err).__name__} {vars(err) if err else ""}, said {said}, '
+          f'output kept: {(sw / "held.txt").exists()}')
 
 
 def main():
@@ -1333,6 +1388,7 @@ def main():
     stderr_kept(build, work / 'stderr')
     plain_stdin(work / 'stdin')
     read_once(work / 'settle')
+    second_interrupt(work / 'second')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
