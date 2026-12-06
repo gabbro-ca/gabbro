@@ -22,12 +22,17 @@ build is installed with `cmake --install DIR --prefix P`: its
 modulefile names P/bin, not the prefix cmake was configured with
 (issue 300), the stale link goes, and install_manifest.txt names every
 file and link it placed, so removing those leaves nothing of ours.
+With both, the two trees are compared: they differ by the shared libgb
+and its versioned names alone, which cmake installs beside the archive
+(GB_SHARED) and make does not, and docs/getting-started.md says so
+(issue 299).
 
 Nothing is installed outside a temporary directory (TMPDIR). stdlib
 only.
 
     python3 -B tests/install/test_install.py --build build-make
     python3 -B tests/install/test_install.py --cmake build --no-make [--cmake-bin cmake]
+    python3 -B tests/install/test_install.py --build build-make --cmake build    both, compared
     ctest --test-dir build -R install_prefix     the same, from ctest
 '''
 import argparse
@@ -145,7 +150,9 @@ def make(args, env=None):
 
 
 def by_make(build, work):
-    '''make install and make uninstall, plain and with DESTDIR.'''
+    '''make install and make uninstall, plain and with DESTDIR; what the
+    plain install placed, relative to its prefix.'''
+    placed = set()
     for tag in ('make install', 'make install DESTDIR'):
         if tag.endswith('DESTDIR'):
             dest   = work / 'dest'
@@ -158,8 +165,10 @@ def by_make(build, work):
             extra  = []
         foreign = plant(top)
         if make(['install', f'BUILD={build}', f'PREFIX={prefix}'] + extra).returncode != 0:
-            return
+            return placed
         held(tag, top, prefix)
+        if not extra:
+            placed = entries(top) - foreign
         make(['uninstall', f'BUILD={build}', f'PREFIX={prefix}'] + extra)
         left = entries(top) - foreign
         check(f'{tag}: make uninstall leaves no file of ours', not left, sorted(left)[:10])
@@ -180,10 +189,12 @@ def by_make(build, work):
         for n in ('zzstale', 'zzother'):
             if os.path.lexists(bdir / f'{CLI}{n}'):
                 os.unlink(bdir / f'{CLI}{n}')
+    return placed
 
 
 def by_cmake(cbuild, cmake, work):
-    '''cmake --install --prefix, and the manifest it writes.'''
+    '''cmake --install --prefix, and the manifest it writes; what it
+    placed, relative to its prefix.'''
     prefix  = str(work / 'cmake-prefix')
     top     = Path(prefix)
     foreign = plant(top)
@@ -191,12 +202,45 @@ def by_cmake(cbuild, cmake, work):
                        capture_output=True, text=True)
     if r.returncode != 0:
         check('cmake --install', False, r.stderr.strip()[-400:])
-        return
+        return set()
     held('cmake --install --prefix', top, prefix)
     names = {os.path.relpath(x, prefix) for x in (Path(cbuild) / 'install_manifest.txt').read_text().split('\n') if x}
     ours  = entries(top) - foreign
     check('cmake --install: the manifest names every file and link placed', ours == names,
           f'not named {sorted(ours - names)[:10]}, named and absent {sorted(names - ours)[:10]}')
+    return ours
+
+
+## the shared library cmake installs beside the archive and make does
+## not (GB_SHARED in src/libgb/CMakeLists.txt): lib/libgb.so,
+## libgb.so.0, libgb.so.0.1.0, or the same names in .dylib
+SHARED_RE = r'lib/{lib}(\.so(\.\d+)*|(\.\d+)*\.dylib)'
+## the sentence of docs/getting-started.md that names the difference
+PAGE_SAYS = 'also places the shared libgb'
+
+
+def compared(made, cmade):
+    '''
+    The two install trees differ by the shared library alone, and the
+    page names that difference (issue 299).
+
+    Args:
+        made  (set): what make install placed, relative to its prefix
+        cmade (set): what cmake --install placed, relative to its prefix
+    '''
+    import re
+    lib    = meta('c_library')
+    shared = re.compile(SHARED_RE.format(lib=re.escape(lib)) + '$')
+    extra  = sorted(cmade - made)
+    check('make and cmake install the same tree, but for the shared library',
+          not (made - cmade) and all(shared.match(x) for x in extra),
+          f'make alone {sorted(made - cmade)[:10]}, cmake alone '
+          f'{[x for x in extra if not shared.match(x)][:10]}')
+    check('cmake installs the shared library', any(shared.match(x) for x in extra),
+          f'cmake alone {extra[:10]}')
+    page = (ROOT / 'docs' / 'getting-started.md').read_text()
+    check('docs/getting-started.md names the shared library the cmake install adds',
+          PAGE_SAYS in ' '.join(page.split()), f'no sentence holding {PAGE_SAYS!r}')
 
 
 def main():
@@ -208,10 +252,13 @@ def main():
     a = ap.parse_args()
     work = Path(tempfile.mkdtemp(prefix='gb-install-'))
     try:
+        made = cmade = None
         if not a.no_make:
-            by_make(a.build, work)
+            made = by_make(a.build, work)
         if a.cmake:
-            by_cmake(Path(a.cmake).resolve(), a.cmake_bin, work)
+            cmade = by_cmake(Path(a.cmake).resolve(), a.cmake_bin, work)
+        if made and cmade:
+            compared(made, cmade)
     finally:
         if fails:
             print(f'test_install: left in {work}', file=sys.stderr)

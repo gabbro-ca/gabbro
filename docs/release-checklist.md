@@ -1,19 +1,35 @@
-# Release checklist: 0.1.0, the first public release
+# Release checklist: 1.0.0, the first public release
 
-Updated 2026-11-29 23:25 MST
+Updated 2026-12-05 00:45 MST
 
 The one-time path from a private tree to the first public release,
-0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
-`docs/phase-10-handoff.md` sect. 3 hold the reasons. Every release
+1.0.0, in order, and who does each step. `PLAN.md` phase 10 and
+`docs/phase-10-handoff.md` sect. 3 hold the reasons, and issue #102
+holds the order of the steps, which sect. 2 follows. Every release
 after it follows [maintaining.md](maintaining.md), "Each release";
 the repository settings are its "Once, at going public". A box is
 ticked by the pull request that does the step, with its date.
 
-*Ruled 2026-11-29, the maintainer: the first public release is 0.1.0,
-on 2026-12-01, where this page said 1.0.0 until 2026-11-29 23:18 MST.
-[versioning.md](versioning.md) sect. 8 says why, and how a release
-before 1.0.0 is numbered; issue #99 holds the five conditions of
-1.0.0. The steps below are unchanged but for the number.*
+*Ruled 2026-12-03, the maintainer: the first public release is 1.0.0,
+once the issues that can be fixed are fixed, and he names the day.
+This page said 1.0.0 until 2026-11-29 23:18 MST and 0.1.0, on
+2026-12-01, from then until 2026-12-03 14:31 MST.
+[versioning.md](versioning.md) sect. 8 says why; issue #99 records
+the five conditions that the ruling of 2026-11-29 had set and where
+each stood.*
+
+*Amended 2026-12-05 00:45 MST: sect. 2 gives the steps of issue #102,
+with its numbers and in its order, where it gave the maintainer's
+seven steps until then. Two changes of 2026-12-03 are in it: the
+hosted ci run (#56) comes after going public, since the Actions
+minutes of the private repositories were used up that day (#314),
+and `release.yml`, disabled with them, is enabled again before the
+tag, on the maintainer's word and for the release alone. Step 10
+gives the edit of the tag day. Issues #56 to #62 cite the old
+numbers: old step 1 (PyPI) is step 3, 2 (public) is 6 and 8, 3 (the
+site) is 5 and 9, 4 (the release entry) is 4 and 10, 5 (the tag) is
+11 and 12, 6 (the paper) is 13, and 7 (conda-forge) is after the day.
+The hosted run's box, the last of sect. 1 until then, is step 7.*
 
 ## 1. In the tree, before going public
 
@@ -27,8 +43,9 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
 - [x] CI off the maintainer's machines once public (#21, #22),
   coverage (#23), and the cpu/gpu agreement gate run nightly on the
   card's machine (gabbro-passive #9), 2026-11-10.
-- [x] The version is 0.1.0 in `src/libgb/include/gb/version.h` and
-  its copies, 2026-11-29 (it was 1.0.0 there from 2026-11-10).
+- [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
+  its copies, 2026-12-03 (it was 1.0.0 there from 2026-11-10 and
+  0.1.0 from 2026-11-29).
 - [x] The conda-forge recipe, drafted in the repository (item 4),
   `packaging/conda-forge/`, 2026-11-10.
 - [x] The siblings' CI off the maintainer's machines once public, as
@@ -46,56 +63,125 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
   information does not gate the release.
 - [x] The history sweep of every repository going public, and the
   ruling on its findings (sect. 3), 2026-11-10.
-- [ ] The day before: ci run by hand with **hosted** ticked, green
-  ([maintaining.md](maintaining.md), "Once, at going public"). A
-  first run on 2026-11-10 was green in all five repositories (the
-  core's run 42967065798, every job on github's runners, and
-  gabbro-passive's nightly with it); run it again the day before.
 
-## 2. The maintainer's steps, in order
+## 2. The steps, in order
 
-1. **PyPI.** A trusted publisher on the `gabbro` project: owner
-   `gabbro-ca`, repository `gabbro`, workflow `release.yml`,
-   environment `pypi`.
-2. **Public.** Make the repositories public (all but
-   gabbro-workshop-2027), then the settings of
-   [maintaining.md](maintaining.md), "Once, at going public",
-   Zenodo's link to the core among them, before any tag. Push the
-   code of conduct to `gabbro-ca/.github` (the organisation's public
-   profile repository; committed in its local clone and held, so
-   every repository shows it from going public, not before).
-3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`,
-   and point `docs.gabbro.ca` at it: a Cloudflare DNS record `docs`,
-   CNAME to `gabbro-ca.github.io`, DNS only, and the custom domain
-   `docs.gabbro.ca` in this repository's Settings, Pages. Then merge
-   the front door at `gabbro.ca` (branch `full-site` of
-   `gabbro-ca/gabbro.ca`, moved there from `aaronjgirard/gabbro` on
-   2026-11-11): install, documentation,
-   packages, community, cite and about, every address in its
-   `_variables.yml`. Its draft release post goes live in step 5.
-4. **The release entry.** HISTORY.md's Releases section gets
-   `- v0.1.0 (YYYY-MM-DD): ...` with the day's date, and
-   `CITATION.cff` gets `date-released: YYYY-MM-DD`, the same date, in
-   the same pull request, merged to main; the release workflow
-   refuses a tag without the entry, and the entry is the GitHub
-   release's notes. Zenodo reads `CITATION.cff` at the tag.
-5. **The tag.** `git tag -a v0.1.0 -m v0.1.0` on main, pushed; then
-   [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
-   PyPI shows 0.1.0, the GitHub release carries the wheel, the sdist,
-   the bill of materials and the sums, and Zenodo has minted the DOI.
-   The site's release post then takes the tag's date and the DOI and
-   drops its `draft` line, and `cite.qmd` takes the DOI.
-   `CITATION.cff` takes Zenodo's concept DOI, the one that always
-   resolves to the newest version, as `doi`, so no later release
-   edits it.
-6. **The paper.** The DOI goes to the Seismica software paper and to
-   the README's citation. Once the paper has a DOI of its own,
-   `CITATION.cff` takes it as a `preferred-citation` block.
-7. **conda-forge.** The staged-recipes pull request from the
-   maintainer's account, from the recipe of sect. 1.
+The steps of #102 and who does each: the maintainer, or a session
+acting on his word where the step says so. "The day" is the day he
+names, and no day is named yet.
+
+### Before the day
+
+- [x] **1. The four pull requests merged** (session): #92, #94 and
+  #98, the fixes of the first audit, then #101, the version,
+  2026-11-30.
+- **2. The hosted ci run** is step 7 now, after going public.
+- [x] **3. The trusted publisher on PyPI** (maintainer, in the
+  browser, the first box of #60): owner `gabbro-ca`, repository
+  `gabbro`, workflow `release.yml`, environment `pypi`, confirmed
+  2026-11-30.
+- [ ] **4. The release entry drafted** (session, #59): the pull
+  request from the branch `release-1.0.0`, which replaces #115, ready
+  to merge on the day. HISTORY.md's Releases section has the entry
+  `- v1.0.0 (YYYY-MM-DD): ...`, and `CITATION.cff` has the line
+  `# date-released: YYYY-MM-DD`; both take the day's date in step 10.
+- [ ] **5. The front door's version strings say 1.0.0** (session,
+  #58), in `gabbro-ca/gabbro.ca`, branch `full-site` (moved there
+  from `aaronjgirard/gabbro` on 2026-11-11).
+
+### The day, when the maintainer names it
+
+- [ ] **6. Public, and the settings** (maintainer, in the browser,
+  #57): gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
+  gabbro-image made public (gabbro-workshop-2027 stays private), then
+  the settings of [maintaining.md](maintaining.md), "Once, at going
+  public". The code of conduct is pushed to `gabbro-ca/.github` (the
+  organization's public profile repository; committed in its local
+  clone and held, so every repository shows it from going public, not
+  before).
+- [ ] **7. The hosted ci run, and the first public ci run green**
+  (session, #56 and the last box of #57). Once a repository is public
+  every job of ci runs on GitHub's runners with no input, and those
+  runs cost no minutes (#314): ci is run by hand in each of the five
+  repositories, on main as it will be tagged, and the session watches
+  it. A run dispatched on main waits behind main's own push run and
+  is cancelled by the next push to main (#56, 2026-12-03), so it is
+  dispatched on a branch made at main's commit, and nothing is pushed
+  to main while it runs. Green so far, every job on GitHub's runners
+  with **hosted** ticked while private: 2026-11-10 in all five (the
+  core's run 42967065798, and gabbro-passive's nightly with it);
+  2026-11-30 in all five (the core's run 46486259722 on main at
+  83ce1a8, its eleven jobs every one on GitHub's runners, the four
+  c-core legs among them; gabbro-passive's 46486266143,
+  gabbro-inversion's 46486271875, gabbro-wave's 46486277891 and
+  gabbro-image's 46486283906); and 2026-12-03 in all five (the
+  core's run 47211407968, of the tree of main at f42c95fa).
+- [ ] **8. Zenodo's link to the core switched on** (maintainer, in
+  the browser, #57), before any tag.
+- [ ] **9. The site live** (#58). The maintainer sets the repository
+  variable `SITE_DEPLOY` to `true` and points `docs.gabbro.ca` at it:
+  a Cloudflare DNS record `docs`, CNAME to `gabbro-ca.github.io`, DNS
+  only, and the custom domain `docs.gabbro.ca` in this repository's
+  Settings, Pages. The session then merges the front door at
+  `gabbro.ca` (step 5): install, documentation, packages, community,
+  cite and about, every address in its `_variables.yml`. Its draft
+  release post goes live in step 12.
+- [ ] **10. The release entry merged with the day's date** (session,
+  #59), and what was merged since 2026-11-29 swept (sect. 3). The edit
+  of the tag day, in the pull request of step 4, is the date in two
+  lines:
+  - in `HISTORY.md`, `- v1.0.0 (YYYY-MM-DD): the first public
+    release. ...` becomes `- v1.0.0 (<the day>): the first public
+    release. ...`;
+  - in `CITATION.cff`, `# date-released: YYYY-MM-DD` becomes
+    `date-released: <the day>`, the same date, with no `#`.
+
+  The same day, the entry's list of what is known and not fixed is
+  read against the issues labelled `bug`: an issue closed since comes
+  out, and one filed since goes in. `scripts/release_check.py --tag
+  v1.0.0` refuses the entry while its date is `YYYY-MM-DD` and passes
+  once the day is written. The release workflow refuses a tag
+  without the entry, the entry is the GitHub release's notes, and
+  Zenodo reads `CITATION.cff` at the tag.
+- [ ] **10a. `release.yml` enabled again** (session, on the
+  maintainer's word, #314): `gh workflow enable release.yml`. It was
+  disabled on 2026-12-03 with the three other workflows that run on
+  GitHub's runners, and comes back for the release alone (his ruling
+  of 2026-12-03 21:34 MST); whether it stays enabled after the release
+  is his call. On a public repository its runs cost no minutes.
+- [ ] **11. The tag** (session, on the maintainer's word "tag it",
+  #60): `git tag -a v1.0.0 -m v1.0.0` on main, pushed. It cannot be
+  taken back: PyPI never takes a file name twice.
+- [ ] **12. The checks after the tag** (session, #60):
+  [maintaining.md](maintaining.md), "Each release", steps 4 and 5.
+  PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
+  the bill of materials and the sums, and Zenodo has minted the DOI.
+  The site's release post then takes the tag's date and the DOI and
+  drops its `draft` line, and `cite.qmd` takes the DOI.
+  `CITATION.cff` takes Zenodo's concept DOI, the one that always
+  resolves to the newest version, as `doi`, so no later release edits
+  it. #102 closes when this step is ticked.
+- [ ] **13. The paper** (maintainer for the paper, session for the
+  README, #61): the DOI goes to the Seismica software paper and to
+  the README's citation. Once the paper has a DOI of its own,
+  `CITATION.cff` takes it as a `preferred-citation` block.
+
+### After the day, not gating it
+
+- [ ] **conda-forge** (maintainer, #62): the staged-recipes pull
+  request from the maintainer's account, from the recipe of sect. 1,
+  once PyPI serves the sdist.
+- [x] The merged branches deleted from origin, and the backup branch
+  kept off GitHub (session, on the maintainer's word, #64),
+  2026-11-30.
 
 Not gating the release: the dataset DOIs and their sweep (handoff
-item 7) and the authorship offers.
+item 7). The maintainer's calls before step 6 are made: the
+authorship offers are settled, none is owed and not sent
+(`docs/design/authorship-offers.md`, 2026-12-03, #73); the release
+does not wait on a statement from Mines or the Center on ownership
+(#184); and the five issues that name his machines by host name stay
+as they are unless he says otherwise (sect. 3).
 
 ## 3. The history sweep
 

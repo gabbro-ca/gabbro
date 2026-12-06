@@ -206,9 +206,21 @@ def seam_start_checks(work, build):
           and (work / 'vb_flow.rsf').read_bytes() == (work / 'vb_shell.rsf').read_bytes())
     check('the task stays up to date', vflow(stub).stale() == set(),
           str(vflow(stub).stale()))
-    stale = vflow(real).stale()
-    check('the shim is still in the task key, though it is not run',
-          stale == {'vb'} and 'tool changed' in vflow(real).why('vb'), str(stale))
+    ## the shim reports the tool's build hash, so it is the tool; a shim
+    ## of another build is another tool (ADR 0076), though not run.
+    check('a shim that reports the tool\'s build hash keeps the key',
+          vflow(real).stale() == set(), str(vflow(real).stale()))
+    other = work / 'stub2' / 'gbvelbody'
+    other.parent.mkdir()
+    other.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then "{real}" '
+                     f'--describe | sed \'s/"build_hash":"[0-9a-f]*"/'
+                     f'"build_hash":"0123456789abcdef0123456789abcdef"/\'; '
+                     f'exit; fi\necho "the shim was run" >&2\nexit 99\n')
+    other.chmod(0o755)
+    stale = vflow(other).stale()
+    check('the shim\'s build is still in the task key, though it is not run',
+          stale == {'vb'} and 'tool changed' in vflow(other).why('vb'),
+          str(stale))
     f = vflow(stub, params={**pars, 'facc': 1})
     try:
         f.run(executor=ProcExecutor(f))

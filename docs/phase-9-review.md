@@ -1,6 +1,6 @@
 # Phase 9 review: built, not public
 
-Updated 2026-10-13 21:06 MDT
+Updated 2026-12-05 21:27 MST
 
 **Phase 9 is built and is not closed.** The website builds from
 `docs/` and passes every exit clause that can be met while the site
@@ -23,7 +23,7 @@ scratch clone (sect. 6).*
 
 | clause | verdict | evidence |
 |---|---|---|
-| the site builds from a clean checkout in under 3 minutes | **met**; ci measures it on every run | a fresh `git clone` in scratch, a new venv, `pip install '.[plot,docs]'`, `make tools`, `make site`: 51 s on the maintainer's laptop, pip's cache warm. `.github/workflows/site.yml` times checkout to built site and fails over 180 s; *by 2026-10-13 21:06 MDT it has, on every push: about 48 s on agirard-gpu, 142 to 158 s on wendian001, where the fresh venv takes 62 to 67 s and the build with the gallery and the tutorials' figures 72 to 77 s (sect. 5)* |
+| the site builds from a clean checkout in under 3 minutes | **met**; ci measures it on every run | a fresh `git clone` in scratch, a new venv, `pip install '.[plot,docs]'`, `make tools`, `make site`: 51 s on the maintainer's laptop, pip's cache warm. `.github/workflows/site.yml` times checkout to built site and fails over 180 s; *by 2026-10-13 21:06 MDT it has, on every push: about 48 s on agirard-gpu, 142 to 158 s on wendian001, where the fresh venv takes 62 to 67 s and the build with the gallery and the tutorials' figures 72 to 77 s (sect. 5)*; *since 2026-12-05 21:27 MST it warns over 180 s and fails at 360 s, the time split in the summary (#414)* |
 | a broken docs build fails CI | **met** | `mkdocs.yml` is strict with every link validation at warn, so a link to nothing aborts the build (shown: "Aborted with 1 warnings in strict mode!"); `site.yml` builds on every push to main and every pull request, whatever paths changed, since ci.yml's push filter leaves most of `docs/` out; *it has built on every push since 2026-10-10* |
 | the tool index search finds `window` from the query "crop" | **met** | `scripts/check_site.py`: "crop" finds window; `tool-index.js` itself, run under JavaScriptCore, agrees with the python restatement of its rule on every synonym and eight more queries; in headless Chrome, `tools/?find=crop` shows one row, gbwindow, "1 of 67 tools" |
 | `stable` and `latest` both deploy | **met in a scratch clone**; the real deploy is off by ruling | `mike deploy --alias-type copy --update-aliases dev latest` and `... 0.0.0 stable` into the clone's local `gh-pages`: `versions.json` lists both, `latest/` and `stable/` are directories of the built site, the root redirects to `latest/`. Nothing was pushed. `site.yml`'s deploy job runs only when the repository variable `SITE_DEPLOY` is `true` |
@@ -102,6 +102,16 @@ strict mode passed a broken link under it. No gate runs mkdocs with
   agirard-gpu the same job is about 48 s. If it crosses the budget,
   pip's cache in `site.yml` or the figures drawn outside the timed
   steps would bring it back.
+  *Added 2026-12-05 21:27 MST (#414):* on 2026-12-05 the budget was crossed twice on load,
+  not on content: 183 s on gpu2-1 for main `5563c116` (159 s on gpu2-5 for
+  the same commit) and 211 s on gpu2-4 for batch E. Over the 57 runs of
+  2026-12-04 and 2026-12-05 the job took 50 to 52 s on agirard-gpu (66 s
+  with batch D's pages, which took the tutorials from 118 to 194 checks)
+  and 93 to 211 s on the six gpu2 runners, which share one machine. The
+  step now splits the time (checkout and venv, tools, `make site`), names
+  the runner, warns over 180 s and fails at 360 s, which load alone has
+  not reached. pip's cache and the tutorials and gallery run in parallel
+  remain the ways back if the warning shows on GitHub's own runners.
 - **The deploy job has never run.** Its `mike` commands are the ones
   shown in sect. 1, but its "did ci pass on this commit" step, which
   asks `gh` for ci's run, is exercised only when `SITE_DEPLOY` is set.

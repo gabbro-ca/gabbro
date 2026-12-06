@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-03 22:38 MST
+Updated 2026-12-05 00:07 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -44,6 +44,13 @@ gb list | wc -l
 That is the number of tools before ours. Yours is larger if tools
 have been added since this page was written, and each count below is
 then larger by as much.
+
+The scripts this tutorial runs (`scripts/stamp_headers.py`,
+`scripts/codegen.py`, `scripts/test_examples.py`,
+`scripts/check_docs.py`) need python 3.11 or newer, as the package
+does: they read toml with the standard library's `tomllib`. A
+`python3` older than that (3.9 is the system's on macOS and on Rocky
+9) stops each with one sentence that names both versions.
 
 ## Provenance first
 

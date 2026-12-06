@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-03 22:37 MST
+Updated 2026-12-05 21:15 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -37,7 +37,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 0.1.0 n1:4 n2:2 k1:2 mag:3
+# spike 1.0.0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -250,10 +250,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 0.1.0 n1:6
-# window 0.1.0 n1:4 < -
-# scale 0.1.0 dscale:2 < -
-['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 < -', '# scale 0.1.0 dscale:2 < -']
+# spike 1.0.0 n1:6
+# window 1.0.0 n1:4 < -
+# scale 1.0.0 dscale:2 < -
+['# spike 1.0.0 n1:6', '# window 1.0.0 n1:4 < -', '# scale 1.0.0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
@@ -271,7 +271,7 @@ tokens, is kept verbatim and binds nothing
 
 A flow output also gets a sidecar, `<output>.prov.json`, written by
 the engine beside it: schema `gabbro.prov/1`, the task and its key,
-each tool (per stage, for a pipeline) with its version, binary digest,
+each tool (per stage, for a pipeline) with its version, build hash,
 and parameters with defaults filled in, the digest of every input and
 of the output, the allowlisted environment, the start time, the wall
 time, and the host. We make one with a one-task flow:

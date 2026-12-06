@@ -26,7 +26,10 @@ SPECFEM3D or MTUQ installed.
   refused as None), and a value no header word can hold is refused
   naming its key, on one line; a NaN or an infinity for b is refused,
   and for any other float key the writer neither computes nor checks
-  is written unset.
+  is written unset. A float word of the header reads as the shortest
+  decimal that names its four-byte float, so a version 6 file reads
+  as the version 7 file of its trace, a header as read writes the
+  bytes it came from, and an RSF axis made from it is the tools'.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -182,11 +185,14 @@ def test_sac(tmp):
               f'version 7 footer values {tr.header}')
         check(tr.header['stla'] == 19.5 and 'evla' not in tr.header,
               f'version 7 values the footer leaves unset {tr.header}')
-        ## the control: without the footer the same header reads in
-        ## single precision, so the three checks above can fail
+        ## the control: without the footer the same header reads each
+        ## word as the shortest decimal of its four-byte float (#287),
+        ## delta 0.1 as the footer has it but b and evlo to single
+        ## precision, so the checks of b and evlo above can fail
         p.write_bytes(raw)
         tr = sac.read(p)
-        check(tr.header['delta'] != 0.1 and abs(tr.header['delta'] - 0.1) < 1e-8,
+        check(tr.header['delta'] == 0.1 and tr.header['b'] == -0.33333334
+              and tr.header['evlo'] == -155.28346,
               f'[control] version 7 with no footer {tr.header}')
         p.write_bytes(raw + struct.pack(bo + '21d', *foot[:21]))
         refuses(lambda: sac.read(p), 'a version 7 footer cut short', 'footer of 176',
@@ -337,7 +343,7 @@ def test_sac(tmp):
     hdr = sac.read(tmp / 'n1.sac').header
     check((tmp / 'n1.sac').read_bytes() == (tmp / 'n0.sac').read_bytes()
           and hdr['nzjday'] == -2 ** 31 and hdr['nzmsec'] == 2 ** 31 - 1
-          and hdr['baz'] == float(np.float32(3.4028235e38)) and hdr['stla'] == 19.5,
+          and hdr['baz'] == 3.4028235e38 and hdr['stla'] == 19.5,
           f'[control] text that reads as a number, or a number at the edge of its word: {hdr}')
     ## delta given as text that reads as a number is taken as that
     ## number, like every float key, where numpy refused it (issue #216)
@@ -437,6 +443,110 @@ def test_sac(tmp):
             if hv != 19.25 or p.read_bytes() == ref.read_bytes():
                 got.append(f'{key} read back as {hv!r}')
         check(not got, f'[control] {n} samples, version {nv}: 19.25 not written as given: {got}')
+    ## a float word of the header reads as the shortest decimal that
+    ## names its four-byte float (issue #287, ruled by the maintainer on
+    ## 2026-12-05), so a version 6 file reads as the version 7 file of
+    ## the same trace: delta=0.01 and b=0.1 read 0.01 and 0.1, not the
+    ## words widened, 0.009999999776482582 and 0.10000000149011612
+    t2  = 0.01 * np.arange(50)                                   # [s]
+    s2  = np.sin(2 * np.pi * 2 * t2).astype(np.float32)
+    kw  = dict(delta=0.01, b=0.1, stla=19.4, evdp=1.2, baz=123.4)
+    hv  = {}
+    for little in (True, False):
+        for nv in (6, 7):
+            p = tmp / f'd{nv}{int(little)}.sac'
+            sac.write(p, s2, little=little, nvhdr=nv, **kw)
+            hv[nv, little] = {k: v for k, v in sac.read(p).header.items() if k != 'nvhdr'}
+    h6 = hv[6, True]
+    check(h6['delta'] == 0.01 and h6['b'] == 0.1 and h6['e'] == 0.59 and h6['stla'] == 19.4
+          and h6['evdp'] == 1.2 and h6['baz'] == 123.4,
+          f'a version 6 header does not read the decimals it was written with: {h6}')
+    check(all(h == h6 for h in hv.values()),
+          f'version 6 and version 7 files of one trace read apart: {hv}')
+    ## the control: each of those words widened is another number, so
+    ## the two checks above can fail
+    check(all(float(np.float32(v)) != v for v in (0.01, 0.1, 0.59, 19.4, 1.2, 123.4)),
+          '[control] a value its four-byte float widens to')
+    ## every named float word against numpy's shortest repr of a
+    ## float32, an algorithm of its own, on words of every exponent from
+    ## files built by struct.pack alone: each value read is that
+    ## decimal and packs back to its word; a NaN and an infinity come
+    ## back as they are, and -12345 is unset as before
+    rng   = np.random.default_rng(287)
+    edge  = [3.4028235e38, -3.4028235e38, 1e-45, -1e-45, 1.1754944e-38, 0.0, -0.0, 1.0,
+             0.1, 0.01, 1e-10, 123456.79, float('inf'), float('-inf'), float('nan'), -12345.0]
+    names = list(sac.FLOATS)
+    bad   = []
+    for i in range(41):
+        if i == 0:
+            vals = np.array(edge + [0.5] * (len(names) - len(edge)), dtype=np.float32)
+        else:
+            vals = rng.integers(0, 2 ** 32, size=len(names), dtype=np.uint64).astype(np.uint32)
+            vals = vals.view(np.float32).copy()
+            vals[~np.isfinite(vals) | (vals == -12345.0)] = 2.5
+        flt = [-12345.0] * 70
+        for k, v in zip(names, vals):
+            flt[sac.FLOATS[k]] = float(v)
+        its = [-12345] * 40
+        its[6], its[9], its[15], its[35] = 6, 1, 1, 1
+        p = tmp / 'words.sac'
+        p.write_bytes(struct.pack('<70f', *flt) + struct.pack('<40i', *its)
+                      + b'-12345  ' * 24 + struct.pack('<f', 1.0))
+        hdr = sac.read(p).header
+        for k, v in zip(names, vals):
+            got = hdr.get(k)
+            if v == -12345.0:
+                ok = got is None
+            elif not np.isfinite(v):
+                ok = got is not None and (np.isnan(v) and math.isnan(got) or got == float(v))
+            else:
+                ok = (got == float(str(np.float32(v))) and math.copysign(1.0, got) == math.copysign(1.0, v)
+                      and struct.pack('<f', got) == struct.pack('<f', v))
+            if not ok:
+                bad.append(f'{k}: word {float(v)!r} read {got!r}')
+    check(not bad, f'float words not read as the shortest decimal of their four bytes: {bad[:6]}')
+    ## written back, a header as read gives the file's own bytes, in both
+    ## versions and both byte orders; a version 6 trace of 100000
+    ## samples came back before with another e, the writer computing it
+    ## from b and delta widened
+    longer = np.sin(0.01 * np.arange(100_000)).astype(np.float32)
+    bad    = []
+    for little in (True, False):
+        for nv in (6, 7):
+            for z in (s2, longer):
+                p, q = tmp / 'wb0.sac', tmp / 'wb1.sac'
+                sac.write(p, z, little=little, nvhdr=nv, **kw)
+                tr  = sac.read(p)
+                hdr = dict(tr.header)
+                sac.write(q, tr.data, delta=hdr.pop('delta'), b=hdr.pop('b'), little=tr.little, **hdr)
+                if q.read_bytes() != p.read_bytes():
+                    bad.append(f'version {nv}, little {little}, {z.size} samples')
+    check(not bad, f'a header as read does not write the bytes it came from: {bad}')
+    ## the issue's end to end: an RSF axis made from the values read is
+    ## the tools' d1=0.01 o1=0.1, so gbadd and gbcat take the two files
+    ## together, for a version 6 file as for a version 7 one
+    gb = Path(os.environ.get('GB_BUILD', HERE.parent.parent / 'build-make')) / 'gb'
+    if not gb.exists():
+        print(f'test_bridge: no {gb}; the gbadd and gbcat leg of issue #287 is skipped')
+    else:
+        env  = dict(os.environ, GB_DATAPATH=f'{tmp}/')
+        tool = tmp / 'axis_tool.rsf'
+        p    = subprocess.run([str(gb), 'spike', 'n1=50', 'd1=0.01', 'o1=0.1', 'pack=y',
+                               f'out={tool}'], capture_output=True, text=True, env=env)
+        check(p.returncode == 0, f'gbspike for the tools\' axis: {p.stderr}')
+        for nv in (6, 7):
+            tr = sac.read(tmp / f'd{nv}1.sac')
+            f  = tmp / f'axis_v{nv}.rsf'
+            with rsf.create(f, axes=[rsf.Axis(n=tr.data.size, d=tr.header['delta'],
+                                              o=tr.header['b'], label='Time', unit='s')],
+                            pack=True) as w:
+                w.array[:] = tr.data
+            for verb in (['add'], ['cat', 'axis=2']):
+                p = subprocess.run([str(gb), *verb, str(f), str(tool), 'pack=y',
+                                    f'out={tmp / "axis_out.rsf"}'],
+                                   capture_output=True, text=True, env=env)
+                check(p.returncode == 0, f'gb{verb[0]} refuses the axis read from a version '
+                                         f'{nv} file beside d1=0.01 o1=0.1: {p.stderr.strip()}')
 
 
 ## ---------------------------------------------------------------- geodesy

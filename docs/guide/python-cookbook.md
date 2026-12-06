@@ -53,8 +53,8 @@ print('trace 3:', data[2, 48:53], 'at', time[48:53], 's')
 ```text
 <RsfFile gather.rsf shape=(8, 100) native_float>
 n1 '100' shot '7'
-# spike 0.1.0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
-# put 0.1.0 shot:7 < -
+# spike 1.0.0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
+# put 1.0.0 shot:7 < -
 Axis(n=100, d=0.004, o=0.0, label='Time', unit='s')
 Axis(n=8, d=0.05, o=0.0, label='Offset', unit='km')
 shape (8, 100) float32
@@ -279,8 +279,8 @@ gbattr gained.rsf | grep max
 local pool: 1 cpus (--jobs)
 tgain: ['raw.rsf'] -> gained.rsf {'power': 2}
 3 task(s) ran, 0 up to date
-# spike 0.1.0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
-# smooth 0.1.0 rect1:5 < -
+# spike 1.0.0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
+# smooth 1.0.0 rect1:5 < -
 # tgain power:2
       max = 0.008 at 51 1
 ```
@@ -532,17 +532,18 @@ one output, such as [gbsmooth](../tools/smooth.md); a tool that reads
 two files needs a second temporary file, in the order its manual
 gives.
 
-**Tools that are functions.** Seventeen of the tools that are written
+**Tools that are functions.** Nineteen of the tools that are written
 in python can be called directly: `run()` in `gabbro.passive.<tool>`
 takes every input as a path or a store, the tool's parameters as
-keywords, and returns a `MemoryStore`, an array with its axes. They
-are `backproject`, `datavec`, `ddreloc`, `elevslice`, `hypoloc`,
-`membrane`, `noisecorr`, `noisesrc`, `pairasym`, `pickdisp`,
-`raytomo`, `recovery`, `refrhead`, `srclocate`, `velbody`, `volgrid`
-and `vsgate`; none of the general processing tools (`window`,
-`smooth`, `bandpass` and the rest) is among them. One example, a slow
-cell put in a uniform velocity field with the function of
-[gbvelbody](../tools/velbody.md):
+keywords, and returns a `MemoryStore`, an array with its axes, or,
+for a tool with side outputs, the outputs by name. They are
+`backproject`, `datavec`, `ddreloc`, `elevslice`, `hypoloc`,
+`jointvs`, `membrane`, `noisecorr`, `noisesrc`, `pairasym`,
+`pickdisp`, `raytomo`, `rayleigh`, `recovery`, `refrhead`,
+`srclocate`, `velbody`, `volgrid` and `vsgate`; none of the general
+processing tools (`window`, `smooth`, `bandpass` and the rest) is
+among them. One example, a slow cell put in a uniform velocity field
+with the function of [gbvelbody](../tools/velbody.md):
 
 <!-- run -->
 ```python
@@ -576,12 +577,13 @@ refused: r2= must be given
 ```
 
 `gabbro.io.store.write(path, out, pack=True)` puts such a result in a
-file. [The python API](../api/python.md) lists the seventeen
-functions; [the versioning page](../versioning.md) does not count
-`gabbro.passive` among the names a release promises to keep, so these
-calls may change. The three picture tools are functions as well,
-`grey`, `wiggle` and `graph` of `gabbro.plot`, which take a file we
-opened or a bare array.
+file. [The python API](../api/python.md) lists the nineteen
+functions. They are provisional: [the versioning page](../versioning.md)
+does not yet count them among the names a release promises to keep,
+so what they return may change before a later release covers them.
+The three picture tools are functions as well, `grey`, `wiggle` and
+`graph` of `gabbro.plot`, which take a file we opened or a bare
+array.
 
 ## A flow from a script or a notebook
 

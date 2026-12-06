@@ -40,7 +40,7 @@ string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 ## literal and pyproject.toml's are held equal to it by
 ## scripts/check_version.py in the policy gates, since neither cmake
 ## nor setuptools reads a C header on its own.
-project(${GB_NAME} VERSION 0.1.0 LANGUAGES C)
+project(${GB_NAME} VERSION 1.0.0 LANGUAGES C)
 
 ## a single-config generator given no build type compiles with no -O
 ## flag at all; take the type ci names, which is the Makefile's -O2 -g.
@@ -131,7 +131,9 @@ add_subdirectory(benchmarks)
 
 ## the rest of the install: the python package where the launcher
 ## probes for it, the completion file, and a modulefile that adds bin
-## to PATH and nothing else. mirrors the Makefile's install target.
+## to PATH and nothing else. mirrors the Makefile's install target,
+## which places no shared libgb: this one installs it too while
+## GB_SHARED is on, the default (issue 299).
 install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
         PATTERN __pycache__ EXCLUDE)
 install(FILES completions/${GB_CLI_PREFIX}.bash

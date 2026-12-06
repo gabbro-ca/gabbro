@@ -1,6 +1,16 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-04 00:11 MST
+Updated 2026-12-05 17:57 MST
+
+**Changed 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
+2026-12-05: `pickpanel refout=` writes the reference.** Sect. 2
+named `pickpanel` as the way to make `ref=` and gave three commands
+that turn its one-axis curve into pairs, which held only while every
+bin had a pick: a bin outside the curve is a zero there, and `ref=`
+refuses a velocity of zero. `pickpanel` now writes the pairs itself
+with `refout=`, a bin outside the curve left out
+(docs/specs/surface-wave-v1.md sect. 3), and sect. 2 and D9 name that
+route. `pickdisp` reads `ref=` as before, so nothing it reads moves.
 
 **Changed 2026-12-04 00:11 MST, issue #368: a block by index takes the kernel of
 its name, and a list that no longer matches its blocks is refused.**
@@ -228,10 +238,10 @@ Inputs:
   `xcorr` and `beamsteer` take it.
 - `ref=`: float, `n1 = 2` (frequency in Hz, phase velocity in m/s),
   `n2` = points, frequency strictly increasing. Required in v1
-  (D2); `pickpanel` on a `dispersion` panel of the virtual-shot
-  gather picks one, on one axis of a velocity per frequency bin,
-  which is refused (D9) and becomes pairs by `math result=x1`,
-  `cat axis=2` of the frequencies and the curve, and `transp`.
+  (D2); `pickpanel refout=` on a `dispersion` panel of the
+  virtual-shot gather writes one, a bin outside the curve left out;
+  the curve of its main output, on one axis of a velocity per
+  frequency bin, is refused (D9).
 
 Parameters: `dmin=`, `dmax=` (metres, default 0 and unbounded),
 `minlam=` (the shortest distance kept at each frequency, in
@@ -939,9 +949,13 @@ sweeps are the maintainer's own.
   words: "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity
   in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values".
   The curve becomes pairs by `math result=x1`, `cat axis=2` and
-  `transp` (sect. 2). **Flagged for a later version**: a one-axis
+  `transp` (sect. 2). **Amended 2026-12-05 17:57 MST** (#269; ruled by the
+  maintainer on 2026-12-05): `pickpanel refout=` writes the pairs
+  itself, a bin outside the curve left out, where the three commands
+  broke on a bin with no pick (sect. 2).
+  **Flagged for a later version**: a one-axis
   `ref=` holds a curve on its frequency axis, so it could be read as
-  that curve, the frequency of bin $i$ being $o_1 + i\,d_1$, which is
+  that curve, the frequency of bin $i$ being $o_1 + i\thinspace d_1$, which is
   what someone passing `pickpanel`'s output means. That reading would
   have to come to `ftan` and `eikonal` at the same time, so that the
   three tools take the same files; it is issue #358.
