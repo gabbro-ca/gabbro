@@ -1700,12 +1700,12 @@ def test_same_file_python(build, work):
     ## the sentence is the C tools': scale says it, and each python tool
     ## must say the same words after its own name
     v = ns_field(11)
-    c = work / 'sf_c.rsf'
+    c = work / 'same_c.rsf'
     ns_write(c, v, ns_axes(v.shape))
-    p    = call([build / 'gbscale', 'dscale=2', 'sf_c.rsf', 'sf_c.rsf'])
+    p    = call([build / 'gbscale', 'dscale=2', 'same_c.rsf', 'same_c.rsf'])
     said = p.stderr.partition(': ')[2]
     check('[control] scale refuses an output that is its input, in one sentence',
-          p.returncode == 1 and said.startswith("output 'sf_c.rsf' is also an input; ")
+          p.returncode == 1 and said.startswith("output 'same_c.rsf' is also an input; ")
           and said.endswith('\n') and said.count('\n') == 1, f'exit {p.returncode}: {p.stderr!r}')
 
     ## velbody's call and the picture tools' are complete: before the
@@ -1717,8 +1717,8 @@ def test_same_file_python(build, work):
         d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
         reads = any('=' not in i['name'] and i['count'] != 'none' for i in d['inputs'])
         ext   = '.png' if tool in draws else '.rsf'
-        name  = f'sf_{tool}{ext}'
-        link  = f'sf_{tool}_link{ext}'
+        name  = f'same_{tool}{ext}'
+        link  = f'same_{tool}_link{ext}'
         x     = work / name
         if tool in draws:
             ns_write(x, v[0], ns_axes(v.shape)[:2])
@@ -1740,7 +1740,7 @@ def test_same_file_python(build, work):
             forms = forms[-1:]
         for what, argv, stdin, dst in forms:
             p    = call(argv, stdin=stdin)
-            want = f'{tool}: ' + said.replace('sf_c.rsf', dst)
+            want = f'{tool}: ' + said.replace('same_c.rsf', dst)
             check(f'{tool} {what} is refused in the sentence of the C tools, and x keeps its bytes',
                   p.returncode == 1 and p.stdout == '' and p.stderr == want
                   and x.read_bytes() == keep and (work / link).is_symlink()
@@ -1749,27 +1749,27 @@ def test_same_file_python(build, work):
                   f'{p.stderr[-300:]!r}')
 
     ## a tool run as a module binds the same rule: the launcher is not what refuses
-    x    = work / 'sf_velbody.rsf'
+    x    = work / 'same_velbody.rsf'
     keep = x.read_bytes()
     env  = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
     p    = call([sys.executable, '-B', '-m', 'gabbro.passive.velbody', *full['velbody'],
-                 'sf_velbody.rsf', 'sf_velbody.rsf'])
+                 'same_velbody.rsf', 'same_velbody.rsf'])
     check('python -m gabbro.passive.velbody x x is refused in the same sentence',
-          p.returncode == 1 and p.stderr == 'velbody: ' + said.replace('sf_c.rsf', 'sf_velbody.rsf')
+          p.returncode == 1 and p.stderr == 'velbody: ' + said.replace('same_c.rsf', 'same_velbody.rsf')
           and x.read_bytes() == keep, f'exit {p.returncode}: {p.stderr[-300:]!r}')
 
     ## [control] another name is written, and the input is read as before
-    out = work / 'sf_velbody_out.rsf'
-    p   = call([build / 'gb', 'velbody', *full['velbody'], 'sf_velbody.rsf', out])
+    out = work / 'same_velbody_out.rsf'
+    p   = call([build / 'gb', 'velbody', *full['velbody'], 'same_velbody.rsf', out])
     check('[control] velbody x out still writes out and leaves x',
           p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
     ## [control] a file a parameter names is not looked at, as the C
     ## tools do not look at theirs (math y=y.rsf x.rsf y.rsf runs)
-    y = work / 'sf_y.rsf'
+    y = work / 'same_y.rsf'
     ns_write(y, v, ns_axes(v.shape))
-    p = call([build / 'gb', 'math', 'y=sf_y.rsf', 'result=input-y', 'pack=y', 'sf_c.rsf', 'sf_y.rsf'])
+    p = call([build / 'gb', 'math', 'y=same_y.rsf', 'result=input-y', 'pack=y', 'same_c.rsf', 'same_y.rsf'])
     q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
-              'coord=sf_c.rsf', 'sf_velbody.rsf', 'sf_c.rsf'])
+              'coord=same_c.rsf', 'same_velbody.rsf', 'same_c.rsf'])
     check('[control] an output that a parameter also names is not refused, by math or by velbody',
           p.returncode == 0 and q.returncode == 0, f'{p.stderr[-200:]!r} {q.stderr[-200:]!r}')
 
