@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ffe561c4` (2026-12-06) flow: a second interrupt while the wavefront says it is waiting ends the run as the second interrupt does
 - `5068a0af` (2026-12-06) flow: a task that ran with an input missing before and after it fails in a sentence, not in a FileNotFoundError
 - `acc7fe63` (2026-12-06) Merge flow-interrupt-startup into f-batch-5: an interrupt while gb starts is said in one line, and the flow suite interrupts on a sign, not a clock time (#427); HISTORY kept newest first
 - `56b67755` (2026-12-06) An interrupt while gb starts is said in one line, and the flow suite interrupts on a sign
