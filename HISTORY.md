@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ef0cdde` (2026-12-06) inmo: a velocity that rises from zero time is inverted from the turn of its map, the folded corner zeroed and counted on stderr
 - `ce1c7928` (2026-12-06) inmo: the refusal of a folding velocity says how much of the gather folds, and the manual says which velocities fold
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
 - `433843ac` (2026-12-06) Merge held-32-site-search into f-batch-8: the filter box of the Tools page finds a tool by a program name the migration guide claims (closes #278, ruled 2026-12-06); HISTORY kept newest first
