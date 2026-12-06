@@ -161,10 +161,22 @@ def _int_value(path, key, text):
     return int(body)
 
 
-def _num(text, default):
+def _num(path, key, text, default):
+    '''a d<i> or o<i> value as a float. an absent one reads as its
+    default, and so does one that is not a number (d1=0,004, a decimal
+    comma; d1=4e-3s, a unit glued on), with a warning that names the
+    file, the key, the raw token and the default, as the C reader's
+    note does (rsf-v1.md, the two readers on hostile headers; issue
+    #373). the warning is given at the caller of open().'''
+    if text is None:
+        return default
     try:
         return float(text)
-    except (TypeError, ValueError):
+    except ValueError:
+        warnings.warn(f'{path}: {key}={text} is not a number, so it reads '
+                      f'as the default, {key}={default:g}; a number is '
+                      f'written like 0.004 or 4e-3, with no comma and no '
+                      f'unit', stacklevel=5)
         return default
 
 
@@ -235,8 +247,8 @@ class RsfFile:
 
         self.axes = tuple(
             Axis(n=int(self.header.get(f'n{i}', 1)),
-                 d=_num(self.header.get(f'd{i}'), 1.0),
-                 o=_num(self.header.get(f'o{i}'), 0.0),
+                 d=_num(path, f'd{i}', self.header.get(f'd{i}'), 1.0),
+                 o=_num(path, f'o{i}', self.header.get(f'o{i}'), 0.0),
                  label=self.header.get(f'label{i}'),
                  unit=self.header.get(f'unit{i}'))
             for i in range(1, ndim + 1))

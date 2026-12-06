@@ -1066,6 +1066,76 @@ def hostile_headers(build, work):
                   dt < 0.5, f'{dt:.2f} s')
 
 
+## ---- a d or o that is not a number: both read the default, and say so ---
+
+def numbers_that_do_not_parse(build, work):
+    '''a d<i> or o<i> whose token is not a number (issue #373: a
+    decimal comma, a unit glued on) reads as its default in both
+    readers, as before, and each now says so in one line that names
+    the file, the key, the raw token and the default; a tool that
+    rewrites the header writes the default, so the next reader says
+    nothing, and gbin still shows the raw token. [control] the same
+    header with a number: the value, and not a word from either.'''
+    work.mkdir(parents=True, exist_ok=True)
+    cases = [('d1', '0,004', 1.0, True),  ('d1', '4e-3s', 1.0, True),
+             ('o2', '0,004', 0.0, True),  ('o2', '4e-3s', 0.0, True),
+             ('d1', '0.004', 0.004, False), ('o2', '4e-3', 0.004, False)]
+    for k, (key, tok, want, bad) in enumerate(cases):
+        tag  = '' if bad else '[control] '
+        path = work / f'num{k}.rsf'
+        out  = work / f'num{k}_out.rsf'
+        path.write_bytes(f'n1=3\nn2=2\n{key}={tok}\n'.encode() + BASE
+                         + b'\n' + SEP + F32X6)
+        rc, _o, err = run(build, 'cp', str(path), str(out))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            f    = gabbro.open(path)
+            said = [str(w.message) for w in caught]
+            back = gabbro.open(out) if out.exists() else None
+            more = [str(w.message) for w in caught][len(said):]
+        ax = f.axes[int(key[1]) - 1]
+        py = ax.d if key[0] == 'd' else ax.o
+        cv = None
+        if back is not None:
+            bx = back.axes[int(key[1]) - 1]
+            cv = bx.d if key[0] == 'd' else bx.o
+        check(f'{tag}{key}={tok}: both readers read {want:g}',
+              rc == 0 and cv == want and py == want,
+              f'C exit {rc}, {cv}; py {py}')
+        names = [f"'{path}' has {key}={tok}, which is not a number",
+                 f'default, {key}={want:g};']
+        lines = err.splitlines()
+        check(f'{tag}{key}={tok}: the C reader says so in one line: the '
+              f'file, the key, the token, the default' if bad else
+              f'{tag}{key}={tok}: the C reader says nothing',
+              (len(lines) == 1 and lines[0].startswith('cp: note: ')
+               and all(n in lines[0] for n in names)) if bad else err == '',
+              err.strip())
+        names = [f'{path}: {key}={tok} is not a number',
+                 f'default, {key}={want:g};']
+        check(f'{tag}{key}={tok}: the python reader says so in one warning: '
+              f'the file, the key, the token, the default' if bad else
+              f'{tag}{key}={tok}: the python reader says nothing',
+              (len(said) == 1 and '\n' not in said[0]
+               and all(n in said[0] for n in names)) if bad else said == [],
+              str(said))
+        if not bad:
+            continue
+        check(f'{key}={tok}: the two say it in the same words',
+              len(lines) == 1 and len(said) == 1
+              and lines[0].split('not a number', 1)[-1]
+              == said[0].split('not a number', 1)[-1], f'{err.strip()} | {said}')
+        rc, _o, err = run(build, 'attr', 'want=total', str(out))
+        check(f'{key}={tok}: the header cp wrote holds the default, and '
+              f'neither reader has a word about it',
+              rc == 0 and err == '' and more == []
+              and back is not None and back.header.get(key) == f'{want:g}',
+              f'{err.strip()} | {more}')
+        rc, o, _e = run(build, 'in', str(path))
+        check(f'{key}={tok}: gbin shows the raw token',
+              rc == 0 and f'{key}={tok}' in o, o)
+
+
 def load_rsf_io(where):
     '''the third reader lives outside this tree, so it is loaded by
     path and the run goes on without it when it is not there.'''
@@ -1215,6 +1285,8 @@ def main():
     print('== neither reads a hostile header ==')
     neither_reads(args.build, [str(work / 'hostile' / n)
                                for n in write_hostile(work / 'hostile')])
+    print('== a d or o that is not a number: the default, and a word ==')
+    numbers_that_do_not_parse(args.build, work / 'numbers')
 
     corpus = []
     if args.corpus:

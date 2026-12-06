@@ -218,18 +218,25 @@ printf 'n1=3\nd1=-0\no1=inf\nn2=2\nd2=abc\no2=0\nesize=4\ndata_format="native_fl
     > "$WORK/tokens.rsf"
 if [ -n "$PY" ]; then
 check "in --json keeps the sign of a negative zero" "True" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,math,sys
 print(math.copysign(1.0, json.load(sys.stdin)["axes"][0]["d"]) < 0)')"
 check "in --json emits a non-finite token as a string" "inf" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,sys; print(json.load(sys.stdin)["axes"][0]["o"])')"
 check "in --json emits a bare token as a string" "abc" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,sys; print(json.load(sys.stdin)["axes"][1]["d"])')"
 else
     skips=$((skips + 3))
 fi
+# the bare token reads as the default, d2=1, and the reader says so in
+# one line on stderr: the file, the key, the token, the default (issue
+# #373). -0 and inf are numbers and earn no line; the exit is still 0.
+check "in says that d2=abc reads as the default, once, at exit 0" \
+    "in: note: '$WORK/tokens.rsf' has d2=abc, which is not a number, so it reads as the default, d2=1; 0" \
+    "$("$GB"in "$WORK/tokens.rsf" 2>&1 > /dev/null | sed 's/; a number is written.*/;/' | tr '\n' ' '
+       "$GB"in "$WORK/tokens.rsf" > /dev/null 2>&1; echo $?)"
 
 # a file whose binary is missing is described, not merely refused: the
 # report goes to stdout, the complaint to stderr, and the status still
