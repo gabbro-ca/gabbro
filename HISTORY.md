@@ -136,6 +136,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `5bc18ea2` (2026-12-05) versioning: run() of the passive tools is provisional, and sect. 2.2 lists ToolError
+- `ef1f81ab` (2026-12-05) docs: the four math spans round 9 brought in render on GitHub as on the site (issue #107)
 - `45c7e6d3` (2026-12-05) docs: the history lines of the python cookbook and the C API page say 1.0.0
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
 - `7c908ad3` (2026-12-05) Merge controls-under-load: the repro controls and the guide's lock example measure against recorded times, so a slow runner does not fail them (closes #408, #409, #410); HISTORY kept newest first
@@ -150,6 +151,7 @@ Newest entries appear at the top of each section.
 - `df803896` (2026-12-05) Merge jointvs-startcol: jointvs: startrule=powerlaw and alphav= make the start column of a single column (D4) (#55); HISTORY kept newest first
 - `b8186323` (2026-12-05) Merge rayleigh-fe: rayleigh: an independent finite-element solver and the kernels (solver=fe, kernelout=) (#120); HISTORY kept newest first
 - `7e84e39c` (2026-12-05) Merge merge-r8-c: Batch C: flow, cli and build (#335, #399, #401, #396, #400, #318, #387, #342, #352, #354, #355, #356, #357, #364, #379, #383, #390) (#407); HISTORY kept newest first
+- `55505095` (2026-12-05) provenance: the two math spans of the attr entry render on GitHub as on the site (issue #107)
 - `b99be82e` (2026-12-04) docs: the side-by-side page is migrating/build-file-to-flow.md, so no file name of the site's menu names the other project's build file (clean-room gate)
 - `ac09358b` (2026-12-04) u18: pickdisp's example of the converted ref= curve is exempt, as its pair geometry does not depend on the band (#362's example)
 - `0a00585d` (2026-12-04) test_cli: after a refused run the task reads failed with its error (#290) and the task after it stays stale with the plan's reason (#244); the reason of an edit is checked before the run
