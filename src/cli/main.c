@@ -268,9 +268,13 @@ static int run_tool(const gb_tool *tool, int argc, char **argv)
     return rc;
 }
 
-static int usage(void)
+/* the launcher's own usage. asked for (help, --help, -h) it is
+ * output: on stdout at exit 0, as a tool's --help is (issue #257), so
+ * a pipe to a pager pages it. as the answer to a bare call it is a
+ * complaint: on stderr at exit 1, with nothing on stdout. */
+static int usage(FILE *to)
 {
-    fprintf(stderr,
+    fprintf(to,
             "usage: %s <tool> [args]\n"
             "       %s<tool> [args]      (the same thing, via a symlink)\n"
             "\n"
@@ -361,7 +365,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0 ||
             strcmp(argv[1], "help") == 0) {
-            usage();
+            usage(stdout);
             return 0;
         }
 
@@ -402,5 +406,5 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    return usage();
+    return usage(stderr);
 }

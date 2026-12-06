@@ -1665,9 +1665,25 @@ check "declared option still works, --key form" "3.5" \
 # ---- the launcher's help and verb order ----------------------------
 # `gb help` is the usage, as --help and -h are (U2); an option typed
 # before the verb is told the order instead of being taken for a tool
-# name (P7).
-check "gb help prints the usage and exits 0" "0 1" \
-    "$("$BUILD/$PREFIX" help >/dev/null 2>"$WORK/help.err"; echo $?) $(grep -c '^usage:' "$WORK/help.err")"
+# name (P7). a usage that was asked for is output, as a tool's --help
+# is (issue #257): on stdout at exit 0 with nothing on stderr, so a
+# pipe to a pager pages it. a bare call, and a word the launcher does
+# not know, keep the usage or their message on stderr at exit 1 with
+# nothing on stdout.
+check "gb help, --help and -h print the usage on stdout, exit 0, nothing on stderr" "" \
+    "$(for ask in help --help -h; do
+           "$BUILD/$PREFIX" "$ask" > "$WORK/help.out" 2> "$WORK/help.err" \
+               || echo "$PREFIX $ask exits $?"
+           [ "$(grep -c '^usage:' "$WORK/help.out")" = 1 ] \
+               || echo "$PREFIX $ask prints no usage on stdout"
+           [ -s "$WORK/help.err" ] && echo "$PREFIX $ask writes on stderr"
+       done)"
+check "gb help through a pipe is the usage" "1" \
+    "$("$BUILD/$PREFIX" help | grep -c "^usage: $PREFIX <tool> \[args\]$")"
+check "a bare gb keeps the usage on stderr, exit 1, nothing on stdout" "1 0 1" \
+    "$("$BUILD/$PREFIX" > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/help.err")"
+check "a word gb does not know keeps its message on stderr, exit 1, nothing on stdout" "1 0 1 1 0 1" \
+    "$("$BUILD/$PREFIX" nosuchword > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c "no tool named 'nosuchword'" "$WORK/help.err") $("$BUILD/$PREFIX" --nosuchword > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c "no verb or tool named '--nosuchword'" "$WORK/help.err")"
 check "an option before the verb is told the order" "1" \
     "$("$BUILD/$PREFIX" -f flow.py plan 2>&1 >/dev/null | grep -c 'options follow the verb: '"$PREFIX"' plan -f flow.py')"
 
