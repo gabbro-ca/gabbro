@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d7320496` (2026-12-06) Merge flow-action-identity into f-batch-3: a task whose action runs code that is not the text of its file runs and is not recorded (#338), the identity walk reads an action's file itself (#333), and a plain task's tool is started on /dev/null (part of #248); HISTORY kept newest first
 - `7683a300` (2026-12-06) flow: a plain task's tool is started on /dev/null, not on the stdin of whatever started the run
 - `61ac7c17` (2026-12-06) Merge ci-leg-timeout into f-batch-3: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue (#423); HISTORY kept newest first
 - `c8196329` (2026-12-06) ci: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue
