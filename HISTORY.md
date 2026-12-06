@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5489b202` (2026-12-05) docs: the gabbro.flow docstring example and getting started label a python action tool='py'
 - `34a17aaa` (2026-12-05) flow: a missing side output reruns the task that writes it
 - `1ea30389` (2026-12-05) flow: gb plan exits 1 and gb run starts nothing when a task's input is missing and no task produces it
 - `804b8b18` (2026-12-05) flow: a plain task's and an action's string parameters count as writing a file, as a stage's do
