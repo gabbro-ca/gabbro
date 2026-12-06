@@ -1900,7 +1900,7 @@ static void check_number_notes(void)
         "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
     const char *path = scratch("number.rsf");
     char        text[512];
-    char        want[640];
+    char        want[768];
     const char *raw;
     const char *note;
     gb_error    e;
