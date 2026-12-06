@@ -9635,6 +9635,39 @@ def test_ttfield(build, work):
           p.returncode != 0 and 'stations= is not float or double data' in p.stderr and 'ended early' not in p.stderr,
           p.stderr)
 
+    ## sect. 2, the key vertical= (issue #371, ruled 2026-12-05): a station
+    ## table says whether its third column is depth, which ttfield reads,
+    ## or elevation, which datavec recs= reads. the table of the other
+    ## tool is refused, and one that says nothing is read as before and said
+    def keyed(tag, vert, rows=((1000.0, 1000.0, 0.0),)):
+        path = work / f'eq_sta_{tag}.rsf'
+        with rsf.create(path, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)],
+                        data_format='native_float', keys={'vertical': vert}) as wr:
+            wr.array[:] = np.array(rows, dtype='=f4')
+        return path
+
+    said = 'ttfield: stations= does not say whether its third column is elevation or depth'
+    kout = work / 'eq_keyed.rsf'
+    check('ttfield #371 a table that says nothing is read as depth, and one line says so',
+          p1.returncode == 0 and [x for x in p1.stderr.splitlines() if 'vertical' in x]
+          == [said + ' (no vertical= in its header) and is taken for depth, positive down'], p1.stderr)
+    p = run(build, 'ttfield', f'stations={keyed("depth", "depth")}', cube, out=kout)
+    check('ttfield #371 a table that says depth is read without a word, to the same field',
+          p.returncode == 0 and 'vertical' not in p.stderr and p1.returncode == 0
+          and np.array_equal(read_output(kout), read_output(full)), p.stderr)
+    kout.unlink(missing_ok=True)
+    p = run(build, 'ttfield', f'stations={keyed("elev", "elevation")}', cube, out=kout)
+    check('ttfield #371 a table of elevations, as datavec recs= reads one, is refused in one sentence',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= holds elevation, positive up (vertical="elevation" in its header), and '
+                          'ttfield reads depth, positive down; give the stations\' depths under vertical="depth"\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'ttfield', f'stations={keyed("up", "up")}', cube, out=kout)
+    check('ttfield #371 a value of vertical= that is neither is refused and named',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= says vertical="up", which is neither "elevation" nor "depth"\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+
     ## sect. 3 item 6: stderr counts the nodes given the largest time, those
     ## of a column with no ground included
     side = eq_table(work, 'staside', [(500.0, 1000.0, 0.0)])
@@ -14454,6 +14487,35 @@ def test_datavec(build, work):
                       tag='v7')
     check('datavec V7 refuses a grouped row at another error than m1sig=, as the program did',
           pr.returncode != 0 and 'is not m1sig=' in pr.stderr, pr.stderr)
+    ## V8, the key vertical= (sect. 2, issue #371, ruled 2026-12-05): a station table says whether its third
+    ## column is elevation, which recs= reads, or depth, which ttfield stations= reads. the table of the other
+    ## tool is refused, and one that says nothing is read as before and said
+    xyz = read_output(base['recs']).reshape(-1, 3)
+
+    def keyed(tag, vert, sign=1.0):
+        return dict(base, recs=dv_write(work / f'dv_recs_{tag}.rsf', xyz * [1.0, 1.0, sign], [rsf.Axis(3), rsf.Axis(4)],
+                                        keys={'vertical': vert}))
+
+    said = 'datavec: recs= does not say whether its third column is elevation or depth'
+    pr, tab, _ = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'group=1', tag='v8')
+    check('datavec V8 a table that says nothing is read as elevation, and one line says so',
+          pr.returncode == 0 and [x for x in pr.stderr.splitlines() if 'vertical' in x]
+          == [said + ' (no vertical= in its header) and is taken for elevation, positive up'], pr.stderr)
+    pe, tabe, _ = dv_run(build, work, keyed('elev', 'elevation'), 'tomoerr=0.5:0.08', 'group=1', tag='v8e')
+    check('datavec V8 a table that says elevation is read without a word, to the same table and cells',
+          pe.returncode == 0 and 'vertical' not in pe.stderr and tab is not None and np.array_equal(tabe, tab)
+          and np.array_equal(read_output(work / 'dv_v8e_cells.rsf'), read_output(work / 'dv_v8_cells.rsf')), pe.stderr)
+    pd, _, _ = dv_run(build, work, keyed('depth', 'depth', -1.0), 'tomoerr=0.5:0.08', 'group=1', tag='v8d')
+    check('datavec V8 a table of depths, as ttfield stations= reads one, is refused in one sentence',
+          pd.returncode == 1 and not (work / 'dv_v8d.rsf').exists() and not (work / 'dv_v8d_cells.rsf').exists()
+          and pd.stderr == 'datavec: recs= holds depth, positive down (vertical="depth" in its header), and datavec '
+                           'reads elevation, positive up; give the stations\' elevations under '
+                           'vertical="elevation"\n', f'exit {pd.returncode}: {pd.stderr!r}')
+    pu, _, _ = dv_run(build, work, keyed('down', 'down'), 'tomoerr=0.5:0.08', 'group=1', tag='v8u')
+    check('datavec V8 a value of vertical= that is neither is refused and named',
+          pu.returncode == 1 and not (work / 'dv_v8u.rsf').exists()
+          and pu.stderr == 'datavec: recs= says vertical="down", which is neither "elevation" nor "depth"\n',
+          f'exit {pu.returncode}: {pu.stderr!r}')
 
 
 ## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)

@@ -1,6 +1,6 @@
 # The data vector of the joint inversion: spec, v1
 
-Updated 2026-11-17 16:29 MST
+Updated 2026-12-06 00:55 MST
 
 Status: accepted 2026-11-17 16:29 MST, D1 to D7 ruled (sect. 8); written on the maintainer's instruction of
 2026-11-17 to make the Kilauea project rerun end to end in gabbro
@@ -62,6 +62,30 @@ layout; `raytomo` is run on the same grid, as c12 was).
 | `array=` | rows in jointvs's form (n1 = 7, cell $-1$), appended as they are | c13 fjdisp fundamental (7 rows), c15 all-pair P refraction (1 row) |
 | `mode1=` | grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each row's error scaled by its group's size | c23 run4 table, the first-mode rows tagged `line A` or `B` |
 | `lines=` | int n1 = 3 (group, ix, iy), n2 = the cells of each group | the section lines of `c22_tdbayes/out/section/lines.json` |
+
+**The third column of `recs=`, and the key `vertical`** (added 2026-12-06 00:55 MST,
+issue #371, ruled by the maintainer on 2026-12-05). `recs=` and
+`ttfield stations=` (`earthquake-location-v1.md` sect. 2) are both
+n1 = 3 by stations with x and y first, and the third column is the
+opposite quantity in each: elevation in metres, positive up, here, and
+depth in metres, positive down, there. A table made for one and given
+to the other ran with every station's height negated. The header key
+`vertical` says which one a table holds: a quoted string, as
+`epoch<i>` of `rsf-v1.md` is, `vertical="elevation"` or
+`vertical="depth"`. `datavec` reads `recs=` by it:
+
+- `vertical="elevation"`: read, and nothing is said.
+- `vertical="depth"`: refused in one sentence that says the table
+  holds depth and `datavec` reads elevation. It does not negate the
+  column: the datum of a depth is the cube's, not the grid's.
+- any other value: refused, the value named.
+- no key: read as elevation, as before the key, to the same bytes, and
+  one line on stderr says the table does not say and was taken for
+  elevation.
+
+No tool of gabbro writes a station table today, so its maker sets the
+key: `keys={'vertical': 'elevation'}` in `gabbro.io.rsf.create`, or
+`gbput vertical=elevation` on a table that exists.
 
 `hv=` and `recs=` are in the same station order; the programs matched
 c11, c12 and c14 by position within 10 m and every station matched
@@ -197,6 +221,11 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   without a refusal; `textout=` read back equal to the table.
 - **V7** the refusals: maps of different shape, a station off the
   grid, a band of `phase=` missing from `eik=`, a non-positive error.
+- **V8** the key `vertical` (issue #371): a `recs=` without it runs
+  with the one line; with `"elevation"` it says nothing and gives the
+  same table and cells; the swapped table, the stations as
+  `ttfield stations=` reads them under `"depth"`, is refused in one
+  sentence with no output; a value that is neither is refused.
 
 Parity with the programs, `tests/tools/parity_data_vector.py`
 (outside `make check`: the programs and their tables are not in this

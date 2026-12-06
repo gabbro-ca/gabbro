@@ -72,7 +72,7 @@ stations and the rows each rule removed. Runs in the python package
 | `tomo=` | string | `-` | the path-tomography phase velocity, m/s, non-positive where the cell is not covered, on eik='s grid; needs tomoerr= |
 | `checker=` | string | `-` | the checkerboard recovery of each cell, recovered over true, on eik='s grid; needed by holes= |
 | `holes=` | string | `-` | one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone; none by default |
-| `recs=` | string | `-` | the stations: n1 = 3 (x m, y m, elevation m) in the grid's frame, n2 = stations; must be given |
+| `recs=` | string | `-` | the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr |
 | `hv=` | string | `-` | per station, in recs='s order: n1 = 2 (site peak Hz, nan where none; 1 inside the reference set, 0 outside); no H/V row without it |
 | `dem=` | string | `-` | the surface elevation, m, x on axis 1 and y on axis 2 in the grid's frame, any spacing, nan where none |
 | `array=` | string | `-` | array-scale rows in the table's form: n1 = 7, cell -1, appended as given |
@@ -108,7 +108,8 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf
 gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf
 gbspike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf
-gbspike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf
+gbspike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 |
+gbput vertical=elevation > r.rsf
 gbdatavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&
 grep datavec_rows t.rsf
 ```
