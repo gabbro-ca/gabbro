@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-03 22:37 MST
+Updated 2026-12-05 23:48 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -366,7 +366,8 @@ wrote docs/tools/tools.json
 `codegen.py` removes the page of a tool whose folder is gone. The
 link `build-make/gbonset` is ours to remove: `make` made it and does
 not take it away, and left behind it answers `gb: no tool named
-'onset' (this link is stale)`. With `rm -r tools/onset` in place of
+'onset': gbonset is a stale link, or a tool tree's launcher, whose
+name must not begin with gb`. With `rm -r tools/onset` in place of
 the first two lines, the same commands delete a tool for good.
 
 `codegen.py` dates the header of a file it rewrites with the current
@@ -413,7 +414,13 @@ The files are written under `mytools/`, and the checkout is not
 touched. The registry `mytools/src/cli/tools.c` holds our tools only,
 with the same universal options as every tool. The generated headers
 name an author, taken from git's `user.name`; with none set the run
-stops and asks for `--author NAME`. A tool whose name a tool of the
+stops and asks for `--author NAME`. Beside the author, each of them
+states the project's institution (Center for Wave Phenomena, Colorado
+School of Mines), the project's copyright holder (The gabbro authors)
+and the project's license (Apache-2.0): `codegen.py` writes the
+checkout's values for any tree, as its sibling repositories need, and
+has no option yet that states another institution, holder or license
+(issue #308). A tool whose name a tool of the
 checkout already has is refused (`sibling tool 'onset' collides with
 the core registry tool of the same name`), which is why `onset` left
 the tree first.
@@ -441,8 +448,10 @@ checkout's `meta/project.toml`, which its Makefile passes to every
 tool in the same way. `mytools/bin/mytools` is a launcher of our own,
 and `gbonset` a link to it, as `gbwindow` is a link to `gb`. Its name
 must not begin with `gb`: a launcher named `gbmine` reads its own name
-as a tool called `mine` and says the link is stale. With its directory
-on `PATH`, our tool runs beside the others:
+as a tool called `mine`, and answers whatever it is asked with `gb: no
+tool named 'mine': gbmine is a stale link, or a tool tree's launcher,
+whose name must not begin with gb`. With its directory on `PATH`, our
+tool runs beside the others:
 
 <!-- run -->
 ```sh

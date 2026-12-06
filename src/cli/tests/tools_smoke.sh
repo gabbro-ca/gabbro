@@ -1874,6 +1874,20 @@ else
     printf 'tools_smoke: skipping 13 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
     skips=$((skips + 13))
 fi
+# ---- a name that begins with the prefix and names no tool -----------
+# the launcher reads such a name as a tool's link. it is a link left
+# behind by a tool that is gone, or the launcher of a tool tree
+# outside the checkout that was given a name with the prefix, which
+# then answers every call this way; the message names both (issue
+# #308).
+ln -s "$BUILD/$PREFIX" "$WORK/${PREFIX}gonetool"
+cp "$BUILD/$PREFIX" "$WORK/${PREFIX}mine"
+check "a stale link says what it may be, and exits 1" \
+    "1 $PREFIX: no tool named 'gonetool': ${PREFIX}gonetool is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}gonetool" n1=3 > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
+check "a launcher named with the prefix is told so, whatever it is asked" \
+    "1 $PREFIX: no tool named 'mine': ${PREFIX}mine is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside
