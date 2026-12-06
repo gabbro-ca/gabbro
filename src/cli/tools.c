@@ -58,8 +58,9 @@ static const char desc_add[] =
     "format. The standard\n"
     "input joins only where a '-' names it: without one, a pipe or a\n"
     "file on the standard input is not read, and one line on stderr\n"
-    "says so. The inputs stream block by block; nothing is held\n"
-    "whole.\n";
+    "says so. Positionals are all inputs, and a file -i (input=)\n"
+    "names is read first, before them. The inputs stream block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_add[] = {
     "" GB_CLI_PREFIX "add a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
@@ -463,7 +464,8 @@ static const char desc_cat[] =
     "joins only where a '-' names it: without one, a pipe or a file\n"
     "on the standard input is not read, and one line on stderr says\n"
     "so. The output is the standard output or -o; positionals are\n"
-    "all inputs. Each input streams block by block; nothing is held\n"
+    "all inputs, and a file -i (input=) names is read first, before\n"
+    "them. Each input streams block by block; nothing is held\n"
     "whole.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
@@ -3052,7 +3054,8 @@ static const char desc_interleave[] =
     "b2 ... The standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
-    "standard output or -o; positionals are all inputs. The inputs\n"
+    "standard output or -o; positionals are all inputs, and a file\n"
+    "-i (input=) names is read first, before them. The inputs\n"
     "stream one plane at a time; nothing is held whole.\n";
 static const char *const usage_interleave[] = {
     "" GB_CLI_PREFIX "interleave [axis=2] a.rsf b.rsf ... > out.rsf",

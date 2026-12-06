@@ -701,9 +701,35 @@ const char *gbcli_pos(const gb_args *a, int i)
     return a->pos[i];
 }
 
+/* whether every positional of the tool is an input, by the registry:
+ * it declares an input read by position whose count has no upper
+ * end, "one or more" (cat, add, in) or "two or more" (interleave),
+ * the rule by which the flow engine names such a tool's output
+ * output= (issue #416). a row with an = in its name is a parameter's
+ * file. a tool the registry does not hold is not one. */
+static int pos_all_inputs(const gb_args *a)
+{
+    const gb_tool *tool = gb_tool_find(a->prog);
+    int            i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "none")        != 0 &&
+            strcmp(in->count, "one")         != 0 &&
+            strcmp(in->count, "one or none") != 0) return 1;
+    }
+    return 0;
+}
+
+/* with -i or input= a tool has that one input, and a tool whose
+ * positionals are all inputs has them too, after it: they went
+ * unread without a word, at exit 0 (found with issue #282). */
 int gbcli_ninput(const gb_args *a)
 {
-    if (gbcli_has(a, "input")) return 1;
+    if (gbcli_has(a, "input")) return pos_all_inputs(a) ? 1 + a->npos : 1;
     return (a->npos > 0) ? a->npos : 1;
 }
 
@@ -711,10 +737,12 @@ const char *gbcli_input(const gb_args *a, int idx)
 {
     const char *v;
 
-    if (gbcli_has(a, "input")) {
-        v = (idx == 0) ? gb_dict_get(&a->opt, "input") : NULL;
-    } else {
+    if (!gbcli_has(a, "input")) {
         v = gbcli_pos(a, idx);
+    } else if (idx == 0) {
+        v = gb_dict_get(&a->opt, "input");
+    } else {
+        v = pos_all_inputs(a) ? gbcli_pos(a, idx - 1) : NULL;
     }
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
     return v;

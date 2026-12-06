@@ -146,7 +146,11 @@ int         gbcli_npos(const gb_args *a);
 const char *gbcli_pos (const gb_args *a, int i);
 
 /* input idx, honouring -i/--input then positionals. returns null for
- * stdin, which is also what a literal "-" means. */
+ * stdin, which is also what a literal "-" means. with -i a tool has
+ * that one input, unless the registry says its positionals are all
+ * inputs (a count of "one or more" or "two or more": cat, add,
+ * interleave, in): the file -i names is then input 0 and the
+ * positionals follow it in order. */
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
 

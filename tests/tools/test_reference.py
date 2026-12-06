@@ -1417,6 +1417,62 @@ def test_add(build, work):
               f'max diff {np.max(np.abs(got - ref))}')
 
 
+## ---- the file -i names, beside positionals -------------------------
+## cat, add and interleave read every positional as an input, and the
+## file -i or input= names is the first of them: a positional beside
+## it used to go unread without a word, at exit 0 for cat and add
+## (found with issue #282). each call is held to numpy on (x, y) in
+## that order, and to the bytes the call with two positionals writes.
+
+def named_input_checks(build, work, tool, args, ref):
+    rng  = np.random.default_rng(20261206)
+    x, y = (rng.standard_normal((4, 6)).astype('=f4') for _ in 'xy')
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None)]
+    fx, fy = work / f'ni_{tool}_x.rsf', work / f'ni_{tool}_y.rsf'
+    write_input(fx, x, axes)
+    write_input(fy, y, axes)
+    want = ref(x.astype('=f8'), y.astype('=f8'))
+    out  = work / f'ni_{tool}_out.rsf'
+    p    = run(build, tool, *args, 'pack=y', fx, fy, '-o', out)
+    same = out.read_bytes() if p.returncode == 0 else None
+    for what, argv in [('-i x y', ['-i', fx, fy]),
+                       ('input=x y', [f'input={fx}', fy]),
+                       ('y -i x', [fy, '-i', fx])]:
+        out.unlink(missing_ok=True)
+        p   = run(build, tool, *args, 'pack=y', *argv, '-o', out)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'{tool} {what} reads x and then y, as {tool} x y does',
+              got is not None and p.stderr == '' and got.shape == want.shape
+              and np.allclose(got, want, rtol=1e-6, atol=1e-9)
+              and out.read_bytes() == same,
+              f'exit {p.returncode}, shape {None if got is None else got.shape} '
+              f'vs {want.shape}: {p.stderr!r}')
+    ## the output may not be one of them, the positional included
+    keep = fy.read_bytes()
+    p    = run(build, tool, *args, '-i', fx, fy, '-o', fy)
+    check(f'{tool} -i x y refuses an output written over y',
+          p.returncode == 1 and 'is also an input' in p.stderr
+          and fy.read_bytes() == keep,
+          f'exit {p.returncode}: {p.stderr!r}')
+
+
+def test_cat_named_input(build, work):
+    named_input_checks(build, work, 'cat', ['axis=3'],
+                       lambda x, y: np.stack([x, y], axis=0))
+
+
+def test_add_named_input(build, work):
+    named_input_checks(build, work, 'add', [], lambda x, y: x + y)
+    named_input_checks(build, work, 'add', ['scale=2,-1'],
+                       lambda x, y: 2 * x - y)
+
+
+def test_interleave_named_input(build, work):
+    named_input_checks(build, work, 'interleave', ['axis=2'],
+                       lambda x, y: np.stack([x, y], axis=1).reshape(8, 6))
+
+
 ## ---- math ----------------------------------------------------------
 
 def test_math(build, work):
@@ -15148,6 +15204,9 @@ def main():
         test_put(build, work)
         test_scale(build, work)
         test_add(build, work)
+        test_cat_named_input(build, work)
+        test_add_named_input(build, work)
+        test_interleave_named_input(build, work)
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)

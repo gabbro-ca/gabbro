@@ -5,7 +5,7 @@
    "name": "add",
    "binary": "gbadd",
    "summary": "Combine files element by element.",
-   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nformat; a difference is refused by name, and dd converts the\nformat. The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. The inputs stream block by block; nothing is held\nwhole.\n",
+   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nformat; a difference is refused by name, and dd converts the\nformat. The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. Positionals are all inputs, and a file -i (input=)\nnames is read first, before them. The inputs stream block by\nblock; nothing is held whole.\n",
    "params": [
     {
      "name": "mode",
@@ -243,7 +243,7 @@
    "name": "cat",
    "binary": "gbcat",
    "summary": "Concatenate files along an axis.",
-   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs. Each input streams block by block; nothing is held\nwhole.\n",
+   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs, and a file -i (input=) names is read first, before\nthem. Each input streams block by block; nothing is held\nwhole.\n",
    "params": [
     {
      "name": "axis",
@@ -1774,7 +1774,7 @@
    "name": "interleave",
    "binary": "gbinterleave",
    "summary": "Merge files plane by plane along an axis.",
-   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs. The inputs\nstream one plane at a time; nothing is held whole.\n",
+   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
    "params": [
     {
      "name": "axis",
