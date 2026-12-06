@@ -1,6 +1,6 @@
 # A tool's identity from what it is built from (issue #240)
 
-Updated 2026-12-04 23:18 MST
+Updated 2026-12-05 21:35 MST
 
 **Status:** design, written before the code as the maintainer's
 ruling of 2026-12-04 14:16 MST on #240 asks; ADR 0076, accepted
@@ -93,6 +93,12 @@ the same program, so the two routes cannot drift.
   the tool's `build_hash`. A sibling that compiles `gbcli.c` with a
   launcher of its own (gabbro-passive) leaves the hook unset, links
   nothing new, and its tools report no `build_hash`.
+- The table's object is built beside the cli's own objects
+  (`build-make/src/cli/tool_hashes.o`), so a program that links the
+  core's cli objects with tools of its own, as
+  `docs/guide/writing-a-tool.md` shows, takes the table with `main.o`,
+  which names it. Its own tools are not in the table, so they report no
+  `build_hash` and are keyed by their binary's digest.
 
 Each tool's hash is SHA-256, cut to 128 bits as hex, over this text,
 one line each:

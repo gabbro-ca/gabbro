@@ -267,11 +267,15 @@ CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 ## the configuration below into a table the launcher links, and
 ## --describe reports it. it runs on every build and rewrites
 ## tool_hashes.c only when its text changes, so a build with no change
-## compiles nothing again. the cmake build runs the same program.
+## compiles nothing again. the cmake build runs the same program. the
+## table's object lies beside the cli's own: a program that links the
+## core's cli objects with tools of its own (docs/guide/writing-a-tool.md)
+## takes the table with main.o, which names it; its own tools are not
+## in it, so they report no build hash and are keyed by their binary.
 TOOLHASH     = $(BUILD)/toolhash
 TOOLHASH_CFG = $(BUILD)/toolhash.cfg
 TOOLHASH_C   = $(BUILD)/tool_hashes.c
-TOOLHASH_OBJ = $(BUILD)/tool_hashes.o
+TOOLHASH_OBJ = $(BUILD)/src/cli/tool_hashes.o
 TOOLHASH_SRC = src/libgb src/cli third_party/pocketfft meta/project.toml Makefile
 toolhash_q   = '$(subst ','\'',$(1))'
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
