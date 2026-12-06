@@ -27,6 +27,7 @@ behind.
 import argparse
 import atexit
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -35,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -59,6 +61,7 @@ from gabbro import tools as T                                      # noqa: E402
 from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
                          FlowError, ProcError, ProcExecutor, Task, ToolInfo,
                          describe, resolve)
+from gabbro.flow import cache as cache_mod                         # noqa: E402
 from gabbro.flow.graph import ActionError                          # noqa: E402
 
 fails  = []
@@ -201,6 +204,226 @@ def plain_stdin(sw):
     got = (sw / 'got.txt').read_bytes()
     check('a plain task is started on an empty stdin, not the driver\'s',
           done == 1 and got == b'', f'ran {done}, its tool read {got!r}')
+
+
+def whole_second():
+    '''the whole second the clock is in, in ns: the time a filesystem
+    that keeps whole seconds (HFS+, BeeGFS) gives a write made now.'''
+    return time.time_ns() // 10**9 * 10**9
+
+
+class WholeSeconds(ProcExecutor):
+    '''the local executor on a filesystem that keeps whole seconds,
+    simulated on any as adversarial a38 to a40 do: each output is given
+    the whole second the clock is in as its task ends, the time such a
+    filesystem gives the write, before the engine records it.'''
+
+    def run(self, task, gpus=None, cpus=None):
+        got = super().run(task, gpus=gpus, cpus=cpus)
+        sec = whole_second()
+        os.utime(task.output, ns=(sec, sec))
+        return got
+
+
+class Watch:
+    '''what the cache did while it was watched: reads, by path, the
+    times Cache.content_hash opened a file to read it in full; waits,
+    the length [s] of each sleep the cache module took; and during,
+    callables run one per wait, inside it, each given True before the
+    sleep and False after it.'''
+
+    def __init__(self):
+        self.reads  = {}
+        self.waits  = []
+        self.during = []
+
+
+@contextlib.contextmanager
+def watched(large):
+    '''the cache module watched (Watch) for the length of a block,
+    every file counted as large when asked, else none: SETTLE_BYTES
+    is the one thing changed, and the clock and the time rule are the
+    module's own.'''
+    w      = Watch()
+    inside = []
+    keep   = Cache.content_hash
+    size   = cache_mod.SETTLE_BYTES
+
+    def content_hash(self, path, verify='stat'):
+        inside.append(path)
+        try:
+            return keep(self, path, verify=verify)
+        finally:
+            inside.pop()
+
+    def opened(path, *args, **kw):
+        if inside:
+            w.reads[inside[-1]] = w.reads.get(inside[-1], 0) + 1
+        return open(path, *args, **kw)
+
+    class Clock:
+        def __getattr__(self, name):
+            return getattr(time, name)
+
+        def sleep(self, secs):
+            w.waits.append(secs)
+            act = w.during.pop(0) if w.during else None
+            if act:
+                act(True)
+            time.sleep(secs)
+            if act:
+                act(False)
+
+    Cache.content_hash     = content_hash
+    cache_mod.open         = opened
+    cache_mod.time         = Clock()
+    cache_mod.SETTLE_BYTES = 1 if large else 1 << 62
+    try:
+        yield w
+    finally:
+        Cache.content_hash     = keep
+        cache_mod.time         = time
+        cache_mod.SETTLE_BYTES = size
+        del cache_mod.open
+
+
+def read_once(sw):
+    '''a filesystem that keeps whole seconds, and the wait that keeps
+    a large fresh output from being read twice (issue #336): the stat
+    tier waits for the clock to pass such a file's time by two seconds
+    before it reads it, so the fingerprint keeps its time and the next
+    plan reads nothing. the time rule of issue #221 is as it was: a
+    time is kept only from a stat taken after the wait, and the read
+    follows that stat.'''
+    def kept(cache, path):
+        return cache.conn.execute('SELECT mtime_ns FROM fingerprint '
+                                  'WHERE path=?', (str(path),)).fetchone()
+
+    def b2(data):
+        return hashlib.blake2b(data, digest_size=16).hexdigest()
+
+    ## a packed pipeline output and the task that reads it, run and
+    ## planned twice at once. the engine records each output's digest
+    ## as it is written (Cache.remember), with no time while the clock
+    ## is within two seconds of the output's.
+    counts = {}
+    for size, large in (('large', True), ('small', False)):
+        d = sw / size
+        d.mkdir(parents=True)
+        flow = build_flow(d)
+        took = {}
+        keep = flow.cache.remember
+
+        def remember(path, digest, keep=keep, flow=flow, took=took):
+            keep(path, digest)
+            took[path] = (os.stat(path).st_mtime_ns, kept(flow.cache, path))
+
+        flow.cache.remember = remember
+        with watched(large) as w:
+            done  = flow.run(executor=WholeSeconds(flow))
+            plans = [flow.stale(), flow.stale()]
+        outs = [str(d / 'wind.rsf'), str(d / 'sm.rsf')]
+        check(f'[control] {size}: each output was recorded as it was '
+              f'written, with a whole-second time and no time in its row',
+              done == 2 and all(o in took and took[o][0] % 10**9 == 0
+                                and took[o][1] == (None,) for o in outs),
+              f'ran {done}: {took}')
+        check(f'[control] {size}: the run and both plans leave nothing to '
+              f'rebuild', plans == [set(), set()], repr(plans))
+        counts[size] = ([w.reads.get(o, 0) for o in outs], list(w.waits),
+                        [kept(flow.cache, o) for o in outs],
+                        [(os.stat(o).st_mtime_ns,) for o in outs])
+    reads, waits, rows, times = counts['large']
+    check('a large fresh output with a whole-second time is read once by '
+          'the stat tier, not again at the next plan',
+          reads == [1, 1], f'reads of wind.rsf and sm.rsf: {reads}')
+    check('each was waited for, two seconds at most',
+          len(waits) >= 2 and 0 < sum(waits) <= 2 * 2.0, repr(waits))
+    check('and its fingerprint keeps its time', rows == times,
+          f'{rows} against {times}')
+    reads, waits, rows, times = counts['small']
+    check('a small one is not waited for, and is read again',
+          waits == [] and reads[0] >= 2 and reads[1] >= 1,
+          f'waits {waits}, reads {reads}')
+
+    ## the time rule under the wait, at the cache. a rewrite in place
+    ## at the file's size while the cache waits, given the second of
+    ## the file's time as a filesystem that keeps whole seconds gives
+    ## it early in the wait: the read comes after the wait, so the
+    ## digest is that of the bytes on disk.
+    f = sw / 'raw.bin'
+    c = Cache(sw / 'probe.db')
+    f.write_bytes(bytes(range(64)))
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+
+    def early(before, sec=sec):
+        if before:
+            f.write_bytes(bytes(reversed(range(64))))
+            os.utime(f, ns=(sec, sec))
+
+    with watched(True) as w:
+        w.during.append(early)
+        got = c.content_hash(str(f))
+    check('a rewrite during the wait, in the second of the file\'s time, '
+          'is what is read',
+          0 < sum(w.waits) <= 2.0 and got == b2(f.read_bytes())
+          and kept(c, f) == (sec,),
+          f'waits {w.waits}, digest {got}, on disk {b2(f.read_bytes())}, '
+          f'row {kept(c, f)}')
+
+    ## a rewrite as the wait ends has the second the clock is in then:
+    ## it is what is read, its time is not kept, nothing is waited for
+    ## again, and a rewrite in that second is read at the next look.
+    f.write_bytes(bytes(range(64)))
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+    late = []
+
+    def at_end(before):
+        if not before:
+            late.append(whole_second())
+            f.write_bytes(b'x' * 64)
+            os.utime(f, ns=(late[0], late[0]))
+
+    c.forget()
+    with watched(True) as w:
+        w.during.append(at_end)
+        got = c.content_hash(str(f))
+    check('a rewrite as the wait ends is read, and its time is not kept',
+          0 < sum(w.waits) <= 2.0 and got == b2(b'x' * 64)
+          and kept(c, f) == (None,),
+          f'waits {w.waits}, digest {got}, row {kept(c, f)}')
+    sec = late[0] if late else whole_second()
+    f.write_bytes(b'y' * 64)
+    os.utime(f, ns=(sec, sec))
+    c.forget()
+    with watched(False) as w:
+        got = c.content_hash(str(f))
+    check('so a rewrite in its second is read at the next look',
+          got == b2(b'y' * 64), got)
+
+    ## no wait where none would settle the time, or where the digest
+    ## is older than the wait: a time ahead of the clock, and a digest
+    ## handed to Cache.remember (adversarial a40 holds that one to a
+    ## rewrite in its second).
+    ahead = whole_second() + 10 * 10**9
+    os.utime(f, ns=(ahead, ahead))
+    c.forget()
+    with watched(True) as w:
+        c.content_hash(str(f))
+    check('a time ahead of the clock is not waited for, nor kept',
+          w.waits == [] and kept(c, f) == (None,),
+          f'waits {w.waits}, row {kept(c, f)}')
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+    with watched(True) as w:
+        c.remember(str(f), b2(f.read_bytes()))
+    check('a digest taken as the file was written is recorded without a '
+          'wait, and without its time',
+          w.waits == [] and kept(c, f) == (None,),
+          f'waits {w.waits}, row {kept(c, f)}')
+    c.close()
 
 
 def main():
@@ -1022,6 +1245,7 @@ def main():
 
     stderr_kept(build, work / 'stderr')
     plain_stdin(work / 'stdin')
+    read_once(work / 'settle')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

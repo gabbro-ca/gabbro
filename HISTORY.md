@@ -137,8 +137,11 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `97c9ecc2` (2026-12-06) Merge fix-358-ref-curve into f-batch-4: pickdisp, ftan and eikonal read a ref= of one axis in Hz as the curve on its frequency axis (#358); HISTORY kept newest first
 - `c4c24f4f` (2026-12-06) pickdisp, ftan, eikonal: a ref= of one axis in Hz is read as the curve on its frequency axis
+- `31f5c8ec` (2026-12-06) docs: the one math span GitHub still left as text, inside an italic amendment of the qc-chain spec, renders on GitHub as on the site (issue #107)
+- `38e1445e` (2026-12-06) docs: the rebuild guide, ADR 0019 and PLAN.md sect. 6.4 state the wait before a large read (issue #336)
 - `7b12d29f` (2026-12-06) Merge f-batch-3: header numbers that do not parse are said (closes #373), an action's output is not recorded under the wrong code (closes #338, #333), volgrid counts what it clamps and fills (closes #374), and a station table says elevation or depth (closes #371); HISTORY kept newest first
 - `1638a41a` (2026-12-06) tests: the dispersion check of #372 writes its master by hand where scipy is missing
+- `351b443d` (2026-12-06) flow: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (issue #336)
 - `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first
 - `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
 - `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth

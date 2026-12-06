@@ -8,7 +8,7 @@ ADR 0011 and ADR 0012 (the worker and the step), ADR 0013 (where a
 binary goes), ADR 0020 (the local budget), `tests/flow/test_pipeline.py`,
 `tests/flow/test_slurm.py`, `docs/design/wa-dnr-reproduction.md`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-06 01:35 MST
 
 ## Context
 
@@ -139,3 +139,31 @@ on the chain above the twenty minutes come back on the critical path,
 and the first `gb plan` after a run reads each output once more. How
 to win them back without the false negative is something we haven't
 clarified yet.
+
+## Amended 2026-12-06 01:35 MST: the wait before a large read (issue #336)
+
+The follow-up the ruling on #221 of 2026-12-03 21:26 MST asked for.
+On a filesystem that keeps whole seconds, `Cache.content_hash` now
+waits before it reads a file of 512 MiB or more (`SETTLE_BYTES` in
+`python/gabbro/flow/cache.py`) whose time the clock has not passed by
+two seconds: at most two seconds, after which it stats the file, reads
+it, and keeps the fingerprint with its time (`cache.await_settled`).
+Of the reads the amendment above counts, such an output keeps one:
+the first look at it reads it, after the wait, which on the chain
+above is the task that reads it in the same run, and no later look
+does, so the first `gb plan` after a run reads nothing. An output
+under 512 MiB is read as the amendment above says, since reading it
+again costs less than the wait; the line is a constant, placed where
+a read at 250 MB/s lasts as long as the longest wait.
+
+`Cache.remember` does not wait, and still stores a fresh whole-second
+fingerprint without its time. The digest it is handed was taken as
+the file was written, before any wait could end, so a rewrite during
+the wait, in the second of the file's time, would be kept under the
+digest of the bytes it replaced: the false negative of #221. One read
+of each output of that size is therefore what remains of the cost on
+such a filesystem, on the critical path as before. The time rule is
+unchanged (a time is kept only from a stat taken with the clock two
+seconds past it, and the read follows that stat), adversarial a38 to
+a40 pass as before, and `tests/flow/test_pipeline.py` counts the
+reads.

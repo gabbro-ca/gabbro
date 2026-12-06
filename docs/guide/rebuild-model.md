@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 00:26 MST
+Updated 2026-12-06 01:35 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -446,12 +446,19 @@ we trust the filesystem:
   same size in the second of a fingerprint's time would keep the
   fingerprint (issue #221). A whole-second time is therefore kept in a
   fingerprint only once the clock is two seconds past it. Until then
-  every look at the file reads it, and so does the first look after,
-  which keeps the fingerprint: an intermediate output of `gb run` is
-  read by the task that reads it, by a `gb plan` run at once, and by
-  the first plan after the two seconds, three reads where a filesystem
-  with finer times reads a packed pipeline output not at all
-  (ADR 0019). A time with a fraction of a second is kept at once,
+  every look at a file under 512 MiB reads it, and so does the first
+  look after, which keeps the fingerprint: such an intermediate
+  output of `gb run` is read by the task that reads it, by a
+  `gb plan` run at once, and by the first plan after the two seconds,
+  three reads where a filesystem with finer times reads a packed
+  pipeline output not at all (ADR 0019). A file of 512 MiB or more is
+  waited for instead (issue #336): before the stat tier reads one
+  whose time is less than two seconds old, it waits until the clock
+  is two seconds past that time, two seconds at most, so the read
+  ends in a fingerprint that keeps its time. Such an output is read
+  once, by the first look at it, and not again at the next plan; a
+  smaller one is read again because that costs less than the wait.
+  A time with a fraction of a second is kept at once,
   which takes the filesystem's clock to step finer than the gap
   between a fingerprint and a later write (below).
 - **hash** (`--verify hash` on any verb): every file is read and
