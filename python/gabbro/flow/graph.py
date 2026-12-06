@@ -1110,6 +1110,22 @@ class Flow:
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
 
+    def validate(self):
+        '''the checks that need the whole flow, made once build(f) has
+        returned (the cli's load_flow) and again before a plan, a why
+        and a run, so that none depends on the order of the lines of
+        build(f). a plain task, with no action, has its tool resolved
+        as a pipeline stage has, when the flow has a resolver, and its
+        parameters checked against the tool's interface (issue #286).'''
+        for t in self.tasks:
+            if t.pipeline or t.action is not None:
+                continue
+            if self.resolver is None:
+                continue
+            if t.tool not in self.tools:
+                self.tool(self.resolver(t.tool))
+            self._check_params(t.tool, self.tools[t.tool], t.params)
+
     def _check_positionals(self, tname, stages, ins):
         '''plan-time refusal of an input the first tool of a pipeline
         does not read (issue #232). a pipeline's output is the
@@ -1710,6 +1726,7 @@ class Flow:
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         self.cache.forget()
         out, will_rebuild = [], set()
@@ -1739,6 +1756,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
@@ -1834,6 +1852,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         self.run_errors = []
         if jobs is None:

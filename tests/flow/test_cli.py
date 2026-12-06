@@ -291,6 +291,70 @@ def every_upstream(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## a plain task beside a pipeline (issue #286): STAGE is the same tool
+## and parameters as the plain task's, so both are planned alike
+PLAINFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def mk(inputs, output, params):
+    Path(output).write_bytes(Path(inputs[0]).read_bytes()[:4])
+
+
+def build(f):
+    raw = f.run('raw.rsf', pipeline=[('spike', dict(n1=100, n2=4, k1=50))])
+    if %(plain)r:
+        f.add(Task(name='sm', tool=%(tool)r, inputs=[raw.output],
+                   output='sm.rsf', params={%(param)r: 5}))
+    else:
+        f.run('sm.rsf', inputs=[raw], pipeline=[(%(tool)r, {%(param)r: 5})])
+    f.add(Task(name='head', tool='py', inputs=[raw.output],
+               output='head.txt', action=mk))
+'''
+
+
+def plain_tasks(gb, env):
+    '''a plain task, a Task with no action, is planned as a pipeline
+    stage is (issue #286): its tool is resolved with no f.tool line,
+    and a tool nobody has or a parameter the tool does not have stops
+    gb plan and gb run with the pipeline's sentence before anything
+    runs. a task with an action labelled py plans and runs [control].'''
+    work = Path(tempfile.mkdtemp(prefix='gb-plain-'))
+    try:
+        def gb_in(argv, **fill):
+            for f in work.iterdir():
+                if f.is_dir():
+                    shutil.rmtree(f)
+                elif f.name != 'flow.py':
+                    f.unlink()
+            (work / 'flow.py').write_text(PLAINFLOW % fill)
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        p = gb_in(('run', '--jobs', '1'), plain=True, tool='smooth',
+                  param='rect1')
+        check('a plain task with no f.tool line resolves its tool and runs',
+              p.returncode == 0 and (work / 'sm.rsf').exists()
+              and (work / 'head.txt').exists(),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        for what, tool, param in (('a tool nobody has', 'smoth', 'rect1'),
+                                  ('a parameter the tool does not have',
+                                   'smooth', 'rect1x')):
+            pipe = gb_in(('plan',), plain=False, tool=tool, param=param)
+            for verb in (('plan',), ('run', '--jobs', '1')):
+                p = gb_in(verb, plain=True, tool=tool, param=param)
+                check(f'a plain task with {what}: gb {verb[0]} stops with '
+                      f'the pipeline\'s sentence, nothing run',
+                      p.returncode == 1 and pipe.returncode == 1
+                      and p.stderr == pipe.stderr and pipe.stderr
+                      and not (work / 'raw.rsf').exists(),
+                      f'exit {p.returncode}: {p.stderr.strip()} | '
+                      f'pipeline: {pipe.stderr.strip()}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1660,6 +1724,7 @@ def main():
     action_slips(gb, env)
     local_failures(gb, env)
     every_upstream(gb, env)
+    plain_tasks(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)
 
