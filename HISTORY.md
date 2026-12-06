@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
 - `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth
 - `222d1d6b` (2026-12-06) volgrid: the DEM's clamped nodes and filled nodata are counted on stderr
 - `f0a03b98` (2026-12-06) dispersion: an axis 2 with no unit read as offsets is said on stderr
