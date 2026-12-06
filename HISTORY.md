@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e3adfab4` (2026-12-06) Merge held-37-orphans-json into f-batch-8: gb orphans --remove --json removes and reports (closes #421, ruled 2026-12-06); HISTORY kept newest first
 - `697e3b53` (2026-12-06) Merge held-27-no-abbrev into f-batch-8: an option of a flow verb is written in full, and the start of one is refused in a line that names it (ruled 2026-12-06, items 26 and 27); HISTORY kept newest first
 - `cfc683aa` (2026-12-06) Merge held-49-dangling-link into f-batch-8: a write through a link to nothing is refused before the binary is made, in the python writer and in C (ruled 2026-12-06, item 49); HISTORY kept newest first
 - `1d10afe2` (2026-12-06) Merge held-25-gb-help-stdout into f-batch-8: gb help, --help and -h print the usage on stdout at exit 0 (ruled 2026-12-06, item 25); HISTORY kept newest first
