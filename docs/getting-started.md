@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-05 23:04 MST
+Updated 2026-12-05 23:38 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -157,6 +157,17 @@ makes the pipelines below work, and it is why a gabbro pipeline
 never litters scratch with `sfwindow349tgiuj5g`-style leftovers. A
 shell redirect (`> out.rsf`) has a file behind it and is treated as
 the named output it is.
+
+A terminal is treated as a pipe. A tool whose output goes to the
+screen, because the redirect was left off or a pipeline ends without
+one, writes the header and then the binary there, bytes that are not
+text, at exit 0 and without a message: end a pipeline with a
+redirect, or with `gbin`, `gbattr` or `gbdisfil`, which print text.
+On the input side a tool given parameters and no input, with a
+terminal for its standard input, says so in one line
+(`window: no input is named and the standard input is a terminal:
+name an rsf file or pipe one in, or type it here`) and then reads
+the terminal, as a tool with a pipe reads the pipe.
 
 Under `GB_DATAPATH` the binary's path mirrors the header's own
 location (`myhome/<path under home>/name@`, or the absolute directory

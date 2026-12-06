@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-05 23:14 MST
+Updated 2026-12-05 23:41 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -134,7 +134,12 @@ parameters before anything runs.
 
 **`gbcli_wants_usage`** returns 1 when help was asked for, or when the
 tool was run with no argument at all and stdin is a terminal; else 0.
-A tool with no argument and a file or a pipe on stdin runs.
+A tool with no argument and a file or a pipe on stdin runs. A call
+with arguments that names no input, for a tool whose `tool.toml` says
+it reads one, with a terminal on stdin, gets one line on stderr before
+the 0 is returned (`window: no input is named and the standard input
+is a terminal: name an rsf file or pipe one in, or type it here`), and
+the tool then reads the terminal.
 
 **`gbcli_usage`** prints the help. With `full` set, the help was
 asked for and is output: the text of `gb doc <tool>`, on stdout.
@@ -621,5 +626,4 @@ in `tools/` is C.
 Of the calls above, these were not exercised for this page, and what
 is said of them is what the header says: `gbcli_device_select`,
 `gbcli_run_python`, `gbcli_exec_python`, `gbcli_set_argv0`,
-`gbcli_usage_head`, `gbcli_usage_tail`, and the case of
-`gbcli_wants_usage` with stdin on a terminal.
+`gbcli_usage_head` and `gbcli_usage_tail`.

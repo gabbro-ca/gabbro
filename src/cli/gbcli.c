@@ -957,10 +957,50 @@ done:
     return gb_error_set(err, GB_E_NOMEM, "cannot compose the history line");
 }
 
-int gbcli_wants_usage(const gb_args *a, int argc)
+static int wants_usage(const gb_args *a, int argc)
 {
     if (a->help) return 1;
     return argc <= 1 && isatty(fileno(stdin));
+}
+
+/* whether a call that names no input reads the standard input, by
+ * the registry: the tool has one input to name, a row whose count is
+ * one or one or more. a row with an = in its name is a parameter's
+ * file and is not counted; a generator has none, math may have none,
+ * and a tool that wants two (convolve, correlate, interleave) refuses
+ * such a call before it reads anything. */
+static int reads_stdin_unnamed(const gb_tool *tool)
+{
+    int i, need = 0;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "one") == 0 ||
+            strcmp(in->count, "one or more") == 0) need += 1;
+        else if (strcmp(in->count, "two or more") == 0) need += 2;
+    }
+    return need == 1;
+}
+
+/* a call with parameters is not asking for the usage, and with no
+ * input named and a terminal on standard input it used to read the
+ * keyboard without a word. one line says where the input is looked
+ * for, and the read goes on as before, for whoever does type a
+ * header (issue #266). the line is printed here, before the tool
+ * checks its parameters, so it claims no read: a refusal may follow. */
+int gbcli_wants_usage(const gb_args *a, int argc)
+{
+    if (wants_usage(a, argc)) return 1;
+    if (a->npos == 0 && !gbcli_has(a, "input") && !a->describe &&
+        !a->version && reads_stdin_unnamed(gb_tool_find(a->prog)) &&
+        isatty(fileno(stdin)))
+        fprintf(stderr, "%s: no input is named and the standard input is "
+                "a terminal: name an rsf file or pipe one in, or type it "
+                "here\n", a->prog);
+    return 0;
 }
 
 static void json_str(const char *s)
@@ -1436,7 +1476,9 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
         gbcli_free(&a);
         return 0;
     }
-    if (gbcli_wants_usage(&a, argc)) {
+    /* the python side refuses a terminal for an input itself, so the
+     * usage test alone, without the line gbcli_wants_usage adds. */
+    if (wants_usage(&a, argc)) {
         gbcli_usage(gb_tool_find(name), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);

@@ -196,7 +196,11 @@ int gbcli_stamp(gb_file *out, const struct gb_tool *tool,
 
 /* the selfdoc affordance: a tool run with no arguments and with stdin
  * on a terminal is a user asking what it does, not a pipeline stage
- * with an empty input. see PLAN.md sect. 5.2. */
+ * with an empty input. see PLAN.md sect. 5.2. a call with parameters
+ * returns 0 and runs; when it names no input, the tool reads one (by
+ * the registry's input counts) and stdin is a terminal, one line on
+ * stderr says so and what to write instead, and the tool then reads
+ * the terminal as before (issue #266). */
 int gbcli_wants_usage(const gb_args *a, int argc);
 
 void gbcli_usage_head(const char *prog, const char *summary);
