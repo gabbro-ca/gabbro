@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `18e568a9` (2026-12-06) rsf.py: a failed block empties a file that was there before it and keeps its name, as the C writer does
 - `96db8d40` (2026-12-06) libgb, rsf.py: an integer esize of any length that disagrees with the format is refused, by both readers, in one line
 - `35434bb2` (2026-12-06) Merge io-writer-devices into f-batch-5: the python writer packs a device or a named pipe and leaves it where it is when a block fails (part of #266), and the two readers are held to the same d and o, an n with leading zeros read as the count it names (part of #373); HISTORY kept newest first
 - `ee9ba041` (2026-12-06) Merge flow-record-missing-input into f-batch-5: the closed review script e20 cuts its broken variants from the lines _record has now (part of #295); HISTORY kept newest first
