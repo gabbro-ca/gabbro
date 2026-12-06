@@ -27,9 +27,10 @@ it parses, calls run() and writes. From the absolute locations of
 hypoloc, each event is paired with its nearest neighbours that share
 enough station-phase picks, every shared pick a differential time, and
 the events are moved together by damped least squares on those
-differences through the travel-time fields, four weighted rows tying
-the mean change of the events in the system to zero, the weights cut
-and then reweighted by Tukey's biweight. An event left with too few
+differences through the travel-time fields, four weighted rows for
+each connected cluster of the events in the system tying its mean
+change to zero, the weights cut and then reweighted by Tukey's
+biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
 the grid of the fields, and an event that hypo= gives off the grid,
 or over a column of ground= with no ground, is left out and written as
@@ -43,10 +44,8 @@ hypo= left out, and those relocated onto a face of the grid of the
 fields or onto the ground limit, which are held there and written as
 relocated. It counts the clusters too when there is more than one,
 the events in the system that the rows in use at the last iteration
-join, no pair between two of them: the four rows are one tie for the
-catalogue, which holds the mean of all the events and not that of a
-cluster, so each cluster can move, and such a catalogue is better
-run one cluster at a time (issue #429). Its inputs reach the
+join, no pair between two of them: each has its own tie and is
+written as it is when run alone (issue #429). Its inputs reach the
 arithmetic (hypocore) as hypoloc's do: by path, a store held
 elsewhere written to a temporary folder of the call's own first.
 '''
@@ -97,7 +96,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         iterc4   (int):          the first iteration reweighted with cutoff c4
         c6       (float):        the biweight's first cutoff in normalised median absolute deviations
         c4       (float):        the biweight's later cutoff in normalised median absolute deviations
-        wcon     (float):        the weight of the four rows that hold the mean change at zero, in median row weights
+        wcon     (float):        the weight of the four rows that hold the mean change of each cluster at zero, in median row weights
         damp     (float):        the damping, in median row weights
         mindt    (int):          an event with fewer weighted rows leaves the system and keeps its absolute position
         densemax (int):          unknowns (four an event) up to which the normal equations are solved dense
@@ -203,7 +202,7 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
                      (int(dc['limit'].sum()), 'the ground limit')):
         gone += f'; {n} held on {where}' if n else ''
-    ## the clusters that no row in use joins, counted when there is more than one: the tie holds the mean of them all
+    ## the clusters that no row in use joins, counted when there is more than one: each has its own tie
     if dc['n_clu'] > 1:
         gone += f'; {dc["n_clu"]} clusters that no pair joins'
     log.info(f'{int(act.sum())} of {n_ev} events relocated from {prs["n_pairs"]} pairs and '

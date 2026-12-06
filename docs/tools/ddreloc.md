@@ -22,18 +22,18 @@ the difference of the two picks, weighed by one over the root sum of
 squares of their uncertainties. Each of niter= iterations solves for
 every event's change of position and origin shift by damped least
 squares (damp= times the median weight) through the normal
-equations, with four rows of wcon= times the median weight tying the
-mean change of the events in the system to zero, so a catalogue whose
-pairs join its events into one cluster stays near where the absolute
-locations put it: the tie is a weighted row, not an exact constraint,
-and a larger wcon= holds it harder. The tie is one for the catalogue.
-Where the pairs make several clusters with no pair between two of
-them, as two swarms of more than maxngh= events each do at any
-maxsep=, it holds the mean of them all and each cluster can move, by
-tens to hundreds of metres with noisy picks, which a larger wcon= does
-not mend. The summary line on stderr then counts the clusters, those
-of the rows in use at the last iteration: run such a catalogue one
-cluster at a time (pairsout= gives the rows to find them from). The
+equations, with four rows of wcon= times the median weight for each
+connected cluster of events, tying the mean change of the cluster to
+zero, so each cluster stays near where the absolute locations put it:
+the tie is a weighted row, not an exact constraint, and a larger wcon=
+holds it harder. A cluster is the events in the system that the rows
+in use of an iteration join. Where the pairs make several clusters
+with no pair between two of them, as two swarms of more than maxngh=
+events each do at any maxsep=, each has its own tie and is written as
+it is when run alone, and the summary line on stderr counts them,
+those of the last iteration. An event in the system with no row to
+another event in it is a cluster of one: it stays where hypo= gives it
+and is written as relocated. The
 first iterations, below
 iterc6=, keep the rows whose residual is at most cut= seconds; then
 Tukey's biweight about the median weighted residual, with a cutoff of
@@ -86,7 +86,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `iterc4=` | int | 7 | the first iteration reweighted with cutoff c4= |
 | `c6=` | float | 6 | the biweight's first cutoff in normalised median absolute deviations |
 | `c4=` | float | 4 | the biweight's later cutoff in normalised median absolute deviations |
-| `wcon=` | float | 100 | the weight of the four rows that hold the mean change at zero, in median row weights |
+| `wcon=` | float | 100 | the weight of the four rows that hold the mean change of each cluster at zero, in median row weights |
 | `damp=` | float | 0.01 | the damping, in median row weights |
 | `mindt=` | int | 8 | an event with fewer weighted rows leaves the system and keeps its absolute position |
 | `densemax=` | int | 6000 | unknowns (four an event) up to which the normal equations are solved dense; conjugate gradients above |

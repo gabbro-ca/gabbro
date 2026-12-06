@@ -11908,8 +11908,10 @@ def test_ddreloc_clusters(build, work):
     ## with maxsep= at its default, the ten nearest of each event being of its own cluster. nothing said so (#429)
     cat  = eq_cluster_picks(tt, draw, 1, np.arange(n_ev))
     rows = work / 'eq_clu_rows.rsf'
+    hcat = None
     for name, args in (('maxsep=600', ['maxsep=600', f'pairsout={rows}']), ('maxsep= at its default', [])):
         p, h = reloc('cat', start, cat, *args)
+        hcat = h if hcat is None else hcat
         check(f'ddreloc L26 the catalogue of three clusters runs with {name}, every event relocated',
               h is not None and bool((h[:, 4] == 1).all()), p.stderr)
         check(f'ddreloc L26 with {name} the summary line counts the three clusters that no pair joins',
@@ -11925,6 +11927,37 @@ def test_ddreloc_clusters(build, work):
         check(f'ddreloc L26 [control] cluster {k} run alone is one cluster: the summary line counts none',
               p.returncode == 0 and p.stderr.count('\n') == 1 and '20 of 20 events relocated' in p.stderr
               and 'clusters' not in p.stderr, p.stderr)
+    ## each cluster has its own tie (#429): in one catalogue each keeps the centroid of its starts, with exact picks and
+    ## at both noises, as it does run alone, and every event is written within 2 m of where the run of its cluster
+    ## alone writes it (the median weight and the scale of the reweighting are the catalogue's). under one tie for the
+    ## catalogue the three centroids were written 9 to 22 m off with exact picks, 63 to 191 m with the noise and 192
+    ## to 620 m with twice the noise. by conjugate gradients (densemax=4) the same
+    moved = lambda h, sel, s0: float(np.linalg.norm(h[:, :3][sel].mean(0) - s0[:, :3].mean(0)))
+    for scale, what in ((0, 'exact picks'), (1, 'noise of 5 ms on P and 10 ms on S'),
+                        (2, 'noise of 10 ms on P and 20 ms on S')):
+        pk   = eq_cluster_picks(tt, draw, scale, np.arange(n_ev))
+        p, h = reloc('tie', start, pk, 'maxsep=600')
+        q, g = reloc('tiecg', start, pk, 'maxsep=600', 'densemax=4')
+        one  = [reloc(f'alone{k}', start[sel], eq_cluster_picks(tt, draw, scale, sel), 'maxsep=600')[1]
+                for k, sel in enumerate(each)]
+        ok   = h is not None and g is not None and all(o is not None for o in one)
+        check(f'ddreloc L26 {what}: the catalogue, dense and by conjugate gradients, and each cluster alone run', ok,
+              p.stderr + q.stderr)
+        if not ok:
+            continue
+        mv = [moved(h, sel, start[sel]) for sel in each]
+        check(f'ddreloc L26 {what}: each cluster of the catalogue is written with its centroid within 5 m of that of its '
+              'starts', max(mv) < 5.0 and p.stderr.rstrip().endswith(count(3)), f'{mv} {p.stderr}')
+        mv = [moved(o, slice(None), start[sel]) for o, sel in zip(one, each)]
+        check(f'ddreloc L26 {what} [control]: each cluster run alone keeps its centroid within 5 m of that of its starts',
+              max(mv) < 5.0, f'{mv}')
+        far = [float(np.linalg.norm(h[sel, :3] - o[:, :3], axis=1).max()) for o, sel in zip(one, each)]
+        check(f'ddreloc L26 {what}: every event of the catalogue is written within 2 m of where the run of its cluster '
+              'alone writes it', max(far) < 2.0, f'{far}')
+        mv = [moved(g, sel, start[sel]) for sel in each]
+        dg = float(np.linalg.norm(g[:, :3] - h[:, :3], axis=1).max())
+        check(f'ddreloc L26 {what}: by conjugate gradients (densemax=4) each centroid is within 5 m of that of its starts, '
+              'and every event within 1 cm of the dense solution', max(mv) < 5.0 and dg < 0.01, f'{mv} {dg}')
     ## the clusters are those of the rows in use, not of the pairs as given: a sixty-first event between the first two
     ## clusters, with rows to event 0 of the one and to event 20 of the other. with three rows to each it has fewer
     ## than mindt=8, leaves the system, and its rows join nothing; with eight to each it is in the system and joins
@@ -11945,6 +11978,36 @@ def test_ddreloc_clusters(build, work):
               h is not None and int(h[:, 4].sum()) == want and h[n_ev, 5] == 2 * n
               and f'{want} of 61 events relocated from 385 pairs' in p.stderr and p.stderr.rstrip().endswith(said),
               p.stderr + (f' {h[n_ev]}' if h is not None else ''))
+    ## an event in the system with no row in use is a cluster of one, and its own tie holds it: three more events, the
+    ## first with five rows to each of the other two, which have fewer than mindt=8 and leave the system. the first
+    ## has ten rows of weight, none of them in use. it is written where hypo= gives it, relocated, and the sixty are
+    ## as they are without the three. under one tie its change cost the rows nothing and it took what made the sum of
+    ## the catalogue zero: the sixty were written up to 290 m from where they are without the three, and the event was
+    ## driven out of the system, 60 of 63 relocated
+    lone = np.array([(1500.0, 1600.0, 800.0), (1550.0, 1600.0, 800.0), (1500.0, 1650.0, 830.0)])
+    pk   = list(cat)
+    for k, e in enumerate(lone):
+        tl  = eq_trilinear(read_output(ttp).astype('=f8'), list(rsf.open(ttp).axes), *e)
+        pk += [(n_ev + k, s, 0, tl[s], 0.02) for s in range(len(tl))]
+    hy   = np.r_[start, np.c_[lone, np.zeros(len(lone))]]
+    more = [(32 * n_ev + s, 32 * n_ev + 16 * k + s) for k in (1, 2) for s in range(5)]
+    for name, args in (('', []), (' by conjugate gradients (densemax=4)', ['densemax=4'])):
+        p, h = reloc('lone', hy, pk, f'pairs={eq_table(work, "clu_lonerows", np.r_[found, more])}', *args)
+        check(f'ddreloc L26 an event in the system with no row in use{name}: the run counts it relocated and a cluster of '
+              'one, 61 of 63 and four clusters',
+              h is not None and '61 of 63 events relocated from 385 pairs' in p.stderr
+              and p.stderr.rstrip().endswith(count(4)), p.stderr)
+        if h is None or hcat is None:
+            continue
+        check(f'ddreloc L26 an event in the system with no row in use{name} is written where hypo= gives it, relocated, '
+              'with its ten rows of weight, and the two that left the system as given, not relocated',
+              bool(np.array_equal(h[n_ev:, :4], hy[n_ev:].astype('=f4')) and (h[n_ev:, 4] == (1, 0, 0)).all()
+                   and (h[n_ev:, 5] == (10, 5, 5)).all()), f'{h[n_ev:]}')
+        dc = float(np.linalg.norm(h[:n_ev, :3] - hcat[:, :3], axis=1).max())
+        mv = [moved(h, sel, start[sel]) for sel in each]
+        check(f'ddreloc L26 with an event in the system with no row in use{name} the sixty are written within 1 m of '
+              'where they are without it, each centroid within 5 m of that of its starts',
+              dc < 1.0 and max(mv) < 5.0, f'{dc} {mv}')
 
 
 def test_locboot(build, work):

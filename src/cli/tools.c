@@ -1110,8 +1110,8 @@ static const gb_param params_ddreloc[] = {
       "the biweight's later cutoff in normalised median absolute "
       "deviations", NULL },
     { "wcon",     "float",  "100",
-      "the weight of the four rows that hold the mean change at "
-      "zero, in median row weights", NULL },
+      "the weight of the four rows that hold the mean change of "
+      "each cluster at zero, in median row weights", NULL },
     { "damp",     "float",  "0.01",
       "the damping, in median row weights", NULL },
     { "mindt",    "int",    "8",
@@ -1168,18 +1168,18 @@ static const char desc_ddreloc[] =
     "squares of their uncertainties. Each of niter= iterations solves for\n"
     "every event's change of position and origin shift by damped least\n"
     "squares (damp= times the median weight) through the normal\n"
-    "equations, with four rows of wcon= times the median weight tying the\n"
-    "mean change of the events in the system to zero, so a catalogue whose\n"
-    "pairs join its events into one cluster stays near where the absolute\n"
-    "locations put it: the tie is a weighted row, not an exact constraint,\n"
-    "and a larger wcon= holds it harder. The tie is one for the catalogue.\n"
-    "Where the pairs make several clusters with no pair between two of\n"
-    "them, as two swarms of more than maxngh= events each do at any\n"
-    "maxsep=, it holds the mean of them all and each cluster can move, by\n"
-    "tens to hundreds of metres with noisy picks, which a larger wcon= does\n"
-    "not mend. The summary line on stderr then counts the clusters, those\n"
-    "of the rows in use at the last iteration: run such a catalogue one\n"
-    "cluster at a time (pairsout= gives the rows to find them from). The\n"
+    "equations, with four rows of wcon= times the median weight for each\n"
+    "connected cluster of events, tying the mean change of the cluster to\n"
+    "zero, so each cluster stays near where the absolute locations put it:\n"
+    "the tie is a weighted row, not an exact constraint, and a larger wcon=\n"
+    "holds it harder. A cluster is the events in the system that the rows\n"
+    "in use of an iteration join. Where the pairs make several clusters\n"
+    "with no pair between two of them, as two swarms of more than maxngh=\n"
+    "events each do at any maxsep=, each has its own tie and is written as\n"
+    "it is when run alone, and the summary line on stderr counts them,\n"
+    "those of the last iteration. An event in the system with no row to\n"
+    "another event in it is a cluster of one: it stays where hypo= gives it\n"
+    "and is written as relocated. The\n"
     "first iterations, below\n"
     "iterc6=, keep the rows whose residual is at most cut= seconds; then\n"
     "Tukey's biweight about the median weighted residual, with a cutoff of\n"
