@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `715edc54` (2026-12-06) attr, disfil, in: a second file is refused by attr and disfil, and output=, out= and -o write the report to the file named
 - `8308f6c6` (2026-12-05) gb: the stale-link message names the launcher of a tool tree too, and the guide says what a --root header states
 - `0db395c5` (2026-12-05) cli: a tool given parameters and no input at a terminal says so in one line, then reads
 - `d330af81` (2026-12-05) cat, add, interleave: a pipe or a file on stdin that no - names is said in one line
