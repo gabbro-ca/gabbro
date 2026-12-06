@@ -43,6 +43,26 @@ step to be finer than the gap between a fingerprint and a later
 write; where it is coarser (exFAT), such a rewrite is still missed
 until verify='hash'.
 
+Where every time is a whole second, a look within two seconds of a
+file's time reads it and still keeps no time, so the file is read
+again at the next look. Before a file of SETTLE_BYTES (512 MiB) or
+more is read, the stat tier therefore waits until the clock is
+SETTLE_NS past the file's time, two seconds at most, then stats the
+file and reads it (await_settled, issue #336): the fingerprint keeps
+its time, and the file is read once, not again at the next plan. The
+time rule is as it was. The time kept is that of a stat taken after
+the wait, with the clock two seconds past it, and the read follows
+that stat, so a rewrite during the wait is what is read and a rewrite
+after it moves the time. A smaller file is not waited for, since
+reading it again costs less than the wait: the line is where a read
+at 250 MB/s, the rate of a 60 GB output read in four minutes, lasts
+as long as the longest wait, and it is a constant here, not a
+setting. remember() does not wait either: its digest was taken as the
+file was written, before any wait, so a rewrite during the wait in
+the second of the file's time would be kept under the digest of the
+bytes it replaced. Its row gets no time, and the first look reads the
+file, once.
+
 BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
 enough that it has not earned one yet.
@@ -82,6 +102,8 @@ HDR_MAX   = HEADER_MAX       # GB_HDR_MAX in src/libgb/hdr.h: a header the
 VISIBLE_WAIT = 120.0          # [s]
 SETTLE_NS = 2 * 10**9        # [ns] how far the clock passes a whole-second
                              # time before that time tells a later write
+SETTLE_BYTES = 1 << 29       # [B] the size from which a file is waited
+                             # for until its time has settled (#336)
 
 
 def settled(mtime_ns, now_ns):
@@ -127,6 +149,45 @@ def await_visible(path, wait=None):
                 raise
         time.sleep(pause)
         pause = min(pause * 2, 2.0)
+
+
+def await_settled(path, st, now_ns):
+    '''
+    The stat of a file about to be read, taken once its time has
+    settled when the file is large (issue #336).
+
+    A file of SETTLE_BYTES or more whose whole-second time the clock
+    has not yet passed by SETTLE_NS is waited for, at most SETTLE_NS,
+    and its stat and the clock are taken again, so that the row the
+    read ends in keeps its time (_kept) and the file is not read again
+    at the next look. Any other file comes back as given: a small one,
+    one whose time has settled, and one whose time is ahead of the
+    clock, which no wait this short would settle. The time rule is
+    settled()'s, unchanged: the caller keeps the time only through
+    _kept, with the stat and the clock returned here, and reads the
+    file after this returns.
+
+    Args:
+        path (str):          the file
+        st (os.stat_result): its stat, taken after now_ns
+        now_ns (int):        [ns] the clock before that stat
+
+    Returns:
+        tuple: the stat and the clock [ns] to take a fingerprint with.
+    '''
+    left = st.st_mtime_ns + SETTLE_NS - now_ns
+    if (st.st_size < SETTLE_BYTES or settled(st.st_mtime_ns, now_ns)
+            or left > SETTLE_NS):
+        return st, now_ns
+    stop = time.monotonic() + SETTLE_NS / 1e9
+    while True:
+        left = st.st_mtime_ns + SETTLE_NS - time.time_ns()   # [ns]
+        room = stop - time.monotonic()                       # [s]
+        if left <= 0 or room <= 0:
+            break
+        time.sleep(min(left / 1e9, room))
+    now_ns = time.time_ns()
+    return os.stat(path), now_ns
 
 
 def _kept(st, now_ns):
@@ -285,7 +346,10 @@ class Cache:
         that moved gets a fresh stat digest. a fingerprint is stored
         with its time only once settled() allows it; until then it is
         stored without one, and the stat tier reads the file at its
-        next look (issue #221).'''
+        next look (issue #221). a file of SETTLE_BYTES or more is
+        therefore waited for before it is read, two seconds at most,
+        until its time has settled (await_settled, issue #336), so it
+        is read once and its fingerprint keeps its time.'''
         memo_key = (path, 'stat')
         if verify not in ('hash', 'restat') and memo_key in self._memo:
             return self._memo[memo_key]
@@ -317,6 +381,7 @@ class Cache:
                      f'{st.st_mtime_ns}'.encode())
             digest = 'stat-' + h.hexdigest()
         else:
+            st, now = await_settled(path, st, now)
             with open(path, 'rb') as f:
                 for chunk in iter(lambda: f.read(CHUNK), b''):
                     h.update(chunk)
@@ -336,9 +401,13 @@ class Cache:
         exactly as content_hash would have after reading it back, so
         the next stat-tier lookup hits without a read; like
         content_hash, without the time until settled() allows it,
-        when the next lookup reads the file. the caller vouches that
-        every byte of the file passed through its digest and that the
-        file is self-contained (no binary to fold in).'''
+        when the next lookup reads the file. nothing is waited for
+        here, as content_hash waits before a read (issue #336): the
+        digest is older than any wait, so a rewrite during one, in
+        the second of the file's time, would be kept under it. the
+        caller vouches that every byte of the file passed through its
+        digest and that the file is self-contained (no binary to fold
+        in).'''
         now = time.time_ns()
         st  = await_visible(path)
         self.conn.execute(
