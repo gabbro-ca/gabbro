@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `edbd28e0` (2026-12-06) flow: a task whose action runs code that is not the text of its file runs and is not recorded
 - `17cc9f7c` (2026-12-05) docs: the gabbro.flow docstring example drops a tool registration nothing uses
 - `4d18072d` (2026-12-05) docs: the python cookbook says when the engine remakes a second file a function writes
 - `abe26da2` (2026-12-05) flow: a plain task of a tool whose positionals are all inputs names its output with output=
