@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,9 +28,14 @@ read from a tracked file:
   `<!-- figure: NAME -->`; an example page's marker, which GitHub does
   not render either, shows the gallery's figure, and nothing when no
   gallery holds it, since the page already names and links it;
+- file names: a block a page marks with `<!-- file: NAME -->`, which
+  the tutorial runner writes to NAME, carries NAME as its title on the
+  site, so the reader sees which file to save it as (issue #274);
 - links: a link from a page to a repository file that is not on the
   site is kept as its text, so the site never points at a page that
   does not exist or at a record kept off it;
+- the address: a site_url that mike gave its version ends in a slash,
+  so the 404 page of a version finds its search index;
 - the stamp: the commit a page was built from, and whether ci verified
   that commit before building it (GB_SITE_VERIFIED);
 - a manifest, page by page, of the tracked file each page came from,
@@ -52,6 +57,8 @@ LINK_RE  = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")
 CODE_RE  = re.compile(r'(`+)(?:(?!\1).)+?\1')
 FENCE_RE = re.compile(r'^\s*(```|~~~)')
 FIG_RE   = re.compile(r'^<!--\s*figure:\s*(.*?)\s*-->\s*$')
+FILE_RE  = re.compile(r'^<!--\s*file:\s*(.*?)\s*-->\s*$')
+OPEN_RE  = re.compile(r'^(`{3,})\s*([A-Za-z0-9_+-]*)\s*$')
 URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
 
 ## state shared between the events of one build
@@ -80,6 +87,13 @@ def on_config(config):
     for key in ('hero', 'palette', 'logo'):
         path = (repo_root / brand[key]).resolve()
         brand[key + '_url'] = path.relative_to(docs).as_posix()
+    ## mike adds the version to site_url with no trailing slash, and
+    ## the theme resolves the search index of 404.html against it, so
+    ## without one that page asks the host root for it (issue #276).
+    ## the hooks run after the plugins, so this sees mike's address.
+    url = config.get('site_url')
+    if url and not url.endswith('/'):
+        config['site_url'] = url + '/'
     config['site_name'] = meta['project']['name']
     config['theme']['logo']    = brand['logo_url']
     config['theme']['favicon'] = brand['logo_url']
@@ -230,10 +244,20 @@ def on_page_markdown(markdown, page, config, files):
     if page_repo is None:
         return markdown
     pages = _state.get('pages', {})
-    out, fenced = [], False
+    out, fenced, title = [], False, None
     for line in markdown.split('\n'):
+        name, title = title, None
         if FENCE_RE.match(line):
             fenced = not fenced
+            opening = OPEN_RE.match(line) if fenced and name else None
+            if opening:
+                ticks, lang = opening.groups()
+                line = f'{ticks}{lang or "text"} title="{name}"'
+            out.append(line)
+            continue
+        mark = None if fenced else FILE_RE.match(line)
+        if mark:
+            title = mark.group(1)
             out.append(line)
             continue
         fig = None if fenced else FIG_RE.match(line)

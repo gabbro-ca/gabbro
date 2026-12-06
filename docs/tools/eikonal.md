@@ -82,7 +82,7 @@ sequence, a master's slab at a time, and their stations in parallel
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0); a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
@@ -103,7 +103,7 @@ sequence, a master's slab at a time, and their stations in parallel
 | `side=` | string | auto | auto, sym, pos or neg, as ftan takes it; srcmode=point and plane use the whole trace |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a station's pick |
-| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5 |
 | `nwl=` | float | 1 | the near field, in wavelengths of the reference; the stack's neighbours keep half as many from the source |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
 | `vwin=` | float | 0 | in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax= |
@@ -135,12 +135,17 @@ sequence, a master's slab at a time, and their stations in parallel
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \
+    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -152,7 +157,10 @@ prints:
 **The reference must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \
+    out=phase.rsf
 ```
 
 refuses with:
@@ -164,7 +172,9 @@ eikonal: ref= must be given
 **The grid must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
 ```
 
 refuses with:

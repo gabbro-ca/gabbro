@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -256,6 +256,7 @@ int gb_expr_compile(gb_expr *m, const char *prog, const char *src)
         fprintf(stderr, "%s: expression too deep\n", m->prog);
         return -1;
     }
+    m->stk = maxdepth;
     return 0;
 }
 
@@ -284,4 +285,98 @@ double gb_expr_eval(const gb_expr *m, const double *vals)
         }
     }
     return stk[sp - 1];
+}
+
+/* one binary step of the program over n elements, a[s] with b[s] into
+ * a[s]: the operation gb_expr_eval applies to the two top slots, on
+ * every element in turn. each operation is its own loop of one
+ * statement, so no compiler joins a multiply and an add into one
+ * fused operation, and pow stays the scalar library call. */
+static void step_vec(int kind, double *restrict a, const double *restrict b,
+                     size_t n)
+{
+    size_t s;
+
+    switch (kind) {
+    case OP_ADD: for (s = 0; s < n; s++) a[s] += b[s];           break;
+    case OP_SUB: for (s = 0; s < n; s++) a[s] -= b[s];           break;
+    case OP_MUL: for (s = 0; s < n; s++) a[s] *= b[s];           break;
+    case OP_DIV: for (s = 0; s < n; s++) a[s] /= b[s];           break;
+    default:     for (s = 0; s < n; s++) a[s] = pow(a[s], b[s]); break;
+    }
+}
+
+/* the same step with one number on the right for every element. */
+static void step_num(int kind, double *a, double b, size_t n)
+{
+    size_t s;
+
+    switch (kind) {
+    case OP_ADD: for (s = 0; s < n; s++) a[s] += b;           break;
+    case OP_SUB: for (s = 0; s < n; s++) a[s] -= b;           break;
+    case OP_MUL: for (s = 0; s < n; s++) a[s] *= b;           break;
+    case OP_DIV: for (s = 0; s < n; s++) a[s] /= b;           break;
+    default:     for (s = 0; s < n; s++) a[s] = pow(a[s], b); break;
+    }
+}
+
+static int binary(int kind)
+{
+    return kind == OP_ADD || kind == OP_SUB || kind == OP_MUL ||
+           kind == OP_DIV || kind == OP_POW;
+}
+
+/* the program of gb_expr_eval, each step run over the n elements
+ * before the next: a stack slot is a vector, slot 0 the output. a
+ * number or a variable that the next step takes as its right operand
+ * is used where it is, without a slot of its own. */
+void gb_expr_eval_n(const gb_expr *m, const double *const *vars, size_t n,
+                    double *out, double *work)
+{
+    double *stk[GB_EXPR_MAXSTK];
+    int     sp = 0;
+    int     i;
+    size_t  s;
+
+    stk[0] = out;
+    for (i = 1; i < m->stk; i++) stk[i] = work + (size_t)(i - 1) * n;
+
+    for (i = 0; i < m->nops; i++) {
+        const gb_expr_op *o    = &m->ops[i];
+        const int         next = i + 1 < m->nops ? m->ops[i + 1].kind : OP_NUM;
+        double          (*fn)(double) = o->fn;
+        double           *a;
+
+        switch (o->kind) {
+        case OP_NUM:
+            if (binary(next)) {
+                step_num(next, stk[sp - 1], o->num, n);
+                i++;
+            } else {
+                a = stk[sp++];
+                for (s = 0; s < n; s++) a[s] = o->num;
+            }
+            break;
+        case OP_VAR:
+            if (binary(next)) {
+                step_vec(next, stk[sp - 1], vars[o->var], n);
+                i++;
+            } else {
+                memcpy(stk[sp++], vars[o->var], n * sizeof(double));
+            }
+            break;
+        case OP_NEG:
+            a = stk[sp - 1];
+            for (s = 0; s < n; s++) a[s] = -a[s];
+            break;
+        case OP_FUN:
+            a = stk[sp - 1];
+            for (s = 0; s < n; s++) a[s] = fn(a[s]);
+            break;
+        default:
+            sp--;
+            step_vec(o->kind, stk[sp - 1], stk[sp], n);
+            break;
+        }
+    }
 }

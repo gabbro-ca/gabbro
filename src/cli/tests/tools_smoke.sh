@@ -1621,14 +1621,54 @@ check "doc shows a parameter and its default" "1" \
     "$("$GB" doc smooth | grep -c 'rect\[1-9\]=1')"
 check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
+# a name as gb list prints it, with the prefix, is a name doc and find
+# take: gb list says gbwindow, and gb doc gbwindow was refused (#251).
+check "doc takes a tool's name with the prefix" "0" \
+    "$("$GB" doc "${PREFIX}window" > "$WORK/doc_pre.txt" 2>/dev/null; "$GB" doc window > "$WORK/doc_bare.txt"; cmp -s "$WORK/doc_pre.txt" "$WORK/doc_bare.txt"; echo $?)"
+check "doc takes every name that list prints" "0" \
+    "$("$GB" list | while read -r name rest; do "$GB" doc "$name" >/dev/null 2>&1 || echo "$name"; done | wc -l | tr -d ' ')"
+check "find takes a tool's name with the prefix" "1" \
+    "$("$GB" find "${PREFIX}window" | grep -c "^${PREFIX}window ")"
 check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
+# the examples write named files, so they need GB_DATAPATH; the line
+# above them says so, in gb doc and on the page (issue #252).
+check "doc says its examples run with GB_DATAPATH set" "1" \
+    "$("$GB" doc add | grep -c '^examples (each one runs in ci with GB_DATAPATH set, ')"
+check "the tool page says its examples run with GB_DATAPATH set" "1" \
+    "$(grep -c '^Every example below runs in ci with `GB_DATAPATH` set, ' \
+        "$(dirname "$0")/../../../docs/tools/add.md")"
+# an example that needs an optional python module says so wherever it
+# is shown, with the extra that brings it (issue #258).
+check "doc shows what an example needs" "1" \
+    "$("$GB" doc noisecorr | grep -c '^    needs: scipy (pip install scipy, or the sim extra: pip install '"$NAME"'\[sim\])$')"
+check "describe carries what an example needs" "1" \
+    "$("$GB"membrane --describe | grep -c '"expect":"[^"]*","refuses":false,"needs":\["scipy"\]')"
+check "describe carries an empty needs" "1" \
+    "$("$GB"cp --describe | grep -c '"refuses":false,"needs":\[\]')"
+check "the tool page shows what an example needs" "1" \
+    "$(grep -c '^Needs scipy (pip install scipy, or the sim extra: ' \
+        "$(dirname "$0")/../../../docs/tools/noisecorr.md")"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
-check "find reaches parameter names" "3" \
-    "$("$GB" find 'rect1' | grep -c 'rect1=')"
+check "find reaches parameter names, an axis family as one row" "3 2" \
+    "$("$GB" find 'rect1' | grep -c -e '^  rect1=' -e '^  rect\[1-9\]=') $("$GB" find 'rect1' | grep -c '^  rect\[1-9\]=')"
 check "find with no match exits one" "1" \
     "$("$GB" find zzznevermatches >/dev/null 2>&1; echo $?)"
+# gb find reads all its words as one pattern, lists a tool named by it
+# first, prints the line of a description that matched, an axis family
+# once, and says so on a miss (issue #253).
+check "find joins its words into one pattern" "1 ${PREFIX}agc" \
+    "$("$GB" find automatic gain | grep -c "^${PREFIX}") $("$GB" find automatic gain | cut -d' ' -f1)"
+check "find lists the tool its pattern names first" "${PREFIX}window ${PREFIX}gain" \
+    "$("$GB" find window | head -n 1 | cut -d' ' -f1) $("$GB" find gain | head -n 1 | cut -d' ' -f1)"
+check "find prints the line of a description that matched" "yes 0" \
+    "$("$GB" find gain | grep -q '^  in the description: ' && echo yes) $("$GB" find gain | grep '^  in the description: ' | grep -vic gain)"
+check "find prints smooth's rect1 to rect9 as one row" "2" \
+    "$("$GB" find triangle | grep -c '^  rect')"
+check "find says on stderr that nothing matched, and where" \
+    "$PREFIX: no tool matches 'zzz never'; the programs $NAME does not have are listed in docs/migrating/from-madagascar.md" \
+    "$("$GB" find zzz never 2>&1 >/dev/null)"
 check "find rejects a broken pattern" "2" \
     "$("$GB" find '(' >/dev/null 2>&1; echo $?)"
 
@@ -1661,6 +1701,17 @@ long_name=$(awk 'BEGIN { for (i = 0; i < 104; i++) printf "o"; printf ".rsf" }')
 check "the refusal without GB_DATAPATH is printed whole" \
     "spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside '$long_name')" \
     "$(cd "$WORK" && env -u GB_DATAPATH "$GB"spike n1=4 "$long_name" 2>&1 >/dev/null)"
+# a GB_DATAPATH that cannot be written is refused in one line that
+# names the variable and its value, not only a directory below it
+# (issue #249). mode 555 binds no one running as root: then skipped.
+mkdir -p "$WORK/dp_ro" && chmod 555 "$WORK/dp_ro"
+if [ -w "$WORK/dp_ro" ]; then
+    echo "  SKIP an unwritable GB_DATAPATH: this user writes every directory"
+else
+    check "an unwritable GB_DATAPATH is named, with its value, in one line" "1 1 1" \
+        "$(cd "$WORK" && GB_DATAPATH="$WORK/dp_ro" "$GB"spike n1=4 ro.rsf 2>"$WORK/dp_ro.err" >/dev/null; echo $?) $(wc -l < "$WORK/dp_ro.err" | tr -d ' ') $(grep -c "under GB_DATAPATH=$WORK/dp_ro for the binary of 'ro.rsf'" "$WORK/dp_ro.err")"
+fi
+chmod 755 "$WORK/dp_ro"
 
 # an open-parameter tool says so in --describe: the flow engine's
 # plan-time validation reads this to defer undeclared keys to the
@@ -2129,7 +2180,7 @@ check "convolve with a filter at a lag of 1e20 samples gives zeros" \
     "$("$GB"spike n1=4 d1=1 o1=1e20 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483648.5 > "$WORK/cnv_faroff.rsf"
 refuses "convolve refuses a filter off the grid past an int" \
-    "convolve: the filter's o1=2147483648.5 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483648.5 is not on the data's grid of d1=1" \
     "$WORK/cnv_faroff.rsf" convolve "$WORK/cnv_in.rsf" -
 # two kinds of whole lag past an int were still refused as off the
 # grid: an odd lag between 2^52 and 2^53, where lag + 0.5 is a tie that
@@ -2152,7 +2203,7 @@ check "convolve at d1=0.004 with a filter 1e10 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.004 o1=40000000.024 | "$GB"convolve "$WORK/cnv_in4.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=0.004 o1=40000000.026 > "$WORK/cnv_faroff4.rsf"
 refuses "convolve at d1=0.004 refuses a filter half a sample off 1e10 samples away" \
-    "convolve: the filter's o1=40000000.026 does not land on the data's grid of d1=0.004" \
+    "convolve: the filter's o1=40000000.026 is not on the data's grid of d1=0.004" \
     "$WORK/cnv_faroff4.rsf" convolve "$WORK/cnv_in4.rsf" -
 "$GB"spike n1=5 d1=0.1 k1=3 > "$WORK/cnv_in01.rsf"
 check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
@@ -2160,7 +2211,7 @@ check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.1 o1=858993459.3 | "$GB"convolve "$WORK/cnv_in01.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483647.00001 > "$WORK/cnv_nearoff.rsf"
 refuses "convolve refuses a filter 1e-5 of a sample off the grid at 2^31" \
-    "convolve: the filter's o1=2147483647.00001 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483647.00001 is not on the data's grid of d1=1" \
     "$WORK/cnv_nearoff.rsf" convolve "$WORK/cnv_in.rsf" -
 "$GB"spike n1=5 d1=0.0000000001 k1=3 > "$WORK/cnv_in10.rsf"
 check "convolve with a filter whose o1 over d1 passes a double gives zeros" \

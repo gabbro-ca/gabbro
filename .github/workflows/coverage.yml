@@ -4,8 +4,14 @@
 ## process measured by coverage.py, and scripts/coverage_summary.py
 ## writes the table this job puts in its summary.
 ##
+## it runs on main only, after each merge, and by hand (the
+## maintainer's ruling of 2026-12-04 14:15 MST): a run is about 40
+## minutes of a runner, too much to spend on every push of every pull
+## request for a number that gates nothing. a pull request's coverage
+## is `make coverage` run locally.
+##
 ## once the repository is public the counts go to Codecov as well,
-## which comments them on the pull request. the upload proves itself
+## which keeps main's coverage over time. the upload proves itself
 ## by the job's oidc identity, so no token is stored, and its failure
 ## never fails the job. a number never fails it either: it is red only
 ## when a suite fails under the coverage build, and it is not among
@@ -20,7 +26,6 @@ name: coverage
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

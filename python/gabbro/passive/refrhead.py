@@ -599,7 +599,7 @@ def main(argv):
                 if opt.get(name) and name in res:
                     store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

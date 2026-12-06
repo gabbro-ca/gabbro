@@ -39,8 +39,23 @@ preconditioned conjugate gradients; the two smoothing weights picked
 on a ladder by the discrepancy rule; the posterior standard deviation
 by block-Jacobi and Hutchinson estimates; the sensitivity per cell and
 layer. numpy only.
+
+run() is the tool: typed arguments in, the volume and its side outputs
+out as stores held in memory by name (ADR 0046, the amendment of
+2026-12-01). main(argv) is its command line, which the C shim
+(tools/jointvs) execs after validating the call against the registry:
+it parses, calls run() and writes the outputs the call names, the
+model first and the slow diagnostics after it, as the program always
+did; a piped table is spooled only once run() has checked its
+parameters. A side output is computed the first time it is read, so
+the functionals and the Hutchinson posterior cost nothing until then.
+run() reports the lines of the run, per iteration, rung and pick, on
+the logger gabbro.tool.jointvs, the lines the command line prints on
+stderr. On more than one cpu the cells are worked in a pool of
+processes forked from the caller, so no interpreter is started.
 '''
 import concurrent.futures as cf
+import multiprocessing as mp
 import os
 import sys
 import tempfile
@@ -48,13 +63,32 @@ import time
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
+from . import corrpairs as cp
 from . import surfwave as sw
 
-PROG  = 'jointvs'
-TYPES = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
-DISP  = (0, 1)
+PROG    = 'jointvs'
+TYPES   = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
+DISP    = (0, 1)
+## the page's th= [m]; run() given this very tuple reads PAR's th_top,
+## as the command line does without th=
+TH      = (30.0, 40.0, 50.0, 60.0, 80.0, 100.0, 120.0, 150.0, 180.0, 220.0, 250.0, 270.0,
+           300.0, 350.0, 400.0, 400.0)
+BETAS   = (0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0)
+OUTPUTS = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout',
+           'predout', 'compout', 'ladderout', 'funcout')
+## the arguments of run() that name a file or a directory
+FILES   = ('start', 'cells', 'ckpt', 'init', 'initk', 'funcs', 'vpfix')
+## the arguments of run() that par_from() reads, by the page's names
+PARS    = ('th', 'thdeep', 'ndeep', 'hang', 'zbottom', 'zsurf', 'kappa0', 'alphak', 'alphaknop',
+           'arraypall', 'ksmooth', 'rnb', 'lapnorm', 'betas', 'ladder', 'disctol', 'flat', 'warm',
+           'desc', 'budget', 'compdiv', 'fewin', 'fegrow', 'felo', 'fehi', 'ne', 'refrpm',
+           'misssig', 'maskfail', 'halffloor', 'mindisp', 'fdvs', 'fdk', 'vmin', 'vmax', 'kmin',
+           'kmax', 'stepcap', 'nhalf', 'nlm', 'niter', 'tolstep', 'tolcost', 'tolrms', 'finaljac',
+           'cgtol', 'cgmaxit', 'pcfloor', 'nprobe', 'hutmaxit', 'seed', 'sensanom', 'garda',
+           'gardb', 'dc', 'quiet', 'polish', 'kfloor', 'alphav', 'startrule')
 
 ## the defaults: the settings of the Kilauea run of record (the
 ## program's PAR with the run3 parameter file over it)
@@ -96,6 +130,11 @@ PAR = {
     'half_floor'   : 'none',     # the half-space Vs floored at the layer 'above' it, at the column's 'max', or 'none'
     'alpha_k'      : 3.0,        # Vp/Vs pull in a cell with a P datum
     'alpha_k_nop'  : 3.0,        # and without one
+    'alpha_v'      : 0.0,        # pull of ln Vs toward the start column (0: none)
+    'start_rule'   : 'file',     # the start column from start= ('file') or the power law through the lambda/3 points ('powerlaw')
+    'start_frac'   : 1.0 / 3.0,  # powerlaw: a phase velocity c at f samples the depth start_frac c / f
+    'start_vr'     : 0.92,       # powerlaw: and the Vs c / start_vr there
+    'start_zhalf'  : 0.5,        # [km] powerlaw: the half space's Vs taken this far below its top
     'k_smooth'     : 1.0,        # Vp/Vs smoothing weight relative to Vs
     'r_nb'         : 2.5,        # [cells] lateral neighbourhood radius
     'lap_norm'     : True,       # the Laplacian as the deviation from the neighbour mean
@@ -119,11 +158,12 @@ PAR = {
 
 
 def fail(msg):
-    raise rsf.RsfError(msg)
+    raise ToolError(PROG, msg)
 
 
 def say(msg):
-    print(f'{PROG}: {msg}', file=sys.stderr, flush=True)
+    '''a line of the run on the logger gabbro.tool.jointvs, which the command line prints on stderr'''
+    cliargs.notes(PROG).info(msg)
 
 
 ## ---------------------------------------------------------------- layers
@@ -476,7 +516,10 @@ def _chunk(func, jobs):
 class Pool:
     '''
     the cells' work in worker processes, the jobs cut into chunks in
-    cell order so that the results do not depend on the count.
+    cell order so that the results do not depend on the count. the
+    workers are forked from the caller, as membrane's and raytomo's
+    are: no interpreter is started and the caller's script is not
+    imported again, so a caller need not guard its top level.
     '''
 
     def __init__(self, g, nproc):
@@ -484,7 +527,8 @@ class Pool:
         self.ex    = None
         _init(g)
         if self.nproc > 1:
-            self.ex = cf.ProcessPoolExecutor(max_workers=self.nproc, initializer=_init, initargs=(g,))
+            self.ex = cf.ProcessPoolExecutor(max_workers=self.nproc, mp_context=mp.get_context('fork'),
+                                             initializer=_init, initargs=(g,))
 
     def map(self, func, jobs):
         if self.ex is None:
@@ -512,13 +556,15 @@ def neighbours(cells, r_nb):
     return [[pos[q] for q in ((c['ix'] + dx, c['iy'] + dy) for dx, dy in offs) if q in pos] for c in cells]
 
 
-def operators(cells, par):
+def operators(cells, par, vs0=None):
     '''
     the regularization on the stacked unknowns (cell, then field, then
     layer): the lateral graph Laplacian (rows, cols, vals over the
     cells), the vertical second difference of one cell scaled by the
-    field weights (Kv), the field weights s, the Vp/Vs pull alpha and
-    prior m_k0 per unknown.
+    field weights (Kv), the field weights s, the pull alpha and prior
+    m_k0 per unknown: Vp/Vs toward kappa0 and, under alpha_v, Vs toward
+    the start column vs0 [km/s]. Without alpha_v (constants that lack it
+    count as 0) the Vs half of both is zero, as it was before alpha_v.
     '''
     nc = len(cells)
     nl = len(cells[0]['th'])
@@ -537,8 +583,13 @@ def operators(cells, par):
     for i in range(nl - 2):
         D2[i, i:i + 3] = (1.0, -2.0, 1.0)
     Kv = np.kron(np.eye(2), D2) * s[None, :]
-    alpha = np.array([np.r_[np.zeros(nl), np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])] for c in cells])
-    m_k0  = np.tile(np.r_[np.zeros(nl), np.full(nl, np.log(par['kappa0']))], (nc, 1))
+    av    = par.get('alpha_v', 0.0)
+    if av > 0 and vs0 is None:
+        raise ValueError('the Vs pull alpha_v needs the start column')
+    a_v   = np.full(nl, av) if av > 0 else np.zeros(nl)
+    m_v0  = np.log(vs0) if av > 0 else np.zeros(nl)
+    alpha = np.array([np.r_[a_v, np.full(nl, par['alpha_k'] if c['has_p'] else par['alpha_k_nop'])] for c in cells])
+    m_k0  = np.tile(np.r_[m_v0, np.full(nl, np.log(par['kappa0']))], (nc, 1))
     lap   = (np.array(rows, int), np.array(cols, int), np.array(vals, float))
     dlat  = np.bincount(lap[1], weights=lap[2] ** 2, minlength=nc)
     return dict(lap=lap, Kv=Kv, Rv=Kv.T @ Kv, s=s, alpha=alpha, m_k0=m_k0, dlat=dlat, nb=nb,
@@ -549,11 +600,12 @@ def tied_operators(ops, nl):
     '''
     the regularization of the fixed-Vp mode (vpfix=): the unknowns are
     ln Vs alone, so the lateral and vertical smoothing act on the Vs
-    field only and there is no Vp/Vs pull.
+    field only and there is no Vp/Vs pull; the pull of ln Vs toward the
+    start column (alphav=, the Vs half of alpha and m_k0, zero without
+    it) is kept.
     '''
-    nc = ops['alpha'].shape[0]
     Kv = ops['Kv'][:nl - 2, :nl]
-    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=np.zeros((nc, nl)), m_k0=np.zeros((nc, nl)))
+    return dict(ops, Kv=Kv, Rv=Kv.T @ Kv, s=ops['s'][:nl], alpha=ops['alpha'][:, :nl], m_k0=ops['m_k0'][:, :nl])
 
 
 def tie_rows(J, nl):
@@ -1053,6 +1105,11 @@ def sensitivity(run):
     return np.sqrt(s)
 
 
+def tied_pad(run, a):
+    '''a per-unknown array (nc, nu), its Vp/Vs half NaN under vpfix=, where it has no unknown of its own'''
+    return np.c_[a, np.full_like(a, np.nan)] if run['tied'] else a
+
+
 def hvsr_gate(cells, pred):
     '''
     the predicted against the measured H/V peak per cell, as lines for
@@ -1096,16 +1153,44 @@ def task_cpus():
     return max(1, os.cpu_count() or 1)
 
 
+def powerlaw_start(data, th, par):
+    '''
+    the start column of a single column (D4): ln Vs linear in ln depth
+    through the points of the fundamental Rayleigh phase rows, a phase
+    velocity c at f giving Vs = c / start_vr at the depth start_frac c / f,
+    taken at each layer's mid-depth and start_zhalf below the half
+    space's top, within vmin and vmax.
+
+    Args:
+        data (dict) : the column's rows
+        th   (array): [km] its layers, the half space last
+        par  (dict) : the constants
+
+    Returns:
+        array: Vs [km/s] per layer, the half space last
+    '''
+    k = (data['typ'] == 0) & (data['mode'] == 0)
+    if k.sum() < 3:
+        fail(f'startrule=powerlaw needs three fundamental phase rows; the column has {int(k.sum())}')
+    c    = 1e-3 * data['val'][k]                                      # [km/s]
+    b, a = np.polyfit(np.log(par['start_frac'] * c / data['f'][k]), np.log(c / par['start_vr']), 1)
+    zt   = layer_tops(th)
+    zm   = np.r_[0.5 * (zt[:-1] + zt[1:]), zt[-1] + par['start_zhalf']]
+    return np.clip(np.exp(a + b * np.log(zm)), par['vmin'], par['vmax'])
+
+
 def start_model(cells, vs0, par):
     '''every cell at the start column and Vp/Vs kappa0, (nc, 2 nl)'''
     nl = len(cells[0]['th'])
     return np.tile(np.r_[np.log(vs0), np.full(nl, np.log(par['kappa0']))], (len(cells), 1))
 
 
-def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False, m_init=None, lnvp=None):
+def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False, m_init=None, lnvp=None,
+           diag=True):
     '''
     the inversion: the operators, the ladder (or one fixed pair), the
-    companion, the block-Jacobi posterior and the sensitivity.
+    companion, and with diag the block-Jacobi posterior and the
+    sensitivity.
 
     Args:
         data  (dict) : the table
@@ -1120,14 +1205,17 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
                         start column (init=), or None
         lnvp  (array): ln Vp [km/s] (nc, nl) held fixed (vpfix=, with
                        fixed weights), or None
+        diag  (bool) : also the block-Jacobi posterior and the
+                       sensitivity; run() makes them when first read
 
     Returns:
-        dict: run, lad, comp (or None), post, sens, m0, ops, cells, adata
+        dict: run, lad, comp (or None), post, sens (each None without
+        diag), m0, ops, cells, adata
     '''
-    ops    = operators(cells, par)
     nl     = len(cells[0]['th'])
     if len(vs0) != nl:
         fail(f'the start column has {len(vs0)} layers; the parametrization has {nl}')
+    ops    = operators(cells, par, vs0)
     m0     = start_model(cells, vs0, par) if m_init is None else np.asarray(m_init, float)
     single = len(cells) == 1 and cells[0]['id'] == -1
     adata  = None if single else select(data, data['cell'] == -1)
@@ -1169,24 +1257,20 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
                     ', '.join('%s %.2f' % kv for kv in comp['per'].items())))
     finally:
         pool.close()
-    post = posterior(run, run['ops'], par, 0)
-    sens = sensitivity(run)
-    if run['tied']:
-        ## the Vp/Vs half has no unknown of its own under vpfix=
-        pad  = lambda a: np.c_[a, np.full_like(a, np.nan)]
-        post = {k: pad(v) for k, v in post.items()}
-        sens = pad(sens)
+    post = {k: tied_pad(run, v) for k, v in posterior(run, run['ops'], par, 0).items()} if diag else None
+    sens = tied_pad(run, sensitivity(run)) if diag else None
     return dict(run=run, lad=lad, comp=comp, post=post, sens=sens, m0=m0, ops=run['ops'], cells=cells, adata=adata)
 
 
-def read_init(opt, cells, clist):
+def read_init(init, initk, cells, clist):
     """
     the model init= names, (nc, 2 nl) of ln Vs and ln(Vp/Vs): a rung of
     ckpt= (n1 = 2 nl, n2 = the cells, in their order), or a Vs cube of a
-    run (layer, x, y; m/s) with its Vp/Vs cube initk=.
+    run (layer, x, y; m/s) with its Vp/Vs cube initk=; each a path or a
+    store.
     """
     nc, nl = len(cells), len(cells[0]['th'])
-    f = rsf.open(opt['init'])
+    f = store.as_store(init)
     n = [ax.n for ax in f.axes]
     while len(n) > 1 and n[-1] == 1:
         n.pop()
@@ -1197,9 +1281,9 @@ def read_init(opt, cells, clist):
         return np.asarray(f.array, '=f8').reshape(nc, 2 * nl)
     if n[0] != nl:
         fail(f'init= is neither a rung of {2 * nl} unknowns per cell nor a Vs cube of {nl} layers (n1 = {n[0]})')
-    if not opt.get('initk'):
+    if initk is None:
         fail('init= is a Vs cube: initk= must name its Vp/Vs cube')
-    g = rsf.open(opt['initk'])
+    g = store.as_store(initk)
     if [ax.n for ax in g.axes] != [ax.n for ax in f.axes]:
         fail('initk= must have the axes of init=')
 
@@ -1217,10 +1301,10 @@ def read_init(opt, cells, clist):
     return np.c_[np.log(1e-3 * vs), np.log(kap)]
 
 
-def read_vpfix(opt, cells, clist):
-    """vpfix=: Vp [m/s] per layer at every cell (a cube of init='s layout), as ln Vp [km/s] (nc, nl)"""
+def read_vpfix(vpfix, cells, clist):
+    """vpfix=, a path or a store: Vp [m/s] per layer at every cell (a cube of init='s layout), as ln Vp [km/s] (nc, nl)"""
     nl = len(cells[0]['th'])
-    f  = rsf.open(opt['vpfix'])
+    f  = store.as_store(vpfix)
     if f.axes[0].n != nl:
         fail(f'vpfix= must hold {nl} layers on axis 1, not {f.axes[0].n}')
     a  = np.asarray(f.array, '=f8').reshape(-1, nl)
@@ -1249,9 +1333,10 @@ def read_funcs(path, ncl):
     """
     funcs= : n1 = 4 (functional, cell, elevation m, side), n2 = rows; cell
     the row of cells=, side +1 for the set averaged and -1 for the set
-    subtracted. Returns {functional: {elevation: (plus cells, minus cells)}}.
+    subtracted; a path or a store. Returns {functional: {elevation: (plus
+    cells, minus cells)}}.
     """
-    f = rsf.open(path)
+    f = store.as_store(path)
     if f.axes[0].n != 4:
         fail(f'funcs= must have n1 = 4 (functional, cell, elevation, side); it has {f.axes[0].n}')
     tab = np.asarray(f.array, '=f8').reshape(-1, 4)
@@ -1384,6 +1469,16 @@ def getbool(opt, name, default):
     return v in ('y', 'yes', '1', 'true')
 
 
+def spelled(val):
+    '''a typed value as par_from() reads it: cliargs.spell, with a
+    negative zero written -0, as the command line gives it'''
+    if isinstance(val, (list, tuple)):
+        return ','.join(spelled(v) for v in val)
+    if isinstance(val, float) and val == 0 and np.signbit(val):
+        return '-0'
+    return cliargs.spell(val)
+
+
 def par_from(opt):
     '''the constants from the command line, in the program's units (km)'''
     p = dict(PAR)
@@ -1399,7 +1494,7 @@ def par_from(opt):
     for key, name in (('kappa0', 'kappa0'), ('fe_lo', 'felo'), ('fe_hi', 'fehi'), ('fe_win', 'fewin'),
                       ('miss_sig', 'misssig'), ('fd_vs', 'fdvs'), ('fd_k', 'fdk'), ('kmin', 'kmin'), ('kmax', 'kmax'),
                       ('step_cap', 'stepcap'), ('tol_step', 'tolstep'), ('tol_rms', 'tolrms'), ('tol_cost', 'tolcost'),
-                      ('alpha_k', 'alphak'), ('k_smooth', 'ksmooth'), ('r_nb', 'rnb'), ('disc_tol', 'disctol'),
+                      ('alpha_k', 'alphak'), ('alpha_v', 'alphav'), ('k_smooth', 'ksmooth'), ('r_nb', 'rnb'), ('disc_tol', 'disctol'),
                       ('companion_div', 'compdiv'), ('budget_s', 'budget'), ('cg_tol', 'cgtol'), ('pc_floor', 'pcfloor'),
                       ('sens_anom', 'sensanom'), ('gard_a', 'garda'), ('gard_b', 'gardb')):
         p[key] = getf(opt, name, PAR[key])
@@ -1424,6 +1519,11 @@ def par_from(opt):
     p['flat_fallback'] = opt.get('flat', PAR['flat_fallback'])
     if p['flat_fallback'] not in ('keep', 'corner'):
         fail(f'flat={p["flat_fallback"]} is not keep or corner')
+    p['start_rule'] = opt.get('startrule', PAR['start_rule'])
+    if p['start_rule'] not in ('file', 'powerlaw'):
+        fail(f'startrule={p["start_rule"]} is not file or powerlaw')
+    if p['alpha_v'] < 0:
+        fail('alphav= must not be negative')
     p['half_floor'] = opt.get('halffloor', PAR['half_floor'])
     if p['half_floor'] not in ('none', 'above', 'max'):
         fail(f'halffloor={p["half_floor"]} is not none, above or max')
@@ -1442,9 +1542,8 @@ def par_from(opt):
 
 
 def read_table(t):
-    '''the data table: float, n1 = 7 (f, value, sigma, type, mode, cell, depth), n2 = rows'''
-    if not isinstance(t, rsf.RsfFile):
-        t = rsf.open(t)
+    '''the data table, a path or a store: float, n1 = 7 (f, value, sigma, type, mode, cell, depth), n2 = rows'''
+    t = store.as_store(t)
     a = np.asarray(t.array, dtype='=f8').reshape(-1, t.axes[0].n)
     if t.axes[0].n != 7:
         fail(f'the table has n1={t.axes[0].n}; it holds n1 = 7: f, value, sigma, type, mode, cell, depth')
@@ -1456,8 +1555,8 @@ def read_table(t):
 
 
 def read_cells(path):
-    '''the cells: float, n1 = 5 (ix, iy, x [m], y [m], z [m]), n2 = cells'''
-    t = rsf.open(path)
+    '''the cells, a path or a store: float, n1 = 5 (ix, iy, x [m], y [m], z [m]), n2 = cells'''
+    t = store.as_store(path)
     if t.axes[0].n != 5:
         fail(f'cells= has n1={t.axes[0].n}; it holds n1 = 5: ix, iy, x, y, z')
     a = np.asarray(t.array, dtype='=f8').reshape(-1, 5)
@@ -1473,15 +1572,55 @@ def grid_axis(idx, pos):
     return float(o), float(d)
 
 
-def write_cube(path, cells, arr, axes, line, keys, pack, fill=0.0):
-    '''a per-cell, per-layer array (nc, nl) on the (layer, x, y) grid, fill where no cell carries data'''
+class Later(store.Store):
+    '''
+    a side output computed the first time it is read: make() returns
+    the store, held from then on. run() returns the side outputs so,
+    and the command line reads only those it writes, as it always
+    computed only those. it answers what a MemoryStore answers (ndim,
+    size, indexing, numpy) from the store it holds; its repr makes
+    nothing.
+    '''
+
+    path = None
+
+    def __init__(self, make):
+        self._make = make
+        self._held = None
+
+    def _store(self):
+        if self._held is None:
+            self._held = self._make()
+        return self._held
+
+    axes      = property(lambda self: self._store().axes)
+    shape     = property(lambda self: self._store().shape)
+    rsf_shape = property(lambda self: self._store().rsf_shape)
+    header    = property(lambda self: self._store().header)
+    history   = property(lambda self: self._store().history)
+    array     = property(lambda self: self._store().array)
+    dtype     = property(lambda self: self._store().dtype)
+    ndim      = property(lambda self: self._store().ndim)
+    size      = property(lambda self: self._store().size)
+
+    def __getitem__(self, key):
+        return self._store()[key]
+
+    def __array__(self, dtype=None, copy=None):
+        return self._store().__array__(dtype=dtype, copy=copy)
+
+    def __repr__(self):
+        return repr(self._held) if self._held is not None else '<Later, made when first read>'
+
+
+def cube_of(cells, arr, axes, keys, hist, fill=0.0):
+    '''a per-cell, per-layer array (nc, nl) on the (layer, x, y) grid as a float store, fill where no cell carries data'''
     nl, nx, ny = axes[0].n, axes[1].n, axes[2].n
     cube = np.full((ny, nx, nl), fill)
     for i, c in enumerate(cells):
         cube[c['iy'], c['ix'], :] = arr[i]
     cube = np.where(np.isfinite(cube), cube, fill)
-    with rsf.create(path, axes, dtype='float32', history=line, keys=keys, pack=pack) as g:
-        g.array[:] = cube.astype('=f4')
+    return store.MemoryStore(cube.astype('=f4'), axes, header=keys, history=hist)
 
 
 def pred_table(res, cells, adata, n):
@@ -1502,25 +1641,294 @@ def pred_table(res, cells, adata, n):
     return tab
 
 
-def write_outputs(opt, path, adata, res, cells, data, line, pack, axes, keys, post):
-    '''the cubes and the per-row predictions of the picked run'''
-    nl   = len(cells[0]['th'])
-    m    = res['m']
-    sens = sensitivity(res)
-    hut  = np.isfinite(post['sd_hut']).any()
-    sd   = post['sd_hut'] if hut else post['sd_bj']
-    write_cube(path, cells, 1e3 * np.exp(m[:, :nl]), axes, line, keys, pack)
-    for name, arr in (('kappaout', np.exp(m[:, nl:])), ('sdout', sd[:, :nl]), ('sdkout', sd[:, nl:]),
-                      ('sdbjout', post['sd_bj'][:, :nl]), ('sensout', sens[:, :nl]), ('senskout', sens[:, nl:]),
-                      ('topout', np.array([1e3 * (c['z'] - layer_tops(c['th'])) for c in cells]))):
-        if opt.get(name):
-            write_cube(opt[name], cells, arr, axes, line, keys, pack)
-    if opt.get('predout'):
-        n = len(data['f'])
-        with rsf.create(opt['predout'], [rsf.Axis(2, 1.0, 0.0, 'prediction, residual', None),
-                                         rsf.Axis(n, 1.0, 0.0, 'row', None)],
-                        dtype='float32', history=line, keys=keys, pack=pack) as g:
-            g.array[:] = pred_table(res, cells, adata, n).astype('=f4')
+def table_of(tab, cols, rows, dtype, keys, hist):
+    '''a table of rows as a store: n1 the columns named by cols, n2 the rows named by rows'''
+    axes = [rsf.Axis(tab.shape[1], 1.0, 0.0, cols, None), rsf.Axis(tab.shape[0], 1.0, 0.0, rows, None)]
+    return store.MemoryStore(tab.astype(dtype), axes, header=keys, history=hist)
+
+
+def func_table(funcs, cells, inv, par, nproc):
+    '''the functionals of funcs= at the pick, a row each, with a line each and a closing line on the logger'''
+    pick = inv['run']
+    t1   = time.time()
+    W    = func_weights(funcs, cells)
+    B    = np.array([J.T @ J for J in pick['Jb']])
+    A    = Normal(B, inv['ops'], pick['beta_lat'] if len(cells) > 1 else 0.0, pick['beta_ver'], pick['U'])
+    st   = func_stats(A, [w for w, _ in W], par, nproc)
+    mv   = pick['m'].ravel()
+    tab  = np.full((len(W), 6), np.nan)
+    for k, ((w, nz), s) in enumerate(zip(W, st)):
+        tab[k, 5] = nz
+        if w is not None:
+            v = float(w @ mv)
+            tab[k, :5] = [v, s[0], v / s[0] if s[0] > 0 else np.nan, s[1], s[2]]
+        say('functional %d: %s' % (k, 'void (an elevation without cells on a side)' if w is None else
+            'value %+.4f, sigma %.4f, value/sigma %+.2f (%d elevations, cg %d, residual %.1e)'
+            % (tab[k, 0], tab[k, 1], tab[k, 2], nz, s[1], s[2])))
+    say('functionals: %d, %.0f s' % (len(W), time.time() - t1))
+    return tab
+
+
+def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='abs', zbottom=-4000.0,
+        zsurf=None, kappa0=1.8, alphak=3.0, alphaknop=None, arraypall=True, ksmooth=1.0, rnb=2.5,
+        lapnorm=True, betas=BETAS, betalat=None, betaver=None, ladder='alt', disctol=1.1, flat='keep',
+        warm=True, desc=True, budget=0.0, companion=False, compdiv=10.0, fewin=2.0, fegrow=0,
+        felo=0.2, fehi=3.0, ne=24, refrpm=1, misssig=3.0, maskfail=True, halffloor='none',
+        mindisp=2, fdvs=0.02, fdk=0.02, vmin=150.0, vmax=5000.0, kmin=1.5, kmax=2.6, stepcap=0.3,
+        nhalf=6, nlm=3, niter=12, tolstep=1e-3, tolcost=0.002, tolrms=0.0, finaljac=False,
+        cgtol=1e-6, cgmaxit=10000, pcfloor=1e-6, nprobe=256, hutmaxit=2000, seed=11, sensanom=0.2,
+        garda=0.31, gardb=0.25, dc=0.005, quiet=False, ckpt=None, polish=0, init=None, initk=None,
+        funcs=None, vpfix=None, kfloor=None, alphav=None, startrule=None):
+    '''
+    A shear-velocity volume from phase velocities, array dispersion,
+    H/V peaks and refractions: every cell at once, the smoothing
+    weights picked on a ladder or given.
+
+    On more than one cpu (OMP_NUM_THREADS, else the cpus the process
+    may use) the cells are worked in a pool of that many worker
+    processes forked from the caller; the result does not depend on
+    the count. Every side output is computed the first time it is
+    read: sdout and sdkout run the Hutchinson posterior then when
+    nprobe is above 0 (the block-Jacobi one at 0), sdbjout the
+    block-Jacobi posterior, sensout and senskout the sensitivity, and
+    funcout solves the functionals then.
+
+    Args:
+        table     (str or Store): the data: n1 = 7 (frequency [Hz], value, sigma, type, mode, cell, depth [m]), n2 = rows
+        start     (str or Store): the start column: Vs [m/s] per layer, the half space last; must be given unless startrule is powerlaw
+        cells     (str or Store): the cells: n1 = 5 (ix, iy, x [m], y [m], surface elevation [m]), n2 = cells; the array rows as one column when None
+        th        (tuple):        the upper layers' thicknesses [m]
+        thdeep    (float):        the thickness of the layers below them [m]
+        ndeep     (int):          how many such layers
+        hang      (str):          abs stretches each cell's last finite layer so the half space tops at zbottom; fixed keeps the thicknesses
+        zbottom   (float):        hang=abs: the elevation of the half space's top [m]
+        zsurf     (float):        without cells: the surface elevation of the single column [m]; must be given under hang=abs
+        kappa0    (float):        the Vp/Vs the field is pulled toward and starts at
+        alphak    (float):        the weight of the pull toward kappa0 per layer in a cell with a P datum
+        alphaknop (float):        the same in a cell without one; alphak when None
+        arraypall (bool):         an array-scale P refraction counts as a P datum in every cell
+        ksmooth   (float):        the Vp/Vs field's smoothing weight relative to the Vs field
+        rnb       (float):        the lateral neighbourhood radius, in cells
+        lapnorm   (bool):         the lateral term is the deviation from the neighbour mean; False is the sum of the differences
+        betas     (tuple):        the ladder of smoothing weights
+        betalat   (float):        a fixed lateral weight in place of the ladder; 0 when only betaver is given
+        betaver   (float):        a fixed vertical weight in place of the ladder; 0 when only betalat is given
+        ladder    (str):          alt scans the diagonal, then the lateral, then the vertical weight; grid runs every pair
+        disctol   (float):        the pick is the smoothest rung within this factor of the best rms
+        flat      (str):          a pick at an end of the ladder keeps the incoming weight (keep) or takes the L-curve corner (corner)
+        warm      (bool):         each rung starts from the previous rung's model
+        desc      (bool):         each scan runs from the smoothest rung down
+        budget    (float):        seconds for the ladder: the vertical scan is skipped when it would not fit; 0 is no budget [s]
+        companion (bool):         also invert at the picked weights over compdiv, from the pick
+        compdiv   (float):        the companion's weights are the pick's over this
+        fewin     (float):        the H/V peak is searched from the measured peak over this to the peak times this; 0 uses felo to fehi
+        fegrow    (int):          times the H/V search grows by fewin on the side where its largest ellipticity is at an end
+        felo      (float):        fewin=0: the lowest frequency of the H/V search [Hz]
+        fehi      (float):        fewin=0: the highest [Hz]
+        ne        (int):          the H/V search's log-spaced frequencies, at least 3
+        refrpm    (int):          the layers either side of a refractor depth averaged into a refraction datum
+        misssig   (float):        a datum in play that the model cannot predict counts this many sigma
+        maskfail  (bool):         a datum whose forward fails at the start of an iteration is out of play for that iteration
+        halffloor (str):          the half-space Vs floored at the layer above it (above), at the column's fastest layer (max), or not (none)
+        mindisp   (int):          the dispersion rows a cell needs; one with fewer is dropped
+        fdvs      (float):        the finite-difference step in ln Vs
+        fdk       (float):        the finite-difference step in ln(Vp/Vs)
+        vmin      (float):        the least Vs [m/s]
+        vmax      (float):        the greatest Vs [m/s]
+        kmin      (float):        the least Vp/Vs, above 2/sqrt(3)
+        kmax      (float):        the greatest Vp/Vs
+        stepcap   (float):        the largest step of any unknown, ln units
+        nhalf     (int):          halvings of the step before a damped retry
+        nlm       (int):          Levenberg-Marquardt retries
+        niter     (int):          Gauss-Newton iterations per rung; 0 with init evaluates the model
+        tolstep   (float):        stop when the largest step is below this, ln units
+        tolcost   (float):        stop when the objective falls by less than this fraction with an uncapped step; 0 is off
+        tolrms    (float):        stop when the rms moves by less than this fraction; 0 is off
+        finaljac  (bool):         a fresh Jacobian at the solution for the posterior and the sensitivity
+        cgtol     (float):        the conjugate gradients stop at this residual relative to the right-hand side
+        cgmaxit   (int):          their iteration limit
+        pcfloor   (float):        the floor on each preconditioner block, relative to its largest diagonal
+        nprobe    (int):          Hutchinson probes for sdout and sdkout; 0 gives the block-Jacobi estimate there
+        hutmaxit  (int):          conjugate-gradient iterations per probe
+        seed      (int):          the probes' generator seed
+        sensanom  (float):        the sensitivity floor is its inverse, written to the header
+        garda     (float):        Gardner's factor: density [g/cm^3] is garda (Vp [m/s]) ** gardb
+        gardb     (float):        Gardner's exponent
+        dc        (float):        the relative step of the kernel's root scan, as rayleigh's
+        quiet     (bool):         leave out the lines per iteration, per rung and per pick
+        ckpt      (str):          a directory written with every rung's model as each rung ends; none when None
+        polish    (int):          the pick carried on at its weights for up to this many more iterations, tolcost off; 0 is none
+        init      (str or Store): the model to start from, at betalat and betaver: a rung of ckpt, or a Vs cube with initk
+        initk     (str or Store): init a Vs cube: its Vp/Vs cube, the same axes
+        funcs     (str or Store): linear functionals of ln Vs: n1 = 4 (functional, cell, elevation [m], side +1 or -1), n2 = rows; needs cells
+        vpfix     (str or Store): a Vp cube [m/s] of init's layout held fixed, at betalat and betaver, nprobe=0 and without funcs
+        kfloor    (float):        with vpfix, the least Vp/Vs; kmin when None
+        alphav    (float):        the weight of (ln Vs - ln start)^2 per layer, the pull toward the start column; none when None
+        startrule (str):          file reads start; powerlaw makes the start of a single column (no cells) from its fundamental phase velocities; file when None
+
+    Returns:
+        (dict): name to store, in this order, each float32 but funcout: out, Vs [m/s] on (layer, x, y) with the run's keys (jointvs_beta_lat, jointvs_rms and the others); kappaout, Vp/Vs; sdout and sdkout, the posterior standard deviation of ln Vs and of ln Vp/Vs; sdbjout, the block-Jacobi standard deviation of ln Vs; sensout and senskout, the sensitivity of Vs and of Vp/Vs (sdkout and senskout zero under vpfix); topout, each layer top's elevation [m]; predout, the prediction and the residual of every row (n1 = 2); compout, the companion's Vs, when companion and a ladder; ladderout, the rungs (n1 = 6), with a ladder; funcout, float64, the functionals (n1 = 6), with funcs
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    given = dict(locals())
+    call  = {k: (cliargs.name_of(v) if k in FILES and v is not None else v)
+             for k, v in given.items() if k != 'table'}
+    ## th= given as the page's own tuple keeps PAR's thicknesses, as the command line does without th=
+    opt   = {k: spelled(given[k]) for k in PARS
+             if given[k] is not None and not (k == 'th' and th is TH)}
+    if start is None and startrule in (None, 'file'):
+        fail('start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)')
+    par   = par_from(opt)
+    if par['start_rule'] == 'powerlaw' and (start is not None or cells is not None):
+        fail('startrule=powerlaw makes the start of a single column: no start= and no cells=')
+    data  = read_table(table)
+    clist = read_cells(cells) if cells is not None else None
+    if par['start_rule'] == 'file':
+        st  = store.as_store(start)
+        vs0 = np.asarray(st.array, dtype='=f8').ravel() * 1e-3
+        if np.any(vs0 <= 0):
+            fail('the start column must be positive')
+    if clist is not None and len(clist) and data['cell'].max() >= len(clist):
+        fail(f'a row names cell {data["cell"].max()}; cells= holds {len(clist)}')
+    if clist is None and par['depth_mode'] == 'hang_abs' and not np.isfinite(par['z_surf']):
+        fail('a single column under hang=abs needs zsurf=, the surface elevation in metres')
+    if clist is None and (data['cell'] >= 0).any():
+        say(f'{int((data["cell"] >= 0).sum())} rows name a cell and no cells= is given: '
+            'only the array rows (cell -1) are inverted, as one column')
+    try:
+        cl, dropped = build_cells(data, clist, par)
+    except ValueError as e:
+        fail(str(e))
+    if dropped:
+        say('cells dropped, fewer than %d dispersion rows: %d: %s' % (par['min_disp'], len(dropped), '; '.join(dropped)))
+    if par['start_rule'] == 'powerlaw':
+        vs0 = powerlaw_start(cl[0]['data'], cl[0]['th'], par)
+        say('start column: the power law through the lambda/3 points, Vs [m/s] '
+            + ' '.join('%.0f' % (1e3 * v) for v in vs0))
+    nd = np.array([len(c['data']['f']) for c in cl])
+    say('data: %d rows: %s; cells with data %d, rows per cell %d to %d, with an H/V peak %d, with a P datum %d'
+        % (len(data['f']), ', '.join('%s %d' % (TYPES[t], (data['typ'] == t).sum()) for t in np.unique(data['typ'])),
+           len(cl), nd.min(), nd.max(), sum(1 for c in cl if (c['data']['typ'] == 2).any()),
+           sum(1 for c in cl if c['has_p'])))
+    fixed = None
+    if betalat is not None or betaver is not None:
+        fixed = (0.0 if betalat is None else float(betalat), 0.0 if betaver is None else float(betaver))
+        if min(fixed) < 0:
+            fail('betalat= and betaver= must not be negative')
+    if par['niter'] == 0 and init is None:
+        fail('niter=0 evaluates the model init= names; without init= give niter at least 1')
+    fs = read_funcs(funcs, len(clist) if clist is not None else 1) if funcs is not None else None
+    if fs is not None and clist is None:
+        fail('funcs= needs cells=')
+    if par['n_polish'] > 0 and fixed is not None:
+        fail('polish= continues the pick of a ladder; with betalat= and betaver= raise niter= instead')
+    m_init = None
+    if init is not None:
+        if fixed is None:
+            fail('init= continues a model at fixed weights: give betalat= and betaver=')
+        m_init = read_init(init, initk, cl, clist)
+    lnvp = None
+    if vpfix is not None:
+        if fixed is None:
+            fail('vpfix= inverts at fixed weights: give betalat= and betaver=')
+        if fs is not None or par['n_probe'] > 0:
+            fail('vpfix= gives no Vp/Vs unknowns: run it with nprobe=0 and without funcs=')
+        lnvp = read_vpfix(vpfix, cl, clist)
+    nproc = task_cpus()
+    t0    = time.time()
+    inv   = invert(data, cl, par, vs0, nproc=nproc, fixed=fixed, ckpt=ckpt,
+                   companion=getbool({'companion': cliargs.spell(companion)}, 'companion', False),
+                   m_init=m_init, lnvp=lnvp, diag=False)
+    pick  = inv['run']
+    nl    = len(cl[0]['th'])
+    say(hvsr_gate(cl, pick['pred']))
+    hist  = [cliargs.stamp_call(PROG, call, [table])]
+    if clist is None:
+        ox, dx, oy, dy, nx, ny = 0.0, 1.0, 0.0, 1.0, 1, 1
+    else:
+        ox, dx = grid_axis([c['ix'] for c in clist], [c['x'] for c in clist])
+        oy, dy = grid_axis([c['iy'] for c in clist], [c['y'] for c in clist])
+        nx, ny = max(c['ix'] for c in clist) + 1, max(c['iy'] for c in clist) + 1
+    axes = [rsf.Axis(nl, 1.0, 0.0, 'layer', None), rsf.Axis(nx, dx, ox, 'x', 'm'), rsf.Axis(ny, dy, oy, 'y', 'm')]
+    lad  = inv['lad']
+    keys = {'jointvs_beta_lat': f'{pick["beta_lat"]:g}', 'jointvs_beta_ver': f'{pick["beta_ver"]:g}',
+            'jointvs_rms': f'{pick["rms"]:.6g}', 'jointvs_nd': str(pick['nd']), 'jointvs_n_iter': str(pick['n_iter']),
+            'jointvs_selected': 'y' if (lad is None or lad['selected']) else 'n',
+            'jointvs_sens_floor': f'{1.0 / par["sens_anom"]:g}', 'jointvs_cost': f'{pick["hist"][-1]:.10g}'}
+    keys.update({'jointvs_rms_' + k: f'{v:.6g}' for k, v in pick['per'].items()})
+    if 'polished' in pick:
+        keys['jointvs_polish_iter'] = str(pick['n_iter'])
+        keys['jointvs_pick_rms'] = f'{pick["polished"]["rms"]:.6g}'
+    if m_init is not None:
+        keys['jointvs_init'] = cliargs.name_of(init)
+    if lnvp is not None:
+        keys['jointvs_vpfix'] = cliargs.name_of(vpfix)
+        keys['jointvs_kfloor'] = f'{par["k_floor"]:g}'
+    say('inversion %.0f s: beta_lat %g beta_ver %g, rms %.4f over %d data (%s)'
+        % (time.time() - t0, pick['beta_lat'], pick['beta_ver'], pick['rms'], pick['nd'],
+           ', '.join('%s %.3f' % kv for kv in pick['per'].items())))
+
+    ## the side outputs, each made when first read; the Hutchinson
+    ## posterior once for sdout and sdkout both, the block-Jacobi one
+    ## and the sensitivity once each
+    held = {}
+
+    def bj():
+        if 'bj' not in held:
+            held['bj'] = {k: tied_pad(pick, v) for k, v in posterior(pick, inv['ops'], par, 0).items()}
+        return held['bj']
+
+    def sens():
+        if 'sens' not in held:
+            held['sens'] = tied_pad(pick, sensitivity(pick))
+        return held['sens']
+
+    def post_sd():
+        if par['n_probe'] > 0 and 'post' not in held:
+            t1 = time.time()
+            held['post'] = posterior(pick, inv['ops'], par, par['n_probe'])
+            say('posterior: Hutchinson, %d probes, %.0f s' % (par['n_probe'], time.time() - t1))
+        post = held['post'] if 'post' in held else bj()
+        return post['sd_hut'] if np.isfinite(post['sd_hut']).any() else post['sd_bj']
+
+    def cube(arr):
+        return Later(lambda: cube_of(cl, arr(), axes, keys, hist))
+
+    m   = pick['m']
+    res = {'out':      cube_of(cl, 1e3 * np.exp(m[:, :nl]), axes, keys, hist),
+           'kappaout': cube(lambda: np.exp(m[:, nl:])),
+           'sdout':    cube(lambda: post_sd()[:, :nl]),
+           'sdkout':   cube(lambda: post_sd()[:, nl:]),
+           'sdbjout':  cube(lambda: bj()['sd_bj'][:, :nl]),
+           'sensout':  cube(lambda: sens()[:, :nl]),
+           'senskout': cube(lambda: sens()[:, nl:]),
+           'topout':   cube(lambda: np.array([1e3 * (c['z'] - layer_tops(c['th'])) for c in cl])),
+           'predout':  Later(lambda: table_of(pred_table(pick, cl, inv['adata'], len(data['f'])),
+                                              'prediction, residual', 'row', '=f4', keys, hist))}
+    comp = inv['comp']
+    if comp is not None:
+        ck = dict(keys, jointvs_beta_lat=f'{comp["beta_lat"]:g}', jointvs_beta_ver=f'{comp["beta_ver"]:g}',
+                  jointvs_rms=f'{comp["rms"]:.6g}', jointvs_n_iter=str(comp['n_iter']))
+        res['compout'] = Later(lambda: cube_of(cl, 1e3 * np.exp(comp['m'][:, :nl]), axes, ck, hist))
+    if lad is not None:
+        rungs = sorted(lad['runs'].items())
+        tab   = np.array([[bl, bv, q['rms'], q['rough_lat'], q['rough_ver'], q['n_iter']] for (bl, bv), q in rungs])
+        res['ladderout'] = Later(lambda: table_of(tab, 'beta_lat, beta_ver, rms, rough_lat, rough_ver, iterations',
+                                                  'rung', '=f4', keys, hist))
+    if fs is not None:
+        res['funcout'] = Later(lambda: table_of(func_table(fs, cl, inv, par, nproc),
+                                                'value, sigma, value/sigma, cg iterations, residual, elevations',
+                                                'functional', '=f8', keys, hist))
+    return res
+
+
+def open_table(scratch):
+    '''the table piped in, spooled to scratch'''
+    if sys.stdin.isatty():
+        fail('no input: name a data table or pipe one in')
+    return rsf.spool_stdin(scratch)
 
 
 def main(argv):
@@ -1536,138 +1944,60 @@ def main(argv):
             fail(f'one data table; got {len(files)}')
         if out in (None, '-', ''):
             fail('the volume is written to a named file: out=vs.rsf or a second positional')
-        if 'start' not in opt:
-            fail('start= must be given: the start column, Vs in m/s per layer')
-        par   = par_from(opt)
-        with tempfile.TemporaryDirectory(prefix='gb-jointvs-') as scratch:
+        if 'start' not in opt and opt.get('startrule', 'file') == 'file':
+            fail('start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)')
+        ## the typed arguments, read in the order par_from() reads them
+        kw = {name: opt[name] for name in FILES if opt.get(name)}
+        if 'th' in opt:
+            kw['th'] = getlist(opt, 'th', None)
+        for name in PARS + ('betalat', 'betaver', 'companion'):
+            if name not in opt or name == 'th':
+                continue
+            if name in ('hang', 'ladder', 'flat', 'halffloor', 'startrule'):
+                kw[name] = opt[name]
+            elif name == 'betas':
+                kw[name] = getlist(opt, name, None)
+            elif name in ('arraypall', 'lapnorm', 'warm', 'desc', 'maskfail', 'finaljac', 'quiet', 'companion'):
+                kw[name] = getbool(opt, name, None)
+            elif name in ('ndeep', 'fegrow', 'ne', 'refrpm', 'mindisp', 'nhalf', 'nlm', 'niter', 'cgmaxit',
+                          'nprobe', 'hutmaxit', 'seed', 'polish'):
+                kw[name] = geti(opt, name, None)
+            else:
+                kw[name] = getf(opt, name, None)
+        with tempfile.TemporaryDirectory(prefix='gb-jointvs-') as scratch, \
+                cliargs.notes_on_stderr(PROG):
             name = files[0] if files else None
-            if name in (None, '-'):
-                if sys.stdin.isatty():
-                    fail('no input: name a data table or pipe one in')
-                name = rsf.spool_stdin(scratch)
-            data = read_table(name)
-        clist = read_cells(opt['cells']) if opt.get('cells') else None
-        st    = rsf.open(opt['start'])
-        vs0   = np.asarray(st.array, dtype='=f8').ravel() * 1e-3
-        if np.any(vs0 <= 0):
-            fail('the start column must be positive')
-        if clist is not None and len(clist) and data['cell'].max() >= len(clist):
-            fail(f'a row names cell {data["cell"].max()}; cells= holds {len(clist)}')
-        if clist is None and par['depth_mode'] == 'hang_abs' and not np.isfinite(par['z_surf']):
-            fail('a single column under hang=abs needs zsurf=, the surface elevation in metres')
-        if clist is None and (data['cell'] >= 0).any():
-            say(f'{int((data["cell"] >= 0).sum())} rows name a cell and no cells= is given: '
-                'only the array rows (cell -1) are inverted, as one column')
-        try:
-            cells, dropped = build_cells(data, clist, par)
-        except ValueError as e:
-            fail(str(e))
-        if dropped:
-            say('cells dropped, fewer than %d dispersion rows: %d: %s' % (par['min_disp'], len(dropped), '; '.join(dropped)))
-        nd = np.array([len(c['data']['f']) for c in cells])
-        say('data: %d rows: %s; cells with data %d, rows per cell %d to %d, with an H/V peak %d, with a P datum %d'
-            % (len(data['f']), ', '.join('%s %d' % (TYPES[t], (data['typ'] == t).sum()) for t in np.unique(data['typ'])),
-               len(cells), nd.min(), nd.max(), sum(1 for c in cells if (c['data']['typ'] == 2).any()),
-               sum(1 for c in cells if c['has_p'])))
-        fixed = None
-        if 'betalat' in opt or 'betaver' in opt:
-            fixed = (getf(opt, 'betalat', 0.0), getf(opt, 'betaver', 0.0))
-            if min(fixed) < 0:
-                fail('betalat= and betaver= must not be negative')
-        if par['niter'] == 0 and not opt.get('init'):
-            fail('niter=0 evaluates the model init= names; without init= give niter at least 1')
-        funcs = read_funcs(opt['funcs'], len(clist) if clist is not None else 1) if opt.get('funcs') else None
-        if funcs is not None and clist is None:
-            fail('funcs= needs cells=')
-        if par['n_polish'] > 0 and fixed is not None:
-            fail('polish= continues the pick of a ladder; with betalat= and betaver= raise niter= instead')
-        m_init = None
-        if opt.get('init'):
-            if fixed is None:
-                fail('init= continues a model at fixed weights: give betalat= and betaver=')
-            m_init = read_init(opt, cells, clist)
-        lnvp = None
-        if opt.get('vpfix'):
-            if fixed is None:
-                fail('vpfix= inverts at fixed weights: give betalat= and betaver=')
-            if funcs is not None or par['n_probe'] > 0:
-                fail('vpfix= gives no Vp/Vs unknowns: run it with nprobe=0 and without funcs=')
-            lnvp = read_vpfix(opt, cells, clist)
-        nproc = task_cpus()
-        t0    = time.time()
-        res   = invert(data, cells, par, vs0, nproc=nproc, fixed=fixed, ckpt=opt.get('ckpt'),
-                       companion=getbool(opt, 'companion', False), m_init=m_init, lnvp=lnvp)
-        run   = res['run']
-        nl    = len(cells[0]['th'])
-        say(hvsr_gate(cells, run['pred']))
-        line  = cliargs.stamp(PROG, opt, files)
-        if clist is None:
-            ox, dx, oy, dy, nx, ny = 0.0, 1.0, 0.0, 1.0, 1, 1
-        else:
-            ox, dx = grid_axis([c['ix'] for c in clist], [c['x'] for c in clist])
-            oy, dy = grid_axis([c['iy'] for c in clist], [c['y'] for c in clist])
-            nx, ny = max(c['ix'] for c in clist) + 1, max(c['iy'] for c in clist) + 1
-        axes = [rsf.Axis(nl, 1.0, 0.0, 'layer', None), rsf.Axis(nx, dx, ox, 'x', 'm'), rsf.Axis(ny, dy, oy, 'y', 'm')]
-        lad  = res['lad']
-        keys = {'jointvs_beta_lat': f'{run["beta_lat"]:g}', 'jointvs_beta_ver': f'{run["beta_ver"]:g}',
-                'jointvs_rms': f'{run["rms"]:.6g}', 'jointvs_nd': str(run['nd']), 'jointvs_n_iter': str(run['n_iter']),
-                'jointvs_selected': 'y' if (lad is None or lad['selected']) else 'n',
-                'jointvs_sens_floor': f'{1.0 / par["sens_anom"]:g}', 'jointvs_cost': f'{run["hist"][-1]:.10g}'}
-        keys.update({'jointvs_rms_' + k: f'{v:.6g}' for k, v in run['per'].items()})
-        if 'polished' in run:
-            keys['jointvs_polish_iter'] = str(run['n_iter'])
-            keys['jointvs_pick_rms'] = f'{run["polished"]["rms"]:.6g}'
-        if m_init is not None:
-            keys['jointvs_init'] = str(opt['init'])
-        if lnvp is not None:
-            keys['jointvs_vpfix'] = str(opt['vpfix'])
-            keys['jointvs_kfloor'] = f'{par["k_floor"]:g}'
-        say('inversion %.0f s: beta_lat %g beta_ver %g, rms %.4f over %d data (%s)'
-            % (time.time() - t0, run['beta_lat'], run['beta_ver'], run['rms'], run['nd'],
-               ', '.join('%s %.3f' % kv for kv in run['per'].items())))
-        if lad is not None and opt.get('ladderout'):
-            rungs = sorted(lad['runs'].items())
-            tab   = np.array([[bl, bv, q['rms'], q['rough_lat'], q['rough_ver'], q['n_iter']] for (bl, bv), q in rungs])
-            with rsf.create(opt['ladderout'], [rsf.Axis(6, 1.0, 0.0, 'beta_lat, beta_ver, rms, rough_lat, rough_ver, iterations', None),
-                                               rsf.Axis(len(rungs), 1.0, 0.0, 'rung', None)],
-                            dtype='float32', history=line, keys=keys, pack=pack) as g:
-                g.array[:] = tab.astype('=f4')
-        ## the model first, then the slow diagnostic (the program's lesson)
-        write_outputs(opt, out, res['adata'], run, cells, data, line, pack, axes, keys, res['post'])
-        comp = res['comp']
-        if comp is not None and opt.get('compout'):
-            ck = dict(keys, jointvs_beta_lat=f'{comp["beta_lat"]:g}', jointvs_beta_ver=f'{comp["beta_ver"]:g}',
-                      jointvs_rms=f'{comp["rms"]:.6g}', jointvs_n_iter=str(comp['n_iter']))
-            write_cube(opt['compout'], cells, 1e3 * np.exp(comp['m'][:, :nl]), axes, line, ck, pack)
-        if funcs is not None:
-            t1 = time.time()
-            W  = func_weights(funcs, cells)
-            B  = np.array([J.T @ J for J in run['Jb']])
-            A  = Normal(B, res['ops'], run['beta_lat'] if len(cells) > 1 else 0.0, run['beta_ver'], run['U'])
-            st = func_stats(A, [w for w, _ in W], par, nproc)
-            mv = run['m'].ravel()
-            tab = np.full((len(W), 6), np.nan)
-            for k, ((w, nz), s) in enumerate(zip(W, st)):
-                tab[k, 5] = nz
-                if w is not None:
-                    v = float(w @ mv)
-                    tab[k, :5] = [v, s[0], v / s[0] if s[0] > 0 else np.nan, s[1], s[2]]
-                say('functional %d: %s' % (k, 'void (an elevation without cells on a side)' if w is None else
-                    'value %+.4f, sigma %.4f, value/sigma %+.2f (%d elevations, cg %d, residual %.1e)'
-                    % (tab[k, 0], tab[k, 1], tab[k, 2], nz, s[1], s[2])))
-            say('functionals: %d, %.0f s' % (len(W), time.time() - t1))
-            if opt.get('funcout'):
-                with rsf.create(opt['funcout'], [rsf.Axis(6, 1.0, 0.0, 'value, sigma, value/sigma, cg iterations, residual, elevations', None),
-                                                 rsf.Axis(len(W), 1.0, 0.0, 'functional', None)],
-                                dtype='float64', history=line, keys=keys, pack=pack) as g:
-                    g.array[:] = tab.astype('=f8')
-        if par['n_probe'] > 0 and (opt.get('sdout') or opt.get('sdkout')):
-            t1 = time.time()
-            res['post'] = posterior(run, res['ops'], par, par['n_probe'])
-            say('posterior: Hutchinson, %d probes, %.0f s' % (par['n_probe'], time.time() - t1))
-            write_outputs(opt, out, res['adata'], run, cells, data, line, pack, axes, keys, res['post'])
+            src  = name if name not in (None, '-') else cp.Piped(lambda: open_table(scratch))
+            res  = run(src, **kw)
+            line = cliargs.stamp(PROG, opt, files)
+
+            def put(key, path):
+                store.write(path, res[key], history=line, pack=pack)
+            ## the model first, then the slow diagnostics (the program's
+            ## lesson); the Hutchinson posterior last. a side output is
+            ## made only when its parameter names a file, as run() makes
+            ## it only when read
+            late = ('sdout', 'sdkout') if kw.get('nprobe', PAR['n_probe']) > 0 else ()
+            if opt.get('ladderout') and 'ladderout' in res:
+                put('ladderout', opt['ladderout'])
+            put('out', out)
+            for key in ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout'):
+                if opt.get(key) and key not in late:
+                    put(key, opt[key])
+            if opt.get('compout') and 'compout' in res:
+                put('compout', opt['compout'])
+            if 'funcout' in res:
+                ## funcs= asks for the functionals, and their lines on
+                ## stderr answer it whether or not funcout= names a file
+                if opt.get('funcout'):
+                    put('funcout', opt['funcout'])
+                else:
+                    res['funcout'].array
+            for key in late:
+                if opt.get(key):
+                    put(key, opt[key])
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

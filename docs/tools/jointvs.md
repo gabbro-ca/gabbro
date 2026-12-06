@@ -9,6 +9,7 @@ A shear-velocity volume from phase velocities, array dispersion, H/V peaks and r
 gbjointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf
 gbjointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf
 gbjointvs start=start.rsf zsurf=1090 table.rsf column.rsf
+gbjointvs startrule=powerlaw alphav=0.3 zsurf=1090 table.rsf column.rsf
 ```
 
 The joint shear-velocity inversion of the 2023 Kilauea summit array
@@ -21,7 +22,8 @@ array row; depth a refraction's refractor depth. A non-positive value
 or sigma, or a refraction without a depth, is refused with the row
 named. cells= holds n1 = 5 (ix, iy, x m, y m, surface elevation m) on
 a regular grid; without it the array rows are one column with its
-surface at zsurf=. start= is the start column, Vs in m/s per layer.
+surface at zsurf=. start= is the start column, Vs in m/s per layer,
+or startrule=powerlaw makes it (D4).
 
 Unknowns: ln Vs and ln(Vp/Vs) per layer per cell, the layers th= and
 ndeep= of thdeep= (m) over a half space, hung from each cell's surface
@@ -29,12 +31,13 @@ with the last finite layer stretched to zbottom= (hang=abs); Gardner
 density. The objective: the squared residuals (ln data - ln
 prediction) over sigma, betalat times the squared lateral Laplacian
 over cells within rnb= cells, betaver times the squared vertical
-second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln
+second difference (Vp/Vs weighted ksmooth=), alphak= times (ln
 Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P
-datum). The forward is rayleigh's kernel; the H/V peak is searched
-within the measured peak over and times fewin=, grown fegrow= times
-by fewin= on the side where the largest ellipticity sits at an end of
-the window; a refraction is the
+datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward
+is rayleigh's kernel; the H/V peak is searched within the measured
+peak over and times fewin=, grown fegrow= times by fewin= on the side
+where the largest ellipticity is at an end of the window; a
+refraction is the
 thickness-weighted mean Vs or Vp over the layer holding the depth and
 refrpm= layers either side; an array row is the mean of the cells'
 predictions. A cell with fewer than mindisp= dispersion rows is
@@ -68,7 +71,8 @@ Hutchinson probes, written last, else block-Jacobi); sdbjout= the
 block-Jacobi one, biased low; sensout= and senskout= the column norm
 of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
 and residual of every row; ladderout= the rungs; ckpt= a directory of
-rung models. The header carries the weights, the rms (and the rms of
+rung models. Side outputs are made when named; see funcout=,
+compout=. The header carries the weights, the rms (and the rms of
 each data type), the objective, whether the pick was selected, and
 the polish or init= that made the model; stderr the counts, every iteration, rung and pick,
 and the H/V gate. Runs in the python package (numpy only), the cells
@@ -85,7 +89,7 @@ data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `start=` | string | `-` | the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given |
+| `start=` | string | `-` | the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given unless startrule=powerlaw |
 | `cells=` | string | `-` | the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells; without it the array rows are one column |
 | `th=` | string | 30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400 | the upper layers' thicknesses, metres, separated by commas |
 | `thdeep=` | float | 400 | the thickness of the layers below them, metres |
@@ -96,6 +100,8 @@ data only.
 | `kappa0=` | float | 1.8 | the Vp/Vs the field is pulled toward and starts at |
 | `alphak=` | float | 3 | the weight of (ln Vp/Vs - ln kappa0)^2 per layer in a cell with a P datum |
 | `alphaknop=` | float | alphak | the same in a cell without one |
+| `alphav=` | float | 0 | the weight of (ln Vs - ln start)^2 per layer, the pull toward the start column; 0 is none |
+| `startrule=` | enum | file | file reads start=; powerlaw makes the start of a single column (no cells=, no start=): ln Vs linear in ln depth through its fundamental phase velocities, each c at f put at Vs = c/0.92 and depth c/(3f), taken at the layers' mid-depths and 500 m below the half space's top, within vmin= and vmax= (spec sect. 4, D4) |
 | `arraypall=` | bool | y | an array-scale P refraction counts as a P datum in every cell |
 | `ksmooth=` | float | 1 | the Vp/Vs field's smoothing weight relative to the Vs field |
 | `rnb=` | float | 2.5 | the lateral neighbourhood radius, in cells |
@@ -112,7 +118,7 @@ data only.
 | `companion=` | bool | n | also invert at the picked weights over compdiv=, from the pick |
 | `compdiv=` | float | 10 | the companion's weights are the pick's over this |
 | `fewin=` | float | 2 | the H/V peak is searched from the measured peak over this to the peak times this; 0 uses felo= to fehi= |
-| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity sits at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
+| `fegrow=` | int | 0 | times the H/V search grows by fewin= on the side where its largest ellipticity is at an end of the window; a peak still at an end is no prediction; 0 takes the end as the peak |
 | `felo=` | float | 0.2 | fewin=0: the lowest frequency of the H/V search, Hz |
 | `fehi=` | float | 3 | fewin=0: the highest, Hz |
 | `ne=` | int | 24 | the H/V search's log-spaced frequencies, at least 3 |
@@ -138,7 +144,7 @@ data only.
 | `cgtol=` | float | 1e-6 | the conjugate gradients stop at this residual relative to the right-hand side |
 | `cgmaxit=` | int | 10000 | their iteration limit |
 | `pcfloor=` | float | 1e-6 | the floor on each preconditioner block, relative to its largest diagonal |
-| `nprobe=` | int | 256 | Hutchinson probes for sdout= and sdkout=; 0 writes the block-Jacobi estimate there |
+| `nprobe=` | int | 256 | Hutchinson probes for sdout= and sdkout=, run only when one of them is named; 0 writes the block-Jacobi estimate there |
 | `hutmaxit=` | int | 2000 | conjugate-gradient iterations per probe |
 | `seed=` | int | 11 | the probes' generator seed |
 | `sensanom=` | float | 0.2 | the sensitivity floor is its inverse, written to the header |
@@ -151,28 +157,33 @@ data only.
 | `sdkout=` | string | `-` | where to write the posterior standard deviation of ln Vp/Vs, the volume's axes |
 | `sdbjout=` | string | `-` | where to write the block-Jacobi standard deviation of ln Vs, the volume's axes |
 | `sensout=` | string | `-` | where to write the sensitivity of Vs, the volume's axes |
-| `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes |
+| `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own |
 | `topout=` | string | `-` | where to write each layer top's elevation, metres, the volume's axes |
 | `predout=` | string | `-` | where to write the prediction and the residual of every input row: n1 = 2, n2 = rows |
-| `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes |
+| `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes; companion=y runs the companion whether or not this is named |
 | `ladderout=` | string | `-` | where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs |
 | `ckpt=` | string | `-` | a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends |
 | `polish=` | int | 0 | the pick carried on at its weights for up to this many more iterations, tolcost= off (0: none; the ladder only) |
 | `init=` | string | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a run's Vs cube (with initk=) |
 | `initk=` | string | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
 | `funcs=` | string | `-` | linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' in the layer holding the elevation, a cell whose surface lies below it left out |
-| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol= |
+| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol=; funcs= solves the functionals, and prints their lines, whether or not this is named |
 | `vpfix=` | string | `-` | a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0 |
 | `kfloor=` | float | kmin | with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at least Vp / kmax) |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used**
 
 ```sh
-gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf
+gbspike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 \
+    mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf
+gbspike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf
+gbjointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 \
+    quiet=y t.rsf vs.rsf &&
+grep jointvs_beta_ver vs.rsf
 ```
 
 prints:
@@ -184,13 +195,14 @@ jointvs_beta_ver="1"
 **The start column must be said**
 
 ```sh
-gbspike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; gbjointvs t.rsf vs.rsf
+gbspike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf
+gbjointvs t.rsf vs.rsf
 ```
 
 refuses with:
 
 ```
-jointvs: start= must be given: the start column, Vs in m/s per layer
+jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)
 ```
 
 ## References

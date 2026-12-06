@@ -305,6 +305,71 @@ def build(f):
 '''
 
 
+## an action that reaches a helper in its own file and one in a module
+## beside it (issue #292).
+CODEFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+import steps
+
+def tidy(text):
+    \'\'\'the text without its ends.\'\'\'
+    return text.strip()
+
+def report(inputs, output, params):
+    Path(output).write_text(steps.summary(tidy('x')))
+
+def build(f):
+    f.add(Task(name='report', tool='py', inputs=[], output='report.txt',
+               action=report))
+'''
+
+
+def why_code(gb, env):
+    '''gb why names the file and the function of an action's code
+    that moved, and says the code changed for a record made before
+    the digests per source were kept.'''
+    import sqlite3
+    work = Path(tempfile.mkdtemp(prefix='gb-whycode-'))
+    try:
+        (work / 'flow.py').write_text(CODEFLOW)
+        (work / 'steps.py').write_text('SCALE = 2.0\n\n\ndef summary(t):\n'
+                                       '    return f"{SCALE} {t}"\n')
+
+        def gbv(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        edits = (('flow.py', 'Path(output)', '## a comment\n    Path(output)',
+                  'flow.py (report)'),
+                 ('flow.py', 'without its ends', 'less its ends',
+                  'flow.py (tidy)'),
+                 ('steps.py', 'SCALE = 2.0', 'SCALE = 3.0',
+                  'steps.py (summary)'))
+        for f, old, new, named in edits:
+            gbv('run', '--jobs', '1')
+            p = work / f
+            p.write_text(p.read_text().replace(old, new))
+            out = gbv('why', 'report').stdout
+            check(f'why names {named} after an edit to it',
+                  f"  the action's code changed: {named}\n" in out, out)
+        gbv('run', '--jobs', '1')
+        with sqlite3.connect(work / '.gabbro' / 'cache.db') as db:
+            rows = db.execute('SELECT output, parts FROM recent').fetchall()
+            for o, parts in rows:
+                d = json.loads(parts)
+                d.pop('sources', None)
+                db.execute('UPDATE recent SET parts=? WHERE output=?',
+                           (json.dumps(d), o))
+        p = work / 'steps.py'
+        p.write_text(p.read_text().replace('3.0', '4.0'))
+        out = gbv('why', 'report').stdout
+        check('a record from before still says the code changed',
+              "  the action's code changed\n" in out, out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def why_env(gb, env):
     '''gb why names the allowlisted variable that moved, with its old
     and new values, and only its name when the name says it holds a
@@ -426,6 +491,211 @@ def stores_and_failures(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## an action that returns without writing its output, and one that
+## writes it by its full path from another directory (issues #280,
+## #279).
+SLIPFLOW = '''\
+import os
+from gabbro.flow import Task
+
+def forgets(inputs, output, params):
+    return None
+
+def moves(inputs, output, params):
+    out = os.path.abspath(output)
+    os.chdir('scratch')
+    with open(out, 'w') as f:
+        f.write('done')
+
+def build(f):
+    f.add(Task(name=%(name)r, tool='py', inputs=[], output='a.txt',
+               action=%(name)s))
+'''
+
+
+def action_slips(gb, env):
+    '''an action that writes no output, or that changes directory, is
+    refused in one line naming the task, at one task at a time and in
+    a pool, leaving neither the output nor the run lock behind.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-slip-'))
+    try:
+        (work / 'scratch').mkdir()
+        want = {'forgets': 'error: task forgets: its action returned '
+                           'without writing its output a.txt\n',
+                'moves':   'error: task moves: its action changed the '
+                           'working directory'}
+        for name, line in want.items():
+            (work / 'flow.py').write_text(SLIPFLOW % {'name': name})
+            for jobs in ('1', '2'):
+                p = subprocess.run([str(gb), 'run', '--jobs', jobs],
+                                   cwd=work, env=env, capture_output=True,
+                                   text=True)
+                check(f'an action that {name} is refused in one line, '
+                      f'--jobs {jobs}', p.returncode == 1
+                      and p.stderr.startswith(line)
+                      and p.stderr.count('\n') == 1, p.stderr)
+                left = [f for f in ('a.txt', 'a.txt.prov.json',
+                                    '.gabbro/run.lock')
+                        if (work / f).exists()]
+                check(f'and leaves nothing behind ({name}, --jobs {jobs})',
+                      not left, ' '.join(left))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## a slow python action and a slow tool, the tool a script that waits
+## and writes its output, the last of its arguments without an =.
+INTFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task, ToolInfo
+
+def slow(inputs, output, params):
+    time.sleep(params['s'])
+    Path(output).write_text('written to the end')
+
+def build(f):
+    f.tool(ToolInfo(name='slowtool',
+                    binary=os.path.abspath('slowtool.sh')))
+    f.add(Task(name='act', tool='py', inputs=[], output='act.txt',
+               params={'s': %(s)d}, action=slow))
+    f.add(Task(name='tool', tool='slowtool', inputs=[], output='tool.txt'))
+'''
+
+SLOWTOOL = '''#!/bin/sh
+sleep 30
+for a; do case "$a" in *=*) ;; *) out=$a ;; esac; done
+echo written > "$out"
+'''
+
+
+def interrupts(gb, env):
+    '''an interrupt of gb run (issue #238), sent to its process group
+    as a terminal's Ctrl-C is: no traceback, a line that says it was
+    interrupted and what was running, the status of an interrupt, and
+    no output left without its sidecar, at one task at a time and in
+    a pool, where an action that was running finishes and is recorded,
+    and a second interrupt stops the wait and removes its output.'''
+    import signal
+    import time
+    work = Path(tempfile.mkdtemp(prefix='gb-int-'))
+    try:
+        (work / 'slowtool.sh').write_text(SLOWTOOL)
+        (work / 'slowtool.sh').chmod(0o755)
+        for jobs, s, sigs in (('2', 3, (1.5,)), ('2', 30, (1.5, 2.0)),
+                              ('1', 30, (1.5,))):
+            (work / 'flow.py').write_text(INTFLOW % {'s': s})
+            shutil.rmtree(work / '.gabbro', ignore_errors=True)
+            t0 = time.monotonic()
+            p  = subprocess.Popen([str(gb), 'run', '--jobs', jobs], cwd=work,
+                                  env=env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True,
+                                  start_new_session=True)
+            for at in sigs:
+                time.sleep(max(0.0, t0 + at - time.monotonic()))
+                os.killpg(p.pid, signal.SIGINT)
+            try:
+                out, err = p.communicate(timeout=60)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                out, err = p.communicate()
+            took = time.monotonic() - t0
+            how  = f'--jobs {jobs}, {len(sigs)} interrupt(s)'
+            check(f'an interrupted run says so in lines, {how}',
+                  p.returncode == 130 and 'Traceback' not in err
+                  and 'interrupted while' in err and took < 20,
+                  f'exit {p.returncode} after {took:.1f} s: {err}')
+            bare = [o for o in ('act.txt', 'tool.txt')
+                    if (work / o).exists()
+                    != (work / f'{o}.prov.json').exists()]
+            check(f'and leaves no output without its sidecar, {how}',
+                  not bare and not (work / '.gabbro' / 'run.lock').exists(),
+                  ' '.join(bare))
+            if s == 3:
+                check('an action running in the pool finishes and is '
+                      'recorded', (work / 'act.txt.prov.json').exists()
+                      and not (work / 'tool.txt').exists(), err)
+            for o in ('act.txt', 'tool.txt'):
+                for f in (work / o, work / f'{o}.prov.json'):
+                    f.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## two tasks that fail a second apart in a pool of two, beside one
+## that is sound and never started (issue #290).
+FAILTWO = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def far(inputs, output, params):
+    if not os.path.exists('fixed'):
+        raise ValueError('the first failure')
+    Path(output).write_text('far')
+
+def late(inputs, output, params):
+    time.sleep(1)
+    if not os.path.exists('fixed'):
+        raise ValueError('the second failure')
+    Path(output).write_text('late')
+
+def ok(inputs, output, params):
+    Path(output).write_text('ok')
+
+def build(f):
+    f.add(Task(name='far', tool='py', inputs=[], output='far.txt',
+               action=far))
+    f.add(Task(name='late', tool='py', inputs=[], output='late.txt',
+               action=late))
+    f.add(Task(name='sm', tool='py', inputs=[], output='sm.txt', action=ok))
+'''
+
+
+def local_failures(gb, env):
+    '''a local run names every task that failed in it, and gb status,
+    gb plan and gb why keep saying so until the task succeeds, while a
+    task that was never started stays stale.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-fail-'))
+    try:
+        (work / 'flow.py').write_text(FAILTWO)
+
+        def gbv(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        p = gbv('run', '--jobs', '2')
+        check('a pooled run names both tasks that failed',
+              p.returncode == 1 and
+              'error: task far: ValueError: the first failure\n' in p.stderr
+              and 'error: task late: ValueError: the second failure\n'
+              in p.stderr, p.stderr)
+        p    = gbv('status', '--json')
+        rows = {r['task']: r for r in json.loads(p.stdout)}
+        check('gb status shows the two failed and the one never started '
+              'stale', [rows[n]['state'] for n in ('far', 'late', 'sm')]
+              == ['failed', 'failed', 'stale']
+              and rows['late']['detail'].endswith(
+                  ': ValueError: the second failure'), p.stdout)
+        p = gbv('status')
+        check('and says so in its table', '2 failed, 1 stale' in p.stdout,
+              p.stdout)
+        p = gbv('why', 'late')
+        check('gb why says the task failed in the last run',
+              'it failed in the last run, at ' in p.stdout
+              and 'ValueError: the second failure' in p.stdout, p.stdout)
+        (work / 'fixed').write_text('')
+        p = gbv('run', '--jobs', '2')
+        p = gbv('status')
+        check('a task that succeeds is no longer failed',
+              p.stdout.rstrip().endswith('3 done')
+              and not (work / '.gabbro' / 'failed.json').exists(), p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a flow of its own, kept in a subdirectory of another's.
 NESTFLOW = '''\
 from pathlib import Path
@@ -513,9 +783,10 @@ def identity_boundary(gb, env, load_flow):
         check('a helper in a sibling directory is followed',
               '1 of 1 task(s) would run' in p.stdout, p.stdout)
         p = gbv('why', 't')
-        check('gb why names the environment on a rebuild too',
-              'tool changed' in p.stdout and str(envf.resolve()) in p.stdout,
-              p.stdout)
+        check('gb why names the environment on a rebuild too, and the '
+              'helper that moved', "the action's code changed: module "
+              "sibhelp (helper)" in p.stdout
+              and str(envf.resolve()) in p.stdout, p.stdout)
 
         ## the same checkout at another path keys the same: a followed
         ## file outside the tree is named by its module, not its path,
@@ -1081,6 +1352,35 @@ def main():
     check('suggest has a wall time but no peak rss to suggest from',
           '00:05:00' in p.stdout and '-' in p.stdout, p.stdout)
 
+    ## a stale row of a flow that never submitted gives the plan's
+    ## reason, in the table and in --json alike (issue #244).
+    def stale_detail(task):
+        p = rrun('status', '--json')
+        row = next(r for r in json.loads(p.stdout) if r['task'] == task)
+        return row['state'], row['detail'], rrun('status').stdout
+    rrun('clean')
+    st, det, out = stale_detail('convert')
+    check('after gb clean a stale row says the output is missing',
+          (st, det) == ('stale', 'output ints.rsf is missing')
+          and 'output ints.rsf is missing' in out
+          and 'not submitted' not in out, f'{st} {det}: {out}')
+    rrun('run')
+    (rdir / 'flow.py').write_text(FLOWFILE % {'dd_type': 'bogus'})
+    st, det, out = stale_detail('convert')
+    check('after an edit a stale row says what changed',
+          (st, det) == ('stale', 'param type changed (int -> bogus)')
+          and 'upstream convert will rebuild' in out, f'{st} {det}: {out}')
+    ## once the run refuses it, the task reads failed with its error
+    ## (issue #290) and the task after it stays stale behind it.
+    rrun('run', expect=1)
+    st, det, out = stale_detail('convert')
+    cst, cdet, _ = stale_detail('copy')
+    check('after a refused run the row says failed, and the next stale',
+          st == 'failed' and det.startswith('in the run of ')
+          and 'type=bogus' in det and cst == 'stale'
+          and 'upstream convert will rebuild' in cdet,
+          f'{st} {det} / {cst} {cdet}: {out}')
+
     ## pet-peeve 15: one gb run at a time per flow. a lock file in
     ## the workdir names the holder; a second run or a clean is
     ## refused, a plan is not. a lock whose pid is dead on this host
@@ -1355,9 +1655,13 @@ def main():
 
     identity_boundary(gb, env, _load_flow)
     why_env(gb, env)
+    why_code(gb, env)
     stores_and_failures(gb, env)
+    action_slips(gb, env)
+    local_failures(gb, env)
     every_upstream(gb, env)
     nothing_planted_runs(gb, env)
+    interrupts(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

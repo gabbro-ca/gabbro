@@ -35,6 +35,11 @@ given. The universal options (input, output, out, pack,
 verbose, binary) are accepted by every function. Tools
 with open parameters (put, math) take extra keywords
 as-is.
+
+A tool or a parameter named like a python keyword takes a
+trailing underscore here and keeps its own name on the
+command line: the in tool is in_() and convert's from= is
+convert(from_=...).
 '''
 import numbers
 import re
@@ -519,7 +524,7 @@ def convert(
     pack=None,
     binary=None,
 ):
-    '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md.'''
+    '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md. The parameter from= is from_ here, as from is a python keyword.'''
     return _pack('convert', {
         'from': from_,
         'to': to,
@@ -987,6 +992,10 @@ def ddreloc(
     maxstep=None,
     h=None,
     air=None,
+    boot=None,
+    pairhypo=None,
+    pairs=None,
+    pairsout=None,
     input=None,
     output=None,
     out=None,
@@ -1019,6 +1028,10 @@ def ddreloc(
         'maxstep': maxstep,
         'h': h,
         'air': air,
+        'boot': boot,
+        'pairhypo': pairhypo,
+        'pairs': pairs,
+        'pairsout': pairsout,
         'input': input,
         'output': output,
         'out': out,
@@ -1049,6 +1062,10 @@ def ddreloc(
         'maxstep': 'float',
         'h': 'float',
         'air': 'float',
+        'boot': 'int',
+        'pairhypo': 'string',
+        'pairs': 'string',
+        'pairsout': 'string',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -2107,6 +2124,7 @@ def hypoloc(
     h=None,
     air=None,
     residout=None,
+    boot=None,
     input=None,
     output=None,
     out=None,
@@ -2134,6 +2152,7 @@ def hypoloc(
         'h': h,
         'air': air,
         'residout': residout,
+        'boot': boot,
         'input': input,
         'output': output,
         'out': out,
@@ -2159,6 +2178,7 @@ def hypoloc(
         'h': 'float',
         'air': 'float',
         'residout': 'string',
+        'boot': 'int',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -2178,7 +2198,7 @@ def in_(
     pack=None,
     binary=None,
 ):
-    '''Report the shape, format, and size of a file. see docs/tools/in.md.'''
+    '''Report the shape, format, and size of a file. see docs/tools/in.md. Named in_ here, as in is a python keyword.'''
     return _pack('in', {
         'json': json,
         'input': input,
@@ -2274,6 +2294,8 @@ def jointvs(
     kappa0=None,
     alphak=None,
     alphaknop=None,
+    alphav=None,
+    startrule=None,
     arraypall=None,
     ksmooth=None,
     rnb=None,
@@ -2362,6 +2384,8 @@ def jointvs(
         'kappa0': kappa0,
         'alphak': alphak,
         'alphaknop': alphaknop,
+        'alphav': alphav,
+        'startrule': startrule,
         'arraypall': arraypall,
         'ksmooth': ksmooth,
         'rnb': rnb,
@@ -2448,6 +2472,8 @@ def jointvs(
         'kappa0': 'float',
         'alphak': 'float',
         'alphaknop': 'float',
+        'alphav': 'float',
+        'startrule': 'enum',
         'arraypall': 'bool',
         'ksmooth': 'float',
         'rnb': 'float',
@@ -3769,6 +3795,9 @@ def rayleigh(
     clo=None,
     garda=None,
     gardb=None,
+    solver=None,
+    kernelout=None,
+    fdstep=None,
     input=None,
     output=None,
     out=None,
@@ -3788,6 +3817,9 @@ def rayleigh(
         'clo': clo,
         'garda': garda,
         'gardb': gardb,
+        'solver': solver,
+        'kernelout': kernelout,
+        'fdstep': fdstep,
         'input': input,
         'output': output,
         'out': out,
@@ -3805,6 +3837,9 @@ def rayleigh(
         'clo': 'float',
         'garda': 'float',
         'gardb': 'float',
+        'solver': 'enum',
+        'kernelout': 'string',
+        'fdstep': 'float',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -4324,6 +4359,7 @@ def smooth(
     rect8=None,
     rect9=None,
     repeat=None,
+    mem=None,
     input=None,
     output=None,
     out=None,
@@ -4343,6 +4379,7 @@ def smooth(
         'rect8': rect8,
         'rect9': rect9,
         'repeat': repeat,
+        'mem': mem,
         'input': input,
         'output': output,
         'out': out,
@@ -4360,6 +4397,7 @@ def smooth(
         'rect8': 'int',
         'rect9': 'int',
         'repeat': 'int',
+        'mem': 'float',
         'input': 'string',
         'output': 'string',
         'out': 'string',
@@ -5502,7 +5540,7 @@ def winselect(
     pack=None,
     binary=None,
 ):
-    '''Keep the windows whose rms sits below a global threshold. see docs/tools/winselect.md.'''
+    '''Keep the windows whose rms is below a global threshold. see docs/tools/winselect.md.'''
     return _pack('winselect', {
         'keep': keep,
         'thresh': thresh,

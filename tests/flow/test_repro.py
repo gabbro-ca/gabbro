@@ -56,6 +56,7 @@ atexit.register(tidy, GB_DATAPATH_DIR)
 
 ## the package itself, for the mirror's rule; the tools are run by path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'python'))
+from gabbro.flow.cache import settled
 
 fails  = []
 checks = 0
@@ -409,8 +410,10 @@ from pathlib import Path
 from gabbro.flow import Task
 
 def note(inputs, output, params):
-    sec = time.time_ns() // 10**9
+    ## a write in a file's second keeps that second, as a filesystem
+    ## that keeps whole seconds gives it: the log's own, else the clock's
     log = Path('runs.txt')
+    sec = (log.stat().st_mtime_ns if log.exists() else time.time_ns()) // 10**9
     n   = int(log.read_text().split()[1]) if log.exists() else 0
     for path, text in (('runs.txt', f'run {n + 1} {sec}\\n'),
                        (params['side'], 'side\\n'), (output, 'done\\n')):
@@ -426,13 +429,23 @@ def build(f):
 ## directory holds slow.txt, so a rerun can outlast the two seconds in
 ## which a whole-second time is one a later write could share.
 SLOWFLOW = '''\
+import os
 import time
 from pathlib import Path
 from gabbro.flow import Task
+from gabbro.flow.cache import settled
 
 def mk(inputs, output, params):
-    if Path('slow.txt').exists():
-        time.sleep(2.5)
+    slow = Path('slow.txt')
+    if slow.exists():
+        began = time.time_ns()
+        ## wait until the time of slow.txt has settled, so the census
+        ## after the rerun may keep it; the stamp says when
+        while not settled(slow.stat().st_mtime_ns, time.time_ns()):
+            time.sleep(0.05)
+        stamp = os.environ.get('GB_TEST_SLOW_STAMP')
+        if stamp:
+            Path(stamp).write_text(f'{began} {time.time_ns()}\\n')
     Path(output).write_text('done\\n')
 
 def build(f):
@@ -1053,34 +1066,35 @@ def main():
         shutil.rmtree(r)
 
     ## ---- a filesystem that keeps whole seconds (issue #221) ------------
-    ## the record's files are given the second gb repro then starts in,
-    ## and the rerun writes in it too, as a filesystem keeping whole
-    ## seconds would see a gb repro run in the second of gb run: the log
-    ## keeps size, time and inode and is told by its content, the side
-    ## output's copy keeps all of those and its bytes, and is told by
-    ## the time gb repro gave it. tried again in a fresh directory when
-    ## the rerun did not write in that second, which the case needs.
-    for k in range(3):
-        wd  = flowdir(f'whole{k}', WHOLEFLOW, seed=False)
-        ran = subprocess.run([str(gb), 'run'], cwd=wd, env=env,
-                             capture_output=True, text=True)
-        time.sleep(1.0 - time.time() % 1.0 + 0.01)
-        sec = time.time_ns() // 10**9
-        for n in ('runs.txt', 'side.txt'):
-            if (wd / n).exists():
-                os.utime(wd / n, ns=(sec * 10**9, sec * 10**9))
-        before = snapshot(wd)
-        p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
-                                capture_output=True, text=True)
-        moved  = changed(before, snapshot(wd))
-        r      = kept(p.stdout)
-        if r is not None:
-            shutil.rmtree(r)
-        log = (wd / 'runs.txt').read_text().split() if (
-            wd / 'runs.txt').exists() else []
-        if log[2:] == [str(sec)]:
-            break
+    ## a gb repro run in the second of gb run, on a filesystem that keeps
+    ## whole seconds. the record's files are given a whole second ahead
+    ## of the clock, which cache.settled holds unsettled however long gb
+    ## repro takes to start (issue #409), and the rerun writes the log in
+    ## the log's own second, as such a filesystem gives a write in a
+    ## file's second: the log keeps size, time and inode and is told by
+    ## its content, the side output's copy keeps all of those and its
+    ## bytes, and is told by the time gb repro gave it.
+    wd  = flowdir('whole', WHOLEFLOW, seed=False)
+    ran = subprocess.run([str(gb), 'run'], cwd=wd, env=env,
+                         capture_output=True, text=True)
+    sec = time.time_ns() // 10**9 + 60
+    for n in ('runs.txt', 'side.txt'):
+        if (wd / n).exists():
+            os.utime(wd / n, ns=(sec * 10**9, sec * 10**9))
+    before = snapshot(wd)
+    p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
+                            capture_output=True, text=True)
+    done   = time.time_ns()
+    moved  = changed(before, snapshot(wd))
+    r      = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    log = (wd / 'runs.txt').read_text().split() if (
+        wd / 'runs.txt').exists() else []
     check('whole: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] whole: the time of the record was not settled when gb '
+          'repro ended, so neither census could keep it',
+          not settled(sec * 10**9, done), f'{sec} at {done}')
     check('[control] whole: the rerun rewrote the log in the second its '
           'record was given', log[2:] == [str(sec)], f'{log} for {sec}')
     when = (wd / 'runs.txt').stat().st_mtime_ns if log else None
@@ -1100,39 +1114,45 @@ def main():
     ## ---- a rerun longer than the two seconds (issue #221) --------------
     ## a file whose time a later write could share when the rerun starts
     ## is held by its content before the rerun and after it, however
-    ## long the rerun lasts: slow.txt is given the whole second gb repro
-    ## starts in, and the rerun waits out 2.5 s, so that time has
-    ## settled by the census after it. a census that held slow.txt by
-    ## its lstat alone after the rerun would compare its digest with
-    ## nothing and name it. the census before the rerun comes at least
-    ## 2.5 s before gb repro ends, so an end within 4.5 s of that second
-    ## puts it inside the two seconds; tried again in a fresh directory
-    ## when it did not, which the case needs.
-    for k in range(3):
-        slow = flowdir(f'slow{k}', SLOWFLOW, seed=False)
-        ran  = subprocess.run([str(gb), 'run'], cwd=slow, env=env,
-                              capture_output=True, text=True)
-        time.sleep(1.0 - time.time() % 1.0 + 0.01)
-        sec = time.time_ns() // 10**9 * 10**9
-        (slow / 'slow.txt').write_text('wait\n')
-        os.utime(slow / 'slow.txt', ns=(sec, sec))
-        before = snapshot(slow)
-        p      = subprocess.run([str(gb), 'repro'], cwd=slow, env=env,
-                                capture_output=True, text=True)
-        end    = time.time_ns() - sec
-        moved  = changed(before, snapshot(slow))
-        r      = kept(p.stdout)
-        if r is not None:
-            shutil.rmtree(r)
-        if end < 45 * 10**8:
-            break
+    ## long the rerun lasts. slow.txt is given a whole second ahead of
+    ## the clock, by a margin of three times what gb run took here, so
+    ## the census before the rerun cannot keep its time however slowly
+    ## gb repro starts on a loaded machine (issue #408), and the rerun
+    ## waits until that time has settled, so the census after it can.
+    ## the rerun stamps when it began and ended, and the controls hold
+    ## the stamps to that time with cache.settled itself. a census that
+    ## held slow.txt by its lstat alone after the rerun would compare
+    ## its digest with nothing and name it.
+    slow  = flowdir('slow', SLOWFLOW, seed=False)
+    t0    = time.time_ns()
+    ran   = subprocess.run([str(gb), 'run'], cwd=slow, env=env,
+                           capture_output=True, text=True)
+    ahead = min(30, max(4, -(-3 * (time.time_ns() - t0) // 10**9)))  # [s]
+    sec   = (time.time_ns() // 10**9 + ahead) * 10**9
+    (slow / 'slow.txt').write_text('wait\n')
+    os.utime(slow / 'slow.txt', ns=(sec, sec))
+    stamp = work / 'slow.stamp'
+    before = snapshot(slow)
+    p      = subprocess.run([str(gb), 'repro'], cwd=slow,
+                            env=dict(env, GB_TEST_SLOW_STAMP=str(stamp)),
+                            capture_output=True, text=True)
+    moved  = changed(before, snapshot(slow))
+    r      = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    began, ended = ([int(x) for x in stamp.read_text().split()]
+                    if stamp.exists() else (None, None))
     check('slow: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
-    check('[control] slow: the rerun waited out its 2.5 s',
-          end >= 25 * 10**8,
-          f'gb repro ended {end / 1e9:.2f} s after the time slow.txt was given')
-    check('[control] slow: the census before the rerun came within two '
-          'seconds of the time slow.txt was given', end < 45 * 10**8,
-          f'gb repro ended {end / 1e9:.2f} s after that time')
+    check('[control] slow: the rerun began while the time of slow.txt was '
+          'not settled, so the census before it held the file by its content',
+          began is not None and not settled(sec, began),
+          f'began {(began - sec) / 1e9:.2f} s after the time slow.txt was '
+          f'given' if began else 'no stamp')
+    check('[control] slow: the rerun ended once that time had settled, so '
+          'the census after it could keep it',
+          ended is not None and settled(sec, ended),
+          f'ended {(ended - sec) / 1e9:.2f} s after that time' if ended
+          else 'no stamp')
     check('slow: gb repro exits 0', p.returncode == 0,
           f'exit {p.returncode}: {p.stderr.strip()}')
     check('slow: a file left alone through a rerun longer than two '

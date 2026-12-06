@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -197,6 +197,13 @@ void gbcli_usage_tail(const struct gb_tool *tool);
 
 /* gb doc: the full help plus the examples and references, to stdout. */
 void gbcli_doc(const struct gb_tool *tool);
+
+/* parameter i of a tool as one row: an axis family (rect1 to rect9)
+ * as rect[1-9] with its doc widened the same way, as --help prints it.
+ * head and doc are filled; the count of parameters the row stands for
+ * is returned, so a caller steps past the family. */
+int  gbcli_param_row(const struct gb_tool *tool, int i, char *head,
+                     size_t hsz, char *doc, size_t dsz);
 int  gbcli_fail      (const char *prog, const gb_error *err);   /* returns 1 */
 
 /* the whole main() of a python-backed tool (convert, the plot

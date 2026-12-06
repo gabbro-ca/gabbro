@@ -76,12 +76,31 @@ doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertaint
 
 [[example]]
 title   = "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre"
-cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; {gb}spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; {gb}spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; {gb}ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && {gb}window n1=1 f1=2 < dd.rsf | {gb}math result=\"floor(input+0.5)\" | {gb}disfil"
+cmd     = '''
+{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+{gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+{gb}ttfield stations=sta.rsf vel.rsf ttp.rsf
+{gb}spike n1=5 n2=10 nsp=33 \
+    k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,\
+0.05,0.05,0.05,0.05 > picks.rsf
+{gb}spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 \
+    mag=500,500,530,500,500,370 > abs.rsf
+{gb}ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf \
+    dd.rsf &&
+{gb}window n1=1 f1=2 < dd.rsf |
+{gb}math result="floor(input+0.5)" |
+{gb}disfil'''
 expect  = "0:           500          400"
 
 [[example]]
 title   = "The start must be given"
-cmd     = "{gb}spike n1=5 n2=1 > picks.rsf; {gb}ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf"
+cmd     = '''
+{gb}spike n1=5 n2=1 > picks.rsf
+{gb}ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf'''
 expect  = "ddreloc: hypo= must be given, the absolute locations of hypoloc"
 refuses = true
 
@@ -218,3 +237,23 @@ name    = "air"
 type    = "float"
 default = "0"
 doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc"
+
+[[param]]
+name = "boot"
+type = "int"
+doc  = "a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5)"
+
+[[param]]
+name = "pairhypo"
+type = "string"
+doc  = "an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap"
+
+[[param]]
+name = "pairs"
+type = "string"
+doc  = "the rows as given in place of finding them: float, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused"
+
+[[param]]
+name = "pairsout"
+type = "string"
+doc  = "where to write the rows used, found or given: float, n1 = 2 (pick a, pick b), the layout of pairs="

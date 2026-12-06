@@ -48,7 +48,7 @@ and the output keeps the input's type: double in, double out.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp t on t = 1..4 under t^2: samples at s = 1 6 11 16**
 

@@ -103,12 +103,28 @@ doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertaint
 
 [[example]]
 title   = "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre"
-cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; {gb}spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; {gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; {gb}hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && {gb}window n1=3 < hypo.rsf | {gb}math result=\"floor(input+0.5)\" | {gb}disfil"
+cmd     = '''
+{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+{gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+{gb}ttfield stations=sta.rsf vel.rsf ttp.rsf
+{gb}spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05 > picks.rsf
+{gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf
+{gb}hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf &&
+{gb}window n1=3 < hypo.rsf |
+{gb}math result="floor(input+0.5)" |
+{gb}disfil'''
 expect  = "0:           500          500          500"
 
 [[example]]
 title   = "The P fields must be given"
-cmd     = "{gb}spike n1=5 n2=1 > picks.rsf; {gb}spike n1=3 n2=1 > start.rsf; {gb}hypoloc hypo=start.rsf picks.rsf hypo.rsf"
+cmd     = '''
+{gb}spike n1=5 n2=1 > picks.rsf
+{gb}spike n1=3 n2=1 > start.rsf
+{gb}hypoloc hypo=start.rsf picks.rsf hypo.rsf'''
 expect  = "hypoloc: ttp= must be given, the P travel-time fields of ttfield"
 refuses = true
 
@@ -214,3 +230,8 @@ doc     = "a node of ground= whose velocity is at most this, or not finite, is a
 name = "residout"
 type = "string"
 doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"
+
+[[param]]
+name = "boot"
+type = "int"
+doc  = "a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9)"

@@ -1,9 +1,11 @@
 # The Python API
 
-Updated 2026-12-03 11:30 MST
+Updated 2026-12-04 23:25 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
+Worked recipes for these names are in
+[the python cookbook](../guide/python-cookbook.md).
 
 ## RSF files
 
@@ -40,8 +42,9 @@ A python-backed tool is a function first (ADR 0046, the amendment of
 its page's parameters as typed keyword arguments, returns the result
 as a `MemoryStore` (a tool with side outputs, a mapping of output
 name to store, `out` first), and refuses with `gabbro.ToolError`.
-Seventeen are converted so far; the others follow. A text output is a
-store too: `datavec` returns its `textout` as a store of the text's
+Nineteen are converted: every python-backed tool but `convert` and
+the plot tools, which are exempt (ADR 0046). A text output is a store
+too: `datavec` returns its `textout` as a store of the text's
 bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro
@@ -116,11 +119,21 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
     options:
       members: [run]
 
+::: gabbro.passive.rayleigh
+    options:
+      members: [run]
+
+::: gabbro.passive.jointvs
+    options:
+      members: [run]
+
 ## Flows
 
 ::: gabbro.flow
     options:
-      members: [Flow, Task, Resources, FlowError]
+      members: [Flow, Task, Resources, FlowError, ALL_CPUS, Cache, ToolInfo,
+                ENGINE_VERSION, ProcError, ProcExecutor, describe,
+                find_tool, local_budget, node_cpus, resolve]
 
 ## Plotting
 

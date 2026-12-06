@@ -62,19 +62,42 @@ from pathlib import Path
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
+                    max_positional_inputs, positional_inputs,
                     seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
 ## two to each other). the module is run as -m runs it, with the
 ## working directory taken off the front of sys.path first, so a
-## gabbro/ or a numpy.py lying in a data directory is never imported.
-PY_BOOT = ("import sys\n"
+## gabbro/ or a numpy.py lying in a data directory is never imported,
+## and an exception that escapes the module is one line naming the
+## tool (GB_TOOL): an old python, a missing package, a missing file.
+PY_BOOT = ("import sys, os\n"
            "if sys.path and sys.path[0] == '':\n"
            "    del sys.path[0]\n"
-           "import runpy\n"
-           "runpy.run_module(sys.argv.pop(1), run_name='__main__', "
-           "alter_sys=True)\n")
+           "mod = sys.argv.pop(1)\n"
+           "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
+           "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
+           "def say(msg):\n"
+           "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
+           "    sys.exit(1)\n"
+           "try:\n"
+           "    import runpy\n"
+           "    runpy.run_module(mod, run_name='__main__', alter_sys=True)\n"
+           "except (SystemExit, KeyboardInterrupt):\n"
+           "    raise\n"
+           "except Exception as exc:\n"
+           "    if sys.version_info < (3, 11):\n"
+           "        say('needs python 3.11 or newer, and the python3 found is ' + here +"
+           " '; set GB_PYTHON to a newer one (docs/install.md)')\n"
+           "    if isinstance(exc, ImportError) and getattr(exc, 'name', None):\n"
+           "        pkg = exc.name.split('.')[0]\n"
+           "        say('needs the python package %s, which ' % pkg + here +"
+           " ' lacks: python3 -m pip install %s (docs/install.md),"
+           " or set GB_PYTHON to a python3 that has it' % pkg)\n"
+           "    if isinstance(exc, FileNotFoundError):\n"
+           "        say('%s: no such file' % (exc.filename or exc))\n"
+           "    raise\n")
 
 ## the options every tool takes, which a tool's declared parameters
 ## do not list (gabbro.cliargs.UNIVERSAL and the launcher's own three).
@@ -88,7 +111,9 @@ PROC_CGROUP = '/proc/self/cgroup'
 
 
 class ProcError(RuntimeError):
-    pass
+    '''a tool that could not be found, described or run, or a task
+    whose tool failed: one message naming the task or the binary and
+    what went wrong.'''
 
 
 ## the tool versions already said to differ from the package's, so
@@ -157,7 +182,8 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
-                    device=d.get('device'))
+                    device=d.get('device'),
+                    max_inputs=max_positional_inputs(d.get('inputs')))
 
 
 def detect_gpus():
@@ -313,6 +339,29 @@ def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
 
 
+## the tools of the passive sibling (ADR 0014), which the core's pages
+## send a reader to: the tools a flow most often names and does not find
+SIBLING_TOOLS = {'xcorr':       'gabbro-passive',
+                 'hvsr':        'gabbro-passive',
+                 'ellipticity': 'gabbro-passive',
+                 'arraybeam':   'gabbro-passive'}
+
+
+def core_tool(tool):
+    '''is the name one of the core's own tools? read from the
+    generated wrappers, which hold one function per registry tool (a
+    name that is a python keyword takes an underscore there); None
+    when the wrappers cannot be imported and it cannot be said.'''
+    try:
+        from .. import tools as wrappers
+    except ImportError:
+        return None
+    if not tool or tool.startswith('_'):
+        return False
+    return callable(getattr(wrappers, tool, None)
+                    or getattr(wrappers, f'{tool}_', None))
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -337,6 +386,24 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a reader can act on differs with whose tool it is (issue
+    ## #242): the sentence of #169 below tells one who has built the
+    ## core to build the core, which is no help for a tool of another
+    ## package or for a name that is no tool at all.
+    where = f'looked for {name} in $GB_BIN and on PATH'
+    pkg   = SIBLING_TOOLS.get(tool)
+    if pkg is not None:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: it is one of '
+                        f'the tools of {pkg}, a package of its own. build '
+                        f'that package beside the core and put its build '
+                        f'directory on PATH (docs/install.md)')
+    if core_tool(tool) is False:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: gb list names '
+                        f'those and gb find <word> searches them. a tool '
+                        f'of another package is found once that package '
+                        f'is built and its tools are on PATH')
     ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
                     f'{name} in $GB_BIN and on PATH. the python package '
@@ -371,7 +438,7 @@ def seam_start(tool, info, env):
     head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
     if name in SEAM_NAMED:
         head.append(name)
-    add = {}
+    add = {'GB_TOOL': name}
     if info.binary:
         real = os.path.realpath(info.binary)
         base = os.path.basename(str(info.binary))
@@ -483,20 +550,11 @@ class ProcExecutor:
 
     @staticmethod
     def positionals(inputs, params):
-        '''the inputs that go on the command line by position: the
-        first always, and after it every input except one a parameter
-        already names (winselect drop=, xcorr recs=), which the tool
-        reads through that parameter. listing such a file among the
-        inputs makes it a dependency and hashes it into the key
-        without also handing it to the tool a second time, where it
-        would land in the output slot. the first input is exempt so a
-        tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream. each is spelled by cli_path.'''
-        named = {os.path.normpath(str(v)) for v in params.values()
-                 if isinstance(v, str) and v}
-        ins = [str(p) for p in inputs]
-        return [cli_path(p) for p in ins[:1] + [
-            p for p in ins[1:] if os.path.normpath(p) not in named]]
+        '''the inputs that go on the command line by position
+        (graph.positional_inputs has the rule, which the plan-time
+        check of a pipeline's first tool shares), each spelled by
+        cli_path.'''
+        return [cli_path(p) for p in positional_inputs(inputs, params)]
 
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the

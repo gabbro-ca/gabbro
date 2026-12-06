@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -35,7 +35,11 @@ doc    = "the files whose planes alternate; stdin joins only where a - names it"
 
 [[example]]
 title   = "Alternate the samples of two traces"
-cmd     = "{gb}spike n1=3 mag=2 > b.rsf; {gb}spike n1=3 | {gb}interleave axis=1 - b.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=3 mag=2 > b.rsf
+{gb}spike n1=3 |
+{gb}interleave axis=1 - b.rsf |
+{gb}disfil'''
 expect  = "0:             1            2            1            2            1"
 
 [[param]]

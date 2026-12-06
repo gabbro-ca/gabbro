@@ -21,6 +21,9 @@
 #include "gbutil.h"
 #include "tools.h"
 
+#define BLOCK 1024      /* samples of axis 1 evaluated at a time   */
+#define SHORT 4         /* a trace under this runs sample by sample */
+
 /* what each variable slot of the compiled expression names here:
  * the input data, one coordinate axis, or a bound file. */
 enum { V_INPUT, V_COORD, V_FILE };
@@ -40,7 +43,9 @@ int gb_tool_math(int argc, char **argv)
     gb_file    *vf[GB_EXPR_MAXVARS] = { NULL };
     double     *tin = NULL;
     double     *tvf[GB_EXPR_MAXVARS] = { NULL };
+    double     *tco[GB_EXPR_MAXVARS] = { NULL };
     double     *trow = NULL;
+    double     *work = NULL;
     gb_expr     m;
     vmap        vm[GB_EXPR_MAXVARS];
     int         nfiles = 0;
@@ -50,7 +55,7 @@ int gb_tool_math(int argc, char **argv)
     gb_axis     oax[GB_MAX_DIM + 1];
     int         n[GB_MAX_DIM + 1];
     int         nd, ax, i, gen;
-    int64_t     ntr, t, s;
+    int64_t     ntr, t, s, s0, blk;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -286,6 +291,28 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
+    /* past SHORT samples the expression runs over a block of axis 1
+     * at a time, each step of it a loop over the block: a vector per
+     * stack slot and one per coordinate, a block long and never a
+     * trace. */
+    blk = n[1] < BLOCK ? n[1] : BLOCK;
+    if (blk < 1) blk = 1;
+    work = malloc((size_t)m.stk * (size_t)blk * sizeof *work);
+    if (work == NULL) {
+        fprintf(stderr, "math: out of memory\n");
+        rc = 1;
+        goto done;
+    }
+    for (i = 0; i < m.nvars; i++) {
+        if (vm[i].kind != V_COORD) continue;
+        tco[i] = malloc((size_t)blk * sizeof **tco);
+        if (tco[i] == NULL) {
+            fprintf(stderr, "math: out of memory\n");
+            rc = 1;
+            goto done;
+        }
+    }
+
     ntr = 1;
     for (ax = 2; ax <= nd; ax++) ntr *= n[ax];
 
@@ -325,19 +352,50 @@ int gb_tool_math(int argc, char **argv)
             }
         }
 
-        for (s = 0; s < n[1]; s++) {
-            double vals[GB_EXPR_MAXVARS];
+        if (n[1] < SHORT) {
+            /* a trace of fewer than SHORT samples runs one sample at
+             * a time, the loop this tool always had: the steps of a
+             * block cost more there than they save. */
+            for (s = 0; s < n[1]; s++) {
+                double vals[GB_EXPR_MAXVARS];
 
-            coord[1] = oax[1].o + (double)s * oax[1].d;
-            for (i = 0; i < m.nvars; i++) {
-                if (vm[i].kind == V_INPUT)
-                    vals[i] = in != NULL ? tin[s] : 0.0;
-                else if (vm[i].kind == V_COORD)
-                    vals[i] = vm[i].axis <= nd ? coord[vm[i].axis] : 0.0;
-                else
-                    vals[i] = tvf[vm[i].file][s];
+                coord[1] = oax[1].o + (double)s * oax[1].d;
+                for (i = 0; i < m.nvars; i++) {
+                    if (vm[i].kind == V_INPUT)
+                        vals[i] = in != NULL ? tin[s] : 0.0;
+                    else if (vm[i].kind == V_COORD)
+                        vals[i] = vm[i].axis <= nd ? coord[vm[i].axis] : 0.0;
+                    else
+                        vals[i] = tvf[vm[i].file][s];
+                }
+                trow[s] = gb_expr_eval(&m, vals);
             }
-            trow[s] = gb_expr_eval(&m, vals);
+        } else {
+            /* a coordinate past axis 1 is one value along the trace. */
+            for (i = 0; i < m.nvars; i++) {
+                if (vm[i].kind != V_COORD || vm[i].axis == 1) continue;
+                for (s = 0; s < blk; s++) tco[i][s] = coord[vm[i].axis];
+            }
+
+            for (s0 = 0; s0 < n[1]; s0 += blk) {
+                const int64_t  len = n[1] - s0 < blk ? n[1] - s0 : blk;
+                const double  *vecs[GB_EXPR_MAXVARS];
+
+                for (i = 0; i < m.nvars; i++) {
+                    if (vm[i].kind == V_INPUT) {
+                        vecs[i] = tin + s0;
+                    } else if (vm[i].kind == V_FILE) {
+                        vecs[i] = tvf[vm[i].file] + s0;
+                    } else {
+                        if (vm[i].axis == 1)
+                            for (s = 0; s < len; s++)
+                                tco[i][s] = oax[1].o +
+                                            (double)(s0 + s) * oax[1].d;
+                        vecs[i] = tco[i];
+                    }
+                }
+                gb_expr_eval_n(&m, vecs, (size_t)len, trow + s0, work);
+            }
         }
         if (gb_write_reals(out, trow, (size_t)n[1], &e) < 0) {
             rc = gbcli_fail("math", &e);
@@ -348,7 +406,9 @@ int gb_tool_math(int argc, char **argv)
 done:
     free(tin);
     free(trow);
+    free(work);
     for (i = 0; i < GB_EXPR_MAXVARS; i++) free(tvf[i]);
+    for (i = 0; i < GB_EXPR_MAXVARS; i++) free(tco[i]);
     gb_close(in, &e);
     for (i = 0; i < GB_EXPR_MAXVARS; i++)
         if (vf[i] != NULL) gb_close(vf[i], &e);

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -52,6 +52,8 @@ import sys
 ## result in existence stops matching. 2: the output path joined the
 ## key (2026-09-26), so a record made under 1 misses cleanly.
 ENGINE_VERSION = '2'
+'''the version of what a task key means, part of every key: a record
+made under another version misses cleanly.'''
 
 
 class Unfoldable(ValueError):
@@ -343,7 +345,26 @@ def _moved(old, new):
     return f'{_short(old)} -> {_short(new)}'
 
 
-def explain_difference(old_parts, new_parts, inputs=None):
+def _code_diff(old_t, new_t, old_s, new_s):
+    '''what of a python action's code changed (issue #292): the files
+    and functions whose digests moved, where both the record and the
+    task now carry them; that the code changed, where the record
+    predates them; None for a task that is not backed by an action.'''
+    if not (isinstance(old_t, dict) and isinstance(new_t, dict)):
+        return None
+    if old_t.get('id') != new_t.get('id') or not all(
+            str(t.get('binary') or '').startswith('py-')
+            for t in (old_t, new_t)):
+        return None
+    what = "the action's code changed"
+    if not (isinstance(old_s, dict) and isinstance(new_s, dict)):
+        return what
+    moved = sorted(k for k in old_s.keys() | new_s.keys()
+                   if old_s.get(k) != new_s.get(k))
+    return f'{what}: {", ".join(moved)}' if moved else what
+
+
+def explain_difference(old_parts, new_parts, inputs=None, sources=None):
     '''which component of a key changed, for `why`. returns a list of
     short phrases, not a diff, because the useful answer is "param j1
     changed" rather than forty lines of json; an allowlisted variable
@@ -356,7 +377,9 @@ def explain_difference(old_parts, new_parts, inputs=None):
     a pipeline task carries lists where a plain task carries one tool
     and one params dict; its phrases name the stage, because "stage 2
     (window): param j1 changed" is the answer and "params changed"
-    is not.'''
+    is not. `sources` are the digests per function and class of an
+    action-backed task's code now, which the record keeps beside its
+    parts, so the code that moved is named (issue #292).'''
     out = []
     if old_parts.get('engine_version') != new_parts.get('engine_version'):
         out.append('engine_version changed')
@@ -392,7 +415,8 @@ def explain_difference(old_parts, new_parts, inputs=None):
                 out.extend(f'{label}: {d}' for d in _param_diff(op, np))
     else:
         if old_t != new_t:
-            out.append('tool changed')
+            out.append(_code_diff(old_t, new_t, old_parts.get('sources'),
+                                  sources) or 'tool changed')
         out.extend(_param_diff(old_p, new_p))
 
     old_i = old_parts.get('inputs') or []

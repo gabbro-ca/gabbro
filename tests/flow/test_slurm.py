@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,6 +32,7 @@ scripts that record their argv and hand back counting jobids.
 '''
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -40,6 +41,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 from pathlib import Path
 
@@ -548,6 +550,71 @@ def body(root):
           flow.cache.get_task(rec['key']) is None)
     check('tampered and garbage records are discarded',
           not list(Path('.gabbro/pending').glob('*.json')))
+
+    ## a record whose output is not visible here yet (issue #233): on
+    ## an NFS home a file a compute node wrote can be out of sight of
+    ## the login node for tens of seconds. the record is kept, not
+    ## dropped, and absorbed once the output shows; one kept past
+    ## VISIBLE_WAIT is given up, and said.
+    from gabbro.flow import cache as cachemod
+    work, flowfile = fresh(root, 'late')
+    load_flow(flowfile, '.gabbro')
+    for name in ('a', 'b', 'c', 'd'):
+        worker(flowfile, '.gabbro', name)
+    hide = Path('hidden-c.rsf')
+    os.replace('c.rsf', hide)
+    flow = load_flow(flowfile, '.gabbro')
+    plan = {t.name: (need, r) for t, need, r in flow.plan()}
+    check('a record whose output is out of sight is kept',
+          len(list(Path('.gabbro/pending').glob('*.json'))) == 1
+          and flow.cache.held == {'c'}, repr(flow.cache.held))
+    check('the plan says why the held task would run',
+          plan['c'][0] and 'not visible here yet' in plan['c'][1],
+          repr(plan['c']))
+    os.replace(hide, 'c.rsf')
+    flow = load_flow(flowfile, '.gabbro')
+    stale = {t.name for t, need, _ in flow.plan() if need}
+    check('the kept record is absorbed once the output shows',
+          stale == set() and not flow.cache.held
+          and not list(Path('.gabbro/pending').glob('*.json')),
+          repr(stale))
+    work, flowfile = fresh(root, 'gone')
+    load_flow(flowfile, '.gabbro')
+    for name in ('a', 'b', 'c', 'd'):
+        worker(flowfile, '.gabbro', name)
+    os.unlink('c.rsf')
+    rec = next(p for p in Path('.gabbro/pending').glob('*.json')
+               if json.loads(p.read_text())['task'] == 'c')
+    old_time = rec.stat().st_mtime - cachemod.VISIBLE_WAIT - 5
+    os.utime(rec, (old_time, old_time))
+    flow = load_flow(flowfile, '.gabbro')
+    err  = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        stale = {t.name for t, need, _ in flow.plan() if need}
+    check('a record kept past the wait is given up, and the task reruns',
+          stale == {'c'} and not flow.cache.held
+          and not list(Path('.gabbro/pending').glob('*.json')),
+          repr(stale))
+    check('giving a record up is said, naming the task and the output',
+          'task c: its job completed' in err.getvalue()
+          and 'c.rsf' in err.getvalue(), err.getvalue())
+    late = Path('late.txt')
+    timer = threading.Timer(0.3, late.write_text, args=('now\n',))
+    timer.start()
+    try:
+        st = cachemod.await_visible(str(late), wait=10)
+        check('a waited stat finds a file that shows late',
+              st.st_size == 4, repr(st.st_size))
+    except FileNotFoundError:
+        check('a waited stat finds a file that shows late', False,
+              'not found')
+    timer.join()
+    try:
+        cachemod.await_visible('never.txt', wait=0.3)
+        check('a waited stat gives up on a file that never shows', False,
+              'found')
+    except FileNotFoundError:
+        check('a waited stat gives up on a file that never shows', True)
 
     ## a worker hashing a packed pipeline output as it writes it
     ## (ADR 0019): the record carries that digest, and it is what
@@ -1066,7 +1133,6 @@ def body(root):
     ## and the peak rss it scrapes into the sidecars; either slurm
     ## source may be missing (no accounting on a site) and status
     ## still answers from what is left.
-    import io
     from gabbro.flow import cli as flow_cli
     from gabbro.flow.slurm import suggest_mem, suggest_time
 
@@ -1192,8 +1258,26 @@ def body(root):
         (stub / 'sacct.fail').unlink()
         (stub / 'squeue.fail').unlink()
 
+        ## jobs that have all ended: nothing is cancelled, with or
+        ## without targets, and the count says so (issue #236).
+        (stub / 'squeue.out').write_text('')
+        (stub / 'sacct.out').write_text(
+            (stub / 'sacct.out').read_text()
+            + f'{lid}|COMPLETED|0:0|00:00:01||n1\n')
+        for argv in ((), ('--targets', 'w-1')):
+            rc, out = gb('cancel', *argv)
+            check(f'cancel{"".join(" " + a for a in argv)} of ended jobs cancels none',
+                  rc == 0 and not calls(stub, 'scancel') and
+                  out.startswith('nothing to cancel; every job has ended')
+                  and 'cancelled' not in out, out)
+
         ## cancel one element: its job and everything downstream of
-        ## it go, the unrelated loner stays.
+        ## it go, the unrelated loner stays. the element runs and the
+        ## two behind it wait, so the queue holds all three.
+        (stub / 'squeue.out').write_text(
+            f'{base}_1|RUNNING|0:10|n1\n'
+            f'{sid}|PENDING|0:00|(Dependency)\n'
+            f'{lid}|PENDING|0:00|(Priority)\n')
         rc, out = gb('cancel', '--targets', 'w-1')
         got = calls(stub, 'scancel')
         check('cancel --targets exits 0', rc == 0, out)
@@ -1210,6 +1294,16 @@ def body(root):
               sorted(got) == sorted([base, sid, lid]), repr(got))
         check('cancel says what it did',
               f'{len(got)} job(s)' in out, out)
+        ## one live job of three: one is counted, and the ended two
+        ## are named as such.
+        (stub / 'scancel.calls').unlink()
+        (stub / 'squeue.out').write_text(f'{lid}|PENDING|0:00|(Priority)\n')
+        rc, out = gb('cancel')
+        check('cancel counts only the jobs the queue held',
+              calls(stub, 'scancel') == [lid] and
+              f'cancelled 1 job(s): {lid}\n' in out and
+              f'already ended, not cancelled: {base} {sid}' in out,
+              repr(calls(stub, 'scancel')) + out)
 
         ## suggestions from the scraped peaks: the widest element
         ## sets the group's memory, the longest its time.
