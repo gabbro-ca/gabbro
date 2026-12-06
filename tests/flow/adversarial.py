@@ -32,10 +32,15 @@ Each task in these flows reads real header+binary pairs and writes
 real header+binary pairs, so a stale binary shows up as wrong bytes
 and not merely as a wrong verdict.
 '''
+import __future__
+import contextlib
+import functools
 import hashlib
+import importlib
 import importlib.util
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -952,6 +957,237 @@ def a16c_helper_outside_the_tree(eng, root):
                       lambda r: (Path(r) / 'work' / 'out.txt').read_text())
 
 
+## ---- an action's code and its text (issue #338) -------------------------
+## a42 to a44 drive a flow through the API from one python session, as
+## a notebook or a sweep does, and then ask what gb would say: the same
+## flow loaded through cli.load_flow, which compiles the file's text.
+
+ACT_TPL = ("from pathlib import Path\n\n\n"
+           "def action(inputs, output, params):\n"
+           "    Path(output).write_text('algorithm v%d')\n")
+
+
+def _api_flow(root, action):
+    '''the one-task flow of FLOW_TPL built through the API, over the
+    record gb reads: the workdir, environment and allowlist of
+    cli.load_flow, so the session and gb take one key for one code.'''
+    root = Path(root)
+    flow = Flow(workdir=root / '.flow', env=dict(os.environ), allowlist=[])
+    flow.add(Task(name='t1', tool='py', inputs=[],
+                  output=str(root / 'work' / 'out.txt'), params={},
+                  action=action))
+    return flow
+
+
+@contextlib.contextmanager
+def _plain_session(root):
+    '''a python session that imports its modules as python does: from
+    root, through the bytecode cache, with the finders cli.load_flow
+    left on sys.meta_path for earlier cases set aside (they compile a
+    flow's modules from their text and write no .pyc).'''
+    finders = [f for f in sys.meta_path
+               if type(f).__name__ == '_FlowTreeFinder']
+    saved_b = sys.dont_write_bytecode
+    for f in finders:
+        sys.meta_path.remove(f)
+    sys.dont_write_bytecode = False
+    sys.path.insert(0, str(root))
+    importlib.invalidate_caches()
+    try:
+        yield
+    finally:
+        sys.path.remove(str(root))
+        sys.dont_write_bytecode = saved_b
+        sys.meta_path[:0] = finders
+        importlib.invalidate_caches()
+
+
+def _old_code_case(name, eng, root, modname, reload):
+    '''a session whose action runs the code of v1 while its file holds
+    v2, then gb. the session imports the module at v1 and runs its
+    flow; the file is rewritten at its own size within the same
+    second; with `reload` the session calls importlib.reload, which
+    takes the .pyc for current (it records its source's size and
+    whole-second time) and keeps v1's code, and without it the
+    session keeps the function it has. the session plans and runs a
+    flow of that action. the flow loaded as gb loads it, v2's code,
+    must then rebuild t1 and leave v2's output: nothing the old code
+    wrote may be on record under the new text's key, in the cache or
+    in a sidecar beside the output.'''
+    root = _fresh_root(root)
+    mod  = root / f'{modname}.py'
+    out  = root / 'work' / 'out.txt'
+    sec  = _whole_second()
+    _write(root, {'flow.py': _flow(root, f'from {modname} import action',
+                                   '{}', 'action')})
+    with _plain_session(root):
+        mod.write_text(ACT_TPL % 1)
+        os.utime(mod, ns=(sec, sec))
+        m = importlib.import_module(modname)
+        eng.run(_api_flow(root, m.action))
+        ## half a second on: another time, so python's linecache
+        ## reads the new text, in the same whole second, so the .pyc
+        ## still passes
+        mod.write_text(ACT_TPL % 2)
+        os.utime(mod, ns=(sec + 5 * 10**8, sec + 5 * 10**8))
+        if reload:
+            m = importlib.reload(m)
+        m.action([], str(root / 'probe.txt'), {})
+        if (root / 'probe.txt').read_text() != 'algorithm v1':
+            return Result(name, False, '[control] the session runs the new '
+                                       'code: no bytecode cache was read')
+        flow = _api_flow(root, m.action)
+        r = _cmp(f'{name}: the session', eng.plan_set(flow), {'t1'})
+        if not r.passed:
+            return r
+        eng.run(flow)
+        again = set(eng.plan_set(flow))
+        side  = Path(f'{out}.prov.json').exists()
+    later = _load(root)
+    if _key_of(flow) != _key_of(later):
+        return Result(name, False, '[control] the session and the loader '
+                                   'take two keys for one text')
+    r = _cmp(f'{name}: gb after the session', eng.plan_set(later), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(later)
+    have = out.read_text()
+    if have != 'algorithm v2':
+        return Result(name, False, f'the output is {have!r}', critical=True)
+    if again != {'t1'}:
+        return Result(name, False, 'the session called the output of its '
+                                   'old code up to date', critical=True)
+    if side:
+        return Result(name, False, 'the session left a sidecar beside the '
+                                   'output of its old code')
+    left = set(eng.plan_set(_load(root)))
+    return Result(name, not left, '' if not left else
+                  f'the run of the loaded flow left no record: '
+                  f'{sorted(left)} rebuilds again')
+
+
+def a42_action_reloaded_from_a_stale_bytecode_cache(eng, root):
+    '''a module rewritten at its own size within one second and loaded
+    again with importlib.reload runs its old code from python's
+    bytecode cache, on any filesystem, while the identity walk reads
+    the new text (issue #338): the old code's output was recorded
+    under the new text's key, and gb plan and gb run called it up to
+    date. the engine now holds the text against the code object that
+    runs, runs such a task and records nothing for it.'''
+    return _old_code_case('a42 action reloaded from a stale bytecode cache',
+                          eng, root, 'a42_act', True)
+
+
+def a43_action_file_edited_after_it_was_loaded(eng, root):
+    '''the plainer way to the same record (issue #338): the file is
+    edited and the session keeps the function it loaded. the walk
+    reads the new text, the old code runs.'''
+    return _old_code_case('a43 action file edited after it was loaded',
+                          eng, root, 'a43_act', False)
+
+
+SHAPES = """import functools
+from pathlib import Path
+
+SCALE = 2
+
+
+def deco(fn):
+    @functools.wraps(fn)
+    def inner(inputs, output, params):
+        return fn(inputs, output, params)
+    return inner
+
+
+def helper(x: int) -> list:
+    return [v * SCALE for v in range(x) if v in {1, 2, 'a'}]
+
+
+@deco
+def wrapped(inputs, output, params):
+    Path(output).write_text(str(helper(4)))
+
+
+class Writer:
+    def __init__(self, tag):
+        self.tag = tag
+
+    def __call__(self, inputs, output, params):
+        Path(output).write_text(self.tag)
+
+    def method(self, inputs, output, params):
+        Path(output).write_text(self.tag * 2)
+
+
+def scaled(inputs, output, params, by=1):
+    Path(output).write_text(str(SCALE * by))
+
+
+short = lambda i, o, p: Path(o).write_text('s'); other = lambda: 0
+"""
+
+
+def a44_code_that_is_its_text_is_recorded(eng, root):
+    '''the other side of a42 and a43: the engine doubts only code
+    that is not the text of its file. a decorated function, a
+    partial and a lambda that shares its line with another, loaded
+    four ways (an import that writes the bytecode cache, one that
+    reads it, runpy, and exec of a text compiled with a __future__
+    feature of its caller's), with a callable instance and a bound
+    method where the class has a module to be found in (the
+    imports), and run until python has specialized their bytecode:
+    each is recorded by its run, and a second plan rebuilds none.'''
+    name = 'a44 code that is its text is recorded'
+    root = _fresh_root(root)
+    _write(root, {'a44_steps.py': SHAPES})
+    path = str(root / 'a44_steps.py')
+
+    def by_import():
+        with _plain_session(root):
+            sys.modules.pop('a44_steps', None)
+            return vars(importlib.import_module('a44_steps'))
+
+    def by_exec():
+        ns = {'__name__': 'a44_exec', '__file__': path}
+        exec(compile(SHAPES, path, 'exec',
+                     __future__.annotations.compiler_flag), ns)
+        return ns
+
+    def build(ns, tag):
+        flow = Flow(workdir=root / '.flow', env=dict(os.environ),
+                    allowlist=[])
+        acts = {'wrapped': ns['wrapped'], 'short': ns['short'],
+                'partial': functools.partial(ns['scaled'], by=3)}
+        if ns['__name__'] == 'a44_steps':
+            acts.update(instance=ns['Writer']('w'),
+                        method=ns['Writer']('m').method)
+        for k, act in acts.items():
+            flow.add(Task(name=f'{tag}_{k}', tool='py', inputs=[],
+                          output=str(root / 'work' / f'{tag}_{k}.txt'),
+                          params={}, action=act))
+        return flow
+
+    for tag, load in (('import', by_import), ('pyc', by_import),
+                      ('runpy', lambda: runpy.run_path(path)),
+                      ('exec', by_exec)):
+        ns   = load()
+        flow = build(ns, tag)
+        want = {t.name for t in flow.tasks}
+        r = _cmp(f'{name}: {tag}, the first plan', eng.plan_set(flow), want)
+        if not r.passed:
+            return r
+        eng.run(flow)
+        for _ in range(3000):
+            ns['helper'](4)
+            ns['wrapped']([], str(root / 'work' / 'hot.txt'), {})
+        left = set(eng.plan_set(build(ns, tag)))
+        if left:
+            why = build(ns, tag).why(sorted(left)[0]).splitlines()[1].strip()
+            return Result(f'{name}: {tag}', False,
+                          f'spurious {sorted(left)}: {why}')
+    return Result(name, True)
+
+
 ## ---- the identity walk (review 2026-09-26, 1.1 and 1.2) ----------------
 ## each of a19 to a28 is a two-version flow built the way a16 builds
 ## one: the helpers are written to disk, loaded through cli.load_flow
@@ -1658,4 +1894,7 @@ ALL = [
     a38_rewritten_in_the_second_of_its_time,
     a39_rebuilt_output_records_the_bytes_on_disk,
     a40_output_rewritten_in_the_second_it_was_written,
+    a42_action_reloaded_from_a_stale_bytecode_cache,
+    a43_action_file_edited_after_it_was_loaded,
+    a44_code_that_is_its_text_is_recorded,
 ]
