@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dc03287c` (2026-12-06) pickpanel: the manual's nfac= example changes when its first number does
 - `4e8d48f5` (2026-12-06) gb: with the input named by -i or input=, the first positional is the output
 - `90d1407e` (2026-12-06) pickpanel: nfac=, a floor in units of the panel's own noise floor, beside qmin=
 - `88713fd1` (2026-12-06) cat, add, interleave, in: a file named beside -i or input= is read too
