@@ -151,7 +151,7 @@ int gb_tool_onset(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "onset: float data only; run dd first\n");
+        gb_refuse_type("onset", in, NULL, "float data only");
         rc = 1;
         goto done;
     }
@@ -289,6 +289,22 @@ gbspike n1=5 | gbonset frac=half
 <!-- expect -->
 ```text
 onset: frac=half is not a number
+```
+
+The refusal of a type the tool does not take is ours, and it is the
+line every tool prints: `gb_refuse_type` (`src/cli/gbutil.h`) ends it
+by the type the file holds, so int data is told to run dd first and
+complex data, of which `gbdd type=float` would keep only the real
+part, is not:
+
+<!-- run: refuses -->
+```sh
+gbspike n1=4 | gbfft1 | gbonset
+```
+
+<!-- expect -->
+```text
+onset: float data only; complex data is not taken, and gbdd type=float would keep only the real part
 ```
 
 What we did not do, and a tool for our own use does not need: the

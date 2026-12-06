@@ -58,8 +58,9 @@ static const char desc_add[] =
     "format. The standard\n"
     "input joins only where a '-' names it: without one, a pipe or a\n"
     "file on the standard input is not read, and one line on stderr\n"
-    "says so. The inputs stream block by block; nothing is held\n"
-    "whole.\n";
+    "says so. Positionals are all inputs, and a file -i (input=)\n"
+    "names is read first, before them. The inputs stream block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_add[] = {
     "" GB_CLI_PREFIX "add a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
@@ -463,7 +464,8 @@ static const char desc_cat[] =
     "joins only where a '-' names it: without one, a pipe or a file\n"
     "on the standard input is not read, and one line on stderr says\n"
     "so. The output is the standard output or -o; positionals are\n"
-    "all inputs. Each input streams block by block; nothing is held\n"
+    "all inputs, and a file -i (input=) names is read first, before\n"
+    "them. Each input streams block by block; nothing is held\n"
     "whole.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
@@ -1618,7 +1620,8 @@ static const char desc_dispersion[] =
     "under either norm=, the traces whose spectrum is nonzero there,\n"
     "since a dead trace adds nothing to the sum (Park, Miller and Xia\n"
     "1998); the fewest at any frequency is written to the output header\n"
-    "as dispersion_live=. Offsets enter\n"
+    "as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\n"
+    "dispersion_fnorm=. Offsets enter\n"
     "by magnitude, so either branch of a virtual-shot gather images the\n"
     "same moveout; where the offsets carry both signs, offsets= says\n"
     "which to image, fold, causal (positive offsets) or acausal\n"
@@ -2979,7 +2982,8 @@ static const char desc_in[] =
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
     "measured, never loaded. Every file named is reported on, in\n"
-    "order, as text on the standard output, or in the file output=\n"
+    "order, the one -i (input=) names first when it is given beside\n"
+    "others, as text on the standard output, or in the file output=\n"
     "(out=, -o) names.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",
@@ -3073,7 +3077,8 @@ static const char desc_interleave[] =
     "b2 ... The standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
-    "standard output or -o; positionals are all inputs. The inputs\n"
+    "standard output or -o; positionals are all inputs, and a file\n"
+    "-i (input=) names is read first, before them. The inputs\n"
     "stream one plane at a time; nothing is held whole.\n";
 static const char *const usage_interleave[] = {
     "" GB_CLI_PREFIX "interleave [axis=2] a.rsf b.rsf ... > out.rsf",
@@ -4663,6 +4668,11 @@ static const gb_param params_pickpanel[] = {
     { "qmin",   "float",  "0",
       "method=guided: a pick below this fraction of the panel's "
       "largest value ends the curve on its side", NULL },
+    { "nfac",   "float",  "0",
+      "method=guided: a pick below this many times the panel's "
+      "noise floor, 1/sqrt(m) for the m live traces of "
+      "dispersion_live=, ends the curve on its side; 0 sets no such "
+      "floor", NULL },
     { "vmin",   "float",  "the axis",
       "the lowest velocity searched, in axis-2 units", NULL },
     { "vmax",   "float",  "the axis",
@@ -4746,9 +4756,17 @@ static const char desc_pickpanel[] =
     "value, ends the curve there, and the seed must clear it. Under\n"
     "norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for\n"
     "the m traces live at a frequency (dispersion writes the fewest as\n"
-    "dispersion_live=), so check that qmin= times the panel maximum is\n"
-    "above that floor, or the curve can follow noise while appearing\n"
-    "guarded.\n"
+    "dispersion_live=), and on a weak panel qmin= times the panel\n"
+    "maximum can be below that floor, so the curve follows noise while\n"
+    "appearing guarded. nfac= sets a second floor in units of that noise\n"
+    "floor: a pick below nfac/sqrt(m) ends the curve as well, the larger\n"
+    "of the two floors deciding, and nfac=0, the default, sets none. It\n"
+    "reads m from dispersion_live= and is refused on a panel without it,\n"
+    "on one made with norm=n (dispersion_norm=n), whose values are in the\n"
+    "data's units, and on one made with fnorm=y (dispersion_fnorm=y),\n"
+    "whose rows are each divided by their own maximum: neither has that\n"
+    "noise floor. A panel whose header does not say how it was normalized\n"
+    "is read as norm=y, and one line on stderr says so.\n"
     "\n"
     "method=ridge is the maintainer's continuity-tracked ridge, a path\n"
     "search (docs/specs/panel-ridge-v1.md, ADR 0073). Its states are each\n"
@@ -4773,7 +4791,7 @@ static const char desc_pickpanel[] =
     "it came from. The whole input is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
-    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
@@ -4793,6 +4811,10 @@ static const gb_example examples_pickpanel[] = {
     { "The curve as (frequency, velocity) pairs for ref=, the bins past qmin= left out",
       "" GB_CLI_PREFIX "math n1=4 n2=4 d1=1 o1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2-x1)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.3 refout=ref.rsf > curve.rsf &&\n" GB_CLI_PREFIX "disfil ref.rsf",
       "0:             1            2            2            2", 0,
+      NULL, NULL },
+    { "A weak panel of 131 traces: nfac=1 ends the curve at the noise floor, 0.087, before the bin at 0.08 that qmin=0.3 keeps",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 d2=1 o2=1 result=\"exp(-0.57*x1-9*(x2-2)^2)/4\" |\n" GB_CLI_PREFIX "put dispersion_live=131 dispersion_norm=y > weak.rsf\n" GB_CLI_PREFIX "pickpanel nfac=1 qmin=0.3 < weak.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             2            2            0            0", 0,
       NULL, NULL },
     { "A parameter of the other method is refused",
       "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",

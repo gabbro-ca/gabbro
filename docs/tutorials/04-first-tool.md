@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-05 00:07 MST
+Updated 2026-12-06 00:31 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -190,7 +190,7 @@ int gb_tool_runsum(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "runsum: float data only; run dd first\n");
+        gb_refuse_type("runsum", in, NULL, "float data only");
         rc = 1;
         goto done;
     }
@@ -425,6 +425,23 @@ gbspike n1=3 | gbdd type=int | gbrunsum
 <!-- expect -->
 ```text
 runsum: float data only; run dd first
+```
+
+We wrote only the first half of that line. `gb_refuse_type`
+(`src/cli/gbutil.h`) prints the tool's name, the types it takes as we
+gave them, and then the advice that fits the type the file holds, as
+every tool in the tree does. For a complex file the advice is not
+"run dd first", because `gbdd type=float` would keep only the real
+part of each sample:
+
+<!-- run: refuses -->
+```sh
+gbspike n1=4 | gbfft1 | gbrunsum
+```
+
+<!-- expect -->
+```text
+runsum: float data only; complex data is not taken, and gbdd type=float would keep only the real part
 ```
 
 ## The test suite counts the tools

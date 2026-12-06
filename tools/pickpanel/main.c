@@ -116,6 +116,40 @@ static int ref_pairs(const float *pick, int nk, double o1, double d1, float *pr)
     return n;
 }
 
+/* the floor nfac= asks for, in the panel's units: nfac times the
+ * noise floor of a coherence panel, 1/sqrt(m) for the m live traces
+ * dispersion counted (docs/specs/surface-wave-v1.md sect. 3, D7).
+ * the header gives m as dispersion_live= and the normalization as
+ * dispersion_norm= and dispersion_fnorm=. a panel with no count, or
+ * one that is not a coherence, has no such floor and is refused; one
+ * that does not say how it was normalized is read as norm=y, in one
+ * line. returns 0 with *cut set, or 1 with the refusal printed. */
+static int noise_floor(const gb_file *in, double nfac, double *cut)
+{
+    const char *s;
+    int         m;
+
+    if (!gb_get_int(in, "dispersion_live", &m) || m < 1)
+        return fail_msg("nfac= is in units of the panel's noise floor, 1/sqrt(m) for m "
+                        "live traces, and the header has no dispersion_live= of 1 or more "
+                        "to give m: " GB_CLI_PREFIX "dispersion writes it, and "
+                        GB_CLI_PREFIX "put dispersion_live=<m> sets it");
+    if (gb_get_string(in, "dispersion_fnorm", &s) && s[0] == 'y')
+        return fail_msg("nfac= has no meaning on a panel made with fnorm=y "
+                        "(dispersion_fnorm=y in the header): every row is divided by its "
+                        "own maximum, so no single noise floor is left; pick from the panel "
+                        "without fnorm=");
+    if (!gb_get_string(in, "dispersion_norm", &s))
+        fprintf(stderr, "pickpanel: the header does not say how the panel was normalized "
+                "(no dispersion_norm=), so nfac= reads it as a coherence, norm=y\n");
+    else if (s[0] != 'y')
+        return fail_msg("nfac= has no meaning on a panel made with norm=n "
+                        "(dispersion_norm=n in the header): its values are in the data's "
+                        "units, not a coherence with a noise floor of 1/sqrt(m); use qmin=");
+    *cut = nfac / sqrt((double)m);
+    return 0;
+}
+
 /* walk from k0 in steps of dir, corridor around the previous pick */
 static void walk(const float *panel, int nk, int nv, double o2, double d2,
                  int k0, int dir, double prev, double corr, double qcut,
@@ -411,7 +445,7 @@ int gb_tool_pickpanel(int argc, char **argv)
     const char *qpath, *rpath = NULL, *spath[2] = { NULL, NULL }, *method;
     gb_axis     ax1, ax2;
     rg_par      rp;
-    double      corr, qmin, f0, vmin, vmax;
+    double      corr, qmin, nfac, nfloor = 0.0, f0, vmin, vmax;
     int         nd, nk, nv, blo, bhi, npan, pn, ax, ridge, which = 1, nnone = 0, q;
     int64_t     total;
     ssize_t     got;
@@ -445,6 +479,7 @@ int gb_tool_pickpanel(int argc, char **argv)
 
     corr   = gbcli_float(&a, "corr", 0.2);
     qmin   = gbcli_float(&a, "qmin", 0.0);
+    nfac   = gbcli_float(&a, "nfac", 0.0);
     method = gbcli_str(&a, "method", "guided");
     ridge  = strcmp(method, "ridge") == 0;
     if (!ridge && strcmp(method, "guided") != 0) {
@@ -456,6 +491,10 @@ int gb_tool_pickpanel(int argc, char **argv)
     if (ridge && (gbcli_has(&a, "corr") || gbcli_has(&a, "qmin"))) {
         rc = fail_msg("corr= and qmin= belong to method=guided; method=ridge ends on bfac= "
                       "and bmin=");
+        goto done;
+    }
+    if (ridge && gbcli_has(&a, "nfac")) {
+        rc = fail_msg("nfac= belongs to method=guided");
         goto done;
     }
     for (q = 0; !ridge && q < (int)(sizeof rkey / sizeof rkey[0]); q++) {
@@ -503,7 +542,8 @@ int gb_tool_pickpanel(int argc, char **argv)
         rc = fail_msg("ridge= is 1, the first ridge, or 2, the second");
         goto done;
     }
-    if (need_finite("corr", corr) || need_finite("qmin", qmin)) {
+    if (need_finite("corr", corr) || need_finite("qmin", qmin) ||
+        need_finite("nfac", nfac)) {
         rc = 1;
         goto done;
     }
@@ -523,6 +563,14 @@ int gb_tool_pickpanel(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (!(nfac >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "pickpanel: nfac=%s must not be negative\n",
+                num(b1, nfac));
+        rc = 1;
+        goto done;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
@@ -535,6 +583,11 @@ int gb_tool_pickpanel(int argc, char **argv)
     nd = gb_ndim(in);
     if (nd < 2 || gb_axis_get(in, 2).n < 2) {
         rc = fail_msg("a panel needs phase velocity on axis 2");
+        goto done;
+    }
+    /* nfac=0, the default, sets no floor and reads nothing of this */
+    if (nfac > 0.0 && noise_floor(in, nfac, &nfloor) != 0) {
+        rc = 1;
         goto done;
     }
     ax1 = gb_axis_get(in, 1);
@@ -665,7 +718,9 @@ int gb_tool_pickpanel(int argc, char **argv)
 
             if (best >= 0 && (k == 0 || val > gmax)) { gmax = val; kg = k; }
         }
+        /* the larger of the two floors ends the curve */
         qcut = qmin * (double)gmax;
+        if (nfloor > qcut) qcut = nfloor;
         if (gbcli_has(&a, "f0")) {
             f0 = gbcli_float(&a, "f0", 0.0);
             if (need_finite("f0", f0)) {

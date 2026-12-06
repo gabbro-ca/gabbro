@@ -146,7 +146,11 @@ int         gbcli_npos(const gb_args *a);
 const char *gbcli_pos (const gb_args *a, int i);
 
 /* input idx, honouring -i/--input then positionals. returns null for
- * stdin, which is also what a literal "-" means. */
+ * stdin, which is also what a literal "-" means. with -i a tool has
+ * that one input, unless the registry says its positionals are all
+ * inputs (a count of "one or more" or "two or more": cat, add,
+ * interleave, in): the file -i names is then input 0 and the
+ * positionals follow it in order. */
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
 
@@ -160,7 +164,10 @@ int         gbcli_ninput(const gb_args *a);
 void gbcli_stdin_unread(const gb_args *a, const char *prog);
 
 /* the destination: -o/--output, then the m8r-style out= key, then the
- * positional at pos_idx when one is there. pass a negative pos_idx for
+ * positional at pos_idx when one is there. pos_idx counts the inputs
+ * before it as positionals; when -i or input= names the input, the
+ * destination is looked for one place earlier, so the first positional
+ * of a tool of one input is its output. pass a negative pos_idx for
  * a tool that takes no positional destination. *path is the name, or
  * null for stdout, which is also what a literal "-" in any of those
  * places means. returns 0, or -1 with err set when the destination is

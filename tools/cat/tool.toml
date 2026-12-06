@@ -31,7 +31,8 @@ A created axis gets d=1 and o=0. The standard input
 joins only where a '-' names it: without one, a pipe or a file
 on the standard input is not read, and one line on stderr says
 so. The output is the standard output or -o; positionals are
-all inputs. Each input streams block by block; nothing is held
+all inputs, and a file -i (input=) names is read first, before
+them. Each input streams block by block; nothing is held
 whole.
 """
 

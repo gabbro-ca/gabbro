@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 01:32 MST
+Updated 2026-12-06 01:57 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -284,9 +284,12 @@ gbwindow --n1 400 --j1 2 -i in.rsf -o out.rsf   # posix-style
 Positionals are input then output (`gbwindow n1=400 in.rsf
 out.rsf`), and a `-` in either slot means the standard stream, which
 is how a tool in the middle of a pipe also takes a named file:
-`gbcat axis=2 - other.rsf`. Tools that take several inputs (`cat`,
+`gbcat axis=2 - other.rsf`. With the input named by `-i` or `input=`,
+the first positional is the output (`gbwindow n1=400 -i in.rsf
+out.rsf`). Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
-`-` names it, and every positional of theirs is an input: their
+`-` names it, and every positional of theirs is an input, read after
+the file `-i` names when there is one: their
 output is the redirect or `-o`. The three tools that print a report
 (`in`, `attr`, `disfil`) take inputs only as well: `in` reports on
 every file named, `attr` and `disfil` on one, and a second is refused

@@ -516,6 +516,38 @@ def many_input_checks(work, build):
                   f'ran {done}, max {got}: {err}')
 
 
+def report_checks(work, build):
+    '''a plain task of in, the report tool whose positionals are all
+    inputs ("one or more" in --describe), is given its output by
+    output= under the rule of issue #416, so the report is written to
+    the task's output and not asked of it as one more input (issue
+    #282): it runs, the file holds what the tool prints, and the next
+    plan has nothing to run. attr and disfil report on one file and
+    --describe does not tell them from a tool of one input and one
+    output, so a plain task of either is not held here.'''
+    rw = work / 'report'
+    rw.mkdir()
+    src = rw / 'a.rsf'
+    with open(src, 'wb') as fh:
+        subprocess.run([str(Path(build) / 'gbspike'), 'n1=10', 'n2=3',
+                        'pack=y'], stdout=fh, check=True)
+    want = subprocess.run([str(Path(build) / 'gbin'), str(src)],
+                          capture_output=True, text=True).stdout
+    out = rw / 'in.txt'
+    f = Flow(workdir=rw / '.gabbro')
+    f.tool(describe(Path(build) / 'gbin'))
+    f.add(Task(name='plain', tool='in', inputs=[str(src)], output=str(out)))
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    got = out.read_text() if out.exists() else None
+    check('a plain task of in writes its report to the output',
+          done == 1 and want != '' and got == want, f'ran {done}: {err}')
+    check('and the next plan has nothing to run', f.stale() == set(),
+          str(f.stale()))
+
+
 def build_flow(work, build, dd_params):
     flow = Flow(workdir=work / '.flow')
     flow.tool(describe(Path(build) / 'gbdd'))
@@ -660,6 +692,7 @@ def main():
     missing_tool_checks(work, build)
     default_executor_checks(work, build)
     many_input_checks(work, build)
+    report_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
