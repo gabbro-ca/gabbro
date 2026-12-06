@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d6ad543f` (2026-12-06) Merge flow-slurm-worker-input into f-batch-6: a batch job whose task has an input missing when it starts ends in the engine's sentence, not in a traceback (part of #295), and getting-started says what a positional beside an output an option names does (part of #282); HISTORY kept newest first
 - `9b06fd43` (2026-12-06) docs: the grammar of getting-started says what a positional no input reads does beside an output an option names
 - `f35d5ede` (2026-12-06) flow: a batch job whose task has an input missing when it starts ends in the engine's sentence, not in a traceback
 - `b6a0ed64` (2026-12-06) tests: the same-file check of the python tools names its scratch files same_*, so the no-m8r gate passes
