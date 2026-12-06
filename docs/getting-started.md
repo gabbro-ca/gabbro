@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 05:19 MST
+Updated 2026-12-06 07:21 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -354,7 +354,9 @@ source completions/gb.bash      # tab completion, in bash
 `gb doc window` prints, at exit 0. A bare `gbwindow` typed at a
 terminal is taken for the same question and answered with the short
 usage (the summary, the usage lines, the description and the inputs)
-on stderr, at exit 1.
+on stderr, at exit 1. The launcher answers the same two ways: `gb
+help` (or `gb --help`, `gb -h`) prints its usage, the verbs, on stdout
+at exit 0, and a bare `gb` prints it on stderr at exit 1.
 
 `gb find` reads all its words as one pattern, a case-insensitive
 extended regular expression (`gb find 'agc|gain'` finds either), and
