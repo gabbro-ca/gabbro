@@ -136,6 +136,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `b7c4d8f4` (2026-12-05) build: the build-hash table's object lies beside the cli's own, so a program built as writing-a-tool.md shows links it
+- `2f49322d` (2026-12-05) codegen: the generated files after main's round 9 merged into float64-2
 - `a9471e94` (2026-12-05) ci: the site's clock warns over 180 s and fails at 360 s, and its summary splits the time and names the runner
 - `21d1244b` (2026-12-05) install: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference
 - `7c7c0ddd` (2026-12-05) Merge docs-413-sigpipe: the guide says why a pipeline of gabbro tools inside a SLURM job prints Broken pipe and how to start it with the default (closes #413); HISTORY kept newest first
@@ -263,6 +264,7 @@ Newest entries appear at the top of each section.
 - `be804fcc` (2026-12-04) tests: the suites sweep the folders failed or stopped runs left under the temp root (#389)
 - `37b95fb7` (2026-12-04) orphans: gb orphans --headers DIR lists the split headers whose binary is gone
 - `754b1a29` (2026-12-04) manuals: pickheatmap and zerocross say in words what their method follows
+- `536e7976` (2026-12-04) test_reference: peak_rss measures a tool from a small helper process, so that on linux the suite's own memory is not counted: a child's ru_maxrss counts the pages it had at the exec, a copy of its parent's, and the slope groups' tools read 156 MB float and double alike on gpu2, rhel8 and coverage (issue #195)
 - `6d6c6139` (2026-12-04) docs: no shell line of the reader's pages is wider than a code box, and output blocks wrap on the site
 - `1245b1d0` (2026-12-04) test_functions: missing_files skips membrane where scipy is not importable, as membrane's own block does: the tool refuses without scipy before it reads its input (the ci venvs have none)
 - `3c22306e` (2026-12-04) reviews: N6 accepts the scheduler command gb cancel now meets first
@@ -350,6 +352,7 @@ Newest entries appear at the top of each section.
 - `fc4d53b4` (2026-12-03) differences page: 8-byte floats convert to RSF, and a row for the scheduler
 - `8be98802` (2026-12-03) docs: a page for help, citing, what changed, and known limits
 - `259d8870` (2026-12-03) docs: where the passive tools are, and how to build them beside the core
+- `08334f11` (2026-12-03) adr 0032: what the second pull request converts, dip moved to tranche 3, ttfield and eikonal left for the next
 - `8e46b303` (2026-12-03) tutorial 3: what a shared cluster adds that the page did not say
 - `84b97cda` (2026-12-03) examples: the index shows the gate's output for all eleven flows
 - `6efb4823` (2026-12-03) docs: getting started's flow no longer writes over the file made by hand
@@ -370,17 +373,38 @@ Newest entries appear at the top of each section.
 - `2f860dc7` (2026-12-03) docs: the pages count 90 tools and eleven examples, as the tree does
 - `8195e9c3` (2026-12-03) rayleigh: run() is the tool as a function; main parses, runs and writes
 - `73cafc1c` (2026-12-03) docs: the reading map holds each row once and counts the tree as it is
+- `b96427b7` (2026-12-03) S17: the double branches test the type, with no constant that names every tool
+- `0be6b434` (2026-12-03) S17: its opening comment says what a double file gives
+- `85066bf7` (2026-12-03) refrhead H7: the double gather times 1e100 gives its own outputs, a check apart from the module's numerics
+- `46c26047` (2026-12-03) source-location spec: bestout= and peakout= are double for double input
+- `0293ec65` (2026-12-03) backproject: the page says peakout= is double for a double volume
+- `2e7473bc` (2026-12-03) corrpairs: out_type judges a store without a dtype by its array, so raytomo and refrhead run on it as before
+- `8257e40c` (2026-12-03) refrhead: a float gather's warnings name the base's lines, as before
+- `bbee6f80` (2026-12-03) backproject: a float volume's warnings name the base's lines, as before
+- `4584a0e1` (2026-12-03) srclocate: a float table's warnings name the base's lines, as before
 - `4cf62485` (2026-12-03) docs: the ten spans of the joint-vs spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `c51319d6` (2026-12-03) docs: the two spans of the SPECFEM3D bridge spec that GitHub showed wrong render on GitHub and the site alike (issue #107)
 - `25deb06c` (2026-12-03) readme: the core has 90 tools
 - `d037f1a0` (2026-12-03) codegen: the registry and the generated pages hold vsgate and volgrid both
 - `f5f4d6da` (2026-12-03) hypoloc, ddreloc: a below= deeper than the fields under every column is refused
+- `a6722a38` (2026-12-03) velan: the block tails are tlx and tly, names the clean-room gate passes
 - `3196723b` (2026-12-03) smooth: the time does not grow with rect, the input is held once, and mem= states what is held
 - `88008fb4` (2026-12-03) build: a Mac builds with OpenMP when asked, OPENMP=y, and on one thread by default, as before
+- `dd8fe986` (2026-12-03) ftan-eikonal spec: sect. 2 says ftan reads recs= and ref= as float or double, eikonal as float
+- `30615fe5` (2026-12-03) ftan_core.h: the double wrapper nothing calls is dropped
+- `a3e3bbf6` (2026-12-03) ftan: a float recs= and ref= are held as float, as before, and a double one as double
 - `5ea5c671` (2026-12-03) hypoloc, ddreloc: the manuals and docstrings state the rules of the grid, and ddreloc's summary counts the events left out
+- `31e7e774` (2026-12-03) ftan: pairout= is double when the volume or recs= is, the coordinates as recs= holds them
 - `ea65d7eb` (2026-12-03) docs: the location spec counts the 59 runs of hypoloc and ddreloc that were compared
 - `a7b9c930` (2026-12-03) build: a Mac with Homebrew's libomp builds with OpenMP, and the build says in one line whether it is on
+- `c0a11db5` (2026-12-03) stack: the double declarations aligned and the rms branch within 79 columns
+- `39f418d4` (2026-12-03) nmo, inmo: the pages say lying flat, arrives at and moves to
+- `b1291156` (2026-12-03) velan: a double gather's windows are summed from their own samples
+- `a236c3f9` (2026-12-03) qc-chain spec: the winselect amendment says kept windows, wrapped to the page
+- `34ce7425` (2026-12-03) quantile: a double percentile is interpolated in numpy's form, exact on ties
+- `fc2257af` (2026-12-03) histogram: a double input writes its bin centres and width at full precision
 - `326d2381` (2026-12-03) ddreloc: no event in the system leaves the grid of the fields, and one given off it is left out
+- `92d28fa1` (2026-12-03) test_reference: the rows of pwd's double cases are aligned by column
 - `e0be93e5` (2026-12-03) attestation: the Kilauea sources include the prototype read for gabbro-passive's array-beam example
 - `0f388b8c` (2026-12-03) surface-wave spec: D6 and D7 are ruled, both for 1.1
 - `c4313807` (2026-12-03) provenance: zerocross's source was licensed again by its author, and the attestation names the Kilauea sources
@@ -390,13 +414,34 @@ Newest entries appear at the top of each section.
 - `e781ec2b` (2026-12-03) brand: the tagline says large continuous seismic datasets
 - `f67501ac` (2026-12-03) release: the first public release is 1.0.0, by the ruling of 2026-12-03
 - `ed1ecd62` (2026-12-03) release: the version is 1.0.0
+- `923b7a74` (2026-12-03) backproject: a double volume gives double maps and peaks, stacked in double
+- `9edb275f` (2026-12-03) refrhead: a double gather or split= gives every output in double
 - `9ad7caa8` (2026-12-03) Merge fix-221 into fixes-round-5: the stat tier and gb repro see a rewrite in place at the same size in the same second on a filesystem that keeps whole seconds (#221); HISTORY kept newest first
+- `c161e2fd` (2026-12-03) raytomo: double curves give every output but hitsout= in double
 - `2acf6c51` (2026-12-03) Merge fix-220 into fixes-round-5: specfem3d refuses a NaN grid or limit and an overflow, writes a whole float as an integer, and write_source refuses a source the Placement rule refuses (#220); the bridge spec keeps the later Updated line; HISTORY kept newest first
 - `e51db920` (2026-12-03) Merge fix-219 into fixes-round-5: datapath.home has no home where the C writer has none, so rsf.create, the python-backed tools and gb orphans go on for a uid with no passwd entry or an empty home (#219); HISTORY kept newest first
 - `1d0afa38` (2026-12-03) Merge fix-218 into fixes-round-5: fft3 refuses opt=y past 2146636800, ttfield runs every thread a budget past 2^31 threads allows, and convolve takes a whole lag past an int as on the grid (#218); HISTORY kept newest first
 - `269ca6aa` (2026-12-03) Merge fix-217 into fixes-round-5: mtuq.import_posterior refuses a delta_95 that does not read as numbers, leaves out and says a summary value that is not a number or not a json object, and drops and counts a complex sample (#217); HISTORY kept newest first
+- `2a13eba5` (2026-12-03) ftan: a double volume gives double velocities and measurements, the counts and pairs float
 - `31003303` (2026-12-03) Merge fix-216 into fixes-round-5: sac.write takes a key given as None as not given and refuses a value its header word cannot hold in one sentence naming the key (#216); HISTORY kept newest first
+- `17e593bc` (2026-12-03) srclocate: a double table gives a double cost map, vout= and bestout=
 - `7fe8ed15` (2026-12-03) authorship: the four authors are on main, O'Connell's offer reads accepted, and the release goes public on this record
+- `bc0f445b` (2026-12-03) pairasym: a double volume gives a double table, computed in double throughout
+- `b45b1270` (2026-12-03) qc-chain spec: winselect takes float or double, and rmsout= follows the input type
+- `99d6a76a` (2026-12-03) winselect: takes native_double and writes it, with rmsout= in the input type
+- `e4d459e5` (2026-12-03) pwsmooth: a double input or dip= field is smoothed in double and written as double
+- `68af0abb` (2026-12-03) velan: double in gives double out
+- `2d9ebb08` (2026-12-03) pwd: a double input or dip= field is destroyed in double and written as double
+- `3e7f52ce` (2026-12-03) dip: a double input is estimated with its slopes in double and written as double
+- `516e2ad7` (2026-12-03) inmo: double in gives double out, the gather or vel= alike
+- `86fc50aa` (2026-12-03) deco: double in gives double out, the solve double either way
+- `a382056e` (2026-12-03) nmo: double in gives double out, the gather or vel= alike
+- `c3926ac1` (2026-12-03) quantile: takes native_double and writes it, ranked in double
+- `3aefb6a6` (2026-12-03) psd: double in gives double out, the transform double either way
+- `18ac926b` (2026-12-03) histogram: takes native_double and bins it in double; the counts stay int
+- `94f3937a` (2026-12-03) correlate: double in gives double out, and a double on either side promotes the pair
+- `34afd307` (2026-12-03) dix: double in gives double out, both ways
+- `5739ab3e` (2026-12-03) stack: takes native_double and writes it, computed in double
 - `76844fe6` (2026-12-03) test_repro: the slow case holds itself to its two seconds
 - `eaa2a585` (2026-12-03) test_functions: hypoloc and ddreloc run() with boot= and pairhypo= against the command line, a pairhypo= held in memory, and the refusal of a negative seed
 - `9908fda9` (2026-12-03) repro: the docstrings say a copy is given a time settled() trusts

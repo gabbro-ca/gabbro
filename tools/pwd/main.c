@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -46,6 +47,13 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* sample k of a buffer held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
 /* three-point lagrange weights for reading a trace at node offset u
  * from a stencil centred on c: value ~ w0 d[c-1] + w1 d[c] + w2 d[c+1].
  * exact through quadratics in t, edges included. */
@@ -56,27 +64,34 @@ static void lagrange3(double u, double w[3])
     w[2] = 0.5 * u * (u + 1.0);
 }
 
-/* predict trace right (x+1) from trace left (x) shifted along the
- * slope field s (samples per trace), and write right - prediction:
- * pred[i] reads left at i - s, the stencil clamped inside the axis. */
-static void destruct(const float *left, const float *right,
-                     const float *slope, double sconst, float *dst,
-                     int n1)
+/* predict trace right (x+1) from trace left (x), at sample left of
+ * the data, shifted along the slope field s (samples per trace), and
+ * write right - prediction: pred[i] reads left at i - s, the stencil
+ * clamped inside the axis. data, slopes and output are each float
+ * (xf, sf, of) or double (xd, sd, od), the other NULL; no slope field
+ * at all is sconst. a float output is narrowed once, at the store. */
+static void destruct(const float *xf, const double *xd, const float *sf,
+                     const double *sd, double sconst, float *of,
+                     double *od, int64_t left, int n1)
 {
-    int i;
+    int64_t right = left + n1;
+    int     i;
 
     for (i = 0; i < n1; i++) {
-        double s = slope != NULL ? (double)slope[i] : sconst;
-        double w[3];
+        double s = (sf != NULL || sd != NULL) ? val(sf, sd, left + i)
+                                              : sconst;
+        double w[3], r;
         int    c = i;
 
         if (c < 1)      c = 1;
         if (c > n1 - 2) c = n1 - 2;
         lagrange3((double)i - s - (double)c, w);
-        dst[i] = (float)((double)right[i]
-                       - (w[0] * (double)left[c - 1]
-                        + w[1] * (double)left[c]
-                        + w[2] * (double)left[c + 1]));
+        r = val(xf, xd, right + i)
+          - (w[0] * val(xf, xd, left + c - 1)
+           + w[1] * val(xf, xd, left + c)
+           + w[2] * val(xf, xd, left + c + 1));
+        if (od != NULL) od[left + i] = r;
+        else            of[left + i] = (float)r;
     }
 }
 
@@ -90,9 +105,12 @@ int gb_tool_pwd(int argc, char **argv)
     float    *data = NULL;
     float    *dip  = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* the double path: a double input or */
+    double   *ddip = NULL;      /* dip file promotes all three        */
+    double   *dres = NULL;
     gb_axis   ax1, ax2;
     double    pconst;
-    int       have_p, have_dip, n1, n2, j;
+    int       have_p, have_dip, n1, n2, j, dbl;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -138,12 +156,11 @@ int gb_tool_pwd(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = fail_msg(GB_REAL_REFUSE);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to predict along");
         goto done;
@@ -170,9 +187,31 @@ int gb_tool_pwd(int argc, char **argv)
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = calloc((size_t)total, sizeof *res);
-    if (data == NULL || res == NULL) {
+
+    /* a double dip file promotes a float input: the sums are double
+     * either way, and the output keeps the dip's precision */
+    if (have_dip) {
+        df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
+        if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
+        if (gb_real_kind(df) == GB_REAL_NONE) {
+            rc = fail_msg("the dip file must be float or double; run dd "
+                          "first");
+            goto done;
+        }
+        if (gb_real_kind(df) == GB_REAL_DOUBLE) dbl = 1;
+    }
+    if (dbl && (uint64_t)total > SIZE_MAX / sizeof(double)) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = calloc((size_t)total, sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = calloc((size_t)total, sizeof *res);
+    }
+    if (dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -180,14 +219,6 @@ int gb_tool_pwd(int argc, char **argv)
     if (have_dip) {
         gb_axis dax1, dax2;
 
-        df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
-        if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
-        if (gb_format_get(df) != GB_NATIVE_FLOAT &&
-            gb_format_get(df) != GB_XDR_FLOAT &&
-            gb_format_get(df) != GB_ASCII_FLOAT) {
-            rc = fail_msg("the dip file must be float");
-            goto done;
-        }
         dax1 = gb_axis_get(df, 1);
         dax2 = gb_axis_get(df, 2);
         if (gb_size(df) != total || dax1.n != n1 || dax2.n != n2 ||
@@ -197,9 +228,14 @@ int gb_tool_pwd(int argc, char **argv)
                           "and axes");
             goto done;
         }
-        dip = malloc((size_t)total * sizeof *dip);
-        if (dip == NULL) { rc = fail_msg("out of memory"); goto done; }
-        got = gb_read_floats(df, dip, (size_t)total, &e);
+        if (dbl) ddip = malloc((size_t)total * sizeof *ddip);
+        else     dip  = malloc((size_t)total * sizeof *dip);
+        if (dip == NULL && ddip == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        got = dbl ? gb_read_reals(df, ddip, (size_t)total, &e)
+                  : gb_read_floats(df, dip, (size_t)total, &e);
         if (got < (ssize_t)total) {
             rc = got < 0 ? gbcli_fail("pwd", &e)
                          : fail_msg("the dip file ended early");
@@ -207,7 +243,8 @@ int gb_tool_pwd(int argc, char **argv)
         }
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("pwd", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -218,9 +255,7 @@ int gb_tool_pwd(int argc, char **argv)
         for (j = 0; j < n2 - 1; j++) {
             int64_t at = (rest * n2 + j) * n1;
 
-            destruct(data + at, data + at + n1,
-                     dip != NULL ? dip + at : NULL, pconst,
-                     res + at, n1);
+            destruct(data, ddat, dip, ddip, pconst, res, dres, at, n1);
         }
         /* the last trace stays zero: nothing to its right. */
     }
@@ -235,7 +270,12 @@ int gb_tool_pwd(int argc, char **argv)
         rc = gbcli_fail("pwd", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+    if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
+        rc = gbcli_fail("pwd", &e);
+        goto done;
+    }
+    if ((dbl ? gb_write_reals(out, dres, (size_t)total, &e)
+             : gb_write_floats(out, res, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("pwd", &e);
         goto done;
     }
@@ -244,6 +284,9 @@ done:
     free(data);
     free(dip);
     free(res);
+    free(ddat);
+    free(ddip);
+    free(dres);
     gb_close(in, &e);
     gb_close(df, &e);
     if (rc != 0) gb_discard(out);

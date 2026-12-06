@@ -38,7 +38,11 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Real data (float, double or int); complex is refused.
+files. Real data (float, double or int); complex is refused. A
+double table gives the cost map, vout= and bestout= as double
+(native_double), computed in double throughout; any other gives
+float, as before. recs=, a table of the stations, does not decide
+the type.
 
 ## Inputs
 
@@ -65,7 +69,7 @@ files. Real data (float, double or int); complex is refused.
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |
 | `vout=` | string | `-` | where to write each node's best velocity times its sign, the map's axes |
-| `bestout=` | string | `-` | where to write the best fit: float, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
+| `bestout=` | string | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
 
 ## Examples
 
