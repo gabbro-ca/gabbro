@@ -303,7 +303,7 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, outputs=OUTPUTS)
         t     = sg.Tool(PROG, opt)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []

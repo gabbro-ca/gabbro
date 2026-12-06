@@ -41,6 +41,7 @@ int gb_tool_math(int argc, char **argv)
     gb_file    *in  = NULL;
     gb_file    *out = NULL;
     gb_file    *vf[GB_EXPR_MAXVARS] = { NULL };
+    const char *bound[GB_EXPR_MAXVARS] = { NULL };
     double     *tin = NULL;
     double     *tvf[GB_EXPR_MAXVARS] = { NULL };
     double     *tco[GB_EXPR_MAXVARS] = { NULL };
@@ -223,7 +224,8 @@ int gb_tool_math(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        vf[f] = gb_open_read(gbcli_str(&a, m.vars[i], NULL), &e);
+        bound[f] = gbcli_str(&a, m.vars[i], NULL);
+        vf[f]    = gb_open_read(bound[f], &e);
         if (vf[f] == NULL) { rc = gbcli_fail("math", &e); goto done; }
         if (gb_real_kind(vf[f]) == GB_REAL_NONE) {
             gb_refuse_type("math", vf[f], GB_CPLX_INSTEAD,
@@ -252,7 +254,10 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
-    out = gbcli_open_output(&a, in != NULL ? 1 : 0, &e);
+    /* a bound file is an input, by whatever name the expression
+     * calls it: `math y=y.rsf result=input-y a.rsf y.rsf` ran at
+     * exit 0 and wrote over y.rsf while it was read. */
+    out = gbcli_open_output_reads(&a, in != NULL ? 1 : 0, bound, nfiles, &e);
     if (out == NULL) { rc = gbcli_fail("math", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("math"), &a, in != NULL ? 1 : 0, &e) != 0) {
         rc = gbcli_fail("math", &e);

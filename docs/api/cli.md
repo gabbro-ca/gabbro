@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 03:54 MST
+Updated 2026-12-06 05:29 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -356,6 +356,10 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
 
 gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err);
 
+gb_file *gbcli_open_output_reads(const gb_args *a, int pos_idx,
+                                 const char *const *reads, int nreads,
+                                 gb_error *err);
+
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
                        gb_error *err);
 
@@ -371,7 +375,12 @@ returns -1 with `err` set when a positional lies past `pos_idx`
 (`expected input and output, got 3 positionals`) and when the
 destination is also an input, on the command line or as the file on
 stdin (`output 'a.rsf' is also an input; a tool cannot read and
-overwrite one file. write to another name, then mv`).
+overwrite one file. write to another name, then mv`). A file a
+parameter names is an input here when the tool's `tool.toml` has an
+`[[input]]` block for it, named `key=file` (`vel=vrms.rsf` of `nmo`,
+`dip=dip.rsf` of `pwd`): `gbnmo vel=v.rsf in.rsf v.rsf` is refused in
+the same sentence. A file read through a parameter that has no such
+block is not known to `gbcli_output`.
 
 `pos_idx` says where on the command line an output may be, the
 inputs before it counted as positionals. When `-i` or `input=` names
@@ -400,7 +409,11 @@ said of either.
 
 **`gbcli_open_output`** is `gbcli_output` and then `gb_open_write`.
 It returns the handle, or `NULL` with `err` set by whichever of the
-two refused. The handle starts with no axes and the float format;
+two refused. **`gbcli_open_output_reads`** is the same for a tool that
+reads files no one `[[input]]` block can name: `math` binds a file to
+any name of its expression, and passes the `nreads` names of `reads`
+as the call spelled them. The destination may be none of them, and
+the refusal is the sentence above. The handle starts with no axes and the float format;
 the tool sets both before its first write.
 
 **`gbcli_output_named`** is for a second output named by the
@@ -409,7 +422,9 @@ parameter `key`. It sets `*path` to the parameter's value and returns
 with `err` set for an empty value (`side= names no file`) and for a
 name that is also an input or the main output (`side='a.rsf' is also
 an input or the output; a tool cannot read and overwrite one file, or
-write one file twice. write to another name, then mv`). The tool
+write one file twice. write to another name, then mv`); an input is
+what it is to `gbcli_output`, a parameter's file with a block
+included. The tool
 calls it where it reads its parameters, opens the path later with
 `gb_open_write`, stamps it, and discards it with the main output on
 failure. `tool.toml` declares the parameter as a string; it has no

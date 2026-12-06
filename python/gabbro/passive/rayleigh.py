@@ -66,7 +66,7 @@ def fundamental(kind, mode):
 
 
 def parse_args(argv):
-    return cliargs.parse_args(argv, fail=fail, doc=__doc__)
+    return cliargs.parse_args(argv, fail=fail, doc=__doc__, outputs=OUTPUTS)
 
 
 def getf(opt, name, default=None):

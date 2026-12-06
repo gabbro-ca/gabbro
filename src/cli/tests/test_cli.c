@@ -414,6 +414,53 @@ int main(void)
         gbcli_free(&a);
     }
 
+    /* a file a parameter names is an input where the registry has an
+     * input row for it (nmo's vel=vrms.rsf): it is no destination and
+     * no side output (found with issue #282). no tool of the tree has
+     * both such a row and an output a parameter names, so the side
+     * output is a key bound here by hand. a parameter with no row
+     * (winselect's drop=, issue #306) is not looked at, and math's
+     * bound files reach the rule through gbcli_open_output_reads. */
+    {
+        char       *v[] = { "nmo", "vel=v.rsf", "in.rsf", "v.rsf" };
+        char       *w[] = { "nmo", "vel=v.rsf", "in.rsf", "out.rsf" };
+        char       *x[] = { "winselect", "drop=v.rsf", "in.rsf", "v.rsf" };
+        char       *y[] = { "math", "in.rsf", "v.rsf" };
+        const char *reads[] = { "u.rsf", "v.rsf" };
+        const char *path;
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, v, &e), 0);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, w, &e), 0);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        CHECK_INT(gb_dict_set(&a.opt, "side", "v.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "side='v.rsf' is also an input or "
+                                       "the output; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(gb_dict_set(&a.opt, "side", "s.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), 0);
+        CHECK_STR(path, "s.rsf");
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("winselect"), 4, x, &e), 0);
+        CHECK_STR(output_of(&a, 1), "v.rsf");
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("math"), 3, y, &e), 0);
+        CHECK_NULL(gbcli_open_output_reads(&a, 1, reads, 2, &e));
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(access("v.rsf", F_OK), -1);
+        gbcli_free(&a);
+    }
+
     /* a dash in the destination slot is the standard stream, not a
      * file named "-". this is what makes `tool a.rsf - | tool -` work. */
     {

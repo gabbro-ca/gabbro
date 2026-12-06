@@ -77,7 +77,7 @@ def fail(msg):
 def parse_args(argv):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); the tool has no bool parameters of its own.'''
-    return cliargs.parse_args(argv, fail=fail, doc=__doc__)
+    return cliargs.parse_args(argv, fail=fail, doc=__doc__, outputs=OUTPUTS)
 
 
 def getf(opt, name, default=None):
