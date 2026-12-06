@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-06 13:02 MST
+Updated 2026-12-06 13:05 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -696,6 +696,8 @@ and input and output digests (ADR 0021). `gb graph --html` is struck:
 verb can never take a tool's name. `gb plan --dot | dot -Tsvg` and
 `gb plan --boxy` serve the interactive-DAG need today, and
 `gb plan --html` is the spelling if one is ever built.*
+
+*Amended 2026-12-06 13:05 MST, the maintainer's ruling of 2026-12-06 about 12:45 MST on issue #246 ("amend plan now"): `gb run` as built takes neither `--dry-run` nor `--force`, and the list above stands as the plan of its day. `gb plan` took the place of `--dry-run`: it prints what would run, and why, and starts nothing. Three things come in 1.1: targets (`gb run T ...` brings the named targets and what they read up to date and nothing else), `--force` (a finished task run again, defined as `gb clean --targets T` followed by `gb run T`), and `--verbose` (each task's command printed as it starts). Until then `gb run` brings the whole flow up to date and refuses each of the three as an unrecognized argument, at exit 2; `docs/help.md` states the limit, and `docs/m8r-differences.md` gives the lines that serve meanwhile (to make one output again, `gb clean --targets out.rsf` and then `gb run`). Nothing is built by this amendment.*
 
 `gb plan --dot | dot -Tsvg` must work. It is the single most useful debugging tool you will ship.
 
