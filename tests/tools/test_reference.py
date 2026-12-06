@@ -13105,6 +13105,132 @@ def test_pickpanel_ridge(build, work):
     check('pickpanel R6 a refusal leaves nothing behind', not (work / 'rg_refused.rsf').exists())
 
 
+## ---- pickpanel nfac= -----------------------------------------------
+## the second floor of the guided maximum, in units of the panel's own
+## noise floor, 1/sqrt(m) for m live traces (issue #70; D7 and sect. 3
+## of docs/specs/surface-wave-v1.md). the panel is the spec's example:
+## 131 traces, a global maximum of 0.25, so qmin=0.3 cuts at 0.075,
+## below the noise floor of 0.0874, and keeps the two bins at 0.08.
+
+NF_RIDGE = [0.05, 0.08, 0.12, 0.2, 0.25, 0.2, 0.12, 0.08, 0.05]
+
+
+def nf_panel(work, tag, keys):
+    """a ridge of the values NF_RIDGE at 350 over a background of 0.01,
+    with the header keys given."""
+    nk, nv = len(NF_RIDGE), 11
+    arr = np.full((nv, nk), 0.01, dtype='=f4')
+    arr[5, :] = NF_RIDGE
+    pin = work / f'nf_{tag}.rsf'
+    with rsf.create(pin, axes=[rsf.Axis(nk, 0.5, 1.0, 'Frequency', 'Hz'),
+                               rsf.Axis(nv, 50.0, 100.0, 'Velocity', 'm/s')],
+                    data_format='native_float', keys=keys) as w:
+        w.array[:] = arr
+    return pin
+
+
+def test_pickpanel_nfac(build, work):
+    coh  = {'dispersion_live': '131', 'dispersion_norm': 'y',
+            'dispersion_fnorm': 'n'}
+    pin  = nf_panel(work, 'coh', coh)
+    cur  = work / 'nf_curve.rsf'
+    on   = lambda lo, hi: [350.0 if lo <= k <= hi else 0.0
+                           for k in range(len(NF_RIDGE))]
+    for args, want, why in [
+        (['qmin=0.3'],             on(1, 7), 'qmin=0.3 alone cuts at 0.075 and '
+                                             'keeps the bins at 0.08, under the noise floor'),
+        (['qmin=0.3', 'nfac=1'],   on(2, 6), 'nfac=1 beside it cuts at 1/sqrt(131)'),
+        (['nfac=1'],               on(2, 6), 'nfac=1 alone cuts there too'),
+        (['nfac=0.9'],             on(1, 7), 'nfac=0.9 cuts at 0.0786, under 0.08'),
+        (['qmin=0.6', 'nfac=1'],   on(3, 5), 'the larger floor decides, here qmin=0.6'),
+        (['qmin=0.3', 'nfac=1.5'], on(3, 5), 'the larger floor decides, here nfac=1.5'),
+        (['nfac=3'],               on(1, 0), 'a seed under the floor gives no curve'),
+    ]:
+        p   = run(build, 'pickpanel', *args, pin, out=cur)
+        got = read_output(cur).ravel().tolist() if p.returncode == 0 else None
+        check(f'pickpanel nfac: {why}', got == want and p.stderr == '',
+              f'exit {p.returncode}: {got} {p.stderr!r}')
+
+    ## the default sets no floor and reads no key: a panel with none of
+    ## them gives the picks it gave, with nfac=0 written out or not
+    bare = nf_panel(work, 'bare', {})
+    outs = []
+    for args in ([], ['nfac=0']):
+        p = run(build, 'pickpanel', 'qmin=0.3', *args, bare, out=cur)
+        outs.append(read_output(cur).ravel().tolist() if p.returncode == 0 else None)
+        check(f'pickpanel nfac: a panel with no keys is picked as before'
+              f'{", nfac=0 written out" if args else ""}',
+              outs[-1] == on(1, 7) and p.stderr == '',
+              f'exit {p.returncode}: {outs[-1]} {p.stderr!r}')
+
+    ## a panel made before dispersion wrote how it was normalized has
+    ## the count alone: it is read as a coherence, and one line says so
+    p   = run(build, 'pickpanel', 'nfac=1', nf_panel(work, 'old', {'dispersion_live': '131'}),
+              out=cur)
+    got = read_output(cur).ravel().tolist() if p.returncode == 0 else None
+    check('pickpanel nfac: a panel with the count and no dispersion_norm= is read as '
+          'norm=y, in one line',
+          got == on(2, 6) and p.stderr.count('\n') == 1
+          and 'no dispersion_norm=' in p.stderr and 'norm=y' in p.stderr,
+          f'exit {p.returncode}: {got} {p.stderr!r}')
+
+    ## where the floor has no meaning, or cannot be computed, the
+    ## parameter is refused in one line and nothing is written
+    for tag, keys, args, msg in [
+        ('nolive', {'dispersion_norm': 'y'}, ['nfac=1'], 'the header has no dispersion_live='),
+        ('normn', dict(coh, dispersion_norm='n'), ['nfac=1'],
+         'nfac= has no meaning on a panel made with norm=n'),
+        ('fnormy', dict(coh, dispersion_fnorm='y'), ['nfac=1'],
+         'nfac= has no meaning on a panel made with fnorm=y'),
+        ('coh', coh, ['nfac=-1'], 'nfac=-1 must not be negative'),
+        ('coh', coh, ['method=ridge', 'nfac=1'], 'nfac= belongs to method=guided'),
+    ]:
+        cur.unlink(missing_ok=True)
+        p = run(build, 'pickpanel', *args, nf_panel(work, tag, keys), out=cur)
+        check(f'pickpanel nfac refuses: {msg}',
+              p.returncode == 1 and p.stderr.startswith('pickpanel: ')
+              and msg in p.stderr and p.stderr.count('\n') == 1 and not cur.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    ## [control] the refused panels are picked when nfac= is not given
+    for tag in ('nolive', 'normn', 'fnormy'):
+        p = run(build, 'pickpanel', 'qmin=0.3', work / f'nf_{tag}.rsf', out=cur)
+        check(f'pickpanel nfac: [control] the {tag} panel is picked without nfac=',
+              p.returncode == 0 and read_output(cur).ravel().tolist() == on(1, 7), p.stderr)
+
+    ## the keys as dispersion writes them: a plane wave at 300 m/s on 24
+    ## traces, imaged under each normalization and handed to nfac=
+    tt = np.arange(512) * 0.004
+    xr = np.arange(24) * 10.0 + 20.0
+    q  = (np.pi * 15.0 * (tt[None, :] - 0.5 - xr[:, None] / 300.0)) ** 2
+    gat, pan = work / 'nf_gather.rsf', work / 'nf_disp.rsf'
+    write_input(gat, ((1.0 - 2.0 * q) * np.exp(-q)).astype('=f4'),
+                [rsf.Axis(512, 0.004, 0.0, 'Time', 's'),
+                 rsf.Axis(24, 10.0, 20.0, 'Offset', 'm')])
+    for args, norm, fnorm, refused in [([], 'y', 'n', None),
+                                       (['norm=n'], 'n', 'n', 'made with norm=n'),
+                                       (['fnorm=y'], 'y', 'y', 'made with fnorm=y')]:
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=101', 'fmin=5',
+                'fmax=30', *args, gat, out=pan)
+        hdr = rsf.RsfFile(pan).header if p.returncode == 0 else {}
+        check(f'dispersion {" ".join(args) or "by default"} writes dispersion_norm={norm} '
+              f'and dispersion_fnorm={fnorm} beside dispersion_live=',
+              hdr.get('dispersion_norm') == norm and hdr.get('dispersion_fnorm') == fnorm
+              and hdr.get('dispersion_live') == '24',
+              f'{hdr.get("dispersion_norm")!r} {hdr.get("dispersion_fnorm")!r} {p.stderr!r}')
+        cur.unlink(missing_ok=True)
+        p = run(build, 'pickpanel', 'nfac=2', pan, out=cur)
+        if refused is None:
+            pk = read_output(cur).ravel() if p.returncode == 0 else np.zeros(1)
+            check('pickpanel nfac=2 picks the coherence panel of dispersion at 300 m/s, '
+                  'with nothing on stderr',
+                  p.returncode == 0 and p.stderr == '' and np.any(pk > 0)
+                  and np.all(np.abs(pk[pk > 0] - 300.0) <= 5.0), p.stderr)
+        else:
+            check(f'pickpanel nfac=2 refuses the panel of dispersion {args[0]}',
+                  p.returncode == 1 and refused in p.stderr and not cur.exists(),
+                  f'exit {p.returncode}: {p.stderr!r}')
+
+
 ## ---- pickpanel refout= ---------------------------------------------
 ## the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan
 ## and eikonal (issue #269; docs/specs/surface-wave-v1.md sect. 3):
@@ -15275,6 +15401,7 @@ def main():
         test_pickheatmap(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
+        test_pickpanel_nfac(build, work)
         test_zerocross(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)

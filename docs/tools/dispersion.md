@@ -28,7 +28,8 @@ mode travels at c under norm=y. That count is, per frequency and
 under either norm=, the traces whose spectrum is nonzero there,
 since a dead trace adds nothing to the sum (Park, Miller and Xia
 1998); the fewest at any frequency is written to the output header
-as dispersion_live=. Offsets enter
+as dispersion_live=, and norm= and fnorm= as dispersion_norm= and
+dispersion_fnorm=. Offsets enter
 by magnitude, so either branch of a virtual-shot gather images the
 same moveout; where the offsets carry both signs, offsets= says
 which to image, fold, causal (positive offsets) or acausal
