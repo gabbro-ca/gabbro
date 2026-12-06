@@ -1473,6 +1473,85 @@ def test_interleave_named_input(build, work):
                        lambda x, y: np.stack([x, y], axis=1).reshape(8, 6))
 
 
+## ---- the output beside an input -i names ---------------------------
+## with the input named by -i or input=, the first positional of a tool
+## of one input and an output is the output, as out= would name it. it
+## used to go unread: the result went to the standard output and the
+## file was never made, without a word (found with issue #282). tools of
+## different families, and velbody for the python-backed ones, which
+## always read it so [control]; velbody says what it did on stderr, and
+## the same-file rule of the C tools is not its own.
+
+def test_named_input_output(build, work):
+    v = ns_field(11)
+    ns_write(work / 'no_v.rsf', v, ns_axes(v.shape))
+    x = work / 'no_x.rsf'
+    run(build, 'spike', 'n1=40', 'n2=6', 'k1=7', 'mag=3', 'pack=y', out=x)
+    flt = work / 'no_f.rsf'
+    run(build, 'spike', 'n1=3', 'pack=y', out=flt)
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+
+    def raw(tool, *args):
+        """run() with the standard output as bytes: before the fix it
+        held the result, which is no text."""
+        return subprocess.run([str(Path(build) / 'gb'), tool] + [str(a) for a in args],
+                              stdin=subprocess.DEVNULL, capture_output=True, env=env)
+
+    velb = ['op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=200', 'r2=320']
+    for tool, args, src, control in [('scale', ['dscale=2'], x, ''),
+                                     ('window', ['n1=5', 'f1=4'], x, ''),
+                                     ('smooth', ['rect1=3'], x, ''),
+                                     ('math', ['result=2*input'], x, ''),
+                                     ('velbody', velb, work / 'no_v.rsf', '[control] ')]:
+        ref, out = work / f'no_{tool}_ref.rsf', work / f'no_{tool}_out.rsf'
+        p    = raw(tool, *args, 'pack=y', src, ref)
+        want = ref.read_bytes() if p.returncode == 0 and ref.exists() else None
+        for what, argv in [('-i x out', ['-i', src, out]),
+                           ('input=x out', [f'input={src}', out]),
+                           ('out -i x', [out, '-i', src])]:
+            out.unlink(missing_ok=True)
+            p = raw(tool, *args, 'pack=y', *argv)
+            check(f'{control}{tool} {what} writes out, the bytes {tool} x out writes, and '
+                  f'nothing on stdout',
+                  want is not None and p.returncode == 0 and p.stdout == b''
+                  and (p.stderr == b'' or control) and out.exists()
+                  and out.read_bytes() == want,
+                  f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, '
+                  f'out {"there" if out.exists() else "not there"}: {p.stderr[:200]!r}')
+        ## the same-file rule holds for that positional, and a second is one too many
+        keep = Path(src).read_bytes()
+        if not control:
+            p = raw(tool, *args, '-i', src, src)
+            check(f'{tool} -i x x refuses an output that is its input',
+                  p.returncode == 1 and p.stdout == b'' and b'is also an input' in p.stderr
+                  and Path(src).read_bytes() == keep,
+                  f'exit {p.returncode}: {p.stderr[:200]!r}')
+        extra = work / 'no_extra.rsf'
+        for f in (out, extra):
+            f.unlink(missing_ok=True)
+        p = raw(tool, *args, '-i', src, out, extra)
+        check(f'{control}{tool} -i x out extra is refused, and writes nothing',
+              p.returncode == 1 and p.stdout == b'' and not out.exists()
+              and not extra.exists(),
+              f'exit {p.returncode}, {len(p.stdout)} bytes on stdout, extra '
+              f'{"there" if extra.exists() else "not there"}: {p.stderr[:200]!r}')
+        ## with no positional the output is still the standard output
+        p = raw(tool, *args, 'pack=y', '-i', src)
+        if tool != 'velbody':
+            check(f'[control] {tool} -i x alone writes to the standard output',
+                  p.returncode == 0 and len(p.stdout) > 0, p.stderr[:200])
+
+    ## [control] tools of two inputs keep their refusal with -i
+    for tool, msg in [('convolve', 'two inputs: the data and the filter'),
+                      ('correlate', 'two inputs to correlate')]:
+        out = work / f'no_{tool}_out.rsf'
+        p   = raw(tool, '-i', x, flt, out)
+        check(f'[control] {tool} -i x f out is refused as before',
+              p.returncode == 1 and p.stdout == b'' and not out.exists()
+              and p.stderr.decode() == f'{tool}: {msg}\n',
+              f'exit {p.returncode}: {p.stderr[:200]!r}')
+
+
 ## ---- math ----------------------------------------------------------
 
 def test_math(build, work):
@@ -15333,6 +15412,7 @@ def main():
         test_cat_named_input(build, work)
         test_add_named_input(build, work)
         test_interleave_named_input(build, work)
+        test_named_input_output(build, work)
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)

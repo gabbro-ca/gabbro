@@ -802,6 +802,12 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
 
     *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    /* with the input named by -i or input= the positionals begin one
+     * place later: the first is the destination of a tool whose input
+     * comes before it. it was looked for one place on, so the result
+     * went to the standard output and the file named was never made,
+     * without a word (found with issue #282). */
+    if (pos_idx > 0 && gbcli_has(a, "input")) pos_idx--;
     /* a positional past the destination is never read: a typo, or a
      * third file the tool has no slot for, and it is refused rather
      * than ignored. */
