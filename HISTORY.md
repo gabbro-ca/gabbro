@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e6f58cf0` (2026-12-05) orphans: --remove names the directories it read and warns of moved headers, and --read DIR adds to them
 - `f4142151` (2026-12-05) codegen: the generated files after float64-2 merged into round 10
 - `e64bd93e` (2026-12-05) Merge float64-2: float64 through the tools, the second tranche: twenty tools take native_double (second pull request of #195) (#343); HISTORY kept newest first
 - `cd82b9c4` (2026-12-05) Merge install-tree-pages: the pages say cmake --install also places the shared libgb, and a check holds the two install trees to that one difference (closes #299); HISTORY kept newest first
