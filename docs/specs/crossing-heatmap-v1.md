@@ -1,6 +1,20 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-04 00:11 MST
+Updated 2026-12-05 23:26 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `zerocross` now reads the only block of a volume of one
+block and one name, whatever the name, and takes the kernel of its
+name as it does for a block given by index (D14): a lone RR reads
+with `dj1` unless `kernel=` says otherwise, which is refused, and
+`self` reads with `j0` or the `kernel=` given. Several blocks with no
+ZZ are refused as before, in a line that now ends with the values to
+give. Both refusals of issue #368 stay, and a `block=` that is given
+behaves as before (ADR 0072, the amendment of 2026-12-05). Z10 holds
+it.
 
 **Changed 2026-12-04 00:11 MST, issue #368: `zerocross` takes the kernel of a
 block given by index from its name, and refuses a list that no longer
@@ -533,7 +547,13 @@ $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
   under `kernel=j0`; RR by name, by index, and by index with
   `kernel=dj1` on a volume with no list give Z5's bytes; a list of
   two names over one block, as `window n4=1` leaves it, is refused
-  for the default block and for `block=RR`.
+  for the default block and for `block=RR`. Added 2026-12-05,
+  issue #270: a volume whose only block is `self` reads with no
+  `block=` in the bytes of `block=self` and `block=0`, and
+  `block=ZZ` is refused there as before; two blocks named NN and EE
+  are refused with no `block=` in a line that ends with the values
+  to give; a lone RR block with no `block=` gives Z5's bytes, and
+  `kernel=j0` is refused for it.
 
 By hand, the program itself: the maintainer's repository carries
 `DELIVERABLES/src/bessel_disp.c`, the same program moved onto libgb

@@ -176,10 +176,14 @@ static const gb_param params_backproject[] = {
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "block",   "string", NULL,
-      "the block stacked, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0); a volume whose xcorr_blocks= holds "
-      "another count of names than it has blocks, as a window of "
-      "axis 4 leaves, is refused", NULL },
+      "the block stacked, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL },
     { "flo",     "float",  "none",
       "the band's low corner, Hz; must be given", NULL },
     { "fhi",     "float",  "none",
@@ -228,7 +232,7 @@ static const char desc_backproject[] =
     "(docs/specs/source-location-v1.md). The input is what xcorr\n"
     "domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,\n"
     "masters on axis 3, blocks on axis 4, every station a master (n3 =\n"
-    "n2), block= by the name in xcorr_blocks= (default ZZ) or by index;\n"
+    "n2), block= by name (default ZZ, or the only block) or by index;\n"
     "recs= is the station coordinates (n1 = 2, x and y in metres). Per\n"
     "pair, master m and receiver r above it at distance d between dmin=\n"
     "and dmax= (a pair of stations at one point, whose lag is zero for\n"
@@ -1706,10 +1710,14 @@ static const gb_param params_eikonal[] = {
       "stack's moveout, the continuity's reduced time and the "
       "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0); a volume whose xcorr_blocks= holds "
-      "another count of names than it has blocks, as a window of "
-      "axis 4 leaves, is refused", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL },
     { "fmin",            "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL },
     { "fmax",            "float",  "none",
@@ -1860,7 +1868,7 @@ static const char desc_eikonal[] =
     "cycle is fixed by continuity outward from the source. The input is\n"
     "what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in metres);\n"
     "ref= is the reference phase velocity c(f), pickdisp's curve\n"
     "(pickpanel refout= writes one), and must be given. Per source and\n"
@@ -2333,10 +2341,14 @@ static const gb_param params_ftan[] = {
       "pairs shorter than nwl= wavelengths and sets the stack's "
       "moveout and radius; must be given", NULL },
     { "block",     "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0); a volume whose xcorr_blocks= holds "
-      "another count of names than it has blocks, as a window of "
-      "axis 4 leaves, is refused", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL },
     { "fmin",      "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL },
     { "fmax",      "float",  "none",
@@ -2435,7 +2447,7 @@ static const char desc_ftan[] =
     "block, phi0= carrying the block's phase offset. The input is what\n"
     "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis\n"
     "2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in\n"
     "metres); ref= is the reference phase velocity c(f), pickdisp's\n"
     "curve (pickpanel refout= writes one; linear between its points, its\n"
@@ -2501,6 +2513,10 @@ static const gb_input inputs_ftan[] = {
 static const gb_example examples_ftan[] = {
     { "A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0,
+      NULL, NULL },
+    { "A volume whose only block is named self, as xcorr names one component, needs no block=",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "put xcorr_blocks=self |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
       "0:          1000         1000         1000         1000", 0,
       NULL, NULL },
     { "The reference must be given",
@@ -4022,10 +4038,14 @@ static const gb_param params_pairasym[] = {
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "block",  "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0); a volume whose xcorr_blocks= holds "
-      "another count of names than it has blocks, as a window of "
-      "axis 4 leaves, is refused", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL },
     { "flo",    "float",  "none",
       "the band's low corner, Hz; must be given", NULL },
     { "fhi",    "float",  "none",
@@ -4054,7 +4074,7 @@ static const char desc_pairasym[] =
     "themselves (docs/specs/source-location-v1.md). The input is what\n"
     "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates as xcorr takes them (n1 = 2,\n"
     "x and y in metres). Per pair, master m and receiver r above it at\n"
     "distance d between dmin= and dmax=, the correlation is band passed\n"
@@ -4198,11 +4218,16 @@ static const gb_param params_pickdisp[] = {
     { "minpicks", "int",    "4",
       "a pair with fewer picks is dropped", NULL },
     { "block",    "string", NULL,
-      "the block picked, by name from xcorr_blocks= (default ZZ) or "
-      "by index (default 0); a block given by index meets the "
-      "kernel of its name in the list; a volume whose xcorr_blocks= "
-      "holds another count of names than it has blocks, as a window "
-      "of axis 4 leaves, is refused", NULL },
+      "the block picked, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a block given by index, "
+      "or read as the only block, meets the kernel of its name in "
+      "the list; a volume whose xcorr_blocks= holds another count "
+      "of names than it has blocks, as a window of axis 4 leaves, "
+      "is refused", NULL },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
       "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "
@@ -4247,8 +4272,8 @@ static const char desc_pickdisp[] =
     "falls back; tier=1 and tier=2 force one. The input\n"
     "is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\n"
     "on axis 2, masters on axis 3, blocks on axis 4; v1 needs every\n"
-    "station as a master (n3 = n2) and takes block= by the name in\n"
-    "xcorr_blocks= (default ZZ) or by index, with kernel= (ADR\n"
+    "station as a master (n3 = n2) and takes block= by name (default\n"
+    "ZZ, or the only block) or by index, with kernel= (ADR\n"
     "0072). recs= is the station\n"
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
@@ -7052,12 +7077,16 @@ static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
-    { "block",     "string", "ZZ when the blocks are named, else 0",
-      "the block, by its name in xcorr_blocks= or by index; a block "
-      "given by index takes the kernel of its name in the list; RT, "
-      "TR, ZT and TZ are refused, having no diffuse-field kernel; a "
-      "volume whose xcorr_blocks= holds another count of names than "
-      "it has blocks, as a window of axis 4 leaves, is refused", NULL },
+    { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
+      "the block, by its name in xcorr_blocks= or by index; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a block given by index, "
+      "or read as the only block (xcorr names the block of one "
+      "component self), takes the kernel of its name in the list; "
+      "RT, TR, ZT and TZ are refused, having no diffuse-field "
+      "kernel; a volume whose xcorr_blocks= holds another count of "
+      "names than it has blocks, as a window of axis 4 leaves, is "
+      "refused", NULL },
     { "kernel",    "enum",   "j0",
       "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - "
       "J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a "
@@ -7128,8 +7157,8 @@ static const char desc_zerocross[] =
     "maintainer's own unpublished program for that chain (the program,\n"
     "below), for pickheatmap. The input is what xcorr writes: lag on\n"
     "axis 1, receivers on axis 2, masters on axis 3 (every station a\n"
-    "master), blocks on axis 4, block= by the name in\n"
-    "xcorr_blocks= (default ZZ) or by index; recs= is the station\n"
+    "master), blocks on axis 4, block= by name (default ZZ, or the\n"
+    "only block) or by index; recs= is the station\n"
     "coordinates (n1 = 2, x and y in metres). Every pair between dmin= and\n"
     "dmax= metres is taken in the program's order, master i3 and the\n"
     "receivers i2 below it. Its trace is folded about zero lag (fold=even,\n"

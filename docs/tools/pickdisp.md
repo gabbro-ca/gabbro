@@ -19,8 +19,8 @@ third_party/seislib). tier=auto tries the ridge and
 falls back; tier=1 and tier=2 force one. The input
 is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
 on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
-station as a master (n3 = n2) and takes block= by the name in
-xcorr_blocks= (default ZZ) or by index, with kernel= (ADR
+station as a master (n3 = n2) and takes block= by name (default
+ZZ, or the only block) or by index, with kernel= (ADR
 0072). recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
@@ -117,7 +117,7 @@ data only.
 | `nstep=` | int | 6 | tier 2: steps in the geometric x-step schedule |
 | `maxiter=` | int | 4 | tier 2: refinement passes with the reference blended toward the picks |
 | `minpicks=` | int | 4 | a pair with fewer picks is dropped |
-| `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0); a block given by index meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
+| `block=` | string | `-` | the block picked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block, meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `qout=` | string | `-` | the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/&#124;S_k&#124; exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside |
 | `qfloor=` | float | off | drop a tier 1 pair whose mean quality over its picks (qout=) is under this, named on stderr, without trying the fallback on it; between -1 and 1. There is no default floor: on the synthetics of docs/design/critic-review-2026-09-26.md, noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 and above, which is guidance for choosing one, not a value to copy |
 | `repick=` | bool | false | re-pick a tier 1 column more than half a cycle from ref= on the reference's branch, held to jump= against it, and move a fallback curve more than a cycle from it to the zero-crossing branch nearest it, rather than keep the walked picks; stderr counts both. Only for a reference within half a cycle of the pair's true curve, as one picked from these data can be; a poorer one pulls correct picks onto its own branch, so it is off by default |

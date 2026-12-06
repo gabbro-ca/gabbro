@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6aa75d8e` (2026-12-05) passive readers: with no block=, the only block of a volume is read, and several blocks with no ZZ are refused with the values to give
 - `169a259c` (2026-12-05) codegen: the generated tools.json after fix-ddreloc-faces merged into f-batch-1
 - `ba1cb2d2` (2026-12-05) Merge fix-ddreloc-faces into f-batch-1: ddreloc counts the events held on a face or on the ground limit, leaves out an event of hypo= over a column with no ground, and pairs no event left out (part of #229); HISTORY kept newest first
 - `18fb581d` (2026-12-05) Merge flow-plan-checks into f-batch-1: a plain task of a tool whose positionals are all inputs names its output with output= (#416), and the cookbook and docstring follow-ups; HISTORY kept newest first

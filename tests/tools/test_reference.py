@@ -7729,6 +7729,20 @@ def test_pickdisp_kernel(build, work):
         len({read_output(o).tobytes() for o in outs.values()}) == 1
     check('pickdisp K6 RR by name, by index, and by index with no list: the same bytes', same)
     stale_blocks(build, work, 'pd_k6', src1, 'pickdisp', *base6, out=outk)
+    ## issue #270: the only block is read with no block=, and meets its
+    ## kernel by its name: a lone RR is refused under kernel=j0 and read
+    ## under kernel=dj1, in the bytes block=RR gives above
+    lone_block(build, work, 'pd_k6', src1, 'pickdisp', *base6, 'kernel=dj1')
+    srcr, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', names='RR', name='pd_vol_kr.rsf')
+    p = run(build, 'pickdisp', *base6, srcr, out=outk)
+    check('pickdisp K6 refuses a lone RR block, read with no block=, under kernel=j0',
+          p.returncode == 1 and 'block RR reads with kernel=dj1, not kernel=j0' in p.stderr,
+          p.stderr[-300:])
+    outr = work / 'pd_k6_lone.rsf'
+    p = run(build, 'pickdisp', *base6, 'kernel=dj1', srcr, out=outr)
+    check('pickdisp K6 reads a lone RR block with no block= under kernel=dj1: the same bytes',
+          p.returncode == 0 and same and
+          read_output(outr).tobytes() == read_output(outs['name']).tobytes(), p.stderr[-300:])
 
 
 ## ---- raytomo ---------------------------------------------------------
@@ -8275,6 +8289,48 @@ def stale_blocks(build, work, tag, vol, tool, *args, out=None):
               pw.stderr + p.stderr)
 
 
+def lone_block(build, work, tag, vol, tool, *args):
+    '''
+    Issue #270: vol, a volume of one block with no list, put as the one
+    block self, as gbxcorr names the block of one component. The tool
+    must read it with no block=, in the bytes block=self and block=0
+    give, and still refuse block=ZZ when it is given. The same block
+    twice under the names NN and EE, several blocks and no ZZ, must be
+    refused with no block= in one line that ends with the values to
+    give.
+    '''
+    f   = rsf.RsfFile(vol)
+    v   = np.array(f.array)
+    one = work / f'{tag}_self.rsf'
+    with rsf.create(one, axes=list(f.axes[:3]), data_format='native_float',
+                    keys={'xcorr_blocks': 'self'}) as w:
+        w.array[:] = v.reshape(w.array.shape)
+    outs = {}
+    for blk in ('', 'block=self', 'block=0'):
+        outs[blk] = work / f'{tag}_self_{len(outs)}.rsf'
+        p = run(build, tool, *args, *blk.split(), one, out=outs[blk])
+        check(f'{tool} reads a volume whose only block is self with {blk or "no block="} '
+              '(issue #270)', p.returncode == 0, p.stderr[-300:])
+    check(f'{tool} the only block with no block=, by name and by index: the same bytes',
+          all(o.exists() for o in outs.values()) and
+          len({read_output(o).tobytes() for o in outs.values()}) == 1)
+    zz = work / f'{tag}_self_refused.rsf'
+    p  = run(build, tool, *args, 'block=ZZ', one, out=zz)
+    check(f'{tool} refuses block=ZZ, given, where the only block is self, as before',
+          p.returncode == 1 and 'block=ZZ is not among' in p.stderr, p.stderr[-300:])
+    two = work / f'{tag}_nn_ee.rsf'
+    with rsf.create(two, axes=list(f.axes[:3]) + [rsf.Axis(2, 1.0, 0.0, 'Block', None)],
+                    data_format='native_float', keys={'xcorr_blocks': 'NN,EE'}) as w:
+        w.array[:] = np.stack([v, v]).reshape(w.array.shape)
+    p     = run(build, tool, *args, two, out=zz)
+    lines = p.stderr.strip().splitlines()
+    check(f'{tool} refuses several blocks and no ZZ with no block=, and ends with the values '
+          'to give (issue #270)',
+          p.returncode == 1 and len(lines) == 1 and lines[0].startswith(f'{tool}: ') and
+          lines[0].endswith('the default ZZ is not among NN,EE: give block= one of those '
+                            'names, or an index from 0 to 1'), p.stderr[-300:])
+
+
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
     '''every pair's wavelet at +d/v0 (sides='+'), or at both +-d/v0 (sides='+-'),
     the station swap filled as the time reverse.'''
@@ -8367,6 +8423,7 @@ def test_pairasym(build, work):
           and np.allclose(read_output(o_a).reshape(-1, 9), got, rtol=1e-6),
           pa.stderr + pb.stderr)
     stale_blocks(build, work, 'sl_s3', vp, 'pairasym', f'recs={rp}', *band, out=out2)
+    lone_block(build, work, 'sl_s3', vp, 'pairasym', f'recs={rp}', *band)
     ## a volume whose masters are not every station refuses
     vpm = sl_volume(work, 's3m', vol[:2], o1, dt)
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
@@ -8620,6 +8677,8 @@ def test_backproject(build, work):
     stale_blocks(build, work, 'sl_s6', vp, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4',
                  'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500',
                  out=work / 'sl_s6_refused.rsf')
+    lone_block(build, work, 'sl_s6', vp, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4',
+               'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500')
     peaks = read_output(pk).reshape(-1, 6)
     row   = peaks[1]
     check('backproject S6 the map at the source velocity peaks at the source node',
@@ -10917,6 +10976,8 @@ def test_ftan(build, work):
         return
     stale_blocks(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
                  'fmax=1', 'nf=1', *win, out=work / 'ft_f1_refused.rsf')
+    lone_block(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+               'fmax=1', 'nf=1', *win)
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -11480,6 +11541,7 @@ def test_eikonal(build, work):
                   f'{np.abs(g - ref[k]).max()}')
     stale_blocks(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
                  out=work / 'ek_e1_refused.rsf')
+    lone_block(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}')
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',
@@ -12972,6 +13034,21 @@ def test_zerocross(build, work):
           all(got10[t][k].tobytes() == g5[k].tobytes() for t in got10 for k in g5))
     stale_blocks(build, work, 'zc_z10', paths2['vol'], 'zerocross', f'recs={paths["recs"]}',
                  out=work / 'zc_refused.rsf')
+    ## issue #270: the only block is read with no block=, and takes the
+    ## kernel of its name: a lone RR reads with dj1, Z5's bytes, and
+    ## kernel=j0 is refused for it
+    lone_block(build, work, 'zc_z10', paths2['vol'], 'zerocross', f'recs={paths["recs"]}')
+    lone = {'vol': work / 'zc_rr_lone.rsf', 'recs': paths2['recs']}
+    pl = run(build, 'put', 'xcorr_blocks=RR', paths2['vol'], out=lone['vol'])
+    p, gl = zc_run(build, work, 'z10lone', lone, *base, 'smin=0')
+    check('zerocross Z10 a lone RR block with no block= reads with dj1: Z5\'s bytes',
+          pl.returncode == 0 and gl is not None and g5 is not None and
+          all(gl[k].tobytes() == g5[k].tobytes() for k in g5), pl.stderr + p.stderr)
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'kernel=j0', lone['vol'],
+            out=work / 'zc_refused.rsf')
+    check('zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=',
+          p.returncode == 1 and 'block RR reads with kernel=dj1, not kernel=j0' in p.stderr,
+          p.stderr)
 
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---

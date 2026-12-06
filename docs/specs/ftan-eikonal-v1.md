@@ -1,6 +1,17 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-05 21:41 MST
+Updated 2026-12-05 23:26 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `ftan` and `eikonal` now read the only block of a volume of
+one block and one name, whatever the name. Several blocks with no ZZ
+are refused as before, in a line that now ends with the values to
+give. The refusal of issue #368 stays, and a `block=` that is given
+behaves as before (sect. 2; ADR 0072, the amendment of 2026-12-05).
+F1 and E1 hold it, and an example in `ftan`'s manual.
 
 **Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
 blocks is refused.**
@@ -84,7 +95,12 @@ This section states what the tool reads and writes.
 **The correlation volume**: what `xcorr domain=time` writes, lag on
 axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
-`block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
+`block=` by the name in `xcorr_blocks=` or by index, and with no
+`block=` `ZZ` where the list names it, the only block of a volume of
+one block whatever its name (`xcorr` names the block of one component
+`self`), or block 0 where the header has no list, several blocks with
+no `ZZ` being refused in a line that ends with the values to give
+(issue #270):
 `pickdisp`'s reading, unchanged, which refuses a list with another
 count of names than the volume has blocks, as a window of axis 4
 leaves (issue #368). `recs=`: float (or double: `ftan` below,

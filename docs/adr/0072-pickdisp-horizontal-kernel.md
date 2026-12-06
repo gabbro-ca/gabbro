@@ -1,6 +1,7 @@
 # ADR 0072: Two-station picking reads RR and TT with the $J_0 - J_2$ kernel; ZR and RZ wait for their sign
 
 **Status:** accepted, as proposed; amended 2026-12-04 (issue #368, below)
+and 2026-12-05 (issue #270, below)
 **Date:** 2026-11-15 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
 **Supersedes:** ADR 0060 (two-station picking uses the vertical-component branches only)
@@ -10,7 +11,7 @@ and D5, `docs/specs/surface-wave-v1.md` D6,
 sect. 8 (the mixed components), `third_party/seislib/MANIFEST.toml`,
 `docs/specs/ftan-eikonal-v1.md`
 
-Updated 2026-12-04 00:11 MST
+Updated 2026-12-05 23:26 MST
 
 ## Context
 
@@ -99,7 +100,9 @@ nothing pins.
    curves' header records `pickdisp_kernel=`, in the spirit of
    surface-wave D6. Amended 2026-12-04 for a block given by index
    that the list names, and for a list that no longer matches its
-   blocks (issue #368): see the amendment below.
+   blocks (issue #368): see the amendment below. Amended 2026-12-05
+   for the block read when `block=` is not given (issue #270): see
+   the second amendment below.
 6. **ZR and RZ wait.** The sign of their $J_1$ follows the
    Rayleigh wave's sense of motion. Tier 1's far-field phase and
    tier 2's crossing directions both need that sign. Over a strong
@@ -187,3 +190,49 @@ no `kernel=`, read with the kernel of the block's name: a changed
 behaviour, stated in the changelog. The tests are `pickdisp` K5 and K6, `zerocross`
 Z10, and a check in the groups of `pairasym` (S3), `backproject`
 (S6), `ftan` (F1) and `eikonal` (E1).
+
+## Amendment, 2026-12-05 23:26 MST: the block read when `block=` is not given
+
+**Ruled** by the maintainer on 2026-12-05 22:43 MST: read the only
+block when `block=` is not given, and name the choices when the
+volume has several blocks and none is ZZ; both guards of the
+amendment above stay (issue #270).
+
+**New evidence.** `xcorr` of one component, the first usage line of
+its manual, writes one block and names it `self`. Every reader took
+ZZ when `block=` was not given and the header named its blocks, so
+`ftan`, `pickdisp`, `zerocross`, `eikonal`, `pairasym` and
+`backproject` each refused the simplest passive chain with
+"block=ZZ is not among self" (the new-user trial of 2026-12-03). A
+volume of one block leaves nothing to choose, so the refusal stopped
+input that cannot be misread.
+
+**Amendment.**
+
+- When `block=` is not given and `xcorr_blocks=` holds one name over
+  one block, every reader takes that block, whatever its name. A
+  volume whose list names ZZ reads ZZ, and a volume with no list
+  reads block 0, both as before.
+- The block read this way meets the kernel of its name exactly as if
+  the name had been given. `pickdisp` refuses a lone RR or TT under
+  `kernel=j0` and reads it under `kernel=dj1` with no `block=`, and
+  `zerocross` takes `dj1` for it when `kernel=` is not given. `self`
+  and an unrotated name stay the user's to match.
+- When `block=` is not given and the volume has several blocks, none
+  of them ZZ, the refusal ends with the values to give: the names in
+  the list, or an index from 0 to the last block.
+- A list whose count of names is not the count of blocks is refused
+  first, as the amendment above has it, so a window of axis 4 that
+  kept every name over one block is refused for the default block
+  as before.
+- A `block=` that is given reads, or is refused, as before; that
+  includes `block=ZZ` on a volume whose only block is `self`.
+
+**Consequences.** No volume that was read reads differently: what
+changes at exit 0 is a volume that was refused. `pickdisp`'s
+"kernel=dj1 reads RR or TT: name the block with block=" now applies
+where the default block is ZZ, since a lone RR or TT block needs no
+`block=`. The tests are a check on an `xcorr_blocks=self` volume in
+the groups of `pickdisp` (K6), `zerocross` (Z10), `pairasym` (S3),
+`backproject` (S6), `ftan` (F1) and `eikonal` (E1), a lone RR block
+in K6 and Z10, and an example in `ftan`'s manual.

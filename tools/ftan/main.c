@@ -172,14 +172,19 @@ static size_t list_item(const char *names, int idx, const char **p)
 
 /* the block named or numbered by blk among nblk, pickdisp's rule; a
  * list whose count of names is not nblk, as a window of axis 4
- * leaves, is refused (issue #368). bname gets the block's name in
- * the list, or "" when the volume has none */
+ * leaves, is refused (issue #368). with no block= (blk null) it is
+ * ZZ where the list names it, the only block of a volume of one
+ * block whatever its name, and block 0 where there is no list;
+ * several blocks with no ZZ are refused with the values to give
+ * (issue #270). bname gets the block's name in the list, or "" when
+ * the volume has none */
 static int block_index(const char *src, const char *names, const char *blk, int nblk,
                        int n4, char *bname, size_t nbn)
 {
-    int ib = -1;
+    int ib = -1, given = (blk != NULL);
 
     if (bname != NULL && nbn > 0) bname[0] = '\0';
+    if (!given) blk = names ? "ZZ" : "0";
     if (names != NULL) {
         const char *p;
         size_t      lb = strlen(blk);
@@ -198,6 +203,15 @@ static int block_index(const char *src, const char *names, const char *blk, int 
             size_t ln = list_item(names, idx, &p);
 
             if (ln == lb && strncmp(p, blk, lb) == 0) { ib = idx; break; }
+        }
+        if (ib < 0 && !given) {
+            if (nblk > 1) {
+                fprintf(stderr, PROG ": block= is not given and the default ZZ is not among %s: "
+                        "give block= one of those names, or an index from 0 to %d\n", names,
+                        nblk - 1);
+                return -1;
+            }
+            ib = 0;
         }
     }
     if (ib < 0) {
@@ -419,7 +433,7 @@ int gb_tool_ftan(int argc, char **argv)
     }
     if (nt > (1 << 26)) { rc = fail_msg("the lag axis is too long"); goto done; }
     (void)gb_get_string(in, "xcorr_blocks", &names);
-    blk = gbcli_str(&a, "block", names ? "ZZ" : "0");
+    blk = gbcli_str(&a, "block", NULL);
     ib  = block_index(gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin", names, blk, nblk,
                       nd >= 4 ? gb_axis_get(in, 4).n : 1, NULL, 0);
     if (ib < 0) { rc = 1; goto done; }

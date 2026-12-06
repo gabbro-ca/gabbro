@@ -109,7 +109,7 @@ def read_block(vol, block, fail):
 
     Args:
         vol   (Store):    lag, receiver, master, block axes
-        block (str):      the block, by name or index; None for ZZ or 0
+        block (str):      the block, by name or index; None for ZZ, the only block, or 0
         fail  (callable): raises the tool's error
 
     Returns:
@@ -143,13 +143,16 @@ def vol_name(vol):
 def block_of(vol, block, nblk, fail):
     '''
     The block block= picks, pickdisp's rule: by its name in
-    xcorr_blocks= (default ZZ) or by index (default 0). A list whose
-    count of names is not the count of blocks, as a window of axis 4
-    leaves, is refused (issue #368).
+    xcorr_blocks= or by index. With no block= it is ZZ where the list
+    names it, the only block of a volume of one block whatever its
+    name (xcorr's single-component self), and block 0 where there is
+    no list; several blocks with no ZZ are refused with the values to
+    give (issue #270). A list whose count of names is not the count
+    of blocks, as a window of axis 4 leaves, is refused (issue #368).
 
     Args:
         vol   (Store):    the volume, blocks on axis 4 and up
-        block (str):      the block, by name or index; None for ZZ or 0
+        block (str):      the block, by name or index; None for ZZ, the only block, or 0
         nblk  (int):      the count of blocks
         fail  (callable): raises the tool's error
 
@@ -164,6 +167,11 @@ def block_of(vol, block, nblk, fail):
              f'(n4={n4}): the list no longer matches its blocks, as after a window of axis 4; '
              f'select the block with block= on the whole volume, or put xcorr_blocks= to '
              f'name the blocks kept')
+    if block is None and names and 'ZZ' not in names:
+        if nblk > 1:
+            fail(f'block= is not given and the default ZZ is not among {",".join(names)}: '
+                 f'give block= one of those names, or an index from 0 to {nblk - 1}')
+        return 0, names[0]
     blk = ('ZZ' if names else '0') if block is None else str(block)
     if names and blk in names:
         ib = names.index(blk)
