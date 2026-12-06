@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5bc18ea2` (2026-12-05) versioning: run() of the passive tools is provisional, and sect. 2.2 lists ToolError
 - `45c7e6d3` (2026-12-05) docs: the history lines of the python cookbook and the C API page say 1.0.0
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
 - `7c908ad3` (2026-12-05) Merge controls-under-load: the repro controls and the guide's lock example measure against recorded times, so a slow runner does not fail them (closes #408, #409, #410); HISTORY kept newest first
