@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c1cbaed2` (2026-12-05) Merge flow-run-output: f.run() with no executor runs tool tasks and python actions alike, through the public DispatchExecutor (closes #241), and a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/ (closes #245); HISTORY kept newest first
 - `d9a25bb1` (2026-12-05) tests: the smoke check of find's one row for smooth's rect1 to rect9 counts the rows under smooth alone
 - `fa81fec9` (2026-12-05) Merge round-10 into flow-run-output: the per-tool build hash, the install pages, float64 tranche 2 and batch F (#398, #397, #299, #343, #269, #287, #312, #413, #414); HISTORY kept newest first
 - `56392104` (2026-12-05) flow: a succeeded task's stderr in a local run is said with the task's name and kept under logs/<task>/
