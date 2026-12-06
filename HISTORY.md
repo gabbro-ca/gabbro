@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `efe74ba2` (2026-12-06) flow: gb plan exits 1 and gb run starts nothing when the binary of a raw input is gone, so no finished output is lost to a task that cannot run
 - `e8fe1c85` (2026-12-06) flow: the stat tier looks for the binary of a trusted input, so gb plan, gb status and gb why name one that is gone
 - `3e49b0f7` (2026-12-06) docs: getting started says that raw data written split is lost with its binary, and to keep it packed or off scratch
 - `327f4549` (2026-12-06) Merge fix-param-file-output into f-batch-6: a file a parameter names as an input is no destination, and a python tool's side output is held to the C tools' rule (part of #282); HISTORY kept newest first
