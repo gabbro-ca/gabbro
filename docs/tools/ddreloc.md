@@ -67,7 +67,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
-| `hypo=` | string | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields is left out and written as given |
+| `hypo=` | string | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |
 | `minlnk=` | int | 8 | the station-phase picks two events must share to be paired |

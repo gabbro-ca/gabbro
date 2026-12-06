@@ -1087,7 +1087,8 @@ static const gb_param params_ddreloc[] = {
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
       "hypoloc writes; must be given; an event off the grid of the "
-      "fields is left out and written as given", NULL },
+      "fields, or over a column of ground= with no ground, is left "
+      "out, written as given and counted on stderr", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
