@@ -70,6 +70,18 @@
   display: none;
 }
 
+/* a block that begins with a #! line is a script, saved as a file and
+ * not pasted at a prompt, so the button takes it whole: the comment
+ * lines that follow the #! line are shown again for that moment. the
+ * #SBATCH lines of a batch script are what the job is submitted with
+ * (issue #432). pygments marks a #! line as such only when it is the
+ * first of its block. */
+.language-sh code[data-md-copying] .ch ~ .c1,
+.language-bash code[data-md-copying] .ch ~ .c1,
+.language-shell code[data-md-copying] .ch ~ .c1 {
+  display: inline;
+}
+
 /* an output block wraps: a code box shows 80 characters and cuts the
  * rest of a line, and output cannot be reflowed without departing
  * from what the tool printed. a command is kept to 80 characters by

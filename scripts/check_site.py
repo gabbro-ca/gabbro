@@ -39,6 +39,15 @@ PLAN.md sect. 8 (phase 9) and sect. 7.5.3 gate 9, against a site that
   (GB_CHROME, or one on PATH) or without the network MathJax is
   loaded from, the step says so and is skipped, as the javascript
   engine of the index step is.
+- scripts: a code block that begins with a `#!` line is a script,
+  saved as a file and not pasted at a prompt, and the theme's copy
+  button takes every line the page shows of it. The button reads a
+  block while the theme sets data-md-copying on it; a rule of
+  docs/theme/site.css hides the comments of a shell block for that
+  moment, and a second rule shows them again after a `#!` line, so
+  that a batch script keeps its #SBATCH lines. The step reads both
+  rules from the built stylesheet and fails on a script that loses a
+  line (issue #432).
 - the python API page: every name in the __all__ of each module that
   docs/versioning.md sect. 2.2 counts by its __all__ has a heading on
   api/python/ (its own, or that of the module it is defined in) with
@@ -471,6 +480,163 @@ def check_formulas(site, problems):
     return n, None
 
 
+## a script on the site (issue #432): the class pygments gives a `#!`
+## line, the attribute the theme sets on a block while its copy button
+## reads it, the selector of a rule that hides a span for that moment,
+## and that of a rule that shows one again after a `#!` line
+HASHBANG = 'ch'
+COPYING  = 'data-md-copying'
+HIDE_RE  = re.compile(r'\.language-([\w+-]+)\s+code\[' + COPYING
+                      + r'\]\s+\.([\w-]+)')
+SHOW_RE  = re.compile(r'\.language-([\w+-]+)\s+code\[' + COPYING
+                      + r'\]\s+\.' + HASHBANG + r'\s*~\s*\.([\w-]+)')
+
+
+class Scripts(HTMLParser):
+    '''the code blocks of a page: (language, pieces) for each, a piece
+    being the spans around a run of text, outermost first, and the
+    text; a span is its classes and whether a span of class HASHBANG
+    came before it under the same parent.'''
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks, self.lang, self.depth = [], None, 0
+        self.code, self.spans, self.seen = None, [], [False]
+
+    def handle_starttag(self, tag, attrs):
+        cls = (dict(attrs).get('class') or '').split()
+        if tag == 'div':
+            if self.lang is not None:
+                self.depth += 1
+            elif 'highlight' in cls:
+                langs = [c[9:] for c in cls if c.startswith('language-')]
+                if langs:
+                    self.lang, self.depth = langs[0], 1
+        elif tag == 'code' and self.lang is not None and self.code is None:
+            self.code, self.spans, self.seen = [], [], [False]
+        elif tag == 'span' and self.code is not None:
+            self.spans.append((cls, self.seen[-1]))
+            self.seen[-1] = self.seen[-1] or HASHBANG in cls
+            self.seen.append(False)
+
+    def handle_endtag(self, tag):
+        if tag == 'span' and self.code is not None and self.spans:
+            self.spans.pop()
+            self.seen.pop()
+        elif tag == 'code' and self.code is not None:
+            self.blocks.append((self.lang, self.code))
+            self.code = None
+        elif tag == 'div' and self.lang is not None:
+            self.depth -= 1
+            if self.depth == 0:
+                self.lang = None
+
+    def handle_data(self, data):
+        if self.code is not None:
+            self.code.append((list(self.spans), data))
+
+
+def script_rules(css):
+    '''the rules of a stylesheet for a block being copied, as two
+    {language: span classes}: those a rule hides (display: none), and
+    those a rule shows again after a `#!` line.'''
+    hide, show = {}, {}
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    for sels, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+        disp = re.search(r'display\s*:\s*([\w-]+)', body)
+        if not disp:
+            continue
+        for sel in sels.split(','):
+            m = HIDE_RE.fullmatch(sel.strip())
+            if m and disp.group(1) == 'none':
+                hide.setdefault(m.group(1), set()).add(m.group(2))
+            m = SHOW_RE.fullmatch(sel.strip())
+            if m and disp.group(1) != 'none':
+                show.setdefault(m.group(1), set()).add(m.group(2))
+    return hide, show
+
+
+def script_lost(pieces, hide, show):
+    '''the texts the copy button leaves out of one block: those of a
+    span whose class a rule hides, unless the span follows a `#!` line
+    and a rule shows its class again.'''
+    return [data.strip() for spans, data in pieces
+            if any(hide.intersection(cls)
+                   and not (after and show.intersection(cls))
+                   for cls, after in spans)]
+
+
+def check_scripts(site, problems):
+    '''every block of the site that begins with a `#!` line, as the
+    copy button reads it under the rules of the built stylesheet.
+    returns the count of such blocks.'''
+    sheet = site / 'theme/site.css'
+    hide, show = script_rules(sheet.read_text()) if sheet.is_file() \
+        else ({}, {})
+    n = 0
+    for html in sorted(site.rglob('*.html')):
+        s = Scripts()
+        s.feed(html.read_text(errors='replace'))
+        for lang, pieces in s.blocks:
+            if not any(HASHBANG in cls for spans, _ in pieces
+                       for cls, _ in spans):
+                continue
+            n   += 1
+            lost = script_lost(pieces, hide.get(lang, set()),
+                               show.get(lang, set()))
+            if lost:
+                problems.append(f'script {html.relative_to(site).as_posix()}'
+                                f': the copy button leaves {len(lost)} '
+                                f'line(s) out of a {lang} block that begins '
+                                f'with #!, the first: {lost[0]}')
+    return n
+
+
+def self_test_scripts():
+    '''a site of one block and a stylesheet: a script that loses a line
+    to the copy button is caught, and one that keeps them passes.'''
+    hide  = '.language-sh code[data-md-copying] .c1 { display: none; }\n'
+    show  = ('.language-sh code[data-md-copying] .ch ~ .c1 '
+             '{ display: inline; }\n')
+    job   = ('<span class="ch">#!/bin/sh</span>\n<span class="c1">#SBATCH '
+             '--ntasks=1</span>\nmake')
+    hll   = ('<span class="hll"><span class="ch">#!/bin/sh</span>\n</span>'
+             '<span class="hll"><span class="c1">#SBATCH --ntasks=1</span>'
+             '\n</span>make')
+    cmds  = 'make<span class="w">  </span><span class="c1"># all</span>'
+    cases = [('a script whose comment lines a rule shows again',
+              hide + show, 'sh', job, 0),
+             ('a script, and no rule that hides a comment', '', 'sh', job, 0),
+             ('a block of commands, which is no script',
+              hide + show, 'sh', cmds, 0),
+             ('a script, and no rule that shows its lines again',
+              hide, 'sh', job, 1),
+             ('a script in a language the second rule does not name',
+              hide.replace('-sh', '-bash') + show, 'bash', job, 1),
+             ('a script whose lines are not beside its first',
+              hide + show, 'sh', hll, 1)]
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp)
+        (site / 'theme').mkdir()
+        for what, css, lang, code, want in cases:
+            (site / 'theme/site.css').write_text(css)
+            (site / 'index.html').write_text(
+                f'<div class="language-{lang} highlight"><pre><span></span>'
+                f'<code>{code}\n</code></pre></div>')
+            problems = []
+            check_scripts(site, problems)
+            if len(problems) != want:
+                print(f'self-test failed: {what}: {len(problems)} problems, '
+                      f'expected {want}: {problems}', file=sys.stderr)
+                bad += 1
+    if bad:
+        return 1
+    print(f'ok: self-test: {len(cases)} cases of a block that begins with '
+          f'#!, each line the copy button would leave out caught.')
+    return 0
+
+
 class Headings(HTMLParser):
     '''each heading of a page by id: its text, and the text under it up
     to the next heading.'''
@@ -588,7 +754,7 @@ def main():
                     help='hold the link gate to cases it must fail')
     args = ap.parse_args()
     if args.self_test:
-        return self_test()
+        return self_test() or self_test_scripts()
 
     site = (repo_root / args.site).resolve()
     if not (site / 'index.html').is_file():
@@ -609,6 +775,7 @@ def main():
     npages = check_pages(site, manifest, args.untracked_ok, problems)
     nlinks = check_links(site, problems, base)
     ntitle = check_titles(site, manifest, problems)
+    nscr   = check_scripts(site, problems)
     tools, found, ndesc = check_index(site, build, problems)
     nform, why = check_formulas(site, problems)
     napi = check_api(site, problems)
@@ -622,6 +789,8 @@ def main():
           f'404.html below {base}')
     print(f'ok   {ntitle} blocks marked as files show the file name as '
           f'their title')
+    print(f'ok   {nscr} block(s) that begin with #!, each copied with every '
+          f'line it shows')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
           f'{", ".join(found)}')
     eng = check_index.engine
