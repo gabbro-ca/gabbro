@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-04 17:40 MST
+Updated 2026-12-06 00:26 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -251,6 +251,28 @@ an unlucky filesystem or a hostile user would:
   put back here, and a fingerprint is kept with a whole-second time
   only once the clock is two seconds past it (`PLAN.md` sect. 6.4,
   amended 2026-12-04).
+- **a41 to a44** an action's code and the text of its file (issues
+  #333 and #338, recorded in ADR 0008): a flow driven through the
+  API from one python session, then the same flow loaded as `gb`
+  loads it. **a41** a16 where file times are whole seconds: the
+  action's file rewritten at its own size in the second of its last
+  write, both writes given the whole second the clock is in, which
+  python's `linecache` cannot tell from the file it read; the walk
+  reads the file itself, so the task rebuilds, and its run is
+  recorded. **a42** a module rewritten at its own size within one
+  second and loaded again with `importlib.reload`, which keeps the
+  old code from the bytecode cache: the engine holds the text it
+  keys against the code object that runs, runs such a task at every
+  plan and records nothing for it, no sidecar either, so the flow
+  loaded afterwards from the text rebuilds and leaves the new code's
+  output. **a42b** the same where times are whole seconds, the two
+  at once. **a43** the file edited and the function kept, the same
+  record with no bytecode cache. **a44** the other side: code that
+  is its text (a decorated function, a callable instance, a bound
+  method, a partial, a lambda sharing its line; imported through the
+  bytecode cache, run by `runpy`, compiled with a `__future__`
+  feature of its caller's; run until python has specialized it) is
+  recorded by its run.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

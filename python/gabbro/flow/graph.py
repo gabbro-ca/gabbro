@@ -30,6 +30,8 @@ inputs do not exist yet in the form they will have. This is what lets
 `plan` show the whole set that will run rather than the first layer of
 it.
 '''
+import __future__
+import ast
 import difflib
 import dis
 import functools
@@ -38,12 +40,14 @@ import importlib
 import importlib.util
 import inspect
 import json
+import linecache
 import platform
 import os
 import re
 import sys
 import sysconfig
 import time
+import warnings
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -204,6 +208,14 @@ _NOT_PARAMS  = frozenset(('help', 'version', 'describe'))
 ## not yet visible here (issue #233)
 HELD_REASON = ('its job completed, and its output is not visible here '
                'yet; the record is kept for two minutes, so ask again')
+
+## what the plan says of a task whose action runs code that is not the
+## text of its file (issue #338); %s is the code, named as gb why
+## names it
+UNSURE_REASON = ("the action's code is not the text of its file: %s; the "
+                 "task runs and nothing is recorded for it, so load the "
+                 "file again (under python -B if a bytecode cache holds "
+                 "its old code)")
 
 
 @dataclass
@@ -420,17 +432,115 @@ def _source_name(obj, file, root):
     return f'module {getattr(obj, "__module__", "?")}'
 
 
+## the compiler flags a code object keeps of its module's __future__
+## imports; nested_scopes shares its bit with a flag every nested
+## function carries
+_FUTURE = functools.reduce(
+    lambda a, b: a | b,
+    (getattr(__future__, n).compiler_flag
+     for n in __future__.all_feature_names if n != 'nested_scopes'))
+
+## (file, future flags) to (text, {(name, first line): [code objects]}):
+## what a source text compiles to, kept for the life of the process
+## and replaced when the file's text is another, so a text is compiled
+## once however many functions, tasks and flows ask (issue #338)
+_COMPILED = {}
+
+
+def _compiled(file, text, flags):
+    '''the code objects a source text compiles to, by name and first
+    line. compiled as the code that runs was: with the __future__
+    features that code carries (a text run by exec inherits its
+    caller's, a notebook cell an earlier cell's) and a top-level
+    await let through, which a notebook allows. a text that does not
+    compile gives none. the warnings of the compiler were given when
+    the text was first loaded and are not given again.'''
+    memo = _COMPILED.get((file, flags))
+    if memo is not None and memo[0] == text:
+        return memo[1]
+    table = {}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            top = compile(text, file, 'exec',
+                          flags | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT,
+                          dont_inherit=True)
+    except (SyntaxError, ValueError):
+        top = None
+    for c in (_codes(top) if top is not None else ()):
+        table.setdefault((c.co_name, c.co_firstlineno), []).append(c)
+    _COMPILED[(file, flags)] = (text, table)
+    return table
+
+
+class _Texts:
+    '''the source text one identity walk reads, and the code it found
+    that is not that text.
+
+    the text is the file's own (issue #333). inspect reads through
+    python's linecache, which keeps a file's lines while the file's
+    size and time are the ones it read; where times are whole seconds
+    a file rewritten at its own size in the second of its last read
+    keeps its old lines until the process ends. so the first time a
+    walk asks for a file, an entry that carries a time is dropped and
+    the file read again. an entry with no time is left: it is the
+    text a loader compiled and stored as such (cli._pin_source, a
+    notebook's cell), not a reading of a file.
+
+    the text is then held against what runs (issue #338): a
+    function's code object must be one the text compiles to. it is
+    not when the file was edited after the function was loaded, or
+    when a module was loaded again from a bytecode cache that python
+    took for current (a .pyc is told by its source's size and
+    whole-second time). the key keeps the text, and the function is
+    named in `stale`, for the engine to run its task without
+    recording it (the ruling on #338, 2026-12-03).'''
+
+    def __init__(self):
+        self.fresh  = set()     # the files this walk has read
+        self.stale  = set()     # code that is not the text of its file
+        self.tables = {}        # (file, flags) to (its lines, _compiled)
+
+    def source(self, obj, file):
+        '''inspect.getsource(obj), over the text of `file` as it is
+        now; raises what getsource raises.'''
+        if file and file not in self.fresh:
+            self.fresh.add(file)
+            entry = linecache.cache.get(file)
+            if entry is not None and not (len(entry) == 4
+                                          and entry[1] is None):
+                linecache.cache.pop(file, None)
+        return inspect.getsource(obj)
+
+    def check(self, fn, file, name):
+        '''hold a function whose source was just read against the
+        text of its file, and name it in `stale` when its code is not
+        what that text compiles to.'''
+        code  = fn.__code__
+        flags = code.co_flags & _FUTURE
+        lines = linecache.getlines(file)
+        held  = self.tables.get((file, flags))
+        if held is None or held[0] is not lines:
+            held = (lines, _compiled(file, ''.join(lines), flags))
+            self.tables[(file, flags)] = held
+        if not any(c == code for c in
+                   held[1].get((code.co_name, code.co_firstlineno), ())):
+            self.stale.add(name)
+
+
 class _Ledger:
     '''the identity digest of an action, and beside it one digest per
     function or class the walk folded, under the name gb why gives it
     (issue #292): every byte goes to both, the second filed under the
     code being walked when it was folded. the identity is the first
-    alone, so a key is what it was.'''
+    alone, so a key is what it was. `texts` reads the source the walk
+    folds (_Texts).'''
 
     def __init__(self):
-        self.h   = digester()
-        self.cur = 'the action'
-        self.per = {}
+        self.h     = digester()
+        self.cur   = 'the action'
+        self.per   = {}
+        self.texts = _Texts()
 
     def update(self, data):
         self.h.update(data)
@@ -592,7 +702,7 @@ def _fold_whole(mod, mfile, h, root, out):
     _source_name names a file, and every function and class defined
     in it, to follow.'''
     try:
-        src = inspect.getsource(mod)
+        src = h.texts.source(mod, inspect.getsourcefile(mod))
     except (OSError, TypeError):
         return
     fp   = Path(mfile).resolve()
@@ -892,9 +1002,16 @@ class Flow:
         ## an action-backed task's code identity, memoized per code
         ## object: getsource tokenizes, and a plan asks per task.
         ## each entry is (identity, the files of the environment the
-        ## walk reached and did not follow); _skipped collects the
-        ## latter while environment_of asks for them.
+        ## walk reached and did not follow, the code it found that is
+        ## not the text of its file); _skipped collects the second
+        ## while environment_of asks for them, _doubt the third for
+        ## the key _parts is taking.
         self._action_ids    = {}
+        self._doubt         = set()
+        ## task name to the code its last key found that is not the
+        ## text of its file (issue #338): such a task runs, and
+        ## nothing is recorded for it
+        self._unsure        = {}
         ## an action identity's digests per function and class, what
         ## a record keeps beside its key so gb why can name the code
         ## that moved (issue #292)
@@ -1338,6 +1455,9 @@ class Flow:
                 for (_, p), info in zip(task.pipeline, infos)]
         else:
             info = self._tool_of(task)
+            ## the code the walks below find that is not the text of
+            ## its file, for _decide and _record (issue #338)
+            self._doubt = set()
             ## a registered binary is the tool's identity; a task
             ## backed by a python callable and no binary is identified
             ## by the callable's code (PLAN sect. 6.3), so that
@@ -1359,6 +1479,7 @@ class Flow:
             else:
                 params_part = self._fold_params(
                     task, keys.canonical_params(task.params, info.defaults))
+            self._unsure[task.name] = tuple(sorted(self._doubt))
         ## the output path is a component too (review 2026-09-25,
         ## 2.6): two tasks with the same computation and different
         ## outputs (a duplicate element in f.map) would share one key
@@ -1532,10 +1653,12 @@ class Flow:
         if memo is not None:
             if self._skipped is not None:
                 self._skipped.update(memo[1])
+            self._doubt.update(memo[2])
             return memo[0]
+        h = _Ledger()
         try:
             file = inspect.getsourcefile(target)
-            inspect.getsource(target)
+            h.texts.source(target, file)
         except (OSError, TypeError) as exc:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
@@ -1546,7 +1669,6 @@ class Flow:
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
         root    = Path(file).resolve().parent
-        h       = _Ledger()
         seen    = set()
         skipped = set()
         stack   = [fn]
@@ -1577,11 +1699,13 @@ class Flow:
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
+        stale = frozenset(h.texts.stale)
         self._action_srcs[ident] = h.sources()
         if memo_key is not None:
-            self._action_ids[memo_key] = (ident, frozenset(skipped))
+            self._action_ids[memo_key] = (ident, frozenset(skipped), stale)
         if self._skipped is not None:
             self._skipped.update(skipped)
+        self._doubt.update(stale)
         return ident
 
     @staticmethod
@@ -1604,13 +1728,14 @@ class Flow:
             skipped.add(str(Path(f).resolve()))
             return
         try:
-            src = inspect.getsource(obj.__code__ if fn else obj)
+            src = h.texts.source(obj.__code__ if fn else obj, f)
         except (OSError, TypeError):
             return
         name  = _source_name(obj, f, root)
         h.cur = f'{name} ({obj.__qualname__})'
         h.update(f'{name}\0{src}\0'.encode())
         if fn:
+            h.texts.check(obj, f, h.cur)
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
                 stack.append(wrapped)
@@ -1733,6 +1858,12 @@ class Flow:
             parts = self._parts(task, verify)
         except FileNotFoundError as exc:
             return f'input {exc.filename} is missing', None
+
+        ## an action whose code is not the text the key was taken
+        ## from: the engine is unsure, so the task runs (issue #338)
+        doubt = self._unsure.get(task.name)
+        if doubt:
+            return UNSURE_REASON % ', '.join(doubt), parts
 
         ## a file the task writes through a parameter that a reader
         ## needs is its product too (side_outputs): gone, it is made
@@ -2113,6 +2244,9 @@ class Flow:
         self.cache.forget()
         if parts is None:
             parts = self._parts(task, 'stat')
+        if self._unsure.get(task.name):
+            self._leave_unrecorded(task)
+            return
         extra    = dict(extra or {})
         out_hash = extra.pop('output_hash', None)
         if out_hash is not None:
@@ -2130,6 +2264,19 @@ class Flow:
             self._key(parts), task.output, out_hash,
             json.dumps(stored, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
+        d = self.failures()
+        if d.pop(task.name, None) is not None:
+            self._write_failures(d)
+
+    def _leave_unrecorded(self, task):
+        '''a task that ran code the engine could not tell from its
+        key (issue #338): its output stays, and nothing says it is
+        the key's. no record is kept, and the sidecar of the result
+        it replaced is removed, since a sidecar describes the run
+        that made the bytes beside it and none is written for this
+        one; the next plan, here or under gb, finds no record and
+        rebuilds. a failure on record is cleared: the task ran.'''
+        Path(f'{task.output}.prov.json').unlink(missing_ok=True)
         d = self.failures()
         if d.pop(task.name, None) is not None:
             self._write_failures(d)

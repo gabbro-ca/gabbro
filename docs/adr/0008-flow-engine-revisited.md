@@ -6,7 +6,7 @@
 **Supersedes:** ADR 0004 (flow engine architecture)
 **Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
 
-Updated 2026-12-03 21:47 MST
+Updated 2026-12-06 00:26 MST
 
 ## Context
 
@@ -322,14 +322,15 @@ Where the temp root keeps whole seconds, the fingerprints of a02 and
 a07 are themselves taken within two seconds of their times, and the
 stat tier catches those two as well.
 
-Seen and not fixed here: with the temp root on HFS+, a16 still misses
+Seen and not fixed here, and fixed since (issue #333, the entry of
+2026-12-06 below): with the temp root on HFS+, a16 still missed
 after this fix. Within one python process an action's source rewritten
-at its own size in the second of the last plan keeps the action's
+at its own size in the second of the last plan kept the action's
 identity, because `inspect.getsource` reads through python's
 `linecache`, which tells a file by its size and mtime (emptying the
-cache before each plan makes a16 pass there). `gb plan` and `gb run`
-start a process each and are not affected; a flow driven from one
-long-lived process is. The identity walk is in
+cache before each plan made a16 pass there). `gb plan` and `gb run`
+start a process each and were not affected; a flow driven from one
+long-lived process was. The identity walk is in
 `python/gabbro/flow/graph.py`, outside this fix.
 
 Seen and not fixed here, too: a time with a fraction of a second is
@@ -354,3 +355,119 @@ bespoke core is the maintainer's to make again.
 engine keeps its own core.** The false-negative rebuild of issue
 #221, which reopened the ADR under its own rule, is fixed by pull
 request #227. Noted 2026-12-03 21:47 MST.
+
+## Reopened 2026-12-06 00:19 MST: an action's code and the text of its file (issues #338 and #333)
+
+Under the rule above, two false-negative rebuilds seen in round 5
+(#333 by the fix of #221, #338 while showing #333) reopen this ADR,
+both in one place: the identity walk of
+`python/gabbro/flow/graph.py`, which hashed the source text
+`inspect.getsource` returned, read apart from the code object the
+action runs. Both need a flow driven through `gabbro.flow` from one
+long-lived python process; `gb plan` and `gb run`, which start a
+process each and compile the text they key (`cli._pin_source`, review
+2026-09-26, E9), showed neither. Key policy again, in what identifies
+the code a task runs, and no DAG or scheduling defect.
+
+1. **The old code under the new text's key (issue #338).** A module
+   rewritten at its own size within one second and loaded again with
+   `importlib.reload` keeps its old code, on any filesystem: a
+   `.pyc` records the size of its source and its time in whole
+   seconds, and the loader takes it for current while both match. The
+   walk read the new text, the plan rebuilt, the old code ran, and its
+   output was recorded under the new text's key, which `gb` computes
+   too: `gb plan` and `gb run` then called the old code's output up
+   to date (the issue's script is `action_pyc_reload.sh`). A file
+   edited after its function was loaded, and not loaded again, made
+   the same record with no bytecode cache at all.
+2. **The old text over the new code (issue #333).** The paragraph
+   "Seen and not fixed here" of the entry above: where file times are
+   whole seconds, python's `linecache` kept an action's replaced text
+   while the session ran the new code, and the plan called the
+   replaced code's output up to date (adversarial a16 with its temp
+   root on HFS+; the issue's script is `action_source_hfs.sh`).
+
+**Ruled 2026-12-03 23:16 MST, Aaron Girard (issue #338), course 2:**
+the key stays the source text. The engine compiles the text the
+identity walk read and compares it with the code object the action
+runs; where they differ the engine is unsure, so it runs the task and
+does not record its output under the text's identity, and a later
+`gb plan` rebuilds it. Nothing is refused. #333 needed no ruling:
+it is the rewrite the ruling on #221 covers, met through `linecache`
+instead of the stat tier.
+
+The fix, designed as one (`_Texts` in `python/gabbro/flow/graph.py`):
+
+- The walk reads the file's own text. The first time a walk asks for
+  a file, a `linecache` entry that carries a time is dropped and the
+  file read again, so the text is the file's as it is when the key is
+  taken, whatever its size and time. An entry with no time is left:
+  it is the text a loader compiled and stored as such (`gb`'s, a
+  notebook's cell), which is why the command line is as it was.
+- Each function the walk follows is held against that text. The text
+  is compiled once per file and process (with the `__future__`
+  features the function's code carries), and the function's code
+  object must be one the text compiles to, by name, first line and
+  python's own comparison of code objects. A function that is not is
+  named, the task's plan says `the action's code is not the text of
+  its file: <file> (<function>)`, the task runs at every run, and
+  `Flow._record` keeps no record of it and removes the sidecar of the
+  result it replaced (a sidecar describes the run that made the bytes
+  beside it, and none is written for this one). The key is what it
+  was: `ENGINE_VERSION` does not move.
+
+Either half alone leaves a miss, which is why they are one design.
+Reading the file's text without the comparison makes the first
+finding's wrong record on a filesystem that keeps whole seconds,
+where python kept the old text beside the old code and the session
+was at least consistent. The comparison without the fresh read runs
+the second finding's task rightly and then never records it.
+
+The adversarial scenarios, each a session through the API followed by
+the same flow loaded as `gb` loads it: **a41**, a16 with both writes
+of the action's file given the whole second the clock is in, loaded
+with `runpy`: the task must rebuild, the run leave what the loaded
+action writes, and that run be recorded; **a42**, a module imported
+through the bytecode cache, rewritten at its own size half a second
+on, and reloaded: the session's task must rebuild at every plan, and
+the flow loaded afterwards from the text must rebuild it and leave
+the new code's output, with no sidecar left by the session; **a42b**,
+the same with both writes in one whole-second time, the two findings
+at once; **a43**, the file edited and the function kept; and **a44**,
+the other side: a decorated function, a callable instance, a bound
+method, a partial and a lambda sharing its line, loaded by an import
+that writes the bytecode cache, one that reads it, `runpy`, and
+`exec` of a text compiled with a `__future__` feature of its
+caller's, run until python has specialized their bytecode, are each
+recorded by their run. a41 to a43 are CRITICAL against the engine as
+it stood and against `mutant-never`; a41 fails against the
+comparison alone, a42, a42b and a43 are CRITICAL against the fresh
+read alone, and a42b against the comparison alone.
+
+What it costs: one more compile of each file of the flow's code the
+walk follows, once per process (about 5 ms for a helper of 2000 lines
+and 200 functions, measured on `gb`'s loader, where the first plan
+went from 55 ms to 60 ms). And code that is rightly not its text is
+doubted too: a function a tool rewrote as it was imported (pytest
+rewrites the `assert` statements of a test module) has its task run
+at every run, which the guide says.
+
+Seen and not fixed here: the comparison holds functions, since a
+function keeps the code object it runs. The statements of a class
+body outside its methods (a class attribute) and the module-level
+statements of a module taken whole (one an action reads through
+`getattr`) ran once when the module loaded and left no code object
+to compare, while the walk hashes their text. A session that edits
+such a statement and does not load the file again (or loads it again
+from a stale bytecode cache) still records the old value's output
+under the new text's key, and `gb` then calls it up to date. Folding
+a class's attributes and such a module's values as they are, the way
+the walk folds a module constant an action names, would key what
+runs, and would move the key of every such task, so it is a change
+of `ENGINE_VERSION` and the maintainer's ruling, which we haven't
+clarified yet. The guide's "What the engine does not track" names
+the case.
+
+The fix is on branch `flow-action-identity`, and the ruling on
+whether to keep the bespoke core is the maintainer's to make again.
+Issue #333 joined this entry, first written for #338, 2026-12-06 00:26 MST.

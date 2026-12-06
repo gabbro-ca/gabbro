@@ -173,6 +173,36 @@ def stderr_kept(build, sw):
           f'ran {done}: {lines}')
 
 
+def plain_stdin(sw):
+    '''a plain task does not read the stdin of whatever started the
+    run (part of issue #248): its tool is started on /dev/null, as
+    the first stage of a pipeline is. the driver's stdin is made a
+    pipe holding a line, and a stand-in tool that copies its stdin to
+    its output must write nothing.'''
+    sw.mkdir(parents=True)
+    grab = sw / 'grab'
+    grab.write_text('#!/bin/sh\ncat > "$1"\n')
+    grab.chmod(0o755)
+    flow = Flow(workdir=sw / '.gabbro')
+    flow.tool(ToolInfo(name='grab', tool_id='grab@1', binary=str(grab)))
+    flow.add(Task(name='plain', tool='grab', inputs=[],
+                  output=str(sw / 'got.txt'), params={}))
+    r, w = os.pipe()
+    os.write(w, b"the driver's stdin\n")
+    os.close(w)
+    keep = os.dup(0)
+    os.dup2(r, 0)
+    try:
+        done = flow.run(executor=ProcExecutor(flow))
+    finally:
+        os.dup2(keep, 0)
+        os.close(keep)
+        os.close(r)
+    got = (sw / 'got.txt').read_bytes()
+    check('a plain task is started on an empty stdin, not the driver\'s',
+          done == 1 and got == b'', f'ran {done}, its tool read {got!r}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -991,6 +1021,7 @@ def main():
                      f'sets in a pipeline; {instead}', got)
 
     stderr_kept(build, work / 'stderr')
+    plain_stdin(work / 'stdin')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
