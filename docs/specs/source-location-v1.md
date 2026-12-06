@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-05 23:26 MST
+Updated 2026-12-06 01:25 MST
 
 **Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
 2026-12-05: the only block of a volume is read when `block=` is not
@@ -538,7 +538,9 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
   file and $n_1$, reads `recs=` on one axis to the curve of the
   table, to the bit, and refuses `ref=` on one axis of an even count
-  in a line that names the file and its count (#271).
+  and no unit in a line that names the file and its count (#271; with
+  `unit1=Hz` it is a curve on its frequency axis, #358,
+  docs/specs/two-station-v1.md T4).
 - **S16, a station that is not at a finite place** (#127): the
   stations, wavelets and table of S15 with $x$ of station 2 NaN, then
   $+\infty$, and its $y$ $-\infty$. `pairasym` counts the five pairs of
@@ -879,7 +881,13 @@ no Madagascar API, no licence text; they were read in full.
   `ref=` through the shared function, and `pickpanel`'s curve, one
   axis of one velocity per frequency bin, was then read as pairs
   without a word. `pickdisp` now refuses a `ref=` that is not
-  $n_1 = 2$, as `ftan` and `eikonal` do. Nothing that was read before and keeps being read moves:
+  $n_1 = 2$, as `ftan` and `eikonal` do. **Amended 2026-12-06 01:25 MST**
+  (#358): a `ref=` of one axis whose `unit1` is `Hz` is no list of
+  pairs but a curve on its frequency axis, and the three tools now
+  read it as that curve (docs/specs/two-station-v1.md D9); one axis
+  with another unit or none is refused as this amendment has it, in
+  a line that says what to add, and `recs=` keeps D14 as ruled.
+  Nothing that was read before and keeps being read moves:
   the outputs of S1 to S14, of the four tools' manual examples, of the
   closed review scripts that run them and of 53 further runs on
   tables of $n_1 = 2$ and of one axis are the same to the byte, and so

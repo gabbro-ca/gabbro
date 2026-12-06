@@ -25,7 +25,7 @@ ZZ, or the only block) or by index, with kernel= (ADR
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
 velocity in m/s), n2 = points, and must be given: pickpanel
-refout= writes one from a dispersion panel (examples). There is
+writes one from a dispersion panel (examples). There is
 no default on purpose. A two-station phase measurement is
 ambiguous by whole cycles and the reference is what chooses the
 branch, so a reference from the wrong setting does not fail
@@ -92,7 +92,7 @@ data only.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given, every velocity positive |
+| `ref=` | string | `-` | the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; must be given, every velocity positive |
 | `fmin=` | float | none | the lowest frequency picked, Hz; must be given and positive |
 | `fmax=` | float | none | the highest frequency picked, Hz; must be given |
 | `vmin=` | float | none | the lowest phase velocity searched, m/s; must be given |
@@ -147,7 +147,27 @@ prints:
 0:             0            1            0            0         1000
 ```
 
-**A curve of one axis, one velocity per frequency as pickpanel writes it, is refused**
+**The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out and counted**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbmath n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+gbpickpanel qmin=0.2 > curve.rsf
+gbspike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+gbbandpass fhi=8 |
+gbpickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    df=1 out=curves.rsf pairout=pairs.rsf &&
+gbdisfil pairs.rsf
+```
+
+prints:
+
+```
+0:             0            1            0            0         1000
+```
+
+**One axis that is not in Hz cannot be told from pairs written in a row, and is refused**
 
 ```sh
 gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
@@ -160,7 +180,7 @@ gbpickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
 refuses with:
 
 ```
-pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values
+pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz; ref=curve.rsf has one axis of 20 values and unit1=s, so give it unit1=Hz with put if o1 and d1 place its bins in Hz
 ```
 
 **The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref=**

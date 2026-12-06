@@ -65,6 +65,11 @@ NUMS    = ('fmin', 'fmax', 'vmin', 'vmax', 'vfmin', 'vfmax', 'dmin', 'dmax', 'mi
 INTS    = ('nv', 'minpicks', 'nstep', 'maxiter', 'pad')
 
 
+## what ref= may be, the words of its refusals, ftan's and eikonal's
+REF_LAYOUT = ('ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+              'n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz')
+
+
 def fail(msg):
     raise ToolError(PROG, msg)
 
@@ -131,6 +136,18 @@ j0_zeros  = sp.j0_zeros
 def cycle_jump(f, v, r):
     '''the velocity difference of one cycle in r f / c at (f, v).'''
     return np.abs(v - 1.0 / (1.0 / (r * f) + 1.0 / v))
+
+
+def curve_pairs(vals, o1, d1):
+    '''a curve on its frequency axis, one velocity per bin as pickpanel
+    writes it, as (frequency, velocity) pairs [n, 2] in the values' own
+    type: bin k at o1 + k d1, the frequency pickpanel refout= writes,
+    and a bin of zero, outside the curve, left out (issue #358).'''
+    v  = np.asarray(vals).reshape(-1)
+    fq = o1 + d1 * np.arange(len(v))                        # [Hz]
+    on = v != 0
+    dt = v.dtype if v.dtype.kind == 'f' else np.dtype('=f8')
+    return np.column_stack([fq[on].astype(dt), v[on].astype(dt)])
 
 
 def group_delay(f, ref_f, ref_v, r):
@@ -561,7 +578,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     Args:
         vol      (str or Store): the time-domain correlation volume: lag on axis 1 [s], receivers on axis 2, masters on axis 3, blocks after
         recs     (str or Store): the station coordinates: n1 = 2 (x, y [m]), n2 = receivers
-        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points
+        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points; or one axis whose unit is Hz, a velocity [m/s] per frequency bin, a bin of zero left out
         fmin     (float):        the lowest frequency picked [Hz]
         fmax     (float):        the highest frequency picked [Hz]
         vmin     (float):        the lowest phase velocity searched [m/s]
@@ -708,20 +725,36 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     xy = cp.as_pairs(store.as_store(recs), 'recs', cliargs.name_of(recs), fail)
     if xy.shape[0] != n2:
         fail(f'recs= holds {xy.shape[0]} stations for {n2} receivers')
-    ## ref= is a curve of pairs and nothing else (issue #271): one axis
-    ## of an even count, which as_pairs takes as pairs for recs=, is
-    ## refused here, as ftan refuses it. the curve gbpickpanel writes,
-    ## one velocity per frequency bin, would otherwise be read as
-    ## (velocity, velocity) points without a word.
-    reff = store.as_store(ref)
-    shp  = list(reff.rsf_shape)
+    ## ref= is pairs, or one axis in Hz, the curve gbpickpanel writes,
+    ## read as the pairs of its bins (issue #358), as ftan and eikonal
+    ## read it. one axis with another unit or none cannot be told from
+    ## pairs written in a row, which as_pairs takes for recs=, and is
+    ## refused with what to add: a rising curve read two by two gave
+    ## (velocity, velocity) points without a word (issue #271).
+    reff  = store.as_store(ref)
+    rname = cliargs.name_of(ref)
+    shp   = list(reff.rsf_shape)
     while len(shp) > 1 and shp[-1] == 1:
         shp.pop()
-    if len(shp) < 2 or shp[0] != 2:
-        got = (f'one axis of {shp[0]} values' if len(shp) < 2 else f'n1={shp[0]}')
-        fail(f'ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
-             f'n2 >= 2 points; ref={cliargs.name_of(ref)} has {got}')
-    rc = cp.as_pairs(reff, 'ref', cliargs.name_of(ref), fail)
+    if len(shp) < 2:
+        unit = reff.axes[0].unit
+        if unit != 'Hz':
+            has = f'unit1={unit}' if unit else 'no unit1'
+            fail(f'{REF_LAYOUT}; ref={rname} has one axis of {shp[0]} values and {has}, so '
+                 f'give it unit1=Hz with put if o1 and d1 place its bins in Hz')
+        if shp[0] < 2:
+            fail(REF_LAYOUT)
+        rc = curve_pairs(reff.array, reff.axes[0].o, reff.axes[0].d)
+        if len(rc) < 2:
+            fail(f'ref={rname} holds {len(rc)} of its {shp[0]} frequency bins on the curve, '
+                 f'the rest zero, where a reference needs two')
+        if len(rc) < shp[0]:
+            log.info(f'ref={rname}: {shp[0] - len(rc)} of its {shp[0]} frequency bins are '
+                     f'zero, outside the curve, and left out')
+    elif shp[0] != 2:
+        fail(f'{REF_LAYOUT}; ref={rname} has n1={shp[0]}')
+    else:
+        rc = cp.as_pairs(reff, 'ref', rname, fail)
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
     if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
         fail('ref= needs at least two points with increasing frequency')
