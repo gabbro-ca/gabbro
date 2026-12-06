@@ -361,8 +361,10 @@ def self_test():
          own.startswith('# own: of a tree of its own.\n#\n'
                         f'# Written by Pat Newcomer, {now}.\n#\n'
                         f'# Copyright {year} Pat Newcomer\n#\n'
+                        ## REUSE-IgnoreStart: a header under test, not this file's own
                         '# SPDX-License-Identifier: MIT\n'
                         f'# SPDX-FileCopyrightText: {year} Pat Newcomer\n'
+                        ## REUSE-IgnoreEnd
                         '# Provenance: original work.\n\nset -eu\n')),
         ('fields() reads it: the purpose and the provenance',
          H.fields(head, '#')[:2] == ('own: of a tree of its own.',

@@ -1438,8 +1438,10 @@ def self_test_root():
                       ' * Written by Pat Sibling, Center for Wave Phenomena,\n'
                       ' * Colorado School of Mines, February 2001.\n' in head
                       and f' * Copyright 2001 {H.HOLDER}\n *\n'
+                      ## REUSE-IgnoreStart: a header under test, not this file's own
                       ' * SPDX-License-Identifier: Apache-2.0\n'
                       f' * SPDX-FileCopyrightText: 2001 {H.HOLDER}\n' in head,
+                      ## REUSE-IgnoreEnd
                       head[:600]))
 
         ## the core moves on: its own generated files take a commit of
@@ -1577,8 +1579,10 @@ def self_test_owner(own, flat, rels, git, gen):
     purpose  = ('the tool registry: every tool, its parameters, its '
                 'manual, generated from the tool.toml files.')
     tail     = (' * Updated %s.\n *\n * Copyright 2001 Pat Outsider\n *\n'
+                ## REUSE-IgnoreStart: a header under test, not this file's own
                 ' * SPDX-License-Identifier: MIT\n'
                 ' * SPDX-FileCopyrightText: 2001 Pat Outsider\n'
+                ## REUSE-IgnoreEnd
                 ' * Provenance: original work.\n' % now)
     rc, out  = gen('--check', *mine, where=own)
     text     = {rel: (own / rel).read_text() for rel in rels}
