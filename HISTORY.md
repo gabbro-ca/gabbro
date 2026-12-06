@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1be4cbe1` (2026-12-06) rsf.py: a device or a named pipe given as the path is packed, and a failed block leaves it where it is
 - `acc7fe63` (2026-12-06) Merge flow-interrupt-startup into f-batch-5: an interrupt while gb starts is said in one line, and the flow suite interrupts on a sign, not a clock time (#427); HISTORY kept newest first
 - `56b67755` (2026-12-06) An interrupt while gb starts is said in one line, and the flow suite interrupts on a sign
 - `b56c771c` (2026-12-06) Merge fix-followups into f-batch-4: beside -i or input=, two positionals are read as they always were, the last the output (part of #282); HISTORY kept newest first
