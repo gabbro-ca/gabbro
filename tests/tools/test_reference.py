@@ -4507,6 +4507,98 @@ def slant_ends(build, work):
           'ends', np.isclose(lhs, rhs, rtol=1e-5), f'{lhs} vs {rhs}')
 
 
+## ---- the trace axis of a SEG-Y read --------------------------------
+## nmo, inmo, mutter, velan and slant take the offset of a trace from
+## o2 and d2. after convert from=segy to=rsf axis 2 is the trace number
+## (label2="Trace", no unit): each of the five says so in one line on
+## stderr, naming the put that sets offsets, and runs as it did, the
+## same samples at exit 0. a gather with offsets on axis 2, or any
+## axis 2 that is not labeled Trace without a unit, gets no line
+## (issue #284).
+
+def test_trace_axis(build, work):
+    import io
+
+    from gabbro.io import convert
+
+    n1, n2, d1 = 100, 6, 0.004
+    t   = d1 * np.arange(n1)                        # [s]
+    x   = 0.1 + 0.1 * np.arange(n2)                 # [km]
+    arg = (np.pi * 25.0 * (t[None, :]
+                           - np.sqrt(0.04 + (x[:, None] / 2.0) ** 2))) ** 2
+    arr = ((1.0 - 2.0 * arg) * np.exp(-arg)).astype('=f4')
+    tax = rsf.Axis(n1, d1, 0.0, 'Time', 's')
+
+    ## the gather goes to SEG-Y and is read back, as a field file is
+    gather, sgy, read = (work / f'ta_{n}' for n in
+                         ('gather.rsf', 'line.sgy', 'read.rsf'))
+    write_input(gather, arr, [tax, rsf.Axis(n2, 0.1, 0.1, 'Offset', 'km')])
+    with contextlib.redirect_stderr(io.StringIO()) as said:
+        rc = (convert.main(['from=rsf', 'to=segy', str(gather), str(sgy)])
+              or convert.main(['from=segy', 'to=rsf', str(sgy), str(read),
+                               'hdr=none', 'pack=y']))
+    check('trace axis: the gather goes to SEG-Y and is read back', rc == 0,
+          said.getvalue())
+    if rc != 0:
+        return
+    ax2 = rsf.open(read).axes[1]
+    check('trace axis: the read leaves label2="Trace", no unit, o2=0, d2=1',
+          ax2.label == 'Trace' and not ax2.unit and ax2.o == 0.0
+          and ax2.d == 1.0, f'{ax2}')
+
+    ## the samples of the read on axes that carry no trace label: the
+    ## same o2 and d2 under an offset's name, and the other ways an
+    ## axis 2 falls short of the reader's (a unit, no label at all)
+    quiet = {}
+    for name, label, unit in (('offset', 'Offset', 'km'),
+                              ('unit',   'Trace',  'km'),
+                              ('bare',   None,     None),
+                              ('nounit', 'Offset', None)):
+        quiet[name] = work / f'ta_{name}.rsf'
+        write_input(quiet[name], arr, [tax, rsf.Axis(n2, 1.0, 0.0, label,
+                                                     unit)])
+
+    for tool, args in (('nmo',    ['v=2']),
+                       ('inmo',   ['v=2']),
+                       ('mutter', ['t0=0.1', 'v0=2']),
+                       ('velan',  ['v0=1.5', 'dv=0.1', 'nv=11']),
+                       ('slant',  ['p0=0', 'dp=0.1', 'np=11'])):
+        out = work / f'ta_{tool}.rsf'
+        p   = run(build, tool, *args, read, out=out)
+        line = p.stderr.splitlines()
+        check(f'{tool} on a SEG-Y read says in one line that axis 2 is a '
+              f'trace number, and how to put offsets on it',
+              len(line) == 1 and line[0].startswith(f'{tool}: axis 2 ')
+              and 'trace number' in line[0] and 'label2="Trace"' in line[0]
+              and 'put o2= d2=' in line[0], repr(p.stderr))
+        check(f'{tool} on a SEG-Y read still exits 0', p.returncode == 0,
+              p.stderr)
+        got = read_output(out) if p.returncode == 0 else None
+        for name, src in quiet.items():
+            ref = work / f'ta_{tool}_{name}.rsf'
+            q   = run(build, tool, *args, src, out=ref)
+            check(f'{tool} is silent on an axis 2 that is not the '
+                  f"reader's ({name})",
+                  q.returncode == 0 and q.stderr == '', repr(q.stderr))
+            if name == 'offset' and got is not None and q.returncode == 0:
+                check(f'{tool} on a SEG-Y read writes the samples it wrote '
+                      f'before', np.array_equal(got, read_output(ref)),
+                      'the samples differ from the same o2 and d2 under '
+                      'label2="Offset"')
+        q = run(build, tool, *args, gather, out=work / f'ta_{tool}_g.rsf')
+        check(f'{tool} is silent on a gather with offsets on axis 2',
+              q.returncode == 0 and q.stderr == '', repr(q.stderr))
+
+    ## what the line asks for ends it
+    fixed = work / 'ta_fixed.rsf'
+    p = run(build, 'put', 'o2=0.1', 'd2=0.1', 'label2=Offset', 'unit2=km',
+            read, out=fixed)
+    q = run(build, 'nmo', 'v=2', fixed, out=work / 'ta_nmo_fixed.rsf')
+    check('nmo is silent once put has set the offsets and the label',
+          p.returncode == 0 and q.returncode == 0 and q.stderr == '',
+          p.stderr + q.stderr)
+
+
 ## ---- pwd -----------------------------------------------------------
 ## the destructor against a numpy rendition of the same clamped
 ## three-point stencil, constant and fielded, and the closed form:
@@ -13811,6 +13903,7 @@ def main():
         test_velan(build, work)
         test_dix(build, work)
         test_slant(build, work)
+        test_trace_axis(build, work)
         test_pwd(build, work)
         test_dip(build, work)
         test_pwsmooth(build, work)

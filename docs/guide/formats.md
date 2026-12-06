@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-05 23:20 MST
+Updated 2026-12-05 23:34 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -280,8 +280,12 @@ read are not there.
 of a trace from axis 2 of the data, `o2` and `d2`. None of them takes
 a header table or a file of offsets. After a SEG-Y read axis 2 is the
 trace number, as `gbin` showed above (`d2=1 o2=0 label2="Trace"`),
-and the tools run on it without a word: the first `gbnmo` below takes
-the six traces to be at offsets 0, 1, and so on to 5.
+and the tools run on it as it is: the first `gbnmo` below takes the
+six traces to be at offsets 0, 1, and so on to 5. Each of the five
+says so first, in one line on stderr, whenever axis 2 is labeled
+`Trace` and has no unit, which is how the reader leaves it. The line
+changes nothing else: the tool exits 0 and writes what it would have
+written.
 
 The way that works today is to put the offsets on axis 2 ourselves,
 with `gbput`, from what the table says: `gbheadermath` printed 0.1,
@@ -298,13 +302,18 @@ gbnmo v=2 < shot.rsf | gbstack axis=2 | gbattr want=max
 
 <!-- output -->
 ```text
+nmo: axis 2 of the input is a trace number (label2="Trace", no unit2), and its o2 and d2 are taken for the offsets as they are; put the offsets on it first: gbput o2= d2= label2=Offset unit2=
 0.1563528
 0.9546316
 ```
+<!-- expect: nmo: axis 2 of the input is a trace number (label2="Trace", no unit2) -->
+<!-- expect: gbput o2= d2= label2=Offset unit2= -->
 <!-- expect: 0.15 -->
 <!-- expect: 0.95 -->
 
-The first number is the wrong answer that nothing warned about. This
+The first number is the wrong answer, and the line before it is what
+says so. The second `gbnmo` has nothing to say: `gbput` gave the axis
+its offsets and, with `label2=` and `unit2=`, their name. This
 route covers a regular spread, one origin and one step. For irregular
 offsets these five tools have no way in today; only `gbdispersion`
 takes one offset per trace from a file (`x=`), and the output of

@@ -175,6 +175,7 @@ int gb_tool_mutter(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    gbcli_warn_trace_axis(in, "mutter");
 
     for (rest = 0; rest < nrest; rest++) {
         for (j = 0; j < n2; j++) {

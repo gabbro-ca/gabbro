@@ -165,6 +165,19 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
     }
 }
 
+void gbcli_warn_trace_axis(const gb_file *f, const char *prog)
+{
+    gb_axis ax = gb_axis_get(f, 2);
+
+    if (ax.label == NULL || strcmp(ax.label, "Trace") != 0 ||
+        (ax.unit != NULL && ax.unit[0] != '\0'))
+        return;
+    fprintf(stderr, "%s: axis 2 of the input is a trace number "
+            "(label2=\"Trace\", no unit2), and its o2 and d2 are taken "
+            "for the offsets as they are; put the offsets on it first: "
+            "%sput o2= d2= label2=Offset unit2=\n", prog, GB_CLI_PREFIX);
+}
+
 int32_t gb_sat_int32(double v)
 {
     if (v != v)                 return 0;

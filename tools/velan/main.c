@@ -244,6 +244,7 @@ int gb_tool_velan(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    gbcli_warn_trace_axis(in, "velan");
 
     w = 2 * (int64_t)rect - 1;
     for (rest = 0; rest < nrest; rest++) {

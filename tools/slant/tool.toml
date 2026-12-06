@@ -39,6 +39,12 @@ axis it replaced as slant_ keys and inv=y restores it as typed,
 or takes x0=/dx=/nx= when the keys are absent; a contradiction is
 refused. The whole input is held in memory, and the output
 beside it. Float data only; run dd first for anything else.
+
+When axis 2 of the forward's input is still the trace number of a
+SEG-Y or SU read (label2="Trace" and no unit2, as convert leaves
+it), the tool says so in one line on stderr and runs on it as it
+is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset
+unit2= sets the offsets first.
 """
 
 references = [

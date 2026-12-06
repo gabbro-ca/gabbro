@@ -2927,7 +2927,13 @@ static const char desc_inmo[] =
     "gather and vel= alike; run dd first for anything else. The\n"
     "inversion is double either way; the output is double when the\n"
     "gather or vel= is, and float, as it always was, when both are\n"
-    "float.\n";
+    "float.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
@@ -3587,7 +3593,13 @@ static const char desc_mutter[] =
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
     "is held in memory. Float or double data; run dd first for\n"
     "anything else. The weights are double either way, and the output\n"
-    "keeps the input's type: double in, double out.\n";
+    "keeps the input's type: double in, double out.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
@@ -3641,7 +3653,13 @@ static const char desc_nmo[] =
     "output beside it. Float or double data, the gather and vel=\n"
     "alike; run dd first for anything else. The moveout is double\n"
     "either way; the output is double when the gather or vel= is, and\n"
-    "float, as it always was, when both are float.\n";
+    "float, as it always was, when both are float.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_nmo[] = {
     "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
     "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
@@ -5632,7 +5650,13 @@ static const char desc_slant[] =
     "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
     "refused. The whole input is held in memory, and the output\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float data only; run dd first for anything else.\n"
+    "\n"
+    "When axis 2 of the forward's input is still the trace number of a\n"
+    "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
+    "it), the tool says so in one line on stderr and runs on it as it\n"
+    "is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset\n"
+    "unit2= sets the offsets first.\n";
 static const char *const usage_slant[] = {
     "" GB_CLI_PREFIX "slant p0=... dp=... np=... gather.rsf taup.rsf",
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
@@ -6410,7 +6434,13 @@ static const char desc_velan[] =
     "gather each window is summed from its own samples alone, so a quiet\n"
     "window late in a decaying trace keeps double accuracy; a float\n"
     "gather's window sums are differences of running sums over the whole\n"
-    "trace and lose accuracy there.\n";
+    "trace and lose accuracy there.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",

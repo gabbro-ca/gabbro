@@ -29,6 +29,12 @@ window late in a decaying trace keeps double accuracy; a float
 gather's window sums are differences of running sums over the whole
 trace and lose accuracy there.
 
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
+
 ## Inputs
 
 | input | count | format | meaning |

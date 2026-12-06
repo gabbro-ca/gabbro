@@ -39,6 +39,12 @@ output beside it. Float or double data, the gather and vel=
 alike; run dd first for anything else. The moveout is double
 either way; the output is double when the gather or vel= is, and
 float, as it always was, when both are float.
+
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
 """
 
 references = [

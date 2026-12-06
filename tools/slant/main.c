@@ -328,6 +328,9 @@ int gb_tool_slant(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    /* the forward reads offsets from axis 2; the adjoint's axis 2
+     * holds slopes, and its offsets come from keys or parameters. */
+    if (!inverse) gbcli_warn_trace_axis(in, "slant");
     if (!inverse) pad_traces(data, ntr, (size_t)n1);
 
     for (rest = 0; rest < nrest; rest++) {
