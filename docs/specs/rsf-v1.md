@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 05:34 MST
+Updated 2026-12-06 06:35 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -654,6 +654,13 @@ does. The coordinate file may itself be packed.
 - A coordinate that is not an axis (a latitude along a distance axis)
   is `coord_<name>="<path>"` with `coord_<name>_axis=<i>`, under the
   same rules.
+  Added 2026-12-06 06:35 MST (part of issue #373): a `coord_<name>_axis`
+  that is absent, is not an integer or names no axis of the file leaves
+  `coord_<name>` ignored, with a warning. An integer here is what it
+  is for `esize`, an optional minus sign and decimal digits of any
+  length, and leading zeros change nothing: the python reader ended
+  one of more than 4300 digits in a bare `ValueError`, and now warns
+  of it by its first twenty characters and its count of digits.
 - A gap between recordings is not an irregular coordinate: two
   recordings are two files.
 

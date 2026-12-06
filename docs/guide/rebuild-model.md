@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-06 02:53 MST
+Updated 2026-12-06 06:51 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -734,9 +734,13 @@ the action 'mk' has no retrievable source, so its task cannot be keyed; define i
 The text the walk hashes is the file's own, read from the file each
 time a flow takes a key and not from python's cache of source lines,
 and it is held against the code that runs: each function the walk
-follows must be what that text compiles to. Under `gb` it always is,
-since `gb plan` and `gb run` start a process each and compile a
-flow's code from its text. A flow driven through `gabbro.flow` from
+follows must be what that text compiles to. Under `gb` it is for the
+flow file and every module it imports, since `gb plan` and `gb run`
+start a process each and compile them from their text, never from a
+bytecode cache. A helper the flow file loads with a loader of its own
+(`importlib.util.spec_from_file_location` and `exec_module`) is read
+through that cache, under `gb` too, and can be older than its file
+there. A flow driven through `gabbro.flow` from
 one long-lived python process (a notebook, a sweep that rewrites its
 helpers) can run code that is older than its file: the file was
 edited after the function was loaded, or the module was loaded again

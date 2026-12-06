@@ -578,7 +578,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     Args:
         vol      (str or Store): the time-domain correlation volume: lag on axis 1 [s], receivers on axis 2, masters on axis 3, blocks after
         recs     (str or Store): the station coordinates: n1 = 2 (x, y [m]), n2 = receivers
-        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points; or one axis whose unit is Hz, a velocity [m/s] per frequency bin, a bin of zero left out
+        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points; or one axis whose unit is Hz, a velocity [m/s] per frequency bin, a bin of zero left out; a point or bin that is not finite left out
         fmin     (float):        the lowest frequency picked [Hz]
         fmax     (float):        the highest frequency picked [Hz]
         vmin     (float):        the lowest phase velocity searched [m/s]
@@ -755,12 +755,21 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
         fail(f'{REF_LAYOUT}; ref={rname} has n1={shp[0]}')
     else:
         rc = cp.as_pairs(reff, 'ref', rname, fail)
+    ## a point whose frequency or velocity is not finite is left out and
+    ## counted, as a bin of zero is: a nan passed ref_v <= 0, and the
+    ## run ended with no curve, or at exit 0 with picks on another
+    ## branch where the reference was lost. what is left is held as
+    ## before, in the sentence ftan and eikonal say
+    fin = np.isfinite(rc).all(axis=1)
+    if not fin.all():
+        what = 'frequency bins' if len(shp) < 2 else 'points'
+        nall = shp[0]           if len(shp) < 2 else len(rc)
+        log.info(f'ref={rname}: {int((~fin).sum())} of its {nall} {what} are not finite '
+                 f'and left out')
+        rc = rc[fin]
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
-    if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
-        fail('ref= needs at least two points with increasing frequency')
-    if np.any(ref_v <= 0):
-        fail('ref= velocities must be positive; the group delay '
-             'divides by the reference velocity')
+    if len(ref_f) < 2 or not (np.all(np.diff(ref_f) > 0) and np.all(ref_v > 0)):
+        fail('ref= needs increasing frequencies and positive velocities')
 
     pad = n1 if pad is None else int(pad)
     if pad < n1:

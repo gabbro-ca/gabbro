@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-06 01:25 MST
+Updated 2026-12-06 07:02 MST
 
 **Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
 read as the curve on its frequency axis.** `ftan` and `eikonal` took
@@ -61,7 +61,7 @@ both tools; D7 and with it D15, `ref=` required in both tools
 (sect. 2), so that the reference and not a fixed velocity sets the
 cycle, the stack, the near-field gate and the source-aware model.
 
-## 1. Two tools, and where they land
+## 1. Two tools, and where they go
 
 This section states what is ported and why it lands where it does.
 The maintainer's Kilauea work replaced zero-crossing picking with

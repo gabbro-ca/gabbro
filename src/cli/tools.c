@@ -1087,7 +1087,8 @@ static const gb_param params_ddreloc[] = {
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
       "hypoloc writes; must be given; an event off the grid of the "
-      "fields is left out and written as given", NULL },
+      "fields, or over a column of ground= with no ground, is left "
+      "out, written as given and counted on stderr", NULL },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL },
     { "maxngh",   "int",    "10",
@@ -4228,14 +4229,16 @@ static const gb_param params_pickdisp[] = {
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "ref",      "string", NULL,
-      "the reference curve: float, n1 = 2 (frequency Hz, velocity "
-      "m/s), n2 = points, as pickpanel refout= writes it; or one "
-      "axis with unit1=Hz, a velocity per frequency bin (bin k at "
-      "o1 + k d1), the curve pickpanel writes, where a bin of zero "
-      "is outside the curve and is left out and counted on stderr; "
-      "one axis with another unit or none is refused, since it "
-      "cannot be told from pairs written in a row; must be given, "
-      "every velocity positive", NULL },
+      "the reference curve: float or double, n1 = 2 (frequency Hz, "
+      "velocity m/s), n2 = points, as pickpanel refout= writes it; "
+      "or one axis with unit1=Hz, a velocity per frequency bin (bin "
+      "k at o1 + k d1), the curve pickpanel writes, where a bin of "
+      "zero is outside the curve and is left out and counted on "
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; must be given, every velocity "
+      "positive", NULL },
     { "fmin",     "float",  "none",
       "the lowest frequency picked, Hz; must be given and positive", NULL },
     { "fmax",     "float",  "none",
