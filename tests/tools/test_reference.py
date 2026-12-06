@@ -2259,11 +2259,56 @@ def test_file_key_tools(build, work):
             for what, argv, val in forms:
                 refused(f'{tool} {key}= {what} is refused in the sentence of a side output, and nothing is written',
                         argv, said % val)
+        ## two side outputs of one call that name one file: the second
+        ## written won at exit 0, and the call could never give both.
+        ## the later of the two in the tool's table is the one named.
+        ## the file need not be there: two names spelled alike are one
+        ## file, and so are a file that is there and a link to it
+        for k1, k2 in zip(outs, outs[1:]):
+            said  = f'{tool}: ' + s_side.replace("trendout='ft_x.rsf'", f"{k2}='%s'")
+            forms = [('a file not yet there', [f'{k1}=ft_s.rsf', f'{k2}=ft_s.rsf'],      'ft_s.rsf'),
+                     ('the other given first', [f'{k2}=ft_s.rsf', f'{k1}=ft_s.rsf'],     'ft_s.rsf'),
+                     ('a link to it',          [f'{k1}=ft_x.rsf', f'{k2}=ft_x_link.rsf'], 'ft_x_link.rsf')]
+            for what, two, val in forms:
+                refused(f'{tool} {k1}= and {k2}= naming one file ({what}) is refused in the sentence of a side '
+                        f'output, and nothing is written',
+                        [build / 'gb', tool, *pos, 'out=ft_o.rsf', *two], said % val)
         ## [control] a call for the help is answered, whatever it names
         if ins:
             p = call([build / f'gb{tool}', f'{ins[0]}=ft_x.rsf', *pos, 'out=ft_x.rsf', '--help'])
             check(f'[control] {tool} {ins[0]}=x out=x --help prints the help',
                   p.returncode == 0 and p.stdout.startswith(f'gb{tool}: ') and p.stderr == '', p.stderr[-200:])
+
+    ## a python-backed tool run as a module binds the same rule, and a
+    ## call that is complete: offgather wrote the fold and then the
+    ## stack to the one file, at exit 0
+    penv = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
+    p    = subprocess.run([sys.executable, '-B', '-m', 'gabbro.passive.pickdisp', 'ft_in.rsf', 'ft_o.rsf',
+                           'qout=ft_s.rsf', 'tierout=ft_s.rsf'], stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, env=penv, cwd=work)
+    check('python -m gabbro.passive.pickdisp qout=s tierout=s is refused in the same sentence',
+          p.returncode == 1 and p.stderr == 'pickdisp: ' + s_side.replace("trendout='ft_x.rsf'", "tierout='ft_s.rsf'")
+          and not (work / 'ft_s.rsf').exists() and not (work / 'ft_o.rsf').exists(),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    run(build, 'spike', 'n1=2', 'n2=2', 'nsp=1', 'k1=1', 'k2=2', 'mag=100', 'pack=y', out=work / 'ft_two_recs.rsf')
+    run(build, 'spike', 'n1=3', 'n2=2', 'n3=2', 'nsp=4', 'k1=2,2,2,2', 'k2=1,2,1,2', 'k3=1,1,2,2', 'mag=1,3,5,7',
+        'pack=y', out=work / 'ft_two_c.rsf')
+    two  = [build / 'gb', 'offgather', 'recs=ft_two_recs.rsf', 'doff=100', 'ft_two_c.rsf', 'ft_two_g.rsf']
+    p    = call([*two, 'foldout=ft_two_fold.rsf', 'stackout=ft_two_stack.rsf'])
+    check('[control] offgather foldout= and stackout= of two names writes the three files',
+          p.returncode == 0 and all((work / f'ft_two_{k}.rsf').exists() for k in ('g', 'fold', 'stack')),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    for k in ('g', 'fold', 'stack'):
+        (work / f'ft_two_{k}.rsf').unlink(missing_ok=True)
+    p    = call([*two, 'foldout=ft_two_side.rsf', 'stackout=ft_two_side.rsf'])
+    check('offgather foldout= and stackout= of one name is refused, and neither the output nor the file is made',
+          p.returncode == 1 and p.stdout == ''
+          and p.stderr == 'offgather: ' + s_side.replace("trendout='ft_x.rsf'", "stackout='ft_two_side.rsf'")
+          and not (work / 'ft_two_side.rsf').exists() and not (work / 'ft_two_g.rsf').exists(),
+          f'exit {p.returncode}, the one file {"made" if (work / "ft_two_side.rsf").exists() else "not made"}: '
+          f'{p.stderr[-300:]!r}')
+    for k in ('g', 'side'):
+        (work / f'ft_two_{k}.rsf').unlink(missing_ok=True)
 
     ## pickheatmap opens its output before it reads curves= and ref=,
     ## so a call that names one of them as its output emptied the file

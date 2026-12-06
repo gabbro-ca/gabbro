@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 13:21 MST
+Updated 2026-12-06 14:41 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -106,9 +106,12 @@ The files a call names through parameters are held to the same-file
 rule here too, by the registry: a `[[param]]` that names a file
 carries `file = "in"` or `file = "out"` in its `tool.toml`. A file a
 parameter reads may not be the destination `-o`, `--output` or `out=`
-names, and a file a parameter writes may be no input, not the output
-and not the file on stdin. The sentences are those of `gbcli_output`
-and `gbcli_output_named` under [Outputs](#outputs). A call for the
+names, and a file a parameter writes may be no input, not the output,
+not the file on stdin and not the file another parameter of the call
+writes (`qout=x.rsf tierout=x.rsf`: the second written would win, and
+the later of the two in the tool's table is the one named). The
+sentences are those of `gbcli_output` and `gbcli_output_named` under
+[Outputs](#outputs). A call for the
 help, the version or the schema is not looked at.
 
 **`gbcli_free`** releases what the parse allocated. Every path out of

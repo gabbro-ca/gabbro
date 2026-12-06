@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 14:21 MST
+Updated 2026-12-06 14:41 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -264,7 +264,8 @@ on both sides is left out, unless its meaning differs.
   tool's manual marks the parameter `file in` (`nmo vel=`, `pwd
   dip=`, `pickheatmap curves=`) or `math` binds it to a name, and a
   side output a parameter names, marked `file out` (`trendout=`,
-  `residout=`), may be neither an input nor the output.
+  `residout=`), may be neither an input nor the output, nor the file
+  of another side output of the call.
 
 - **`put` never resizes**: the axes it writes must multiply to the
   element count the binary holds, and the keys that describe the

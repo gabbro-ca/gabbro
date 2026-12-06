@@ -444,9 +444,11 @@ int main(void)
      * parameter reads is no destination of out=, -o or output=, a
      * file a parameter writes is no input, not the output and not a
      * file a parameter reads, in the sentences of gbcli_output and
-     * gbcli_output_named. a parameter with no key is no file, a - is
-     * none either, a parameter named out is the destination itself,
-     * and a call for the help is not looked at. */
+     * gbcli_output_named. two files the call writes through parameters
+     * are not one file: the later of the two in the table is named,
+     * whichever the call gave first. a parameter with no key is no
+     * file, a - is none either, a parameter named out is the
+     * destination itself, and a call for the help is not looked at. */
     {
         char *bad[][5] = {
             { "t", "tab=v.rsf", "in.rsf", "out=v.rsf",    NULL },
@@ -457,6 +459,8 @@ int main(void)
             { "t", "more=in.rsf", "-i",     "in.rsf",     "o.rsf" },
             { "t", "side=v.rsf",  "tab=v.rsf", "in.rsf",  "o.rsf" },
             { "t", "side=o.rsf",  "in.rsf", "out=o.rsf",  NULL },
+            { "t", "side=s.rsf",  "more=s.rsf", "in.rsf", "o.rsf" },
+            { "t", "more=s.rsf",  "side=s.rsf", "in.rsf", "o.rsf" },
         };
         const char *said[] = {
             "output 'v.rsf' is also an input; a tool cannot read and "
@@ -470,6 +474,10 @@ int main(void)
             "more='in.rsf' is also an input or the output; ",
             "side='v.rsf' is also an input or the output; ",
             "side='o.rsf' is also an input or the output; ",
+            "more='s.rsf' is also an input or the output; a tool cannot "
+            "read and overwrite one file, or write one file twice. write "
+            "to another name, then mv",
+            "more='s.rsf' is also an input or the output; ",
         };
         char *good[][5] = {
             { "t", "tab=v.rsf",  "in.rsf", "out=o.rsf",   NULL },
@@ -478,11 +486,15 @@ int main(void)
             { "t", "name=in.rsf", "in.rsf", "out=in2.rsf", NULL },
             { "t", "name=o.rsf", "in.rsf", "out=o.rsf",   NULL },
             { "t", "side=s.rsf", "tab=v.rsf", "in.rsf",   "o.rsf" },
+            { "t", "side=s.rsf", "more=m.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=s.rsf", "name=s.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=-",     "more=-",  "in.rsf",     "o.rsf" },
             { "t", "side=-",     "-",      "o.rsf",       NULL },
             { "t", "side=",      "in.rsf", "o.rsf",       NULL },
             { "t", "side=in.rsf", "in.rsf", "--help",     NULL },
             { "t", "out=o.rsf",  "in.rsf", NULL,          NULL },
         };
+        char       *empty[] = { "t", "side=", "in.rsf", "o.rsf" };
         size_t      k;
         const char *path;
 
@@ -508,7 +520,7 @@ int main(void)
          * gbcli_output refuses it for a tool of the registry (nmo,
          * below). a side output of - or of no name is
          * gbcli_output_named's, as before. */
-        CHECK_INT(gbcli_parse(&a, &file_tool, 4, good[7], &e), 0);
+        CHECK_INT(gbcli_parse(&a, &file_tool, 4, empty, &e), 0);
         CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
         CHECK(strstr(gb_error_msg(&e), "side= names no file") != NULL);
         gb_error_clear(&e);

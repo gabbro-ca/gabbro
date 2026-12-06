@@ -1052,16 +1052,35 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
  * positional names is gbcli_output's to find, since the tool alone
  * says where it lies), and a file a parameter writes is held to
  * gbcli_output_named's rule whether or not the tool calls it. the
- * sentences are those two routines'. a parameter named as the
- * grammar's own routes are (grey's out=, the picture) is the
- * destination itself and is held where that is resolved; a value of
- * - is no file, and an empty one is gbcli_output_named's to refuse.
- * nothing is looked at when the call asks for the help, the version
- * or the schema. */
+ * sentences are those two routines'. two files a call writes through
+ * parameters may not be one file either: the second written would
+ * win, and the call could never give both (qout=x.rsf tierout=x.rsf);
+ * the later of the two in the tool's table is the one named, in
+ * gbcli_output_named's sentence. two names of a file that is not
+ * there yet are one file when they are spelled alike, since only a
+ * file that exists can be told by where its name leads. a parameter
+ * named as the grammar's own routes are (grey's out=, the picture)
+ * is the destination itself and is held where that is resolved; a
+ * value of - is no file, and an empty one is gbcli_output_named's to
+ * refuse. nothing is looked at when the call asks for the help, the
+ * version or the schema. */
+static const char *file_named(const gb_args *a, const gb_param *p)
+{
+    const char *v;
+
+    if (p->name == NULL || p->file == NULL)  return NULL;
+    if (strcmp(p->name, "input")  == 0 ||
+        strcmp(p->name, "output") == 0 ||
+        strcmp(p->name, "out")    == 0)      return NULL;
+    v = gb_dict_get(&a->opt, p->name);
+    if (v == NULL || v[0] == '\0' || strcmp(v, "-") == 0) return NULL;
+    return v;
+}
+
 static int check_files(const gb_args *a, const gb_tool *tool, gb_error *err)
 {
     const char *dst;
-    int         i;
+    int         i, j;
 
     if (tool == NULL || a->help || a->version || a->describe) return 0;
     dst = gb_dict_get(&a->opt, "output");
@@ -1069,18 +1088,20 @@ static int check_files(const gb_args *a, const gb_tool *tool, gb_error *err)
     if (dst != NULL && strcmp(dst, "-") == 0) dst = NULL;
     for (i = 0; i < tool->nparams; i++) {
         const gb_param *p = &tool->params[i];
-        const char     *v;
+        const char     *v = file_named(a, p);
 
-        if (p->name == NULL || p->file == NULL)  continue;
-        if (strcmp(p->name, "input")  == 0 ||
-            strcmp(p->name, "output") == 0 ||
-            strcmp(p->name, "out")    == 0)      continue;
-        v = gb_dict_get(&a->opt, p->name);
-        if (v == NULL || v[0] == '\0' || strcmp(v, "-") == 0) continue;
+        if (v == NULL) continue;
         if (strcmp(p->file, "in") == 0) {
             if (dst != NULL && same_file(v, dst)) return output_clash(err, dst);
-        } else if (named_clash(tool, a, v)) {
-            return named_refusal(err, p->name, v);
+            continue;
+        }
+        if (named_clash(tool, a, v)) return named_refusal(err, p->name, v);
+        for (j = 0; j < i; j++) {
+            const gb_param *q = &tool->params[j];
+            const char     *w = file_named(a, q);
+
+            if (w != NULL && strcmp(q->file, "out") == 0 && same_file(w, v))
+                return named_refusal(err, p->name, v);
         }
     }
     return 0;

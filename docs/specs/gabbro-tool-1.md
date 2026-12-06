@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-06 14:21 MST
+Updated 2026-12-06 14:41 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -86,7 +86,10 @@ remove or retype one, without bumping the version.
   same-file rule, in C and in python alike: a destination that is the
   value of an `in` parameter is refused, as one that is a positional
   input is, and the value of an `out` parameter may be no input, not
-  the output and not the file on standard input. In a `tool.toml` it
+  the output, not the file on standard input and not the value of
+  another `out` parameter of the call (two names of a file that does
+  not exist yet are one file when they are spelled alike, since only
+  a file that exists can be told by where its name leads). In a `tool.toml` it
   is the key `file = "in"` or `file = "out"` of the `[[param]]`;
   `scripts/codegen.py` refuses any other value, and the key on a
   parameter of another type. An alias reports the `file` of the

@@ -86,9 +86,10 @@ typedef struct {
  * says file = "in" or file = "out", issue #306), before a tool opens
  * anything: a file a parameter reads may not be the destination of
  * output= or out=, and a file a parameter writes may be no input, not
- * the output and not the file on standard input. the refusals are the
- * sentences of gbcli_output and gbcli_output_named below. a call for
- * the help, the version or the schema is not looked at. */
+ * the output, not the file on standard input and not the file another
+ * parameter of the call writes. the refusals are the sentences of
+ * gbcli_output and gbcli_output_named below. a call for the help, the
+ * version or the schema is not looked at. */
 int  gbcli_parse(gb_args *a, const struct gb_tool *tool, int argc, char **argv,
                  gb_error *err);
 

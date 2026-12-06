@@ -177,7 +177,10 @@ def side_clash(opt, pos, outputs, reads=()):
     parameter names (gbcli_output_named). the file may be no
     positional (the inputs and the primary output alike), not input=,
     output= or out=, not the file on standard input, and not the file
-    a parameter of reads names. a - is no file and clashes with
+    a parameter of reads names, and not the file of a side output
+    before it in outputs: two side outputs that name one file could
+    never both be given, and the second written won at exit 0
+    (`qout=x.rsf tierout=x.rsf`). a - is no file and clashes with
     nothing. `hypoloc picks.rsf hypo.rsf
     residout=picks.rsf` ran at exit 0 and left the residuals where
     the picks were (found with issue #282).
@@ -199,6 +202,7 @@ def side_clash(opt, pos, outputs, reads=()):
             continue
         if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
             return key, dst
+        files.append(dst)
     return None
 
 
