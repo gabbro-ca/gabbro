@@ -1332,6 +1332,26 @@ static void check_open_guards(void)
         CHECK_INT(rmdir(bin), 0);
     }
 
+    /* an in= that names a named pipe nothing writes to: the open
+     * waited for a writer, and refused the pipe for its size once one
+     * came. it is refused from its stat, at once, and a header-only
+     * open still describes the file. were the open to wait again,
+     * this check would not return. */
+    CHECK_INT(mkfifo(bin, 0600), 0);
+    n = snprintf(text, sizeof text, "n1=3\nn2=2\n%s", tail);
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    CHECK(strstr(gb_error_msg(&e), "in= names a named pipe, not a file "
+                                   "(") != NULL);
+    if (f != NULL) gb_close(f, &e);
+    gb_error_clear(&e);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) gb_close(f, &e);
+    CHECK_INT(unlink(bin), 0);
+
     /* a NUL byte would end the value before it. */
     n = snprintf(text, sizeof text, "n1=3\n%s", tail);
     text[4] = '\0';                    /* n1=3<NUL>...              */

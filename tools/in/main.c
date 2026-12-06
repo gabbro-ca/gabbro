@@ -368,8 +368,8 @@ static int check_binary(gb_file *f, const char *name)
 
     /* a name that holds no file is said to be what it is, in the
      * words every reader uses (binary_misfit in src/libgb/file.c): a
-     * directory whatever its size and the format, a device where it
-     * would be refused for its size. */
+     * directory whatever its size and the format, a device or a
+     * named pipe where it would be refused for its size. */
     if (pay != NULL && stat(pay, &st) == 0) {
         const int sized = gb_format_get(f) != GB_ASCII_FLOAT &&
                           gb_size(f) != 0;
@@ -378,6 +378,8 @@ static int check_binary(gb_file *f, const char *name)
             kind = "a directory";
         else if (sized && (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)))
             kind = "a device";
+        else if (sized && S_ISFIFO(st.st_mode))
+            kind = "a named pipe";
     }
     if (kind != NULL) {
         fprintf(stderr, "in: %s: in= names %s, not a file (%s)\n", name,

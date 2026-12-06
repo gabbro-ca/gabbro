@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 05:28 MST
+Updated 2026-12-06 05:34 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -511,6 +511,16 @@ tool sees a header that describes no shape it could act on.
   under `ascii_float`, failed at the first read in the C tools, passed
   `gbin` without a word, and ended the python reader in a bare
   `IsADirectoryError`.
+  Added 2026-12-06 05:34 MST (part of issue #373): a named pipe is as a
+  device here, `in= names a named pipe, not a file`, and no reader
+  opens it to find that out. The C tools opened it, which waits for a
+  writer, so `gbattr`, `gbwindow` and `gbcp` waited without a word on
+  a pipe nothing wrote to, and refused it for its size (0 bytes) once
+  something did; `gbin` and the python reader, which only measure,
+  refused it at once in those words. Whether an `ascii_float` binary,
+  or any binary, may come through a named pipe `in=` names we haven't
+  clarified yet: the C tools read an `ascii_float` one from it today,
+  and that is unchanged.
 - A shape with an axis of zero samples declares zero bytes, and both
   readers read such a file as one of no samples, split with an empty
   binary or packed; the python reader gives an empty array of the

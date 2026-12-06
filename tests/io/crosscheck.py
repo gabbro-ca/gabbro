@@ -1626,6 +1626,88 @@ def a_binary_that_is_no_file(build, work):
           and 'holds 20 bytes, header declares 24' in py, repr((err, py)))
 
 
+def a_binary_on_a_named_pipe(build, work):
+    '''a header whose in= names a named pipe that nothing writes to
+    (part of issue #373): attr, window and cp opened the pipe and
+    waited for a writer without a word, and once one came refused the
+    binary as holding 0 bytes, so no such header of a fixed width ever
+    read. they now end at once in the line gbin and the python reader
+    give, which says what the name holds. an ascii_float header there
+    is held to no size, and the C tools read it from the pipe once
+    something writes to it, and still do. every tool is run under a
+    time limit, so a reader that waits fails the check and not the
+    run.'''
+    import select
+    here = (work / 'nofile').resolve()
+    here.mkdir(parents=True, exist_ok=True)
+    fifo = here / 'pipe@'
+    try:
+        os.mkfifo(fifo)
+    except (AttributeError, OSError):
+        print('  no named pipe here; the pipe checks are skipped')
+        return
+    env = {'GB_DATAPATH': GB_DATAPATH_DIR, 'PATH': '/usr/bin:/bin'}
+
+    def timed(tool, *args):
+        '''(exit status, stderr) of a tool, ("waited", "") when it is
+        still there after five seconds.'''
+        try:
+            q = subprocess.run([str(Path(build) / f'gb{tool}'), *args],
+                               capture_output=True, env=env, timeout=5,
+                               stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return 'waited', ''
+        return q.returncode, q.stderr.decode(errors='replace').strip()
+
+    path = here / 'piped.rsf'
+    copy = here / 'piped_copy.rsf'
+    path.write_bytes(b'n1=3\nn2=2\n' + BASE + b'in="pipe@"\n')
+    line = f'{path}: in= names a named pipe, not a file ({fifo})'
+    said = {tool: timed(tool, str(path), *args)
+            for tool, args in (('attr', []), ('window', ['n1=1']),
+                               ('cp', [str(copy), 'pack=y']), ('in', []))}
+    try:
+        rsf.open(path).array
+        py = 'read'
+    except rsf.RsfError as exc:
+        py = str(exc)
+    check('in= names a named pipe nothing writes to: attr, window, cp and '
+          'in each end at once, in one line that says what it names',
+          all(v == (1, f'{tool}: {line}') for tool, v in said.items())
+          and not copy.exists(), repr(said))
+    check('in= names a named pipe nothing writes to: python refuses it in '
+          'the same words', py == line, py)
+
+    ## ascii_float is held to no size, and the C reader takes its
+    ## tokens through the pipe, as before. this run holds the pipe
+    ## itself, so the tool finds a writer at once, and closes it when
+    ## the tool has taken the bytes, so the tool meets the end.
+    path = here / 'piped_ascii.rsf'
+    path.write_bytes(b'n1=3\nn2=2\nesize=4\ndata_format="ascii_float"\n'
+                     b'in="pipe@"\n')
+    fd = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+    os.write(fd, b'1 2 3 4 5 6\n')
+    q = subprocess.Popen([str(Path(build) / 'gbattr'), 'want=total',
+                          str(path)], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                         env=env)
+    t0 = time.monotonic()
+    while (time.monotonic() - t0 < 10 and q.poll() is None
+           and select.select([fd], [], [], 0)[0]):
+        time.sleep(0.02)
+    os.close(fd)
+    try:
+        out, err = q.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        q.kill()
+        out, err = q.communicate()
+    check('[control] an ascii_float header whose in= names a named pipe '
+          'is read by the C tools from what is written to it, as before',
+          q.returncode == 0 and out.split() == [b'6'],
+          repr((q.returncode, out, err)))
+    fifo.unlink()
+
+
 ## ---- a d or o that is not a number: both read the default, and say so ---
 
 def numbers_that_do_not_parse(build, work):
@@ -1853,6 +1935,7 @@ def main():
                                for n in write_hostile(work / 'hostile')])
     print('== an in= that names no file: each says what it names ==')
     a_binary_that_is_no_file(args.build, work)
+    a_binary_on_a_named_pipe(args.build, work)
     print('== a d or o that is not a number: the default, and a word ==')
     numbers_that_do_not_parse(args.build, work / 'numbers')
 

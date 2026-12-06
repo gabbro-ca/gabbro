@@ -901,7 +901,11 @@ static int binary_bytes_guard(gb_file *f, const char *path,
  * size to hold to the header and was refused as holding 0 bytes of
  * the bytes declared, so it is refused where the header declares
  * any, and read as before where it declares none, or where the
- * format is ascii, which no size is held to. */
+ * format is ascii, which no size is held to. a named pipe is as a
+ * device there, with one thing more: opening it waits for a writer,
+ * so a tool waited without a word, only to refuse the pipe for its
+ * size once a writer came. it is refused from its stat, never
+ * opened. */
 static const char *binary_misfit(const gb_file *f)
 {
     struct stat st;
@@ -911,6 +915,7 @@ static const char *binary_misfit(const gb_file *f)
     if (S_ISDIR(st.st_mode))                                return "a directory";
     if (f->fmt == GB_ASCII_FLOAT || gb_size(f) == 0)        return NULL;
     if (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode))         return "a device";
+    if (S_ISFIFO(st.st_mode))                               return "a named pipe";
     return NULL;
 }
 
