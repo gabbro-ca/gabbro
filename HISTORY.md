@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `31f5c8ec` (2026-12-06) docs: the one math span GitHub still left as text, inside an italic amendment of the qc-chain spec, renders on GitHub as on the site (issue #107)
 - `38e1445e` (2026-12-06) docs: the rebuild guide, ADR 0019 and PLAN.md sect. 6.4 state the wait before a large read (issue #336)
 - `351b443d` (2026-12-06) flow: the stat tier waits for the clock before it reads a large file whose whole-second time has not settled, so the file is read once (issue #336)
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
