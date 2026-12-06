@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-05 22:50 MST
+Updated 2026-12-06 00:26 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -721,6 +721,68 @@ except FlowError as exc:
 the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
 ```
 
+The text the walk hashes is the file's own, read from the file each
+time a flow takes a key and not from python's cache of source lines,
+and it is held against the code that runs: each function the walk
+follows must be what that text compiles to. Under `gb` it always is,
+since `gb plan` and `gb run` start a process each and compile a
+flow's code from its text. A flow driven through `gabbro.flow` from
+one long-lived python process (a notebook, a sweep that rewrites its
+helpers) can run code that is older than its file: the file was
+edited after the function was loaded, or the module was loaded again
+from a bytecode cache that python took for current (a `.pyc` is told
+by the size of its source and its time in whole seconds, so a file
+rewritten at its own size within one second keeps its old code
+through `importlib.reload`, and through a new python process too).
+The engine is then unsure, and it rebuilds: the key keeps the text,
+the task runs at every run, and nothing is recorded for it, in the
+cache or in a sidecar, so no output of the old code stands under the
+new text's key. `Flow.why` and the plan say which function it is, and
+loading the file again ends it:
+
+<!-- run -->
+```python
+import importlib
+from pathlib import Path
+from gabbro.flow import Flow, Task
+
+text = "def mk(inputs, output, params):\n    open(output, 'w').write('first')\n"
+Path('act.py').write_text(text)
+import act
+
+Path('act.py').write_text(text.replace('first', 'second'))
+
+
+def session():
+    f = Flow(workdir='.session')
+    f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=act.mk))
+    return f
+
+
+f = session()
+print(f.why('t'))
+print(f.run(), open('t.txt').read(), sorted(f.stale()))
+importlib.reload(act)
+f = session()
+print(f.run(), open('t.txt').read(), sorted(f.stale()))
+```
+
+<!-- expect -->
+```text
+t will rebuild because:
+  the action's code is not the text of its file: act.py (mk); the task runs and nothing is recorded for it, so load the file again (under python -B if a bytecode cache holds its old code)
+1 first ['t']
+1 second []
+```
+
+Where a bytecode cache holds the old code, loading the file again
+takes `python -B` (or `PYTHONDONTWRITEBYTECODE=1`), or the removal of
+its `__pycache__` entry. A function whose code a tool rewrote as it
+was imported is not the text of its file either, and its task runs at
+every run: pytest rewrites the `assert` statements of a test module,
+so an action with an `assert` in it is better kept in a module beside
+the test.
+
 An action is held to what a tool is held to. One that raises stops
 the run with one line naming the task and the exception, and the
 engine removes what it left at `output`. One that returns without
@@ -774,15 +836,19 @@ a way to make it wrong if we do not know it:
   by a name it computes (`importlib.import_module(name)`) reaches code
   the walk cannot see before the task runs. List that file among the
   task's `inputs=`, and an edit to it rebuilds the task.
-- **An action's file under one long-lived process.** A flow driven
-  from one python process, not through `gb`, reads an action's source
-  through python's `linecache`, which tells a file by its size and
-  modification time. On a filesystem that keeps whole seconds, the
-  action's file rewritten at its own size in the second of the last
-  plan keeps the action's identity until the process ends (adversarial
-  a16 with its temp root on HFS+; seen with issue #221 and not fixed
-  there). `gb plan` and `gb run` start a process each and are not
-  affected.
+- **A class body, or a module taken whole, under one long-lived
+  process.** A flow driven from one python process, not through `gb`,
+  can run code older than its file, and the engine holds each
+  function it follows against the file's text (see "Tasks backed by
+  python callables"). It cannot hold the rest so: the statements of a
+  class body outside its methods (a class attribute), and the
+  module-level statements of a module taken whole (one an action
+  reads through `getattr`), run once when the module loads and leave
+  no code to compare. A session that edits such a statement and does
+  not load the file again records the old value's output under the
+  new text's key, and `gb` then calls it up to date (seen with issue
+  #338 and not fixed there). `gb plan` and `gb run` start a process
+  each, compile the text they key, and are not affected.
 - **The libraries a tool loads when it runs.** A tool's build hash
   covers what it is compiled from, not the C library, the maths
   library or the OpenMP runtime the system gives it at run time; the

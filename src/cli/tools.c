@@ -885,8 +885,12 @@ static const gb_param params_datavec[] = {
       "one plane of eik='s grid, 1 where a cell without a station "
       "may enter on the tomography alone; none by default", NULL },
     { "recs",     "string", NULL,
-      "the stations: n1 = 3 (x m, y m, elevation m) in the grid's "
-      "frame, n2 = stations; must be given", NULL },
+      "the stations: n1 = 3 (x m, y m, elevation m, positive up) in "
+      "the grid's frame, n2 = stations; must be given; "
+      "vertical=elevation in its header says the third column is "
+      "elevation (put vertical=elevation sets it), a table that "
+      "says vertical=depth is refused, and one that says neither is "
+      "taken for elevation, with one line on stderr", NULL },
     { "hv",       "string", NULL,
       "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
       "where none; 1 inside the reference set, 0 outside); no H/V "
@@ -1008,7 +1012,7 @@ static const gb_input inputs_datavec[] = {
 };
 static const gb_example examples_datavec[] = {
     { "One station on a two-cell grid, one band of eikonal phase: one phase row",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf\n" GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&\ngrep datavec_rows t.rsf",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 |\n" GB_CLI_PREFIX "put vertical=elevation > r.rsf\n" GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&\ngrep datavec_rows t.rsf",
       "datavec_rows=\"1\"", 0,
       NULL, NULL },
     { "The eikonal maps must be said",
@@ -6376,7 +6380,11 @@ static const gb_example examples_transp[] = {
 static const gb_param params_ttfield[] = {
     { "stations", "string", NULL,
       "the station coordinates: float or double, n1 = 3 (x, y, "
-      "depth in metres), n2 = stations; must be given", NULL },
+      "depth in metres, positive down), n2 = stations; must be "
+      "given; vertical=depth in its header says the third column is "
+      "depth (put vertical=depth sets it), a table that says "
+      "vertical=elevation is refused, and one that says neither is "
+      "taken for depth, with one line on stderr", NULL },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
       "air, m/s", NULL },
@@ -6489,7 +6497,7 @@ static const gb_input inputs_ttfield[] = {
 };
 static const gb_example examples_ttfield[] = {
     { "A station at the surface of 1000 m/s: one second to the node a kilometre below",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf &&\n" GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf |\n" GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 |\n" GB_CLI_PREFIX "put vertical=depth > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf &&\n" GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf |\n" GB_CLI_PREFIX "disfil",
       "0:             1", 0,
       NULL, NULL },
     { "The stations must be given",
@@ -6638,7 +6646,8 @@ static const gb_param params_volgrid[] = {
       "field's axes; must be given", NULL },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
-      "field's frame; must be given", NULL },
+      "field's frame, with a finite sample under the grid; must be "
+      "given", NULL },
     { "x0",      "float",  NULL,
       "the first grid node's x, metres; must be given", NULL },
     { "y0",      "float",  NULL,
@@ -6687,7 +6696,10 @@ static const char desc_volgrid[] =
     "is jointvs's layer tops (topout=), which give each cell's surface and\n"
     "the layers' depths below it; dem= the ground's elevation in metres on\n"
     "an x and y grid of the same frame (nodata= in its header, default\n"
-    "-9999, filled with the median). Each finite layer is carried onto the\n"
+    "-9999, filled with the median of the other samples; a node beyond the\n"
+    "DEM takes its nearest edge; one line on stderr counts the samples\n"
+    "filled and one the nodes beyond it, and a DEM with no finite sample\n"
+    "under the grid is refused). Each finite layer is carried onto the\n"
     "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
     "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
     "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"

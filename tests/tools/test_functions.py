@@ -274,7 +274,7 @@ def volumes(build, work):
             same_as_file(f'volgrid {what}, {n}', res[n], outs[n], rsf, np)
             rewritten(f'volgrid {what}, {n}', res[n], outs[n], work, store)
         check(f'volgrid {what}: run() prints nothing and reports the command line\'s stderr lines',
-              printed == '' and len(heard) == (2 if i == 3 else 1)
+              printed == '' and len(heard) == (1, 2, 1, 3)[i]
               and [f'volgrid: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
     res, _, _ = hear('volgrid', volgrid.run, held_copy(fld, rsf, store, np),

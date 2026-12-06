@@ -309,6 +309,93 @@ def test_window(build, work):
               f'{seen}, {warned}')
 
 
+## ---- a d or o that is not a number ---------------------------------
+## a hand-made header with a decimal comma or a unit glued to the
+## sampling (issue #373): the reader takes the default, as it did, and
+## the tool that read it says so once; the numbers moved are numpy's.
+
+def test_window_numbers(build, work):
+    arr = np.arange(8, dtype='=f4')
+    arr.tofile(work / 'num.bin')
+    said = "has {key}={tok}, which is not a number, so it reads as the default, {key}={dflt};"
+    for key, tok, dflt in [('d1', '0,004', '1'), ('d1', '4e-3s', '1'),
+                           ('o1', '0,004', '0'), ('o1', '4e-3s', '0')]:
+        tag = f'{key}={tok}'
+        src = work / f'num_{key}_{tok.replace(",", "c")}.rsf'
+        keys = {'d1': '0.5', 'o1': '2', key: tok}
+        src.write_text(f'n1=8 d1={keys["d1"]} o1={keys["o1"]} esize=4 '
+                       f'data_format="native_float" in="{work / "num.bin"}"\n')
+        out = work / 'num_out.rsf'
+        p = run(build, 'window', 'f1=0', 'n1=4', src, out=out)
+        line = p.stderr.splitlines()
+        check(f'window on {tag} runs, and says in one line that it reads '
+              f'{key}={dflt}: the file, the key, the token, the default',
+              p.returncode == 0 and len(line) == 1
+              and line[0].startswith(f"window: note: '{src}' ")
+              and said.format(key=key, tok=tok, dflt=dflt) in line[0],
+              f'exit {p.returncode}: {p.stderr}')
+        if p.returncode != 0:
+            continue
+        hdr = rsf.RsfFile(out).header
+        check(f'window on {tag} moves the samples as before and writes '
+              f'{key}={dflt}, the other key as given',
+              np.array_equal(read_output(out), arr[:4])
+              and hdr.get(key) == dflt
+              and all(hdr.get(k) == v for k, v in keys.items() if k != key),
+              str(hdr))
+
+        ## the header written holds the default, so the next stage has
+        ## nothing to say: one line for a pipeline, from the stage that
+        ## read the bad key.
+        p = run(build, 'window', 'n1=2', out, out=work / 'num_out2.rsf')
+        check(f'the next tool after {tag} says nothing',
+              p.returncode == 0 and p.stderr == '', p.stderr)
+        p = subprocess.run(f'{build}/gbwindow n1=4 < {src} | {build}/gbscale dscale=2 '
+                           f'| {build}/gbattr want=max', shell=True,
+                           capture_output=True, text=True,
+                           env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+        line = p.stderr.splitlines()
+        check(f'a pipeline on {tag} says it once, at the stage that read it',
+              p.returncode == 0 and p.stdout.split() == ['6']
+              and len(line) == 1 and line[0].startswith('window: note: ')
+              and said.format(key=key, tok=tok, dflt=dflt) in line[0],
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+        ## gbin describes the file as it is: the raw token.
+        p = run(build, 'in', src)
+        check(f'gbin still shows the raw token of {tag}',
+              p.returncode == 0 and f' {tag} ' in p.stdout,
+              f'exit {p.returncode}: {p.stdout} {p.stderr}')
+
+        ## the python reader: the same value, and the same four names.
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            ax = rsf.RsfFile(src).axes[0]
+        told = [str(w.message) for w in caught]
+        check(f'the python reader reads {key}={dflt} from {tag} and warns '
+              f'once: the file, the key, the token, the default',
+              (ax.d, ax.o) == tuple(float({**keys, key: dflt}[k]) for k in ('d1', 'o1'))
+              and len(told) == 1
+              and told[0].startswith(f'{src}: {tag} is not a number, so it '
+                                     f'reads as the default, {key}={dflt};'),
+              f'{ax}, {told}')
+
+    ## [control] numbers in both keys: the values, and not a word.
+    src = work / 'num_good.rsf'
+    src.write_text('n1=8 d1=4e-3 o1=0.004 esize=4 data_format="native_float" '
+                   f'in="{work / "num.bin"}"\n')
+    out = work / 'num_good_out.rsf'
+    p = run(build, 'window', 'n1=4', src, out=out)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        ax = rsf.RsfFile(out).axes[0] if p.returncode == 0 else None
+    check('[control] window on d1=4e-3 o1=0.004 says nothing, nor does the '
+          'python reader, and both keys are kept',
+          p.returncode == 0 and p.stderr == '' and not caught
+          and ax is not None and (ax.d, ax.o) == (0.004, 0.004),
+          f'exit {p.returncode}: {p.stderr} {ax} {[str(w.message) for w in caught]}')
+
+
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
 ## segment axis carries the starts, the segment's own time starts at 0.
@@ -9995,6 +10082,39 @@ def test_ttfield(build, work):
           p.returncode != 0 and 'stations= is not float or double data' in p.stderr and 'ended early' not in p.stderr,
           p.stderr)
 
+    ## sect. 2, the key vertical= (issue #371, ruled 2026-12-05): a station
+    ## table says whether its third column is depth, which ttfield reads,
+    ## or elevation, which datavec recs= reads. the table of the other
+    ## tool is refused, and one that says nothing is read as before and said
+    def keyed(tag, vert, rows=((1000.0, 1000.0, 0.0),)):
+        path = work / f'eq_sta_{tag}.rsf'
+        with rsf.create(path, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)],
+                        data_format='native_float', keys={'vertical': vert}) as wr:
+            wr.array[:] = np.array(rows, dtype='=f4')
+        return path
+
+    said = 'ttfield: stations= does not say whether its third column is elevation or depth'
+    kout = work / 'eq_keyed.rsf'
+    check('ttfield #371 a table that says nothing is read as depth, and one line says so',
+          p1.returncode == 0 and [x for x in p1.stderr.splitlines() if 'vertical' in x]
+          == [said + ' (no vertical= in its header) and is taken for depth, positive down'], p1.stderr)
+    p = run(build, 'ttfield', f'stations={keyed("depth", "depth")}', cube, out=kout)
+    check('ttfield #371 a table that says depth is read without a word, to the same field',
+          p.returncode == 0 and 'vertical' not in p.stderr and p1.returncode == 0
+          and np.array_equal(read_output(kout), read_output(full)), p.stderr)
+    kout.unlink(missing_ok=True)
+    p = run(build, 'ttfield', f'stations={keyed("elev", "elevation")}', cube, out=kout)
+    check('ttfield #371 a table of elevations, as datavec recs= reads one, is refused in one sentence',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= holds elevation, positive up (vertical="elevation" in its header), and '
+                          'ttfield reads depth, positive down; give the stations\' depths under vertical="depth"\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'ttfield', f'stations={keyed("up", "up")}', cube, out=kout)
+    check('ttfield #371 a value of vertical= that is neither is refused and named',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= says vertical="up", which is neither "elevation" nor "depth"\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+
     ## sect. 3 item 6: stderr counts the nodes given the largest time, those
     ## of a column with no ground included
     side = eq_table(work, 'staside', [(500.0, 1000.0, 0.0)])
@@ -14688,6 +14808,73 @@ def test_volgrid(build, work):
         check('volgrid V4 the fill: 1 on a cell, 2 between', fill[0, 0] == 1 and fill[0, 1] == 2 and fill[2, 4] == 1)
     pr = run(build, 'volgrid', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5', work / 'vgr_v.rsf', out=work / 'vgr_x.rsf')
     check('volgrid V5 refuses without top=', pr.returncode != 0 and 'top=' in pr.stderr, pr.stderr)
+    ## V6 and V7 (issue #374, ruled 2026-12-05): 16 cells of three layers under surfaces at 100 m, a grid of
+    ## 7 by 7 nodes at 50 m from the origin, and a DEM that is a ramp in x, 0 to 300 m over x = 0 to 300 m
+    cax  = [rsf.Axis(3, 1, 0, 'layer', None), rsf.Axis(4, 100, 0, 'x', 'm'), rsf.Axis(4, 100, 0, 'y', 'm')]
+    write_input(work / 'vgd_v.rsf', np.tile([500.0, 1000.0, 2000.0], (4, 4, 1)).astype('=f4'), cax)
+    write_input(work / 'vgd_top.rsf', np.tile([100.0, 50.0, 0.0], (4, 4, 1)).astype('=f4'), cax)
+    ramp = np.tile(50.0 * np.arange(7), (7, 1))
+    surf = work / 'vgd_surf.rsf'
+    said = 'volgrid: 16 cells, 2 finite layers onto 7 by 7 by 17; '
+
+    def dem_run(tag, arr, ox=0.0, oy=0.0, d=50.0, hang='dem'):
+        '''volgrid on the DEM arr at (ox, oy): the process, its stderr lines, and the ground it wrote or None'''
+        ny_, nx_ = arr.shape
+        dem = work / f'vgd_dem_{tag}.rsf'
+        write_input(dem, arr.astype('=f4'), [rsf.Axis(nx_, d, ox, 'x', 'm'), rsf.Axis(ny_, d, oy, 'y', 'm')])
+        for f in (surf, work / 'vgd_out.rsf'):
+            f.unlink(missing_ok=True)
+        pr = run(build, 'volgrid', f'top={work / "vgd_top.rsf"}', f'dem={dem}', 'x0=0', 'y0=0', 'dx=50', 'nx=7', 'ny=7',
+                 'ztop=300', 'zbot=-100', 'dz=25', f'hang={hang}', 'demsig=0', 'sig=0', 'maskr=1000',
+                 f'surfout={surf}', work / 'vgd_v.rsf', out=work / 'vgd_out.rsf')
+        return pr, pr.stderr.splitlines(), read_output(surf).reshape(7, 7) if surf.exists() else None
+
+    pr, err, g = dem_run('in', ramp)
+    check('volgrid V6 a DEM that covers the grid and holds no nodata says the summary alone [control]',
+          pr.returncode == 0 and len(err) == 1 and err[0].startswith(said) and np.array_equal(g, ramp),
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V6: a DEM that does not cover the grid keeps its clamp, and the nodes that took its edge are counted
+    pr, err, g = dem_run('utm', ramp, ox=500000.0, oy=4400000.0)
+    check('volgrid V6 a DEM in another frame runs, every node at its corner, and one line counts the 49 nodes',
+          pr.returncode == 0 and len(err) == 2 and err[1].startswith(said) and np.all(g == 0.0)
+          and err[0] == 'volgrid: dem= (x 500000 to 500300 m, y 4400000 to 4400300 m) does not cover 49 of 49 grid '
+                        'nodes, which took the elevation of its nearest edge',
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    pr, err, g = dem_run('half', ramp[:, :4])
+    check('volgrid V6 a DEM over x = 0 to 150 m: the 21 nodes beyond it are counted and hold its edge, 150 m',
+          pr.returncode == 0 and len(err) == 2 and '(x 0 to 150 m, y 0 to 300 m) does not cover 21 of 49 grid nodes,' in err[0]
+          and np.array_equal(g, np.minimum(ramp, 150.0)), f'exit {pr.returncode}: {pr.stderr!r}')
+    pr, err, g = dem_run('halfc', ramp[:, :4], hang='cells')
+    check('volgrid V6 hang=cells: the cells beyond the DEM are counted with the nodes',
+          pr.returncode == 0 and len(err) == 2 and 'does not cover 21 of 49 grid nodes and 8 of 16 cells,' in err[0],
+          f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V7: nodata is filled with the median of the other samples, and the samples filled are counted
+    hole = ramp.copy()
+    hole[:, 2:] = -9999.0
+    hole[3, 2]  = np.nan
+    pr, err, g = dem_run('hole', hole)
+    want = np.where(ramp <= 50.0, ramp, 25.0)
+    check('volgrid V7 a DEM with nodata under the grid runs on the median, and one line counts the 35 samples',
+          pr.returncode == 0 and len(err) == 2 and err[1].startswith(said) and np.array_equal(g, want)
+          and err[0] == 'volgrid: 35 of 49 samples of dem= are nodata (-9999) or not finite and took the median of the '
+                        'others, 25 m', f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V7: only a DEM with no finite sample among those the nodes read is refused, in one line and with no output
+    wide = np.full((15, 15), -9999.0)                                    # x and y from -200 to 500 m
+    wide[:, 0] = 80.0
+    edge = np.full((7, 7), -9999.0)
+    edge[6, 6] = 80.0                                                    # the grid's nodes read the corner at [0, 0]
+    for name, arr, o in (('finite beside the grid alone', wide, -200.0), ('no finite sample at all', np.full((7, 7), np.nan), 0.0),
+                         ('a nodata corner toward the grid, in another frame', edge, 500000.0)):
+        pr, err, g = dem_run('bad', arr, ox=o, oy=o)
+        check(f'volgrid V7 refuses a DEM with no finite sample under the grid: {name}',
+              pr.returncode == 1 and len(err) == 1 and g is None and not (work / 'vgd_out.rsf').exists()
+              and err[0].startswith('volgrid: dem= holds no finite sample under the grid: it spans x ')
+              and err[0].endswith('; give a DEM that holds elevations there'), f'exit {pr.returncode}: {pr.stderr!r}')
+    wide[7, 7] = 120.0                                                   # one sample under the grid, at (150, 150)
+    pr, err, g = dem_run('one', wide, ox=-200.0, oy=-200.0)
+    check('volgrid V7 one finite sample under the grid is enough: the run goes on and counts the 209 filled [control]',
+          pr.returncode == 0 and len(err) == 2 and err[0].startswith('volgrid: 209 of 225 samples of dem= are nodata (-9999)')
+          and g is not None and g[3, 3] == 120.0 and g[0, 0] == 80.0, f'exit {pr.returncode}: {pr.stderr!r}')
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
@@ -14877,6 +15064,35 @@ def test_datavec(build, work):
                       tag='v7')
     check('datavec V7 refuses a grouped row at another error than m1sig=, as the program did',
           pr.returncode != 0 and 'is not m1sig=' in pr.stderr, pr.stderr)
+    ## V8, the key vertical= (sect. 2, issue #371, ruled 2026-12-05): a station table says whether its third
+    ## column is elevation, which recs= reads, or depth, which ttfield stations= reads. the table of the other
+    ## tool is refused, and one that says nothing is read as before and said
+    xyz = read_output(base['recs']).reshape(-1, 3)
+
+    def keyed(tag, vert, sign=1.0):
+        return dict(base, recs=dv_write(work / f'dv_recs_{tag}.rsf', xyz * [1.0, 1.0, sign], [rsf.Axis(3), rsf.Axis(4)],
+                                        keys={'vertical': vert}))
+
+    said = 'datavec: recs= does not say whether its third column is elevation or depth'
+    pr, tab, _ = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'group=1', tag='v8')
+    check('datavec V8 a table that says nothing is read as elevation, and one line says so',
+          pr.returncode == 0 and [x for x in pr.stderr.splitlines() if 'vertical' in x]
+          == [said + ' (no vertical= in its header) and is taken for elevation, positive up'], pr.stderr)
+    pe, tabe, _ = dv_run(build, work, keyed('elev', 'elevation'), 'tomoerr=0.5:0.08', 'group=1', tag='v8e')
+    check('datavec V8 a table that says elevation is read without a word, to the same table and cells',
+          pe.returncode == 0 and 'vertical' not in pe.stderr and tab is not None and np.array_equal(tabe, tab)
+          and np.array_equal(read_output(work / 'dv_v8e_cells.rsf'), read_output(work / 'dv_v8_cells.rsf')), pe.stderr)
+    pd, _, _ = dv_run(build, work, keyed('depth', 'depth', -1.0), 'tomoerr=0.5:0.08', 'group=1', tag='v8d')
+    check('datavec V8 a table of depths, as ttfield stations= reads one, is refused in one sentence',
+          pd.returncode == 1 and not (work / 'dv_v8d.rsf').exists() and not (work / 'dv_v8d_cells.rsf').exists()
+          and pd.stderr == 'datavec: recs= holds depth, positive down (vertical="depth" in its header), and datavec '
+                           'reads elevation, positive up; give the stations\' elevations under '
+                           'vertical="elevation"\n', f'exit {pd.returncode}: {pd.stderr!r}')
+    pu, _, _ = dv_run(build, work, keyed('down', 'down'), 'tomoerr=0.5:0.08', 'group=1', tag='v8u')
+    check('datavec V8 a value of vertical= that is neither is refused and named',
+          pu.returncode == 1 and not (work / 'dv_v8u.rsf').exists()
+          and pu.stderr == 'datavec: recs= says vertical="down", which is neither "elevation" nor "depth"\n',
+          f'exit {pu.returncode}: {pu.stderr!r}')
 
 
 ## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)
@@ -15129,6 +15345,7 @@ def main():
         work = Path(tmp)
         test_spike(build, work)
         test_window(build, work)
+        test_window_numbers(build, work)
         test_segment(build, work)
         test_smooth(build, work)
         test_in_keys(build, work)

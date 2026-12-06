@@ -136,7 +136,18 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `1638a41a` (2026-12-06) tests: the dispersion check of #372 writes its master by hand where scipy is missing
+- `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first
+- `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
+- `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth
+- `d7320496` (2026-12-06) Merge flow-action-identity into f-batch-3: a task whose action runs code that is not the text of its file runs and is not recorded (#338), the identity walk reads an action's file itself (#333), and a plain task's tool is started on /dev/null (part of #248); HISTORY kept newest first
+- `7683a300` (2026-12-06) flow: a plain task's tool is started on /dev/null, not on the stdin of whatever started the run
+- `61ac7c17` (2026-12-06) Merge ci-leg-timeout into f-batch-3: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue (#423); HISTORY kept newest first
 - `c8196329` (2026-12-06) ci: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue
+- `845012f3` (2026-12-06) Merge fix-373-header-numbers into f-batch-3: a d<i> or o<i> that is not a number reads as its default, and each reader now says so (#373); HISTORY kept newest first
+- `222d1d6b` (2026-12-06) volgrid: the DEM's clamped nodes and filled nodata are counted on stderr
+- `2cea14c2` (2026-12-06) flow: the identity walk reads an action's file itself, not python's cache of its lines
+- `43c31e42` (2026-12-06) rsf: a d<i> or o<i> that is not a number reads as its default, and each reader now says so
+- `edbd28e0` (2026-12-06) flow: a task whose action runs code that is not the text of its file runs and is not recorded
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
 - `df5d000b` (2026-12-06) Merge fix-cli-inputs into f-batch-2: a tool given parameters and no input at a terminal says so (part of #266), the stale-link message names a tool tree's launcher (part of #308), and attr, disfil and in write their report where output= says, attr and disfil refusing a second file (#282); HISTORY kept newest first
 - `f0a03b98` (2026-12-06) dispersion: an axis 2 with no unit read as offsets is said on stderr

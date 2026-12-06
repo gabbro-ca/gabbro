@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-05 17:35 MST
+Updated 2026-12-06 00:28 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -357,7 +357,24 @@ y) and the cells' surfaces and layer depths from its `topout=` cube
 reaches the bottom), and the ground from a DEM: smoothed by a gaussian
 of `demsig=`, and with `hang=cells` corrected by the spline (at
 `rawrbf=`, no gaussian, masked) of the cells' surface less the DEM, so
-the columns hang where the inversion hung its cells. The SciPy routines
+the columns hang where the inversion hung its cells. Two lenient reads
+of the DEM are kept, and each is counted on stderr (added 2026-12-06 00:28 MST,
+issue #374, ruled by the maintainer on 2026-12-05). A sample that is
+the DEM's `nodata` (a header key, default -9999, and anything at or
+below it) or not finite takes the median of the other samples, and one
+line says how many of the DEM's samples were filled and with what
+value. A node of the grid beyond the DEM's extent takes the elevation
+of the DEM's nearest edge, the bilinear read being clamped there, and
+one line gives the DEM's extent and how many of the grid's nodes it
+does not cover, and with `hang=cells` how many of the cells; a node
+within 1e-6 of a sample step of the edge is on it. A DEM that covers
+the grid and holds no nodata says neither line. One DEM is refused,
+the one that holds no finite sample under the grid: none of the
+samples the nodes read by bilinear weight, the clamp included, is
+finite before the fill, so every node would hang from the median of
+samples that lie elsewhere, or from nothing. A DEM in another frame is
+therefore read at its edge with every node counted, unless that edge
+is nodata. The SciPy routines
 of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
 `map_coordinates` of order 1) are written in numpy to their documented
 definitions. A node exactly at `maskr=` from its nearest cell is
@@ -476,7 +493,16 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   $10^{-13}$. **V4** the tool on nine cells of a plane in ln Vs: the
   plane on the grid without smoothing, empty above the ground and
   beyond `maskr=`, each elevation in the layer that holds it, the fill
-  classes. **V5** the refusal without `top=`. Parity with the program
+  classes. **V5** the refusal without `top=`. **V6** (issue #374) a DEM
+  that does not cover the grid: in another frame it runs with every
+  node at its corner and the 49 nodes counted, over half the grid the
+  21 nodes beyond it hold its edge and are counted, with the cells
+  under `hang=cells`; a DEM that covers the grid says the summary
+  alone. **V7** (issue #374) a DEM with nodata under the grid runs on
+  the median with the 35 samples counted; a DEM whose finite samples
+  lie beside the grid, one with none, and one in another frame whose
+  corner toward the grid is nodata are refused with no output; one
+  finite sample under the grid is enough. Parity with the program
   on the model of record (`REV3/run5g/vol_g`, 135 by 135 by 213): the
   same 2,045,111 samples hold a value in Vs, Vp/Vs, the Vs sensitivity
   and the raw Vs; every value within $1.2 \times 10^{-7}$ relative (one

@@ -24,6 +24,7 @@
 #include "gbcli.h"
 #include "gbutil.h"
 #include "hdr.h"
+#include "note.h"
 
 #define GB_PATH_MAX_CLI 4096
 #include "tools.h"
@@ -425,6 +426,18 @@ static int apply_layout(const gb_args *a, gb_error *err)
     return 0;
 }
 
+/* what the reader has to say about an input it read all the same (a
+ * d<i> or o<i> that is not a number, read as its default), printed
+ * under the tool's name as the note of an output is (gbcli_stamp).
+ * the tools open their inputs themselves, so the library hands each
+ * line here (note.h) and no tool prints it. */
+static const char *note_prog = "tool";
+
+static void input_note(const char *line)
+{
+    fprintf(stderr, "%s: %s\n", note_prog, line);
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
@@ -433,6 +446,9 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
     a->prog = (tool != NULL) ? tool->name : "tool";
+
+    note_prog = a->prog;
+    gb_note_sink_set(input_note);
 
     for (i = 1; i < argc; i++) {
         if (parse_one(a, tool, argc, argv, &i, err) != 0) return -1;

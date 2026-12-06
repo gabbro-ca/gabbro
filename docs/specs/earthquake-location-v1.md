@@ -1,6 +1,15 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-05 22:54 MST
+Updated 2026-12-06 00:55 MST
+
+**Changed 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
+2026-12-05: a station table says whether it holds depth or elevation.**
+`ttfield stations=` and `datavec recs=` are both n1 = 3 by stations,
+depth down in one and elevation up in the other, and a table given to
+the wrong one ran with every height negated. The header key `vertical`
+says which a table holds (sect. 2): `ttfield` refuses a table of
+elevations, and reads one that says nothing as depth, as before, with
+one line on stderr. `test_ttfield` holds it.
 
 **Changed 2026-12-05 22:54 MST, issue #229: an event that `ddreloc` leaves
 out is in no pair.** The pairs were found from the positions of
@@ -546,6 +555,22 @@ read as float or double (`native_double`) and the fields are computed
 in double either way: both float give float, the same bytes as
 before, and either double gives the fields as double (added
 2026-12-04 17:45 MST, issue #195, where `ttfield` took float only).
+The third column of `stations=` is depth, positive down, where
+`datavec recs=` (`data-vector-v1.md` sect. 2), a table of the same
+shape, reads elevation, positive up. The header key `vertical`, a
+quoted string as `epoch<i>` of `rsf-v1.md` is, says which one a table
+holds, `vertical="depth"` or `vertical="elevation"`, and `ttfield`
+reads `stations=` by it: `"depth"` is read and nothing is said;
+`"elevation"` is refused in one sentence that says the table holds
+elevation and `ttfield` reads depth (the column is not negated: an
+elevation's datum is not the cube's); any other value is refused, the
+value named; and a table without the key is read as depth, as before
+the key, to the same bytes, with one line on stderr saying it does not
+say and was taken for depth. No tool of gabbro writes a station table
+today, so its maker sets the key: `keys={'vertical': 'depth'}` in
+`gabbro.io.rsf.create`, or `gbput vertical=depth` on a table that
+exists (added 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
+2026-12-05).
 
 **`hypoloc`**: the input is the picks, named: float or double, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's
