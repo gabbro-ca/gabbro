@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3ae11a41` (2026-12-06) Merge fix-geometry-reads into f-batch-3: volgrid counts the DEM's clamped nodes and filled nodata (#374), and a station table says whether it holds elevation or depth (#371); HISTORY kept newest first
 - `970811df` (2026-12-06) examples: the station table of earthquake_location says that it holds depth
 - `6540677a` (2026-12-06) datavec, ttfield: a station table says whether it holds elevation or depth
 - `d7320496` (2026-12-06) Merge flow-action-identity into f-batch-3: a task whose action runs code that is not the text of its file runs and is not recorded (#338), the identity walk reads an action's file itself (#333), and a plain task's tool is started on /dev/null (part of #248); HISTORY kept newest first
