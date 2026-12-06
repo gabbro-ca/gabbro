@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-05 22:46 MST
+Updated 2026-12-05 22:50 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -762,7 +762,12 @@ a way to make it wrong if we do not know it:
   orders the reader after the writer, in the pool too, and digests the
   file after the writer has run, so a change to the writer reruns the
   reader in the same run. The file gets no record and no sidecar of
-  its own, and two tasks writing one file so are refused.
+  its own, and two tasks writing one file so are refused. Deleted, it
+  is made again: the plan says `its side output idx.rsf is missing`
+  and the run reruns the writer, as for a lost output (the reader then
+  reruns only if the file comes back different). A tool that writes
+  such a file only sometimes is therefore run again by every run
+  that finds the file absent.
 - **Installed code an action imports.** A new numpy under an action
   is the environment, not the flow, and does not rebuild it.
 - **A module named only at run time.** An action that imports a module

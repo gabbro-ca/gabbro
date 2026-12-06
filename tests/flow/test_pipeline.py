@@ -875,6 +875,56 @@ def main():
                   done == 2 and done_ok() and make().stale() == set(),
                   f'ran {done}: {err}')
 
+    ## a side output deleted is made again by its writer, as a lost
+    ## output is (ruled 2026-12-05, item 11): the plan names it, the
+    ## run reruns the writer, and the reader is judged on the file
+    ## the writer made, the same bytes here, so it is up to date.
+    clear_side()
+    f = side_flow()
+    f.run(executor=ProcExecutor(f))
+    idx.unlink()
+    f = side_flow()
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a deleted side output reruns its writer; its reader, given '
+          'the same bytes, stays current',
+          reasons.get('quiet') == f'its side output {idx} is missing'
+          and reasons.get('loud') == 'upstream quiet will rebuild'
+          and done == 1 and idx.exists() and side_flow().stale() == set()
+          and windows(sw / 'loud.rsf') == 3,
+          f'{reasons} ran {done}: {err}')
+
+    ## a writer that leaves its side file unwritten is run again by
+    ## every run: its reader fails, and the next plan names the file
+    def never_side(inputs, output, params):
+        Path(output).write_text('main\n')
+
+    def unwritten():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=never_side))
+        return f
+
+    clear_side()
+    said = []
+    for _ in range(2):
+        f = unwritten()
+        try:
+            f.run(executor=DispatchExecutor(f), jobs=1)
+        except ActionError:
+            pass
+        said.append({t.name: r for t, _, r in unwritten().plan()}
+                    .get('writer'))
+    check('a writer that leaves its side file unwritten reruns each run',
+          said == [f'its side output {sw / "side.txt"} is missing'] * 2
+          and (sw / 'main.txt').exists(), repr(said))
+
     ## the universal options in a pipeline stage (issue #289): out= and
     ## output= are taken on the last stage naming the task's output,
     ## verbose= as a parameter like any other, which reaches the tool

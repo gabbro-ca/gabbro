@@ -1718,6 +1718,13 @@ class Flow:
         except FileNotFoundError as exc:
             return f'input {exc.filename} is missing', None
 
+        ## a file the task writes through a parameter that a reader
+        ## needs is its product too (side_outputs): gone, it is made
+        ## again by running the task, as a lost output is
+        for path, writer in self.side_outputs().items():
+            if writer is task and not Path(path).exists():
+                return f'its side output {path} is missing', parts
+
         cached = self.cache.get_task(self._key(parts))
         if cached is None:
             return self._explain_miss(task, parts), parts
