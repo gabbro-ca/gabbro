@@ -2957,7 +2957,8 @@ static const char desc_in[] =
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
     "measured, never loaded. Every file named is reported on, in\n"
-    "order, as text on the standard output, or in the file output=\n"
+    "order, the one -i (input=) names first when it is given beside\n"
+    "others, as text on the standard output, or in the file output=\n"
     "(out=, -o) names.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",

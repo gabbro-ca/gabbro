@@ -668,6 +668,27 @@ def test_report_output(build, work):
     check('[control] in reports on every file it is given',
           p.returncode == 0 and f'{a}:\n' in p.stdout and f'{b}:\n' in p.stdout,
           f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    ## and so with -i or input= beside positionals: the file it names
+    ## first, then the others, none dropped without a word (found with
+    ## issue #282).
+    both = p.stdout
+    for what, argv in [('-i a b', ['-i', a, b]),
+                       ('input=a b', [f'input={a}', b]),
+                       ('b -i a', [b, '-i', a])]:
+        p = run(build, 'in', *argv)
+        check(f'in {what} reports on a and then on b, as in a b does',
+              p.returncode == 0 and p.stderr == '' and p.stdout == both,
+              f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    p = run(build, 'in', '-i', a, gone, b)
+    check('in -i a nosuch b reports on a and b, names the one not there '
+          'and exits 1',
+          p.returncode == 1 and p.stdout == both
+          and p.stderr.startswith('in: cannot open '),
+          f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
+    p = run(build, 'in', '-i', a, b, f'output={b}')
+    check('in -i a b refuses a report written over b, an input',
+          p.returncode == 1 and p.stdout == '' and 'is also an input' in p.stderr,
+          f'exit {p.returncode}: {p.stdout!r} {p.stderr!r}')
 
     for tool, args in calls.items():
         ref = run(build, tool, *args, a)

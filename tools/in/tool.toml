@@ -32,7 +32,8 @@ the free keys under "keys" and the history lines under "history".
 Describing a store needs a python3 with numpy and zarr on PATH;
 rsf files need nothing. Only the header is read; the binary is
 measured, never loaded. Every file named is reported on, in
-order, as text on the standard output, or in the file output=
+order, the one -i (input=) names first when it is given beside
+others, as text on the standard output, or in the file output=
 (out=, -o) names.
 """
 

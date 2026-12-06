@@ -428,6 +428,24 @@ static int is_zarr_store(const char *path)
     return access(probe, R_OK) == 0;
 }
 
+/* in reports on every file it is given: the one -i or input= names
+ * first, then every positional. gbcli_input alone stops at the file
+ * -i names, and a positional beside it went unread without a word
+ * (found with issue #282). a "-" is the standard input. */
+static int count_inputs(const gb_args *a)
+{
+    return gbcli_has(a, "input") ? 1 + gbcli_npos(a) : gbcli_ninput(a);
+}
+
+static const char *nth_input(const gb_args *a, int i)
+{
+    const char *v;
+
+    if (!gbcli_has(a, "input") || i == 0) return gbcli_input(a, i);
+    v = gbcli_pos(a, i - 1);
+    return (v == NULL || strcmp(v, "-") == 0) ? NULL : v;
+}
+
 int gb_tool_in(int argc, char **argv)
 {
     gb_args     a;
@@ -464,9 +482,9 @@ int gb_tool_in(int argc, char **argv)
         return gbcli_fail("in", &e);
     }
     as_json = gbcli_bool(&a, "json", 0);
-    n       = gbcli_ninput(&a);
+    n       = count_inputs(&a);
     for (i = 0; i < n; i++) {
-        const char *in = gbcli_input(&a, i);
+        const char *in = nth_input(&a, i);
 
         /* a chunkstore is a directory, and the same question gets
          * the same shape of answer: the python side renders it
