@@ -91,6 +91,26 @@ class SacTrace:
     little: bool = True
 
 
+def _shortest(w):
+    '''the shortest decimal that names the four-byte float w, as a
+    python float: 0.01 for the word that holds 0.01, which float()
+    widens to 0.009999999776482582. The fewest significant digits whose
+    decimal packs, as write packs a float word, to the same four bytes
+    (ADR 0006's rule for the RSF writer's own numbers); nine always do.
+    A NaN or an infinity is returned as it is.'''
+    if not math.isfinite(w):
+        return w
+    word = struct.pack('<f', w)
+    for p in range(1, 10):
+        v = float(f'{w:.{p}g}')
+        try:
+            if struct.pack('<f', v) == word:
+                return v
+        except OverflowError:
+            pass
+    return w
+
+
 def _order(raw, path):
     '''the byte order whose nvhdr word reads 6 or 7.'''
     off = 4 * (NFLOAT + INTS['nvhdr'])
@@ -110,9 +130,16 @@ def read(path):
 
     Returns:
         SacTrace: the samples (float32), the named header values that
-        are set, and the byte order. Of a header version 7 file the
-        values its footer holds are returned in the footer's double
-        precision.
+        are set, and the byte order. A float word of the header is
+        returned as the shortest decimal that names its four-byte
+        float, the rule ADR 0006 gives the RSF writer for its own
+        numbers: the word that holds 0.01 reads 0.01, not
+        0.009999999776482582, the float widened, so a header version
+        6 file reads as the version 7 file of the same trace, and the
+        value goes into an RSF axis as it comes. Written back, each
+        value packs to the word it was read from. Of a header version
+        7 file the values its footer holds are returned in the
+        footer's double precision, as they are.
     '''
     raw = Path(path).read_bytes()
     if len(raw) < HEADER:
@@ -125,7 +152,7 @@ def read(path):
     hdr = {}
     for k, i in FLOATS.items():
         if flt[i] != UNDEF_F:
-            hdr[k] = float(flt[i])
+            hdr[k] = _shortest(flt[i])
     for k, i in INTS.items():
         if its[i] != UNDEF_I:
             hdr[k] = int(its[i])
