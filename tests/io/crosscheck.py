@@ -1541,6 +1541,54 @@ def hostile_headers(build, work):
                   dt < 0.5, f'{dt:.2f} s')
 
 
+def a_coordinate_axis_of_any_length(work):
+    '''coord_<name>_axis is read as an integer of any length (part of
+    issue #373): one of 5000 digits names no axis, so the coordinate
+    is ignored with a warning that shows its first twenty characters
+    and its count of digits, as one of eleven digits is, where it
+    ended extra_coords in a bare ValueError (python converts no
+    string past 4300 digits). zeros before an axis number change
+    nothing, whatever their count.'''
+    work.mkdir(parents=True, exist_ok=True)
+    lat = np.array([39.75, 39.76], dtype=np.float64)
+    with rsf.create(work / 'lat.rsf', [rsf.Axis(2)], dtype='float64',
+                    pack=True) as w:
+        w.array[:] = lat
+    keys  = b'n1=3\nn2=2\n' + BASE + b'coord_lat="lat.rsf"\n'
+    cases = [
+        ('2',                  b'2',               2),
+        ('5000 zeros and 2',   b'0' * 5000 + b'2', 2),
+        ('eleven nines',       b'9' * 11,          None),
+        ('5000 nines',         b'9' * 5000,        None),
+        ('minus, 5000 nines',  b'-' + b'9' * 5000, None),
+    ]
+    for k, (name, tok, want) in enumerate(cases):
+        path = work / f'axis{k}.rsf'
+        path.write_bytes(keys + b'coord_lat_axis=' + tok + b'\n\n' + SEP
+                         + F32X6)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            try:
+                got, why = gabbro.open(path).extra_coords, ''
+            except (rsf.RsfError, ValueError, OSError) as exc:
+                got, why = None, f'{type(exc).__name__}: {str(exc)[:200]}'
+        said = [str(c.message) for c in caught]
+        if want is None:
+            check(f'coord_lat_axis of {name}: ignored, with one warning',
+                  got == {} and len(said) == 1
+                  and 'names no axis' in said[0], why or f'{got} {said}')
+            check(f'coord_lat_axis of {name}: the warning is one short '
+                  f'line', len(said) == 1 and len(said[0]) < 400
+                  and (len(tok) < 100 or '(5000 digits)' in said[0]),
+                  why or f'{[m[-90:] for m in said]}')
+        else:
+            check(f'coord_lat_axis of {name}: axis {want}, no warning',
+                  got is not None and list(got) == ['lat']
+                  and got['lat'][0] == want
+                  and np.array_equal(got['lat'][1], lat) and not said,
+                  why or f'{got} {said}')
+
+
 ## ---- an in= that names no file: each reader says what it names ----------
 
 def a_binary_that_is_no_file(build, work):
@@ -1926,6 +1974,7 @@ def main():
                           [str(work / 'synth' / n) for n in names])
     print('== hostile headers: both refuse, or both read the same ==')
     hostile_headers(args.build, work / 'hostile')
+    a_coordinate_axis_of_any_length(work / 'coordaxis')
 
     generated = (sorted(str(p) for p in work.glob('*.rsf')) +
                  [str(work / 'synth' / n) for n in names])

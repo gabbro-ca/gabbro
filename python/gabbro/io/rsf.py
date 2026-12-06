@@ -174,7 +174,9 @@ def _width(text):
     since python refuses the conversion of a string past 4300 digits
     with a bare ValueError: its value here is its first eleven digits,
     which compare unequal to every width, and it is shown as the C
-    reader shows it, by its first twenty characters when it is long.'''
+    reader shows it, by its first twenty characters when it is long.
+    a coord_<name>_axis token is read the same way (extra_coords):
+    eleven digits are past every axis number.'''
     if not _INT.fullmatch(text):
         return None, text
     sign   = '-' if text.startswith('-') else ''
@@ -476,15 +478,18 @@ class RsfFile:
             if m is None or key.endswith('_axis'):
                 continue
             name = m.group(1)
-            ax = self.header.get(f'{key}_axis')
-            if ax is None or not _INT.fullmatch(ax) or not \
-                    1 <= int(ax) <= self.ndim:
-                self._warn(f'{key} ignored: {key}_axis={ax!r} names no '
+            ## an integer of any length is one (_width): past ten
+            ## digits it names no axis and is never converted whole
+            text      = self.header.get(f'{key}_axis')
+            ax, shown = _width(text or '')
+            if ax is None or not 1 <= ax <= self.ndim:
+                said = repr(text) if len(text or '') <= 24 else shown
+                self._warn(f'{key} ignored: {key}_axis={said} names no '
                            f'axis')
                 continue
-            vals = self._coord_file(key, self.axes[int(ax) - 1].n)
+            vals = self._coord_file(key, self.axes[ax - 1].n)
             if vals is not None:
-                out[name] = (int(ax), vals)
+                out[name] = (ax, vals)
         return out
 
     ## ---- data --------------------------------------------------------
