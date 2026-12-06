@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5e3411ce` (2026-12-06) codegen: the registry of a tree with a holder or a license of its own says which part is the project's
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
 - `433843ac` (2026-12-06) Merge held-32-site-search into f-batch-8: the filter box of the Tools page finds a tool by a program name the migration guide claims (closes #278, ruled 2026-12-06); HISTORY kept newest first
 - `e51338ae` (2026-12-06) Merge held-429-clusters into f-batch-8: ddreloc ties the mean of each connected cluster and counts the clusters that no pair joins, so a catalogue of several clusters is written as its clusters run alone are (closes #429, ruled 2026-12-06: choice a); HISTORY kept newest first
