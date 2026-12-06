@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-12-04 23:22 MST
+Updated 2026-12-06 00:48 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -133,6 +133,7 @@ name twice, so a bad release is followed by a new patch number.
 | **DCO sign-off, and no AI assistant credited** | a commit has no `Signed-off-by`, or credits an AI | `git commit --amend -s` for the last commit, `git rebase --signoff main` for several, then push with `--force-with-lease` |
 | **policy gates** | a licence header, the name, the version copies, the C API list, HISTORY.md, the build lists, the tool docs or citations | the failing step names the file and the script; run that script locally |
 | **c core** (four legs) | the C build or its tests failed on that platform | `make test WERROR=1` locally; a failure on one leg only is that platform's compiler or C library |
+| **c core**, a leg stopped after 90 minutes | the runner has gone slow or stopped answering, not a failed test (a healthy leg takes 10 to 40 minutes) | look at that runner (its load, its disk, whether another job holds it), then run the leg again from the run's page |
 | **asan + ubsan** | a memory or undefined-behaviour error the sanitizers caught | the log names the line; `make asan` reproduces it |
 | **flow engine**, **real slurm end to end** | the flow engine's tests, or a real cluster run | the step names the test file; run it with `--build build-make` |
 | **build and check the website** | the site does not build, or a link in it is broken | `make site` (needs `pip install -e ".[plot,docs]"`) |

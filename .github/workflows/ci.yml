@@ -416,6 +416,13 @@ jobs:
     ## hand (docs/maintaining.md, every month).
     container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     continue-on-error: ${{ matrix.soft }}
+    ## a healthy leg takes 10 to 40 minutes (rhel8 is the slowest,
+    ## and rocky9 also waits for its slurm node). a leg stopped
+    ## here means the runner has gone slow, not that a test failed:
+    ## look at the runner, then run the leg again. without the
+    ## limit such a leg runs for github's six hours and every run
+    ## queued for that runner waits behind it (issue #423).
+    timeout-minutes: 90
     env:
       GB_CI_SLURM_REQUIRED: ${{ matrix.slurm && '1' || '' }}
     defaults:

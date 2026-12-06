@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c8196329` (2026-12-06) ci: a c core leg is stopped after 90 minutes, so a runner gone slow fails its leg and frees the queue
 - `845012f3` (2026-12-06) Merge fix-373-header-numbers into f-batch-3: a d<i> or o<i> that is not a number reads as its default, and each reader now says so (#373); HISTORY kept newest first
 - `43c31e42` (2026-12-06) rsf: a d<i> or o<i> that is not a number reads as its default, and each reader now says so
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
