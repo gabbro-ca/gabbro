@@ -91,6 +91,16 @@ on:
         type: boolean
         default: false
 
+## numpy's OpenBLAS starts a thread for every core, and on a runner
+## whose cores are taken those threads spin: the reference suite's
+## rayleigh test, many small dense solves, went from 10 s to no end in
+## 20 minutes under load, and legs ran into their 90-minute limit
+## (issue #434). one thread is also faster on a quiet runner. not
+## OMP_NUM_THREADS: the engine sets that from a task's Resources.cpus
+## and the suites cover it.
+env:
+  OPENBLAS_NUM_THREADS: "1"
+
 jobs:
   ## on a self-hosted runner every job's first step points TMPDIR at
   ## the runner's own temporary folder, RUNNER_TEMP, which the runner
