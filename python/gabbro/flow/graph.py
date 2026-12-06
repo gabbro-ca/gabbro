@@ -2197,7 +2197,10 @@ class Flow:
                 self._failed(task, parts, exc)
                 raise
             wall_ms = int((time.time() - t0) * 1000)
-            self._record(task, parts, t0, wall_ms, extra)
+            err = self._record(task, parts, t0, wall_ms, extra)
+            if err is not None:
+                self._failed(task, parts, err)
+                raise err
             done += 1
         return done
 
@@ -2240,13 +2243,18 @@ class Flow:
         something else. None only when the decision to run was made
         without them (a named input missing), which no successful
         task can have read; the key is then taken now, as the best
-        that is left.'''
+        that is left. with the input missing still there is no key to
+        take: nothing is recorded, and the error the task fails with
+        is returned (_unkeyed), where a task recorded returns None.'''
         self.cache.forget()
         if parts is None:
-            parts = self._parts(task, 'stat')
+            try:
+                parts = self._parts(task, 'stat')
+            except FileNotFoundError as exc:
+                return self._unkeyed(task, exc.filename)
         if self._unsure.get(task.name):
             self._leave_unrecorded(task)
-            return
+            return None
         extra    = dict(extra or {})
         out_hash = extra.pop('output_hash', None)
         if out_hash is not None:
@@ -2267,6 +2275,28 @@ class Flow:
         d = self.failures()
         if d.pop(task.name, None) is not None:
             self._write_failures(d)
+        return None
+
+    def _unkeyed(self, task, gone):
+        '''the error of a task that ran to its end with the input
+        `gone` missing before it and after it, so that what it wrote
+        has no key (an action that does not read a file a task before
+        it removed, or one its writer was to write through a parameter
+        and did not): the sentence of a failed task, of the class a
+        task of its kind fails with, and its output removed, as a
+        failed task's is.'''
+        from .proc import ProcError, ProcExecutor
+        ProcExecutor._discard(task.output)
+        made = self.producer(gone)
+        by   = '' if made is None else f', which task {made.name} writes,'
+        text = (f'input {gone}{by} was missing before the task ran and '
+                f'is missing after it, so nothing is recorded and its '
+                f'output {task.output} is removed; put the file in '
+                f'place, or take it out of inputs= if the task does not '
+                f'read it')
+        if task.action is not None:
+            return ActionError(task.name, text)
+        return ProcError(f'task {task.name}: {text}')
 
     def _leave_unrecorded(self, task):
         '''a task that ran code the engine could not tell from its
@@ -2425,14 +2455,17 @@ class Flow:
                             free_gpu.extend(lease)
                         wall_ms = int((time.time() - t0) * 1000)
                         try:
-                            extra = fut.result()
+                            extra, err = fut.result(), None
                         except Exception as exc:
+                            err = exc
+                        if err is None:
+                            err = self._record(t, parts, t0, wall_ms, extra)
+                        if err is not None:
                             failed.add(t.name)
-                            self._failed(t, parts, exc)
+                            self._failed(t, parts, err)
                             if first_err is None:
-                                first_err = exc
+                                first_err = err
                             continue
-                        self._record(t, parts, t0, wall_ms, extra)
                         done.add(t.name)
                         ran += 1
                 elif first_err is not None:

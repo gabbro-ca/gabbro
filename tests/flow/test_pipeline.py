@@ -1178,6 +1178,93 @@ def main():
           said == [f'its side output {sw / "side.txt"} is missing'] * 2
           and (sw / 'main.txt').exists(), repr(said))
 
+    ## a task that ran to its end with an input missing before and
+    ## after it has no key (issue #295): a reader that does not read
+    ## the side file its writer left unwritten, and a task whose input
+    ## the task before it removed. it fails in the sentence of a
+    ## failed task naming the input, its output is removed, and it is
+    ## on record as failed, not as made.
+    def no_read(inputs, output, params):
+        Path(output).write_text('made without reading\n')
+
+    def eats(inputs, output, params):
+        Path(inputs[0]).unlink()
+        Path(output).write_text('first\n')
+
+    def unread():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=no_read))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=never_side))
+        return f
+
+    def eaten():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='first', tool='py', inputs=[str(sw / 'extra.txt')],
+                   output=str(sw / 'first.txt'), action=eats))
+        f.add(Task(name='reader', tool='py',
+                   inputs=[str(sw / 'first.txt'), str(sw / 'extra.txt')],
+                   output=str(sw / 'read.txt'), action=no_read))
+        return f
+
+    for what, make, gone, by in (
+            ('its writer left unwritten', unread, sw / 'side.txt',
+             ', which task writer writes,'),
+            ('the task before it removed', eaten, sw / 'extra.txt', '')):
+        for jobs in (1, 2):
+            clear_side()
+            (sw / 'extra.txt').write_text('extra\n')
+            f = make()
+            try:
+                f.run(executor=DispatchExecutor(f), jobs=jobs)
+                err = None
+            except Exception as exc:                          # noqa: BLE001
+                err = exc
+            fail = f.failures().get('reader', {})
+            check(f'a task that does not read an input {what} fails in a '
+                  f'sentence naming it, and is not recorded (jobs={jobs})',
+                  isinstance(err, ActionError)
+                  and str(err).startswith(f'task reader: input {gone}{by} '
+                                          f'was missing before the task ran')
+                  and not (sw / 'read.txt').exists()
+                  and not (sw / 'read.txt.prov.json').exists()
+                  and fail.get('key', '') is None
+                  and 'reader' in make().stale(),
+                  f'{type(err).__name__}: {err}; on record {fail}')
+
+    ## the same of a task with no action, run by an executor of the
+    ## caller's own: the error is the one a tool task fails with
+    class Stub:
+        def run(self, task, **kw):
+            if task.name == 'first':
+                (sw / 'extra.txt').unlink()
+            Path(task.output).write_text('made\n')
+
+    clear_side()
+    (sw / 'extra.txt').write_text('extra\n')
+    f = Flow(workdir=sw / '.gabbro')
+    f.tool(ToolInfo(name='stub', tool_id='stub@1', binary_hash='0' * 64))
+    f.add(Task(name='first', tool='stub', inputs=[str(sw / 'extra.txt')],
+               output=str(sw / 'first.txt')))
+    f.add(Task(name='reader', tool='stub',
+               inputs=[str(sw / 'first.txt'), str(sw / 'extra.txt')],
+               output=str(sw / 'read.txt')))
+    try:
+        f.run(executor=Stub())
+        err = None
+    except Exception as exc:                                  # noqa: BLE001
+        err = exc
+    check('a tool task whose input is missing before and after it fails '
+          'as a tool task does, and is not recorded',
+          isinstance(err, ProcError)
+          and str(err).startswith(f'task reader: input {sw / "extra.txt"} '
+                                  f'was missing before the task ran')
+          and not (sw / 'read.txt').exists()
+          and f.failures().get('reader', {}).get('key', '') is None,
+          f'{type(err).__name__}: {err}')
+
     ## the universal options in a pipeline stage (issue #289): out= and
     ## output= are taken on the last stage naming the task's output,
     ## verbose= as a parameter like any other, which reaches the tool
