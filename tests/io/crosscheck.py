@@ -833,9 +833,9 @@ def a_device_is_packed_and_kept(build, work):
     it, whatever the layout asked for, with the same bytes after the C
     tool's stamp line, and neither leaves a binary under GB_DATAPATH
     for a header that was never kept; a python block that fails leaves
-    the node where it is, as the C writer's discard does (test_file.c
-    holds that one). the node tested is a named pipe this run makes;
-    /dev/null is only ever written to.'''
+    the node where it is, and a link that names it, as the C writer's
+    discard does (test_file.c holds that one). the node tested is a
+    named pipe this run makes; /dev/null is only ever written to.'''
     import select
     import stat
     here = (work / 'devices').resolve()
@@ -939,6 +939,21 @@ def a_device_is_packed_and_kept(build, work):
         check('python: a block that fails leaves the named pipe where it '
               'is, and no binary under GB_DATAPATH',
               is_pipe() and not mirrored(), repr((is_pipe(), mirrored())))
+
+        ## a link that names the pipe is the caller's as the pipe is:
+        ## the C writer removes only a file it made
+        link = here / 'to_pipe.rsf'
+        link.symlink_to(fifo)
+        try:
+            with rsf.create(link, axes=[6]) as w:
+                raise KeyError('a block that fails')
+        except KeyError:
+            pass
+        received()
+        check('python: a block that fails leaves a link that names the '
+              'pipe where it is, and the pipe',
+              link.is_symlink() and is_pipe() and not mirrored(),
+              repr((link.is_symlink(), is_pipe(), mirrored())))
 
         with rsf.create(here / 'a_file.rsf', axes=[axis]) as w:
             w.array[:] = 1.0

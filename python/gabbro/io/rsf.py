@@ -843,7 +843,7 @@ class RsfWriter:
         ## for a binary of its own either: it packs, whatever the
         ## layout asked for, as the C writer packs it, and nothing is
         ## mirrored under the root for a header that was never kept
-        piped        = not self.held and _is_stream(self.path)
+        self._piped  = not self.held and _is_stream(self.path)
         self._stream = None
         if self.held:
             self.binary = None
@@ -852,7 +852,7 @@ class RsfWriter:
                           f'alone is written and {nbytes} bytes of binary '
                           f'are held back; name a file to keep them',
                           RsfLayoutWarning, stacklevel=3)
-        elif piped:
+        elif self._piped:
             self.binary = None
             self.in_val = 'stdin'
         elif binary == 'beside':
@@ -889,7 +889,7 @@ class RsfWriter:
         ## 2026-10-10 review, L5 and P11): the flow cache, the binary
         ## accounting and gb orphans watch a file at its on-disk name
         ## while it fills, and a block that fails discards it.
-        if piped:
+        if self._piped:
             ## one stream, opened once: the header text, a blank line
             ## and the separator now, the binary after them at close().
             ## a device cannot be sized or mapped, so the array is
@@ -1069,10 +1069,11 @@ class RsfWriter:
         (the C tools' gb_discard).'''
         self._array = None
         self._drop_stream()
-        if self.held:
-            return                      # a terminal is not ours to remove
-        ## only a file the name holds is removed: a device or a named
-        ## pipe given as the path (out=/dev/null) is not the writer's
+        ## a terminal is not ours to remove, nor a device or a named
+        ## pipe given as the path (out=/dev/null), nor a link that
+        ## names one: the writer removes only a file the name holds
+        if self.held or self._piped:
+            return
         for p in (self.path, self.binary):
             if p is not None and _removable(p):
                 Path(p).unlink(missing_ok=True)
