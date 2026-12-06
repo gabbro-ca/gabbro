@@ -756,11 +756,12 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     else:
         rc = cp.as_pairs(reff, 'ref', rname, fail)
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
-    if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
-        fail('ref= needs at least two points with increasing frequency')
-    if np.any(ref_v <= 0):
-        fail('ref= velocities must be positive; the group delay '
-             'divides by the reference velocity')
+    ## each comparison is one a nan fails, as ftan and eikonal write
+    ## theirs, and the refusal is their sentence: a nan passed
+    ## ref_v <= 0, and the run ended with no curve, or at exit 0 with
+    ## picks on another branch where the reference was lost
+    if len(ref_f) < 2 or not (np.all(np.diff(ref_f) > 0) and np.all(ref_v > 0)):
+        fail('ref= needs increasing frequencies and positive velocities')
 
     pad = n1 if pad is None else int(pad)
     if pad < n1:

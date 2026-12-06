@@ -8461,6 +8461,34 @@ def test_pickdisp(build, work):
             'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
     check('[control] pickdisp T4 takes n1 = 2 with a trailing axis of one as ref=',
           p.returncode == 0, p.stderr[-300:])
+    ## a nan in ref= is refused in the one sentence ftan and eikonal
+    ## say (part of issue #358): the check was ref_v <= 0, which a nan
+    ## passes, and the run ended "no pair yielded a curve" for a nan
+    ## inside the band, or at exit 0 with picks near 840 m/s on this
+    ## 1500 m/s field for one at the first point or in a bin of a curve
+    nref  = 'pickdisp: ref= needs increasing frequencies and positive velocities'
+    fnan  = float('nan')
+    refn  = work / 'pd_ref_nan.rsf'
+    vbn   = np.full(26, c0)
+    vbn[12] = fnan
+    cases = [('a nan velocity inside the band', [1.0, 4.0, 8.0], [c0, fnan, c0]),
+             ('a nan velocity at the first point', [1.0, 4.0, 8.0], [fnan, c0, c0]),
+             ('a nan frequency', [1.0, fnan, 8.0], [c0 - 50.0, c0, c0 + 50.0]),
+             ('a velocity of zero', [1.0, 4.0, 8.0], [c0, 0.0, c0]),
+             ('a frequency that falls', [1.0, 4.0, 3.0], [c0, c0, c0])]
+    for kind, dbl in (('float', False), ('double', True)):
+        put = write_double if dbl else write_input
+        cur = rc_files(work, f'pickdisp_nan_{kind}', 0.7, 0.3, vbn, dbl=dbl)[0]
+        for what, rfq, rvl in cases + [('a nan in a bin of a curve', None, None)]:
+            if rfq is not None:
+                put(refn, np.column_stack([rfq, rvl]).astype('=f8' if dbl else '=f4'),
+                    [rsf.Axis(2, 1.0, 0.0, None, None),
+                     rsf.Axis(len(rfq), 1.0, 0.0, 'Point', None)])
+            p = run(build, 'pickdisp', f'recs={recs}', f'ref={refn if rfq else cur}', 'fmin=2',
+                    'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', src, out=out)
+            check(f'pickdisp refuses a {kind} ref= with {what} in the sentence ftan and '
+                  'eikonal say', p.returncode != 0 and p.stderr.strip() == nref,
+                  p.stderr[-300:])
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
     ## nothing for tier 1, while minlam2=1 lets the fallback in, on

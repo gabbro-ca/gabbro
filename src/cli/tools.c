@@ -4228,14 +4228,14 @@ static const gb_param params_pickdisp[] = {
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "ref",      "string", NULL,
-      "the reference curve: float, n1 = 2 (frequency Hz, velocity "
-      "m/s), n2 = points, as pickpanel refout= writes it; or one "
-      "axis with unit1=Hz, a velocity per frequency bin (bin k at "
-      "o1 + k d1), the curve pickpanel writes, where a bin of zero "
-      "is outside the curve and is left out and counted on stderr; "
-      "one axis with another unit or none is refused, since it "
-      "cannot be told from pairs written in a row; must be given, "
-      "every velocity positive", NULL },
+      "the reference curve: float or double, n1 = 2 (frequency Hz, "
+      "velocity m/s), n2 = points, as pickpanel refout= writes it; "
+      "or one axis with unit1=Hz, a velocity per frequency bin (bin "
+      "k at o1 + k d1), the curve pickpanel writes, where a bin of "
+      "zero is outside the curve and is left out and counted on "
+      "stderr; one axis with another unit or none is refused, since "
+      "it cannot be told from pairs written in a row; must be "
+      "given, every velocity positive", NULL },
     { "fmin",     "float",  "none",
       "the lowest frequency picked, Hz; must be given and positive", NULL },
     { "fmax",     "float",  "none",
