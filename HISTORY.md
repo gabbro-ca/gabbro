@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `50d2087c` (2026-12-06) Merge fix-259-inmo into f-batch-10: inmo inverts a velocity that rises from zero time from the turn of its map, the folded corner zeroed and counted on stderr (closes #259, ruled 2026-12-06); HISTORY kept newest first
 - `7ef0cdde` (2026-12-06) inmo: a velocity that rises from zero time is inverted from the turn of its map, the folded corner zeroed and counted on stderr
 - `4bf74e52` (2026-12-06) Merge fix-53-ref-nonfinite into f-batch-9: ftan and eikonal leave a point of ref= that is not finite out and count it, as pickdisp leaves it (part of #358); HISTORY kept newest first
 - `4cd2bad8` (2026-12-06) Merge the first commit of fix-259-inmo into f-batch-9: the refusal of a folding velocity says how much of the gather folds, and the manual says which velocities fold (part of #259); HISTORY kept newest first
