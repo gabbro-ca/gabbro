@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `60c08ac5` (2026-12-06) in: a file named beside -i or input= is reported on too
 - `4a720c43` (2026-12-06) convert, the tool-writing pages: a complex file is told the truth when SU is written, and the sample tools refuse a type as the tools do
 - `0e62a0ef` (2026-12-06) Merge fix-geometry-reads into f-batch-2: dispersion says on stderr when an axis 2 with no unit is read as the offsets (#372); HISTORY kept newest first
 - `df5d000b` (2026-12-06) Merge fix-cli-inputs into f-batch-2: a tool given parameters and no input at a terminal says so (part of #266), the stale-link message names a tool tree's launcher (part of #308), and attr, disfil and in write their report where output= says, attr and disfil refusing a second file (#282); HISTORY kept newest first
