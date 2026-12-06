@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c0f1cc7f` (2026-12-06) tools: every file a tool writes through a parameter carries file = "out", curves= and ref= of pickheatmap carry file = "in", and a gate holds the key to the source
 - `f4cde54c` (2026-12-06) cli: a parameter that names a file says so with file = "in" or "out" in its tool.toml, and the same-file rule reads that key
 - `a2d73956` (2026-12-06) Merge held-31-copy-button into f-batch-8: a gate holds the copy button to shell blocks without their comments, and the README says what zsh needs (closes #272, ruled 2026-12-06); HISTORY kept newest first
 - `433843ac` (2026-12-06) Merge held-32-site-search into f-batch-8: the filter box of the Tools page finds a tool by a program name the migration guide claims (closes #278, ruled 2026-12-06); HISTORY kept newest first
