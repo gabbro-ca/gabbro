@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2f2b8344` (2026-12-05) sac: read returns a float word of the header as the shortest decimal that names its four-byte float
 - `2dccd6c0` (2026-12-05) pickpanel: refout= writes the picked curve as the (frequency, velocity) pairs that ref= reads
 - `ddd684ea` (2026-12-05) python cookbook: gb why names the action's code by file and function (#355 of batch C), and the two blocks of batch D's page show it
 - `7c908ad3` (2026-12-05) Merge controls-under-load: the repro controls and the guide's lock example measure against recorded times, so a slow runner does not fail them (closes #408, #409, #410); HISTORY kept newest first
