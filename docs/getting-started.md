@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-06 03:46 MST
+Updated 2026-12-06 05:19 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -287,7 +287,12 @@ out.rsf`), and a `-` in either slot means the standard stream, which
 is how a tool in the middle of a pipe also takes a named file:
 `gbcat axis=2 - other.rsf`. With the input named by `-i` or `input=`,
 the one positional is the output (`gbwindow n1=400 -i in.rsf
-out.rsf`); with two, the last is, as it always was. Tools that take several inputs (`cat`,
+out.rsf`); with two, the last is, as it always was. A positional
+that no input reads, beside an output an option names (`gbscale
+a.rsf out=o.rsf b.rsf`), does not stop the tool: the option's output
+is written as before, and one line on stderr names the file that is
+not read (`scale: 'b.rsf' is not read: the output is named by out=,
+and scale reads one input`). Tools that take several inputs (`cat`,
 `add`, `interleave`, `math`'s bound files) read stdin only where a
 `-` names it, and every positional of theirs is an input, read after
 the file `-i` names when there is one: their
