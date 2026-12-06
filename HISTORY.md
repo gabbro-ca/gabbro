@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2cea14c2` (2026-12-06) flow: the identity walk reads an action's file itself, not python's cache of its lines
 - `edbd28e0` (2026-12-06) flow: a task whose action runs code that is not the text of its file runs and is not recorded
 - `17cc9f7c` (2026-12-05) docs: the gabbro.flow docstring example drops a tool registration nothing uses
 - `4d18072d` (2026-12-05) docs: the python cookbook says when the engine remakes a second file a function writes
