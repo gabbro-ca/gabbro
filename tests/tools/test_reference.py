@@ -4077,6 +4077,29 @@ def test_dip(build, work):
               got.dtype == np.float64 and got.shape == ref.shape and
               np.allclose(got, ref, rtol=DTOL, atol=DTOL),
               f'max diff {np.max(np.abs(got - ref))}')
+    ## a double volume of three panels: axis 3 indexes panels, and
+    ## each panel's slopes come from its own samples, so a double
+    ## branch that read another panel's data fails here, where the
+    ## 2-D cases above cannot see it
+    rng3 = np.random.default_rng(20261205)
+    d3   = fine64(rng3, (3, n2, n1))
+    src3 = work / 'dip_in64_3d.rsf'
+    out3 = work / 'dip_out64_3d.rsf'
+    write_double(src3, d3, axes + [rsf.Axis(3, 1.0, 0.0, None, None)])
+    p    = run(build, 'dip', 'rect1=4', 'rect2=2', src3, out=out3)
+    check('dip rect1=4 rect2=2 on a double volume of three panels runs',
+          p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.stack([dip_ref(d3[k], rect1=4, rect2=2, niter=5, p0=0.0,
+                                pmax=2.0) for k in range(3)])
+        got = read_output(out3)
+        check('dip on a double volume writes native_double',
+              out_format(out3) == 'native_double', out_format(out3))
+        check(f'dip on a double volume matches numpy float64 panel by '
+              f'panel to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
     p = run(build, 'dip', 'rect1=4', src, out=out)
     check('dip [control] a float input still writes native_float',
           p.returncode == 0 and out_format(out) == 'native_float', p.stderr)
