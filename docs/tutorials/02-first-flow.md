@@ -1,6 +1,6 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-12-03 20:07 MST
+Updated 2026-12-06 23:13 MST
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
@@ -163,10 +163,10 @@ head -n 4 filtered.rsf
 
 <!-- output -->
 ```text
-# math 1.0.0 d1:0.004 d2:0.025 label2:Offset n1:500 n2:48 result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2) unit2:km
-# noise 1.0.0 seed:1 var:0.04 < -
-# window 1.0.0 n1:250 < gather.rsf
-# bandpass 1.0.0 fhi:30 flo:5 < -
+# math 0.1.0 d1:0.004 d2:0.025 label2:Offset n1:500 n2:48 result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2) unit2:km
+# noise 0.1.0 seed:1 var:0.04 < -
+# window 0.1.0 n1:250 < gather.rsf
+# bandpass 0.1.0 fhi:30 flo:5 < -
 ```
 <!-- expect: # noise -->
 <!-- expect: seed:1 var:0.04 < - -->

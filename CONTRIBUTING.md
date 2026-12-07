@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-06 14:58 MST
+Updated 2026-12-06 23:19 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -171,7 +171,7 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   through a parameter (`vel=` of `nmo`) is declared by its
   `[[param]]`, below; a block for it here, named `key=file`
   (`vel=vrms.rsf`), lists it among the inputs of the manual, and
-  until 1.1 it may be left out (issue #306).
+  until 0.2.0 it may be left out (issue #306).
 - one `[[param]]` per parameter with `type`, `default`, and `doc`. A
   parameter that names a file says so and in which direction:
   `file = "in"` for a file the tool reads through it (`vel=` of

@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-06 14:58 MST
+Updated 2026-12-06 23:19 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -55,7 +55,7 @@ remove or retype one, without bumping the version.
   positional ones say how many positionals the tool takes as inputs
   before its output, and the flow engine holds the first tool of a
   pipeline to that number: `one` and `one or none` are one each,
-  `none` is none, and the other counts set no limit. Until 1.1 a
+  `none` is none, and the other counts set no limit. Until 0.2.0 a
   file read through a parameter may be declared by its parameter
   alone, with no entry here: five tools list such a file among their
   inputs (`nmo`, `inmo`, `pwd`, `pwsmooth`, `math`) and the others

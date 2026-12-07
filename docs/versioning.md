@@ -1,14 +1,16 @@
 # Versioning
 
-Updated 2026-12-06 06:44 MST
+Updated 2026-12-06 23:20 MST
 
 What a gabbro release promises, and what each part of its version
-number says about the release before it. From 1.0.0 on, gabbro
-follows Semantic Versioning 2.0.0 (<https://semver.org>): a version
-is MAJOR.MINOR.PATCH, and the public surface of sect. 2 changes only
-as sect. 3 allows. The first public release is 1.0.0, so the promise
-holds from it; sect. 8 records how that was ruled, and what a reader
-of 1.0.0 should know.
+number says about the release before it. gabbro follows Semantic
+Versioning 2.0.0 (<https://semver.org>): a version is
+MAJOR.MINOR.PATCH. The first public release is 0.1.0. From 1.0.0 on,
+the public surface of sect. 2 changes only as sect. 3 allows; until
+then a minor release (0.2.0, 0.3.0) may change it, and the changelog,
+the release's entry in `HISTORY.md`, names every such change. Sect. 8
+records how that was ruled, what 1.0 is, and what a reader of 0.1.0
+should know.
 
 Ruled by the maintainer on 2026-11-06 (one version number, the core
 only, and the recommendations of the phase 10 plan); this page is the
@@ -37,6 +39,8 @@ major.
 ## 2. The public surface
 
 Four surfaces are covered. Anything not named here is not (sect. 7).
+The promise on them holds from 1.0.0 on. Until then they are the
+surfaces whose changes a release names in the changelog (sect. 3).
 
 ### 2.1 The command line
 
@@ -131,6 +135,13 @@ gates, and both libraries to the list after every build in ci.
 
 A release takes the highest number any of its changes needs.
 
+The table holds from 1.0.0 on. Until then the major is 0, which in
+Semantic Versioning says that the public surface may still change:
+what the table calls a major may come in a minor release (0.1.z to
+0.2.0), and the changelog, the release's entry in `HISTORY.md`, names
+each such change. Anything else raises the patch or the minor as the
+table says.
+
 ## 4. Results
 
 A tool's output is not promised bit-identical from release to release:
@@ -199,7 +210,31 @@ provisional and not part of the promise of 1.0.0, for the reason the
 second item above gives; sect. 2.2 lists `ToolError` with the other
 names of the package's `__all__`.*
 
-## 8. The first public release is 1.0.0
+## 8. The first public release is 0.1.0
+
+*Amended 2026-12-06 23:20 MST, the maintainer's ruling of 2026-12-06,
+shortly after 23:00 MST, which replaces the ruling of 2026-12-03
+recorded below.* The first public release is 0.1.0, in his words "set
+release number to 0.1". The number was ruled three times: 0.1.0 on
+2026-11-29, 1.0.0 on 2026-12-03, and 0.1.0 again on 2026-12-06.
+
+- Until 1.0.0 the public surface of sect. 2 may change in a minor
+  release, and the changelog names each such change (sect. 3). From
+  1.0.0 on the promise of sect. 2 and sect. 3 holds.
+- 1.0 is the release of the Seismica paper, with the Rust core and
+  the redesign of the tools.
+- What the records of before 2026-12-06 call 1.1 is 0.2.0, and what
+  they call 2.0 is 1.0.
+- The five conditions of issue #99 stay as the record below gives
+  them, and the three it names as not met are for a reader of 0.1.0
+  to know, as they were for a reader of 1.0.0.
+
+The entry of each release in `HISTORY.md` names the defects known and
+not fixed on its day.
+
+### The ruling of 2026-12-03, replaced on 2026-12-06
+
+This is the record of what was ruled then, kept as it was written.
 
 Ruled by the maintainer on 2026-12-03: the first public release is
 1.0.0, and this page's promise holds from it.
@@ -235,6 +270,3 @@ should know which:
 - no one outside the project had yet run a workflow from a public
   release;
 - the Kilauea workflow did not yet rerun end to end.
-
-The entry of each release in `HISTORY.md` names the defects known and
-not fixed on its day.

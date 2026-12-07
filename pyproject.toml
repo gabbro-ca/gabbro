@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -38,6 +38,11 @@ license         = "Apache-2.0"
 ## carries (python/gabbro/passive/seislib_pick.py; NOTICE names it).
 license-files   = ["LICENSE", "NOTICE", "third_party/seislib/LICENSE.txt"]
 keywords        = ["seismic", "geophysics", "rsf", "reproducibility"]
+## the stage pypi shows: a public release before 1.0.0, tested and in
+## use, whose public surface may still change in a minor release
+## (docs/versioning.md sect. 8). no licence classifier: PEP 639 has
+## the `license` field say it.
+classifiers     = ["Development Status :: 4 - Beta"]
 
 ## numpy only. the flow engine is standard library by design; see
 ## ADR 0008 and docs/design/dependency-policy.md.

@@ -1,15 +1,16 @@
 # gabbro
 
-Updated 2026-12-06 06:56 MST
+Updated 2026-12-06 23:13 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** 1.0.0, the first public release: the C core and 90
+**Status:** 0.1.0, the first public release: the C core and 90
 tools, the Python package, the flow engine with its local and SLURM
 executors, the formats and plotting, and the passive-seismic sibling.
-`docs/versioning.md` says what a version number promises from here
-on. `PLAN.md` is the design and roadmap, and each phase's review is
+`docs/versioning.md` says what a version number promises from 1.0.0
+on, and what may change in a minor release until then. `PLAN.md` is
+the design and roadmap, and each phase's review is
 `docs/phase-<n>-review.md`.
 
 The name lives in a single constant (`meta/project.toml`), and

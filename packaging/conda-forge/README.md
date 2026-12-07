@@ -1,6 +1,6 @@
 # The conda-forge recipe
 
-Updated 2026-11-12 20:03 MST
+Updated 2026-12-06 23:13 MST
 
 `recipe.yaml` packages the python distribution for conda-forge, in the
 v1 recipe format (rattler-build) that staged-recipes accepts. It builds
@@ -15,7 +15,7 @@ it, as they are not in the wheel.
 1. After PyPI shows the version, put the sdist's sha256 in
    `sha256:`, in place of the zeros. The GitHub release's sums file
    carries the same number, or:
-   `curl -sL https://pypi.org/packages/source/g/gabbro/gabbro-1.0.0.tar.gz | shasum -a 256`.
+   `curl -sL https://pypi.org/packages/source/g/gabbro/gabbro-0.1.0.tar.gz | shasum -a 256`.
 2. Fork `conda-forge/staged-recipes`, copy `recipe.yaml` to
    `recipes/gabbro/recipe.yaml` on a branch, and open the pull
    request from the maintainer's account. Its linter and builds run
