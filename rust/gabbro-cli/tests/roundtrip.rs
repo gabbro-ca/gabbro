@@ -606,6 +606,23 @@ fn a_d_or_o_that_is_not_a_number_reads_as_its_default_and_says_so() {
 }
 
 #[test]
+fn a_file_too_many_is_named_and_refused() {
+    let dir = workdir("too_many");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let named = "the output is named by --out (or -o), so every file is an input, and one input is read";
+    for (args, extra, why) in [
+        (&["window", "in.rsf", "--out=o.rsf", "b.rsf"][..], "b.rsf", named),
+        (&["window", "in.rsf", "b.rsf", "-o", "o.rsf"], "b.rsf", named),
+        (&["window", "in.rsf", "b.rsf", "o.rsf"], "o.rsf", "one input is read and one output written"),
+    ] {
+        let o = gb(&dir, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && !dir.join("o.rsf").exists() && !dir.join("b.rsf").exists());
+        assert!(err.contains(&format!("'{extra}' is one file too many: {why}")), "{err}");
+    }
+}
+
+#[test]
 fn an_option_takes_its_value_after_an_equals_sign() {
     let dir = workdir("equals");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();

@@ -95,7 +95,13 @@ impl Common {
         let out = self.out.as_ref().or(self.o.as_ref());
         let max = if out.is_some() { n } else { n + 1 };
         if pos.len() > max {
-            bail!("expected at most {max} files, got {}", pos.len());
+            let read = if n == 1 { "one input is read".to_string() } else { format!("{n} inputs are read") };
+            let why = if out.is_some() {
+                format!("the output is named by --out (or -o), so every file is an input, and {read}")
+            } else {
+                format!("{read} and one output written")
+            };
+            bail!("'{}' is one file too many: {why}", pos[max].display());
         }
         let mut inputs: Vec<Option<PathBuf>> = (0..n).map(|i| pos.get(i).and_then(|p| dash(p))).collect();
         if n > 1 && pos.len() < n {
