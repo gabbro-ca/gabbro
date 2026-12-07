@@ -287,11 +287,10 @@ impl Pipeline {
                 Run::Whole(_) => {
                     let need = 2 * stage.bytes() + feeding;
                     if need > budget {
-                        let mb = |b: usize| b.div_ceil(1 << 20);
                         let what = format!(
-                            "needs the whole cube in memory, {} MB with its working copy, past the {} MB budget",
-                            mb(need),
-                            mb(budget)
+                            "needs the whole cube in memory, about {} GB with its working copy, more than the {} GB budget",
+                            mem::gigabytes(need as f64, true),
+                            mem::gigabytes(budget as f64, false)
                         );
                         return Err(if self.named {
                             Error::new(format!("{what}; raise it with --mem, or split the chain here")).from_step(&e.name)

@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of gbcli_mem_budget in src/cli/gbutil.c (ADR 0045); the
-// machine's figures come from the sysinfo crate.
+// machine's figures come from the sysinfo crate, and gigabytes() follows
+// fmt_gb in tools/smooth/main.c.
 
 use sysinfo::{get_current_pid, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 
@@ -13,6 +14,28 @@ use sysinfo::{get_current_pid, MemoryRefreshKind, ProcessRefreshKind, ProcessesT
 pub fn default_budget() -> u64 {
     let lim = [physical_limit(), cgroup_limit(), slurm_limit()].into_iter().flatten().min().unwrap_or(8 << 30);
     ((lim as f64 * 0.7) as u64).max(64 << 20)
+}
+
+/// `bytes` in gigabytes (2^30) for a message: three significant figures,
+/// at least two decimals and no exponent, rounded up when `up` (a need)
+/// and down otherwise (a budget), so a need past its budget never reads
+/// as the same figure (as gbcli writes them, review U14).
+pub fn gigabytes(bytes: f64, up: bool) -> String {
+    let gb = bytes / (1u64 << 30) as f64;
+    let (mut p, mut dec) = (100.0, 2usize);
+    while dec > 0 && gb * p >= 1000.0 {
+        p /= 10.0;
+        dec -= 1;
+    }
+    while dec < 12 && gb > 0.0 && gb * p < 100.0 {
+        p *= 10.0;
+        dec += 1;
+    }
+    let mut v = (gb * p).trunc();
+    if up && v < gb * p {
+        v += 1.0;
+    }
+    format!("{:.*}", dec, v / p)
 }
 
 /// The machine's memory, read for RAM alone (Linux, macOS, Windows, the
@@ -77,6 +100,18 @@ fn megabytes(s: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gigabytes_read_without_an_exponent() {
+        let gib = (1u64 << 30) as f64;
+        // the reference suite's pair: 108 kB and its scratch, a 9.4e-5 GB budget
+        assert_eq!(gigabytes(1.32e-4 * gib - 100.0, true), "0.000132");
+        assert_eq!(gigabytes((9.4e-5 * gib).floor(), false), "0.0000939");
+        assert_eq!(gigabytes(1.5 * gib, false), "1.50");
+        assert_eq!(gigabytes(12.34 * gib, true), "12.4");
+        assert_eq!(gigabytes(1234.5 * gib, true), "1235");
+        assert_eq!(gigabytes(0.0, true), "0.00");
+    }
 
     #[test]
     fn slurm_sizes() {
