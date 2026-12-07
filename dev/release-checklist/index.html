@@ -1,0 +1,2316 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/release-checklist/">
+      
+      
+        <link rel="prev" href="../maintaining/">
+      
+      
+        <link rel="next" href="../license/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Release checklist: 0.1.0, the first public release - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../theme/site.css">
+    
+      <link rel="stylesheet" href="../theme/palette.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#release-checklist-010-the-first-public-release" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Release checklist: 0.1.0, the first public release
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-in-the-tree-before-going-public" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. In the tree, before going public
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-steps-in-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The steps, in order
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The steps, in order">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-the-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before the day
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-day-when-the-maintainer-names-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The day, when the maintainer names it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-day-not-gating-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the day, not gating it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-history-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The history sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-in-the-tree-before-going-public" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. In the tree, before going public
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-steps-in-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The steps, in order
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The steps, in order">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-the-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before the day
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-day-when-the-maintainer-names-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The day, when the maintainer names it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-day-not-gating-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the day, not gating it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-history-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The history sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="release-checklist-010-the-first-public-release">Release checklist: 0.1.0, the first public release<a class="headerlink" href="#release-checklist-010-the-first-public-release" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-07 01:10 MST</p>
+<p>The one-time path from a private tree to the first public release,
+0.1.0, in order, and who does each step. <code>PLAN.md</code> phase 10 and
+<code>docs/phase-10-handoff.md</code> sect. 3 hold the reasons, and issue #102
+holds the order of the steps, which sect. 2 follows. Every release
+after it follows <a href="../maintaining/">maintaining.md</a>, "Each release";
+the repository settings are its "Once, at going public". A box is
+ticked by the pull request that does the step, with its date.</p>
+<p><em>Ruled 2026-12-06, shortly after 23:00 MST, the maintainer: the first
+public release is 0.1.0 ("set release number to 0.1"), and he names
+the day. This page said 1.0.0 until 2026-11-29 23:18 MST, 0.1.0, on
+2026-12-01, from then until 2026-12-03 14:31 MST, and 1.0.0 again
+from then until 2026-12-06 23:13 MST. The steps below are unchanged
+but for the number. <a href="../versioning/">versioning.md</a> sect. 8 records
+the three rulings; issue #99 records the five conditions that the
+ruling of 2026-11-29 had set and where each stood.</em></p>
+<p><em>Ruled 2026-12-03, the maintainer, and replaced by the ruling above:
+the first public release is 1.0.0, once the issues that can be fixed
+are fixed, and he names the day.</em></p>
+<p><em>Amended 2026-12-05 00:45 MST: sect. 2 gives the steps of issue #102,
+with its numbers and in its order, where it gave the maintainer's
+seven steps until then. Two changes of 2026-12-03 are in it: the
+hosted ci run (#56) comes after going public, since the Actions
+minutes of the private repositories were used up that day (#314),
+and <code>release.yml</code>, disabled with them, is enabled again before the
+tag, on the maintainer's word and for the release alone. Step 10
+gives the edit of the tag day. Issues #56 to #62 cite the old
+numbers: old step 1 (PyPI) is step 3, 2 (public) is 6 and 8, 3 (the
+site) is 5 and 9, 4 (the release entry) is 4 and 10, 5 (the tag) is
+11 and 12, 6 (the paper) is 13, and 7 (conda-forge) is after the day.
+The hosted run's box, the last of sect. 1 until then, is step 7.</em></p>
+<h2 id="1-in-the-tree-before-going-public">1. In the tree, before going public<a class="headerlink" href="#1-in-the-tree-before-going-public" title="Permanent link">&para;</a></h2>
+<ul>
+<li>[x] The versioning commitment, <code>docs/versioning.md</code> (handoff
+  item 1).</li>
+<li>[x] The C ABI gate, <code>scripts/check_abi.py</code> (item 2).</li>
+<li>[x] The release workflow and the bill of materials,
+  <code>.github/workflows/release.yml</code> (item 3). Dry run green on
+  2026-11-10, run 42869515698.</li>
+<li>[x] <code>GOVERNANCE.md</code>, <code>SECURITY.md</code>, <code>TRADEMARK.md</code> (item 5).</li>
+<li>[x] CI off the maintainer's machines once public (#21, #22),
+  coverage (#23), and the cpu/gpu agreement gate run nightly on the
+  card's machine (gabbro-passive #9), 2026-11-10.</li>
+<li>[x] The version is 0.1.0 in <code>src/libgb/include/gb/version.h</code> and
+  its copies, 2026-12-06 (it was 1.0.0 there from 2026-11-10, 0.1.0
+  from 2026-11-29 and 1.0.0 again from 2026-12-03).</li>
+<li>[x] The conda-forge recipe, drafted in the repository (item 4),
+  <code>packaging/conda-forge/</code>, 2026-11-10.</li>
+<li>[x] The siblings' CI off the maintainer's machines once public, as
+  #22 did for the core: gabbro-passive #10, gabbro-inversion #2,
+  gabbro-wave #1, gabbro-image #1, 2026-11-10.</li>
+<li>[x] No <code>CLAUDE.md</code> in any repository of the family (<code>PLAN.md</code>
+  phase 10, the release gate): none on any repository's main, and
+  the gabbro-passive branch <code>kilauea-arraybeam</code> dropped its own
+  (a24fb2c), 2026-11-10. <code>scripts/release_check.py</code> refuses a tag
+  while one is in the tree.</li>
+<li>[x] REUSE lint green in each repository going public: gabbro,
+  gabbro-passive, gabbro-inversion, gabbro-wave and gabbro-image,
+  2026-11-10. gabbro-workshop-2027 stays private at the release (the
+  maintainer's ruling of 2026-11-10), so its missing licence
+  information does not gate the release.</li>
+<li>[x] The history sweep of every repository going public, and the
+  ruling on its findings (sect. 3), 2026-11-10.</li>
+</ul>
+<h2 id="2-the-steps-in-order">2. The steps, in order<a class="headerlink" href="#2-the-steps-in-order" title="Permanent link">&para;</a></h2>
+<p>The steps of #102 and who does each: the maintainer, or a session
+acting on his word where the step says so. "The day" is the day he
+names, and no day is named yet.</p>
+<h3 id="before-the-day">Before the day<a class="headerlink" href="#before-the-day" title="Permanent link">&para;</a></h3>
+<ul>
+<li>[x] <strong>1. The four pull requests merged</strong> (session): #92, #94 and
+  #98, the fixes of the first audit, then #101, the version,
+  2026-11-30.</li>
+<li><strong>2. The hosted ci run</strong> is step 7 now, after going public.</li>
+<li>[x] <strong>3. The trusted publisher on PyPI</strong> (maintainer, in the
+  browser, the first box of #60): owner <code>gabbro-ca</code>, repository
+  <code>gabbro</code>, workflow <code>release.yml</code>, environment <code>pypi</code>, confirmed
+  2026-11-30.</li>
+<li>[x] <strong>4. The release entry drafted</strong> (session, #59): on main since
+  2026-12-05 with #411, from the branch <code>release-1.0.0</code>, which
+  replaced #115 (the branch was named under the ruling of
+  2026-12-03), and renumbered with #443. HISTORY.md's Releases section has the
+  entry <code>- v0.1.0 (YYYY-MM-DD): ...</code>, and <code>CITATION.cff</code> has the line
+  <code># date-released: YYYY-MM-DD</code>; both take the day's date in step 10.</li>
+<li>[x] <strong>5. The front door's version strings say 0.1.0</strong> (session,
+  #58), in <code>gabbro-ca/gabbro.ca</code> (moved there from
+  <code>aaronjgirard/gabbro</code> on 2026-11-11): its branch <code>site-0.1.0</code>,
+  built and its links checked on 2026-12-06, and held until step 12,
+  since a push to that repository's main publishes at once.</li>
+</ul>
+<h3 id="the-day-when-the-maintainer-names-it">The day, when the maintainer names it<a class="headerlink" href="#the-day-when-the-maintainer-names-it" title="Permanent link">&para;</a></h3>
+<p>The day is the day the repositories are made public: 2026-12-07 if
+the first run on GitHub's runners allows it, and before the
+afternoon of 2026-12-09 in any case (the maintainer, 2026-12-06).
+Two points of order that the numbers of the steps do not show. The
+pull request of step 10 is made ready beforehand and its last
+commit, the day's date, is pushed after step 6: a run keeps the
+event that started it, so only a commit pushed after going public
+runs on GitHub's runners, and that run is step 7 for the core. And
+<code>SITE_DEPLOY</code> of step 9 is set before that pull request is merged:
+the address at the root of docs.gabbro.ca is set only by a push to
+main with the variable on, and a tag deploys <code>stable</code> alone.</p>
+<ul>
+<li>[ ] <strong>6. Public, and the settings</strong> (maintainer, in the browser,
+  #57): gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
+  gabbro-image made public (gabbro-workshop-2027 stays private), then
+  the settings of <a href="../maintaining/">maintaining.md</a>, "Once, at going
+  public". The code of conduct is pushed to <code>gabbro-ca/.github</code> (the
+  organization's public profile repository; committed in its local
+  clone and held, so every repository shows it from going public, not
+  before).</li>
+<li>[ ] <strong>7. The hosted ci run, and the first public ci run green</strong>
+  (session, #56 and the last box of #57). Once a repository is public
+  every job of ci runs on GitHub's runners with no input, and those
+  runs cost no minutes (#314): ci is run by hand in each of the five
+  repositories, on main as it will be tagged, and the session watches
+  it. A run dispatched on main waits behind main's own push run and
+  is cancelled by the next push to main (#56, 2026-12-03), so it is
+  dispatched on a branch made at main's commit, and nothing is pushed
+  to main while it runs. Green so far, every job on GitHub's runners
+  with <strong>hosted</strong> ticked while private: 2026-11-10 in all five (the
+  core's run 42967065798, and gabbro-passive's nightly with it);
+  2026-11-30 in all five (the core's run 46486259722 on main at
+  83ce1a8, its eleven jobs every one on GitHub's runners, the four
+  c-core legs among them; gabbro-passive's 46486266143,
+  gabbro-inversion's 46486271875, gabbro-wave's 46486277891 and
+  gabbro-image's 46486283906); and 2026-12-03 in all five (the
+  core's run 47211407968, of the tree of main at f42c95fa).</li>
+<li>[ ] <strong>8. Zenodo's link to the core switched on</strong> (maintainer, in
+  the browser, #57), before any tag.</li>
+<li>[ ] <strong>9. The site live</strong> (#58). The maintainer sets the repository
+  variable <code>SITE_DEPLOY</code> to <code>true</code> and points <code>docs.gabbro.ca</code> at it:
+  a Cloudflare DNS record <code>docs</code>, CNAME to <code>gabbro-ca.github.io</code>, DNS
+  only, and the custom domain <code>docs.gabbro.ca</code> in this repository's
+  Settings, Pages. The session then merges the front door at
+  <code>gabbro.ca</code> (step 5): install, documentation, packages, community,
+  cite and about, every address in its <code>_variables.yml</code>. Its draft
+  release post goes live in step 12.</li>
+<li>[ ] <strong>10. The release entry merged with the day's date</strong> (session,
+  #59), and what was merged since 2026-11-29 swept (sect. 3). The edit
+  of the tag day, in the pull request of step 4, is the date in two
+  lines:</li>
+<li>in <code>HISTORY.md</code>, <code>- v0.1.0 (YYYY-MM-DD): the first public
+    release. ...</code> becomes <code>- v0.1.0 (&lt;the day&gt;): the first public
+    release. ...</code>;</li>
+<li>in <code>CITATION.cff</code>, <code># date-released: YYYY-MM-DD</code> becomes
+    <code>date-released: &lt;the day&gt;</code>, the same date, with no <code>#</code>.</li>
+</ul>
+<p>The same day, the entry's list of what is known and not fixed is
+  read against the issues labelled <code>bug</code>: an issue closed since comes
+  out, and one filed since goes in. <code>scripts/release_check.py --tag
+  v0.1.0</code> refuses the entry while its date is <code>YYYY-MM-DD</code> and passes
+  once the day is written. The release workflow refuses a tag
+  without the entry, the entry is the GitHub release's notes, and
+  Zenodo reads <code>CITATION.cff</code> at the tag.
+- [ ] <strong>10a. <code>release.yml</code> enabled again</strong> (session, on the
+  maintainer's word, #314): <code>gh workflow enable release.yml</code>. It was
+  disabled on 2026-12-03 with the three other workflows that run on
+  GitHub's runners, and comes back for the release alone (his ruling
+  of 2026-12-03 21:34 MST); whether it stays enabled after the release
+  is his call. On a public repository its runs cost no minutes.
+- [ ] <strong>11. The tag</strong> (session, on the maintainer's word "tag it",
+  #60): <code>git tag -a v0.1.0 -m v0.1.0</code> on main, pushed. It cannot be
+  taken back: PyPI never takes a file name twice.
+- [ ] <strong>12. The checks after the tag</strong> (session, #60):
+  <a href="../maintaining/">maintaining.md</a>, "Each release", steps 4 and 5.
+  PyPI shows 0.1.0, the GitHub release carries the wheel, the sdist,
+  the bill of materials and the sums, and Zenodo has minted the DOI.
+  The site's release post then takes the tag's date and the DOI and
+  drops its <code>draft</code> line, and <code>cite.qmd</code> takes the DOI.
+  <code>CITATION.cff</code> takes Zenodo's concept DOI, the one that always
+  resolves to the newest version, as <code>doi</code>, so no later release edits
+  it. #102 closes when this step is ticked.
+- [ ] <strong>13. The paper</strong> (maintainer for the paper, session for the
+  README, #61): the DOI goes to the Seismica software paper and to
+  the README's citation. Once the paper has a DOI of its own,
+  <code>CITATION.cff</code> takes it as a <code>preferred-citation</code> block.</p>
+<h3 id="after-the-day-not-gating-it">After the day, not gating it<a class="headerlink" href="#after-the-day-not-gating-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li>[ ] <strong>conda-forge</strong> (maintainer, #62): the staged-recipes pull
+  request from the maintainer's account, from the recipe of sect. 1,
+  once PyPI serves the sdist.</li>
+<li>[x] The merged branches deleted from origin, and the backup branch
+  kept off GitHub (session, on the maintainer's word, #64),
+  2026-11-30.</li>
+</ul>
+<p>Not gating the release: the dataset DOIs and their sweep (handoff
+item 7). The maintainer's calls before step 6 are made: the
+authorship offers are settled, none is owed and not sent
+(<code>docs/design/authorship-offers.md</code>, 2026-12-03, #73); the release
+does not wait on a statement from Mines or the Center on ownership
+(#184); and the five issues that name his machines by host name stay
+as they are unless he says otherwise (sect. 3).</p>
+<h2 id="3-the-history-sweep">3. The history sweep<a class="headerlink" href="#3-the-history-sweep" title="Permanent link">&para;</a></h2>
+<p>Every blob and every path each repository's history holds, all refs,
+checked for credentials (token and key patterns, assigned passwords),
+files over 5 MB, sensitive paths (<code>CLAUDE.md</code>, data formats, office
+documents, key files, the names of the restricted collections), the
+people the commits name, and co-author trailers.</p>
+<p>Results of 2026-11-10, all six repositories of the family:</p>
+<ul>
+<li>no credential, and no file over 5 MB, anywhere in any history;</li>
+<li>the deleted <code>CLAUDE.md</code> of gabbro and gabbro-passive names no host,
+  address, private path or credential;</li>
+<li>the commits name Aaron Girard, GitHub and Dependabot, with one
+  exception below;</li>
+<li>an AI assistant is credited in 16 commits, all on main: as
+  co-author in 10 of gabbro and 5 of gabbro-passive, all between
+  2026-09-17 and 2026-09-26, before the sign-off check refused such
+  credit, and as the author of one in gabbro-inversion (9e960ff,
+  2026-10-14).</li>
+</ul>
+<p>Ruled by the maintainer on 2026-11-10: the 15 commits of gabbro and
+gabbro-passive stay as they are, since a rewrite of gabbro changes the
+id of every commit since 2026-09-17, and gabbro-passive's core pin,
+the <code>pin-*</code> tags, HISTORY.md's commit list and every document citing a
+commit id would need redoing. The gabbro-inversion commit is rewritten
+with Aaron Girard as its author and a sign-off, its content and dates
+unchanged (428d3e9, and the commit after it a014cc7); nothing cited
+either old id.</p>
+<p>Brought up to date on 2026-11-29 23:25 MST, for the commits since the sweep of
+2026-11-10 on all refs (205 in gabbro, 9 in gabbro-passive, none in
+the other three): no credential; no file over 5 MB; no private path
+or address in any added line; no restricted collection named; and the
+one co-author line is Dependabot's. The text of every issue and pull
+request of gabbro was read for the same on that day: no address, path
+or secret, and five name the maintainer's machines by host name (#1,</p>
+<h1 id="3-9-76-78-what-is-merged-between-then-and-the-release-is">3, #9, #76, #78). What is merged between then and the release is<a class="headerlink" href="#3-9-76-78-what-is-merged-between-then-and-the-release-is" title="Permanent link">&para;</a></h1>
+<p>swept again on the day.</p>
+<p>Brought up to date on 2026-12-06 23:23 MST, for the commits since
+2026-11-29 on all refs (1717 in gabbro, 24 in gabbro-passive, 2 in
+gabbro-inversion, 3 in gabbro-wave and 3 in gabbro-image): no
+credential; no file over 5 MB; no private path or address in any
+added line; no sensitive path; no co-author line. The commits name
+Aaron Girard, and in gabbro also Joseph Capriotti (the branch of</p>
+<h1 id="393-ahmed-ahmed-and-jeffrey-shragge-the-text-of-every-issue-and">393), Ahmed Ahmed and Jeffrey Shragge. The text of every issue and<a class="headerlink" href="#393-ahmed-ahmed-and-jeffrey-shragge-the-text-of-every-issue-and" title="Permanent link">&para;</a></h1>
+<p>pull request of the five repositories and of their comments was
+read for the same on that day: no private path, key or other
+person's account, no e-mail but the project's own and the
+maintainer's in one issue of gabbro-passive; the maintainer's
+machines are named by host name in 31 issues and pull requests of
+gabbro, and #402 quotes a scheduler account number. The commits of
+the last rounds and of the tag-day pull request are swept once more
+before the tag.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../maintaining/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Maintaining">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Maintaining
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../license/" class="md-footer__link md-footer__link--next" aria-label="Next: License">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                License
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../theme/tool-index.js"></script>
+      
+        <script src="../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

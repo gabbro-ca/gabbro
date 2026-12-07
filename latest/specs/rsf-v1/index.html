@@ -1,0 +1,3393 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/specs/rsf-v1/">
+      
+      
+        <link rel="prev" href="../../api/cli/">
+      
+      
+        <link rel="next" href="../gabbro-tool-1/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>RSF v1 (specification, in progress) - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rsf-v1-specification-in-progress" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              RSF v1 (specification, in progress)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#corpus-first-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Corpus, first pass
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#confirmed-grammar-subject-to-correction-in-later-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confirmed grammar (subject to correction in later passes)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Semantics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#second-pass-2026-07-10-corner-case-corpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Second pass (2026-07-10, corner-case corpus)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Second pass (2026-07-10, corner-case corpus)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#headerbinary-separator-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header/binary separator (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instdin-semantics-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        in="stdin" semantics (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ascii_float-binary-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ascii_float binary (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xdr_float-binary-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xdr_float binary (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#native_uchar-still-hypothesized" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        native_uchar (still hypothesized)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#datapath-behavior-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DATAPATH behavior (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#higher-axis-counts-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Higher axis counts (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#third-pass-2026-08-17-writer-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Third pass (2026-08-17, writer conventions)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Third pass (2026-08-17, writer conventions)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#numeric-token-formatting-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numeric token formatting (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#header-floats-are-single-precision-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header floats are single precision (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#key-emission-order-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key emission order (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#header-framing-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header framing (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ascii_float-binary-layout-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ascii_float binary layout (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resolving-a-relative-in-gabbro-convention-2026-08-25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resolving a relative in= (gabbro convention, 2026-08-25)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escapes-in-quoted-values-gabbro-convention-2026-08-24-observed-2026-11-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-gabbro-history-line-gabbro-convention-2026-08-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gabbro history line (gabbro convention, 2026-08-31)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The gabbro history line (gabbro convention, 2026-08-31)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#another-programs-history-line-gabbro-convention-2026-09-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Another program's history line (gabbro convention, 2026-09-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-two-readers-on-hostile-headers-gabbro-convention-2026-09-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The two readers on hostile headers (gabbro convention, 2026-09-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interchange-conventions-gabbro-convention-2026-11-05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interchange conventions (gabbro convention, 2026-11-05)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Interchange conventions (gabbro convention, 2026-11-05)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-more-data-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two more data formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#absolute-time-epochi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Absolute time: epoch&lt;i&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#irregular-coordinates-coordi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Irregular coordinates: coord&lt;i&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-station-tables-third-column-holds-vertical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a station table's third column holds: vertical
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metadata-and-history-from-another-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metadata and history from another program
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remaining-known-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remaining known gaps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-2026-07-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation (2026-07-10)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#corpus-first-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Corpus, first pass
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#confirmed-grammar-subject-to-correction-in-later-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confirmed grammar (subject to correction in later passes)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Semantics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#second-pass-2026-07-10-corner-case-corpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Second pass (2026-07-10, corner-case corpus)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Second pass (2026-07-10, corner-case corpus)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#headerbinary-separator-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header/binary separator (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instdin-semantics-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        in="stdin" semantics (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ascii_float-binary-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ascii_float binary (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xdr_float-binary-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xdr_float binary (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#native_uchar-still-hypothesized" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        native_uchar (still hypothesized)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#datapath-behavior-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DATAPATH behavior (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#higher-axis-counts-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Higher axis counts (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#third-pass-2026-08-17-writer-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Third pass (2026-08-17, writer conventions)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Third pass (2026-08-17, writer conventions)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#numeric-token-formatting-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numeric token formatting (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#header-floats-are-single-precision-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header floats are single precision (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#key-emission-order-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key emission order (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#header-framing-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header framing (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ascii_float-binary-layout-confirmed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ascii_float binary layout (confirmed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resolving-a-relative-in-gabbro-convention-2026-08-25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resolving a relative in= (gabbro convention, 2026-08-25)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escapes-in-quoted-values-gabbro-convention-2026-08-24-observed-2026-11-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-gabbro-history-line-gabbro-convention-2026-08-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gabbro history line (gabbro convention, 2026-08-31)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The gabbro history line (gabbro convention, 2026-08-31)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#another-programs-history-line-gabbro-convention-2026-09-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Another program's history line (gabbro convention, 2026-09-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-two-readers-on-hostile-headers-gabbro-convention-2026-09-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The two readers on hostile headers (gabbro convention, 2026-09-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interchange-conventions-gabbro-convention-2026-11-05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interchange conventions (gabbro convention, 2026-11-05)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Interchange conventions (gabbro convention, 2026-11-05)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-more-data-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two more data formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#absolute-time-epochi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Absolute time: epoch&lt;i&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#irregular-coordinates-coordi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Irregular coordinates: coord&lt;i&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-station-tables-third-column-holds-vertical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a station table's third column holds: vertical
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metadata-and-history-from-another-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metadata and history from another program
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remaining-known-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remaining known gaps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-2026-07-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation (2026-07-10)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="rsf-v1-specification-in-progress">RSF v1 (specification, in progress)<a class="headerlink" href="#rsf-v1-specification-in-progress" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-06 13:06 MST</p>
+<p><strong>Changed 2026-12-06 00:09 MST, issue #373: a <code>d&lt;i&gt;</code> or <code>o&lt;i&gt;</code> that is
+not a number still reads as its default, and each reader now says
+so.</strong> A decimal comma (<code>d1=0,004</code>) or a unit glued on (<code>d1=4e-3s</code>)
+read as <code>d1=1</code> at exit 0 without a word, and every tool after it
+computed with a sampling 250 times too coarse for a 4 ms trace. The
+value read, the exit status and what <code>gbin</code> shows are as they were,
+and nothing is refused: the reader adds one line on stderr that names
+the file, the key, the raw token and the default used (the two readers
+on hostile headers, below). A header whose <code>d&lt;i&gt;</code> and <code>o&lt;i&gt;</code> are
+numbers gives the same bytes and the same silence as before.</p>
+<p><strong>Changed 2026-12-04 00:12 MST, issue #367: <code>transp</code> moves
+<code>epoch&lt;i&gt;</code>, <code>coord&lt;i&gt;</code> and the axis <code>coord_&lt;name&gt;_axis</code> names with
+their axes, as the interchange section asks, and so do <code>spray</code> and
+<code>window</code>'s squeeze.</strong> The three copied every free key unchanged, so
+after a swap, an inserted axis or a squeeze the keys stayed on the old
+axis number: an epoch then read as the absolute time of the other axis
+without a word when that axis was also in seconds (lag by time), and
+was dropped with a warning otherwise. A file without these keys gives
+the same bytes as before.</p>
+<p><strong>Status:</strong> draft. Two empirical passes complete against a 54-file
+corpus and a generated corner-case corpus (2026-07-10), plus a
+third pass on writer conventions (2026-08-17). Known gaps are
+listed at the bottom. Do not treat as normative yet.</p>
+<h2 id="method">Method<a class="headerlink" href="#method" title="Permanent link">&para;</a></h2>
+<p>Per <code>PLAN.md</code> sect. 4.1, this spec is derived empirically:</p>
+<ol>
+<li>Assemble a corpus of <code>.rsf</code> files from installed Madagascar
+   binaries operating on public or user-owned data.</li>
+<li>Run <code>scripts/rsf_probe.py</code> to hex-dump headers, enumerate
+   observed keys, infer types, and report statistics.</li>
+<li>Write the spec in our own words, in an ABNF grammar plus a
+   semantics section.</li>
+<li>Validate: our reader must round-trip 100% of the corpus, and
+   <code>sfin</code>/<code>sfattr</code> must agree with <code>gbin</code>/<code>gbattr</code> on every file.</li>
+</ol>
+<p><strong>None of this involves reading Madagascar source.</strong> See
+<code>CLEANROOM.md</code> sect. 1.</p>
+<h2 id="corpus-first-pass">Corpus, first pass<a class="headerlink" href="#corpus-first-pass" title="Permanent link">&para;</a></h2>
+<p>54 real <code>.rsf</code> files from a user seismic-processing project
+(dispersion-picker workflow). All files scanned successfully with
+<code>scripts/rsf_probe.py</code>. Every declared shape matched the on-disk
+binary size to the byte.</p>
+<p>Distributions observed:</p>
+<ul>
+<li><strong>Dimensionality:</strong> 43 files 2D, 11 files 3D. No 1D or 4D+.</li>
+<li><strong><code>data_format</code>:</strong> 51 files <code>native_float</code>, 2 files <code>native_complex</code>,
+  1 file <code>native_int</code>. No <code>ascii_*</code> or <code>xdr_*</code> observed.</li>
+<li><strong><code>esize</code>:</strong> 52 files use 4 bytes, 2 use 8 bytes (matching the two
+  <code>native_complex</code> files).</li>
+<li><strong><code>in=</code>:</strong> every file used the binary convention (<code>in="path.rsf@"</code>),
+  a sibling file next to the header. No inline-binary files.</li>
+<li><strong>Separator bytes (<code>\x0c\x0c\x04</code> hypothesis):</strong> untested in this
+  corpus. See gaps below.</li>
+</ul>
+<p>Common keys observed, in decreasing frequency:</p>
+<div class="language-text highlight"><pre><span></span><code>in  data_format  esize  n1 n2 n3  d1 d2 d3  o1 o2 o3
+label1 label2 label3  unit1 unit2 unit3
+</code></pre></div>
+<p>History-line tokens observed (later assignments override earlier):</p>
+<div class="language-text highlight"><pre><span></span><code>input  out  x1 x2 x3  f1 f3  j1  min2  (and user-vocabulary keys)
+</code></pre></div>
+<h2 id="confirmed-grammar-subject-to-correction-in-later-passes">Confirmed grammar (subject to correction in later passes)<a class="headerlink" href="#confirmed-grammar-subject-to-correction-in-later-passes" title="Permanent link">&para;</a></h2>
+<p>Header is UTF-8 (ASCII in practice), a whitespace-separated sequence
+of <code>key=value</code> tokens interleaved with free-form prose that parsers
+ignore.</p>
+<ul>
+<li><strong>Key:</strong> matches <code>[A-Za-z_][A-Za-z0-9_]*</code>.</li>
+<li><strong>Value:</strong> either a bare token containing no whitespace, or a
+  double-quoted or single-quoted string. String-typed keys (labels,
+  units, <code>data_format</code>, <code>in</code>) are consistently quoted; numeric keys
+  (<code>n*</code>, <code>d*</code>, <code>o*</code>, <code>esize</code>) are consistently unquoted.</li>
+<li><strong>Multiple assignments of the same key:</strong> later assignment wins.
+  This is how history accumulates: each program appends its command
+  line and its parameters, redefining the axis and format keys.</li>
+<li><strong>Axis metadata:</strong> <code>n&lt;i&gt;</code> (sample count), <code>d&lt;i&gt;</code> (interval),
+  <code>o&lt;i&gt;</code> (origin), <code>label&lt;i&gt;</code> (string), <code>unit&lt;i&gt;</code> (string), for
+  <code>i</code> in <code>1..9</code>. Axis 1 is fastest-varying (contiguous on disk).</li>
+<li><strong><code>esize</code>:</strong> bytes per element.</li>
+<li><strong><code>data_format</code>:</strong> identifies host byte order and element type.
+  Confirmed values: <code>native_float</code> (esize=4), <code>native_int</code> (esize=4),
+  <code>native_complex</code> (esize=8, real+imag float32). Hypothesized but
+  unobserved so far: <code>ascii_float</code>, <code>xdr_float</code>, <code>native_uchar</code>.</li>
+<li><strong><code>in=</code>:</strong> two conventions, one confirmed, one hypothesized:</li>
+<li><code>in="&lt;path&gt;@"</code> (confirmed). The binary binary is a sibling
+    file. When <code>&lt;path&gt;</code> is relative, it is relative to the header
+    file's directory.</li>
+<li><code>in="stdin"</code> (hypothesized, unobserved). Binary follows in
+    the same stream after a header/binary separator.</li>
+</ul>
+<h2 id="semantics">Semantics<a class="headerlink" href="#semantics" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Later <code>key=value</code> assignments override earlier ones. Reading the
+  header top-to-bottom and keeping the last binding of each key
+  yields the file's effective metadata.</li>
+<li>The header is therefore also a provenance log: reading it
+  top-to-bottom lets a reader reconstruct the sequence of tools
+  that produced the file, including their arguments.</li>
+<li>Prose lines (lines with no parseable <code>key=value</code> token) are
+  ignored by readers but carry human-readable context, sometimes
+  including column names or documentation.</li>
+</ul>
+<h2 id="second-pass-2026-07-10-corner-case-corpus">Second pass (2026-07-10, corner-case corpus)<a class="headerlink" href="#second-pass-2026-07-10-corner-case-corpus" title="Permanent link">&para;</a></h2>
+<p><code>scripts/generate_corner_cases.sh</code> produced additional <code>.rsf</code> files
+by driving <code>sfdd</code> and <code>sfspray</code> as a black box. Findings below.</p>
+<h3 id="headerbinary-separator-confirmed">Header/binary separator (confirmed)<a class="headerlink" href="#headerbinary-separator-confirmed" title="Permanent link">&para;</a></h3>
+<p>The <code>\x0c\x0c\x04</code> (FF FF EOT) hypothesis is confirmed. Exact
+byte sequence observed at the boundary between the ASCII header
+and the inline binary binary of a file produced by
+<code>sfdd form=native_float out=stdout &lt; in.rsf &gt; out.rsf</code>:</p>
+<div class="language-text highlight"><pre><span></span><code>... in="stdin" \n \n \x0c \x0c \x04 &lt;binary binary&gt;
+</code></pre></div>
+<p>Grammar: the header terminates with a blank line (two consecutive
+<code>\n</code>), followed immediately by the three-byte separator, followed
+by the binary. A reader can locate the binary by searching for
+the byte sequence <code>\x0c\x0c\x04</code> in the stream.</p>
+<h3 id="instdin-semantics-confirmed"><code>in="stdin"</code> semantics (confirmed)<a class="headerlink" href="#instdin-semantics-confirmed" title="Permanent link">&para;</a></h3>
+<p>When the header contains <code>in="stdin"</code>, the binary follows in the
+same stream after the separator above. The writer emits this when
+its output would otherwise be a stream with no viable binary
+location.</p>
+<h3 id="ascii_float-binary-confirmed"><code>ascii_float</code> binary (confirmed)<a class="headerlink" href="#ascii_float-binary-confirmed" title="Permanent link">&para;</a></h3>
+<p>Whitespace-separated decimal float tokens, one token per element,
+in the axis-1-fastest order. Tokens use scientific notation with
+about six significant digits (implementation-dependent). Tokens
+are wrapped to lines of eight per line in the observed corpus,
+though a reader must not depend on the line count and should
+treat any run of whitespace as a token separator.</p>
+<h3 id="xdr_float-binary-confirmed"><code>xdr_float</code> binary (confirmed)<a class="headerlink" href="#xdr_float-binary-confirmed" title="Permanent link">&para;</a></h3>
+<p>Raw big-endian IEEE-754 32-bit floats. No framing, no header, no
+per-element separator. Byte-for-byte the reverse-byte-order of
+the corresponding <code>native_float</code> binary on a little-endian host.</p>
+<h3 id="native_uchar-still-hypothesized"><code>native_uchar</code> (still hypothesized)<a class="headerlink" href="#native_uchar-still-hypothesized" title="Permanent link">&para;</a></h3>
+<p><code>sfdd form=native_uchar</code> silently produced a <code>native_float</code> output
+in this pass rather than a <code>uchar</code> one, suggesting <code>sfdd</code> does not
+accept <code>native_uchar</code> as a target format without additional
+parameters we did not identify. The format itself is expected to
+be raw bytes with <code>esize=1</code>. Deferred until observed via another
+tool that produces one.</p>
+<h3 id="datapath-behavior-confirmed"><code>DATAPATH</code> behavior (confirmed)<a class="headerlink" href="#datapath-behavior-confirmed" title="Permanent link">&para;</a></h3>
+<p>When <code>DATAPATH</code> is set to an existing writable directory, the
+writer places the binary binary there as <code>&lt;toolname&gt;&lt;random&gt;</code>
+and records the absolute path in <code>in=</code>. When <code>DATAPATH</code> is unset,
+the writer falls back to <code>./</code> and records a relative path
+(<code>in="./sfdd&lt;random&gt;"</code>). When <code>DATAPATH</code> points at a
+non-existent or unwritable location, the write fails.</p>
+<p>The <code>.datapath</code> file mechanism was not exercised in this pass.</p>
+<h3 id="higher-axis-counts-confirmed">Higher axis counts (confirmed)<a class="headerlink" href="#higher-axis-counts-confirmed" title="Permanent link">&para;</a></h3>
+<p><code>sfspray axis=k n=m</code> cleanly adds axis <code>k</code> with <code>n&lt;k&gt;=m</code>,
+<code>d&lt;k&gt;=1</code>, <code>o&lt;k&gt;=0</code> (defaults). Chained spraying yields 3D, 4D,
+and 5D files with identical grammar to 2D files. <code>n4..n9</code> behave
+the same as <code>n1..n3</code>.</p>
+<h2 id="third-pass-2026-08-17-writer-conventions">Third pass (2026-08-17, writer conventions)<a class="headerlink" href="#third-pass-2026-08-17-writer-conventions" title="Permanent link">&para;</a></h2>
+<p><code>scripts/probe_m8r_formatting.sh</code> drove <code>sfspike</code>, <code>sfmath</code>, <code>sfdd</code>
+and <code>sfin</code> as a black box to characterize how the m8r writer
+formats numeric values. This pass exists to settle <code>PLAN.md</code>
+sect. 11 item 9; the decision it feeds is ADR 0006.</p>
+<p>Everything below describes <strong>the m8r writer</strong>, for reference. It
+is not a constraint on the gabbro writer; see ADR 0006 for where
+we deliberately diverge.</p>
+<h3 id="numeric-token-formatting-confirmed">Numeric token formatting (confirmed)<a class="headerlink" href="#numeric-token-formatting-confirmed" title="Permanent link">&para;</a></h3>
+<p>Header numeric values are formatted with C <code>%g</code> at default
+precision, that is six significant digits. Observed input to
+emitted token:</p>
+<div class="language-text highlight"><pre><span></span><code>1                     -&gt;  1
+0.5                   -&gt;  0.5
+0.0001                -&gt;  0.0001
+0.00001               -&gt;  1e-05
+3.14159265358979      -&gt;  3.14159
+0.0041234567891234    -&gt;  0.00412346
+1234567               -&gt;  1.23457e+06
+1e20                  -&gt;  1e+20
+-0                    -&gt;  -0
+</code></pre></div>
+<p>Axis origins use the same formatter as axis intervals.</p>
+<h3 id="header-floats-are-single-precision-confirmed">Header floats are single precision (confirmed)<a class="headerlink" href="#header-floats-are-single-precision-confirmed" title="Permanent link">&para;</a></h3>
+<p>Two observations pin this down:</p>
+<ul>
+<li><code>1e-45</code> is emitted as <code>1.4013e-45</code>, the nearest float32
+  denormal, so the value passed through a 32-bit float.</li>
+<li><code>1e40</code> exceeds the float32 range, and rather than emitting
+  <code>inf</code> the writer <strong>rejects the parameter entirely</strong> and falls
+  back to the tool's own default. A reader should therefore not
+  expect to see <code>inf</code> or <code>nan</code> tokens from this writer.</li>
+</ul>
+<p>Six significant digits is fewer than the nine required to
+round-trip a float32 exactly, so m8r's own header write is lossy.</p>
+<h3 id="key-emission-order-confirmed">Key emission order (confirmed)<a class="headerlink" href="#key-emission-order-confirmed" title="Permanent link">&para;</a></h3>
+<p>Deterministic across identical runs, but it is the writer's
+internal order: neither sorted, nor the order the keys were given
+on the command line, nor axis-grouped. A reader must not depend
+on key order. Two runs of the same command differ only in the
+history line's timestamp and in the <code>in=</code> filename.</p>
+<h3 id="header-framing-confirmed">Header framing (confirmed)<a class="headerlink" href="#header-framing-confirmed" title="Permanent link">&para;</a></h3>
+<p>A header whose binary lives in a binary file ends with an
+ordinary newline and <strong>no</strong> separator sequence. The
+<code>\x0c\x0c\x04</code> separator appears only when the binary is inline
+in the same stream, as documented in the second pass above.</p>
+<p>The header opens with a history line carrying tool version, tool
+name, working directory, <code>user@host</code>, and a wall-clock timestamp,
+followed by a blank line. Subsequent <code>key=value</code> tokens are one
+per line, each preceded by a tab. Neither the tab nor the history
+line is required by the reader: a tab-free, history-free header
+is parsed correctly (verified with <code>sfin</code>).</p>
+<h3 id="ascii_float-binary-layout-confirmed"><code>ascii_float</code> binary layout (confirmed)<a class="headerlink" href="#ascii_float-binary-layout-confirmed" title="Permanent link">&para;</a></h3>
+<p>Refines the second-pass observation. Tokens are <code>%g</code> at the same
+six significant digits, eight per line, each followed by a single
+space, including the last token on a line, which is therefore
+followed by a space and then a newline. The file ends with a
+newline. As stated in the second pass, a reader must treat any
+run of whitespace as a separator and must not depend on the
+line length.</p>
+<h2 id="resolving-a-relative-in-gabbro-convention-2026-08-25">Resolving a relative <code>in=</code> (gabbro convention, 2026-08-25)<a class="headerlink" href="#resolving-a-relative-in-gabbro-convention-2026-08-25" title="Permanent link">&para;</a></h2>
+<p>A relative <code>in=</code> is resolved against the header's own directory. That
+is unambiguous when the header was opened by name. When the header
+arrives on a redirected stream there is no name, and the reference
+implementation resolves against the process working directory, which
+fails whenever the caller is standing somewhere else:</p>
+<div class="language-text highlight"><pre><span></span><code>$ sfin &lt; sub/d.rsf
+Cannot read data file d.rsf@: No such file or directory
+</code></pre></div>
+<p>gabbro recovers the path behind the stream instead, when the stream is
+a regular file: <code>fcntl(F_GETPATH)</code> on macOS, <code>/proc/self/fd/N</code> on
+Linux, both platforms covered by ADR 0007. The order is:</p>
+<ol>
+<li>the directory of the header path, when opened by name;</li>
+<li>the directory of the file behind the stream, when it is a regular
+   file and its path can be recovered;</li>
+<li>the working directory.</li>
+</ol>
+<p>Each step is a fallback, so a failure at any level costs nothing that
+was not already lost, and step 3 is exactly the old behaviour. A pipe
+has no path to recover and so still resolves against the working
+directory.</p>
+<p>This is strictly more permissive than the reference implementation: it
+reads files that the reference rejects, and reads no file differently.</p>
+<p>The python reader resolves a relative <code>in=</code> against the header's own
+directory, or against the directory its caller gives (<code>base=</code> of
+<code>rsf.open</code>). A python-backed tool reads stdin by writing it to a
+temporary file (<code>rsf.spool_stdin</code>) and gives the reader the directory
+of the file behind stdin, recovered the same two ways
+(<code>rsf.stdin_folder</code>), so a file redirected in reads as it reads when
+named. A relative <code>coord&lt;i&gt;</code> or <code>coord_&lt;name&gt;</code> path resolves against
+the same directory. The python reader takes no step 3: a binary that
+is not in that directory is not found, as for a named file, and a
+relative <code>in=</code> on a pipe, which has no directory, is refused in one
+line. A packed stream and an absolute <code>in=</code> read as before. Added
+2026-12-02 21:39 MST (issue #129): the python-backed tools looked for
+the binary of a redirected header in the temporary directory they had
+written it to, so <code>pairasym ... &lt; c.rsf</code> failed where
+<code>pairasym ... c.rsf</code> read the file.</p>
+<h2 id="escapes-in-quoted-values-gabbro-convention-2026-08-24-observed-2026-11-09">Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)<a class="headerlink" href="#escapes-in-quoted-values-gabbro-convention-2026-08-24-observed-2026-11-09" title="Permanent link">&para;</a></h2>
+<p>The corpus contains no string value carrying a quote or a backslash.
+The reference reader was probed black-box on 2026-11-09 (its <code>in</code>
+and <code>get</code> programs run on hand-written headers, no source read):</p>
+<ul>
+<li>one <code>\"</code> inside a double-quoted value: refused, "unterminated
+  string";</li>
+<li>two <code>\"</code>: read, with the backslashes kept, so the value differs;</li>
+<li><code>\\</code>: read as two backslashes; <code>"\gamma"</code> and <code>"a\"</code> read as
+  written;</li>
+<li><code>'it"s'</code>, and a newline inside a value: refused;</li>
+<li>a single quote inside a double-quoted value: read as written.</li>
+</ul>
+<p>So the reference reader honours no escape: a backslash is an ordinary
+character, and a double quote opens or closes a string wherever it
+stands. gabbro's rule follows from that.</p>
+<ul>
+<li><strong>Writing.</strong> A gabbro tool refuses a parameter value that holds a
+  double quote, or a backslash before another backslash or at the
+  value's end (<code>gb_hdr_value_plain</code>), as it refuses a newline. Every
+  other value is written exactly as it is, in double quotes, and so
+  reads the same in both readers. The quoter escapes a <code>"</code>, and a
+  backslash before a backslash, a <code>"</code> or the closing quote; for the
+  values a tool takes, it escapes nothing. A writer refuses a key
+  that is not one under the grammar above (<code>gb_hdr_key_ok</code>, and the
+  python writer's own test), before anything is written: a letter or
+  an underscore, then letters, digits and underscores, under 256
+  characters. With a newline, a blank, a quote or an equals sign in
+  it, the line written would bind something else, another axis's
+  <code>n</code> among them.</li>
+<li><strong>Reading.</strong> Inside a quoted value, <code>\"</code> (or <code>\'</code> inside a
+  single-quoted value) denotes the quote character, and <code>\\</code> one
+  backslash; any other backslash is literal and both characters are
+  kept. Files written before 2026-11-09, which escaped every quote
+  and backslash, read as they did.</li>
+<li><strong>Carrying.</strong> A value read from a file (an older gabbro file, or
+  another program's JSON string) is carried to the output escaped as
+  above. Such a file reads in gabbro and not in the reference reader;
+  <code>gb put</code> replaces the value with a plain one.</li>
+<li>The python writer, which once wrote a newline inside a value raw
+  and then misread its own file, refuses a newline or the separator
+  in a value, as the C writer does.</li>
+</ul>
+<h2 id="the-gabbro-history-line-gabbro-convention-2026-08-31">The gabbro history line (gabbro convention, 2026-08-31)<a class="headerlink" href="#the-gabbro-history-line-gabbro-convention-2026-08-31" title="Permanent link">&para;</a></h2>
+<p>Our tools stamp one prose line per invocation into every header they
+write, so a bare <code>.rsf</code> that loses its <code>.prov.json</code> binary still
+says how it was made (<code>PLAN.md</code> sect. 6.7):</p>
+<div class="language-text highlight"><pre><span></span><code># spike 0.4.0 n1:1000 n2:100
+# window 0.4.0 n1:400 j1:2 &lt; spike.rsf
+</code></pre></div>
+<ul>
+<li>A history line opens with <code>#</code> and carries the tool name, the tool
+  version, the parameters, and the input paths after a <code>&lt;</code>. A piped
+  input is named <code>-</code>. The output is never named; the file knows its
+  own name. A parameter value is rendered as the header carries it,
+  not as it was typed: a float given as <code>1e-3</code> is stamped <code>0.001</code>
+  (ADR 0006 as amended), an int is digits either way, a string is
+  verbatim.</li>
+<li>Every <code>=</code> in a rendered token becomes <code>:</code>, and every embedded
+  newline or tab a space, so no token in the line can parse as a
+  <code>key=value</code> binding under the grammar above. Every double quote is
+  written as a single quote: the reference reader tokenises a <code>#</code>
+  line for quotes as it does a line of keys, and refuses the whole
+  header over an odd count of double quotes there (observed
+  2026-11-09, as above); a single quote it takes. The line is prose
+  to every reader, ours and the reference implementation's alike.</li>
+<li>Nothing in the line comes from a clock, the working directory, or
+  the user: rerunning the same command writes the same bytes. This
+  is load-bearing for the flow engine's content addressing and for
+  the golden and parity checks; timestamps live in the binary.</li>
+<li>A writing tool re-emits the history lines of its (first) input,
+  verbatim and in order, ahead of its own line, so lineage reads top
+  to bottom. All history precedes every key. Verbatim means verbatim:
+  an inherited line is never re-rendered, whatever it says, except
+  that a double quote in a <code>#</code> line is written as a single quote, as
+  in a stamp.</li>
+</ul>
+<p>The reference implementation writes its own history differently (a
+prose command line with a timestamp, whose <code>key=value</code> tokens do
+parse and are overridden by later bindings); this section describes
+gabbro's files only, and readers need no knowledge of either form.</p>
+<h3 id="another-programs-history-line-gabbro-convention-2026-09-26">Another program's history line (gabbro convention, 2026-09-26)<a class="headerlink" href="#another-programs-history-line-gabbro-convention-2026-09-26" title="Permanent link">&para;</a></h3>
+<p>A line that opens with prose and carries a <code>key=value</code> token somewhere
+after it is another program's command line: a history line. A gabbro
+reader keeps it verbatim, in order with the <code>#</code> lines, and binds none
+of its tokens; a gabbro writer re-emits it verbatim ahead of its own
+stamp, as it does its own lines. The effective bindings of such a file
+are the lines that open with a binding (a blank or a tab before it or
+not), which is where the reference writer puts them. A line with no
+token at all is prose and is ignored, as above. Both readers follow
+this rule: a line binds only when its first non-blank character opens
+a <code>key=</code> token and it is not a <code>#</code> line.</p>
+<h2 id="the-two-readers-on-hostile-headers-gabbro-convention-2026-09-26">The two readers on hostile headers (gabbro convention, 2026-09-26)<a class="headerlink" href="#the-two-readers-on-hostile-headers-gabbro-convention-2026-09-26" title="Permanent link">&para;</a></h2>
+<p>Two implementations read this format, <code>src/libgb/</code> in C and
+<code>python/gabbro/io/rsf.py</code>, and <code>tests/io/crosscheck.py</code> holds them to
+each other on a corpus of hostile headers (the 2026-09-26 review,
+sect. 5.4). Both follow every rule below; where a rule is a refusal,
+both refuse, at open and by name, on a pipe as on a named file, so no
+tool sees a header that describes no shape it could act on.</p>
+<ul>
+<li>A line ends at <code>\n</code> and at nothing else. A carriage return, a form
+  feed, a vertical tab or the C1 NEL inside a quoted value stays
+  inside it.</li>
+<li>Within a line that binds, a key is a run of <code>[A-Za-z0-9_]</code> less any
+  leading digits, starting where no key character precedes it. A key
+  of 256 characters or more is prose. Blanks (space, tab) may sit on
+  either side of the <code>=</code>. A bare value runs to the next C-locale
+  whitespace.</li>
+<li>An <code>n&lt;i&gt;</code> value is a count: an optional minus sign and decimal
+  digits, within a signed 32-bit integer. Anything else (<code>n1=5abc</code>,
+  <code>n1=+3</code>, <code>n1=3.0</code>, <code>n1=3000000000</code>) is refused, and so is a negative
+  count (<code>n1=-20</code>); no axis reads as its default because its token
+  failed to parse.
+  Added 2026-12-06 04:05 MST (part of issue #373): the range is of the
+  count, not of the token, so leading zeros change nothing and
+  <code>n1=0000000000003</code> is three samples in both readers; the python
+  reader held the token to ten digits and refused that one as not
+  fitting 32 bits.</li>
+<li>The dimension count is the highest <code>i</code> with an <code>n&lt;i&gt;</code> bound. An
+  axis inside that count whose <code>n&lt;i&gt;</code> is absent (<code>n2=5</code> with no
+  <code>n1=</code>) reads as one sample, <code>n&lt;i&gt;=1</code>, with <code>d&lt;i&gt;=1</code> and <code>o&lt;i&gt;=0</code>
+  unless those are bound: a gap is a length-one axis, not a refusal,
+  and a header that binds none of <code>n1</code> to <code>n9</code> is refused as not an
+  RSF header.</li>
+<li>A <code>d&lt;i&gt;</code> or <code>o&lt;i&gt;</code> value that does not parse as a number (<code>d1=abc</code>)
+  reads as its default, <code>d&lt;i&gt;=1</code> or <code>o&lt;i&gt;=0</code>, in both readers, while
+  <code>gbin</code> shows the raw token. Unlike a count, a sampling value moves
+  no byte, so it is read as permissively as a foreign header's other
+  keys rather than refused; a tool that rewrites the header writes
+  the default (the outside review of 2026-10-15, N5).
+  <strong>Changed 2026-12-06 00:09 MST (issue #373; ruled by the maintainer
+  2026-12-05 22:43 MST): the read stays, and each reader says so.</strong>
+  A sampling value moves no byte, but it moves every physical quantity
+  a tool computes from the axis, and two slips a hand makes read this
+  way: a decimal comma (<code>d1=0,004</code>) and a unit glued to the number
+  (<code>d1=4e-3s</code>). For each such key inside the dimension count a reader
+  gives one line on stderr that names the file, the key, the raw
+  token and the default used. A C tool prints it under its own name,
+  <code>window: note: 'h.rsf' has d1=0,004, which is not a number, so it
+  reads as the default, d1=1; a number is written like 0.004 or 4e-3,
+  with no comma and no unit</code>, naming the file behind a redirected
+  standard input and <code>stdin</code> for a pipe; the python reader gives a
+  warning in the same words, <code>h.rsf: d1=0,004 is not a number, so it
+  reads as the default, d1=1; ...</code>. The value read and the exit status
+  are unchanged and nothing is refused. Since a tool that rewrites the
+  header writes the default, a pipeline says it once, at the stage
+  that read the key. The C library prints nothing: it keeps the lines
+  on the handle (<code>gb_open_note</code>), and the command-line layer prints
+  them for every tool.
+  Added 2026-12-06 04:05 MST (part of issue #373): which tokens are a
+  number, beyond the decimal and exponent forms shown here and <code>inf</code>
+  and <code>nan</code>, we haven't clarified yet, and the two readers differ on
+  six: a hexadecimal token (<code>d1=0x10</code>) and <code>nan(1)</code>, which the C
+  reader reads and the python reader does not; an underscore between
+  digits (<code>d1=1_0</code>), a digit that is not ASCII and a no-break space
+  beside the number, which the python reader reads and the C reader
+  does not; and a magnitude past a double (<code>d1=1e400</code>), which the C
+  reader refuses at open and the python reader reads as <code>inf</code>.
+  <code>tests/io/crosscheck.py</code> now holds the two readers to the same <code>d</code>
+  and <code>o</code> on every axis of every hostile header, and reports these
+  six, without failing, until a ruling says which reader moves.</li>
+<li>A shape whose product <code>n1 * ... * n9</code> overflows a signed 64-bit
+  integer is refused. For a format of fixed width, so is a shape whose
+  byte count, that product times the element size, overflows it;
+  <code>ascii_float</code> has no width on disk and is exempt.</li>
+<li>An integer <code>esize</code> that disagrees with the width <code>data_format</code>
+  names (<code>esize=8</code> with <code>native_float</code>, <code>esize=0</code>) is refused; a
+  value that is not an integer is ignored. <code>ascii_float</code> has no width
+  on disk and its <code>esize</code> is held to nothing. Whether one of the two
+  should instead win was the first review's pending ruling 4.9.
+  <strong>Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
+  stays.</strong> It is the side a raw copy needs (the 2026-09-26 review,
+  3.9).
+  Added 2026-12-06 05:20 MST (part of issue #373): an integer here is an
+  optional minus sign and decimal digits, of any length, and leading
+  zeros change nothing: <code>esize=99999999999</code> is an integer that
+  disagrees and both readers refuse it, and <code>esize=04</code> is four. The C
+  reader took an integer outside 32 bits for a value that is not an
+  integer and read the file, and the python reader ended one of more
+  than 4300 digits in a bare <code>ValueError</code>; a long one is now named by
+  its first twenty characters and its count of digits.</li>
+<li>A NUL byte anywhere in the header text is refused: the header is
+  text, and a NUL would end the value before it.</li>
+<li>The header text is capped at 1 MiB (<code>GB_HDR_MAX</code>, 1048576 bytes). A
+  packed header must fit there together with its three separator
+  bytes; a header that runs past the cap is refused as exceeding it,
+  never read as a shorter header.</li>
+<li>A binary of measurable size holds exactly the bytes the header
+  declares, neither fewer nor more. An <code>ascii_float</code> body cannot be
+  measured at open; the read that meets its end before the header's
+  element count fails, so a copy never propagates a short body.</li>
+<li>The binary <code>in=</code> names is a file. A name that holds a directory is
+  refused whatever the format and the directory's size, and one that
+  holds a device is refused where the header declares bytes of a
+  fixed width, by every reader in the same words: <code>h.rsf: in= names a
+  directory, not a file (&lt;path&gt;)</code>, with <code>a device</code> for a device. A
+  header of no samples whose <code>in=</code> names a device, and an
+  <code>ascii_float</code> header there, read as before. Added 2026-12-06 05:28 MST
+  (part of issue #373): both readers already ended in one line, but
+  it gave the directory's own size as the binary's (<code>binary holds 64
+  bytes, header declares 24</code>) and said of <code>/dev/zero</code> that it holds 0
+  bytes; a directory of exactly the size declared, and any directory
+  under <code>ascii_float</code>, failed at the first read in the C tools, passed
+  <code>gbin</code> without a word, and ended the python reader in a bare
+  <code>IsADirectoryError</code>.
+  Added 2026-12-06 05:34 MST (part of issue #373): a named pipe is as a
+  device here, <code>in= names a named pipe, not a file</code>, and no reader
+  opens it to find that out. The C tools opened it, which waits for a
+  writer, so <code>gbattr</code>, <code>gbwindow</code> and <code>gbcp</code> waited without a word on
+  a pipe nothing wrote to, and refused it for its size (0 bytes) once
+  something did; <code>gbin</code> and the python reader, which only measure,
+  refused it at once in those words. Whether an <code>ascii_float</code> binary,
+  or any binary, may come through a named pipe <code>in=</code> names we haven't
+  clarified yet: the C tools read an <code>ascii_float</code> one from it today,
+  and that is unchanged.</li>
+<li>A shape with an axis of zero samples declares zero bytes, and both
+  readers read such a file as one of no samples, split with an empty
+  binary or packed; the python reader gives an empty array of the
+  shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
+  reader raised from its map of an empty binary.</li>
+<li>The header is decoded as UTF-8, with latin-1 as the fallback for
+  bytes that are not UTF-8; both writers emit UTF-8. <code>gbin --json</code>
+  escapes a byte that is not part of a UTF-8 sequence as <code>\u00xx</code>.</li>
+<li>The python writer refuses <code>data_format="ascii_float"</code> by name; only
+  the C tools write it.</li>
+<li>The python writer writes in place, under the target's own names
+  from the first byte, as the C writer does. Where a reader of the
+  same process still reads the target (an open <code>rsf.open</code> reader of
+  it, or an array mapped from it), the reader keeps the bytes it
+  opened: the writer maps such a reader's binary if it has not yet,
+  unlinks the old file and makes the new one under the same name. A
+  file nothing in the process reads is emptied in place, as before.
+  Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
+  file under its reader, so rewriting a file from its own reader
+  wrote zeros.</li>
+<li>A write that fails removes what the writer made and nothing else,
+  in both writers: a header or a binary that was there before the
+  write is emptied and keeps its name, and a link to a file stays a
+  link, the file it names emptied (<code>remove_output</code> in
+  <code>src/libgb/file.c</code>, <code>_take_back</code> in the python writer). Added
+  2026-12-06 05:24 MST (part of issue #266): the python writer unlinked
+  a file that was there before it, and removed a link and left the
+  file it names holding a healthy header. Where the caller of a failed
+  <code>with rsf.create(...)</code> block still holds its array, those bytes stay
+  with the array and an empty file takes the name. A link to nothing
+  given as the output is a name that was there as well: both writers
+  keep the link and empty the file the write made through it. Added
+  2026-12-06 06:40 MST for the python writer and 2026-12-06 06:49 MST
+  for the C writer (part of issue #266): each removed the link and
+  left that file, python with a healthy header over zeros, which a
+  reader takes for data, C with whatever it had written.</li>
+<li>The python writer writes an integer value of any integral type,
+  python's or numpy's, as its digits: <code>numpy.int64(12345678901234567)</code>
+  is written <code>12345678901234567</code>. Added 2026-12-02 10:12 MST (issue
+  #158): a numpy integer went through a double, and one past <span class="arithmatex">\(2^{53}\)</span>
+  lost its last digits.</li>
+</ul>
+<h2 id="interchange-conventions-gabbro-convention-2026-11-05">Interchange conventions (gabbro convention, 2026-11-05)<a class="headerlink" href="#interchange-conventions-gabbro-convention-2026-11-05" title="Permanent link">&para;</a></h2>
+<p>Written for interchange with DASCore (MIT), which reads and writes
+this format from this document alone and imports nothing of gabbro's,
+as gabbro imports nothing of DASCore's (the maintainer's ruling of
+2026-11-05). Implemented as of 2026-11-05: both data formats in both
+readers, the python writer and the tools that convert (<code>dd</code>, <code>convert</code>);
+<code>epoch&lt;i&gt;</code>, <code>coord&lt;i&gt;</code> and <code>coord_&lt;name&gt;</code> in the python reader
+(<code>RsfFile.epochs</code>, <code>coords</code>, <code>extra_coords</code>), tested in
+<code>tests/io/test_interchange.py</code> with files DASCore wrote
+(<code>tests/io/dascore/</code>). Since 2026-12-04 (issue #367) <code>transp</code>,
+<code>spray</code> and <code>window</code> (its squeeze) move them with their axes, through
+<code>gb_copy_meta_moved</code> (<code>src/cli/gbutil.h</code>). Not yet: the C reader's view
+of the three keys, <code>reverse</code> dropping or reversing <code>coord&lt;i&gt;</code>, and
+<code>segment</code> moving <code>epoch1</code> (issue #337).</p>
+<h3 id="two-more-data-formats">Two more data formats<a class="headerlink" href="#two-more-data-formats" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th><code>data_format</code></th>
+<th><code>esize</code></th>
+<th>element</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>native_double</code></td>
+<td>8</td>
+<td>host-order IEEE 754 binary64</td>
+</tr>
+<tr>
+<td><code>native_short</code></td>
+<td>2</td>
+<td>host-order two's-complement int16</td>
+</tr>
+</tbody>
+</table>
+<p>Both readers take both formats and the python writer writes them.
+The names are the ones the reference implementation uses, observed
+as a black box on m8r 4.2: <code>sfin</code> reports <code>native_double</code> as
+<code>type=double</code>, and <code>sfdd type=short</code> writes <code>native_short</code>, which
+<code>sfattr</code> reads. The reference tools' support for doubles is partial
+(<code>sfattr</code> reports zeros for them and <code>sfdd</code> refuses float to
+double), so a file meant for the reference tools is written as
+<code>native_float</code>.</p>
+<h3 id="absolute-time-epochi">Absolute time: <code>epoch&lt;i&gt;</code><a class="headerlink" href="#absolute-time-epochi" title="Permanent link">&para;</a></h3>
+<p><code>epoch&lt;i&gt;</code> is a quoted string, an ISO 8601 UTC instant of the form
+<code>YYYY-MM-DDTHH:MM:SS[.fffffffff]Z</code> with zero to nine fraction digits,
+bound to axis <span class="arithmatex">\(i\)</span>:</p>
+<div class="language-text highlight"><pre><span></span><code>epoch2="2017-09-18T00:00:00.000000000Z"
+</code></pre></div>
+<p>It is the absolute time of the axis's zero. <code>o&lt;i&gt;</code> and <code>d&lt;i&gt;</code> stay
+relative seconds and <code>unit&lt;i&gt;</code> is <code>"s"</code>, so the absolute time of
+sample <span class="arithmatex">\(j\)</span> of axis <span class="arithmatex">\(i\)</span> is</p>
+<div class="arithmatex">\[t_j = E_i + o_i + j\thinspace d_i,\]</div>
+<p>with <span class="arithmatex">\(E_i\)</span> the instant <code>epoch&lt;i&gt;</code> names. UTC is counted as POSIX time
+and <code>numpy.datetime64</code> count it, without leap seconds.</p>
+<ul>
+<li>Keeping <span class="arithmatex">\(o_i\)</span> relative is what lets a tool that knows nothing of
+  epochs stay correct: a window or a shift updates <code>o&lt;i&gt;</code> and carries
+  <code>epoch&lt;i&gt;</code> forward as one of its input's free keys.</li>
+<li>A tool that moves axes (<code>transp</code>, <code>segment</code>) must move <code>epoch&lt;i&gt;</code>
+  with the axis keys. <code>segment</code> turns the record's time into the
+  window starts on axis 2, so the input's <code>epoch1</code> becomes <code>epoch2</code>
+  and axis 1, the time within a window, carries none. A reader
+  honours <code>epoch&lt;i&gt;</code> only when <code>unit&lt;i&gt;</code> is <code>"s"</code> and ignores it,
+  with a warning, otherwise, which catches an epoch left behind on
+  an axis that is no longer time and one that a transform to
+  frequency made meaningless. It cannot catch one left on another
+  axis in seconds. Amended 2026-12-04 00:12 MST (issue #367):
+  <code>transp</code> kept every free key where it was, so after <code>plane=12</code> on
+  a lag by time file the lag axis read as absolute time; it now
+  moves <code>epoch&lt;i&gt;</code>, <code>coord&lt;i&gt;</code> and the value of <code>coord_&lt;name&gt;_axis</code>
+  with their axes, as <code>spray</code> does for the axes it shifts up and
+  <code>window</code> for the axes its squeeze moves.</li>
+<li><code>o&lt;i&gt;</code> is never an epoch: the reference writer formats header
+  floats at six significant digits (the third pass above), which
+  would round a present-day epoch to tens of seconds.</li>
+<li>A reader also takes the key <code>starttime=</code>, float seconds since
+  1970-01-01 UTC, as DASCore's RSF writer emitted it in 2026, as the
+  epoch of the axis labelled <code>time</code>, when no <code>epoch&lt;i&gt;</code> is bound.
+  Writers emit <code>epoch&lt;i&gt;</code>; a writer may also keep <code>starttime=</code> while it
+  has older readers to serve, and a reader that finds both reads
+  <code>epoch&lt;i&gt;</code> (the maintainer's ruling of 2026-11-05, so that DASCore
+  keeps writing it).</li>
+</ul>
+<h3 id="irregular-coordinates-coordi">Irregular coordinates: <code>coord&lt;i&gt;</code><a class="headerlink" href="#irregular-coordinates-coordi" title="Permanent link">&para;</a></h3>
+<p><code>coord&lt;i&gt;="&lt;path&gt;"</code> names a one-axis RSF file, <code>native_double</code>, with
+<code>n1</code> equal to <code>n&lt;i&gt;</code>, holding the coordinate of each sample of axis
+<span class="arithmatex">\(i\)</span> in <code>unit&lt;i&gt;</code> (relative seconds when <code>epoch&lt;i&gt;</code> is bound). A
+relative path resolves against the header's own directory, as <code>in=</code>
+does. The coordinate file may itself be packed.</p>
+<ul>
+<li><code>n&lt;i&gt;</code>, <code>d&lt;i&gt;</code> and <code>o&lt;i&gt;</code> stay bound, as an index axis when no
+  better regular description exists, so every tool still runs on the
+  samples.</li>
+<li>A reader that finds the coordinate file's <code>n1</code> different from
+  <code>n&lt;i&gt;</code> ignores <code>coord&lt;i&gt;</code> with a warning: some tool changed the axis
+  without knowing the key. A tool that windows, reorders or moves
+  axis <span class="arithmatex">\(i\)</span> must drop or move <code>coord&lt;i&gt;</code>; until every tool does, the
+  length check is the only guard, and a tool that reorders an axis
+  without changing its length (<code>reverse</code>) is not caught by it.</li>
+<li>A coordinate that is not an axis (a latitude along a distance axis)
+  is <code>coord_&lt;name&gt;="&lt;path&gt;"</code> with <code>coord_&lt;name&gt;_axis=&lt;i&gt;</code>, under the
+  same rules.
+  Added 2026-12-06 06:35 MST (part of issue #373): a <code>coord_&lt;name&gt;_axis</code>
+  that is absent, is not an integer or names no axis of the file leaves
+  <code>coord_&lt;name&gt;</code> ignored, with a warning. An integer here is what it
+  is for <code>esize</code>, an optional minus sign and decimal digits of any
+  length, and leading zeros change nothing: the python reader ended
+  one of more than 4300 digits in a bare <code>ValueError</code>, and now warns
+  of it by its first twenty characters and its count of digits.</li>
+<li>A gap between recordings is not an irregular coordinate: two
+  recordings are two files.</li>
+</ul>
+<h3 id="what-a-station-tables-third-column-holds-vertical">What a station table's third column holds: <code>vertical</code><a class="headerlink" href="#what-a-station-tables-third-column-holds-vertical" title="Permanent link">&para;</a></h3>
+<p>Added 2026-12-06 13:06 MST (issue #371, ruled by the maintainer on
+2026-12-05 and confirmed as built on 2026-12-06 about 12:45 MST).
+<code>vertical</code> is a quoted string, as <code>epoch&lt;i&gt;</code> is, in the header of a
+table of stations, n1 = 3 by stations with x and y first:</p>
+<div class="language-text highlight"><pre><span></span><code>vertical="elevation"
+</code></pre></div>
+<p>says that the third column is elevation in metres, positive up, and
+<code>vertical="depth"</code> that it is depth in metres, positive down.</p>
+<ul>
+<li>No tool of gabbro writes a station table today, so its maker sets
+  the key: <code>gbput vertical=depth</code> on a table that exists, or
+  <code>keys={'vertical': 'depth'}</code> in <code>gabbro.io.rsf.create</code>.</li>
+<li>Two tools read it, each for the table it takes: <code>ttfield</code> for
+  <code>stations=</code>, which it reads as depth, and <code>datavec</code> for <code>recs=</code>,
+  which it reads as elevation. No other tool and neither reader of
+  the format looks at the key.</li>
+<li>A table that names the other quantity is refused in one sentence
+  that says what the table holds and what the tool reads. The column
+  is not negated: the two are not measured from the same datum.</li>
+<li>A value that is neither <code>"elevation"</code> nor <code>"depth"</code> is refused, the
+  value named.</li>
+<li>A table without the key is read as before the key, to the same
+  bytes, as depth by <code>ttfield</code> and as elevation by <code>datavec</code>, with one
+  line on stderr that says the table does not say and what it was
+  taken for.</li>
+</ul>
+<p><code>earthquake-location-v1.md</code> sect. 2 and <code>data-vector-v1.md</code> sect. 2
+hold each tool to this.</p>
+<h3 id="metadata-and-history-from-another-program">Metadata and history from another program<a class="headerlink" href="#metadata-and-history-from-another-program" title="Permanent link">&para;</a></h3>
+<p>For a writer outside gabbro, so that its files read the same way
+everywhere:</p>
+<ul>
+<li>One key per scalar attribute; a datetime as an ISO 8601 UTC string
+  as for <code>epoch&lt;i&gt;</code>; a unit as its string form; anything nested or a
+  list as one quoted JSON string, which the escapes above carry. Its
+  quotes make the file one the reference reader refuses (above); a
+  writer that wants both readers flattens the value into one key per
+  scalar instead.</li>
+<li>An attribute whose name collides with a structural key (<code>n&lt;i&gt;</code>,
+  <code>d&lt;i&gt;</code>, <code>o&lt;i&gt;</code>, <code>label&lt;i&gt;</code>, <code>unit&lt;i&gt;</code>, <code>epoch&lt;i&gt;</code>, <code>coord&lt;i&gt;</code>,
+  <code>esize</code>, <code>data_format</code>, <code>in</code>) is written with the program's name
+  and an underscore before it (<code>dascore_in</code>).</li>
+<li>Every value reads back as a string; a reader that wants types
+  applies its own schema.</li>
+<li>History as <code>#</code> lines, one per operation, under the gabbro history
+  line rules above (<code>=</code> rendered <code>:</code>, nothing from a clock), opening
+  with the program's name and version: <code># dascore 0.1.24
+  pass_filter(corners:'4')</code>. gabbro tools then carry them forward
+  verbatim.</li>
+</ul>
+<h2 id="remaining-known-gaps">Remaining known gaps<a class="headerlink" href="#remaining-known-gaps" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>native_uchar</code> and other integer-byte formats.</li>
+<li><code>.datapath</code> file semantics.</li>
+<li>Non-ASCII in string values: the readers agree on UTF-8 (the
+  section above); <code>gbin --json</code> still passes a latin-1 byte through
+  unescaped, so its output is not JSON for such a label (the
+  2026-09-26 review, F17; pending on the C side).</li>
+<li>A short <code>ascii_float</code> binary reads to its end in the C tools and
+  is refused by the python reader (F16; pending on the C side).</li>
+<li>Binary size edge cases beyond the exact guard above (exactly one
+  element, very large).</li>
+</ul>
+<p>None of these are blocking a Phase 1 reader; they can be
+addressed as issues surface.</p>
+<h2 id="validation-2026-07-10">Validation (2026-07-10)<a class="headerlink" href="#validation-2026-07-10" title="Permanent link">&para;</a></h2>
+<p><code>scripts/rsf_reader_prototype.py</code> is a 207-line throwaway Python
+reader/writer implementing the grammar in this document. It:</p>
+<ul>
+<li>Parses each header via the token grammar above.</li>
+<li>Resolves the binary from either the <code>in="path.rsf@"</code> binary
+  or an inline stream after the <code>\x0c\x0c\x04</code> separator.</li>
+<li>Emits a canonical header (fixed key order) plus a binary
+  binary file at <code>&lt;name&gt;.rsf@</code>.</li>
+</ul>
+<p>Run against the 54-file corpus at <code>~/dispersion_picker/</code>:</p>
+<div class="language-text highlight"><pre><span></span><code>total: 54  ok: 54  header_mismatch: 0  binary_mismatch: 0  errors: 0
+</code></pre></div>
+<p>All 54 files round-trip with byte-identical binaries. The spec
+above is therefore complete enough for a Phase 1 production
+reader to be written from. It is not yet frozen; the four gaps
+listed above will be closed against real files that exhibit
+them, when they surface.</p>
+<p>This meets the Phase 0 I/O exit criterion in <code>PLAN.md</code> sect. 8.</p>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>PLAN.md</code> sect. 4 (the data layer)</li>
+<li><code>PLAN.md</code> sect. 4.1 (RSF specification)</li>
+<li><code>CLEANROOM.md</code></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../api/cli/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The tool layer">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The tool layer
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../gabbro-tool-1/" class="md-footer__link md-footer__link--next" aria-label="Next: The tool schema: gabbro.tool/1">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                The tool schema: gabbro.tool/1
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,3634 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/specs/segy-v1/">
+      
+      
+        <link rel="prev" href="../gabbro-prov-1/">
+      
+      
+        <link rel="next" href="../chunkstore-v1/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>SEG-Y header convention (specification, in progress) - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#seg-y-header-convention-specification-in-progress" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              SEG-Y header convention (specification, in progress)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-convention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The convention
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The convention">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#finding-a-header-row" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding a header row
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-trace-header-240-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The trace header, 240 bytes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The trace header, 240 bytes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-72-92-the-rev-1-and-rev-2-tail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows 72-92, the rev 1 and rev 2 tail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-binary-reel-header-400-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The binary reel header, 400 bytes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conversion-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conversion rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conversion rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#byte-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Byte order
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ibm-floating-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IBM floating point
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-three-header-kinds-on-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three header kinds, on conversion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#refusals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#su-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SU files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revisions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-convention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The convention
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The convention">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#finding-a-header-row" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding a header row
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-trace-header-240-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The trace header, 240 bytes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The trace header, 240 bytes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-72-92-the-rev-1-and-rev-2-tail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows 72-92, the rev 1 and rev 2 tail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-binary-reel-header-400-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The binary reel header, 400 bytes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conversion-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conversion rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conversion rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#byte-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Byte order
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ibm-floating-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IBM floating point
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-three-header-kinds-on-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three header kinds, on conversion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#refusals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#su-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SU files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revisions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-05 23:20 MST</p>
+<p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
+Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
+(<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
+published SEG-Y standard (Barry et al., 1975) as summarized in USGS
+Open-File Report 03-402
+(https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm). Header
+mnemonics are the published SEG / SU names; names and byte offsets
+are facts (<code>PLAN.md</code> sect. 5.6). No segyio or obspy source was
+consulted (<code>CLEANROOM.md</code>). Trace header rows 72-88 added 2026-09-06
+from the SEG rev 1 document itself (Norris and Faichney, 2002, Table
+3; see References). Reel header rows 28-44 and the conversion rules
+added 2026-09-07 from the rev 1 and rev 2.0 documents (Tables 2,
+Appendix E), ahead of the <code>gabbro.io.segy</code> implementation they
+govern. Trace rows 85-92 reshaped the same day from the rev 2.0
+document (Table 3: the three-way energy direction and the 233-240
+name tag), after the first real public file carried content in
+bytes 233-240 that the 88-row table would have refused; every byte
+of the 240 now has a row.</p>
+<h2 id="the-convention">The convention<a class="headerlink" href="#the-convention" title="Permanent link">&para;</a></h2>
+<p>A SEG-Y file is a 3,600-byte reel identification header followed by
+trace blocks. The reel header is a 3,200-byte text block (EBCDIC in
+the standard, ASCII in some vendor variants) followed by a 400-byte
+binary block. Each trace block is a 240-byte binary trace header
+followed by the samples.</p>
+<p>On conversion to RSF, gabbro handles the three header kinds as
+follows:</p>
+<ol>
+<li>
+<p><strong>The 3,200-byte text header is not written by default.</strong> When
+   the user asks for it (a parameter naming a destination file), it
+   is written as plain ASCII, decoded from EBCDIC when the input is
+   EBCDIC. It is never a required sidecar: a converted dataset is
+   complete without it.</p>
+</li>
+<li>
+<p><strong>The 400-byte binary reel header</strong> supplies what the RSF header
+   of the data cube needs (<code>n1</code> from samples per trace, <code>d1</code> from
+   the sample interval, the format code for decoding). The full
+   block is dumped, by name, only when the user asks.</p>
+</li>
+<li>
+<p><strong>The 240-byte trace headers become a header-table RSF file</strong>,
+   int, following the existing header-table convention
+   (<code>docs/tools/headermath.md</code>): axis 1 holds one header row per
+   trace, and row k is named through the header key <code>keyk=</code>. Row
+   numbers and names are fixed by the table below: header number 1
+   is <code>tracl</code>, number 12 is <code>offset</code>, and so on, so
+   <code>gbheadermath expr="offset/2"</code> works on any table this reader
+   produces.</p>
+</li>
+</ol>
+<h3 id="finding-a-header-row">Finding a header row<a class="headerlink" href="#finding-a-header-row" title="Permanent link">&para;</a></h3>
+<p>Every row is named by its <code>keyk=</code>, so rows are picked by name and
+never counted out. To pull <code>year</code>, <code>day</code>, <code>hour</code>, <code>minute</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code>gbwindow<span class="w"> </span><span class="nv">rows</span><span class="o">=</span>year,day,hour,minute<span class="w"> </span>hdr.rsf<span class="w"> </span>ymdh.rsf
+</code></pre></div>
+<p>The kept rows come out in the order asked and are renamed
+<code>key1..key4</code>, so the result is itself a header table. A window of
+axis 1 by position (<code>f1=</code>, <code>j1=</code>, <code>n1=</code>) renames the same way: the
+names of the rows kept become <code>key1..keym</code> in their new order, and
+the names of the rows left out go. Where the default squeeze moves
+a single kept row behind the other axes, axis 1 no longer holds
+rows and no <code>key&lt;k&gt;</code> name is written. Only names of the form
+<code>key&lt;k&gt;</code> are rewritten; any other key, <code>keyword=</code> included, is
+carried as it was. (Added 2026-12-02 14:37 MST, issue #155: a
+window by <code>f1=</code>, <code>j1=</code>, <code>n1=</code> kept every name, so <code>rows=year</code>
+after <code>f1=2</code> returned the row that was <code>hour</code>; <code>rows=</code> dropped every
+key starting with "key" and wrote <code>key1</code> behind a squeezed row.)
+<code>gbtransp</code> with a plane that moves axis 1 (<code>plane=12</code>, <code>plane=13</code>,
+...) and <code>gbstack axis=1</code> leave axis 1 holding no rows of the table,
+so they drop the <code>key&lt;k&gt;</code> names and carry every other key; a
+<code>gbtransp</code> that leaves axis 1 in place and a <code>gbstack</code> along another
+axis keep them. (Added 2026-12-02 15:02 MST, issue #155: both kept
+<code>key1..keyN</code>, which then named rows axis 1 no longer held.)
+Expressions go by the same names:</p>
+<div class="language-sh highlight"><pre><span></span><code>gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span><span class="s2">"hour*60+minute"</span><span class="w"> </span>hdr.rsf<span class="w"> </span>mins.rsf
+</code></pre></div>
+<p>The header number column below still matters as the fixed row
+order every SEG-Y read produces (<code>year</code> is row 60: <code>f1=59 n1=4</code>
+selects the same block by position), as the order in which the
+writer takes a table that carries no names, and as the byte-location
+lookup when debugging a foreign file.</p>
+<h2 id="the-trace-header-240-bytes">The trace header, 240 bytes<a class="headerlink" href="#the-trace-header-240-bytes" title="Permanent link">&para;</a></h2>
+<p>Header number is the row number in the header table (<code>key12="offset"</code>
+means row 12). Byte numbers are 1-based within the trace block, per
+the standard.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>bytes</th>
+<th>name</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1-4</td>
+<td><code>tracl</code></td>
+<td>trace sequence number within line</td>
+</tr>
+<tr>
+<td>2</td>
+<td>5-8</td>
+<td><code>tracr</code></td>
+<td>trace sequence number within file (reel)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>9-12</td>
+<td><code>fldr</code></td>
+<td>original field record number</td>
+</tr>
+<tr>
+<td>4</td>
+<td>13-16</td>
+<td><code>tracf</code></td>
+<td>trace number within original field record</td>
+</tr>
+<tr>
+<td>5</td>
+<td>17-20</td>
+<td><code>ep</code></td>
+<td>energy source point number</td>
+</tr>
+<tr>
+<td>6</td>
+<td>21-24</td>
+<td><code>cdp</code></td>
+<td>CDP ensemble number</td>
+</tr>
+<tr>
+<td>7</td>
+<td>25-28</td>
+<td><code>cdpt</code></td>
+<td>trace number within the CDP ensemble</td>
+</tr>
+<tr>
+<td>8</td>
+<td>29-30</td>
+<td><code>trid</code></td>
+<td>trace identification code: 1 = seismic data</td>
+</tr>
+<tr>
+<td>9</td>
+<td>31-32</td>
+<td><code>nvs</code></td>
+<td>number of vertically summed traces yielding this trace</td>
+</tr>
+<tr>
+<td>10</td>
+<td>33-34</td>
+<td><code>nhs</code></td>
+<td>number of horizontally stacked traces yielding this trace</td>
+</tr>
+<tr>
+<td>11</td>
+<td>35-36</td>
+<td><code>duse</code></td>
+<td>data use: 1 = production, 2 = test</td>
+</tr>
+<tr>
+<td>12</td>
+<td>37-40</td>
+<td><code>offset</code></td>
+<td>distance from source point to receiver group</td>
+</tr>
+<tr>
+<td>13</td>
+<td>41-44</td>
+<td><code>gelev</code></td>
+<td>receiver group elevation (above sea level positive)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>45-48</td>
+<td><code>selev</code></td>
+<td>surface elevation at source</td>
+</tr>
+<tr>
+<td>15</td>
+<td>49-52</td>
+<td><code>sdepth</code></td>
+<td>source depth below surface (positive)</td>
+</tr>
+<tr>
+<td>16</td>
+<td>53-56</td>
+<td><code>gdel</code></td>
+<td>datum elevation at receiver group</td>
+</tr>
+<tr>
+<td>17</td>
+<td>57-60</td>
+<td><code>sdel</code></td>
+<td>datum elevation at source</td>
+</tr>
+<tr>
+<td>18</td>
+<td>61-64</td>
+<td><code>swdep</code></td>
+<td>water depth at source</td>
+</tr>
+<tr>
+<td>19</td>
+<td>65-68</td>
+<td><code>gwdep</code></td>
+<td>water depth at group</td>
+</tr>
+<tr>
+<td>20</td>
+<td>69-70</td>
+<td><code>scalel</code></td>
+<td>scalar applied to elevations and depths, bytes 41-68 (positive multiplies, negative divides)</td>
+</tr>
+<tr>
+<td>21</td>
+<td>71-72</td>
+<td><code>scalco</code></td>
+<td>scalar applied to coordinates, bytes 73-88 (positive multiplies, negative divides)</td>
+</tr>
+<tr>
+<td>22</td>
+<td>73-76</td>
+<td><code>sx</code></td>
+<td>source coordinate x (UTM easting or longitude)</td>
+</tr>
+<tr>
+<td>23</td>
+<td>77-80</td>
+<td><code>sy</code></td>
+<td>source coordinate y (UTM northing or latitude)</td>
+</tr>
+<tr>
+<td>24</td>
+<td>81-84</td>
+<td><code>gx</code></td>
+<td>group coordinate x</td>
+</tr>
+<tr>
+<td>25</td>
+<td>85-88</td>
+<td><code>gy</code></td>
+<td>group coordinate y</td>
+</tr>
+<tr>
+<td>26</td>
+<td>89-90</td>
+<td><code>counit</code></td>
+<td>coordinate units: 1 = length, 2 = seconds of arc</td>
+</tr>
+<tr>
+<td>27</td>
+<td>91-92</td>
+<td><code>wevel</code></td>
+<td>weathering velocity</td>
+</tr>
+<tr>
+<td>28</td>
+<td>93-94</td>
+<td><code>swevel</code></td>
+<td>subweathering velocity</td>
+</tr>
+<tr>
+<td>29</td>
+<td>95-96</td>
+<td><code>sut</code></td>
+<td>uphole time at source</td>
+</tr>
+<tr>
+<td>30</td>
+<td>97-98</td>
+<td><code>gut</code></td>
+<td>uphole time at group</td>
+</tr>
+<tr>
+<td>31</td>
+<td>99-100</td>
+<td><code>sstat</code></td>
+<td>source static correction</td>
+</tr>
+<tr>
+<td>32</td>
+<td>101-102</td>
+<td><code>gstat</code></td>
+<td>group static correction</td>
+</tr>
+<tr>
+<td>33</td>
+<td>103-104</td>
+<td><code>tstat</code></td>
+<td>total static applied</td>
+</tr>
+<tr>
+<td>34</td>
+<td>105-106</td>
+<td><code>laga</code></td>
+<td>lag time A, ms, end of header to time break</td>
+</tr>
+<tr>
+<td>35</td>
+<td>107-108</td>
+<td><code>lagb</code></td>
+<td>lag time B, ms, time break to initiation</td>
+</tr>
+<tr>
+<td>36</td>
+<td>109-110</td>
+<td><code>delrt</code></td>
+<td>delay recording time, ms, source initiation to start of recording</td>
+</tr>
+<tr>
+<td>37</td>
+<td>111-112</td>
+<td><code>muts</code></td>
+<td>mute time, start</td>
+</tr>
+<tr>
+<td>38</td>
+<td>113-114</td>
+<td><code>mute</code></td>
+<td>mute time, end</td>
+</tr>
+<tr>
+<td>39</td>
+<td>115-116</td>
+<td><code>ns</code></td>
+<td>number of samples in this trace; unsigned (rev 2 sect. 7, and SU's published header declares <code>unsigned short ns</code>)</td>
+</tr>
+<tr>
+<td>40</td>
+<td>117-118</td>
+<td><code>dt</code></td>
+<td>sample interval, microseconds, this trace; unsigned (rev 2 sect. 7, SU's <code>unsigned short dt</code>)</td>
+</tr>
+<tr>
+<td>41</td>
+<td>119-120</td>
+<td><code>gain</code></td>
+<td>gain type of field instruments: 1 = fixed, 2 = binary, 3 = floating point</td>
+</tr>
+<tr>
+<td>42</td>
+<td>121-122</td>
+<td><code>igc</code></td>
+<td>instrument gain constant</td>
+</tr>
+<tr>
+<td>43</td>
+<td>123-124</td>
+<td><code>igi</code></td>
+<td>instrument early or initial gain, dB</td>
+</tr>
+<tr>
+<td>44</td>
+<td>125-126</td>
+<td><code>corr</code></td>
+<td>correlated: 1 = no, 2 = yes</td>
+</tr>
+<tr>
+<td>45</td>
+<td>127-128</td>
+<td><code>sfs</code></td>
+<td>sweep frequency at start</td>
+</tr>
+<tr>
+<td>46</td>
+<td>129-130</td>
+<td><code>sfe</code></td>
+<td>sweep frequency at end</td>
+</tr>
+<tr>
+<td>47</td>
+<td>131-132</td>
+<td><code>slen</code></td>
+<td>sweep length, ms</td>
+</tr>
+<tr>
+<td>48</td>
+<td>133-134</td>
+<td><code>styp</code></td>
+<td>sweep type: 1 = linear, 2 = parabolic, 3 = exponential, 4 = other</td>
+</tr>
+<tr>
+<td>49</td>
+<td>135-136</td>
+<td><code>stas</code></td>
+<td>sweep trace taper length at start, ms</td>
+</tr>
+<tr>
+<td>50</td>
+<td>137-138</td>
+<td><code>stae</code></td>
+<td>sweep trace taper length at end, ms</td>
+</tr>
+<tr>
+<td>51</td>
+<td>139-140</td>
+<td><code>tatyp</code></td>
+<td>taper type: 1 = linear, 2 = cosine, 3 = other</td>
+</tr>
+<tr>
+<td>52</td>
+<td>141-142</td>
+<td><code>afilf</code></td>
+<td>alias filter frequency</td>
+</tr>
+<tr>
+<td>53</td>
+<td>143-144</td>
+<td><code>afils</code></td>
+<td>alias filter slope</td>
+</tr>
+<tr>
+<td>54</td>
+<td>145-146</td>
+<td><code>nofilf</code></td>
+<td>notch filter frequency</td>
+</tr>
+<tr>
+<td>55</td>
+<td>147-148</td>
+<td><code>nofils</code></td>
+<td>notch filter slope</td>
+</tr>
+<tr>
+<td>56</td>
+<td>149-150</td>
+<td><code>lcf</code></td>
+<td>low cut frequency</td>
+</tr>
+<tr>
+<td>57</td>
+<td>151-152</td>
+<td><code>hcf</code></td>
+<td>high cut frequency</td>
+</tr>
+<tr>
+<td>58</td>
+<td>153-154</td>
+<td><code>lcs</code></td>
+<td>low cut slope</td>
+</tr>
+<tr>
+<td>59</td>
+<td>155-156</td>
+<td><code>hcs</code></td>
+<td>high cut slope</td>
+</tr>
+<tr>
+<td>60</td>
+<td>157-158</td>
+<td><code>year</code></td>
+<td>year data recorded</td>
+</tr>
+<tr>
+<td>61</td>
+<td>159-160</td>
+<td><code>day</code></td>
+<td>day of year</td>
+</tr>
+<tr>
+<td>62</td>
+<td>161-162</td>
+<td><code>hour</code></td>
+<td>hour of day, 24 hour clock</td>
+</tr>
+<tr>
+<td>63</td>
+<td>163-164</td>
+<td><code>minute</code></td>
+<td>minute of hour</td>
+</tr>
+<tr>
+<td>64</td>
+<td>165-166</td>
+<td><code>sec</code></td>
+<td>second of minute</td>
+</tr>
+<tr>
+<td>65</td>
+<td>167-168</td>
+<td><code>timbas</code></td>
+<td>time basis code: 1 = local, 2 = GMT, 3 = other</td>
+</tr>
+<tr>
+<td>66</td>
+<td>169-170</td>
+<td><code>trwf</code></td>
+<td>trace weighting factor, 2^-N volts for the least significant bit</td>
+</tr>
+<tr>
+<td>67</td>
+<td>171-172</td>
+<td><code>grnors</code></td>
+<td>geophone group number of roll switch position one</td>
+</tr>
+<tr>
+<td>68</td>
+<td>173-174</td>
+<td><code>grnofr</code></td>
+<td>geophone group number of trace one within original field record</td>
+</tr>
+<tr>
+<td>69</td>
+<td>175-176</td>
+<td><code>grnlof</code></td>
+<td>geophone group number of last trace within original field record</td>
+</tr>
+<tr>
+<td>70</td>
+<td>177-178</td>
+<td><code>gaps</code></td>
+<td>gap size, total number of groups dropped</td>
+</tr>
+<tr>
+<td>71</td>
+<td>179-180</td>
+<td><code>otrav</code></td>
+<td>overtravel associated with taper: 1 = down or behind, 2 = up or ahead</td>
+</tr>
+<tr>
+<td>72</td>
+<td>181-184</td>
+<td><code>cdpx</code></td>
+<td>X coordinate of ensemble (CDP) position; <code>scalco</code> (bytes 71-72) applies</td>
+</tr>
+<tr>
+<td>73</td>
+<td>185-188</td>
+<td><code>cdpy</code></td>
+<td>Y coordinate of ensemble (CDP) position; <code>scalco</code> applies</td>
+</tr>
+<tr>
+<td>74</td>
+<td>189-192</td>
+<td><code>iline</code></td>
+<td>in-line number, 3-D poststack</td>
+</tr>
+<tr>
+<td>75</td>
+<td>193-196</td>
+<td><code>xline</code></td>
+<td>cross-line number, 3-D poststack</td>
+</tr>
+<tr>
+<td>76</td>
+<td>197-200</td>
+<td><code>spnum</code></td>
+<td>shotpoint number</td>
+</tr>
+<tr>
+<td>77</td>
+<td>201-202</td>
+<td><code>spscal</code></td>
+<td>scalar for the shotpoint number: positive multiplies, negative divides, zero means unscaled</td>
+</tr>
+<tr>
+<td>78</td>
+<td>203-204</td>
+<td><code>tvunit</code></td>
+<td>trace value measurement unit code: -1 = other, 0 = unknown, 1 = Pa, 2 = V, 3 = mV, 4 = A, 5 = m, 6 = m/s, 7 = m/s^2, 8 = N, 9 = W</td>
+</tr>
+<tr>
+<td>79</td>
+<td>205-208</td>
+<td><code>tcmant</code></td>
+<td>transduction constant, mantissa</td>
+</tr>
+<tr>
+<td>80</td>
+<td>209-210</td>
+<td><code>tcexp</code></td>
+<td>transduction constant, power-of-ten exponent: the constant is tcmant * 10^tcexp</td>
+</tr>
+<tr>
+<td>81</td>
+<td>211-212</td>
+<td><code>tcunit</code></td>
+<td>transduction units code, same code list as <code>tvunit</code></td>
+</tr>
+<tr>
+<td>82</td>
+<td>213-214</td>
+<td><code>device</code></td>
+<td>device/trace identifier</td>
+</tr>
+<tr>
+<td>83</td>
+<td>215-216</td>
+<td><code>tscal</code></td>
+<td>scalar for the times in bytes 95-114: positive multiplies, negative divides, zero means 1</td>
+</tr>
+<tr>
+<td>84</td>
+<td>217-218</td>
+<td><code>stype</code></td>
+<td>source type/orientation code: 0 = unknown, 1-3 = vibratory, 4-6 = impulsive, 7-9 = distributed impulsive, each vertical / cross-line / in-line, negative = other</td>
+</tr>
+<tr>
+<td>85</td>
+<td>219-220</td>
+<td><code>sedirv</code></td>
+<td>source energy direction, vertical inclination, tenths of degrees (the rev 2 reading of the field; see the note below)</td>
+</tr>
+<tr>
+<td>86</td>
+<td>221-222</td>
+<td><code>sedirc</code></td>
+<td>source energy direction, cross-line inclination, tenths of degrees</td>
+</tr>
+<tr>
+<td>87</td>
+<td>223-224</td>
+<td><code>sediri</code></td>
+<td>source energy direction, in-line inclination, tenths of degrees</td>
+</tr>
+<tr>
+<td>88</td>
+<td>225-228</td>
+<td><code>smmant</code></td>
+<td>source measurement, mantissa</td>
+</tr>
+<tr>
+<td>89</td>
+<td>229-230</td>
+<td><code>smexp</code></td>
+<td>source measurement, power-of-ten exponent: the measurement is smmant * 10^smexp</td>
+</tr>
+<tr>
+<td>90</td>
+<td>231-232</td>
+<td><code>smunit</code></td>
+<td>source measurement unit code: -1 = other, 0 = unknown, 1 = J, 2 = kW, 3 = Pa, 4 = bar, 5 = N, 6 = kg</td>
+</tr>
+<tr>
+<td>91</td>
+<td>233-236</td>
+<td><code>thn1</code></td>
+<td>rev 2: the first half of the eight-character trace header name tag ("SEG00000", ASCII or EBCDIC) or zeros; carried verbatim either way</td>
+</tr>
+<tr>
+<td>92</td>
+<td>237-240</td>
+<td><code>thn2</code></td>
+<td>rev 2: the second half of the tag; carried verbatim</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rows-72-92-the-rev-1-and-rev-2-tail">Rows 72-92, the rev 1 and rev 2 tail<a class="headerlink" href="#rows-72-92-the-rev-1-and-rev-2-tail" title="Permanent link">&para;</a></h3>
+<p>Bytes 181-240 were unassigned in rev 0 and are the historical area
+of vendor conflict; rev 1 (Norris and Faichney, 2002, sect. 7.1,
+Table 3) assigned bytes 181-232, rev 2.0 (Hagelund and Levin,
+2017, Table 3) clarified 219-224 and assigned 233-240, and this
+table adopts those assignments as rows 72-92. Rows follow the
+standards' own integer encoding, one row per defined
+two's-complement integer: the six-byte source measurement is
+defined as a four-byte mantissa and a two-byte power-of-ten
+exponent (<code>smmant</code>/<code>smexp</code>, as <code>tcmant</code>/<code>tcexp</code> before it), and
+the source energy direction takes rev 2's reading, three two-byte
+inclinations (rev 1 described the same six bytes as one number;
+the three rows carry any such bytes verbatim, so nothing is lost
+whichever writer produced them). Rows 91 and 92 carry the rev 2
+name tag, or whatever a vendor stored in those historically
+contested bytes, verbatim: every byte of the 240 has a row, so no
+trace header content can be dropped by construction.</p>
+<p>A passing note for Madagascar users: <code>sfsegyread tfile=</code> emits a
+91-row table where this one has 92. Rows 1-71 line up one for one;
+past row 71 the two tables differ in row count and in some names,
+so a header table crossing between the systems must have its tail
+carried by name, never by row number. Rows are picked by name in
+gabbro (<code>gbwindow rows=...</code>, <code>gbheadermath</code> expressions), so
+name-based pipelines port cleanly.</p>
+<h2 id="the-binary-reel-header-400-bytes">The binary reel header, 400 bytes<a class="headerlink" href="#the-binary-reel-header-400-bytes" title="Permanent link">&para;</a></h2>
+<p>Byte numbers are absolute file offsets, per the standard (the text
+header occupies bytes 1-3200).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>bytes</th>
+<th>name</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>3201-3204</td>
+<td><code>jobid</code></td>
+<td>job identification number</td>
+</tr>
+<tr>
+<td>2</td>
+<td>3205-3208</td>
+<td><code>lino</code></td>
+<td>line number</td>
+</tr>
+<tr>
+<td>3</td>
+<td>3209-3212</td>
+<td><code>reno</code></td>
+<td>reel number</td>
+</tr>
+<tr>
+<td>4</td>
+<td>3213-3214</td>
+<td><code>ntrpr</code></td>
+<td>number of data traces per record</td>
+</tr>
+<tr>
+<td>5</td>
+<td>3215-3216</td>
+<td><code>nart</code></td>
+<td>number of auxiliary traces per record</td>
+</tr>
+<tr>
+<td>6</td>
+<td>3217-3218</td>
+<td><code>hdt</code></td>
+<td>sample interval, microseconds, this file (reel); unsigned, as <code>dt</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>3219-3220</td>
+<td><code>dto</code></td>
+<td>sample interval, microseconds, original field recording</td>
+</tr>
+<tr>
+<td>8</td>
+<td>3221-3222</td>
+<td><code>hns</code></td>
+<td>number of samples per data trace, this file (reel); unsigned, as <code>ns</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>3223-3224</td>
+<td><code>nso</code></td>
+<td>number of samples per data trace, original field recording</td>
+</tr>
+<tr>
+<td>10</td>
+<td>3225-3226</td>
+<td><code>format</code></td>
+<td>data sample format code: 1 = float 4 bytes, 2 = fixed 4 bytes, 3 = fixed 2 bytes, 4 = fixed with gain code</td>
+</tr>
+<tr>
+<td>11</td>
+<td>3227-3228</td>
+<td><code>fold</code></td>
+<td>CDP fold</td>
+</tr>
+<tr>
+<td>12</td>
+<td>3229-3230</td>
+<td><code>tsort</code></td>
+<td>trace sorting code: 1 = as recorded, 2 = CDP ensemble, 3 = single fold continuous profile, 4 = horizontally stacked</td>
+</tr>
+<tr>
+<td>13</td>
+<td>3231-3232</td>
+<td><code>vscode</code></td>
+<td>vertical sum code: 1 = no sum, 2 = two sum, ..., N = N sum</td>
+</tr>
+<tr>
+<td>14</td>
+<td>3233-3234</td>
+<td><code>hsfs</code></td>
+<td>sweep frequency at start</td>
+</tr>
+<tr>
+<td>15</td>
+<td>3235-3236</td>
+<td><code>hsfe</code></td>
+<td>sweep frequency at end</td>
+</tr>
+<tr>
+<td>16</td>
+<td>3237-3238</td>
+<td><code>hslen</code></td>
+<td>sweep length, ms</td>
+</tr>
+<tr>
+<td>17</td>
+<td>3239-3240</td>
+<td><code>hstyp</code></td>
+<td>sweep type code: 1 = linear, 2 = parabolic, 3 = exponential, 4 = other</td>
+</tr>
+<tr>
+<td>18</td>
+<td>3241-3242</td>
+<td><code>schn</code></td>
+<td>trace number of sweep channel</td>
+</tr>
+<tr>
+<td>19</td>
+<td>3243-3244</td>
+<td><code>hstas</code></td>
+<td>sweep trace taper length at start, ms</td>
+</tr>
+<tr>
+<td>20</td>
+<td>3245-3246</td>
+<td><code>hstae</code></td>
+<td>sweep trace taper length at end, ms</td>
+</tr>
+<tr>
+<td>21</td>
+<td>3247-3248</td>
+<td><code>htatyp</code></td>
+<td>taper type: 1 = linear, 2 = cosine, 3 = other</td>
+</tr>
+<tr>
+<td>22</td>
+<td>3249-3250</td>
+<td><code>hcorr</code></td>
+<td>correlated data traces: 1 = no, 2 = yes</td>
+</tr>
+<tr>
+<td>23</td>
+<td>3251-3252</td>
+<td><code>bgrcv</code></td>
+<td>binary gain recovered: 1 = yes, 2 = no</td>
+</tr>
+<tr>
+<td>24</td>
+<td>3253-3254</td>
+<td><code>rcvm</code></td>
+<td>amplitude recovery method: 1 = none, 2 = spherical divergence, 3 = AGC, 4 = other</td>
+</tr>
+<tr>
+<td>25</td>
+<td>3255-3256</td>
+<td><code>mfeet</code></td>
+<td>measurement system: 1 = meters, 2 = feet</td>
+</tr>
+<tr>
+<td>26</td>
+<td>3257-3258</td>
+<td><code>polyt</code></td>
+<td>impulse signal polarity: 1 = upward is negative, 2 = upward is positive</td>
+</tr>
+<tr>
+<td>27</td>
+<td>3259-3260</td>
+<td><code>vpol</code></td>
+<td>vibratory polarity code, seismic signal lag vs pilot in 45 degree sectors</td>
+</tr>
+<tr>
+<td>28</td>
+<td>3261-3264</td>
+<td><code>xntrpr</code></td>
+<td>rev 2: extended number of data traces per record; nonzero overrides <code>ntrpr</code></td>
+</tr>
+<tr>
+<td>29</td>
+<td>3265-3268</td>
+<td><code>xnart</code></td>
+<td>rev 2: extended number of auxiliary traces per record; nonzero overrides <code>nart</code></td>
+</tr>
+<tr>
+<td>30</td>
+<td>3269-3272</td>
+<td><code>xhns</code></td>
+<td>rev 2: extended number of samples per trace; nonzero overrides <code>hns</code></td>
+</tr>
+<tr>
+<td>31</td>
+<td>3273-3280</td>
+<td><code>xhdt</code></td>
+<td>rev 2: extended sample interval, IEEE double; nonzero overrides <code>hdt</code>, same units</td>
+</tr>
+<tr>
+<td>32</td>
+<td>3281-3288</td>
+<td><code>xdto</code></td>
+<td>rev 2: extended original-recording sample interval, IEEE double; nonzero overrides <code>dto</code></td>
+</tr>
+<tr>
+<td>33</td>
+<td>3289-3292</td>
+<td><code>xnso</code></td>
+<td>rev 2: extended original-recording samples per trace; nonzero overrides <code>nso</code></td>
+</tr>
+<tr>
+<td>34</td>
+<td>3293-3296</td>
+<td><code>xfold</code></td>
+<td>rev 2: extended CDP fold; nonzero overrides <code>fold</code></td>
+</tr>
+<tr>
+<td>35</td>
+<td>3297-3300</td>
+<td><code>endian</code></td>
+<td>rev 2: the integer constant 16909060 (hex 01020304); reading it byte-reversed (67305985) means every header and sample field of the file is byte-reversed</td>
+</tr>
+<tr>
+<td></td>
+<td>3301-3500</td>
+<td></td>
+<td>unassigned (rev 2); rev 1 leaves 3261-3500 unassigned</td>
+</tr>
+<tr>
+<td>36</td>
+<td>3501</td>
+<td><code>rmajor</code></td>
+<td>major format revision number, one unsigned byte: 0 = rev 0, 1 = rev 1, 2 = rev 2; mandatory for rev 1 on</td>
+</tr>
+<tr>
+<td>37</td>
+<td>3502</td>
+<td><code>rminor</code></td>
+<td>minor format revision number, one unsigned byte (rev 1.0 writes bytes 3501-3502 as hex 0100)</td>
+</tr>
+<tr>
+<td>38</td>
+<td>3503-3504</td>
+<td><code>fixlen</code></td>
+<td>fixed-length trace flag: 1 = every trace has the sample count and interval of the reel header; 0 = trace length may vary, read <code>ns</code> per trace</td>
+</tr>
+<tr>
+<td>39</td>
+<td>3505-3506</td>
+<td><code>ntext</code></td>
+<td>number of 3,200-byte extended textual header records after the binary header: 0 = none, -1 = variable, ended by an EndText stanza</td>
+</tr>
+<tr>
+<td>40</td>
+<td>3507-3510</td>
+<td><code>maxtrh</code></td>
+<td>rev 2: maximum number of additional 240-byte trace headers per trace; 0 = none</td>
+</tr>
+<tr>
+<td>41</td>
+<td>3511-3512</td>
+<td><code>htimbas</code></td>
+<td>rev 2: time basis code: 1 = local, 2 = GMT, 3 = other, 4 = UTC, 5 = GPS</td>
+</tr>
+<tr>
+<td>42</td>
+<td>3513-3520</td>
+<td><code>ntraces</code></td>
+<td>rev 2: number of traces in the file, 8-byte unsigned; 0 = unstated</td>
+</tr>
+<tr>
+<td>43</td>
+<td>3521-3528</td>
+<td><code>traceoff</code></td>
+<td>rev 2: byte offset of the first trace from the start of the file, 8-byte unsigned; 0 = unstated; nonzero overrides the offset <code>ntext</code> implies</td>
+</tr>
+<tr>
+<td>44</td>
+<td>3529-3532</td>
+<td><code>ntrailer</code></td>
+<td>rev 2: number of 3,200-byte data trailer stanza records after the last trace; -1 = undefined</td>
+</tr>
+<tr>
+<td></td>
+<td>3533-3600</td>
+<td></td>
+<td>unassigned (rev 2); rev 1 leaves 3507-3600 unassigned</td>
+</tr>
+</tbody>
+</table>
+<p>Rows 28-44 are the rev 1 (Norris and Faichney, 2002, Table 2) and
+rev 2.0 (Hagelund and Levin, 2017, Table 2) assignments of the
+bytes rev 0 left unassigned; the <code>rev 2:</code> prefix marks fields rev 1
+does not define. Names past row 27 are gabbro's own (the standard
+gives these fields no mnemonics; the two revision bytes are one
+16-bit field in rev 1 and two one-byte fields in rev 2, the same
+bytes either way). Every named field of the block is carried on
+conversion; see the conversion rules below.</p>
+<p><strong>A rev 2 field is interpreted only when the file declares rev 2</strong>
+(<code>rmajor</code> of 2 or more): real rev 0 files demonstrably store their
+own values in these bytes (a continuous-recording vendor file was
+found carrying private bookkeeping exactly where rev 2 put <code>xhns</code>,
+and epoch times in the rowless ranges), so under rev 0 and rev 1
+the rev 2 fields' bytes are carried verbatim but never override
+<code>hns</code>, <code>hdt</code>, or the trace layout, and <code>maxtrh</code>/<code>ntrailer</code> refuse
+nothing. The exception is the <code>endian</code> constant, which is honoured
+under any revision because only its two exact magic values mean
+anything. The one field always honoured regardless of the declared
+revision is the revision itself.</p>
+<h2 id="conversion-rules">Conversion rules<a class="headerlink" href="#conversion-rules" title="Permanent link">&para;</a></h2>
+<p>These are the normative decisions <code>gabbro.io.segy</code> and the
+converter tool implement. Every rule is tested in both directions
+(<code>tests/io/test_segy.py</code>); the exit condition is a byte-identical
+round trip, so a rule that loses information says so here or the
+reader refuses.</p>
+<h3 id="byte-order">Byte order<a class="headerlink" href="#byte-order" title="Permanent link">&para;</a></h3>
+<p>SEG-Y is big-endian; rev 1 conformance requires it, and every
+header and sample field gabbro writes is big-endian. On read, the
+rev 2 <code>endian</code> constant is honoured when present (16909060 read
+straight; 67305985 means the file is byte-reversed and is read so);
+when the field is absent or zero, a little-endian file is detected
+by an implausible big-endian reading (a <code>format</code> outside 1-16 whose
+byte-swap is inside), and the converter prints one stderr line
+naming the order it settled on and that the format code settled it,
+since every rev 0 and rev 1 file lacks the constant and the answer
+is then a reading, not a statement in the file. <code>endian=</code> on the
+converter forces the choice. Pair-swapped files (33620995 in the
+constant) are refused.</p>
+<h3 id="sample-formats">Sample formats<a class="headerlink" href="#sample-formats" title="Permanent link">&para;</a></h3>
+<p>The reel header's <code>format</code> code maps to the RSF <code>data_format</code> as
+follows. The original code is recorded on the RSF cube as
+<code>segy_format=</code> so a round trip writes the format it read.</p>
+<table>
+<thead>
+<tr>
+<th>code</th>
+<th>SEG-Y meaning</th>
+<th>RSF</th>
+<th>rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>4-byte IBM float</td>
+<td><code>native_float</code></td>
+<td>exact for normalized IBM words; IEEE to IBM rounds; see below</td>
+</tr>
+<tr>
+<td>2</td>
+<td>4-byte two's complement</td>
+<td><code>native_int</code></td>
+<td>exact both ways</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2-byte two's complement</td>
+<td><code>native_int</code></td>
+<td>widened; write-back refuses a value outside int16</td>
+</tr>
+<tr>
+<td>4</td>
+<td>4-byte fixed point with gain</td>
+<td>refused</td>
+<td>obsolete since rev 1; no lossless meaning</td>
+</tr>
+<tr>
+<td>5</td>
+<td>4-byte IEEE float</td>
+<td><code>native_float</code></td>
+<td>exact both ways; the default for a fresh float write</td>
+</tr>
+<tr>
+<td>6</td>
+<td>8-byte IEEE float</td>
+<td><code>native_double</code></td>
+<td>exact both ways (since 2026-11-05; refused for RSF before)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>3-byte two's complement</td>
+<td><code>native_int</code></td>
+<td>widened; write-back refuses a value outside int24</td>
+</tr>
+<tr>
+<td>8</td>
+<td>1-byte two's complement</td>
+<td><code>native_int</code></td>
+<td>widened; write-back refuses a value outside int8</td>
+</tr>
+<tr>
+<td>9</td>
+<td>8-byte two's complement</td>
+<td>refused for RSF</td>
+<td>does not fit int32; convert to Zarr instead</td>
+</tr>
+<tr>
+<td>10</td>
+<td>4-byte unsigned</td>
+<td>refused for RSF</td>
+<td>does not fit int32; convert to Zarr instead</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2-byte unsigned</td>
+<td><code>native_int</code></td>
+<td>widened; write-back refuses a value outside uint16</td>
+</tr>
+<tr>
+<td>12</td>
+<td>8-byte unsigned</td>
+<td>refused for RSF</td>
+<td>does not fit int32; convert to Zarr instead</td>
+</tr>
+<tr>
+<td>15</td>
+<td>3-byte unsigned</td>
+<td><code>native_int</code></td>
+<td>widened; write-back refuses a value outside uint24</td>
+</tr>
+<tr>
+<td>16</td>
+<td>1-byte unsigned</td>
+<td><code>native_uchar</code></td>
+<td>exact both ways</td>
+</tr>
+</tbody>
+</table>
+<p>A fresh SEG-Y write (a cube with no <code>segy_format=</code> key, one that did
+not come from SEG-Y) defaults to code 5 for float data, exact both
+ways, and code 2 for int data; <code>format=</code> overrides. Code 1 is written
+only for a cube read as code 1 (its <code>segy_format=1</code>) or when
+<code>format=1</code> asks for it, because IEEE to IBM rounds a float32 that no
+IBM word holds (the IBM section below); a cube read as code 1 and
+written back unchanged rounds nothing. (Ruled 2026-09-26 on the
+review's F1; the default was code 1 before.)
+The writer stamps rev 1 (<code>rmajor=1</code>, <code>rminor=0</code>) unless the cube
+carries <code>segy_rmajor=</code>/<code>segy_rminor=</code> keys from a read.</p>
+<h3 id="ibm-floating-point">IBM floating point<a class="headerlink" href="#ibm-floating-point" title="Permanent link">&para;</a></h3>
+<p>Code 1 is the IBM System/360 single: a sign bit, a 7-bit excess-64
+base-16 exponent, and a 24-bit fraction, value
+sign * fraction * 16^(exponent-64), the fraction left-justified
+(normalized) so its leading hex digit is nonzero, and a zero
+fraction written only as an all-zero word (rev 1, Appendix E).</p>
+<ul>
+<li><strong>Reading is exact.</strong> A normalized IBM single carries 21 to 24
+  significant bits, so every one in IEEE single's normal range
+  (magnitudes from 2^-126 up to 2^128) converts to <code>native_float</code>
+  without rounding. Below 2^-126 the IEEE subnormal band keeps
+  fewer bits, so a word there converts only when its value fits
+  them. A word IEEE single cannot hold exactly (in that band, below
+  it, or at or above 2^128, possible only for exponents no seismic
+  amplitude reaches) is a refusal naming the word. (Amended
+  2026-09-26: the subnormal band read with silent rounding before;
+  the first review of 2026-09-25, sect. 5.)</li>
+<li><strong>Writing normalizes.</strong> The writer emits the unique normalized
+  IBM form, rounding to nearest (ties to even) when hex alignment
+  needs more than 24 fraction bits, which cannot happen for a value
+  that came from a normalized IBM word. IEEE zero of either sign is
+  written as the all-zero word.</li>
+<li><strong>The round trip is byte-identical</strong> for every word the standard
+  allows: normalized values re-normalize to themselves and clean
+  zeros stay clean. A word the standard forbids (a dirty zero, an
+  unnormalized fraction) reads as its arithmetic value and writes
+  back normalized, so its bytes are corrected, not preserved; the
+  reader reports how many such words it saw.</li>
+<li>IEEE NaN and infinity have no IBM form and are refused on write.</li>
+</ul>
+<h3 id="the-three-header-kinds-on-conversion">The three header kinds, on conversion<a class="headerlink" href="#the-three-header-kinds-on-conversion" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Trace headers</strong> always convert, both ways, through the header
+  table above: reading SEG-Y demands a destination for the table
+  (or an explicit statement that it be dropped), and writing SEG-Y
+  demands the table (or builds the minimal one: trace numbers,
+  <code>ns</code>, <code>dt</code>, and <code>delrt</code> with the <code>tscal</code> that carries <code>o1</code>
+  exactly, the coarsest of 0, -10, -100, -1000, -10000 under which
+  the millisecond count is whole; an origin none of them carries is
+  a refusal, never a rounding). Rows are written back
+  to their bytes by name: the writer places row k of the table it
+  is given on the bytes of the row that its <code>keyk=</code> names, so a
+  table whose named rows are in another order than the fixed one is
+  written correctly. A table row whose name is not in the table
+  above is a refusal, and so is a name that two rows carry. A table
+  that carries no <code>key&lt;k&gt;</code> name at all (one written from python
+  without <code>keys=</code>, for example) is taken in the fixed order of the
+  table above, row k as header number k, and the writer says so in
+  one line on stderr. A table in which some rows are named and
+  others are not is refused, in one sentence that names the rows
+  without a name. (Added 2026-12-05 23:20 MST, issue #288: the writer
+  took the rows by position and only compared the names it found
+  with the fixed order, so a named table in another order was
+  refused, and a table with no names, or with some of them
+  missing, was written by position without a word.) The <code>ns</code> and
+  <code>dt</code> rows of a table given
+  to the writer are derived as the reel's <code>hns</code> and <code>hdt</code> are, and
+  the data wins: a row that states nothing (zero) or the value
+  written is kept byte for byte, and a row that states another
+  value is set to the sample count of the data and to the interval
+  the reel is given (<code>hdt</code>, or <code>xhdt</code> under rev 2), or to zero when
+  that does not fit the row's two bytes. With no interval given,
+  the <code>dt</code> rows are the only statement of one and are kept. A file
+  read and written back unchanged keeps its bytes, since the reader
+  admits only <code>ns</code> rows of zero or of the file's count; a <code>dt</code> row
+  that disagreed with the reel's interval is the one thing set.
+  (Added 2026-12-01 14:26 MST, issue #160: the rows were written as given, so a
+  cube windowed or resampled and written with the table of the full
+  file gave a file the reader refuses for varying trace lengths.)</li>
+<li><strong>The binary reel header</strong> always converts, in two layers.
+  Every nonzero named field is carried on the RSF cube as a
+  <code>segy_&lt;name&gt;=</code> key (<code>segy_lino=41</code>, <code>segy_mfeet=1</code>), plus
+  <code>segy_rmajor=</code> and <code>segy_rminor=</code> always, zero or not, so a rev 0
+  file comes back rev 0 (a fresh cube with no revision keys writes
+  rev 1). And when the rowless ranges (3301-3500, 3533-3600) hold
+  content, the whole 400-byte block additionally rides the cube as
+  <code>segy_binhdr=</code>, the raw bytes in hex: vendors demonstrably store
+  epoch times and private bookkeeping there, and carrying the block
+  makes reel loss impossible by construction, the same rule the
+  trace table follows. The writer starts from <code>segy_binhdr=</code> when
+  present (zeros otherwise), then places every named field on its
+  bytes, so an edited key wins over the carried block; <code>format</code>,
+  <code>hns</code>, <code>hdt</code>, <code>ntext</code>, <code>ntraces</code>, and <code>traceoff</code> are derived on
+  write (from the data, the axes, and what is actually written) and
+  win over stale keys. The full block is additionally dumped, by
+  name, to a text file when the user asks. There is no strict mode:
+  with every trace byte in a row and the reel block carried
+  verbatim, there is nothing left a read could drop.</li>
+<li><strong>The textual header and the extended textual records</strong> are
+  prose, dropped by default (the standing rule above: a converted
+  dataset is complete without them). When the user names a
+  destination they are dumped as ASCII text, decoded from EBCDIC
+  (the IBM 3270 set of rev 1 Appendix F, python codec <code>cp037</code>) when
+  the header is EBCDIC; the encoding seen is recorded as
+  <code>segy_text=</code> (<code>ebcdic</code> or <code>ascii</code>). On write, a supplied text
+  file is encoded back the same way, so dump-then-supply
+  round-trips the bytes; with no text file the writer emits a fresh
+  40-card header naming the tool and the cube, and <code>ntext=0</code>.</li>
+</ul>
+<h3 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h3>
+<p>Before any output exists, the reader refuses, by name:</p>
+<ul>
+<li>a <code>format</code> code this table refuses, or code 0, or one not in the
+  table;</li>
+<li>varying trace lengths (<code>fixlen=0</code> and a trace whose <code>ns</code> differs
+  from the reel header's): RSF is a hypercube; window the file by
+  byte range upstream or fix its headers first;</li>
+<li>rev 2 additional trace headers (<code>maxtrh</code> nonzero) and data
+  trailers (<code>ntrailer</code> nonzero), in a file that declares rev 2:
+  not yet implemented, stated as such rather than skipped (under
+  rev 0 and rev 1 those bytes are vendor content, carried, and
+  refuse nothing);</li>
+<li>a truncated file: a last trace shorter than its header promises.</li>
+</ul>
+<p>The writer refuses value overflow on narrow formats (the table
+above), NaN and infinity under code 1, a header table whose trace
+count disagrees with the cube, a table row named outside the
+trace header table, a <code>d1</code> that is zero or negative (the file it
+would make reads back as "no sample interval"), and an <code>hdr=</code> that
+names the input or the output cube (the table is its own file).</p>
+<h3 id="su-files">SU files<a class="headerlink" href="#su-files" title="Permanent link">&para;</a></h3>
+<p>An SU file is the trace layout above with the 3,600-byte reel
+header absent, native endianness, and 4-byte native floats as the
+only sample format (the published SU format description, Stockwell,
+1999, in the Reference list below). The
+conversion rules specialize as follows:</p>
+<ul>
+<li>The sample count comes from the <code>ns</code> row of the first trace
+  header; every trace must agree (varying lengths refuse, as
+  above). The byte order is settled by which reading of <code>ns</code>
+  divides the file into whole trace records; when both do (fifteen
+  sample counts collide at every trace count, 2048 among them, and
+  576 at some count), the second trace decides: the order under
+  which its <code>ns</code> equals the first trace's and its <code>tracl</code> does not
+  go backwards is taken, and a tie that survives that (a one-trace
+  file, or one where both or neither reading passes) is refused
+  until <code>endian=</code> forces the choice. The order read is
+  recorded on the RSF cube as <code>su_endian=</code>, and the writer honours
+  it (host order for a fresh cube), so the round trip is
+  byte-identical.</li>
+<li>The trace header table convention applies unchanged: rows are
+  the table above, including rows 72-92, whose bytes SU tools may
+  use for their own local values; an int32 row carries any such
+  bytes losslessly, and the write-back is byte-exact either way.</li>
+<li>The sample interval is the uniform <code>dt</code> row (microseconds,
+  unsigned, so 40000 is 40 ms); <code>delrt</code> and <code>tscal</code> give <code>o1</code> as
+  above. A file whose <code>dt</code> rows are zero or disagree needs <code>d1=</code>.
+  On write, <code>dt</code> is an unsigned two-byte row and SU has no wider
+  field, so a <code>d1</code> whose microsecond count is not a whole number
+  from 1 to 65535 is refused by name, never written as 0.</li>
+<li>Writing SU takes float data only (<code>native_float</code>); run <code>dd</code>
+  first for anything else. There is no reel header to carry, so
+  <code>segy_</code> keys are ignored and no text dump applies.</li>
+</ul>
+<p>Reading produces a 2-D cube: axis 1 the trace samples (<code>n1 = ns</code>,
+<code>d1</code> the sample interval in seconds, <code>d1 = hdt * 1e-6</code> for time
+data, <code>o1 = delrt * 1e-3</code> when every trace agrees on <code>delrt</code>, else
+<code>o1 = 0</code> and the delays stay in the header table; <code>label1="Time"</code>,
+<code>unit1="s"</code>), axis 2 the traces in file order (<code>n2</code> = trace count,
+<code>d2=1</code>, <code>o2=0</code>, <code>label2="Trace"</code>). Reshaping into gathers is
+downstream work on the header table, not the converter's. Writing
+accepts any cube and writes its traces in axis order,
+<code>ns = n1</code>, <code>hdt = round(d1 * 1e6)</code>; a <code>d1</code> whose microsecond count
+does not fit <code>hdt</code>'s two bytes moves to <code>xhdt</code> (a rev 2 field, so
+this promotes the file to rev 2 and the writer says so).</p>
+<h2 id="revisions">Revisions<a class="headerlink" href="#revisions" title="Permanent link">&para;</a></h2>
+<p>The SEG publishes the format revisions (rev 0 of 1975, rev 1 of
+2002, rev 2 of 2017, rev 2.1 of 2023) at
+https://seg.org/Publications/SEG-Technical-Standards/. The reader
+must eventually identify and read every revision, keying on the
+revision code in the binary reel header (a rev 1 addition; its
+absence or zero means rev 0). Rev 1 is the most commonly used
+revision in circulation and is the primary read and write target;
+rev 0 files are read as the layout above; rev 2 and 2.1 are read
+targets after rev 1. The writer defaults to rev 1.</p>
+<p>A writer on a little-endian machine that stored the rev 1 revision
+field as one 16-bit number left the two bytes in the wrong order:
+rev 1.0 as the bytes 0, 1 and rev 2.0 as the bytes 0, 2. The reader
+takes those two pairs as revision 1.0 and 2.0; no revision 0.1 or
+0.2 was published, so no true revision is read differently, and the
+bytes 0, 0 stay rev 0. The <code>segy_rmajor=</code> and <code>segy_rminor=</code> keys
+carry the bytes as read, so the file is written back with the same
+two bytes. (Added 2026-12-01 14:23 MST, issue #162: the pair was
+tested as a major above 2 with a minor of at most 2, which neither
+swapped pair meets, so both read as revision 0.1 and 0.2.)</p>
+<h2 id="open-items">Open items<a class="headerlink" href="#open-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Parameter names for the opt-in text header and binary header dumps
+  are not fixed yet; they follow <code>gabbro.tool/1</code> once the reader
+  exists.</li>
+<li>Rev 2 additional trace headers and data trailer stanzas are
+  refused, not read (see the refusals above); support is an open
+  item awaiting a real file that carries them.</li>
+<li>SU conversion is specified in the SU files section of the
+  conversion rules above; the open question of whether any SU tool
+  population uses bytes 181-240 in a way worth naming (beyond the
+  int32 rows that already carry them losslessly) waits on real
+  files.</li>
+</ul>
+<h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
+<p>Barry, R.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended
+standards for digital tape formats: Geophysics, v. 40, p. 344-352.</p>
+<p>Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data
+Exchange format: Society of Exploration Geophysicists, Technical
+Standards Committee, May 2002. Sect. 7.1, Table 3 is the trace
+header, Table 2 the binary reel header, Appendix E the data word
+formats (the IBM float definition), and Appendix F the EBCDIC and
+ASCII codes; the document is published on the SEG technical
+standards page below.</p>
+<p>Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y_r2.0: SEG-Y
+revision 2.0 Data Exchange format: Society of Exploration
+Geophysicists, Technical Standards Committee, January 2017. Table
+2 carries the rev 2 binary reel header extensions read here; the
+additional trace headers and data trailers it defines are refused,
+not read (see Open items).</p>
+<p>Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package:
+Computers &amp; Geosciences, v. 25, no. 4, p. 415-419,
+doi:10.1016/S0098-3004(98)00145-9. The published description of the
+SU trace format the SU files section above implements: the SEG-Y
+trace layout with no reel header, native byte order, and 4-byte
+floats; no SU source was consulted
+(<code>docs/design/su-license-audit.md</code>).</p>
+<p>SEG Technical Standards (rev 1, rev 2, rev 2.1 documents):
+https://seg.org/Publications/SEG-Technical-Standards/</p>
+<p>USGS Open-File Report 03-402, Seismic Data Format (SEG-Y Format):
+https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../gabbro-prov-1/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The provenance sidecar schema: gabbro.prov/1">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The provenance sidecar schema: gabbro.prov/1
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../chunkstore-v1/" class="md-footer__link md-footer__link--next" aria-label="Next: ChunkStore v1: the hypercube on Zarr v3">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                ChunkStore v1: the hypercube on Zarr v3
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

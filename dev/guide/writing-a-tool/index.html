@@ -1,0 +1,2784 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/guide/writing-a-tool/">
+      
+      
+        <link rel="prev" href="../provenance/">
+      
+      
+        <link rel="next" href="../../tools/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Writing a tool of our own - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#writing-a-tool-of-our-own" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Writing a tool of our own
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-shortest-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The shortest path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#taking-a-tool-out-of-the-tree-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking a tool out of the tree again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool-kept-outside-the-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool kept outside the checkout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-second-input-a-second-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A second input, a second output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool-whose-work-is-done-in-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool whose work is done in python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-merge-asks-for-on-top" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a merge asks for on top
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-we-use-madagascar-or-have-written-programs-for-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If we use Madagascar, or have written programs for it
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-shortest-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The shortest path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#taking-a-tool-out-of-the-tree-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking a tool out of the tree again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool-kept-outside-the-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool kept outside the checkout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-second-input-a-second-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A second input, a second output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool-whose-work-is-done-in-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool whose work is done in python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-merge-asks-for-on-top" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a merge asks for on top
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-we-use-madagascar-or-have-written-programs-for-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If we use Madagascar, or have written programs for it
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="writing-a-tool-of-our-own">Writing a tool of our own<a class="headerlink" href="#writing-a-tool-of-our-own" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-06 14:21 MST</p>
+<p><a href="../../tutorials/04-first-tool/">Tutorial 4</a> adds a tool the way a
+contribution is added, with every gate the project runs. This page
+covers what it leaves out: the shortest path to a tool for our own
+use, how to take a tool out of the tree again, how to keep it in a
+directory of our own, a second input or output, a tool whose work is
+done in python, what a merge asks for on top, and where the
+clean-room rule is for a reader who uses Madagascar. It needs a built
+checkout and a C compiler, and it assumes tutorial 4 has been read
+once: the listing there is the template, and only what differs is
+explained here. The calls a tool is written with are in
+<a href="../../api/cli/">the tool layer</a>.</p>
+<p>Every block marked as run is executed by
+<code>tests/docs/run_tutorials.py</code> in a throwaway copy of the checkout, and
+every output shown is pasted from a real run.</p>
+<!-- session: tree-copy -->
+
+<h2 id="the-shortest-path">The shortest path<a class="headerlink" href="#the-shortest-path" title="Permanent link">&para;</a></h2>
+<p>A tool for our own use is two files and two commands: a <code>tool.toml</code>,
+a <code>main.c</code>, <code>scripts/codegen.py</code>, and <code>make</code>. The <code>python3</code> that runs
+the scripts is 3.11 or newer, as the package asks; with an older one
+<code>codegen.py</code> stops at <code>ModuleNotFoundError: No module named
+'tomllib'</code>. We start at the root of a built checkout:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">CHECKOUT</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w">                  </span><span class="c1"># the built checkout, for later</span>
+</code></pre></div>
+<p>Our tool is <code>onset</code>: for each trace, the time at which it first
+reaches a fraction of its largest magnitude. It differs from tutorial
+4's <code>runsum</code> in two ways that most tools of our own will share: it
+checks a parameter, and its output has another shape than its input,
+one number per trace.</p>
+<p>The <code>tool.toml</code> is needed even for a tool nobody else will see.
+<code>codegen.py</code> refuses one that has no <code>usage</code>, no <code>description</code>, no
+<code>[[input]]</code> block or no <code>[[example]]</code> block, and names what is
+missing; the <code>[[param]]</code> blocks are the only part that may be left
+out. It also refuses a <code>description</code> of more than 4095 characters,
+the longest string literal C99 guarantees and so the longest the
+generated <code>src/cli/tools.c</code> can carry on every compiler, and names
+the tool and its length. We save this as <code>tools/onset/tool.toml</code>:</p>
+<!-- file: tools/onset/tool.toml -->
+<div class="language-toml highlight"><span class="filename">tools/onset/tool.toml</span><pre><span></span><code><span class="n">name</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"onset"</span>
+<span class="n">summary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Where each trace first reaches a fraction of its peak."</span>
+
+<span class="n">usage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="s2">"{gb}onset [frac=0.5] in.rsf out.rsf"</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"{gb}onset frac=0.1 &lt; in.rsf &gt; out.rsf"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"""</span>
+<span class="s2">One number per trace: the axis-1 coordinate of the first sample</span>
+<span class="s2">whose magnitude is at least frac= times the largest magnitude of</span>
+<span class="s2">its trace. Axis 1 stays in the header with one sample on it, and</span>
+<span class="s2">every axis above it is unchanged. A trace of zeros gives its first</span>
+<span class="s2">coordinate, and a trace with no number in it gives nan. Traces</span>
+<span class="s2">stream through one at a time. Float data only; run dd first for</span>
+<span class="s2">anything else.</span>
+<span class="s2">"""</span>
+
+<span class="k">[[input]]</span>
+<span class="n">name</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"in.rsf"</span>
+<span class="n">count</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"one"</span>
+<span class="n">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"float"</span>
+<span class="n">doc</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"the traces along axis 1; stdin when no file is named"</span>
+
+<span class="k">[[example]]</span>
+<span class="n">title</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"A spike at the third sample, four milliseconds apart"</span>
+<span class="n">cmd</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"{gb}spike n1=5 d1=0.004 k1=3 | {gb}onset | {gb}disfil"</span>
+<span class="n">expect</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"0:         0.008"</span>
+
+<span class="k">[[param]]</span>
+<span class="n">name</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"frac"</span>
+<span class="n">type</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"float"</span>
+<span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.5"</span>
+<span class="n">doc</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"the fraction of the trace's largest magnitude to reach, above 0 and at most 1"</span>
+</code></pre></div>
+<p>and this as <code>tools/onset/main.c</code>:</p>
+<!-- file: tools/onset/main.c -->
+<div class="language-c highlight"><span class="filename">tools/onset/main.c</span><pre><span></span><code><span class="cm">/* the onset tool: where each trace first reaches a fraction of its peak. */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;math.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"gb/file.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"gbcli.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"gbutil.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"tools.h"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_tool_onset</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">gb_args</span><span class="w">   </span><span class="n">a</span><span class="p">;</span>
+<span class="w">    </span><span class="n">gb_error</span><span class="w">  </span><span class="n">e</span><span class="p">;</span>
+<span class="w">    </span><span class="n">gb_file</span><span class="w">  </span><span class="o">*</span><span class="n">in</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="w">    </span><span class="n">gb_file</span><span class="w">  </span><span class="o">*</span><span class="n">out</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">float</span><span class="w">    </span><span class="o">*</span><span class="n">trace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="w">    </span><span class="n">gb_axis</span><span class="w">   </span><span class="n">ax</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">double</span><span class="w">    </span><span class="n">frac</span><span class="p">,</span><span class="w"> </span><span class="n">peak</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">float</span><span class="w">     </span><span class="n">pick</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">       </span><span class="n">n1</span><span class="p">,</span><span class="w"> </span><span class="n">i1</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int64_t</span><span class="w">   </span><span class="n">ntr</span><span class="p">,</span><span class="w"> </span><span class="n">i2</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w">   </span><span class="n">got</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">       </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">gb_error_clear</span><span class="p">(</span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_parse</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">gb_tool_find</span><span class="p">(</span><span class="s">"onset"</span><span class="p">),</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">describe</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">gbcli_describe</span><span class="p">(</span><span class="n">gb_tool_find</span><span class="p">(</span><span class="s">"onset"</span><span class="p">));</span>
+<span class="w">        </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">version</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"onset %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">GB_VERSION</span><span class="p">);</span>
+<span class="w">        </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_wants_usage</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">argc</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">gbcli_usage</span><span class="p">(</span><span class="n">gb_tool_find</span><span class="p">(</span><span class="s">"onset"</span><span class="p">),</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">help</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">help</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">rc</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="cm">/* everything that can be refused is refused before the output opens */</span>
+<span class="w">    </span><span class="n">frac</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_float</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="s">"frac"</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">frac</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">frac</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"onset: frac=%g must be above 0 and at most 1</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">frac</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">in</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_open_read</span><span class="p">(</span><span class="n">gbcli_input</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">in</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gb_format_get</span><span class="p">(</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">GB_NATIVE_FLOAT</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="n">gb_format_get</span><span class="p">(</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">GB_XDR_FLOAT</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="n">gb_format_get</span><span class="p">(</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">GB_ASCII_FLOAT</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="s">"float data only"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">ax</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">gb_axis_get</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">                   </span><span class="cm">/* n, d, o, label, unit */</span>
+<span class="w">    </span><span class="n">n1</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">ax</span><span class="p">.</span><span class="n">n</span><span class="p">;</span>
+<span class="w">    </span><span class="n">ntr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_leftsize</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"onset: axis 1 holds no samples</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">trace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">((</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n1</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">trace</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">trace</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"onset: out of memory</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="cm">/* the output is the input's header with one sample on axis 1: the</span>
+<span class="cm">     * copy first, then the one axis that differs. */</span>
+<span class="w">    </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_open_output</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">out</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">ax</span><span class="p">.</span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_stamp</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">gb_tool_find</span><span class="p">(</span><span class="s">"onset"</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span>
+<span class="w">        </span><span class="n">gb_copy_meta</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span>
+<span class="w">        </span><span class="n">gb_axis_set</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i2</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ntr</span><span class="p">;</span><span class="w"> </span><span class="n">i2</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">              </span><span class="cm">/* slow: one trace each */</span>
+<span class="w">        </span><span class="n">got</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_read_floats</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">trace</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">got</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">got</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"onset: the input ended early</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">            </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">            </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">peak</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n1</span><span class="p">;</span><span class="w"> </span><span class="n">i1</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">           </span><span class="cm">/* fast: along axis 1 */</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fabs</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="n">i1</span><span class="p">])</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">peak</span><span class="p">)</span><span class="w"> </span><span class="n">peak</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fabs</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="n">i1</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n1</span><span class="p">;</span><span class="w"> </span><span class="n">i1</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fabs</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="n">i1</span><span class="p">])</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">frac</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">peak</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">pick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n1</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="kt">float</span><span class="p">)(</span><span class="n">ax</span><span class="p">.</span><span class="n">o</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i1</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ax</span><span class="p">.</span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="kt">float</span><span class="p">)</span><span class="n">NAN</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gb_write_floats</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">pick</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">            </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="nl">done</span><span class="p">:</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">trace</span><span class="p">);</span>
+<span class="w">    </span><span class="n">gb_close</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">gb_discard</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gb_close</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"onset"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">rc</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Three things here are not in <code>runsum</code>:</p>
+<ul>
+<li><strong>The parameter is checked before anything opens.</strong>
+  <code>gbcli_float(&amp;a, "frac", 0.5)</code> returns the value given, or its last
+  argument when <code>frac=</code> is absent. That argument is the default the
+  tool computes with; the <code>default</code> in <code>tool.toml</code> is the one the
+  manual prints. The two are written separately, so we keep them
+  equal. A value that is not a number never reaches this line:
+  <code>gbcli_parse</code> has refused it already.</li>
+<li><strong>The axis is read whole.</strong> <code>gb_axis_get(in, 1)</code> gives the count,
+  the sampling, the origin, the label and the unit, so the pick is the
+  coordinate <span class="arithmatex">\(o_1 + i_1 d_1\)</span> and not an index.</li>
+<li><strong>The output's shape is set after the copy.</strong> <code>gb_copy_meta</code> carries
+  every axis, the element format and the free keys across;
+  <code>gb_axis_set</code> then replaces axis 1 with the same axis holding one
+  sample. A tool that changes a shape copies first and then states
+  what differs.</li>
+</ul>
+<p>We generate and build, and try it on a spike at the third of five
+samples, four milliseconds apart:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/codegen.py
+make<span class="w"> </span>-s<span class="w"> </span>-j4
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">0</span>.004<span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbonset<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>wrote src/cli/tools.c
+wrote src/cli/tools_decl.h
+wrote src/cli/tools.mk
+wrote src/cli/tools.cmake
+wrote docs/tools/index.md
+wrote python/gabbro/tools/__init__.py
+wrote completions/gb.bash
+wrote docs/tools/tools.json
+wrote docs/tools/onset.md
+   0:         0.008
+</code></pre></div>
+<!-- expect: wrote docs/tools/onset.md -->
+<!-- expect: 0:         0.008 -->
+
+<p>The header of the output shows the new shape, one sample on axis 1
+and the trace axis as it was:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">0</span>.004<span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbonset<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbin
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>in:
+    in="stdin"
+    esize=4 type=float form=native
+    n1=1           d1=0.004       o1=0          label1="Time" unit1="s"
+    n2=3           d2=0.1         o2=0          label2="Distance" unit2="km"
+    3 elements 12 bytes
+</code></pre></div>
+<p>That is a working tool, with its <code>--help</code>, its page in <code>docs/tools/</code>,
+its <code>--describe</code> and its wrapper for a flow (<code>T.onset(frac=0.25)</code>),
+all generated. The refusals of the parser came with it:</p>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbonset<span class="w"> </span><span class="nv">frac</span><span class="o">=</span>half
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>onset: frac=half is not a number
+</code></pre></div>
+<p>The refusal of a type the tool does not take is ours, and it is the
+line every tool prints: <code>gb_refuse_type</code> (<code>src/cli/gbutil.h</code>) ends it
+by the type the file holds, so int data is told to run dd first and
+complex data, of which <code>gbdd type=float</code> would keep only the real
+part, is not:</p>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbfft1<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbonset
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>onset: float data only; complex data is not taken, and gbdd type=float would keep only the real part
+</code></pre></div>
+<p>What we did not do, and a tool for our own use does not need: the
+header stamp (<code>scripts/stamp_headers.py</code>), <code>codegen.py --check</code>, the
+documentation gate, <code>make test</code>, a reference test, the smoke lines.
+All of them are what a merge asks for, listed further down. One of
+them is worth keeping because it is one line, the run of the examples
+the manual prints:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/test_examples.py<span class="w"> </span>--build<span class="w"> </span>build-make<span class="w"> </span>--tool<span class="w"> </span>onset
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>examples: 1 run, 0 failed
+</code></pre></div>
+<h2 id="taking-a-tool-out-of-the-tree-again">Taking a tool out of the tree again<a class="headerlink" href="#taking-a-tool-out-of-the-tree-again" title="Permanent link">&para;</a></h2>
+<p>The two commands changed more than the two files we wrote:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>git<span class="w"> </span>status<span class="w"> </span>--short<span class="w"> </span>src<span class="w"> </span>python<span class="w"> </span>completions<span class="w"> </span>docs/tools<span class="w"> </span>tools
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code> M completions/gb.bash
+ M docs/tools/index.md
+ M docs/tools/tools.json
+ M python/gabbro/tools/__init__.py
+ M src/cli/tools.c
+ M src/cli/tools.cmake
+ M src/cli/tools.mk
+ M src/cli/tools_decl.h
+?? docs/tools/onset.md
+?? tools/onset/
+</code></pre></div>
+<p>The eight modified files are the lists every tool is in, so a tool of
+our own in the tree is a standing local change to files that each new
+tool upstream rewrites as well. It also fails the project's own check
+of its pages: <code>make tutorials</code>, and <code>make check</code> with it, run this
+page and tutorial 4 in a copy of the working tree, and with <code>onset</code>
+(or <code>runsum</code>) already there the copy's <code>codegen.py</code> has nothing to
+write and the block that shows <code>wrote docs/tools/onset.md</code> fails.</p>
+<p>So a tool leaves the tree when we are done trying it. We move its
+folder to a directory of our own, where the next section builds it,
+let <code>codegen.py</code> write the lists without it, and build:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/writing-a-tool/mytools/tools
+mv<span class="w"> </span>tools/onset<span class="w"> </span>~/gb-guide/writing-a-tool/mytools/tools/
+python3<span class="w"> </span>scripts/codegen.py
+rm<span class="w"> </span>build-make/gbonset
+make<span class="w"> </span>-s<span class="w"> </span>-j4
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>removed docs/tools/onset.md
+wrote src/cli/tools.c
+wrote src/cli/tools_decl.h
+wrote src/cli/tools.mk
+wrote src/cli/tools.cmake
+wrote docs/tools/index.md
+wrote python/gabbro/tools/__init__.py
+wrote completions/gb.bash
+wrote docs/tools/tools.json
+</code></pre></div>
+<!-- expect: removed docs/tools/onset.md -->
+
+<p><code>codegen.py</code> removes the page of a tool whose folder is gone. The
+link <code>build-make/gbonset</code> is ours to remove: <code>make</code> made it and does
+not take it away, and left behind it answers <code>gb: no tool named
+'onset': gbonset is a stale link, or a tool tree's launcher, whose
+name must not begin with gb</code>. With <code>rm -r tools/onset</code> in place of
+the first two lines, the same commands delete a tool for good.</p>
+<p><code>codegen.py</code> dates the header of a file it rewrites with the current
+month, so its copies can differ from the committed ones in that line.
+On a branch with no other tool of ours in those lists, git gives the
+committed files back as they were, and nothing git reports names the
+tool any more:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>git<span class="w"> </span>checkout<span class="w"> </span>--<span class="w"> </span>src<span class="w"> </span>python<span class="w"> </span>completions<span class="w"> </span>docs/tools
+git<span class="w"> </span>status<span class="w"> </span>--short<span class="w"> </span>src<span class="w"> </span>python<span class="w"> </span>completions<span class="w"> </span>docs/tools<span class="w"> </span>tools<span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>grep<span class="w"> </span>-c<span class="w"> </span>onset<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">true</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>0
+</code></pre></div>
+<h2 id="a-tool-kept-outside-the-checkout">A tool kept outside the checkout<a class="headerlink" href="#a-tool-kept-outside-the-checkout" title="Permanent link">&para;</a></h2>
+<p>The folder we moved is now a tree of our own, with the layout of the
+checkout: <code>mytools/tools/onset/tool.toml</code> and <code>main.c</code>. <code>codegen.py</code>
+generates for such a tree with <code>--root</code>, and three flags beside it
+say whose the tree is:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/gb-guide/writing-a-tool
+python3<span class="w"> </span><span class="s2">"</span><span class="nv">$CHECKOUT</span><span class="s2">/scripts/codegen.py"</span><span class="w"> </span>--root<span class="w"> </span>mytools<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--institution<span class="w"> </span><span class="s1">'Example Geophysics, Anytown'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--holder<span class="w"> </span><span class="s1">'Example Geophysics'</span><span class="w"> </span>--license<span class="w"> </span>MIT
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>wrote src/cli/tools.c
+wrote src/cli/tools_decl.h
+wrote src/cli/tools.mk
+wrote src/cli/tools.cmake
+wrote docs/tools/index.md
+wrote docs/tools/onset.md
+</code></pre></div>
+<p>The files are written under <code>mytools/</code>, and the checkout is not
+touched. The registry <code>mytools/src/cli/tools.c</code> holds our tools only,
+with the same universal options as every tool. Each generated file
+opens with a header that says who wrote it and where, who holds its
+copyright, and under which license:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'3,9p'</span><span class="w"> </span>mytools/src/cli/tools.c
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code> * Written by A Contributor, Example Geophysics,
+ * Anytown, December 2026.
+ *
+ * Copyright 2026 Example Geophysics
+ *
+ * SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Example Geophysics
+</code></pre></div>
+<!-- expect: Written by A Contributor, Example Geophysics, -->
+<!-- expect: SPDX-License-Identifier: MIT -->
+
+<p>The author is git's <code>user.name</code>; with none set the run stops and asks
+for <code>--author NAME</code>, and a file already written keeps the author it
+names. <code>--institution</code>, <code>--holder</code> and <code>--license</code> (an SPDX
+expression) state the rest, and <code>--institution ''</code> gives a header
+that names no institution: <code>Written by A Contributor, December 2026.</code>
+The three are given on every run, with <code>--check</code> as well. Left out,
+each is the project's own (Center for Wave Phenomena, Colorado School
+of Mines; The gabbro authors; Apache-2.0), which is what the
+project's sibling repositories carry, so a tree generated with values
+of its own and then checked without them is reported as stale.
+<code>scripts/stamp_headers.py --root</code> takes the same three flags for the
+files we write by hand in such a tree.</p>
+<p>One of these files is not ours alone. The registry holds the tables
+of our tools, and around them the universal options and the two
+lookups that <code>codegen.py</code> writes into every registry, which are
+gabbro's whichever tree they are written for. Its header states our
+holder and our license, so a second notice closes it, which says
+which part is gabbro's and that this part remains under Apache-2.0:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'13,19p'</span><span class="w"> </span>mytools/src/cli/tools.c
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code> *
+ * the universal options and the code around the tools' tables (the
+ * layout of the registry, gb_tool_find and gb_param_find) are from
+ * gabbro, written into every registry by its scripts/codegen.py,
+ * and are under gabbro's license whatever the lines above state:
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+</code></pre></div>
+<!-- expect: gb_tool_find and gb_param_find) are from -->
+<!-- expect: SPDX-License-Identifier: Apache-2.0 -->
+
+<p>The notice is written in the registry only, and only when the holder
+or the license is not the project's: where both are the project's,
+the header already states them for the whole file. Its last two lines
+are SPDX lines like the two of the header, so a program that reads
+the file finds both licenses and both holders, and a tree that is
+checked with <code>reuse lint</code> keeps <code>LICENSES/Apache-2.0.txt</code> beside the
+text of its own license.</p>
+<p>A tool whose name a tool of the checkout already has is refused
+(<code>sibling tool 'onset' collides with the core registry tool of the
+same name</code>), which is why <code>onset</code> left the tree first.</p>
+<p>No make target builds such a tree; three compiler calls do. We
+compile the registry and the tool against the checkout's headers, and
+link them with the checkout's library and with every object of its
+<code>src/cli</code> but its own registry, <code>tools.o</code>:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">inc</span><span class="o">=</span><span class="s2">"-I</span><span class="nv">$CHECKOUT</span><span class="s2">/src/libgb/include -I</span><span class="nv">$CHECKOUT</span><span class="s2">/src/libgb -I</span><span class="nv">$CHECKOUT</span><span class="s2">/src/cli"</span>
+<span class="nv">def</span><span class="o">=</span><span class="s1">'-DGB_NAME="gabbro" -DGB_CLI_PREFIX="gb"'</span>
+<span class="nv">core</span><span class="o">=</span><span class="k">$(</span>ls<span class="w"> </span><span class="s2">"</span><span class="nv">$CHECKOUT</span><span class="s2">"</span>/build-make/src/cli/*.o<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span><span class="s1">'/tools\.o$'</span><span class="k">)</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>mytools/build<span class="w"> </span>mytools/bin
+cc<span class="w"> </span>-std<span class="o">=</span>c99<span class="w"> </span>-O2<span class="w"> </span><span class="nv">$inc</span><span class="w"> </span><span class="nv">$def</span><span class="w"> </span>-c<span class="w"> </span>mytools/src/cli/tools.c<span class="w">    </span>-o<span class="w"> </span>mytools/build/tools.o
+cc<span class="w"> </span>-std<span class="o">=</span>c99<span class="w"> </span>-O2<span class="w"> </span><span class="nv">$inc</span><span class="w"> </span><span class="nv">$def</span><span class="w"> </span>-c<span class="w"> </span>mytools/tools/onset/main.c<span class="w"> </span>-o<span class="w"> </span>mytools/build/onset.o
+cc<span class="w"> </span><span class="nv">$core</span><span class="w"> </span>mytools/build/tools.o<span class="w"> </span>mytools/build/onset.o<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span><span class="s2">"</span><span class="nv">$CHECKOUT</span><span class="s2">/build-make/libgb.a"</span><span class="w"> </span>-lm<span class="w"> </span>-o<span class="w"> </span>mytools/bin/mytools
+ln<span class="w"> </span>-sf<span class="w"> </span>mytools<span class="w"> </span>mytools/bin/gbonset
+</code></pre></div>
+<p>The two definitions are the <code>name</code> and the <code>cli_prefix</code> of the
+checkout's <code>meta/project.toml</code>, which its Makefile passes to every
+tool in the same way. <code>mytools/bin/mytools</code> is a launcher of our own,
+and <code>gbonset</code> a link to it, as <code>gbwindow</code> is a link to <code>gb</code>. Its name
+must not begin with <code>gb</code>: a launcher named <code>gbmine</code> reads its own name
+as a tool called <code>mine</code>, and answers whatever it is asked with <code>gb: no
+tool named 'mine': gbmine is a stale link, or a tool tree's launcher,
+whose name must not begin with gb</code>. With its directory on <code>PATH</code>, our
+tool runs beside the others:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/mytools/bin:</span><span class="nv">$PATH</span><span class="s2">"</span>
+mytools<span class="w"> </span>list
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">0</span>.004<span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbonset<span class="w"> </span><span class="nv">frac</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+python3<span class="w"> </span><span class="s2">"</span><span class="nv">$CHECKOUT</span><span class="s2">/scripts/test_examples.py"</span><span class="w"> </span>--root<span class="w"> </span>mytools<span class="w"> </span>--build<span class="w"> </span>mytools/bin
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>gbonset  Where each trace first reaches a fraction of its peak.
+   0:         0.008
+examples: 1 run, 0 failed
+</code></pre></div>
+<p>What such a tree has, and what it does not:</p>
+<ul>
+<li><code>gb list</code>, <code>gb doc</code> and <code>gb find</code> know the checkout's tools only.
+  Ours answer through their own launcher: <code>mytools list</code>,
+  <code>mytools doc onset</code>, <code>gbonset --help</code>.</li>
+<li>The manual page is written, as <code>mytools/docs/tools/onset.md</code>.</li>
+<li>No python wrapper and no shell completion are generated, so a flow
+  has no <code>T.onset</code>.</li>
+<li>The launcher holds the checkout's objects as they were when we
+  linked it. After the checkout is rebuilt, we run the three compiler
+  calls again.</li>
+</ul>
+<p>A flow can still use the tool, as a stage written as a bare tuple:
+the engine finds <code>gbonset</code> on <code>PATH</code> and checks the stage against its
+<code>--describe</code> when the flow is planned.</p>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'pick.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">d1</span><span class="o">=</span><span class="mf">0.004</span><span class="p">,</span> <span class="n">k1</span><span class="o">=</span><span class="mi">3</span><span class="p">),</span>
+                                <span class="p">(</span><span class="s1">'onset'</span><span class="p">,</span> <span class="p">{</span><span class="s1">'frac'</span><span class="p">:</span> <span class="mf">0.25</span><span class="p">})])</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">1</span>
+gbdisfil<span class="w"> </span>pick.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 1 cpus (--jobs)
+1 task(s) ran, 0 up to date
+   0:         0.008
+</code></pre></div>
+<h2 id="a-second-input-a-second-output">A second input, a second output<a class="headerlink" href="#a-second-input-a-second-output" title="Permanent link">&para;</a></h2>
+<p>Every tool has one main output, and <code>tool.toml</code> has no block for a
+second one: <code>codegen.py</code> refuses <code>[[output]]</code> as an unknown key. A
+side file, read or written, is named by a string parameter.</p>
+<p><strong>A second output</strong> is in <code>tools/eventmask</code> (manual:
+<a href="../../tools/eventmask/">eventmask</a>), whose <code>maskout=</code> writes the mask
+it applied. Its <code>tool.toml</code> declares the parameter, and says with
+<code>file = "out"</code> that it names a file the tool writes:</p>
+<div class="language-toml highlight"><pre><span></span><code><span class="k">[[param]]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"maskout"</span>
+<span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"out"</span>
+<span class="n">doc</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"where to write the masks: float, n1 = samples, n2 = windows"</span>
+</code></pre></div>
+<p>In <code>tools/eventmask/main.c</code> the name is settled where the parameters
+are read, before the main output opens, so that a refusal leaves
+nothing behind:</p>
+<div class="language-c highlight"><pre><span></span><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_output_named</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="s">"maskout"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mpath</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"eventmask"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p><code>mpath</code> is null when <code>maskout=</code> was not given. Later, after the main
+output is opened and stamped, the side file is a second handle with
+its own history line and its own axes, and it is discarded with the
+main output when anything fails:</p>
+<div class="language-c highlight"><pre><span></span><code><span class="w">        </span><span class="n">mout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_open_write</span><span class="p">(</span><span class="n">mpath</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">mout</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"eventmask"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_stamp</span><span class="p">(</span><span class="n">mout</span><span class="p">,</span><span class="w"> </span><span class="n">gb_tool_find</span><span class="p">(</span><span class="s">"eventmask"</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span>
+<span class="w">            </span><span class="n">gb_axis_set</span><span class="p">(</span><span class="n">mout</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ax1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span>
+<span class="w">            </span><span class="n">gb_axis_set</span><span class="p">(</span><span class="n">mout</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">axw</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">gb_discard</span><span class="p">(</span><span class="n">out</span><span class="p">);</span><span class="w"> </span><span class="n">gb_discard</span><span class="p">(</span><span class="n">mout</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">gb_close</span><span class="p">(</span><span class="n">mout</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+</code></pre></div>
+<p>The side file follows <code>pack=</code> and <code>GB_DATAPATH</code> as the main output
+does, and a name that is also an input or the main output is refused,
+by <code>gbcli_parse</code> from the <code>file</code> key and again by
+<code>gbcli_output_named</code>:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span><span class="k">in</span>.rsf
+gbeventmask<span class="w"> </span><span class="nv">len</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pct</span><span class="o">=</span><span class="m">25</span><span class="w"> </span><span class="nv">ramp</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">maskout</span><span class="o">=</span>m.rsf<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
+gbdisfil<span class="w"> </span>m.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>   0:             1            1            1            0            1
+   5:             1            1            1
+</code></pre></div>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gbeventmask<span class="w"> </span><span class="nv">len</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pct</span><span class="o">=</span><span class="m">25</span><span class="w"> </span><span class="nv">ramp</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">maskout</span><span class="o">=</span><span class="k">in</span>.rsf<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out2.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>eventmask: maskout='in.rsf' is also an input or the output; a tool cannot read and overwrite one file, or write one file twice. write to another name, then mv
+</code></pre></div>
+<p><strong>A second input named by a parameter</strong> is in <code>tools/pwd</code> (manual:
+<a href="../../tools/pwd/">pwd</a>), whose <code>dip=</code> names a file of slopes. Its
+<code>tool.toml</code> declares it twice, as an input for the manual and as the
+string parameter the parser accepts, which says with <code>file = "in"</code>
+that it names a file the tool reads:</p>
+<div class="language-toml highlight"><pre><span></span><code><span class="k">[[input]]</span>
+<span class="n">name</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"dip=dip.rsf"</span>
+<span class="n">count</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"one or none"</span>
+<span class="n">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"float"</span>
+<span class="n">doc</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"grid slope in samples per trace, the input's exact shape and axes; or give one p="</span>
+
+<span class="k">[[param]]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dip"</span>
+<span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"in"</span>
+<span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"none"</span>
+<span class="n">doc</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"a dip file: grid slope per sample, the input's exact shape and axes"</span>
+</code></pre></div>
+<p>and <code>tools/pwd/main.c</code> opens it as any input is opened, with the
+parameter's value as the path, then checks its format and shape
+against the first input before reading it:</p>
+<div class="language-c highlight"><pre><span></span><code><span class="w">        </span><span class="n">df</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_open_read</span><span class="p">(</span><span class="n">gbcli_str</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="s">"dip"</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">df</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"pwd"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>With <code>file = "in"</code> no call can name the dip file as its output and
+empty it while <code>pwd</code> reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table <code>scripts/codegen.py</code> writes for it
+(<code>python/gabbro/fileparams.py</code>), once its <code>main</code> hands
+<code>cliargs.parse_args</code> its name with <code>tool=</code>.</p>
+<p><strong>A second input on the command line</strong> is in <code>tools/correlate</code>
+(manual: <a href="../../tools/correlate/">correlate</a>), called as <code>gbcorrelate
+a.rsf b.rsf out.rsf</code>. Its <code>tool.toml</code> has two <code>[[input]]</code> blocks, and
+its <code>main.c</code> takes the files by position: <code>gbcli_input(&amp;a, 1)</code> is the
+second input, <code>gbcli_open_output(&amp;a, 2, &amp;e)</code> looks for the output at
+the third position, and the 2 in its <code>gbcli_stamp</code> names both inputs
+in the history line.</p>
+<p>In a flow, a file a tool reads through a parameter is still listed in
+the task's <code>inputs=</code>
+(<a href="../../getting-started/">getting started</a>, "A first flow").</p>
+<h2 id="a-tool-whose-work-is-done-in-python">A tool whose work is done in python<a class="headerlink" href="#a-tool-whose-work-is-done-in-python" title="Permanent link">&para;</a></h2>
+<p>A tool can hand its work to the python package. <code>CONTRIBUTING.md</code>
+sect. 3 names the pattern, <code>velbody</code>
+(manual: <a href="../../tools/velbody/">velbody</a>). Such a tool is five things,
+and we point at each without writing one:</p>
+<ol>
+<li><code>tools/velbody/tool.toml</code>, as for any tool.</li>
+<li><code>tools/velbody/main.c</code>, whose body is one call:
+   <code>return gbcli_python_tool("velbody", "passive.velbody", 0, argc, argv);</code>
+   The second argument is the module under <code>python/gabbro</code>.</li>
+<li>The module, <code>python/gabbro/passive/velbody.py</code>: a function <code>run()</code>
+   that takes the inputs and the page's parameters as keyword
+   arguments and returns the result, and <code>main(argv)</code>, the command
+   line over it, written with the helpers of <code>gabbro.cliargs</code>.</li>
+<li>One line in the table <code>PYTHON_SEAM</code> of
+   <code>python/gabbro/flow/graph.py</code>: <code>'velbody': 'passive.velbody',</code>.</li>
+<li>A block in <code>tests/tools/test_functions.py</code> that holds <code>run()</code> to
+   the command line.</li>
+</ol>
+<p><code>make checkseam</code> holds the first four to one another, and the
+docstring at the top of <code>scripts/check_seam.py</code> states the rule it
+checks.</p>
+<p><code>velbody</code> reads and writes named files only, and that changes how a
+flow calls it. As a stage of a <code>pipeline=</code> it is refused (<code>velbody:
+the field is written to a named file: out=v.rsf or a second
+positional</code>). A tool that takes named files only is a task of its
+own:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/writing-a-tool/python-tool
+<span class="nb">cd</span><span class="w"> </span>~/gb-guide/writing-a-tool/python-tool
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span><span class="p">,</span> <span class="n">resolve</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">v</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'v.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">math</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n3</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">d1</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">d2</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">d3</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                        <span class="n">result</span><span class="o">=</span><span class="s1">'1'</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">resolve</span><span class="p">(</span><span class="s1">'velbody'</span><span class="p">))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'velbody'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">v</span><span class="o">.</span><span class="n">output</span><span class="p">],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'w.rsf'</span><span class="p">,</span>
+               <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'op'</span><span class="p">:</span> <span class="s1">'scale'</span><span class="p">,</span> <span class="s1">'x0'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'y0'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'rad'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'fac'</span><span class="p">:</span> <span class="mi">2</span><span class="p">}))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">1</span>
+gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max<span class="w"> </span>w.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 1 cpus (--jobs)
+2 task(s) ran, 0 up to date
+2
+</code></pre></div>
+<h2 id="what-a-merge-asks-for-on-top">What a merge asks for on top<a class="headerlink" href="#what-a-merge-asks-for-on-top" title="Permanent link">&para;</a></h2>
+<p>Nothing above is enough for a pull request. The rules are in
+<a href="../../contributing/">CONTRIBUTING.md</a>, sect. 3 ("How to add a
+tool") and sect. 4 ("PR checklist"), and they are not repeated here.
+This is the size of the step, one line each:</p>
+<ul>
+<li><strong>The header.</strong> Every source file carries the project's uniform
+  header; <code>scripts/stamp_headers.py</code> writes it (sect. 4, and tutorial
+  4, "Stamp the headers").</li>
+<li><strong>The provenance line.</strong> The header's <code>Provenance:</code> line is ours to
+  write, in one of the three forms of <code>CLEANROOM.md</code> sect. 3. The tool
+  also needs its own line in <code>PROVENANCE.md</code>, which neither section
+  names: <code>make checkcite</code> fails without it, and the line of
+  <code>tools/clip/</code> there is the form for original work.</li>
+<li><strong>The generated files.</strong> They are committed with the tool, and
+  <code>scripts/codegen.py --check</code> holds them (sect. 3).</li>
+<li><strong>The reference test.</strong> A function in
+  <code>tests/tools/test_reference.py</code> that computes the same answer
+  another way, analytic or numpy (sect. 3, and tutorial 4, "Hold it to
+  numpy"). The suite runs whole: <code>--build</code> is its only option.</li>
+<li><strong>The smoke lines.</strong> A few lines that can be checked by hand, in
+  <code>src/cli/tests/tools_smoke.sh</code> (sect. 3).</li>
+<li><strong>The documentation gate.</strong> <code>scripts/check_docs.py</code> (sect. 3).</li>
+<li><strong>The gates, run before pushing.</strong> <code>make test WERROR=1</code>,
+  <code>make check</code>, the policy scripts and <code>reuse lint</code> (sect. 4).
+  <code>make check</code> also runs <code>make checkcite</code> and <code>make checkseam</code>, which
+  that list does not name. Where sect. 4 prints
+  <code>make -j"$(nproc)"</code>, a Mac has no <code>nproc</code>; <code>make -j4</code> builds the
+  same.</li>
+<li><strong>The sign-off.</strong> Every commit is made with <code>git commit -s</code>
+  (sect. 1, "Developer Certificate of Origin").</li>
+<li><strong>The declaration.</strong> The checklist of sect. 4 has the line "The
+  prior-Madagascar declaration above is in the PR body." The
+  declaration is in sect. 2, which the next section points to.</li>
+<li><strong>A python-backed tool</strong> adds the table line and the function test
+  of the section above (sect. 3, last paragraph).</li>
+</ul>
+<h2 id="if-we-use-madagascar-or-have-written-programs-for-it">If we use Madagascar, or have written programs for it<a class="headerlink" href="#if-we-use-madagascar-or-have-written-programs-for-it" title="Permanent link">&para;</a></h2>
+<p>Whether we may contribute a tool, and what we must not do while
+writing one, is a legal matter, and this page adds nothing to it and
+does not restate it. The rule is in two files at the root of the
+repository. Both are short, and both are to be read before a tool is
+offered:</p>
+<ul>
+<li><a href="../../clean-room/">CLEANROOM.md</a>, which is binding on every
+  contributor: sect. 1, "Prohibited actions"; sect. 2, "Permitted
+  sources of knowledge"; sect. 5, "Contributor hygiene"; and sect. 6,
+  "When in doubt, stop".</li>
+<li><a href="../../contributing/">CONTRIBUTING.md</a> sect. 2, "Prior Madagascar
+  exposure", which says what a contributor who has read Madagascar
+  source code in the last twelve months may contribute to, and gives
+  the declaration every pull request carries.</li>
+</ul>
+<p>A question the two files do not answer goes to a maintainer before
+any code is written, as sect. 6 of the first asks.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../provenance/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Provenance and gb repro">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Provenance and gb repro
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../tools/" class="md-footer__link md-footer__link--next" aria-label="Next: Tools">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Tools
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

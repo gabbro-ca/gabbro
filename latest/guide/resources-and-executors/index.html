@@ -1,0 +1,2681 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/guide/resources-and-executors/">
+      
+      
+        <link rel="prev" href="../rebuild-model/">
+      
+      
+        <link rel="next" href="../provenance/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Resources and executors - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#resources-and-executors" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Resources and executors
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-local-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The local budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-thread-count-follows-cpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The thread count follows cpus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-run-at-a-time-per-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One run at a time per flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slurm-submit-and-exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SLURM, submit and exit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slurm-srun-steps-inside-an-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SLURM, srun steps inside an allocation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-pipeline-of-your-own-inside-a-slurm-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A pipeline of your own inside a SLURM job
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-status-cancel-resources-suggest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reporting: status, cancel, resources suggest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-a-tasks-output-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a task's output goes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-local-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The local budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-thread-count-follows-cpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The thread count follows cpus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-run-at-a-time-per-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One run at a time per flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slurm-submit-and-exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SLURM, submit and exit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slurm-srun-steps-inside-an-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SLURM, srun steps inside an allocation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-pipeline-of-your-own-inside-a-slurm-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A pipeline of your own inside a SLURM job
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-status-cancel-resources-suggest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reporting: status, cancel, resources suggest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-a-tasks-output-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a task's output goes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="resources-and-executors">Resources and executors<a class="headerlink" href="#resources-and-executors" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-05 22:53 MST</p>
+<p>This page explains how a flow says what its tasks need, how the local
+pool spends a machine's cores on them, how the same flow runs on
+SLURM as submitted jobs or as steps inside an allocation, and the
+verbs that report on a cluster run. Tutorial 3 walks through the
+cluster half with a real queue; this page is the reference for why it
+behaves as it does, and it says where the behaviour stops. The
+decisions behind it are ADR 0011 (submit and exit), ADR 0012 (srun
+and the reporting verbs), ADR 0018 (the thread count), and ADR 0020
+(the local budget).</p>
+<p>To follow along, from the root of a built checkout:</p>
+<!-- session: slurm -->
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools, and the gb verbs</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/resources<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/resources
+</code></pre></div>
+<p>The outputs below that involve SLURM come from the real one-node
+cluster of tutorial 3 (SLURM 23.11.4, with accounting); in ci the
+same blocks run against the stubbed scheduler of
+<code>tests/docs/run_tutorials.py</code>.</p>
+<h2 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
+<p>A task declares what it needs with <code>Resources</code>, per task (the
+<code>resources=</code> of <code>f.run</code>, <code>f.map</code>, or a <code>Task</code>) or for the whole flow
+(<code>f.resources = Resources(...)</code> inside <code>build()</code>, which every task
+that states nothing takes). The defaults:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from gabbro.flow import Resources; print(Resources())"</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>Resources(cpus=1, mem='4G', time='01:00:00', gpus=0, partition=None, constraint=None, account=None)
+</code></pre></div>
+<p><code>mem</code> and <code>time</code> use <code>sbatch</code>'s own spellings. <strong>Resources never enter
+the task key</strong>: they change where a task runs, not what it writes, so
+editing them rebuilds nothing (<code>docs/guide/rebuild-model.md</code>).</p>
+<h2 id="the-local-budget">The local budget<a class="headerlink" href="#the-local-budget" title="Permanent link">&para;</a></h2>
+<p><code>gb run</code> with the local executor runs tasks in a pool against a
+budget of cpus. By default the budget is the cpus this process may
+use less two, never under one; the two are the driver's, for planning
+and for hashing outputs as they are written (ADR 0019). The usable
+cpus are the smallest of the core count, the scheduler's affinity
+mask, the cgroup's cpuset, and <code>SLURM_CPUS_ON_NODE</code> when it is set:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">from gabbro.flow import node_cpus, local_budget</span>
+<span class="s2">print(node_cpus(), local_budget())"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>4 2
+</code></pre></div>
+<p><code>gb run</code> says which budget it took and where it came from on its first
+line, and <code>--jobs N</code> replaces it. A task takes its <code>Resources.cpus</code> of
+the budget, a task wider than the budget runs alone, and
+<code>Resources(cpus=0)</code> takes all of it: it starts only when nothing else
+runs, and nothing starts beside it (ADR 0020; <code>tests/flow/test_resources.py</code>
+holds the pool to these rules). That is for a tool that scales across
+the node, and for the tail of a run.</p>
+<p>The same probe bounds the budget inside a SLURM job or step, where
+<code>SLURM_CPUS_ON_NODE</code> is set. It does not under <code>salloc</code> running a
+command directly: on a site configured as ours, that command runs on
+the host we submitted from, where the variable is not set, so the
+budget is that host's:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>salloc<span class="w"> </span>-n1<span class="w"> </span>-c2<span class="w"> </span>--time<span class="o">=</span><span class="m">00</span>:05:00<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">from gabbro.flow import node_cpus, local_budget</span>
+<span class="s2">print('salloc', node_cpus(), local_budget())"</span>
+salloc<span class="w"> </span>-n1<span class="w"> </span>-c2<span class="w"> </span>--time<span class="o">=</span><span class="m">00</span>:05:00<span class="w"> </span>srun<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">from gabbro.flow import node_cpus, local_budget</span>
+<span class="s2">print('step  ', node_cpus(), local_budget())"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>salloc: Granted job allocation 96
+salloc 4 2
+salloc: Relinquishing job allocation 96
+salloc: Granted job allocation 97
+step   2 1
+salloc: Relinquishing job allocation 97
+</code></pre></div>
+<!-- expect: step   2 1 -->
+
+<p>So a local run belongs inside the allocation's step or batch job, or
+it should say <code>--jobs</code>; the srun executor below is the form built for
+running inside an allocation.</p>
+<h2 id="the-thread-count-follows-cpus">The thread count follows cpus<a class="headerlink" href="#the-thread-count-follows-cpus" title="Permanent link">&para;</a></h2>
+<p>The engine sets <code>OMP_NUM_THREADS</code> for every process a task runs to
+its <code>Resources.cpus</code>, over whatever the shell had, and to the whole
+budget for <code>cpus=0</code> (ADR 0018). The threaded tools use it, and each
+is held to the same output bytes at any thread count, which is why
+the count may stay out of the key. We register a stand-in tool, a
+shell script that writes the count it was given into its output
+(breaking that contract on purpose, to show the number):</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>threads<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>threads
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s1">'#!/bin/sh'</span><span class="w"> </span><span class="s1">'for last; do :; done'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'printf "%s\n" "$OMP_NUM_THREADS" &gt; "$last"'</span><span class="w"> </span>&gt;<span class="w"> </span>threads.sh
+chmod<span class="w"> </span>+x<span class="w"> </span>threads.sh
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Resources</span><span class="p">,</span> <span class="n">Task</span><span class="p">,</span> <span class="n">ToolInfo</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">ToolInfo</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'threads'</span><span class="p">,</span> <span class="n">tool_id</span><span class="o">=</span><span class="s1">'threads@1'</span><span class="p">,</span>
+                    <span class="n">binary</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s1">'threads.sh'</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">())))</span>
+    <span class="k">for</span> <span class="n">cpus</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s1">'cpus</span><span class="si">{</span><span class="n">cpus</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'threads'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[],</span>
+                   <span class="n">output</span><span class="o">=</span><span class="sa">f</span><span class="s1">'cpus</span><span class="si">{</span><span class="n">cpus</span><span class="si">}</span><span class="s1">.txt'</span><span class="p">,</span>
+                   <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">cpus</span><span class="o">=</span><span class="n">cpus</span><span class="p">)))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span>
+head<span class="w"> </span>cpus*.txt
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 4 cpus (--jobs)
+3 task(s) ran, 0 up to date
+==&gt; cpus0.txt &lt;==
+4
+
+==&gt; cpus1.txt &lt;==
+1
+
+==&gt; cpus3.txt &lt;==
+3
+</code></pre></div>
+<p>The shell's 16 reached none of them: each got its <code>cpus</code>, and
+<code>cpus=0</code> got the budget of four. A python action runs inside the
+driver and is not given a count; it manages its own threads.</p>
+<h2 id="one-run-at-a-time-per-flow">One run at a time per flow<a class="headerlink" href="#one-run-at-a-time-per-flow" title="Permanent link">&para;</a></h2>
+<p><code>gb run</code> and <code>gb clean</code> take a lock, <code>.gabbro/run.lock</code>, holding the
+host, the pid, the start time, and the command. A second run on the
+same flow is refused, naming the first, while <code>gb plan</code> and <code>gb
+status</code> still answer. The example waits for the first run to hold the
+lock file, not a fixed time, and its task <code>wait</code> holds the flow for 15
+s, so a second <code>gb run</code> that starts slowly on a busy machine still
+finds it held (#410):</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/resources/pool<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/resources/pool
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Resources</span><span class="p">,</span> <span class="n">Task</span>
+
+<span class="n">cpus</span> <span class="o">=</span> <span class="mi">2</span>                                <span class="c1"># threads for the smoothing</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
+    <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s1">'seconds'</span><span class="p">])</span>
+    <span class="n">Path</span><span class="p">(</span><span class="n">output</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s1">'waited</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span> <span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">5</span><span class="p">)],</span>
+          <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">cpus</span><span class="o">=</span><span class="n">cpus</span><span class="p">))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'wait'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'wait.txt'</span><span class="p">,</span>
+               <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'seconds'</span><span class="p">:</span> <span class="mi">15</span><span class="p">},</span> <span class="n">action</span><span class="o">=</span><span class="n">wait</span><span class="p">))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>first.log<span class="w"> </span><span class="p">&amp;</span>
+<span class="k">for</span><span class="w"> </span>i<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>seq<span class="w"> </span><span class="m">100</span><span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-e<span class="w"> </span>.gabbro/run.lock<span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">0</span>.2<span class="p">;</span><span class="w"> </span><span class="k">done</span>
+gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+gb<span class="w"> </span>plan
+<span class="nb">wait</span>
+cat<span class="w"> </span>first.log
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>error: another gb run holds this flow: gb run --jobs 2 (pid 20160 on vm, since 2026-09-26 14:42:06); wait for it, or if it is dead remove .gabbro/run.lock
+refused, exit 2
+ok    smooth
+run   wait    this task has not run before
+1 of 2 task(s) would run
+local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date
+</code></pre></div>
+<!-- expect: another gb run holds this flow -->
+<!-- expect: refused, exit 2 -->
+<!-- expect: 2 task(s) ran, 0 up to date -->
+
+<p>A lock left by a run that died on this host is taken over by the next
+run, with a note; one from another host cannot be checked from here
+and is honoured until we remove the file. Changing <code>cpus</code> afterwards
+replans nothing, as promised above:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s1">'s/^cpus = 2 /cpus = 3 /'</span><span class="w"> </span>flow.py
+gb<span class="w"> </span>plan
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>ok    smooth
+ok    wait
+0 of 2 task(s) would run
+</code></pre></div>
+<h2 id="slurm-submit-and-exit">SLURM, submit and exit<a class="headerlink" href="#slurm-submit-and-exit" title="Permanent link">&para;</a></h2>
+<p><code>gb run --executor slurm</code> plans, writes one job script per task that
+needs rebuilding under <code>.gabbro/slurm/</code>, submits each with <code>sbatch
+--parsable</code> and <code>--dependency=afterok</code> on its producers' jobs, records
+the ids in <code>.gabbro/slurm_jobs.json</code>, and exits (ADR 0011). Each job
+runs a worker that executes one task against a private cache, writes
+the output and its sidecar, and drops a completion record in
+<code>.gabbro/pending/</code>; the next <code>gb plan</code>, <code>gb why</code>, or <code>gb run</code>
+re-verifies each record by hashing the output and folds it into the
+cache. Logs go to <code>.gabbro/logs/&lt;task&gt;/</code>, never the flow directory.
+<code>Resources</code> become <code>#SBATCH</code> lines, and what a task states rides the
+<code>sbatch</code> command line as well (below):</p>
+<table>
+<thead>
+<tr>
+<th><code>Resources</code></th>
+<th>job script</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cpus=N</code></td>
+<td><code>--cpus-per-task=N</code></td>
+</tr>
+<tr>
+<td><code>cpus=0</code></td>
+<td><code>--exclusive</code>, the whole node, in place of <code>--cpus-per-task</code></td>
+</tr>
+<tr>
+<td><code>mem</code>, <code>time</code></td>
+<td><code>--mem</code>, <code>--time</code></td>
+</tr>
+<tr>
+<td><code>gpus=N</code> (when not 0)</td>
+<td><code>--gpus=N</code></td>
+</tr>
+<tr>
+<td><code>partition</code>, <code>constraint</code>, <code>account</code> (when set)</td>
+<td>the same names</td>
+</tr>
+</tbody>
+</table>
+<p>Every script also carries <code>--requeue</code> (a job lost to a node failure or
+a preemption is requeued; a nonzero exit never is) and
+<code>--kill-on-invalid-dep=yes</code> (a job whose producer failed or was
+cancelled is removed rather than left waiting). We submit a two-task
+flow and read the lines back:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/resources/slurm<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/resources/slurm
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Resources</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">resources</span> <span class="o">=</span> <span class="n">Resources</span><span class="p">(</span><span class="n">mem</span><span class="o">=</span><span class="s1">'500M'</span><span class="p">,</span> <span class="n">time</span><span class="o">=</span><span class="s1">'00:10:00'</span><span class="p">)</span>
+    <span class="n">wind</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'wind.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span> <span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">)],</span>
+                 <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">cpus</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">mem</span><span class="o">=</span><span class="s1">'1G'</span><span class="p">,</span> <span class="n">time</span><span class="o">=</span><span class="s1">'00:05:00'</span><span class="p">))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">5</span><span class="p">)],</span>
+          <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">cpus</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm
+grep<span class="w"> </span>-e<span class="w"> </span><span class="s1">'--cpus'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--exclusive'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--mem'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--time'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>.gabbro/slurm/wind.sb<span class="w"> </span>.gabbro/slurm/smooth.sb
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>submitted 2 job(s): wind=98 smooth=99
+logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue drains to see what completed
+.gabbro/slurm/wind.sb:#SBATCH --cpus-per-task=2
+.gabbro/slurm/wind.sb:#SBATCH --mem=1G
+.gabbro/slurm/wind.sb:#SBATCH --time=00:05:00
+.gabbro/slurm/smooth.sb:#SBATCH --exclusive
+.gabbro/slurm/smooth.sb:#SBATCH --mem=4G
+.gabbro/slurm/smooth.sb:#SBATCH --time=01:00:00
+</code></pre></div>
+<!-- expect: submitted 2 job(s): wind= -->
+<!-- expect: .gabbro/slurm/wind.sb:#SBATCH --cpus-per-task=2 -->
+<!-- expect: .gabbro/slurm/smooth.sb:#SBATCH --exclusive -->
+<!-- expect: .gabbro/slurm/smooth.sb:#SBATCH --mem=4G -->
+
+<p>The second task shows one thing to know about the flow default: a
+task that states its own <code>Resources</code> replaces the flow's whole, field
+by field from the defaults, so <code>smooth</code>, which gave only <code>cpus=0</code>,
+asked for the default 4G and one hour rather than the flow's 500M and
+ten minutes.</p>
+<p>Partition and account are properties of a site, so <code>docs/getting-started.md</code>
+sets them once per shell with <code>SBATCH_PARTITION</code> and <code>SBATCH_ACCOUNT</code>.
+Where both that variable and a <code>Resources.partition</code> are set, the
+<code>Resources</code> value wins. <code>sbatch</code> takes its command line over its input
+environment variables, and those over the script's <code>#SBATCH</code> lines, so
+<code>gb</code> passes every value a task's <code>Resources</code> states on the <code>sbatch</code>
+command line as well as in the script, and leaves a value the task did
+not state (a default: <code>smooth</code>'s memory and time above) to the
+<code>#SBATCH</code> line alone, which the variable overrides. On the cluster
+above, with a second partition <code>other</code>, a task declaring
+<code>Resources(partition='other')</code> and submitted with <code>SBATCH_PARTITION=ci</code>
+exported ran in <code>other</code>:</p>
+<!-- file: part.py -->
+<div class="language-python highlight"><span class="filename">part.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Resources</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'part.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">10</span><span class="p">)],</span>
+          <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">partition</span><span class="o">=</span><span class="s1">'other'</span><span class="p">))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">SBATCH_PARTITION</span><span class="o">=</span>ci<span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm<span class="w"> </span>-f<span class="w"> </span>part.py
+<span class="nv">id</span><span class="o">=</span><span class="k">$(</span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import json; print(</span>
+<span class="s2">    json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])"</span><span class="k">)</span>
+<span class="k">while</span><span class="w"> </span>squeue<span class="w"> </span>-h<span class="w"> </span>-j<span class="w"> </span><span class="s2">"</span><span class="nv">$id</span><span class="s2">"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-q<span class="w"> </span>.<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">2</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+sacct<span class="w"> </span>-X<span class="w"> </span>-n<span class="w"> </span>-P<span class="w"> </span>-o<span class="w"> </span>JobID,JobName,Partition<span class="w"> </span>-j<span class="w"> </span><span class="s2">"</span><span class="nv">$id</span><span class="s2">"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>submitted 1 job(s): part=191
+logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue drains to see what completed
+191|gb:part|other
+</code></pre></div>
+<!-- expect: submitted 1 job(s): part= -->
+
+<p>(The stubbed scheduler ci runs this page against has no partitions;
+there the last line is its own ledger's.)</p>
+<p><code>f.map</code> groups go out as one <code>sbatch --array</code> per group, cut at the
+site's <code>MaxArraySize</code> (read from <code>scontrol show config</code>); <code>--throttle
+K</code> adds <code>%K</code>, at most K elements running at once; the array waits on
+all its producers with one <code>afterok</code>. Running <code>gb run --executor
+slurm</code> again while jobs are still queued submits only what is neither
+done nor queued, and says which it left alone:</p>
+<div class="language-text highlight"><pre><span></span><code>1 task(s) still queued or running, not resubmitted: slow=36
+nothing new to submit
+</code></pre></div>
+<p>(that from a flow of one slow task on the cluster above; it is not a
+block the runner repeats). Tutorial 3 shows arrays, the throttle, a
+cancel, and a resume on a real queue.</p>
+<h2 id="slurm-srun-steps-inside-an-allocation">SLURM, srun steps inside an allocation<a class="headerlink" href="#slurm-srun-steps-inside-an-allocation" title="Permanent link">&para;</a></h2>
+<p><code>gb run --executor srun</code> runs inside an allocation we hold (<code>salloc</code>,
+or an <code>sbatch</code> script that runs <code>gb run</code>), keeps the driver alive, and
+starts each task as a step, <code>srun --exclusive -n1 -N1 -c&lt;cpus&gt;</code>, with
+the local pool's scheduling against the allocation's cpus
+(<code>SLURM_JOB_CPUS_PER_NODE</code>, or <code>--jobs</code>). The driver records every
+result itself, so there are no pending records to absorb, and there is
+no queue wait between tasks. Memory, time, partition and account are
+the allocation's, not a step's, and are not passed. Outside an
+allocation it refuses:</p>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>env<span class="w"> </span>-u<span class="w"> </span>SLURM_JOB_ID<span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>srun
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>error: not inside a slurm allocation; run under salloc, or sbatch a script that calls gb run --executor srun
+</code></pre></div>
+<!-- expect: not inside a slurm allocation -->
+
+<p>The two executors are opposites on purpose: under <code>sbatch</code> the driver
+may die and nothing is lost; under <code>srun</code> the steps are the driver's
+children, so it must stay up. Long work suits the first, many short
+tasks the second.</p>
+<h2 id="a-pipeline-of-your-own-inside-a-slurm-job">A pipeline of your own inside a SLURM job<a class="headerlink" href="#a-pipeline-of-your-own-inside-a-slurm-job" title="Permanent link">&para;</a></h2>
+<p>A SLURM job or step may start its tasks with SIGPIPE ignored, as the
+cluster gabbro is tested on does, and a shell cannot give back a
+signal it was started with ignored. Inside such a task, a stage of a
+pipeline whose reader has gone (a later <code>head</code>, a <code>window</code> that has
+its rows, or a stage that refused its input) is not ended quietly by
+the signal, as it is in a shell started the usual way: its next write
+fails, and it says so, in a line that ends with <code>Broken pipe</code>, and
+exits 1.</p>
+<p>gabbro's tools do not leave this to the shell. <code>gb</code> gives SIGPIPE its
+default action back as each tool starts, called by name (<code>gb spike</code>)
+or by link (<code>gbspike</code>), so a tool whose reader has gone ends without
+a word inside a job as it does outside one. A flow is not affected
+either: <code>gb run</code> starts each stage with SIGPIPE's default action under
+every executor.</p>
+<p>Two kinds of stage are outside that. A python-backed tool (<code>gbgrey</code>,
+<code>gbrayleigh</code> and the others whose manual says so) behaves the same in
+a job as out of one for a reason of its own: python ignores SIGPIPE
+itself as it starts, wherever it is started, so what <code>gb</code> does to the
+signal changes nothing for it. A stage that is not gabbro's (<code>cat</code>,
+<code>awk</code>, a script of your own) meets the signal as the job left it, and
+inside a job says <code>Broken pipe</code>. That line is harmless when a later
+stage stopped on purpose; when one refused, its own message, printed
+before, names the cause. To run a pipeline script of your own with
+the default action inside a job, start it through GNU <code>env</code>
+(coreutils 8.31 or later):</p>
+<div class="language-sh highlight"><pre><span></span><code>srun<span class="w"> </span>-n1<span class="w"> </span>env<span class="w"> </span>--default-signal<span class="o">=</span>PIPE<span class="w"> </span>bash<span class="w"> </span>pipeline.sh
+</code></pre></div>
+<p>or, where <code>env</code> is older, through python3:</p>
+<div class="language-sh highlight"><pre><span></span><code>srun<span class="w"> </span>-n1<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import os, signal, sys</span>
+<span class="s1">signal.signal(signal.SIGPIPE, signal.SIG_DFL)</span>
+<span class="s1">os.execvp(sys.argv[1], sys.argv[1:])'</span><span class="w"> </span>bash<span class="w"> </span>pipeline.sh
+</code></pre></div>
+<h2 id="reporting-status-cancel-resources-suggest">Reporting: status, cancel, resources suggest<a class="headerlink" href="#reporting-status-cancel-resources-suggest" title="Permanent link">&para;</a></h2>
+<p><strong><code>gb status</code></strong> answers per task, trusting the cache before the queue
+(ADR 0012). A task the plan would not run is <code>done</code>, whatever the
+queue says; only for the rest does it read <code>squeue</code> (for our user) and
+<code>sacct</code> (for the history), giving <code>running</code>, <code>pending</code> (with SLURM's
+reason), <code>failed</code> (with the exit and the log directory), <code>unverified</code>
+(SLURM says completed, but no verified result exists: the output is
+missing or is not the one the job recorded, and the task runs again
+at the next <code>gb run</code>; on an NFS home a result asked for in the first
+seconds after its job ends reads this way too, tutorial 3),
+<code>unknown</code> (neither the queue nor the accounting knows it),
+or <code>stale</code> (no job of it was submitted, with the reason <code>gb plan</code>
+gives for running it, such as <code>output wind.rsf is missing</code>; in a flow
+that has submitted jobs before, the reason follows <code>not submitted;</code>).
+A flow run only in the local pool has no job ids, so every task it
+would run reads <code>stale</code> with its reason. A task that failed in a local
+run (the pool, or srun steps) has no job and no log directory: the
+engine keeps its error, with the time, in <code>.gabbro/failed.json</code> until
+the task next succeeds or its key moves, and <code>gb status</code> shows it
+<code>failed</code>, <code>in the run of &lt;time&gt;: &lt;error&gt;</code>, while a task the run never
+started stays <code>stale</code>. For a task with no earlier result, <code>gb why</code> and
+<code>gb plan</code> give that error as the reason it runs again, and <code>gb run</code>
+names every task that failed, the first in full and each other by its
+first line. Where the site keeps accounting it also writes each
+finished job's peak memory into its sidecar as <code>max_rss_mb</code>, and
+<code>--json</code> prints the rows as data. It reads the
+queue for the user named in <code>USER</code> (or <code>LOGNAME</code>), and in a shell
+with neither set for the process's own user; a job the accounting
+does not know yet reads as <code>unknown</code>. The elements of an array
+removed while waiting come back from <code>sacct</code> as one compressed row
+(<code>66_[0,2-3%2]</code>), which <code>gb status</code> expands into its elements, so
+they read as cancelled; an element <code>gb cancel</code> removed itself may have
+no row at all and reads <code>unknown</code>, as tutorial 3 shows.</p>
+<p><strong><code>gb cancel</code></strong> without targets cancels the newest job of every task,
+an array as one id; on the cluster above, four recordings, the array
+of four that filtered them, and their mean printed <code>cancelled 6 job(s): 90 91 92 93 94
+95</code>. With <code>--targets</code>, it cancels those tasks' jobs and every job
+downstream of them, which could never start. It asks the queue first
+and cancels only the jobs it still holds, pending, running and the
+like; a job that has ended is named on a line of its own, <code>already
+ended, not cancelled: ...</code>, and when every one has ended it prints
+<code>nothing to cancel; every job has ended: ...</code> and cancels nothing.</p>
+<p><strong><code>gb resources suggest</code></strong> reads the sidecars and prints <code>sbatch</code>
+values per task, or per mapped group sized by its widest and longest
+element: memory a quarter over the peak, rounded up to 64M (whole G
+above 4G), and time half again the longest wall time, rounded up to a
+minute, never under five. It prints and edits nothing. The two rules,
+at a few sizes:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">from gabbro.flow.slurm import suggest_mem, suggest_time</span>
+<span class="s2">print([suggest_mem(mb) for mb in (3.5, 1000, 5000)])</span>
+<span class="s2">print([suggest_time(s) for s in (10, 1000, 7200)])"</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>['64M', '1280M', '7G']
+['00:05:00', '00:25:00', '03:00:00']
+</code></pre></div>
+<p>The peaks come from <code>sacct</code>'s sampling, so a job shorter than the
+site's sampling interval under-reports, which the floors absorb; the
+suggestion is advice, never a key.</p>
+<h2 id="where-a-tasks-output-goes">Where a task's output goes<a class="headerlink" href="#where-a-tasks-output-goes" title="Permanent link">&para;</a></h2>
+<p>A tool that warns does so on stderr and still exits 0, and the warning
+may say the output is not what we meant. Each executor keeps a task's
+stderr, and says where:</p>
+<table>
+<thead>
+<tr>
+<th>executor</th>
+<th>stderr of a task that succeeds</th>
+<th>stderr of a task that fails</th>
+<th>a python action's <code>print</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>local pool (<code>gb run</code>, <code>f.run()</code>)</td>
+<td>printed as the task finishes, each line led by the task's name, and kept whole in <code>.gabbro/logs/&lt;task&gt;/local-&lt;time&gt;.err</code></td>
+<td>in the error <code>gb run</code> prints, and in <code>.gabbro/failed.json</code></td>
+<td>the terminal</td>
+</tr>
+<tr>
+<td>srun steps (<code>--executor srun</code>)</td>
+<td><code>.gabbro/logs/&lt;task&gt;/&lt;step&gt;.err</code>, each line led by the task's name</td>
+<td>its last line in the error <code>gb run</code> prints, which names that file</td>
+<td><code>.gabbro/logs/&lt;task&gt;/&lt;step&gt;.out</code></td>
+</tr>
+<tr>
+<td>sbatch jobs (<code>--executor slurm</code>)</td>
+<td><code>.gabbro/logs/&lt;task&gt;/&lt;job&gt;.err</code>, each line led by the task's name</td>
+<td>the same file; <code>gb status</code> names its directory</td>
+<td><code>.gabbro/logs/&lt;task&gt;/&lt;job&gt;.out</code></td>
+</tr>
+</tbody>
+</table>
+<p>A tool's stdout is the output of a pipeline's stage: the next stage
+reads it, and the last one's is the task's output. A plain task's tool
+writes its output by name, and what it prints on stdout is not kept.
+A task that writes nothing on stderr leaves no log. Two tasks whose
+tools warn, run side by side:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/resources/stderr<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/resources/stderr
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">o1</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>a.rsf
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">o1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>b.rsf
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="s1">'a.rsf'</span><span class="p">)</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="s1">'b.rsf'</span><span class="p">)</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'piped.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">cat</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">3</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'hist.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">a</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">histogram</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)])</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span>
+cat<span class="w"> </span>.gabbro/logs/piped/local-*.err
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 2 cpus (--jobs)
+piped: cat: input 2 has o1=5, the first has o1=0; the output keeps the first's origins
+hist: histogram: 30 values outside [0, 0.5] dropped
+2 task(s) ran, 0 up to date
+cat: input 2 has o1=5, the first has o1=0; the output keeps the first's origins
+</code></pre></div>
+<!-- expect: piped: cat: input 2 has o1=5 -->
+<!-- expect: hist: histogram: 30 values outside [0, 0.5] dropped -->
+<!-- expect: 2 task(s) ran, 0 up to date -->
+
+<p>The two tasks finish in either order, and each one's lines come out
+together.</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A pipeline is one shell pipe inside one job or step; it cannot span
+  nodes (PLAN sect. 6.5).</li>
+<li>A step carries no memory limit of its own; a task that outgrows the
+  allocation's share is the allocation's problem.</li>
+<li>Under <code>sbatch</code> there is no early cutoff between jobs: a job runs its
+  task even when its producer rebuilt to identical bytes, since its
+  private cache cannot see prior results (ADR 0011). Local and srun
+  runs do spare the consumer. On the cluster above, with an input
+  edited in a sample <code>window</code> drops, the sbatch run ran both jobs and
+  the srun and local runs each printed <code>1 task(s) ran ... 1 up to
+  date</code>.</li>
+<li>The flow directory and its inputs must be visible from the compute
+  nodes, since each job imports the flow file there.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../rebuild-model/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The rebuild model and gb why">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The rebuild model and gb why
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../provenance/" class="md-footer__link md-footer__link--next" aria-label="Next: Provenance and gb repro">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Provenance and gb repro
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

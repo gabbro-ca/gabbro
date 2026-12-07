@@ -1,0 +1,2526 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/tutorials/03-same-flow-on-slurm/">
+      
+      
+        <link rel="prev" href="../02-first-flow/">
+      
+      
+        <link rel="next" href="../04-first-tool/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Tutorial 3: run the same flow on SLURM without changing it - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tutorial-3-run-the-same-flow-on-slurm-without-changing-it" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Tutorial 3: run the same flow on SLURM without changing it
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-we-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before we start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submit-and-let-the-driver-exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Submit, and let the driver exit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#watch-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Watch the queue
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fan-out-fmap-becomes-one-array" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fan out: f.map becomes one array
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cancel-part-of-it-and-resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cancel part of it, and resume
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#size-the-next-run-from-this-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Size the next run from this one
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-flow-as-srun-steps-inside-an-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same flow as srun steps inside an allocation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-we-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before we start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submit-and-let-the-driver-exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Submit, and let the driver exit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#watch-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Watch the queue
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fan-out-fmap-becomes-one-array" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fan out: f.map becomes one array
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cancel-part-of-it-and-resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cancel part of it, and resume
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#size-the-next-run-from-this-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Size the next run from this one
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-flow-as-srun-steps-inside-an-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same flow as srun steps inside an allocation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="tutorial-3-run-the-same-flow-on-slurm-without-changing-it">Tutorial 3: run the same flow on SLURM without changing it<a class="headerlink" href="#tutorial-3-run-the-same-flow-on-slurm-without-changing-it" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-03 22:37 MST</p>
+<p>In this tutorial we take the <code>flow.py</code> as tutorial 2 left it and run
+it, unchanged, on a SLURM cluster: we submit it and let the driver
+exit, watch the queue, and let the next plan take in what the jobs
+did. Then we
+fan a pipeline out over several inputs with <code>f.map</code>, which becomes one
+job array, throttle it, cancel part of it, and resume. Last, we run
+the same flow again as <code>srun</code> steps inside an allocation. It takes
+about forty-five minutes on an idle cluster, and longer where a job
+waits in the queue.</p>
+<p><strong>Where the output shown here came from.</strong> Every output below was
+pasted from a run against a real SLURM 23.11.4 cluster of one node (4
+cpus, 16 GB), with <code>slurmctld</code>, <code>slurmd</code>, and <code>slurmdbd</code> keeping
+accounting in MariaDB, set up by hand in a container on 2026-09-26
+from the one-node configuration the ci slurm job uses. In ci, the
+same blocks run against a stubbed scheduler (<code>tests/docs/run_tutorials.py</code>)
+whose <code>sbatch</code> runs each job to completion before it returns: ci
+checks that every command works and prints its stable lines, but a
+stub has no queue, so the job ids, the timings, and every state other
+than done are the real cluster's alone.</p>
+<h2 id="before-we-start">Before we start<a class="headerlink" href="#before-we-start" title="Permanent link">&para;</a></h2>
+<p>We need a cluster where we can <code>sbatch</code>, and a flow directory the
+compute nodes can see: the jobs import the flow file and read and
+write its outputs where it lives, so it belongs in home or a project
+directory, not in a login node's <code>/tmp</code>. Partition and account are
+facts about the site, not the flow; if the site needs them, we set
+them once per shell (<code>docs/getting-started.md</code>, A first flow):</p>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SBATCH_PARTITION</span><span class="o">=</span>PARTITION<span class="w"> </span><span class="nv">SBATCH_ACCOUNT</span><span class="o">=</span>ACCOUNT
+<span class="nb">export</span><span class="w"> </span><span class="nv">SALLOC_PARTITION</span><span class="o">=</span>PARTITION<span class="w"> </span><span class="nv">SALLOC_ACCOUNT</span><span class="o">=</span>ACCOUNT
+</code></pre></div>
+<p>with the site's names in place of the two words in capitals. <code>sbatch</code>
+reads the first pair and <code>salloc</code>, which the last section uses, reads
+the second: with only the first set, <code>salloc</code> asks for the default
+partition and charges the default account.</p>
+<p>Three more things are true of a shared cluster and of no laptop:</p>
+<ul>
+<li><strong>A login node is shared.</strong> Plain <code>gb run</code> takes every cpu of the
+  node it is on but two, so on a login node we say <code>gb run --jobs 2</code>,
+  or submit (<code>--executor slurm</code>), which runs nothing there.</li>
+<li><strong>The data goes where the flow is.</strong> A flow's outputs are packed,
+  one file each, into the flow directory, which here is in home and
+  counts against its quota. For large outputs we set <code>f.pack = False</code>
+  in <code>build(f)</code>: the headers stay in the flow directory and the
+  binaries go to <code>GB_DATAPATH</code> on scratch (<code>docs/getting-started.md</code>,
+  A first flow).</li>
+<li><strong>A home served by NFS shows new files late.</strong> A file a compute
+  node has just written can stay invisible on the login node for up to
+  a minute, and the engine does not yet wait for it (issue 233 in the
+  project's tracker). Two notes below say what that does to this
+  tutorial; a flow directory on a parallel filesystem does not have
+  the problem.</li>
+</ul>
+<p>The cluster above needed neither variable. From the root of the built
+checkout, we set up as before and copy tutorial 2's flow as that
+tutorial left it (its two edits included):</p>
+<!-- session: slurm -->
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools, and the gb verbs</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/03<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/03
+cp<span class="w"> </span>../02/flow.py<span class="w"> </span>.
+</code></pre></div>
+<p>The jobs inherit the environment <code>gb run</code> submits them from, which
+is <code>sbatch</code>'s default; that is how they find the tools, through the
+launcher's <code>GB_BIN</code> or through <code>PATH</code>.</p>
+<h2 id="submit-and-let-the-driver-exit">Submit, and let the driver exit<a class="headerlink" href="#submit-and-let-the-driver-exit" title="Permanent link">&para;</a></h2>
+<p><code>--executor slurm</code> plans the flow as <code>gb run</code> always does, then
+submits one <code>sbatch</code> per task that needs rebuilding, each waiting on
+its producers with <code>--dependency=afterok</code>, and exits:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>submitted 3 job(s): gather=59 filtered=60 figure=61
+logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue drains to see what completed
+</code></pre></div>
+<!-- expect: submitted 3 job(s): gather= -->
+
+<p>Nothing of ours is running now. Each job runs a worker that executes
+exactly one task, writes its output and sidecar, and drops a record
+into <code>.gabbro/pending/</code>; it never opens the cache, which has one
+writer, the driver (ADR 0011). We can close the terminal here and
+lose nothing.</p>
+<p>The job scripts are ordinary files, and they are where the task's
+<code>Resources</code> become <code>#SBATCH</code> lines. This flow states none, so every
+task takes the defaults, one cpu, 4 GB, one hour:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>grep<span class="w"> </span>-e<span class="w"> </span><span class="s1">'--cpus'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--mem'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--time'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--requeue'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'--kill'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>.gabbro/slurm/filtered.sb
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=01:00:00
+#SBATCH --requeue
+#SBATCH --kill-on-invalid-dep=yes
+</code></pre></div>
+<p><code>--requeue</code> lets SLURM requeue a job lost to a node failure or a
+preemption (a nonzero exit is never requeued), and
+<code>--kill-on-invalid-dep=yes</code> removes a job whose producer failed or
+was cancelled instead of leaving it waiting forever.</p>
+<h2 id="watch-the-queue">Watch the queue<a class="headerlink" href="#watch-the-queue" title="Permanent link">&para;</a></h2>
+<p><code>gb status</code> answers per task from the cache first and the scheduler
+second: a task the plan would not run is <code>done</code> whatever the queue
+says, and only for the rest does it ask <code>squeue</code> and <code>sacct</code>:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>squeue<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span>
+gb<span class="w"> </span>status
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>             JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+                61        ci gb:figur     root PD       0:00      1 (Dependency)
+                60        ci gb:filte     root PD       0:00      1 (Dependency)
+                59        ci gb:gathe     root PD       0:00      1 (None)
+running     gather              59       0:01              vm
+pending     filtered            60  Dependency
+pending     figure              61  Dependency
+1 running, 2 pending
+</code></pre></div>
+<p>Once our jobs have left the queue, the next driving verb (<code>gb plan</code>,
+<code>gb why</code>, <code>gb run</code>) absorbs the records the jobs left: it hashes each
+output again, folds the ones that match into the cache, and discards
+any that do not, which costs a rebuild and never a stale result. We
+wait until <code>gb status</code> shows none of our tasks pending or running,
+then plan:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span>gb<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-qE<span class="w"> </span><span class="s1">'^(pending|running) '</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">5</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+gb<span class="w"> </span>plan
+gb<span class="w"> </span>status
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>ok    gather
+ok    filtered
+ok    figure
+0 of 3 task(s) would run
+done        gather              59   00:00:01       3.46M  vm
+done        filtered            60   00:00:00       3.48M  vm
+done        figure              61   00:00:01        3.6M  vm
+3 done
+</code></pre></div>
+<!-- expect: 0 of 3 task(s) would run -->
+<!-- expect: 3 done -->
+
+<p>The loop asks <code>gb status</code>, which looks up this flow's jobs and no
+others, so an interactive allocation or another flow's jobs in our
+queue do not keep it waiting, as <code>squeue -u "$USER"</code> would. Where the
+site keeps accounting, <code>gb status</code> also writes each job's peak memory
+into its sidecar (<code>max_rss_mb</code>), which is what <code>gb resources suggest</code>
+reads later.</p>
+<p><strong>On an NFS home</strong>, wait a minute after the queue drains before the
+first <code>gb status</code> or <code>gb plan</code>, where the loop above does not. Asked
+in the first seconds after a short job ends, either one finds the job
+finished and its output not yet visible, drops the job's record, and
+from then on reports the task as <code>unverified</code> and the plan as <code>run
+... this task has not run before</code>, although the output and its
+sidecar are in the directory and correct. Nothing is lost but the
+record: the next <code>gb run --executor slurm</code> runs that task again.</p>
+<p>A resubmission now finds nothing to do:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>nothing to submit; everything is up to date
+</code></pre></div>
+<p>That is the whole of "without changing it": the flow file that ran
+on the laptop in tutorial 2 ran here as three jobs, and the cache
+agrees with what they made.</p>
+<h2 id="fan-out-fmap-becomes-one-array">Fan out: <code>f.map</code> becomes one array<a class="headerlink" href="#fan-out-fmap-becomes-one-array" title="Permanent link">&para;</a></h2>
+<p>Most real flows apply one pipeline to many inputs, one shot gather
+after another. <code>f.map</code> declares that: one task per element, each with
+its own key, output, and sidecar, grouped so that the SLURM executor
+submits the group as one <code>sbatch --array</code> rather than one job each.
+We write a second flow in a directory of its own, beside tutorial
+3's rather than inside it: <code>gb clean</code> counts every sidecar below the
+flow's directory as that flow's business, so a flow inside another
+flow's directory would have its outputs listed as the outer flow's
+orphans. It records the
+gather four times with independent noise, filters every recording in
+one map, and averages the four; averaging <span class="arithmatex">\(N\)</span> recordings with
+independent noise divides the noise's standard deviation by
+<span class="arithmatex">\(\sqrt{N}\)</span>, so the mean is twice as clean as any one of them.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/03-map<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/03-map
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+<span class="c1">## the gather of tutorial 2, recorded nrec times with independent noise</span>
+<span class="n">tx</span>     <span class="o">=</span> <span class="s1">'sqrt(0.16+(x2/2)^2)'</span>          <span class="c1"># [s] t0 = 0.4 s, v = 2 km/s</span>
+<span class="n">arg</span>    <span class="o">=</span> <span class="sa">f</span><span class="s1">'(pi*20*(x1-</span><span class="si">{</span><span class="n">tx</span><span class="si">}</span><span class="s1">))^2'</span>         <span class="c1"># ricker argument at 20 Hz</span>
+<span class="n">ricker</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'(1-2*</span><span class="si">{</span><span class="n">arg</span><span class="si">}</span><span class="s1">)*exp(-</span><span class="si">{</span><span class="n">arg</span><span class="si">}</span><span class="s1">)'</span>
+<span class="n">nrec</span>   <span class="o">=</span> <span class="mi">4</span>                              <span class="c1"># recordings</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">recs</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="sa">f</span><span class="s1">'rec</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">.rsf'</span><span class="p">,</span>
+                  <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">math</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">d1</span><span class="o">=</span><span class="mf">0.004</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">48</span><span class="p">,</span> <span class="n">d2</span><span class="o">=</span><span class="mf">0.025</span><span class="p">,</span>
+                                   <span class="n">label2</span><span class="o">=</span><span class="s1">'Offset'</span><span class="p">,</span> <span class="n">unit2</span><span class="o">=</span><span class="s1">'km'</span><span class="p">,</span>
+                                   <span class="n">result</span><span class="o">=</span><span class="n">ricker</span><span class="p">),</span>
+                            <span class="n">T</span><span class="o">.</span><span class="n">noise</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="n">i</span><span class="p">,</span> <span class="n">var</span><span class="o">=</span><span class="mf">0.04</span><span class="p">)])</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">nrec</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="n">filt</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="s1">'filt-</span><span class="si">{stem}</span><span class="s1">.rsf'</span><span class="p">,</span> <span class="n">recs</span><span class="p">,</span>
+                 <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">250</span><span class="p">),</span> <span class="n">T</span><span class="o">.</span><span class="n">bandpass</span><span class="p">(</span><span class="n">flo</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">fhi</span><span class="o">=</span><span class="mi">30</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'mean.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="n">filt</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">nrec</span><span class="p">))])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="s1">'mean'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'mean.rsf'</span><span class="p">])</span>
+</code></pre></div>
+<p><code>f.map</code> names its tasks after the group and the element's index
+(<code>filt-0</code> to <code>filt-3</code>) and its outputs from the template
+(<code>filt-rec1.rsf</code> to <code>filt-rec4.rsf</code>). <code>f.result</code> names a group of
+outputs that <code>gb status</code> reports on. We submit with a throttle of two,
+so at most two elements of the array run at once:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm<span class="w"> </span>--throttle<span class="w"> </span><span class="m">2</span>
+grep<span class="w"> </span>-e<span class="w"> </span><span class="s1">'--array'</span><span class="w"> </span>.gabbro/slurm/filt@0.sb
+squeue<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>submitted 9 job(s): rec1=174 rec2=175 rec3=176 rec4=177 filt-0=178_0 filt-1=178_1 filt-2=178_2 filt-3=178_3 mean=179
+logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue drains to see what completed
+#SBATCH --array=0-3%2
+             JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+               179        ci  gb:mean     root PD       0:00      1 (Dependency)
+       178_[0-3%2]        ci  gb:filt     root PD       0:00      1 (None)
+               177        ci  gb:rec4     root PD       0:00      1 (None)
+               176        ci  gb:rec3     root PD       0:00      1 (None)
+               175        ci  gb:rec2     root PD       0:00      1 (None)
+               174        ci  gb:rec1     root PD       0:00      1 (None)
+</code></pre></div>
+<!-- expect: submitted 9 job(s): rec1= -->
+<!-- expect: #SBATCH --array=0-3%2 -->
+
+<p>Nine tasks went out as six submissions: four plain jobs for the
+recordings, one array of four for the filter, and one job for the
+mean. The array waits on all four recordings together, with one
+<code>afterok</code> on the array as a whole, and the mean waits on the array.
+Arrays are cut at the site's <code>MaxArraySize</code> (read from <code>scontrol</code>),
+so a map over ten thousand gathers is ten submissions, not ten
+thousand.</p>
+<h2 id="cancel-part-of-it-and-resume">Cancel part of it, and resume<a class="headerlink" href="#cancel-part-of-it-and-resume" title="Permanent link">&para;</a></h2>
+<p>We change our mind about the second recording. <code>gb cancel --targets</code>
+cancels the jobs of the tasks named and of everything downstream of
+them, since a job waiting on a cancelled producer could never start.
+On an idle cluster these jobs run for about a second each, so the
+command has to follow the submission at once to find anything still
+queued; typed a few seconds later it reports jobs that had already
+finished, and the table below then shows every task done:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>cancel<span class="w"> </span>--targets<span class="w"> </span>rec2.rsf
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>cancelled 3 job(s): 175 178_1 179
+</code></pre></div>
+<!-- expect: cancel -->
+
+<p>Three jobs: the recording, its element of the array, and the mean.
+<code>gb cancel</code> asks the queue first and cancels only what it still
+holds. On an idle cluster the jobs may have ended before we typed the
+command; it then cancels nothing and says so, <code>nothing to cancel;
+every job has ended: 175 178_1 179</code>, the status below reads <code>done</code>
+for every task, and the resume has nothing to submit. A job that had
+ended beside others that had not is named on a line of its own,
+<code>already ended, not cancelled</code>.
+The scheduler then goes one step further than the three we asked for.
+The array waits on all four recordings as one dependency, so when
+<code>rec2</code> is gone the array's dependency can never be met and
+<code>--kill-on-invalid-dep</code> removes the array's other three elements as
+well:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span>gb<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-qE<span class="w"> </span><span class="s1">'^(pending|running) '</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">5</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+gb<span class="w"> </span>status
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>done        rec1             174   00:00:01       3.26M  vm
+failed      rec2             175  cancelled exit 0:0; see .gabbro/logs/rec2/
+done        rec3             176   00:00:01       3.34M  vm
+done        rec4             177   00:00:01       3.27M  vm
+failed      filt-0         178_0  cancelled exit 0:0; see .gabbro/logs/filt/
+unknown     filt-1         178_1  not queued and no verified result; see .gabbro/logs/filt/
+failed      filt-2         178_2  cancelled exit 0:0; see .gabbro/logs/filt/
+failed      filt-3         178_3  cancelled exit 0:0; see .gabbro/logs/filt/
+failed      mean             179  cancelled exit 0:0; see .gabbro/logs/mean/
+3 done, 5 failed, 1 unknown
+result mean: 0 of 1 up to date
+</code></pre></div>
+<p>Two things in that table are worth reading carefully. The recordings
+that finished are <code>done</code>, from the cache, and stay done. The three
+elements the scheduler removed while they waited come back from
+<code>sacct</code> as one compressed row for the whole array (here
+<code>178_[0,2-3%2]|CANCELLED</code>), which <code>gb status</code> expands into its
+elements, so they read as cancelled. The element <code>gb cancel</code> removed
+itself, <code>filt-1</code>, has no row in <code>sacct</code> at all on this cluster, so
+<code>gb status</code> says what it does know, that nothing is queued and
+nothing was recorded: <code>unknown</code>. The verdict that matters is the same
+either way: none of them is done.</p>
+<p>Resuming is running the same command again. The plan decides what is
+missing and submits only that:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm<span class="w"> </span>--throttle<span class="w"> </span><span class="m">2</span>
+<span class="k">while</span><span class="w"> </span>gb<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-qE<span class="w"> </span><span class="s1">'^(pending|running) '</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">5</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+gb<span class="w"> </span>plan
+gb<span class="w"> </span>status
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>submitted 6 job(s): rec2=180 filt-0=181_0 filt-1=181_1 filt-2=181_2 filt-3=181_3 mean=182
+logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue drains to see what completed
+ok    rec1
+ok    rec2
+ok    rec3
+ok    rec4
+ok    filt-0
+ok    filt-1
+ok    filt-2
+ok    filt-3
+ok    mean
+0 of 9 task(s) would run
+done        rec1             174   00:00:01       3.26M  vm
+done        rec2             180   00:00:01       3.37M  vm
+done        rec3             176   00:00:01       3.34M  vm
+done        rec4             177   00:00:01       3.27M  vm
+done        filt-0         181_0   00:00:00       3.33M  vm
+done        filt-1         181_1   00:00:00       3.26M  vm
+done        filt-2         181_2   00:00:00       3.21M  vm
+done        filt-3         181_3   00:00:00       3.23M  vm
+done        mean             182   00:00:00       3.21M  vm
+9 done
+result mean: 1 of 1 up to date
+</code></pre></div>
+<!-- expect: 0 of 9 task(s) would run -->
+<!-- expect: 9 done -->
+<!-- expect: result mean: 1 of 1 up to date -->
+
+<p>The three recordings that had finished were not resubmitted; the one
+we cancelled was, with the whole array and the mean behind it.</p>
+<h2 id="size-the-next-run-from-this-one">Size the next run from this one<a class="headerlink" href="#size-the-next-run-from-this-one" title="Permanent link">&para;</a></h2>
+<p><code>gb resources suggest</code> reads the peak memory <code>gb status</code> scraped into
+the sidecars and the wall times the engine recorded, and prints
+<code>sbatch</code> values with headroom, per task or per mapped group (sized by
+its widest and longest element):</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>resources<span class="w"> </span>suggest
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>unit  runs    peak rss   mem now   suggest   longest  time now  suggest
+rec1     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+rec2     1        3.4M        4G       64M      0.0s  01:00:00  00:05:00
+rec3     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+rec4     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+filt     4        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+mean     1        3.2M        4G       64M      0.0s  01:00:00  00:05:00
+</code></pre></div>
+<!-- expect: unit  runs    peak rss   mem now   suggest   longest  time now  suggest -->
+
+<p>The suggestion is printed, never applied; putting it into the flow
+is a <code>Resources(mem='64M', time='00:05:00')</code> we write ourselves.
+These jobs last about a second, no longer than the accounting's
+sampling interval (one second on this cluster), so the peaks shown, a
+few MB for a python worker, are under-reported; the floors (64M, five
+minutes) are what absorb that.</p>
+<h2 id="the-same-flow-as-srun-steps-inside-an-allocation">The same flow as srun steps inside an allocation<a class="headerlink" href="#the-same-flow-as-srun-steps-inside-an-allocation" title="Permanent link">&para;</a></h2>
+<p>The other way to use a cluster is to hold an allocation and run the
+driver inside it: <code>--executor srun</code> keeps the driver alive and starts
+each task as an <code>srun</code> step, the local pool's scheduling with the
+allocation's cpus as the budget. It suits many short tasks, where
+queueing one job per task costs more than the tasks. We clean
+tutorial 2's flow and run it that way:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/03
+gb<span class="w"> </span>clean
+salloc<span class="w"> </span>-n1<span class="w"> </span>-c4<span class="w"> </span>--time<span class="o">=</span><span class="m">00</span>:10:00<span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>srun
+gb<span class="w"> </span>status
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>removed 6 file(s)
+salloc: Granted job allocation 74
+3 task(s) ran as srun steps of job 74, 0 up to date
+salloc: Relinquishing job allocation 74
+done        gather            74.0   00:00:00       3.32M  vm
+done        filtered          74.1   00:00:01        3.3M  vm
+done        figure            74.2   00:00:00        3.2M  vm
+3 done
+3 sidecar(s) amended from sacct
+</code></pre></div>
+<!-- expect: 3 task(s) ran as srun steps of job -->
+<!-- expect: 3 done -->
+
+<p>At many sites a command given to <code>salloc</code> runs on the node <code>salloc</code>
+was typed on, the login node, while the steps run on the allocation's
+node. <strong>On an NFS home</strong> that driver can look for an output the step
+has just written, not see it yet, and stop with a traceback that ends
+<code>FileNotFoundError: [Errno 2] No such file or directory:
+'gather.rsf'</code>. It did so every time on the cluster where this note
+was made. Running the driver inside a batch job, on the node that
+writes the files, avoids it; this script ran there, from the same
+home, and the flow was up to date afterwards:</p>
+<div class="language-sh highlight"><pre><span></span><code><span class="ch">#!/bin/sh</span>
+<span class="c1">#SBATCH --job-name=gb-driver</span>
+<span class="c1">#SBATCH --ntasks=1</span>
+<span class="c1">#SBATCH --cpus-per-task=1</span>
+<span class="c1">#SBATCH --mem=1G</span>
+<span class="c1">#SBATCH --time=00:10:00</span>
+<span class="c1">#SBATCH --output=driver-%j.out</span>
+gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>srun
+</code></pre></div>
+<p>It is submitted with <code>sbatch</code> from the flow directory, from a shell
+where <code>gb</code> is on <code>PATH</code> and the partition and account are set as
+above. <code>--cpus-per-task</code> is the budget the steps share, so a larger
+flow asks for more, and the memory and the time are the whole run's.</p>
+<p>The two executors are opposites on purpose. Under <code>sbatch</code> the driver
+exits and nothing is lost if the login session drops; under <code>srun</code>
+the steps are the driver's children, so it has to stay up (inside
+<code>salloc</code>, or inside an <code>sbatch</code> script that runs <code>gb run --executor
+srun</code>), and in return there is no queue wait between tasks and no
+record to absorb, since the driver records each result itself. The
+step ids (<code>74.0</code> and on) go into the sidecars as the job that made
+each output.</p>
+<h2 id="where-next">Where next<a class="headerlink" href="#where-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>docs/guide/resources-and-executors.md</code> covers <code>Resources</code>, the
+  local budget, the thread count, and every executor in one place.</li>
+<li><code>docs/tutorials/04-first-tool.md</code> writes a new tool, which a flow
+  can call the moment it is built.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../02-first-flow/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Tutorial 2: run your first flow locally">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Tutorial 2: run your first flow locally
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../04-first-tool/" class="md-footer__link md-footer__link--next" aria-label="Next: Tutorial 4: write your first tool">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Tutorial 4: write your first tool
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

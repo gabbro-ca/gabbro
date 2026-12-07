@@ -1,0 +1,2817 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/m8r-differences/">
+      
+      
+        <link rel="prev" href="../migrating/build-file-to-flow/">
+      
+      
+        <link rel="next" href="../help/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Where the tools differ from their Madagascar counterparts - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../theme/site.css">
+    
+      <link rel="stylesheet" href="../theme/palette.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#where-the-tools-differ-from-their-madagascar-counterparts" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Where the tools differ from their Madagascar counterparts
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#grammar-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar and defaults
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parameters-with-another-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters with another name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strictness-the-reference-lacks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Strictness the reference lacks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#numerics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numerics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-binary-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the binary goes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#header-cosmetics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header cosmetics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#formats-and-plotting-phase-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Formats and plotting (phase 6)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flow-engine-replaces-sconstruct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flow engine replaces SConstruct
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#grammar-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar and defaults
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parameters-with-another-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters with another name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strictness-the-reference-lacks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Strictness the reference lacks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#numerics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numerics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-binary-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the binary goes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#header-cosmetics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Header cosmetics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#formats-and-plotting-phase-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Formats and plotting (phase 6)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flow-engine-replaces-sconstruct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flow engine replaces SConstruct
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="where-the-tools-differ-from-their-madagascar-counterparts">Where the tools differ from their Madagascar counterparts<a class="headerlink" href="#where-the-tools-differ-from-their-madagascar-counterparts" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-06 14:58 MST</p>
+<p>For anyone porting a pipeline. Each entry is a deliberate decision,
+recorded here so nothing surprises silently; the reasoning behind
+each, and the ruling on it, is ADR 0025
+(<code>docs/adr/0025-reference-departures-recorded.md</code>). Everything not
+listed here follows the behavior the reference binaries show,
+verified black-box during development.</p>
+<h2 id="grammar-and-defaults">Grammar and defaults<a class="headerlink" href="#grammar-and-defaults" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Standard input joins <code>cat</code>, <code>add</code>, and <code>interleave</code> only where a
+  <code>-</code> names it.</strong> The reference binaries pull stdin in automatically
+  whenever it is not a terminal, which makes a forgotten redirect a
+  silent extra input. Ported calls need the <code>-</code> added:
+  <code>... | gbcat axis=2 - b.rsf</code>. A call left without it runs on its
+  named files alone, and what was piped in is not read: the output
+  and the exit status are those of the named files, and when a pipe
+  or a file is on the standard input the tool says so in one line on
+  stderr (<code>cat: the standard input is a pipe and no - names it, so it
+  is not read</code>). It says nothing for <code>/dev/null</code>, a terminal or a
+  closed standard input.</li>
+<li><strong><code>reverse</code> flips axis 1 by default</strong> (<code>which=1</code>); the reference
+  default is axis 2. Say <code>which=</code> explicitly when porting.</li>
+<li><strong><code>stack</code> takes one <code>op=</code> enum</strong>, <code>op=mean|sum|rms|min|max|prod|median</code>,
+  in place of the <code>norm=/rms=/min=/max=/prod=</code> flag family. The
+  default is the same mean over axis 2.</li>
+<li><strong><code>scale</code> refuses <code>dscale=</code> and <code>axis=</code> together</strong>; the reference
+  applies one and ignores the other.</li>
+<li><strong>A <code>cat</code>-created axis gets <code>d=1 o=0</code></strong> where the reference leaves
+  the keys unset.</li>
+<li><strong><code>sort</code> gained <code>absolute=n</code></strong> for a signed sort; the default
+  matches the reference, sorted magnitudes.</li>
+<li><strong><code>spike</code> and <code>add</code> cap their comma lists</strong> at <code>nsp=</code> and the
+  input count rather than silently ignoring extras; a list shorter
+  than that repeats its last entry, as the reference does.</li>
+<li>
+<p><strong><code>math</code> takes <code>result=</code> for the expression</strong> (<code>expr=</code> is the
+  traditional synonym), so its destination takes all five forms
+  like every other tool, <code>-o</code>/<code>--output</code> included; <code>output=</code> here
+  is the destination, as it is everywhere else. A ported <code>sfmath</code>
+  call needs the one-word edit.</p>
+</li>
+<li>
+<p><strong><code>taper</code> is the end-taper tool</strong> (the counterpart spells it
+  <code>costaper</code> with <code>nw&lt;k&gt;=</code>): <code>len&lt;k&gt;=</code> samples per end, the shape an
+  explicit <code>type=hann|linear</code>, and <code>beg=</code>/<code>end=</code> choose the ends. No
+  sample is multiplied by zero, and a taper longer than the axis is
+  refused rather than folded.</p>
+</li>
+<li><strong><code>agc</code> defines its edges and its silences</strong>: the rms window is
+  <code>smooth</code>'s <code>rect&lt;k&gt;=</code> grammar, all named axes multiplying into one
+  box, the box clips at the ends of each axis (no mirror, no repeat),
+  a silent window gives 0 rather than inf or nan, and <code>level=</code> names
+  the rms the output is scaled to. A window of one sample and a
+  window wider than its axis are both refused.</li>
+<li><strong><code>gain</code> is the t-power family alone</strong>: <code>tpow=</code>, <code>epow=</code>, <code>gpow=</code>
+  along axis 1; clipping, windows, and normalization live in <code>clip</code>,
+  <code>agc</code>, and <code>scale</code>. A nonzero <code>tpow</code> gains a sample at t &lt;= 0 to
+  zero, never to inf or nan, and a call that changes nothing is
+  refused.</li>
+<li><strong><code>clip</code> is one tool for both ranges</strong>: <code>clip=c</code> is the symmetric
+  [-c, c], <code>lower=</code>/<code>upper=</code> the asymmetric or one-sided cases, and
+  the two grammars do not mix in one call (the counterpart splits
+  these across <code>clip</code> and <code>clip2</code>). An empty range and a call that
+  names no bound are refused.</li>
+<li><strong><code>threshold</code> takes <code>value=</code> and <code>mode=hard|soft</code></strong>: hard keeps a
+  sample exactly at the threshold, soft is Donoho's shrinkage. A
+  missing, negative, or zero <code>value=</code> is refused rather than passing
+  the data through unchanged.</li>
+<li><strong><code>mutter</code> is the linear mute only</strong>: t(x) = t0 + slope |x - x0|,
+  <code>v0=</code> the same line as a velocity (one spelling per call),
+  <code>inner=y</code> for the late side, <code>tlen=</code> a linear taper in time. The
+  hyperbolic option waits for <code>nmo</code>. A mute that names no line and
+  an input without an offset axis are refused.</li>
+<li><strong><code>resamp</code> is linear interpolation on an explicit grid</strong>: <code>d1=</code>
+  (required), <code>o1=</code>, <code>n1=</code>, all inside the input's span; a grid that
+  reaches outside is refused, never extrapolated. No antialias
+  filter is applied before decimation yet; the manual says so, and
+  the spectral family will provide the lowpass.</li>
+<li><strong><code>stretch</code> is one tool for the coordinate stretches</strong> (the
+  counterpart spreads them over the <code>*stretch</code> family): <code>rule=pow</code>
+  with <code>power=</code> covers t^2 and its relatives, <code>rule=log</code> the log
+  stretch, and the forward records the axis and rule as <code>stretch_</code>
+  keys so <code>inv=y</code> restores the grid as typed, the same bookkeeping
+  contract as <code>fft1</code>. An inverse whose parameters contradict the
+  recorded ones is refused.</li>
+<li><strong><code>wavelet</code> folds the wavelet generators into one tool</strong>:
+  <code>type=ricker</code> with <code>freq=</code>, <code>type=ormsby</code> with <code>f=f1,f2,f3,f4</code>,
+  peak <code>mag=</code> at <code>t0=</code> (the middle of the axis unless said). A peak
+  or corner frequency at or past the Nyquist of <code>d1=</code> is refused
+  rather than silently aliased, and each type refuses the other's
+  frequency parameter.</li>
+<li><strong><code>convolve</code> reads its lags from the filter's own axis</strong>: the
+  second input's <code>o1</code> is the first tap's lag (a causal filter starts
+  at 0, a zero-phase one at a negative origin) and must be on the
+  data's grid; the interval must match exactly; the output stays on
+  the input's grid with transient (zero) edges. There is no lag= or
+  mode= parameter to disagree with the file.</li>
+<li><strong><code>correlate</code> writes a true lag axis</strong>: 2 maxlag + 1 samples with
+  o1 = oa - ob - maxlag d, origins included, so the
+  autocorrelation peaks at lag zero and a shifted copy peaks at its
+  shift. The second input is one trace or the first's shape
+  exactly; anything between is refused, as is a maxlag past any
+  overlap.</li>
+<li><strong><code>histogram</code> is numpy.histogram on disk</strong>: n1= equal bins over
+  [min=, max=] (the data's extremes unless said), each bin
+  [edge, next) with the top one closed, int counts on a bin-centre
+  axis. Values outside an explicit range are dropped with a tally
+  on stderr; a constant input with no explicit range is refused.</li>
+<li><strong><code>quantile</code> takes <code>pct=</code> as a list</strong> and writes one float per
+  requested percentile, numpy.percentile's linear interpolation
+  between order statistics; <code>abs=y</code> ranks |x| for finding a clip.
+  There is no pclip-of-the-output shortcut; pipe the value where it
+  is needed.</li>
+<li><strong><code>bandpass</code> is zero phase, always</strong>: the Butterworth amplitude
+  response scales the trace's own spectrum, so no event moves;
+  there is no minimum-phase option. <code>flo=</code>/<code>fhi=</code> are corners at
+  1/sqrt(2), <code>nlo=</code>/<code>nhi=</code> the orders, and a call with no corner,
+  a corner at or past Nyquist, or an empty band is refused.</li>
+<li><strong><code>filter</code> is the piecewise-linear amplitude response</strong>: <code>f=</code> and
+  <code>a=</code> matched breakpoint lists, flat beyond the ends, zero phase.
+  Mismatched lists, unsorted or past-Nyquist frequencies, negative
+  amplitudes, and a response that is one constant everywhere (that
+  is <code>scale</code>) are refused.</li>
+<li><strong><code>envelope</code> and the quadrature share one tool</strong> (<code>hilbert=y</code>):
+  the analytic signal is built by the exact FFT weights, zero lag,
+  so there is no filter-length or reference-point parameter to
+  tune, and the quadrature of a cosine is the sine to machine
+  precision.</li>
+<li>
+<p><strong><code>deco</code> is the pef/deco pair in one tool</strong>: the prediction-error
+  filter is designed and applied in the same run (<code>nf=</code>, <code>gap=</code>,
+  <code>eps=</code>, <code>ensemble=y</code>), and the filter itself is not written out;
+  a <code>pef</code> that saves its filter can come when a consumer exists.
+  A dead trace stays dead, a singular solve is refused with the
+  advice to raise <code>eps=</code>, and a filter needing more lags than the
+  trace holds is refused before anything runs.</p>
+</li>
+<li>
+<p><strong><code>nmo</code> takes its velocity one way per call</strong>: one <code>v=</code> for the
+  gather or <code>vel=</code>, a single trace on the input's exact time axis
+  (same n1, d1, o1); a mismatched velocity axis is refused rather
+  than resampled. <code>str=</code> is the stretch mute as a plain ratio of
+  input to output time, 0 means none, and a time axis starting
+  before zero is refused.</p>
+</li>
+<li>
+<p><strong><code>inmo</code> shares <code>nmo</code>'s velocity grammar exactly</strong> and inverts
+  the moveout map on the trace's own grid; nmo then inmo is close,
+  not bit-exact, since both directions interpolate. A velocity that
+  rises from zero time makes the map
+  <span class="arithmatex">\(t(t_0) = \sqrt{t_0^2 + x^2 / v(t_0)^2}\)</span> fall before it rises, at
+  each offset past a small one. The map is then inverted from its
+  turn on (the last sample of its minimum), and the input samples
+  before the turn, the folded corner, are zeroed and counted: one
+  line on stderr gives their number, the offsets that fold, and the
+  zero-offset time the fold reaches at its deepest. That corner is
+  the far, shallow one that <code>nmo str=</code> usually mutes, so a gather
+  that <code>nmo</code> corrected with a <code>vel=</code> is put back with it from each
+  offset's earliest moveout time on. A map that rises everywhere is
+  inverted as before, with nothing on stderr. A map that turns back
+  once more past its minimum is refused, the offset and the time in
+  the message: that branch has no inverse either.
+  <em>Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
+  12:45 MST): the fold at the start of the map is zeroed and
+  counted. Before, a velocity whose moveout is non-monotone at any
+  offset was refused "rather than folded", which took every
+  velocity that rises from zero time. Zeroing the corner is a mute,
+  not a fold: each output time still reads one input time, and no
+  two input times are summed into it.</em></p>
+</li>
+<li>
+<p><strong><code>velan</code> writes semblance and nothing else</strong>: Neidell and
+  Taner's ratio over a <code>rect=</code> window with agc's clipped edges, a
+  window with no energy scoring 0 rather than nan. <code>v0=</code>, <code>dv=</code>,
+  <code>nv=</code> lay out the velocity axis explicitly and all must be given;
+  the panel's axis 2 carries "Velocity" with the unit composed from
+  the offset and time units when both are known.</p>
+</li>
+<li>
+<p><strong><code>dix</code> refuses instead of clamping</strong>: an rms profile whose Dix
+  difference goes negative is refused by trace and sample, never
+  squashed into a plausible-looking section; <code>inv=y</code> is the exact
+  discrete inverse, so <code>dix inv=y</code> then <code>dix</code> round-trips.</p>
+</li>
+<li>
+<p><strong><code>slant</code> is the stack and its exact adjoint</strong>, never a silent
+  approximate inverse: inv=y spreads with the stack's own weights
+  (the pair passes a dot-product test in the reference suite), the
+  rho filter is left to the frequency tools, and the forward
+  records the offset axis as <code>slant_</code> keys under the fft1
+  bookkeeping contract, contradictions refused.</p>
+</li>
+<li>
+<p><strong><code>pwd</code> speaks grid slope</strong>: the dip is time samples per trace
+  (one <code>p=</code> or a <code>dip=</code> file of the input's exact shape and axes,
+  one spelling per call), the shift a three-point Lagrange
+  interpolator exact through quadratics, and the last trace of a
+  panel is written as zero rather than wrapped or dropped.</p>
+</li>
+<li>
+<p><strong><code>dip</code> is one Gauss-Newton loop, stated plainly</strong>: the update
+  is smoothed over <code>rect1=</code>/<code>rect2=</code> boxes with agc's clipped
+  edges, stepped by at most one sample per trace per pass, clipped
+  to <code>pmax=</code>, and the slope field itself is then averaged over a
+  triangle of the same half-widths, so the estimate is a smooth
+  field and stays bounded: on clean data more passes leave it
+  where it is; on noisy data a small box can end by alternating
+  between two nearby fields, where a larger one settles. The loop
+  starts at <code>p0=</code>, which must lie inside the cap; the output is
+  grid slope, samples per trace, exactly what <code>pwd</code> and
+  <code>pwsmooth</code> read. The iteration is deterministic, and an
+  independent numpy rendition reproduces it where the loop
+  settles; where it alternates, the last digits depend on
+  rounding (fused multiply-adds).
+  <em>Amended 2026-12-03 21:29 MST (issue #250): the slope field is
+  averaged each pass. Before, only the update was averaged, over a
+  box, whose response is negative at some wavelengths; the error
+  at those wavelengths grew by about 1.2 a pass, and on a clean
+  plane wave the estimate was at the cap by 50 passes.</em>
+  <em>Amended 2026-12-05 21:24 MST (issue #250, on review): on the noisy plane
+  wave of the issue, the default <code>rect1=5 rect2=1</code> ends by
+  alternating between two fields that differ by up to about a
+  sample per trace at a few samples, while <code>rect1=10 rect2=5</code>
+  settles. Before, the same data spread to the cap.</em></p>
+</li>
+<li>
+<p><strong><code>pwsmooth</code> walks the dip pwd's way</strong>: a step from trace j to
+  j+1 adds trace j's slope at the walked position, the step back
+  subtracts it, the visited traces are read with the same
+  three-point shift, and the triangle renormalizes where the panel
+  edge clips it, so a constant stays constant and a plane wave at
+  its own dip passes through unchanged. The slope grammar is
+  <code>pwd</code>'s exactly.</p>
+</li>
+</ul>
+<h2 id="parameters-with-another-name">Parameters with another name<a class="headerlink" href="#parameters-with-another-name" title="Permanent link">&para;</a></h2>
+<p>The parameters of the reference programs that a ported call meets under
+another name here, or not at all. Checked on 2026-12-03 against the
+<code>--help</code> of the Madagascar 4.2 programs (names and defaults only; the
+read is logged in <code>PROVENANCE.md</code>). A parameter that has the same name
+on both sides is left out, unless its meaning differs.</p>
+<table>
+<thead>
+<tr>
+<th>program</th>
+<th>there</th>
+<th>here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bandpass</code></td>
+<td><code>nplo=</code>, <code>nphi=</code> (default 6 each)</td>
+<td><code>nlo=</code>, <code>nhi=</code> (default 4 each)</td>
+</tr>
+<tr>
+<td><code>bandpass</code></td>
+<td><code>phase=y</code>, minimum phase</td>
+<td>none: the filter is zero phase</td>
+</tr>
+<tr>
+<td><code>nmo</code>, <code>inmo</code></td>
+<td><code>velocity=</code> a file</td>
+<td><code>vel=</code> a file, or <code>v=</code> one velocity</td>
+</tr>
+<tr>
+<td><code>nmo</code>, <code>inmo</code></td>
+<td><code>half=y</code> (the default): axis 2 is half offset</td>
+<td>none: axis 2 is the full offset</td>
+</tr>
+<tr>
+<td><code>nmo</code>, <code>inmo</code></td>
+<td><code>offset=</code> a file of offsets</td>
+<td>none: offsets come from axis 2 (issue 285)</td>
+</tr>
+<tr>
+<td><code>mutter</code></td>
+<td><code>slope0=</code></td>
+<td><code>slope=</code>, or <code>v0=</code> as a velocity</td>
+</tr>
+<tr>
+<td><code>mutter</code></td>
+<td><code>tp=</code>, <code>slopep=</code> (the end of the taper)</td>
+<td><code>tlen=</code>, the taper's length in time</td>
+</tr>
+<tr>
+<td><code>mutter</code></td>
+<td><code>half=</code>, <code>hyper=</code>, <code>offset=</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>headermath</code></td>
+<td><code>output=</code> the expression</td>
+<td><code>expr=</code>; <code>output=</code> here names the output file, as on every tool</td>
+</tr>
+<tr>
+<td><code>headermath</code></td>
+<td><code>key=</code>, <code>segy=</code></td>
+<td>none: the output is one value per trace</td>
+</tr>
+<tr>
+<td><code>math</code></td>
+<td><code>output=</code> the expression, <code>type=complex</code></td>
+<td><code>result=</code> (or <code>expr=</code>); real data only</td>
+</tr>
+<tr>
+<td><code>dd</code></td>
+<td><code>format=</code>, <code>line=</code> (text output)</td>
+<td><code>form=ascii</code>, and <code>gbdisfil number=</code> for the layout</td>
+</tr>
+<tr>
+<td><code>dd</code></td>
+<td><code>ibm=y</code></td>
+<td>none: <code>gbconvert</code> reads and writes IBM floats</td>
+</tr>
+<tr>
+<td><code>disfil</code></td>
+<td><code>col=</code></td>
+<td><code>number=</code></td>
+</tr>
+<tr>
+<td><code>envelope</code></td>
+<td><code>hilb=y</code></td>
+<td><code>hilbert=y</code>; there is no <code>phase=</code></td>
+</tr>
+<tr>
+<td><code>fft1</code></td>
+<td><code>sym=y</code>, symmetric scaling</td>
+<td><code>norm=ortho</code></td>
+</tr>
+<tr>
+<td><code>slant</code></td>
+<td><code>adj=y</code> makes the tau-p panel</td>
+<td>the default makes it; <code>inv=y</code> goes back to offset</td>
+</tr>
+<tr>
+<td><code>sort</code></td>
+<td><code>ascmode=y</code></td>
+<td><code>order=asc</code></td>
+</tr>
+<tr>
+<td><code>histogram</code></td>
+<td><code>o1=</code>, <code>d1=</code> of the bins</td>
+<td><code>min=</code>, <code>max=</code> and <code>n1=</code></td>
+</tr>
+<tr>
+<td><code>quantile</code></td>
+<td><code>pclip=</code> one percentage</td>
+<td><code>pct=</code>, a list of percentages</td>
+</tr>
+<tr>
+<td><code>scale</code>, <code>threshold</code></td>
+<td><code>pclip=</code></td>
+<td>none: read the value with <code>gbquantile</code> and pass it</td>
+</tr>
+<tr>
+<td><code>grey</code>, <code>wiggle</code>, <code>graph</code></td>
+<td><code>pclip=99</code></td>
+<td><code>clip=0.99</code>, a fraction</td>
+</tr>
+<tr>
+<td><code>grey</code>, <code>wiggle</code></td>
+<td><code>clip=</code> an amplitude</td>
+<td>none: <code>clip=</code> here is the fraction above</td>
+</tr>
+<tr>
+<td><code>grey</code>, <code>graph</code></td>
+<td><code>color=</code></td>
+<td><code>cmap=</code>, a matplotlib name (<code>grey</code> only)</td>
+</tr>
+<tr>
+<td><code>grey</code>, <code>wiggle</code>, <code>graph</code></td>
+<td><code>scalebar=</code>, <code>allpos=</code>, <code>bias=</code>, <code>minval=</code>, <code>maxval=</code>, <code>transp=</code>, <code>yreverse=</code>, <code>xreverse=</code>, <code>title=</code> and the rest of the frame</td>
+<td><code>title=</code> alone; the rest is matplotlib through <code>gabbro.plot</code> (<code>docs/guide/looking-at-data.md</code>)</td>
+</tr>
+<tr>
+<td><code>add</code></td>
+<td><code>abs=</code>, <code>log=</code>, <code>sqrt=</code>, <code>exp=</code></td>
+<td>none: <code>gbmath</code></td>
+</tr>
+<tr>
+<td><code>cat</code></td>
+<td><code>order=</code>, <code>space=</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>spike</code></td>
+<td><code>l#=</code>, <code>p#=</code> (plane spikes)</td>
+<td>none: <code>gbmath</code></td>
+</tr>
+<tr>
+<td><code>window</code></td>
+<td><code>d#=</code></td>
+<td>none: <code>j#=</code></td>
+</tr>
+<tr>
+<td><code>dix</code></td>
+<td><code>rect#=</code>, <code>niter=</code>, <code>weight=</code></td>
+<td>none: the inversion is direct</td>
+</tr>
+<tr>
+<td><code>pwsmooth</code></td>
+<td><code>ns=</code></td>
+<td><code>rect=</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="strictness-the-reference-lacks">Strictness the reference lacks<a class="headerlink" href="#strictness-the-reference-lacks" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A value must parse as its declared type.</strong> <code>n1=10.5</code>, <code>n1=abc</code>,
+  and <code>n1=2147483648</code> are refused at parse time, naming the value;
+  the reference quietly takes a default. <code>n1 = 10</code> with spaces is
+  refused with the spelling that works.</li>
+<li><strong>An integer parameter takes digits only.</strong> <code>n1=1e2</code> and
+  <code>n1=100.0</code> are refused; an int is an int. A float parameter takes
+  an integer literal or an exponent (<code>d1=1</code>, <code>d1=1e-3</code>) and the
+  header gets the value in positional form (<code>d1=0.001</code>).</li>
+<li>
+<p><strong>An output that is also an input is refused</strong>, by every tool and by
+  the flow engine at declaration, before anything is opened or
+  truncated; a file a parameter names is an input too (the manual
+  marks the parameter <code>file in</code>: <code>nmo vel=</code>, <code>eikonal recs=</code>,
+  <code>velbody coord=</code>; or <code>math</code> binds it to a name), and a
+  side output a parameter names, marked <code>file out</code> (<code>trendout=</code>,
+  <code>residout=</code>), may be neither an input nor the output, nor the file
+  of another side output of the call. Three parameters of <code>convert</code>
+  are read by one direction of a conversion and written by the
+  other, and are marked neither: <code>hdr=</code>, which <code>convert</code> holds to a
+  rule of its own, and <code>text=</code> and <code>xtext=</code>, which it does not
+  compare.</p>
+</li>
+<li>
+<p><strong><code>put</code> never resizes</strong>: the axes it writes must multiply to the
+  element count the binary holds, and the keys that describe the
+  binary itself (<code>in=</code>, <code>esize=</code>, <code>data_format=</code>) are refused; <code>dd</code>
+  changes those.</p>
+</li>
+<li><strong>Selections are validated before anything is written.</strong> A
+  <code>window</code>, <code>cut</code>, or <code>pad</code> that reaches outside the input, selects
+  nothing, or names an axis the input lacks is refused with nothing
+  left behind, where the reference tool can exit nonzero after
+  writing a corrupt header.</li>
+<li><strong>An input with more axes than the frame is a refused mismatch</strong>
+  in <code>cat</code>, <code>add</code>, <code>interleave</code>, and <code>math</code>, never silently
+  truncated.</li>
+<li><strong>Most compute tools are float-only</strong> and say "run dd first"
+  rather than converting on the fly.</li>
+<li><strong>The arithmetic tools take real data only.</strong> <code>math</code>, <code>add</code> and
+  <code>scale</code> refuse a complex file, as every tool that takes real data
+  does. To complex data the refusal does not say "run dd first": it
+  says that complex data is not taken and that <code>gbdd type=float</code>
+  would keep only the real part. <code>gbdd</code> itself says in one line on
+  stderr when it drops an imaginary part. In place of arithmetic on
+  a spectrum, <code>gbpsd</code> gives a power spectrum and <code>gbcorrelate</code> stands
+  in for a conjugate product, each from the real traces;
+  <code>gbfft1 inv=y</code> takes a spectrum back to traces; and in python the
+  array is complex and numpy does the rest
+  (<code>docs/guide/python-cookbook.md</code>).</li>
+</ul>
+<h2 id="numerics">Numerics<a class="headerlink" href="#numerics" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>noise</code> never matches <code>sfnoise</code> sample for sample.</strong> Matching it
+  would mean reimplementing its generator from source, which the
+  cleanroom forbids. gabbro's generator (splitmix64 and the polar
+  method, documented in <code>tools/noise/main.c</code>) is deterministic from
+  <code>seed=</code>, defaulting to <code>seed=0</code> rather than time-of-day: the same
+  command always makes the same bytes, and the statistics are held
+  to mathematics in ci. Port by re-generating noise, not by
+  comparing it.</li>
+<li><strong>Arithmetic accumulates in double</strong> everywhere before writing
+  float, so low-order bits can differ from a reference pipeline that
+  accumulated in float. Comparisons belong at <code>rtol=1e-6</code>, per
+  PLAN sect. 5.5.</li>
+</ul>
+<h2 id="where-the-binary-goes">Where the binary goes<a class="headerlink" href="#where-the-binary-goes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Pipes pack.</strong> A tool writing to a pipe puts the binary inline
+  after the header, <code>in="stdin"</code>. The reference writes the binary
+  of every pipe stage to <code>DATAPATH</code> under an invented name
+  (<code>sfwindow349tgiuj5g</code>), which nothing ever removes; that is the
+  orphan problem, and packing is the fix. A shell redirect is a
+  named output here, not a pipe.</li>
+<li><strong><code>GB_DATAPATH</code>, not <code>DATAPATH</code>.</strong> Our tools never read
+  <code>DATAPATH</code>. <code>GB_DATAPATH</code> is a scratch root of our own for split
+  outputs (<code>/scratch/$USER/gabbro</code>), and under it the layout mirrors
+  the header's own location (<code>myhome/&lt;rest&gt;/&lt;name&gt;@</code>, or <code>&lt;real
+  absolute dir&gt;/&lt;name&gt;@</code>, where a top-level <code>myhome</code>, <code>myhome_</code> and so
+  on takes one underscore more), so a binary names its header, never
+  collides, and inverts exactly: <code>gb orphans</code> walks the root and
+  lists what is stale. No random names.</li>
+<li><strong>A named output with nothing set is refused</strong>, naming
+  <code>GB_DATAPATH</code> and <code>pack=y</code>, rather than quietly writing beside
+  the header. <code>binary=beside</code> forces that layout and warns.</li>
+<li><strong><code>pack=y</code> on every tool</strong> writes one self-contained file; the
+  reference needs <code>datapath=stdin</code> for the same thing.</li>
+<li><strong>Reading is unchanged.</strong> Both readers follow <code>in=</code>, so every
+  layout above, and every file the reference writes, reads back on
+  both sides.</li>
+</ul>
+<h2 id="header-cosmetics">Header cosmetics<a class="headerlink" href="#header-cosmetics" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The history line is deterministic and lexically inert.</strong> The
+  reference opens each header with a command line carrying a
+  timestamp, hostname, and cwd, whose <code>key=value</code> tokens parse and
+  are overridden by later bindings. Our tools stamp
+  <code># &lt;tool&gt; &lt;version&gt; &lt;params&gt; &lt; &lt;inputs&gt;</code> instead: no clock, no
+  host, no cwd, every <code>=</code> rendered as <code>:</code> so nothing in the line
+  binds a key, and rerunning the same command writes the same
+  bytes. See <code>docs/specs/rsf-v1.md</code>, the history-line section.</li>
+<li><strong>Header numerics are written as shortest round-trip decimals,
+  never in exponent form</strong> (ADR 0006, amended 2026-09-03). The
+  reference's <code>%g</code> writes a UTM origin as <code>5.12346e+05</code> and a fine
+  interval as <code>1e-07</code>, six digits and an exponent; we write
+  <code>512345.67</code> and <code>0.0000001</code>, every digit present, in headers and
+  in <code>ascii_float</code> binaries. Reading either form is fine.</li>
+<li><strong>The displays show every digit too.</strong> <code>gbin</code> prints an axis value
+  as the header holds it, <code>gbattr</code> a statistic to float32 digits (the
+  full double in <code>--json</code>), <code>gbdisfil</code> a float with the fewest digits that name it,
+  all positional; the reference's <code>sfin</code>, <code>sfattr</code>, and <code>sfdisfil</code>
+  show six digits and an exponent. A column may stretch for a very
+  small or very large value; that is rare and was ruled worth it.</li>
+<li><strong>A derived origin carries no arithmetic noise.</strong> <code>pad</code>, <code>window</code>,
+  and <code>reverse</code> snap the origin they compute to 15 significant
+  digits, so <code>0.2 - 20 * 0.004</code> is stored as <code>0.12</code>, not
+  <code>0.12000000000000001</code>; what was typed is stored as typed. Where the
+  origin cancels (<code>window min1=0</code> on an axis from <code>o1=-2</code> by
+  <code>d1=0.01</code>), it is also rounded at the power of ten at or above
+  <span class="arithmatex">\(3\varepsilon\)</span> of the larger operand (<span class="arithmatex">\(\varepsilon\)</span> the double's
+  machine epsilon), twice what the operands as stored can differ from
+  the numbers typed, so it is stored as <code>0</code>, not as a residue near
+  <span class="arithmatex">\(10^{-17}\)</span> that
+  <code>dispersion</code> would take for a start before zero; and an axis the
+  tool does not change keeps its <code>o</code> and <code>d</code> exactly as read, all
+  seventeen digits of a float widened to a double included.
+  <em>Amended 2026-12-03 21:10 MST: issues #268 and #294; before, every axis went
+  through the snap and a cancelled origin kept the residue.</em></li>
+<li><code>transp</code> moves each axis whole, label and unit included, where the
+  reference can drop a label; <code>window --squeeze</code> moves length-1 axes
+  behind the others rather than leaving them in place.</li>
+<li><strong><code>fft1</code> pads nothing unless asked, and its inverse gives back the
+  axis it started from.</strong> The reference rounds a trace up to a
+  composite length by default (13 samples become 16, and the
+  spectrum says so only through its <code>d1</code>); ours transforms the
+  length it was given, and <code>opt=y</code> or <code>n1=</code> asks for the padding.
+  The forward transform records the origin, interval, label, and
+  unit it replaced as <code>fft1_</code> keys, so <code>fft1 inv=y</code> restores
+  <code>o1=0.5</code> and <code>d1=0.004</code> as typed where the reference returns
+  <code>o1=0</code> and <code>d1=0.00400001</code>; the inverse also knows an odd length
+  was odd. <code>sym=y</code> there is <code>norm=ortho</code> here, with <code>norm=forward</code>
+  as the third choice; the names are numpy's and the reference test
+  is <code>numpy.fft</code>.</li>
+<li><strong><code>fft3</code> likewise transforms the length it is given</strong> (the
+  reference rounds 8 up to 16 by default), centres the axis unless
+  <code>shift=n</code>, and records the axis it replaced under <code>fft3_ax&lt;k&gt;_</code>
+  keys so <code>inv=y</code> restores it as typed; padding asks for <code>n=</code> or
+  <code>opt=y</code>, and the inverse keeps the transformed length rather than
+  cutting back to the original (run <code>window</code>). <code>axis=</code> chooses the
+  axis, 2 by default as there.</li>
+</ul>
+<h2 id="formats-and-plotting-phase-6">Formats and plotting (phase 6)<a class="headerlink" href="#formats-and-plotting-phase-6" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One <code>convert</code> tool, the pair named</strong>, in place of the
+  <code>segyread</code>/<code>segywrite</code>/<code>suread</code>/<code>suwrite</code> family:
+  <code>gbconvert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf</code>. There
+  is no guessing from extensions and no reading a format the call
+  did not name; the pairs join rsf with segy, su, and zarr, and
+  segy with zarr. The conversion rules are normative in
+  <code>docs/specs/segy-v1.md</code> and <code>docs/specs/chunkstore-v1.md</code>, and
+  <code>docs/guide/formats.md</code> walks a read with its header table, says
+  what is not read, and what to do then.</li>
+<li><strong><code>hdr=</code> is demanded when reading traces</strong>: the counterpart's
+  <code>tfile=</code> is optional and the headers quietly vanish without it;
+  here dropping them is spelled <code>hdr=none</code>. The table is 92 rows to
+  the counterpart's 91 (the spec's compatibility note: rows 1-71
+  line up, the tail is carried by name, never by row number).</li>
+<li><strong>The binary reel header rides the cube as <code>segy_&lt;name&gt;=</code> keys</strong>
+  and is placed back on its bytes on write, so a round trip loses
+  no named field by default; the 3,200-byte textual header is
+  prose, dropped unless <code>text=</code> names a dump file (the standing
+  spec rule), where the counterpart re-emits its own.</li>
+<li><strong>The endianness ladder is stated</strong>: the rev 2 constant, then a
+  format code that only reads sensibly one way, then big, with
+  <code>endian=</code> to force; the counterpart's <code>endian=</code> guessing is
+  version-dependent folklore.</li>
+<li><strong>IBM floats round trip byte for byte</strong> for every word the
+  standard allows, and the reader counts and reports the words it
+  had to correct (dirty zeros, unnormalized fractions) instead of
+  fixing them silently. The other direction is not exact, so a
+  float cube that did not come from SEG-Y is written as code 5
+  (IEEE) by default and loses nothing; code 1 is written only for a
+  cube read as code 1 or under <code>format=1</code>, and then a value no IBM
+  word holds is rounded to IBM's 24 fraction bits after hex
+  alignment.</li>
+<li><strong><code>grey</code>, <code>wiggle</code>, and <code>graph</code> write picture files directly</strong>
+  (<code>out=fig.png</code>, <code>.pdf</code>, <code>.svg</code>); there is no vplot, no <code>sfpen</code>,
+  and no window, ever (PLAN sect. 5.7). A call with no named
+  picture is refused: the picture is the product. The library side
+  (<code>gabbro.plot</code>) returns matplotlib Axes for everything beyond
+  the three defaults.</li>
+<li><strong>The chunked store has no counterpart</strong>: <code>to=zarr</code> carries one
+  cube with its axes, keys, and history into a Zarr v3 array
+  (chunked, compressed, object-store-ready), and the SEG-Y sample
+  formats RSF cannot hold (the 8-byte integers) convert there
+  losslessly instead of being refused outright. An 8-byte float is
+  no longer among them: it converts to RSF as <code>native_double</code>, exact
+  both ways (<code>docs/specs/segy-v1.md</code>).</li>
+</ul>
+<h2 id="the-flow-engine-replaces-sconstruct">The flow engine replaces SConstruct<a class="headerlink" href="#the-flow-engine-replaces-sconstruct" title="Permanent link">&para;</a></h2>
+<p><code>rsf.proj</code> is GPL and was rewritten from scratch regardless of
+fit; what replaces it is a python API, not an SCons dialect
+(PLAN sect. 6). The moving parts map one to one:</p>
+<table>
+<thead>
+<tr>
+<th>there</th>
+<th>here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a build file with magic globals</td>
+<td><code>flow.py</code> defining <code>build(f)</code>, importable and testable</td>
+</tr>
+<tr>
+<td>a build rule whose command is a pipe of two programs</td>
+<td><code>f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])</code></td>
+</tr>
+<tr>
+<td><code>scons</code></td>
+<td><code>gb run</code> (<code>--jobs N</code> for <code>scons -jN</code>)</td>
+</tr>
+<tr>
+<td>a build run inside a batch script, or spread over the nodes of a cluster</td>
+<td><code>gb run --executor slurm</code> submits one job per task, each waiting on its producers, and exits; <code>gb run --executor srun</code> runs the tasks as steps of the allocation it is started in (<code>docs/tutorials/03-same-flow-on-slurm.md</code>, <code>docs/guide/resources-and-executors.md</code>)</td>
+</tr>
+<tr>
+<td><code>scons -n</code></td>
+<td><code>gb plan</code> (<code>--tree</code>, <code>--boxy</code>, <code>--dot</code> draw the DAG)</td>
+</tr>
+<tr>
+<td>guessing why something rebuilt</td>
+<td><code>gb why &lt;target&gt;</code> names the parameter and the stage</td>
+</tr>
+<tr>
+<td><code>scons -c</code></td>
+<td><code>gb clean</code> (<code>--orphans</code> for outputs a renamed target left behind)</td>
+</tr>
+<tr>
+<td>nothing stops two <code>scons</code> runs in one directory</td>
+<td>a second <code>gb run</code> on one flow is refused, naming the one that holds it (<code>.gabbro/run.lock</code>)</td>
+</tr>
+<tr>
+<td>MD5 of every file, every run (the SCons signature model)</td>
+<td>stat-tiered BLAKE2 content digests in <code>.gabbro/cache.db</code>, computed only when the stat fingerprint misses; <code>--verify hash</code> rehashes everything</td>
+</tr>
+<tr>
+<td>a rule that fetches raw data</td>
+<td><code>f.fetch(...)</code>: raw data ingested trusted, hashed once and never rehashed until <code>--verify=hash</code> (built in phase 4 with <code>f.map</code>)</td>
+</tr>
+<tr>
+<td>a result figure, drawn by vplot</td>
+<td><code>f.result(...)</code> collects targets (phase 4); pictures come from <code>gbgrey</code>/<code>gbwiggle</code>/<code>gbgraph</code> writing png, pdf, or svg (phase 6). vplot stays dead</td>
+</tr>
+<tr>
+<td>one rule per shot, made in a loop</td>
+<td><code>f.map(...)</code>: one task per element, each with its own key and output, and one job array under SLURM (<code>docs/tutorials/03-same-flow-on-slurm.md</code>)</td>
+</tr>
+<tr>
+<td>a rule whose command is a python function of our own</td>
+<td><code>f.add(Task(..., tool='py', action=fn))</code> (<code>docs/guide/python-cookbook.md</code>)</td>
+</tr>
+<tr>
+<td>a rule with two targets</td>
+<td>a task has one output. A second file is written through the parameter that names it (<code>gbconvert hdr=</code>, <code>gbwinselect keepout=</code>), and a later task that reads it lists it and the first task's output (<code>docs/guide/formats.md</code>, "The same read inside a flow")</td>
+</tr>
+<tr>
+<td>one target brought up to date and nothing else</td>
+<td>no counterpart: <code>gb run</code> brings the whole flow up to date, and takes no target. <code>gb plan</code> says which tasks that is, and <code>gb why &lt;target&gt;</code> what one target waits for</td>
+</tr>
+<tr>
+<td>a rebuild forced whatever the signatures say</td>
+<td>no flag: a task runs when something it was made from has changed. To make one output again, <code>gb clean --targets out.rsf</code> and then <code>gb run</code>, which runs that task and what depends on it</td>
+</tr>
+<tr>
+<td>a parameter given on the command line of the build</td>
+<td>no counterpart: the numbers are in the flow file, which the examples keep in one dictionary at its top. Editing one runs again exactly the tasks that use it, and <code>gb why</code> names it</td>
+</tr>
+<tr>
+<td>the commands printed as they run</td>
+<td><code>gb run</code> prints none. Every output's sidecar (<code>out.rsf.prov.json</code>) records each stage with every parameter, the header's history lines say the same, and <code>gb lineage out.rsf</code> walks back through them</td>
+</tr>
+<tr>
+<td>the message of a command that failed</td>
+<td>the run stops with one line that names the task, the stage, and what the tool said; under SLURM each job's output is in <code>.gabbro/logs/&lt;task&gt;/</code></td>
+</tr>
+<tr>
+<td>several plots composed into one figure, side by side or one over another</td>
+<td>one python function drawing on matplotlib axes (<code>docs/guide/looking-at-data.md</code>); there are no movies</td>
+</tr>
+</tbody>
+</table>
+<p><em>Amended 2026-09-26 10:44 MDT: the left column names the other package's
+constructs in words and quotes none of its build-file syntax, the
+rule the migration guide keeps (the maintainer, 2026-09-26).
+Amended again 2026-12-03 by the maintainer: a page may show a build
+file beside its <code>flow.py</code>, written for the page and copied from no
+file of the other package; <code>migrating/build-file-to-flow.md</code> does.</em></p>
+<p>A pipeline string there is a <code>pipeline=[...]</code> list here, still one
+DAG node, still one shell pipe, intermediates still never on disk.
+Parameters are validated against each tool's declared interface at
+plan time, so a typo dies with a did-you-mean before anything runs.
+<code>docs/getting-started.md</code> sect. "A first flow" is the worked
+example.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../migrating/build-file-to-flow/" class="md-footer__link md-footer__link--prev" aria-label="Previous: From an SConstruct to a flow.py, side by side">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                From an SConstruct to a flow.py, side by side
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../help/" class="md-footer__link md-footer__link--next" aria-label="Next: Help and citing">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Help and citing
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../theme/tool-index.js"></script>
+      
+        <script src="../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

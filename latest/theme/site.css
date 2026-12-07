@@ -1,0 +1,93 @@
+/* site.css: the layout of the landing hero, the tool index, and the stamp.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ *
+ * layout only; every color is a property of palette.css. */
+.gb-hero {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  margin: 0 0 1.5rem 0;
+}
+.gb-hero-art {
+  width: 15rem;
+  max-width: 40%;
+  height: auto;
+  flex-shrink: 0;
+}
+.gb-hero-text h1 {
+  margin: 0 0 0.4rem 0;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.gb-tagline {
+  font-size: 1.25rem;
+  font-style: italic;
+  border-left: 4px solid var(--gb-accent);
+  padding-left: 0.8rem;
+  margin: 0.4rem 0;
+}
+.gb-subtitle {
+  margin: 0.4rem 0 0 0;
+  opacity: 0.85;
+}
+@media (max-width: 44em) {
+  .gb-hero { flex-direction: column; align-items: flex-start; }
+  .gb-hero-art { width: 11rem; max-width: 60%; }
+}
+
+.gb-tool-index input {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem 0.7rem;
+  margin: 0 0 0.8rem 0;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+}
+.gb-tool-index .gb-count {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.gb-stamp {
+  margin-top: 2.5rem;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+/* the copy button of a shell block leaves the trailing comments out.
+ * the theme reads a block's text while data-md-copying is set on it,
+ * and an interactive zsh, the default shell of a Mac, does not take #
+ * for a comment: a line pasted with its comment failed there ("head:
+ * #: No such file or directory"). the page still shows the comments.
+ * a python block keeps its own, which belong to the file it is. */
+.language-sh code[data-md-copying] .c1,
+.language-bash code[data-md-copying] .c1,
+.language-shell code[data-md-copying] .c1 {
+  display: none;
+}
+
+/* a block that begins with a #! line is a script, saved as a file and
+ * not pasted at a prompt, so the button takes it whole: the comment
+ * lines that follow the #! line are shown again for that moment. the
+ * #SBATCH lines of a batch script are what the job is submitted with
+ * (issue #432). pygments marks a #! line as such only when it is the
+ * first of its block. */
+.language-sh code[data-md-copying] .ch ~ .c1,
+.language-bash code[data-md-copying] .ch ~ .c1,
+.language-shell code[data-md-copying] .ch ~ .c1 {
+  display: inline;
+}
+
+/* an output block wraps: a code box shows 80 characters and cuts the
+ * rest of a line, and output cannot be reflowed without departing
+ * from what the tool printed. a command is kept to 80 characters by
+ * scripts/check_code_width.py instead, so a shell block is never
+ * wrapped and reads as it is typed (issue #273). */
+.md-typeset .language-text pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
