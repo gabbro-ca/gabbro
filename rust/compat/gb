@@ -66,7 +66,12 @@ def translate(tool, args):
 
 def main():
     argv = sys.argv[1:]
-    if argv and argv[0] in PORTED:
+    ## called by a tool's own name (gbspike), as the C build links them
+    name = os.path.basename(sys.argv[0])
+    if name.startswith('gb') and name != 'gb':
+        argv = [name[2:]] + argv
+    ## the registry's own description of a tool stays the C one's
+    if argv and argv[0] in PORTED and '--describe' not in argv:
         tool = argv[0]
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
