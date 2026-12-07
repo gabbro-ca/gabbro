@@ -630,6 +630,80 @@ def keys_are_keys(build, work):
           rc == 0 and 'note="kept"' in text, err.strip() or text)
 
 
+def an_axis_key_in_keys(work):
+    '''an axis key given in keys= of rsf.create (issue #441) is not
+    written beside the line of axes=, which won without a word: one
+    warning names each such key, the value given and the value
+    written, and the header holds each axis key once. a label<i> of an
+    axis that has none and a key of an axis the file does not have
+    are free keys as before. [control] a call with no axis key in
+    keys= warns of nothing and writes the bytes it always wrote.'''
+    here = work / 'axiskeys'
+    here.mkdir(exist_ok=True)
+
+    def made(name, axes, keys):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            with rsf.create(here / name, axes, keys=keys, pack=True) as w:
+                w.array[...] = 0
+        text = (here / name).read_bytes().split(b'\n' + rsf.SEPARATOR)[0].decode()
+        return [str(c.message) for c in caught], text.split('\n')
+
+    said, lines = made('issue.rsf', (500,), {'d1': 0.004, 'o1': 0.5,
+                                             'label1': 'time', 'n1': 7})
+    pairs = [('d1=0.004', 'd1=1'), ('o1=0.5', 'o1=0'), ('n1=7', 'n1=500')]
+    check('d1, o1 and n1 in keys=: one warning names each, the value '
+          'given and the value written',
+          len(said) == 1 and '\n' not in said[0] and 'label1' not in said[0]
+          and said[0].startswith(f"{here / 'issue.rsf'}: keys= gives ")
+          and all(g in said[0].split('so the header has')[0]
+                  and w in said[0].split('so the header has')[-1]
+                  for g, w in pairs), str(said))
+    check('d1, o1 and n1 in keys=: the header holds each once, and the '
+          'label of an axis that has none is kept',
+          lines == ['label1="time"', 'n1=500', 'd1=1', 'o1=0', 'esize=4',
+                    'data_format="native_float"', 'in="stdin"', ''],
+          str(lines))
+    got = rsf.open(here / 'issue.rsf').axes[0]
+    check('d1, o1 and n1 in keys=: the file reads as its axes= said',
+          got == rsf.Axis(n=500, d=1.0, o=0.0, label='time'), str(got))
+
+    axes = [rsf.Axis(n=4, d=0.004, o=0.5, label='Time', unit='s'), 3]
+    said, lines = made('label.rsf', axes, {'label1': 'Depth', 'unit2': 'm',
+                                           'unit1': 's', 'd1': '4e-3'})
+    check('a label1 the axis sets too: warned of, and written once; a '
+          'unit1 and a d1 that say what the axis says: not a word, and '
+          'written once',
+          len(said) == 1 and 'label1="Depth"' in said[0]
+          and 'label1="Time"' in said[0] and 'unit1=' not in said[0]
+          and 'd1=' not in said[0]
+          and lines == ['unit2="m"', 'n1=4', 'd1=0.004', 'o1=0.5',
+                        'label1="Time"', 'unit1="s"', 'n2=3', 'd2=1', 'o2=0',
+                        'esize=4', 'data_format="native_float"',
+                        'in="stdin"', ''], f'{said} | {lines}')
+
+    ## the bytes below are the header the writer wrote before #441
+    want = ('shot=7\nvertical="depth"\nd7=2.5\nlabel2="Trace"\nn1=4\n'
+            'd1=0.004\no1=0.5\nlabel1="Time"\nunit1="s"\nn2=3\nd2=1\no2=0\n'
+            'esize=4\ndata_format="native_float"\nin="stdin"\n')
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        try:
+            with rsf.create(here / 'free.rsf', axes, pack=True,
+                            keys={'shot': 7, 'vertical': 'depth', 'd7': 2.5,
+                                  'label2': 'Trace'}) as w:
+                w.array[...] = 0
+            quiet = True
+        except UserWarning as exc:
+            quiet = str(exc)
+    text = (here / 'free.rsf').read_bytes().split(b'\n' + rsf.SEPARATOR)[0]
+    text = text.decode()
+    check('[control] no axis key in keys= (a free key, a d7 of a file of '
+          'two axes, a label2 its axis has none of): no warning with '
+          'warnings as errors, and the header byte for byte as before',
+          quiet is True and text == want, f'{quiet} | {text!r}')
+
+
 def never_through_a_link(build, work):
     '''a binary is created by its own name and never through a
     symbolic link, by either writer (outside review 2026-12-01): the
@@ -2001,6 +2075,7 @@ def main():
     quotes_and_one_line(args.build, work)
     print('== a key is a key, and no binary through a link ==')
     keys_are_keys(args.build, work)
+    an_axis_key_in_keys(work)
     never_through_a_link(args.build, work)
     print('== a terminal gets the header alone ==')
     terminal_gets_the_header_alone(args.build, work)
