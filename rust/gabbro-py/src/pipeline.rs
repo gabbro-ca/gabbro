@@ -42,16 +42,30 @@ fn words(py: Python<'_>, steps: &[Bound<'_, PyAny>]) -> PyResult<Vec<String>> {
     Ok(out)
 }
 
-fn layout(pack: bool, beside: bool) -> PyResult<Layout> {
-    Ok(match (pack, beside) {
-        (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
-        (true, false) => Layout::Packed,
-        (false, true) => Layout::Beside,
-        (false, false) => Layout::Auto,
+/// Where an RSF output's binary goes, from the python keywords: `binary`
+/// is "packed" (the default), "beside" or "datapath", and `datapath` names
+/// the scratch directory a split binary goes under (implying "datapath";
+/// without it, gabbro/rsf in the user's cache directory).
+pub(crate) fn layout(binary: Option<&str>, datapath: Option<PathBuf>) -> PyResult<Layout> {
+    Ok(match (binary, datapath) {
+        (None, None) => Layout::Auto,
+        (None | Some("datapath"), root) => Layout::Split(root),
+        (Some("packed"), None) => Layout::Packed,
+        (Some("beside"), None) => Layout::Beside,
+        (Some(b @ ("packed" | "beside")), Some(_)) => {
+            return Err(PyValueError::new_err(format!(
+                "datapath names where a split binary goes, and binary=\"{b}\" puts it elsewhere; give one"
+            )))
+        }
+        (Some(b), _) => {
+            return Err(PyValueError::new_err(format!(
+                "binary is \"packed\", \"beside\" or \"datapath\", not \"{b}\""
+            )))
+        }
     })
 }
 
-/// chain(src, *steps, out=None, pack=False, beside=False)
+/// chain(src, *steps, out=None, binary=None, datapath=None)
 ///
 /// Run several tools as one pipeline, as `gb chain` does: each step is a
 /// tool and its options in the tool's own command-line form, e.g.
@@ -63,19 +77,19 @@ fn layout(pack: bool, beside: bool) -> PyResult<Layout> {
 /// otherwise it comes back as a cube (or a plain array, for one), in the
 /// formats the tools would have written. The GIL is released throughout.
 #[pyfunction]
-#[pyo3(signature = (src, *steps, out=None, pack=false, beside=false))]
+#[pyo3(signature = (src, *steps, out=None, binary=None, datapath=None))]
 pub(crate) fn chain<'py>(
     py: Python<'py>,
     src: &Bound<'py, PyAny>,
     steps: Vec<Bound<'py, PyAny>>,
     out: Option<&Bound<'py, PyAny>>,
-    pack: bool,
-    beside: bool,
+    binary: Option<&str>,
+    datapath: Option<PathBuf>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    run(py, src, &words(py, &steps)?, out_path(out)?, pack, beside, None, None)
+    run(py, src, &words(py, &steps)?, out_path(out)?, layout(binary, datapath)?, None, None)
 }
 
-/// run_tool(name, src, /, *, out=None, pack=False, beside=False, d=None, o=None, **options)
+/// run_tool(name, src, /, *, out=None, binary=None, datapath=None, d=None, o=None, **options)
 ///
 /// One tool, its options given as keywords and turned into the tool's own
 /// command-line words, parsed by the tool's clap parser and run through
@@ -84,15 +98,15 @@ pub(crate) fn chain<'py>(
 /// list is a comma list. `d` and `o` give a plain array's axes, the same
 /// way per axis (defaults 1 and 0). gabbro_rs.window and the rest are this.
 #[pyfunction]
-#[pyo3(signature = (name, src, /, *, out=None, pack=false, beside=false, d=None, o=None, **options))]
+#[pyo3(signature = (name, src, /, *, out=None, binary=None, datapath=None, d=None, o=None, **options))]
 #[allow(clippy::too_many_arguments, reason = "the python call's keywords")]
 pub(crate) fn run_tool<'py>(
     py: Python<'py>,
     name: &str,
     src: &Bound<'py, PyAny>,
     out: Option<&Bound<'py, PyAny>>,
-    pack: bool,
-    beside: bool,
+    binary: Option<&str>,
+    datapath: Option<PathBuf>,
     d: Option<&Bound<'py, PyAny>>,
     o: Option<&Bound<'py, PyAny>>,
     options: Option<&Bound<'py, PyDict>>,
@@ -102,7 +116,7 @@ pub(crate) fn run_tool<'py>(
         v.map(|v| axis_items(what, v)?.into_iter().map(|(ax, x)| Ok((ax, x.extract::<f64>()?))).collect()).transpose().map(Option::unwrap_or_default)
     };
     let (d, o) = (axes("d", d)?, axes("o", o)?);
-    run(py, src, &words, out_path(out)?, pack, beside, Some(&d), Some(&o))
+    run(py, src, &words, out_path(out)?, layout(binary, datapath)?, Some(&d), Some(&o))
 }
 
 /// `out` is where to write the result, so a path (a str or os.PathLike).
@@ -231,8 +245,7 @@ fn run<'py>(
     src: &Bound<'py, PyAny>,
     words: &[String],
     out: Option<PathBuf>,
-    pack: bool,
-    beside: bool,
+    layout: Layout,
     d: Option<&[(usize, f64)]>,
     o: Option<&[(usize, f64)]>,
 ) -> PyResult<Bound<'py, PyAny>> {
@@ -243,7 +256,6 @@ fn run<'py>(
         if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? { Some(src.extract()?) } else { None };
     let parse = |input: Option<PathBuf>| -> PyResult<Pipeline> { gabbro_cli::tools::chain::parse(words, &[input]).map_err(err) };
     let p = parse(path)?;
-    let layout = layout(pack, beside)?;
 
     // a path: the core reads it, mapped or streamed, as gb would
     if src.is_instance_of::<PyString>() || src.hasattr("__fspath__")? {

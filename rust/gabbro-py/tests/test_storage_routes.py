@@ -115,7 +115,7 @@ def test_cube_write_streams_other_storage(tmp_path):
     same(g.open(tmp_path / "w.zarr"), A)
     pytest.importorskip("zarr")
     c = store(tmp_path)
-    c.write(tmp_path / "x.rsf", pack=True)
+    c.write(tmp_path / "x.rsf", binary="packed")
     back = g.open(tmp_path / "x.rsf")
     same(back, A)
     assert back.axes == AXES and back.history == ["# made here"]

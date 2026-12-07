@@ -15,7 +15,7 @@ use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
-const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "verbose"];
+const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "rsf_datapath", "verbose"];
 
 /// What an output is written as (`--format`).
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,7 +31,9 @@ pub enum OutFormat {
 /// Where an RSF output puts its samples (`--rsf-binary`).
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RsfBinary {
-    /// split under GB_DATAPATH, mirroring the header's directory
+    /// split into a mirror of the header's directory under a scratch
+    /// directory: --rsf-datapath, else gabbro/rsf in the user's cache
+    /// directory
     Datapath,
     /// next to the header, as <name>@
     Beside,
@@ -54,22 +56,30 @@ pub struct Common {
     #[arg(long, value_enum, value_name = "FORMAT", help_heading = "Output")]
     pub format: Option<OutFormat>,
     /// where an RSF output's samples go (RSF only; on stdout it means RSF).
-    /// Without it: under GB_DATAPATH for a named output, packed on a pipe
+    /// Without it: packed, after the header in the same file
     #[arg(long, value_enum, value_name = "WHERE", help_heading = "Output")]
     pub rsf_binary: Option<RsfBinary>,
+    /// the scratch directory a split RSF binary goes under, mirroring the
+    /// header's directory (implies --rsf-binary datapath)
+    #[arg(long, value_name = "DIR", help_heading = "Output")]
+    pub rsf_datapath: Option<PathBuf>,
     /// say more
     #[arg(short, long)]
     pub verbose: bool,
 }
 
 impl Common {
-    pub fn layout(&self) -> Layout {
-        match self.rsf_binary {
-            None => Layout::Auto,
-            Some(RsfBinary::Datapath) => Layout::Split,
-            Some(RsfBinary::Beside) => Layout::Beside,
-            Some(RsfBinary::Packed) => Layout::Packed,
-        }
+    pub fn layout(&self) -> Result<Layout> {
+        Ok(match (self.rsf_binary, &self.rsf_datapath) {
+            (None, None) => Layout::Auto,
+            (None | Some(RsfBinary::Datapath), root) => Layout::Split(root.clone()),
+            (Some(b), Some(_)) => bail!(
+                "--rsf-datapath names where a split binary goes, and --rsf-binary {} puts it elsewhere; give one",
+                if b == RsfBinary::Beside { "beside" } else { "packed" }
+            ),
+            (Some(RsfBinary::Beside), None) => Layout::Beside,
+            (Some(RsfBinary::Packed), None) => Layout::Packed,
+        })
     }
 
     /// The container `--format` names, if any.
@@ -84,7 +94,7 @@ impl Common {
     /// The output `path` (stdout for None) for a cube `meta` describes
     /// with samples of `dtype`, as these options say.
     pub fn writer(&self, path: Option<&Path>, meta: &Meta, dtype: Dtype, inputs: &[PathBuf]) -> Result<Writer> {
-        Writer::create_as(path, meta, dtype, self.container(), self.layout(), inputs)
+        Writer::create_as(path, meta, dtype, self.container(), self.layout()?, inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`

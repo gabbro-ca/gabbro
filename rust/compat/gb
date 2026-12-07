@@ -12,6 +12,7 @@ other tool runs the C `gb` unchanged. GB_RUST and GB_C name the binaries.
 '''
 import os
 import re
+import stat
 import sys
 
 RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -64,6 +65,20 @@ def translate(tool, args):
     return out
 
 
+def named_output(args):
+    '''does the call name its output (every ported tool reads one input):
+    --out, a second positional, or a redirect to a file?'''
+    if '--out' in args:
+        return True
+    files = [a for a in args if not a.startswith('-')]
+    if len(files) >= 2:
+        return True
+    try:
+        return stat.S_ISREG(os.fstat(1).st_mode)
+    except OSError:
+        return False
+
+
 def main():
     argv = sys.argv[1:]
     ## called by a tool's own name (gbspike), as the C build links them
@@ -75,7 +90,13 @@ def main():
         tool = argv[0]
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        os.execv(RUST, [RUST, tool] + translate(tool, argv[1:]) + ['--format', 'rsf'])
+        args = translate(tool, argv[1:])
+        ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
+        ## here: a named output splits under it, and a pipe stays packed
+        root = os.environ.get('GB_DATAPATH')
+        if root and '--rsf-binary' not in args and named_output(args):
+            args += ['--rsf-datapath', root]
+        os.execv(RUST, [RUST, tool] + args + ['--format', 'rsf'])
     os.execv(C, [C] + argv)
 
 

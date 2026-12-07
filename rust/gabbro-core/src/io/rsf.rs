@@ -1,6 +1,6 @@
 // RSF: the header text grammar and the ordered dictionary it binds into,
 // the Header and its conversion to and from Meta, where a split binary goes
-// under GB_DATAPATH, and reading and writing RSF files and pipes.
+// under its scratch root, and reading and writing RSF files and pipes.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -660,11 +660,11 @@ impl Header {
     }
 }
 
-// ---- where a split binary goes under GB_DATAPATH -------------------------
+// ---- where a split binary goes under its scratch root ---------------------
 pub(crate) const HOME_TAG: &str = "myhome";
 
 /// Where a binary for a header in the absolute, resolved directory `dir`
-/// goes under GB_DATAPATH, relative to it (ADR 0013): `myhome/<rest>`
+/// goes under the scratch root, relative to it (ADR 0013): `myhome/<rest>`
 /// under the home directory, else the whole path without its root. A
 /// Windows drive becomes its letter (`D:\data` -> `D/data`), and a share
 /// `unc/<server>/<share>`, so the result is always relative and joining
@@ -984,24 +984,42 @@ impl RsfIn {
 
 // ---- writing -------------------------------------------------------------
 /// Where a named output's binary goes (ADR 0013).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Layout {
-    /// Split under GB_DATAPATH for a named output, packed for a pipe.
+    /// Nothing asked for: packed, named output or pipe alike.
     Auto,
     /// One self-contained file: header, separator, binary.
     Packed,
-    /// Always split; a pipe is refused.
-    Split,
+    /// Split into a mirror of the header's directory under this scratch
+    /// root, or under [`default_scratch`] for None; a pipe is refused.
+    Split(Option<PathBuf>),
     /// `<header>@` beside the header.
     Beside,
+}
+
+/// The scratch root of a split binary when none is named: `gabbro/rsf`
+/// in the system's per-user cache directory, which no timer cleans
+/// (`~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows, and
+/// `$XDG_CACHE_HOME` or `~/.cache` elsewhere). None when the system
+/// names none.
+pub fn default_scratch() -> Option<PathBuf> {
+    let absolute = |v: Option<std::ffi::OsString>| v.map(PathBuf::from).filter(|p| p.is_absolute());
+    let cache = if cfg!(windows) {
+        absolute(std::env::var_os("LOCALAPPDATA"))
+    } else if cfg!(target_os = "macos") {
+        home_dir().map(|h| h.join("Library").join("Caches"))
+    } else {
+        absolute(std::env::var_os("XDG_CACHE_HOME")).or_else(|| home_dir().map(|h| h.join(".cache")))
+    };
+    cache.map(|c| c.join("gabbro").join("rsf"))
 }
 
 /// Where an output's samples go.
 enum Binary {
     /// After the header and the separator, in the same stream (`in="stdin"`).
     Packed,
-    /// A file of its own, named by `in=` as `in_val`. Under GB_DATAPATH it
-    /// sits in a mirror of the header's directory below `mirror_root`,
+    /// A file of its own, named by `in=` as `in_val`. Split, it sits in a
+    /// mirror of the header's directory below `mirror_root`,
     /// whose emptied directories a discarded output removes again.
     File { path: PathBuf, in_val: String, mirror_root: Option<PathBuf> },
 }
@@ -1078,12 +1096,12 @@ impl RsfOut {
                             r.display()
                         );
                     }
-                    let binary = if layout == Layout::Packed { Binary::Packed } else { plan_binary(&r, layout, &mut note)? };
+                    let binary = plan_binary(&r, &layout, &mut note)?;
                     refuse(&r, &binary, inputs)?;
                     (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
                 }
                 None => {
-                    if layout == Layout::Split {
+                    if matches!(layout, Layout::Split(_)) {
                         bail!("a pipe has no name to place a split binary by; name the output, or pack it");
                     }
                     (None, Binary::Packed, stream(io::stdout()))
@@ -1099,8 +1117,7 @@ impl RsfOut {
                 }
                 let meta = fs::metadata(p).ok();
                 let special = meta.as_ref().is_some_and(|m| !m.is_file());
-                let binary =
-                    if layout == Layout::Packed || special { Binary::Packed } else { plan_binary(p, layout, &mut note)? };
+                let binary = if special { Binary::Packed } else { plan_binary(p, &layout, &mut note)? };
                 refuse(p, &binary, inputs)?;
                 let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
                 (Some(Target { path: p.to_path_buf(), made: meta.is_none() }), binary, stream(f))
@@ -1246,29 +1263,29 @@ fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-/// Where `path`'s binary goes by `layout`: beside it, or in the
-/// GB_DATAPATH mirror of its directory (made here), with a note when the
-/// header itself is under GB_DATAPATH.
-fn plan_binary(path: &Path, layout: Layout, note: &mut Option<String>) -> Result<Binary> {
+/// Where `path`'s binary goes by `layout`: after the header, beside it,
+/// or in the mirror of its directory under the scratch root (made here),
+/// with a note when the header itself is under that root.
+fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Result<Binary> {
     let base = path.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default();
-    if layout == Layout::Beside {
-        let mut bin = path.as_os_str().to_owned();
-        bin.push("@");
-        return Ok(Binary::File { path: PathBuf::from(bin), in_val: format!("{base}@"), mirror_root: None });
-    }
-    let root = std::env::var("GB_DATAPATH").unwrap_or_default();
-    if root.is_empty() {
-        bail!(
-            "no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or --pack for one \
-             self-contained file (--binary beside puts it beside '{}')",
-            path.display()
-        );
-    }
-    if !Path::new(&root).is_absolute() {
-        bail!("GB_DATAPATH must be an absolute path, not '{root}'");
-    }
-    fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{root}': {e}")))?;
-    let rroot = resolve(Path::new(&root)).map_err(|e| Error::io(format!("cannot resolve GB_DATAPATH '{root}': {e}")))?;
+    let root = match layout {
+        Layout::Auto | Layout::Packed => return Ok(Binary::Packed),
+        Layout::Beside => {
+            let mut bin = path.as_os_str().to_owned();
+            bin.push("@");
+            return Ok(Binary::File { path: PathBuf::from(bin), in_val: format!("{base}@"), mirror_root: None });
+        }
+        Layout::Split(Some(root)) => root.clone(),
+        Layout::Split(None) => default_scratch().ok_or_else(|| {
+            Error::new(format!(
+                "this system names no cache directory to split '{}' into; name a scratch directory for the binary, \
+                 or leave the output packed",
+                path.display()
+            ))
+        })?,
+    };
+    fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", root.display())))?;
+    let rroot = resolve(&root).map_err(|e| Error::io(format!("cannot resolve scratch directory '{}': {e}", root.display())))?;
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => std::env::current_dir()?,
@@ -1277,9 +1294,10 @@ fn plan_binary(path: &Path, layout: Layout, note: &mut Option<String>) -> Result
         .map_err(|e| Error::io(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display())))?;
     if rdir.starts_with(&rroot) {
         *note = Some(format!(
-            "note: '{}' is under GB_DATAPATH, where binaries live and work does not; keep headers and scripts in \
-             a backed-up directory",
-            path.display()
+            "note: '{}' is under the scratch directory '{}', where binaries live and work does not; keep headers \
+             and scripts in a backed-up directory",
+            path.display(),
+            rroot.display()
         ));
     }
     let rhome = home_dir().and_then(|h| resolve(&h).ok());

@@ -6,7 +6,9 @@
 # Provenance: original work.
 
 import os
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +27,12 @@ AXES = (Axis(500, 0.004, 0.1, "Time", "s"), Axis(40, 25.0, 100.0, "Offset", "m")
 
 @pytest.fixture
 def work(tmp_path, monkeypatch):
+    # GB_DATAPATH is not read (dp/ stays empty), and the cache directories
+    # a split binary defaults to are the test's own
     monkeypatch.setenv("GB_DATAPATH", str(tmp_path / "dp"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "appdata"))
     monkeypatch.chdir(tmp_path)
     rng = np.random.default_rng(1)
     c = Cube(rng.standard_normal((3, 40, 500)).astype("f4"), AXES, {"survey": "test"}, ["# made by the test"])
@@ -59,8 +66,47 @@ def test_open_reads_what_was_written(work):
     assert c.axes == AXES and c.keys == {"survey": "test"}
     assert c.history[0] == "# made by the test"
     assert isinstance(c.data, np.memmap) and not c.data.flags.writeable
-    # the binary went where a gb tool would put it
-    assert any(p.name == "in.rsf@" for p in (work / "dp").rglob("*"))
+    # packed, as a gb tool writes it, and GB_DATAPATH not read
+    assert b"in=\"stdin\"" in (work / "in.rsf").read_bytes()[:4096]
+    assert not (work / "dp").exists()
+
+
+def cache_root(tmp):
+    """gabbro/rsf in the user's cache directory, as the work fixture sets it."""
+    if os.name == "nt":
+        cache = tmp / "appdata"
+    elif sys.platform == "darwin":
+        cache = tmp / "home" / "Library" / "Caches"
+    else:
+        cache = tmp / "cache"
+    return cache / "gabbro" / "rsf"
+
+
+def binary_of(path):
+    """the last in= of a split header, as a path"""
+    return Path(re.findall(r'in="([^"]*)"', Path(path).read_text())[-1])
+
+
+def test_write_splits_or_puts_beside_as_asked(work):
+    c = gr.open("in.rsf")
+    c.write("cached.rsf", binary="datapath")
+    assert binary_of("cached.rsf").resolve().is_relative_to(cache_root(work).resolve())
+    c.write("named.rsf", datapath="scratch")
+    assert binary_of("named.rsf").resolve().is_relative_to((work / "scratch").resolve())
+    c.write("next.rsf", binary="beside")
+    assert (work / "next.rsf@").is_file()
+    for name in ("cached.rsf", "named.rsf", "next.rsf"):
+        np.testing.assert_array_equal(gr.open(name).data, c.data)
+    assert not (work / "dp").exists()
+
+
+def test_write_refuses_a_layout_it_cannot_follow(work):
+    c = gr.open("in.rsf")
+    with pytest.raises(ValueError, match="give one"):
+        c.write("x.rsf", binary="beside", datapath="scratch")
+    with pytest.raises(ValueError, match="not \"split\""):
+        c.write("x.rsf", binary="split")
+    assert not (work / "x.rsf").exists()
 
 
 def test_fft1_matches_gb(work):
@@ -184,11 +230,11 @@ def test_replace_and_copies():
         c.replace(data=np.zeros((2, 4)))
     odd = Cube(np.zeros(3, "f4"), keys={"n1": 4})  # any key in a cube; RSF refuses its own names
     with pytest.raises(ValueError, match="can't be a free key"):
-        odd.write("odd.rsf", pack=True)
+        odd.write("odd.rsf", binary="packed")
 
 
 def test_keys_set_in_python_are_written_like_gb_writes_them(work):
-    Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf", pack=True)
+    Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf", binary="packed")
     text = Path("k.rsf").read_bytes().split(b"\x0c\x0c\x04")[0].decode()
     assert "line=7\n" in text and 'survey="north"' in text
 
@@ -241,7 +287,7 @@ def test_never_overwrites_its_own_input(work):
     with pytest.raises(ValueError, match="also an input"):
         gr.chain("in.rsf", "window --n 1=50", out="in.rsf")
     with pytest.raises(ValueError, match="also an input"):
-        gr.chain("in.rsf", "window --n 1=50", out="in.rsf", pack=True)
+        gr.chain("in.rsf", "window --n 1=50", out="in.rsf", binary="packed")
     c = gr.open("in.rsf")
     with pytest.raises(ValueError, match="also an input"):
         c.write("in.rsf")  # its samples are mapped from this file's binary
@@ -287,7 +333,7 @@ def test_rsf_refuses_complex128_before_writing(tmp_path, monkeypatch):
     spec = gr.fft1(Cube(np.zeros((2, 8), "f8"), (Axis(8, 0.004), Axis(2))))
     assert spec.dtype == np.complex128
     with pytest.raises(ValueError, match="no data_format for complex128"):
-        spec.write("spec.rsf", pack=True)
+        spec.write("spec.rsf", binary="packed")
     assert not (tmp_path / "spec.rsf").exists()
     spec.write("spec.zarr")
     assert gr.open("spec.zarr").dtype == np.complex128
@@ -305,7 +351,7 @@ def test_any_integer_goes_through_a_store_and_a_stream_but_not_rsf(tmp_path, mon
         w = gr.window(name, n={1: 2})
         assert w.dtype == np.dtype(dt) and np.array_equal(w.data, a[:, :2])
     with pytest.raises(ValueError, match=f"no data_format for {np.dtype(dt).name}"):
-        c.write("x.rsf", pack=True)
+        c.write("x.rsf", binary="packed")
     assert not (tmp_path / "x.rsf").exists()
 
 
@@ -313,7 +359,7 @@ def test_rsf_refuses_more_than_nine_axes_before_writing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     c = Cube(np.zeros((2,) * 10, "f4"))
     with pytest.raises(ValueError, match="at most 9 axes"):
-        c.write("ten.rsf", pack=True)
+        c.write("ten.rsf", binary="packed")
     assert not (tmp_path / "ten.rsf").exists()
     c.write("ten.zarr")
     assert gr.open("ten.zarr").axes == c.axes

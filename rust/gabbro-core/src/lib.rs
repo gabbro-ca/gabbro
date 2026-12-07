@@ -11,7 +11,7 @@
 //! * the kernels (`kernels`): plain functions over slices with axis 1
 //!   fastest, plus each tool's rule from one `Meta` to the next;
 //! * `io`: RSF files, Zarr stores and Arrow streams, the element types,
-//!   the standard streams and GB_DATAPATH;
+//!   the standard streams and where a split RSF binary goes;
 //! * `pipeline`: a chain of tools run in one pass, fusing the steps that
 //!   work on whole traces (it is the one layer that uses both of the above).
 //!
@@ -28,7 +28,7 @@ pub mod real;
 
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
-pub use io::{Dtype, Layout, Precision, RsfIn, RsfOut};
+pub use io::{default_scratch, Dtype, Layout, Precision, RsfIn, RsfOut};
 pub use meta::{Kv, Meta, Value};
 pub use real::Real;
 

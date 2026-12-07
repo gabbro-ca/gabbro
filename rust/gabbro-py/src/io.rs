@@ -138,15 +138,8 @@ pub(crate) fn write_rsf(
     data: &Bound<'_, PyAny>,
     meta: &Meta,
     path: &Path,
-    pack: bool,
-    beside: bool,
+    layout: Layout,
 ) -> PyResult<()> {
-    let layout = match (pack, beside) {
-        (true, true) => return Err(PyValueError::new_err("pack and beside are two different layouts; pick one")),
-        (true, false) => Layout::Packed,
-        (false, true) => Layout::Beside,
-        (false, false) => Layout::Auto,
-    };
     if data.cast::<PyUntypedArray>().is_err() {
         // not numpy: streamed a slab at a time, never over the store it is read from
         let mut s = source_of(py, data, &meta.counts())?;

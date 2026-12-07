@@ -47,4 +47,4 @@ pub trait Sink {
 pub use dtype::{Dtype, Precision};
 pub use any::{Container, Reader, Writer};
 pub use block::Block;
-pub use rsf::{Layout, RsfIn, RsfOut};
+pub use rsf::{default_scratch, Layout, RsfIn, RsfOut};

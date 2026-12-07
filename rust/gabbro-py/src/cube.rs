@@ -482,16 +482,18 @@ impl Cube {
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
     }
 
-    /// write(path, *, pack=False, beside=False)
+    /// write(path, *, binary=None, datapath=None)
     ///
     /// Write the cube as an RSF file with the `gb` tools' writer, so the
-    /// binary lands where a tool's would (under GB_DATAPATH, packed, or
-    /// beside) and the header reads the same. RSF has no data_format for
+    /// binary goes where a tool's would (packed unless asked: binary=
+    /// "beside", or "datapath" to split it under the directory datapath
+    /// names, else gabbro/rsf in the user's cache directory) and the
+    /// header reads the same. RSF has no data_format for
     /// complex128, int64, int8 or the unsigned types past uint8, so a cube
     /// of one of those is refused: write it to a zarr store instead.
-    #[pyo3(signature = (path, *, pack=false, beside=false))]
-    fn write(&self, py: Python<'_>, path: PathBuf, pack: bool, beside: bool) -> PyResult<()> {
-        write_rsf(py, self.data.bind(py), &self.meta, &path, pack, beside)
+    #[pyo3(signature = (path, *, binary=None, datapath=None))]
+    fn write(&self, py: Python<'_>, path: PathBuf, binary: Option<&str>, datapath: Option<PathBuf>) -> PyResult<()> {
+        write_rsf(py, self.data.bind(py), &self.meta, &path, crate::pipeline::layout(binary, datapath)?)
     }
 
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {

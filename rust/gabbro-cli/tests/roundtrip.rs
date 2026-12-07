@@ -1,4 +1,4 @@
-// round trips through the gb binary: where outputs land under GB_DATAPATH,
+// round trips through the gb binary: where an RSF output's binary goes,
 // redirected and piped standard streams, same-file refusals, and cleanup on
 // failure. written to run unchanged on linux, macos and windows.
 //
@@ -39,10 +39,30 @@ fn packed(data: &[f32]) -> Vec<u8> {
     v
 }
 
+/// gb in `dir`, with a home and cache directories of its own there, and a
+/// GB_DATAPATH it must ignore (dp/ stays empty in every test).
 fn gb(dir: &Path, args: &[&str]) -> Command {
     let mut c = Command::new(GB);
-    c.args(args).current_dir(dir).env("GB_DATAPATH", dir.join("dp"));
+    c.args(args)
+        .current_dir(dir)
+        .env("GB_DATAPATH", dir.join("dp"))
+        .env("HOME", dir.join("home"))
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .env("LOCALAPPDATA", dir.join("appdata"));
     c
+}
+
+/// Where a split binary goes with no directory named, for `gb(dir, ..)`:
+/// gabbro/rsf in the system's per-user cache directory.
+fn cache_root(dir: &Path) -> PathBuf {
+    let cache = if cfg!(windows) {
+        dir.join("appdata")
+    } else if cfg!(target_os = "macos") {
+        dir.join("home").join("Library").join("Caches")
+    } else {
+        dir.join("cache")
+    };
+    cache.join("gabbro").join("rsf")
 }
 
 fn ok(o: Output) -> Output {
@@ -71,12 +91,12 @@ fn read_rsf(path: &Path) -> (String, PathBuf, Vec<f32>) {
     (hdr, bin_path, data)
 }
 
-/// The binary a header names is under the test's GB_DATAPATH, and named by
-/// an ordinary path (never Windows' verbatim `\\?\` form, which other
-/// programs reading the header can't use).
-fn assert_under_datapath(bin: &Path, dir: &Path) {
+/// The binary a header names is under the scratch directory `root`, and
+/// named by an ordinary path (never Windows' verbatim `\\?\` form, which
+/// other programs reading the header can't use).
+fn assert_under(bin: &Path, root: &Path) {
     assert!(!bin.to_string_lossy().starts_with(r"\\?\"), "in= is a verbatim path: {}", bin.display());
-    let (b, root) = (fs::canonicalize(bin).unwrap(), fs::canonicalize(dir.join("dp")).unwrap());
+    let (b, root) = (fs::canonicalize(bin).unwrap(), fs::canonicalize(root).unwrap());
     assert!(b.starts_with(&root), "binary {} is not under {}", b.display(), root.display());
 }
 
@@ -97,27 +117,55 @@ fn files_under(d: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
-fn named_output_splits_under_datapath() {
+fn a_named_output_is_packed_whatever_gb_datapath_says() {
     let dir = workdir("named");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     ok(gb(&dir, &["window", "--n", "1=2", "in.rsf", "out.rsf"]).output().unwrap());
 
-    let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
-    assert_under_datapath(&bin, &dir);
-    assert!(bin.to_string_lossy().ends_with("out.rsf@"));
+    let (hdr, bin, data) = read_rsf(&dir.join("out.rsf"));
+    assert_eq!(bin, Path::new("stdin"), "a named output should be packed:\n{hdr}");
     let want: Vec<f32> = samples().chunks(N1).flat_map(|t| t[..2].to_vec()).collect();
     assert_eq!(data, want);
+    assert!(files_under(&dir.join("dp")).is_empty(), "GB_DATAPATH is not read");
+    assert!(files_under(&cache_root(&dir)).is_empty());
 }
 
 #[test]
-fn redirected_stdout_splits_under_datapath() {
+fn rsf_datapath_splits_under_the_directory_it_names() {
+    let dir = workdir("named_root");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    // a relative directory is the working directory's, made if missing
+    ok(gb(&dir, &["window", "--n", "1=2", "--rsf-datapath", "scratch", "in.rsf", "out.rsf"]).output().unwrap());
+
+    let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
+    assert_under(&bin, &dir.join("scratch"));
+    assert!(bin.to_string_lossy().ends_with("out.rsf@"));
+    let want: Vec<f32> = samples().chunks(N1).flat_map(|t| t[..2].to_vec()).collect();
+    assert_eq!(data, want);
+    assert!(files_under(&dir.join("dp")).is_empty());
+}
+
+#[test]
+fn datapath_alone_splits_under_the_user_cache_directory() {
+    let dir = workdir("cache_root");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["transp", "--rsf-binary", "datapath", "in.rsf", "out.rsf"]).output().unwrap());
+
+    let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
+    assert_under(&bin, &cache_root(&dir));
+    assert_eq!(data, transposed(&samples()));
+    assert!(files_under(&dir.join("dp")).is_empty());
+}
+
+#[test]
+fn redirected_stdout_splits_under_the_directory_named() {
     let dir = workdir("redirect");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     let out = File::create(dir.join("out.rsf")).unwrap();
-    ok(gb(&dir, &["transp", "--format", "rsf", "in.rsf"]).stdout(out).output().unwrap());
+    ok(gb(&dir, &["transp", "--format", "rsf", "--rsf-datapath", "scratch", "in.rsf"]).stdout(out).output().unwrap());
 
     let (_, bin, data) = read_rsf(&dir.join("out.rsf"));
-    assert_under_datapath(&bin, &dir);
+    assert_under(&bin, &dir.join("scratch"));
     assert_eq!(data, transposed(&samples()));
 
     // the name stdout happens to point at doesn't pick the format
@@ -193,13 +241,15 @@ fn failure_leaves_nothing_behind() {
     let dir = workdir("fail");
     let mut short = packed(&samples());
     short.truncate(short.len() - N1 * 4);
-    let mut child = gb(&dir, &["fft1", "-o", "out.rsf"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut child =
+        gb(&dir, &["fft1", "--rsf-binary", "datapath", "-o", "out.rsf"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(&short).unwrap();
     let o = child.wait_with_output().unwrap();
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("ended early"), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(!dir.join("out.rsf").exists());
-    assert!(files_under(&dir.join("dp")).is_empty(), "left behind: {:?}", files_under(&dir.join("dp")));
+    let root = cache_root(&dir);
+    assert!(files_under(&root).is_empty(), "left behind: {:?}", files_under(&root));
 }
 
 #[test]
@@ -498,6 +548,12 @@ fn rsf_binary_is_only_for_rsf() {
     }
     // the old flags are gone
     assert!(!gb(&dir, &["window", "--pack", "in.rsf", "old.rsf"]).output().unwrap().status.success());
+    // a scratch directory and a layout that puts the binary elsewhere
+    for b in ["beside", "packed"] {
+        let o = gb(&dir, &["window", "--rsf-binary", b, "--rsf-datapath", "s", "in.rsf", "c.rsf"]).output().unwrap();
+        assert!(!o.status.success(), "--rsf-binary {b} with --rsf-datapath should be refused");
+        assert!(!dir.join("c.rsf").exists());
+    }
     // datapath on a pipe is refused: a pipe has no name to place a binary by
     let o = gb(&dir, &["transp", "--rsf-binary", "datapath"]).stdin(File::open(dir.join("in.rsf")).unwrap()).stdout(Stdio::piped()).output().unwrap();
     assert!(!o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -534,6 +590,11 @@ fn the_compat_shim_writes_rsf_whatever_the_name() {
         c.arg(&shim).args(args).current_dir(&dir).env("GB_RUST", GB).env("GB_DATAPATH", dir.join("dp"));
         c
     };
+    // the C rule, made by the shim: a named output splits under GB_DATAPATH
+    ok(shim_cmd(&["window", "in.rsf", "split.rsf"]).output().unwrap());
+    let (_, bin, data) = read_rsf(&dir.join("split.rsf"));
+    assert_under(&bin, &dir.join("dp"));
+    assert_eq!(data, samples());
     ok(shim_cmd(&["window", "in.rsf", "out=plain", "pack=y"]).output().unwrap());
     assert!(dir.join("plain").is_file(), "out=plain should be an RSF file, not a store");
     assert_eq!(read_rsf(&dir.join("plain")).2, samples());
