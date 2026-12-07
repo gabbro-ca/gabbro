@@ -21,7 +21,7 @@ Newest entries appear at the top of each section.
 
 <!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
 
-- v0.1.0 (YYYY-MM-DD): the first public release. It holds the C core (`libgb`) and the `gb` command with 90 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer and numpy. The license is Apache-2.0. The authors are Aaron J. Girard, Jeffrey Shragge, Ahmed M. Ahmed and Daniel R. H. O'Connell, as `CITATION.cff` names them.
+- v0.1.0 (2026-12-07): the first public release. It holds the C core (`libgb`) and the `gb` command with 90 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer and numpy. The license is Apache-2.0. The authors are Aaron J. Girard, Jeffrey Shragge, Ahmed M. Ahmed and Daniel R. H. O'Connell, as `CITATION.cff` names them.
 
   **What it holds**
 
