@@ -11672,14 +11672,28 @@ def test_ttfield(build, work):
 
     ## a float run holds its fields as float (#195): forty stations of
     ## 41 x 41 x 41 nodes, and the double run's peak above the float
-    ## run's by at least half the four bytes a node more it holds
+    ## run's by at least half the four bytes a node more it holds. both
+    ## runs on one thread: every thread that takes a station adds its
+    ## own marcher arrays to the peak, some 1.5 MB here, and with a
+    ## thread a station how many take one differs from run to run, by
+    ## more than the 11 MB between the two (on forty threads the
+    ## difference ran from -0.9 to 27 MB, and a build that held the
+    ## float run's fields as double passed twice in ten)
     many = eq_table(work, 'sta40', [(200.0 + 40.0 * k, 300.0 + 30.0 * k, 0.0) for k in range(40)])
     peaks = []
-    for c in (cube, work / 'eq_gradient64.rsf'):
-        rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
-        check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
-        peaks.append(rss)
-    check('ttfield holds a float run\'s fields as float: its peak memory is below the double run\'s',
+    keep  = os.environ.get('OMP_NUM_THREADS')
+    try:
+        os.environ['OMP_NUM_THREADS'] = '1'
+        for c in (cube, work / 'eq_gradient64.rsf'):
+            rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
+            check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
+            peaks.append(rss)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    check('ttfield holds a float run\'s fields as float: on one thread its peak memory is below the double run\'s',
           peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
