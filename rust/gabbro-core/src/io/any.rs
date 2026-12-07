@@ -112,6 +112,15 @@ impl Reader {
         }
     }
 
+    /// What the input holds that was read as something else, one line
+    /// each, for the tool to say once.
+    pub fn notes(&self) -> Vec<String> {
+        match self {
+            Reader::Rsf(i) => i.notes(),
+            _ => Vec::new(),
+        }
+    }
+
     /// The samples' element type, as reads give them (host order).
     pub fn dtype(&self) -> Dtype {
         match self {

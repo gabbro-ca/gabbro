@@ -584,6 +584,28 @@ fn a_relative_datapath_moves_with_its_header() {
 }
 
 #[test]
+fn a_d_or_o_that_is_not_a_number_reads_as_its_default_and_says_so() {
+    let dir = workdir("not_a_number");
+    let bin: Vec<u8> = (0..8).flat_map(|k| (k as f32).to_ne_bytes()).collect();
+    fs::write(dir.join("x.bin"), &bin).unwrap();
+    for (key, tok, dflt) in [("d1", "0,004", "1"), ("o1", "4e-3s", "0")] {
+        let other = if key == "d1" { "o1=2" } else { "d1=0.5" };
+        let fmt = "esize=4 data_format=\"native_float\" in=\"x.bin\"";
+        fs::write(dir.join("in.rsf"), format!("n1=8 {key}={tok} {other} {fmt}\n")).unwrap();
+        let o = ok(gb(&dir, &["window", "--n=1=4", "in.rsf", "out.rsf"]).output().unwrap());
+        let err = String::from_utf8_lossy(&o.stderr).to_string();
+        let said = format!("note: 'in.rsf' has {key}={tok}, which is not a number, so it reads as the default, {key}={dflt};");
+        assert_eq!(err.lines().count(), 1, "{err}");
+        assert!(err.contains(&said), "{err}");
+        let hdr = String::from_utf8_lossy(&fs::read(dir.join("out.rsf")).unwrap()).to_string();
+        assert!(hdr.contains(&format!("{key}={dflt}")) && hdr.contains(other), "{hdr}");
+        // what was written holds the default, so the next tool says nothing
+        let o = ok(gb(&dir, &["window", "--n=1=2", "out.rsf", "out2.rsf"]).output().unwrap());
+        assert!(o.stderr.is_empty(), "{}", String::from_utf8_lossy(&o.stderr));
+    }
+}
+
+#[test]
 fn an_option_takes_its_value_after_an_equals_sign() {
     let dir = workdir("equals");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();

@@ -497,6 +497,25 @@ impl Header {
         (1..=self.ndim()).map(|i| self.axis(i)).collect()
     }
 
+    /// What to say of each d<i> or o<i> that is not a number (a decimal
+    /// comma, a unit glued on), which [`axis`](Self::axis) reads as its
+    /// default all the same: the file, the key, its token, the default.
+    pub fn number_notes(&self, file: &str) -> Vec<String> {
+        let mut notes = Vec::new();
+        for i in 1..=self.ndim() {
+            for (stem, dflt) in [("d", "1"), ("o", "0")] {
+                let key = format!("{stem}{i}");
+                if let Some(tok) = self.dict.get(&key).filter(|v| parse_double(v).is_none()) {
+                    notes.push(format!(
+                        "note: '{file}' has {key}={tok}, which is not a number, so it reads as the default, \
+                         {key}={dflt}; a number is written like 0.004 or 4e-3, with no comma and no unit"
+                    ));
+                }
+            }
+        }
+        notes
+    }
+
     /// Elements in the file, or None when the product overflows.
     pub fn size(&self) -> Option<i64> {
         self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
@@ -792,6 +811,13 @@ impl crate::io::Source for RsfIn {
 }
 
 impl RsfIn {
+    /// What the header holds that was read as something else, worth
+    /// saying once (see [`Header::number_notes`]).
+    pub fn notes(&self) -> Vec<String> {
+        let file = self.path.as_ref().map_or("stdin".to_string(), |p| p.display().to_string());
+        self.header.number_notes(&file)
+    }
+
     /// Open `path`, or stdin when None. The binary is located and, when
     /// it can be measured, held to the size the header declares.
     pub fn open(path: Option<&Path>) -> Result<RsfIn> {

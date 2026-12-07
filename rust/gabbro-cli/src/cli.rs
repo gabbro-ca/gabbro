@@ -225,6 +225,9 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
         pipeline.budget(bytes);
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
+    for note in inp.notes() {
+        eprintln!("gb {tool}: {note}");
+    }
     let (out_meta, out_dtype) = pipeline.header(&inp.meta(), inp.dtype())?;
     let mut out = common.writer(output.as_deref(), &out_meta, out_dtype, &inp.files())?;
     if let Some(note) = out.note() {

@@ -66,6 +66,9 @@ pub fn run(m: &ArgMatches) -> Result<()> {
 
     let (inputs, output) = a.common.files(1)?;
     let mut inp = Reader::open(inputs[0].as_deref())?;
+    for note in inp.notes() {
+        eprintln!("gb transp: {note}");
+    }
     let (meta, dtype) = (inp.meta(), inp.dtype());
     // an axis named past the input's last is a unit one
     let mut shape = meta.counts();
