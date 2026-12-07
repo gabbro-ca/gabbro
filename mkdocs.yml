@@ -97,6 +97,8 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 extra:
+  ## the logo at the left of the banner goes back to the front door
+  homepage: https://gabbro.ca
   version: {provider: mike}
   generator: false
   gb_pages:
