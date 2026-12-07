@@ -164,6 +164,50 @@ impl Meta {
         }
     }
 
+    /// Move the free keys bound to an axis by number as the axes move
+    /// (rsf-v1.md, issue #367): input axis `i` becomes output axis
+    /// `to[i-1]`, or goes when that is 0. `epoch<i>` and `coord<i>` are
+    /// renamed, the value of `coord_<name>_axis` renumbered, and
+    /// `coord_<name>` dropped only with its axis. A key naming no axis of
+    /// `to` stays as it is, and the keys keep their order.
+    pub fn move_axis_keys(&mut self, to: &[usize]) {
+        let axis = |v: &Value| v.as_int().filter(|&a| a >= 1 && a as usize <= to.len()).map(|a| a as usize);
+        let bound: Vec<(String, Option<usize>)> = self
+            .keys
+            .iter()
+            .filter_map(|kv| kv.key.strip_suffix("_axis").filter(|k| k.len() > 6 && k.starts_with("coord_")).map(|k| (k.to_string(), axis(&kv.val))))
+            .collect();
+        let mut out = Vec::with_capacity(self.keys.len());
+        for mut kv in std::mem::take(&mut self.keys) {
+            let numbered = ["epoch", "coord"].iter().find_map(|stem| {
+                let d = kv.key.strip_prefix(stem)?;
+                (d.len() == 1 && matches!(d.as_bytes()[0], b'1'..=b'9')).then(|| (stem, usize::from(d.as_bytes()[0] - b'0')))
+            });
+            if let Some((stem, ax)) = numbered {
+                if ax <= to.len() {
+                    match to[ax - 1] {
+                        0 => continue,
+                        new => kv.key = format!("{stem}{new}"),
+                    }
+                }
+            } else if kv.key.len() > 11 && kv.key.starts_with("coord_") && kv.key.ends_with("_axis") {
+                if let Some(ax) = axis(&kv.val) {
+                    match to[ax - 1] {
+                        0 => continue,
+                        new => kv.val = if matches!(kv.val, Value::Str(_)) { Value::Str(new.to_string()) } else { Value::Int(new as i64) },
+                    }
+                }
+            } else if kv.key.starts_with("coord_") {
+                let ax = bound.iter().rfind(|(name, _)| *name == kv.key).and_then(|(_, ax)| *ax);
+                if ax.is_some_and(|a| to[a - 1] == 0) {
+                    continue;
+                }
+            }
+            out.push(kv);
+        }
+        self.keys = out;
+    }
+
     /// Check the axes against an array's counts (axis 1 first).
     pub fn check_counts(&self, counts: &[usize]) -> Result<()> {
         if self.counts() != counts {
@@ -222,6 +266,35 @@ pub fn row_key(key: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn listed(m: &Meta) -> Vec<String> {
+        m.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect()
+    }
+
+    #[test]
+    fn axis_keys_move_with_their_axes() {
+        let keys = [("epoch1", "t1"), ("x", "1"), ("coord2", "c.rsf"), ("coord_lat", "lat.rsf"), ("coord_lat_axis", "2"), ("epoch3", "t3")];
+        let mut m = Meta { keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(), ..Meta::default() };
+        // a swap of axes 1 and 2
+        m.move_axis_keys(&[2, 1, 3]);
+        assert_eq!(listed(&m), ["epoch2=t1", "x=1", "coord1=c.rsf", "coord_lat=lat.rsf", "coord_lat_axis=1", "epoch3=t3"]);
+        // axis 1 dropped: what is bound to it goes, the rest are renumbered
+        m.move_axis_keys(&[0, 1, 2]);
+        assert_eq!(listed(&m), ["epoch1=t1", "x=1", "epoch2=t3"]);
+    }
+
+    #[test]
+    fn axis_keys_naming_no_axis_stay_as_they_are() {
+        let keys = [("epoch5", "t"), ("epoch10", "t"), ("coord0", "c"), ("coord_a_axis", "7"), ("coord_a", "a"), ("coord__axis", "1"), ("epochs", "e")];
+        let mut m = Meta { keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(), ..Meta::default() };
+        let before = listed(&m);
+        m.move_axis_keys(&[2, 1]);
+        assert_eq!(listed(&m), before);
+        // a number set by a caller is renumbered as a number
+        let mut m = Meta { keys: vec![Kv::new("coord_z_axis", 2i64)], ..Meta::default() };
+        m.move_axis_keys(&[2, 1]);
+        assert_eq!(m.keys[0].val, Value::Int(1));
+    }
 
     #[test]
     fn only_key_and_a_number_names_a_row() {

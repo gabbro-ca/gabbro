@@ -159,6 +159,7 @@ pub fn window_meta(m: &Meta, sels: &[AxisSel], rows: Option<&[usize]>, squeeze_o
         meta.rename_rows(&names);
     }
     if squeeze_ones {
+        meta.move_axis_keys(&squeeze_map(&axes));
         axes = squeeze(axes);
     }
     meta.axes = axes;
@@ -210,6 +211,20 @@ pub fn squeeze(axes: Vec<Axis>) -> Vec<Axis> {
     keep
 }
 
+/// Where [`squeeze`] puts each axis (1-based, input order): the axes
+/// kept first, numbered in order, then the length-1 ones.
+pub fn squeeze_map(axes: &[Axis]) -> Vec<usize> {
+    let kept = axes.iter().filter(|a| a.n != 1).count();
+    let (mut k, mut o) = (0, kept);
+    axes.iter()
+        .map(|a| {
+            let c = if a.n != 1 { &mut k } else { &mut o };
+            *c += 1;
+            *c
+        })
+        .collect()
+}
+
 /// The window applied to a binary of `esize`-byte elements with input
 /// counts `nin` (axis 1 first). `rows`, when given, replaces axis 1's
 /// window with a gather of those row indices.
@@ -251,6 +266,20 @@ pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_squeeze_moves_the_keys_of_the_axes_it_moves() {
+        let ax = |n| Axis { n, ..Axis::default() };
+        assert_eq!(squeeze_map(&[ax(1), ax(4), ax(1), ax(3)]), [3, 1, 4, 2]);
+        assert_eq!(squeeze_map(&[ax(1), ax(1)]), [1, 2]);
+        let mut m = Meta { axes: vec![ax(5), ax(4)], ..Meta::default() };
+        m.set("epoch2", "t").unwrap();
+        m.set("coord1", "c.rsf").unwrap();
+        let sels = [AxisSel { f: Some(2), n: Some(1), ..AxisSel::default() }, AxisSel::default()];
+        let (_, out) = window_meta(&m, &sels, None, true).unwrap();
+        assert_eq!(out.get("epoch1").and_then(|v| v.as_str()), Some("t"));
+        assert_eq!(out.get("coord2").and_then(|v| v.as_str()), Some("c.rsf"));
+    }
 
     #[test]
     fn a_coordinate_on_a_sample_picks_it_far_from_the_origin() {

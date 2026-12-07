@@ -85,6 +85,10 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     let nd = out.axes.len();
     out.axes.extend((nd..a.max(b)).map(|_| Axis::default()));
     out.axes.swap(a - 1, b - 1);
+    // keys bound to an axis by number go with it (issue #367)
+    let mut to: Vec<usize> = (1..=out.axes.len()).collect();
+    to.swap(a - 1, b - 1);
+    out.move_axis_keys(&to);
     out
 }
 
@@ -343,6 +347,16 @@ mod tests {
 
     fn data(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i * 131 + i / 251) as u8).collect()
+    }
+
+    #[test]
+    fn axis_keys_follow_the_swap() {
+        let mut m = Meta { axes: vec![Axis::default(); 2], ..Meta::default() };
+        m.set("epoch1", "t").unwrap();
+        m.set("coord_lat_axis", "2").unwrap();
+        let out = transp_meta(&m, 2, 3);
+        assert_eq!(out.get("epoch1").and_then(|v| v.as_str()), Some("t"));
+        assert_eq!(out.get("coord_lat_axis").and_then(|v| v.as_str()), Some("3"));
     }
 
     #[test]
