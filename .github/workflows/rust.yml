@@ -3,10 +3,12 @@
 ## built with maturin and its tests (gabbro-py/tests, which also check
 ## each python function against the gb binary), on linux and windows.
 ## the round trips are the cross-platform check: where a split binary
-## lands under GB_DATAPATH, a redirected stdin and stdout, pipes, the
-## same-file refusals and the cleanup after a failure. on the windows
-## runner the checkout is on D: and the home directory on C:, so the
-## drive-letter branch of the GB_DATAPATH mirror is the one exercised.
+## lands under --rsf-reldatapath and --rsf-absdatapath, a redirected
+## stdin and stdout, pipes, the same-file refusals and the cleanup after
+## a failure. on the windows runner the checkout is on D: and the home
+## directory on C:, so the drive-letter branch of the datapath mirror is
+## the one exercised. a second job runs cargo deny check (rust/deny.toml):
+## advisories, licenses, bans and sources over the whole dependency tree.
 ##
 ## on github's runners. the mac leg is left out while the fork is
 ## private (macos minutes bill at 10x); macos arm64 is the machine the
@@ -86,3 +88,23 @@ jobs:
           "$py" -m maturin build --release --locked -m gabbro-py/Cargo.toml -o wheels
           "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
           "$py" -m pytest -q -rs gabbro-py/tests
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+
+      ## the runner's stable toolchain builds the tool; the check reads
+      ## Cargo.lock and needs no build of ours
+      - name: cargo-deny
+        run: cargo install --locked cargo-deny@0.22.3
+
+      - name: advisories, licenses, bans and sources
+        run: cargo deny --color always check
