@@ -5,6 +5,7 @@
 # Provenance: original work.
 
 [package]
+publish                = false
 name                   = "gabbro-cli"
 description            = "The gb command-line tools, over gabbro-core"
 version.workspace      = true

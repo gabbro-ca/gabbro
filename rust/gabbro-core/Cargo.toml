@@ -5,6 +5,7 @@
 # Provenance: original work.
 
 [package]
+publish                = false
 name                   = "gabbro-core"
 description            = "RSF I/O and seismic processing kernels for gabbro"
 version.workspace      = true

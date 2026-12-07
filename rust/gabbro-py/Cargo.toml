@@ -5,6 +5,7 @@
 # Provenance: original work.
 
 [package]
+publish                = false
 name                   = "gabbro-py"
 description            = "Python bindings for gabbro-core"
 version.workspace      = true
