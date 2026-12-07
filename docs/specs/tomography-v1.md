@@ -1,6 +1,15 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-03 14:29 MST
+
+**Changed 2026-12-03 14:29 MST, issue #195: double curves give double
+output.** `raytomo` read double curves and wrote its outputs as
+float32, so float64 work was narrowed at its write. It now writes
+the map, `slowout=`, `resout=`, `epsout=` and `lcurveout=` as
+`native_double` when the curves are double, computed in double
+throughout as before; `hitsout=` counts rays and stays float. Float
+curves give float, the same to the byte. `pairs=` is a table of the
+geometry and does not decide the type (sect. 2). R8 is the test.
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -79,19 +88,25 @@ cites uses straight or great-circle rays.
 
 Inputs:
 
-- positional or stdin: the curves, float, `n1` = frequency (`o1`,
+- positional or stdin: the curves, float or double, `n1` = frequency (`o1`,
   `d1` in Hz), `n2` = pairs, phase velocity in m/s, zero where a
   pair has no pick at that frequency, exactly as `pickdisp` writes
   them.
-- `pairs=`: `pickdisp`'s `pairout=`, float, `n1 = 6` (master,
+- `pairs=`: `pickdisp`'s `pairout=`, float or double, a table that does
+  not decide the output's type, `n1 = 6` (master,
   receiver, master x, y, receiver x, y in metres), `n2` = pairs.
 
 Grid: `nx=`, `ny=` (required), `dx=`, `dy=` (metres; default the
 stations' bounding box divided by `nx - 2` and `ny - 2`), `ox=`,
 `oy=` (the left and bottom edges of cell 0; default one cell
 below the box's minimum, so the defaults put every station inside
-with a one-cell margin). A station of a kept pair outside the grid
-refuses the run (D2).
+with a one-cell margin). That margin takes three cells on an axis,
+so an `nx=` or `ny=` of 1 or 2 with neither its `d` nor its `o`
+given is refused in one line asking for them. A station of a kept
+pair outside the grid refuses the run (D2). (Added 2026-12-02 14:43
+MST, issue #156: with 1 or 2 cells the defaults left a station
+outside, so `nx=1` met the refusal of D2 and `nx=2` put the station
+at the box's maximum on the grid's far edge.)
 
 Inversion: `vref=` (`mean` of the picked velocities at each
 frequency, the default and seislib's; `median`, the report's
@@ -112,12 +127,13 @@ is written as zeros and said, default 4), `vmin=`, `vmax=`
 (optional floor and ceiling on the output velocity, off by
 default).
 
-Outputs: the map, float, `n1` = x (`o1 = ox + dx/2`, the cell
+Outputs: the map, float, double when the curves are double (issue
+#195), `n1` = x (`o1 = ox + dx/2`, the cell
 centres, unit m), `n2` = y likewise, `n3` = frequency (the input's
 axis 1, copied), phase velocity in m/s. `slowout=`: the same in
-s/m. `hitsout=`: rays per cell, float, the same axes, and
+s/m. `hitsout=`: rays per cell, float whatever the curves, the same axes, and
 $-(1 + \text{rays})$ in a cell clamped under sect. 3 item 4. `resout=`:
-float, `n1` = frequency, the RMS traveltime residual after the
+the map's type, `n1` = frequency, the RMS traveltime residual after the
 inversion, in seconds, with `n2 = 2` (before, after). `epsout=`:
 the roughness weight used per frequency. `lcurveout=`: under
 `epsmode=lcurve`, `n1 = 2` ($\log_{10}$ misfit, $\log_{10}$
@@ -154,19 +170,19 @@ $t_k = r_k / c_k$:
    pairs with a pick enter $G$ and $d$: the report's bad-pick mask.
 4. **The solve**: CGLS on the augmented system
 
-   $$\left[\matrix{G \cr \rho D_x \cr \rho D_y \cr \mu I}\right] \delta s = \left[\matrix{d \cr 0 \cr 0 \cr 0}\right],$$
+    $$\left[\matrix{G \cr \rho D_x \cr \rho D_y \cr \mu I}\right] \delta s = \left[\matrix{d \cr 0 \cr 0 \cr 0}\right],$$
 
-   which is the least-squares problem whose normal equations
-   seislib solves with MINRES; CGLS is chosen because it never
-   forms $G^\top G$ and stops at `niter=` or when the relative
-   residual falls below `tol=`. $s = s_0 + \delta s$, $v = 1/s$,
-   clipped to `vmin=`, `vmax=` when given. A cell where
-   $s \le 0$ has no velocity: it is set to $s_0$, stderr says how
-   many such cells at which frequency, and `hitsout=` holds
-   $-(1 + \text{rays})$ there (added 2026-09-26, the first review's
-   3.3; it was set to $s_0$ silently). A cell no ray crosses
-   stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
-   under $\rho > 0$; `hitsout=` says which is which.
+    which is the least-squares problem whose normal equations
+    seislib solves with MINRES; CGLS is chosen because it never
+    forms $G^\top G$ and stops at `niter=` or when the relative
+    residual falls below `tol=`. $s = s_0 + \delta s$, $v = 1/s$,
+    clipped to `vmin=`, `vmax=` when given. A cell where
+    $s \le 0$ has no velocity: it is set to $s_0$, stderr says how
+    many such cells at which frequency, and `hitsout=` holds
+    $-(1 + \text{rays})$ there (added 2026-09-26, the first review's
+    3.3; it was set to $s_0$ silently). A cell no ray crosses
+    stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
+    under $\rho > 0$; `hitsout=` says which is which.
 5. **The weight per frequency** (the report's contribution):
    `epsmode=fixed` uses $\rho$ as given; `coverage` uses
    $\rho / \sqrt{n_{\mathrm{picked}} / n_{\mathrm{pairs}}}$;
@@ -215,7 +231,10 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   and hit by at least three rays.
 - **R5, the tool's gates**: a frequency below `minrays=` is zeros
   and said; `vmin=`/`vmax=` clip; a station outside the grid
-  refuses; `resout=` before and after equal the numpy residuals;
+  refuses; an `nx=` or `ny=` of 1 or 2 with neither its `d` nor its
+  `o` given refuses in one line asking for them, and runs with
+  either given (added 2026-12-02 14:43 MST, issue #156);
+  `resout=` before and after equal the numpy residuals;
   the output axes are the cell centres and the input frequency
   axis. Added 2026-09-26 (the first review's 3.3): two cells where
   one ray fixes the first and a faster one then needs a negative
@@ -246,6 +265,13 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   multi-station dataset, black-box in scratch, when one is in
   hand (the GSN pair is one pair; the Ocelot volumes are
   proprietary). Real data holds the veto.
+- **R8, double through** (#195): R2's curves written as
+  `native_double`, nine in ten of them or more values float32 cannot
+  hold. Every output but `hitsout=` is `native_double`, `hitsout=` is
+  float, the map recovers the model in float64 to a relative
+  $10^{-12}$ in every cell, and `slowout=` is its reciprocal exactly.
+  R2's float curves with the geometry as a double `pairs=` give R2's
+  float map to the bit [control].
 
 ## 5. Out of scope, on purpose
 

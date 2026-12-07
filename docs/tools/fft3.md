@@ -13,7 +13,7 @@ gbfft3 inv=y [axis=2] < spectrum.rsf > data.rsf
 The complex transform along one axis, axis 2 unless told: every
 line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),
 the negative exponent, as numpy.fft. With shift=y, the default,
-the zero frequency sits in the middle of the output axis, so the
+the zero frequency is in the middle of the output axis, so the
 axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).
 shift=n leaves the bins in transform order with o=0. The axis is
 labelled Frequency with unit Hz when it was time (unit "s", or a
@@ -23,7 +23,8 @@ otherwise. Every other axis is untouched.
 Nothing is padded unless asked. n= zero-pads the axis to that
 length first (it never cuts: run window for that), and opt=y
 rounds the length up to the next one whose prime factors are
-2, 3, 5, 7, and 11. The forward transform records the origin,
+2, 3, 5, 7, and 11; past 2146636800, the last such length an int
+holds, it is refused. The forward transform records the origin,
 interval, label, unit, and shift it replaced as fft3_ax<axis>_
 keys in the header.
 
@@ -61,7 +62,7 @@ axis is held at a time, in double precision.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A wavenumber axis runs from minus Nyquist up**
 
@@ -90,7 +91,11 @@ n2=4           d2=0.5         o2=-1         label2="Wavenumber" unit2="1/km"
 **The inverse restores the axis the forward replaced**
 
 ```sh
-gbspike n1=1 n2=8 d2=0.5 o2=3 | gbdd type=complex | gbfft3 | gbfft3 inv=y | gbin
+gbspike n1=1 n2=8 d2=0.5 o2=3 |
+gbdd type=complex |
+gbfft3 |
+gbfft3 inv=y |
+gbin
 ```
 
 prints:

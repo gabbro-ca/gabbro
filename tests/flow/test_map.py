@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,12 +32,25 @@ purpose, because a documented blade beats a hidden one.
     tests/flow/test_map.py --build build-make
 '''
 import argparse
+import atexit
+import contextlib
+import io
 import os
 import shutil
 import struct
 import sys
 import tempfile
 from pathlib import Path
+
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'map: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -68,7 +81,7 @@ def build_flow(work, trust=True, n=4):
     flow = Flow(workdir=work / '.gabbro')
     flow.resolver = resolve
     if trust:
-        raws = flow.fetch(str(work / 'raw' / 's*.rsf'))
+        raws = flow.fetch(str(work / 'raw' / 's*.rsf'), trust=trust)
     else:
         raws = sorted(str(p) for p in (work / 'raw').glob('s*.rsf'))
     shots = flow.map(str(work / 'w-{stem}.rsf'), raws,
@@ -86,6 +99,7 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowmap-')
+        atexit.register(tidy, args.workdir)
 
     build = Path(args.build).absolute()
     if not (build / 'gbspike').exists():
@@ -188,6 +202,70 @@ def main():
     done = flow.run(executor=ProcExecutor(flow))
     check('the rebuild runs exactly those two', done == 2, f'ran {done}')
 
+    ## ---- a fetched input whose binary is gone (issue #237) --------
+
+    ## the binary of a fetched split file that a purge took makes no
+    ## up-to-date task stale, under either trust: nothing needs the
+    ## raw data, and check_lost, which gb plan and gb run call before
+    ## anything is printed or started, passes the flow with one line
+    ## on stderr. without trust
+    ## the missing binary is itself a reason to run, so the flow is
+    ## refused before anything starts. the binary is moved aside
+    ## inside the work directory and put back.
+    gone = work / 'raw' / 's01.rsf@'
+    away = work / 's01.away'
+    head = work / 'raw' / 's01.rsf'
+
+    def checked(flow):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            try:
+                flow.check_inputs()
+                flow.check_lost()
+                err = None
+            except FlowError as exc:
+                err = str(exc)
+        return err, said.getvalue()
+
+    for trust in (True, 'stat', False):
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: the plan is idle and check_lost is '
+              f'silent while every binary is there',
+              stale == set() and checked(flow) == (None, ''),
+              repr((stale, checked(flow))))
+        gone.rename(away)
+        try:
+            flow, _, _ = build_flow(work, trust=trust)
+            err, said = checked(flow)
+            stale = {t.name for t, need, _ in flow.plan() if need}
+            if trust:
+                check(f'trust={trust!r}: a fetched input whose binary is '
+                      f'gone leaves its task up to date, and check_lost '
+                      f'passes with one line that names it',
+                      err is None and stale == set()
+                      and said.count('\n') == 1
+                      and said.startswith(f'note: the binary of 1 raw '
+                                          f'input(s) is gone ({head}): '),
+                      repr((err, stale, said)))
+            else:
+                check(f'trust={trust!r}: without trust the task would run, '
+                      f'and check_lost refuses the flow, naming the '
+                      f'task, the header and its binary',
+                      err == f'task w-1: input {head} names the binary '
+                             f'{gone}, which is missing, and no task '
+                             f'produces it; fetch the raw data again, or '
+                             f'put the binary back before the run'
+                      and stale == {'w-1', 'stack'} and said == '',
+                      repr((err, stale, said)))
+        finally:
+            away.rename(gone)
+        flow, _, _ = build_flow(work, trust=trust)
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check(f'trust={trust!r}: idle and silent again once the binary '
+              f'is back', stale == set() and checked(flow) == (None, ''),
+              repr((stale, checked(flow))))
+
     ## ---- trust='stat', the D-hash ruling --------------------------
 
     ## an unreadable binary proves the first fingerprint never opens
@@ -227,8 +305,6 @@ def main():
           sflow.cache.file_digest(hits[1], verify='trust_stat') == db)
 
     print(f'map: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

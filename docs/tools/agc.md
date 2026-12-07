@@ -20,15 +20,17 @@ zero, not inf. At least one rect must be 2 or more; a window
 wider than its axis is refused. The input streams. With rect1
 alone it is held a block of traces at a time; a window on a
 higher axis k holds rectk blocks of axes 1..k-1, each sample
-with two running sums in double, twenty bytes a sample, so
-memory grows with rectk and not with the length of axis k.
-Float data only; run dd first for anything else.
+held in double with two running sums in double, twenty-four
+bytes a sample, so memory grows with rectk and not with the
+length of axis k. Float or double data; run dd first for
+anything else. The arithmetic is double either way, and the
+output keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
@@ -47,7 +49,7 @@ Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A lone spike is raised to sqrt(3) by its 3-sample window**
 

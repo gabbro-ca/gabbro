@@ -24,6 +24,7 @@ that is the phase 6 exit condition in miniature.
 '''
 import contextlib
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -172,12 +173,37 @@ def main():
                 str(tmp / 'x.rsf'))
         refuses('one file', 'one input file and one output',
                 'from=segy', 'to=rsf', str(line))
-        refuses('output names input', 'names the input',
+        refuses('output names input', 'is also an input',
                 'from=segy', 'to=rsf', str(line), str(line),
                 'hdr=none')
         refuses('pipes refused', 'seekable named files',
                 'from=segy', 'to=rsf', '-', str(tmp / 'x.rsf'),
                 'hdr=none')
+
+        ## an input that is a folder, or a file we may not read, is
+        ## one line naming it and the reason, for every pair that
+        ## reads a file (issue #395); a folder is never measured as
+        ## a short SEG-Y or SU file.
+        adir, noread = tmp / 'adir', tmp / 'noread.dat'
+        adir.mkdir()
+        noread.write_bytes(b'x')
+        noread.chmod(0)
+        cases = [(adir, 'is a folder')]
+        if not os.access(noread, os.R_OK):
+            cases.append((noread, 'permission denied'))
+        for frm, to in (('rsf', 'segy'), ('rsf', 'su'), ('rsf', 'zarr'),
+                        ('segy', 'rsf'), ('segy', 'zarr'), ('su', 'rsf')):
+            for src, why in cases:
+                try:
+                    rc, err = run(f'from={frm}', f'to={to}', 'hdr=none',
+                                  str(src), str(tmp / 'never.out'))
+                except Exception as exc:
+                    rc, err = 2, f'{type(exc).__name__}: {exc}'
+                said = err.strip().splitlines()
+                check(rc == 1 and said == [f'convert: {src}: {why}'],
+                      f'{frm} to {to}, {src.name}: rc={rc}, '
+                      f'stderr={err.strip()!r}')
+        noread.chmod(0o600)
 
         ## an 8-byte float line is native_double, exact; a format rsf
         ## cannot hold points at zarr by name.
@@ -198,18 +224,82 @@ def main():
                 'from=segy', 'to=rsf', str(f9), str(tmp / 'x.rsf'),
                 'hdr=none')
 
-        ## a reordered table cannot rebuild a trace header.
-        reord = tmp / 'reord.rsf'
+        ## writing with a table: each row goes to its bytes by its name
+        ## (key<k>), so a table whose named rows are in another order
+        ## is written right and without a word; a table with no names
+        ## is taken in the fixed order, in one line that says so; one
+        ## with some names missing is refused, the rows named; and a
+        ## name the table does not hold, or holds twice, is refused
+        ## (issue #288).
         haxes = (rsf.Axis(92), rsf.Axis(6))
-        keys = {f'key{k}': name for k, (name, _, _)
-                in enumerate(segy.TRACE_ROWS, start=1)}
-        keys['key1'], keys['key2'] = keys['key2'], keys['key1']
-        with rsf.create(reord, haxes, dtype='int32', keys=keys,
-                        pack=True) as w:
-            w.array[:] = 0
-        refuses('reordered table', 'standard order',
-                'from=rsf', 'to=segy', str(cube), str(tmp / 'x.sgy'),
-                f'hdr={reord}')
+        keys  = {f'key{k}': name for k, (name, _, _)
+                 in enumerate(segy.TRACE_ROWS, start=1)}
+        swap  = table.copy()
+        swap[:, [0, 11]] = swap[:, [11, 0]]             # tracl and offset
+        skeys = dict(keys, key1='offset', key12='tracl')
+        some  = {k: v for k, v in keys.items()
+                 if k not in ('key1', 'key12', 'key13', 'key14')}
+
+        def table_file(name, tab, kw):
+            with rsf.create(tmp / name, haxes, dtype='int32', keys=kw,
+                            pack=True) as w:
+                w.array[:] = tab
+            return tmp / name
+
+        def written(what, tab, kw, to='segy'):
+            '''(stderr, bytes of the file written) with this table.'''
+            src = table_file('tab.rsf', tab, kw)
+            out = tmp / f'tab.{to}'
+            out.unlink(missing_ok=True)
+            err = ok(what, 'from=rsf', f'to={to}', str(cube), str(out),
+                     f'hdr={src}',
+                     *([f'text={text}'] if to == 'segy' else []))
+            return err, (out.read_bytes() if out.exists() else b'')
+
+        err, got = written('a named table in the fixed order', table, keys)
+        check(err == '' and got == original,
+              f'[control] the table of a read: stderr {err!r}, the same '
+              f'bytes {got == original}')
+        err, got = written('named rows in another order', swap, skeys)
+        check(got == original,
+              'a table with rows tracl and offset exchanged, their names '
+              'with them, was not written by name')
+        check(err == '', f'a table placed by name got a line: {err!r}')
+        err, got = written('a table with no names', table, {})
+        check(got == original,
+              'a table with no names was not taken in the fixed order')
+        check(err.count('\n') == 1 and 'tab.rsf' in err
+              and 'no row' in err and 'fixed order' in err
+              and 'key1=' in err,
+              f'a table with no names: want one line that says the '
+              f'fixed order is taken, got {err!r}')
+        err, got = written('exchanged rows with no names', swap, {})
+        tabh = segy.open(tmp / 'tab.segy').headers
+        check('fixed order' in err and np.array_equal(tabh, swap),
+              f'exchanged rows with no names are written as they lie, '
+              f'with the line: {err!r}')
+        last  = {k: v for k, v in keys.items() if k != 'key92'}
+        for what, needle, kw in (
+                ('some names missing', 'rows 1 and 12 to 14 of the header '
+                 'table have no name', some),
+                ('one name missing', 'row 92 of the header table has no '
+                 'name', last),
+                ('a name the table does not hold', 'row 5 is named bogus',
+                 dict(keys, key5='bogus')),
+                ('a name twice', 'rows 1 and 12 are both named offset',
+                 dict(keys, key1='offset'))):
+            bad = table_file('bad.rsf', table, kw)
+            refuses(what, needle, 'from=rsf', 'to=segy', str(cube),
+                    str(tmp / 'x.sgy'), f'hdr={bad}')
+        check(not (tmp / 'x.sgy').exists(),
+              'a refused table left an output file')
+
+        ## SU takes the same table by the same rule.
+        _, want = written('su, the table of a read', table, keys, to='su')
+        err, got = written('su, named rows in another order', swap, skeys,
+                           to='su')
+        check(err == '' and got == want and len(want) > 0,
+              f'to=su did not place the exchanged rows by name: {err!r}')
 
         ## no sample interval anywhere: refused, d1= is the escape.
         nod1 = tmp / 'nod1.sgy'
@@ -267,6 +357,26 @@ def main():
         ok('int16 back', 'from=rsf', 'to=segy', str(icube), str(iback))
         check(iback.read_bytes() == ints.read_bytes(),
               'int16 line did not round trip byte for byte')
+
+        ## su holds 4-byte floats: an int cube is told to run dd first,
+        ## and a complex one is told the truth, since dd type=float
+        ## would keep only its real part (issue #260). neither writes.
+        rc, err = run('from=rsf', 'to=su', str(icube), str(tmp / 'i.su'))
+        check(rc == 1 and 'SU holds 4-byte floats only. run dd first' in err
+              and not (tmp / 'i.su').exists(),
+              f'an int cube to su: rc={rc}, stderr={err.strip()!r}')
+        ccube = tmp / 'cplx.rsf'
+        with rsf.create(ccube, (rsf.Axis(3, 0.004, 0.0, 'Time', 's'),
+                                rsf.Axis(4, 1.0, 0.0, 'Trace', None)),
+                        dtype='complex64', pack=True) as g:
+            g.array[:] = idata + 1j
+        rc, err = run('from=rsf', 'to=su', str(ccube), str(tmp / 'c.su'))
+        check(rc == 1 and 'run dd first' not in err
+              and 'is native_complex; SU holds 4-byte floats only. complex '
+                  'data is not taken, and gbdd type=float would keep only '
+                  'the real part' in err
+              and not (tmp / 'c.su').exists(),
+              f'a complex cube to su: rc={rc}, stderr={err.strip()!r}')
 
         ## hdr= naming the output cube or the input is refused before
         ## anything is written (the 2026-09-26 review, F2).

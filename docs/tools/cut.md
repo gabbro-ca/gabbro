@@ -13,7 +13,8 @@ gbcut min1=0.2 max1=0.4 < in.rsf > out.rsf
 The complement of window: the same selection, erased in
 place of extracted, the shape and header untouched. An
 element is zeroed only where every axis selects it.
-Float data only; run dd first for anything else. A bound that
+Float or double data, and the output keeps the input's type;
+run dd first for anything else. A bound that
 is not a number, or on an axis whose d is 0, is refused. The
 input streams one row of axis 1 at a time.
 
@@ -21,7 +22,7 @@ input streams one row of axis 1 at a time.
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
@@ -75,7 +76,7 @@ input streams one row of axis 1 at a time.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Zero the first three samples of six**
 

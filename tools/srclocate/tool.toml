@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -51,7 +52,11 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Float data only.
+files. Real data (float, double or int); complex is refused. A
+double table gives the cost map, vout= and bestout= as double
+(native_double), computed in double throughout; any other gives
+float, as before. recs=, a table of the stations, does not decide
+the type.
 """
 
 references = [
@@ -62,24 +67,35 @@ references = [
 [[input]]
 name   = "table.rsf"
 count  = "one"
-format = "float"
+format = "float, double or int"
 doc    = "the pairasym table, n1 = 9, n2 = pairs; named, never stdin"
 
 [[example]]
 title   = "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; {gb}srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && {gb}window n1=5 < best.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \
+    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \
+    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf
+{gb}srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \
+    bestout=best.rsf table.rsf cost.rsf &&
+{gb}window n1=5 < best.rsf |
+{gb}disfil'''
 expect  = "0:             0            0         1000            1            0"
 
 [[example]]
 title   = "The grid step must be said"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=1 > table.rsf; {gb}srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=9 n2=1 > table.rsf
+{gb}srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf'''
 expect  = "srclocate: dx= must be given"
 refuses = true
 
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
+doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
 
 [[param]]
 name = "dx"
@@ -139,7 +155,7 @@ doc  = "the most pairs fitted; more are subsampled without replacement"
 name = "seed"
 type = "int"
 default = "1"
-doc  = "the seed of the subsample's generator"
+doc  = "the seed of the subsample's generator, zero or more; used only when a subset is drawn"
 
 [[param]]
 name = "sign"
@@ -168,4 +184,4 @@ doc  = "where to write each node's best velocity times its sign, the map's axes"
 [[param]]
 name = "bestout"
 type = "string"
-doc  = "where to write the best fit: float, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted)"
+doc  = "where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted)"

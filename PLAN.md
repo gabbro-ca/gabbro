@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-01 14:14 MST
+Updated 2026-12-06 01:35 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -584,7 +584,9 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 
 *Amended 2026-09-26 10:52 MDT: the tool slot of a python action follows every file its code reaches that is not the environment; the boundary was the action's own directory tree (review 2026-09-26, E8, ruled in `docs/design/critic-review-2026-09-26.md` sect. 9a item 1). A file under a `site-packages` or `dist-packages` directory, the standard library, and gabbro itself are the environment, named and not followed, and `gb why` lists the files of the environment an action reached. A followed file is hashed with its source text and named by its path relative to the action's directory inside that tree, by its module name outside it, so the same flow keys the same when the checkout moves; the record is the docstring of `Flow._action_identity`.*
 
-- `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
+*Amended 2026-12-04 17:47 MST, the maintainer's ruling of 2026-12-04 on #240: a tool of the core is keyed by its build hash, a digest of what it is built from (its own folder, all of `src/libgb` and `src/cli`, the vendored fft, every header under `tools/`, the build file, the compiler and the flags), written into `gb` by `src/toolhash/toolhash.c` at build time, not by the digest of the whole `gb` binary, so a change to one tool reruns only that tool's tasks. A tool that reports none keeps the binary's digest. `engine_version` 3. ADR 0076 (accepted 2026-12-04 23:18 MST) and `docs/design/per-tool-hash.md`.*
+
+- `tool_identity` = tool name + tool version + the tool's build hash, which its `--describe` reports (a hash of the tool binary, cached by inode/mtime/size, for a tool that reports none; amended 2026-12-04, below).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.
 - `env_subset` = an explicit allowlist (a site's solver switch, say; never `OMP_NUM_THREADS`, which the engine sets from `Resources.cpus` and which cannot change bytes, ADR 0018; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
 - `engine_version` bumps invalidate everything. Use sparingly.
@@ -594,6 +596,10 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 1. **`stat` fingerprint** `(dev, inode, size, mtime_ns)` cached in a local SQLite `.gabbro/cache.db`. If it matches, reuse the previously computed content hash. This is what `ccache` and `bazel` do.
 2. **Full content hash** with xxHash3 (multi-GB/s) computed lazily, only when the stat fingerprint misses.
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
+
+*Amended 2026-12-04 17:40 MST (issue #334, recording issue #221 and ADR 0008): a filesystem that keeps whole seconds (HFS+, BeeGFS) gives every write in one second that second's time, so a file rewritten in place at its own size in the second it was fingerprinted keeps `(dev, inode, size, mtime_ns)` with nothing put back. A whole-second time is therefore kept in a fingerprint only once the clock is two seconds past it (`settled()` and `SETTLE_NS` in `python/gabbro/flow/cache.py`), whether the fingerprint follows a read (`Cache.content_hash`) or the digest taken as an output was written (`Cache.remember`, ADR 0019). Until then the row keeps the digest without a time, which no stat matches, so tier 1 does not reuse it: the content hash is computed at each look until the time is two seconds old, and once more at the first look after that, although the file's fingerprint has not moved. A time with a fraction of a second is kept at once, so items 1 and 2 hold as written where times have one. Adversarial scenarios a38 to a40 hold the engine to this.*
+
+*Amended 2026-12-06 01:35 MST (issue #336): before tier 2 reads a file of 512 MiB or more whose whole-second time is less than two seconds old, it waits until the clock is two seconds past that time, two seconds at most, then stats the file and reads it (`await_settled()` and `SETTLE_BYTES` in `python/gabbro/flow/cache.py`). The row keeps its time, so the content hash of such a file is computed once, at the first look, and not again at the next. A file under 512 MiB is read as the amendment above says, since reading it again costs less than the wait, and a fingerprint stored with the digest taken as an output was written (`Cache.remember`) is stored without a wait and without its time, as before. The time rule itself is unchanged.*
 
 A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed by the stat tier. `--verify=hash` beats trust (item 3 above): a content-trusted input is rehashed and a stat-trusted one is re-stat'ed, still never read.
 
@@ -1060,6 +1066,8 @@ gabbro 1.0 is a passive and continuous processing framework. It does not promise
 *Amended 2026-11-05 22:32 MST, the maintainer's ruling, with the other maintainer's agreement (ADR 0005): counsel's review is not a gate on making the repositories public or on any release. The review of sect. 1, sect. 3 and `PROVENANCE.md` that the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it; sect. 11 item 8 is answered so. The repositories open on the maintainer's word, after the `CLAUDE.md` deletion and a sweep of the git history.*
 
 *Amended 2026-11-29 23:18 MST, the maintainer's ruling of 2026-11-29: the first public release is 0.1.0, on 2026-12-01, and not 1.0.0. The deliverables of this phase are done and ship with it. 1.0.0, with the promise of `docs/versioning.md`, follows on the five conditions of that page's sect. 8 (issue #99). Where this plan says 1.0, it means that later release.*
+
+*Amended 2026-12-03 14:31 MST, the maintainer's ruling of 2026-12-03: the first public release is 1.0.0, and not 0.1.0, once the issues that can be fixed are fixed. The five conditions of the amendment above no longer gate it; `docs/versioning.md` sect. 8 says why, and issue #99 records where each stood on the day. Where this plan says 1.0, it means the first public release again.*
 
 ### Phase 11: Wave modeling and imaging
 

@@ -1,0 +1,55 @@
+# a stand-in solver parameter file for the survey suite: only the
+# key names the survey mode sets, with values it must replace, written
+# for this suite (no installation's text).
+
+SIMULATION_TYPE                 = 3
+SUPPRESS_UTM_PROJECTION         = .false.
+UTM_PROJECTION_ZONE             = 11
+NPROC                           = 4
+NSTEP                           = 100
+DT                              = 0.01
+LTS_MODE                        = .true.
+USE_LDDRK                       = .true.
+NGNOD                           = 27
+MODEL                           = gll
+TOMOGRAPHY_PATH                 = ./x/
+APPROXIMATE_OCEAN_LOAD          = .true.
+TOPOGRAPHY                      = .true.
+ANISOTROPY                      = .true.
+GRAVITY                         = .true.
+ATTENUATION                     = .true.
+PML_CONDITIONS                  = .true.
+PML_INSTEAD_OF_FREE_SURFACE     = .true.
+f0_FOR_PML                      = 1.0
+STACEY_ABSORBING_CONDITIONS     = .false.
+STACEY_INSTEAD_OF_FREE_SURFACE  = .true.
+BOTTOM_FREE_SURFACE             = .true.
+UNDO_ATTENUATION_AND_OR_PML     = .true.
+CREATE_SHAKEMAP                 = .true.
+MOVIE_SURFACE                   = .true.
+MOVIE_VOLUME                    = .true.
+SAVE_MESH_FILES                 = .true.
+LOCAL_PATH                      = ./y
+NTSTEP_BETWEEN_OUTPUT_INFO      = 1
+USE_SOURCES_RECEIVERS_Z         = .false.
+USE_FORCE_POINT_SOURCE          = .false.
+USE_RICKER_TIME_FUNCTION        = .true.
+USE_EXTERNAL_SOURCE_FILE        = .false.
+PRINT_SOURCE_TIME_FUNCTION      = .true.
+NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 1
+NTSTEP_BETWEEN_OUTPUT_SAMPLE    = 1
+SAVE_SEISMOGRAMS_DISPLACEMENT   = .true.
+SAVE_SEISMOGRAMS_VELOCITY       = .false.
+SAVE_SEISMOGRAMS_ACCELERATION   = .true.
+SAVE_SEISMOGRAMS_PRESSURE       = .false.   # a trailing note that stays
+SAVE_SEISMOGRAMS_STRAIN         = .true.
+USE_BINARY_FOR_SEISMOGRAMS      = .false.
+SU_FORMAT                       = .true.
+ASDF_FORMAT                     = .true.
+HDF5_FORMAT                     = .true.
+WRITE_SEISMOGRAMS_BY_MAIN       = .true.
+SAVE_ALL_SEISMOS_IN_ONE_FILE    = .true.
+USE_TRICK_FOR_BETTER_PRESSURE   = .true.
+COUPLE_WITH_INJECTION_TECHNIQUE = .true.
+GPU_MODE                        = .true.
+UNTOUCHED_KEY                   = 42

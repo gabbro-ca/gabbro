@@ -14,11 +14,16 @@ where a split output's binary goes, and how to walk back from it.
 
 The mirror under GB_DATAPATH is invertible by construction (ADR 0013):
 a header under the user's home maps to <root>/myhome/<rest>/<name>@,
-anything else to <root>/<real absolute dir>/<name>@, and both steps
-undo exactly. That is what makes "where is my binary" a lookup and
-"what is orphaned" a walk rather than a guess. The C writer states the
-same rule in src/libgb/file.c (plan_mirror); this is the python side,
-shared by rsf.create and by gb orphans. Standard library only.
+anything else to <root>/<real absolute dir>/<name>@, a first component
+of myhome, alone or followed by underscores, taking one underscore
+more outside the home (issue #174), and both steps undo exactly. That
+is what makes "where is my binary" a lookup and "what is orphaned" a
+walk rather than a guess. With no home (no passwd entry, an empty home,
+or one realpath cannot resolve, where the C writer finds none) every
+directory is anything else, and a binary under <root>/myhome reads
+back to no header (issue #219). The C writer states the same rule in
+src/libgb/file.c (gb_mirror_path); this is the python side, shared by
+rsf.create and by gb orphans. Standard library only.
 '''
 import os
 import pwd
@@ -37,8 +42,57 @@ def root():
     return Path(r) if r else None
 
 
+class NoHome(ValueError):
+    '''a binary under <root>/myhome asked back with no home. a
+    ValueError, so what passes over invert's other refusals (gb repro)
+    passes over this one too (issue #219).'''
+
+
 def home():
-    return Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+    '''the home as the C writer finds it (src/libgb/file.c,
+    plan_mirror): the passwd entry's home as realpath resolves it, or
+    None when there is no entry, its home is empty, or realpath cannot
+    resolve it, so the two writers put one header's binary in one
+    place (issue #219, ADR 0013 amended 2026-12-03). the rule (place)
+    takes None as no home.'''
+    try:
+        hm = pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        return None
+    if not hm:
+        return None
+    try:
+        return Path(os.path.realpath(hm, strict=True))
+    except OSError:
+        return None
+
+
+def _tagged(part):
+    '''whether a first component is the home tag alone or followed by
+    underscores: outside the home it takes one underscore more.'''
+    return part.startswith(HOME_TAG) and not part[len(HOME_TAG):].strip('_')
+
+
+def place(hdir, hm):
+    '''where the mirror puts the resolved directory hdir, relative to
+    the root, with hm the resolved home or None: myhome and the rest
+    for a directory under the home, the directory's own parts for any
+    other (ADR 0013), except that outside the home a first part of
+    myhome, alone or followed by underscores, takes one underscore
+    more, so a real /myhome/x goes to myhome_/x and never meets
+    $HOME/x (issue #174, ADR 0013 amended 2026-12-02). under the home
+    means the home itself or a path with a slash after it, as in C, so
+    a home of / holds only / (ADR 0013 amended 2026-12-03). the
+    writer's rule apart from the writer and the passwd entry;
+    src/libgb/file.c states it too (gb_mirror_path), and
+    src/libgb/tests/test_file.c and tests/flow/test_recovery.py hold
+    the two to one table.'''
+    if hm is not None and (hdir == hm or str(hdir).startswith(str(hm) + '/')):
+        return Path(HOME_TAG) / hdir.relative_to(hm)
+    parts = hdir.parts[1:]
+    if parts and _tagged(parts[0]):
+        parts = (parts[0] + '_',) + parts[1:]
+    return Path(*parts)
 
 
 def mirror(header, root):
@@ -54,12 +108,8 @@ def mirror(header, root):
     hdr  = Path(header)
     hdir = hdr.resolve().parent
     note = WARNING if (hdir == root or root in hdir.parents) else None
-    hm   = home()
-    try:
-        sub = Path(HOME_TAG) / hdir.relative_to(hm)
-    except ValueError:
-        sub = Path(*hdir.parts[1:])
-    out = root / sub / (hdr.name + '@')
+    sub  = place(hdir, home())
+    out  = root / sub / (hdr.name + '@')
     ## made one by one and each held to being a directory and not a
     ## symbolic link, as the C writer does (mirror_dirs): the path
     ## mirrors a resolved one, so no link belongs in it, and one
@@ -81,14 +131,30 @@ def mirror(header, root):
 
 
 def invert(binary, root):
-    '''the header a mirrored binary belongs to, exactly.'''
-    rel = Path(binary).resolve().relative_to(Path(root).resolve())
+    '''the header a mirrored binary belongs to, exactly. a binary under
+    <root>/myhome reads back through the home, so with no home (home()
+    is None) it reads back to no header and is refused with NoHome
+    (issue #219). the path read is the binary's own: its directory is
+    resolved and its name is kept, so a symbolic link at the name
+    reads back to the header its own path names, never its target's
+    (issues #327, #339).'''
+    b   = Path(binary)
+    rel = (b.parent.resolve() / b.name).relative_to(Path(root).resolve())
     if not rel.name.endswith('@'):
         raise ValueError(f'{binary} is not a mirrored binary')
     name = rel.name[:-1]
     if rel.parts[0] == HOME_TAG:
-        return home() / Path(*rel.parts[1:-1]) / name
-    return Path('/') / Path(*rel.parts[:-1]) / name
+        hm = home()
+        if hm is None:
+            raise NoHome(f'{binary} is under {HOME_TAG}, which reads back '
+                         f'through the home, and there is no home: no '
+                         f'passwd entry, an empty home, or one that does '
+                         f'not resolve')
+        return hm / Path(*rel.parts[1:-1]) / name
+    parts = rel.parts[:-1]
+    if parts and _tagged(parts[0]):
+        parts = (parts[0][:-1],) + parts[1:]
+    return Path('/') / Path(*parts) / name
 
 
 def _read_in_value(header):
@@ -178,19 +244,59 @@ def named_binaries(top='.'):
     return out, n
 
 
+def missing_binaries(top='.'):
+    '''every split header under `top` whose binary is missing, the
+    reverse of what scan answers: after a scratch purge the binaries
+    under GB_DATAPATH are gone and their headers are left (issue
+    #305). a list of (header, binary), both as found, sorted by the
+    walk. a header is recognised as named_binaries recognises one; a
+    packed file names no binary and is never listed. symlinked
+    directories are not followed.
+
+    Args:
+        top (str): the directory to walk.
+
+    Returns:
+        (list): (header, binary) pairs, one per header whose binary
+            does not exist.
+    '''
+    from .flow.cache import rsf_binary
+    out = []
+    for dirpath, dirnames, files in os.walk(top):
+        dirnames.sort()
+        for name in sorted(files):
+            p = Path(dirpath) / name
+            try:
+                if not p.is_file() or p.stat().st_size > HEADER_MAX:
+                    continue
+            except OSError:
+                continue
+            b = rsf_binary(p)
+            if b is not None and not b.exists():
+                out.append((p, b))
+    return out
+
+
 def scan(root):
     '''every binary under the root, classified: (binary, header,
     status, size). status is one of
-        ok        the header exists and its in= names this binary
-        renamed   the header at the mirror's path is gone, but another
-                  header beside it names this binary (mv keeps in=)
-        orphan    the header is gone and nothing beside it names this
-        detached  the header exists but names another binary
-        misplaced a header or sidecar, i.e. work living under the root
-        foreign   anything else that is not a mirrored binary
+        ok         the header exists and its in= names this binary
+        renamed    the header at the mirror's path is gone, but another
+                   header beside it names this binary (mv keeps in=)
+        orphan     the header is gone and nothing beside it names this
+        detached   the header exists but names another binary
+        unreadable the header's in= cannot be read; or, with no home,
+                   a binary under <root>/myhome, which reads back to
+                   no header (issue #219)
+        misplaced  a header or sidecar, i.e. work living under the root
+        foreign    anything else that is not a mirrored binary, a
+                   <name>@ that is a symbolic link among them: no
+                   writer makes one (issues #327, #339)
     only orphan and detached are stale. a renamed header's binary is
     in use and sits at the wrong mirror path; the header's in= is the
-    record, the mirror is the index.
+    record, the mirror is the index. a binary under myhome with no
+    home is never stale: its header may be under the home of the
+    entry that wrote it, so --remove never takes it.
     '''
     root  = Path(root).resolve()
     out   = []
@@ -208,7 +314,17 @@ def scan(root):
                                        name.endswith('.prov.json')) else 'foreign'
                 out.append((b, None, kind, size))
                 continue
-            h = invert(b, root)
+            ## a <name>@ that is a symbolic link is no writer's: it is
+            ## reported by its own path and never inverted or stale, and
+            ## a target under the root is judged where the walk finds it
+            if b.is_symlink():
+                out.append((b, None, 'foreign', size))
+                continue
+            try:
+                h = invert(b, root)
+            except NoHome:
+                out.append((b, None, 'unreadable', size))
+                continue
             if not h.exists():
                 c = _claimant(b, h.parent, claim)
                 out.append((b, c, 'renamed', size) if c is not None

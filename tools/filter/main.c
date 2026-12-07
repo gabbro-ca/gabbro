@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -19,6 +19,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -116,13 +117,14 @@ int gb_tool_filter(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
     double   *hc   = NULL;
     double   *h    = NULL;
     rfft_plan plan = NULL;
     gb_axis   ax1;
     double    fp[MAX_PTS], ap[MAX_PTS];
     double    nyq;
-    int       np, na, nin, nfft, nc, k, i, constant, pad;
+    int       np, na, nin, nfft, nc, k, i, constant, pad, dbl;
     int64_t   total, ntr, tr;
     ssize_t   got;
     int       rc = 0;
@@ -201,12 +203,11 @@ int gb_tool_filter(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("filter", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("filter", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     nin = ax1.n;
@@ -231,7 +232,8 @@ int gb_tool_filter(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to filter");
         goto done;
     }
@@ -255,11 +257,13 @@ int gb_tool_filter(int argc, char **argv)
     }
     ntr  = total / nin;
     nc   = nfft / 2 + 1;
-    data = malloc((size_t)total * sizeof *data);
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
     hc   = malloc((size_t)nfft * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
     plan = make_rfft_plan((size_t)nfft);
-    if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
+    if ((data == NULL && ddat == NULL) || hc == NULL || h == NULL ||
+        plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -267,7 +271,8 @@ int gb_tool_filter(int argc, char **argv)
     for (k = 0; k < nc; k++)
         h[k] = response((double)k / ((double)nfft * ax1.d), fp, ap, np);
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("filter", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -275,9 +280,10 @@ int gb_tool_filter(int argc, char **argv)
     }
 
     for (tr = 0; tr < ntr; tr++) {
-        float *trace = data + tr * nin;
+        int64_t at = tr * nin;
 
-        for (i = 0; i < nin; i++)  hc[i] = trace[i];
+        for (i = 0; i < nin; i++)
+            hc[i] = dbl ? ddat[at + i] : (double)data[at + i];
         for (i = nin; i < nfft; i++) hc[i] = 0.0;
         if (rfft_forward(plan, hc, 1.0) != 0) {
             rc = fail_msg("the transform failed (out of memory)");
@@ -288,7 +294,10 @@ int gb_tool_filter(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
+        for (i = 0; i < nin; i++) {
+            if (dbl) ddat[at + i] = hc[i];
+            else     data[at + i] = (float)hc[i];
+        }
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -301,13 +310,15 @@ int gb_tool_filter(int argc, char **argv)
         rc = gbcli_fail("filter", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("filter", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     free(hc);
     free(h);
     if (plan) destroy_rfft_plan(plan);

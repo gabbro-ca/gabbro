@@ -39,7 +39,7 @@ plan showed, so it refuses when they differ (review 2026-09-26,
 E25). Jobs requeue on NODE_FAIL and PREEMPTED (the
 --requeue directive) and never on their own nonzero exit;
 --kill-on-invalid-dep reaps dependents of a cancelled producer even
-on sites without kill_invalid_depend. stdout and stderr land in
+on sites without kill_invalid_depend. stdout and stderr are written to
 <workdir>/logs/<task>/, never the flow directory.
 
 A pipeline task runs as one shell pipe inside its single job, so a
@@ -80,7 +80,7 @@ import threading
 import time
 from pathlib import Path
 
-from .graph import ActionError
+from .graph import UNSURE_REASON, ActionError
 from .proc import ProcError, ProcExecutor
 
 ## the worker and the step are this interpreter run on -m, which puts
@@ -444,7 +444,9 @@ class SlurmSubmitExecutor:
         the site queue as it was found.'''
         flow    = self.flow
         workdir = Path(flow.workdir)
+        flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
+        flow.check_lost(plan)                    # issue #237
         live    = self._still_queued(workdir, {t.name for t, need, _ in plan
                                                if need})
         jobids  = dict(live)
@@ -467,7 +469,7 @@ class SlurmSubmitExecutor:
         the array over element-precise dependency chains.'''
         deps = []
         for i in task.inputs:
-            p = self.flow.by_out.get(i)
+            p = self.flow.producer(i)
             if p is not None and p.name in jobids:
                 base = jobids[p.name].split('_')[0]
                 if base not in deps:
@@ -610,7 +612,9 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
     def submit(self, verify='stat'):
         flow    = self.flow
         workdir = Path(flow.workdir)
+        flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
+        flow.check_lost(plan)                    # issue #237
         rebuild = {t.name for t, need, _ in plan if need}
         live    = self._still_queued(workdir, rebuild)
         jobids  = dict(live)
@@ -665,7 +669,7 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
         deps  = []
         for m in members:
             for i in m.inputs:
-                p = self.flow.by_out.get(i)
+                p = self.flow.producer(i)
                 if p is None or p.name not in rebuild:
                     continue
                 if p.name in names:
@@ -829,14 +833,23 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
     '''execute one task inside a job and record completion.
 
     the flow is rebuilt against a private scratch cache, so nothing
-    here touches the shared cache.db; the completion record lands in
+    here touches the shared cache.db; the completion record arrives in
     <workdir>/pending/ by atomic rename. a failing task discards its
     output and sidecars and leaves no record, exactly as a local run
     leaves nothing plausible behind. with a job manifest (every job
     gb run submits has one), the task is line `index` of it, and a
     reloaded task whose inputs differ from the ones planned there is
     refused before anything is written (review 2026-09-26, E25);
-    task_name, when given too, must be the one the line names.'''
+    task_name, when given too, must be the one the line names. a
+    task whose input is missing when the job starts runs without its
+    key parts, as it does in a local run, and the key is taken once
+    it has finished; with the input missing still it fails in the
+    sentence of Flow._unkeyed, which main prints in one line (issue
+    #295). a task whose action ran code that is not the text of its
+    file (a helper the flow loads through a bytecode cache python
+    took for current) has run and is not recorded, as Flow._record
+    leaves it, and the job's log says so in the plan's words (issue
+    #338).'''
     from .cli import DispatchExecutor
     workdir = Path(workdir)
     want    = None
@@ -855,9 +868,14 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
         ## them (graph._decide): under sbatch the window between
         ## submit and completion is the whole job, and a binary
         ## rebuilt or an input replaced inside it must not be
-        ## recorded as accounted for (review 2026-09-25, 2.1).
+        ## recorded as accounted for (review 2026-09-25, 2.1). with
+        ## an input missing there are none to take, and the task runs
+        ## without them, as _decide lets it.
         flow.cache.forget()
-        parts    = flow._parts(task, 'stat')
+        try:
+            parts = flow._parts(task, 'stat')
+        except FileNotFoundError:
+            parts = None
         t0 = time.time()
         try:
             extra = DispatchExecutor(flow).run(task)
@@ -865,6 +883,25 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
             ProcExecutor._discard(task.output)
             raise
         wall_ms = int((time.time() - t0) * 1000)
+        ## the key of a task that ran without its parts is taken now,
+        ## as Flow._record takes it; with the input missing still the
+        ## job fails in the engine's sentence and records nothing.
+        if parts is None:
+            flow.cache.forget()
+            try:
+                parts = flow._parts(task, 'stat')
+            except FileNotFoundError as exc:
+                raise flow._unkeyed(task, exc.filename) from None
+        ## code that is not the text its key was taken from (issue
+        ## #338): the task has run, and no record and no sidecar is
+        ## written for it, as Flow._record leaves it, so the next plan
+        ## that loads the file afresh rebuilds.
+        doubt = flow._unsure.get(task.name)
+        if doubt:
+            flow._leave_unrecorded(task)
+            print(f'task {task.name}: '
+                  + UNSURE_REASON % ', '.join(doubt), file=sys.stderr)
+            return
         ## the digest taken as the output was written (ADR 0019),
         ## else a read of the file; the driver re-verifies either
         ## when it absorbs the record.

@@ -11,6 +11,7 @@
  * Provenance: original work.
  */
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -23,6 +24,7 @@
 #include "gbcli.h"
 #include "gbutil.h"
 #include "hdr.h"
+#include "note.h"
 
 #define GB_PATH_MAX_CLI 4096
 #include "tools.h"
@@ -411,7 +413,7 @@ static int apply_layout(const gb_args *a, gb_error *err)
                                 "binary= takes 'beside' and nothing "
                                 "else; a packed file is pack=y");
         gb_layout_set(GB_LAYOUT_BESIDE);
-        fprintf(stderr, "%s: binary=beside: the binary will sit next "
+        fprintf(stderr, "%s: binary=beside: the binary will be written next "
                         "to the header as a second file; a packed "
                         "file (pack=y) is one file and cannot be "
                         "orphaned\n", a->prog);
@@ -424,6 +426,18 @@ static int apply_layout(const gb_args *a, gb_error *err)
     return 0;
 }
 
+/* what the reader has to say about an input it read all the same (a
+ * d<i> or o<i> that is not a number, read as its default), printed
+ * under the tool's name as the note of an output is (gbcli_stamp).
+ * the tools open their inputs themselves, so the library hands each
+ * line here (note.h) and no tool prints it. */
+static const char *note_prog = "tool";
+
+static void input_note(const char *line)
+{
+    fprintf(stderr, "%s: %s\n", note_prog, line);
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
@@ -432,6 +446,9 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
     a->prog = (tool != NULL) ? tool->name : "tool";
+
+    note_prog = a->prog;
+    gb_note_sink_set(input_note);
 
     for (i = 1; i < argc; i++) {
         if (parse_one(a, tool, argc, argv, &i, err) != 0) return -1;
@@ -700,9 +717,35 @@ const char *gbcli_pos(const gb_args *a, int i)
     return a->pos[i];
 }
 
+/* whether every positional of the tool is an input, by the registry:
+ * it declares an input read by position whose count has no upper
+ * end, "one or more" (cat, add, in) or "two or more" (interleave),
+ * the rule by which the flow engine names such a tool's output
+ * output= (issue #416). a row with an = in its name is a parameter's
+ * file. a tool the registry does not hold is not one. */
+static int pos_all_inputs(const gb_args *a)
+{
+    const gb_tool *tool = gb_tool_find(a->prog);
+    int            i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "none")        != 0 &&
+            strcmp(in->count, "one")         != 0 &&
+            strcmp(in->count, "one or none") != 0) return 1;
+    }
+    return 0;
+}
+
+/* with -i or input= a tool has that one input, and a tool whose
+ * positionals are all inputs has them too, after it: they went
+ * unread without a word, at exit 0 (found with issue #282). */
 int gbcli_ninput(const gb_args *a)
 {
-    if (gbcli_has(a, "input")) return 1;
+    if (gbcli_has(a, "input")) return pos_all_inputs(a) ? 1 + a->npos : 1;
     return (a->npos > 0) ? a->npos : 1;
 }
 
@@ -710,10 +753,12 @@ const char *gbcli_input(const gb_args *a, int idx)
 {
     const char *v;
 
-    if (gbcli_has(a, "input")) {
-        v = (idx == 0) ? gb_dict_get(&a->opt, "input") : NULL;
-    } else {
+    if (!gbcli_has(a, "input")) {
         v = gbcli_pos(a, idx);
+    } else if (idx == 0) {
+        v = gb_dict_get(&a->opt, "input");
+    } else {
+        v = pos_all_inputs(a) ? gbcli_pos(a, idx - 1) : NULL;
     }
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
     return v;
@@ -742,14 +787,105 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
+/* whether a parameter of the call names the file as one the tool
+ * reads, by the registry: an input row named key=file is read through
+ * that parameter (the tool schema under docs/specs), as nmo reads
+ * vel= and pwd dip=. `nmo vel=v.rsf in.rsf v.rsf` ran at exit 0 and
+ * wrote over the velocity while it was read (found with issue #282).
+ * a file read through a parameter with no such row is not known here
+ * (issue #306), and math, whose row names no one key, gives its bound
+ * files to gbcli_open_output_reads. */
+static int read_by_param(const gb_args *a, const char *path)
+{
+    const gb_tool *tool = gb_tool_find(a->prog);
+    int            i;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const char *name = tool->inputs[i].name;
+        const char *eq   = strchr(name, '=');
+        const char *val;
+        char        key[64];
+
+        if (eq == NULL || (size_t)(eq - name) >= sizeof key) continue;
+        memcpy(key, name, (size_t)(eq - name));
+        key[eq - name] = '\0';
+        if (gb_param_find(tool, key) == NULL) continue;
+        val = gb_dict_get(&a->opt, key);
+        if (val != NULL && same_file(val, path)) return 1;
+    }
+    return 0;
+}
+
+/* the refusal of a destination that is also an input, in one place. */
+static int output_clash(gb_error *err, const char *path)
+{
+    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
+                        "tool cannot read and overwrite one file. write to "
+                        "another name, then mv", path);
+}
+
+/* a pipe or a regular file on standard input that no input reads:
+ * cat, add and interleave take their inputs from the positionals
+ * alone, so a call ported without the - loses what was piped in, at
+ * exit 0 and with a plausible shape. one line says so and the tool
+ * goes on, since the call is valid (issue #248). /dev/null, a
+ * terminal and a closed descriptor are neither, so a flow's first
+ * stage and a batch job hear nothing. call it before the inputs
+ * open: a file opened on a closed descriptor 0 would be taken for
+ * the standard input. */
+void gbcli_stdin_unread(const gb_args *a, const char *prog)
+{
+    struct stat si;
+    int         i, n = gbcli_ninput(a);
+
+    for (i = 0; i < n; i++)
+        if (gbcli_input(a, i) == NULL) return;
+    if (fstat(STDIN_FILENO, &si) != 0)                    return;
+    if (!S_ISFIFO(si.st_mode) && !S_ISREG(si.st_mode))    return;
+    fprintf(stderr, "%s: the standard input is a %s and no - names it, "
+            "so it is not read\n", prog,
+            S_ISFIFO(si.st_mode) ? "pipe" : "file");
+}
+
+/* the line gbcli_output prints for positional i, which no input
+ * reads: the file, how the destination was named, and how many inputs
+ * the tool reads by position (slot of them). in the tool's name, as
+ * gbcli_stdin_unread says its line. */
+static void unread_note(const gb_args *a, int i, int slot)
+{
+    static const char *const reads[] = { "no input", "one input",
+                                         "two inputs" };
+    const char *key = gb_dict_get(&a->opt, "output") != NULL
+                    ? "-o or output=" : "out=";
+    const char *by  = (slot == 0 || !gbcli_has(a, "input")) ? ""
+                    : (slot == 1) ? ", named by -i or input="
+                    :               ", the first named by -i or input=";
+
+    fprintf(stderr, "%s: '%s' is not read: the output is named by %s, and "
+            "%s reads ", a->prog, a->pos[i], key, a->prog);
+    if (slot < 3) fprintf(stderr, "%s%s\n", reads[slot], by);
+    else          fprintf(stderr, "%d inputs%s\n", slot, by);
+}
+
 int gbcli_output(const gb_args *a, int pos_idx, const char **path,
                  gb_error *err)
 {
     const char *v = gb_dict_get(&a->opt, "output");
-    int         i;
+    int         i, slot = pos_idx;
 
     *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    /* with the input named by -i or input= and one positional, that
+     * positional is the destination of a tool whose input comes before
+     * it. it was looked for one place on, so the result went to the
+     * standard output and the file named was never made, without a
+     * word (found with issue #282). a call that fills both places
+     * (-i in.rsf x.rsf out.rsf) is read as it always was, the last
+     * the destination: the flow engine writes a plain task so when a
+     * parameter names its input and inputs= lists another file for
+     * the order of the tasks (docs/guide/formats.md). */
+    if (pos_idx > 0 && gbcli_has(a, "input") && a->npos <= pos_idx) pos_idx--;
     /* a positional past the destination is never read: a typo, or a
      * third file the tool has no slot for, and it is refused rather
      * than ignored. */
@@ -757,6 +893,21 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
         return gb_error_set(err, GB_E_USAGE, "expected %s, got %d positionals",
                             pos_idx == 0 ? "an output" : "input and output",
                             a->npos);
+    }
+    /* with the destination named by -o, output= or out=, every
+     * positional is an input, and the tool reads as many by position
+     * as lie before its destination, one fewer when -i or input= names
+     * the first. one more is read by nothing: `tool a.rsf out=o.rsf
+     * b.rsf` runs on a.rsf, the option's destination winning as it
+     * always has, and it left b.rsf out without a word (found with
+     * issue #282). the call runs as before and one line on stderr
+     * names each file that is not read. the destination named a second
+     * time, in its own place, is no other file and nothing is said. */
+    if (v != NULL && slot >= 0) {
+        int nin = slot - ((slot > 0 && gbcli_has(a, "input")) ? 1 : 0);
+
+        if (!(a->npos == nin + 1 && same_file(a->pos[nin], v)))
+            for (i = nin; i < a->npos; i++) unread_note(a, i, slot);
     }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return 0;
@@ -774,20 +925,76 @@ int gbcli_output(const gb_args *a, int pos_idx, const char **path,
         if (in != NULL && same_file(in, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
+    if (read_by_param(a, v)) goto clash;
     *path = v;
     return 0;
 clash:
-    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
-                        "tool cannot read and overwrite one file. write to "
-                        "another name, then mv", v);
+    return output_clash(err, v);
 }
 
 gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err)
 {
+    return gbcli_open_output_reads(a, pos_idx, NULL, 0, err);
+}
+
+gb_file *gbcli_open_output_reads(const gb_args *a, int pos_idx,
+                                 const char *const *reads, int nreads,
+                                 gb_error *err)
+{
     const char *path;
+    int         i;
 
     if (gbcli_output(a, pos_idx, &path, err) != 0) return NULL;
+    for (i = 0; path != NULL && i < nreads; i++) {
+        if (same_file(reads[i], path)) {
+            output_clash(err, path);
+            return NULL;
+        }
+    }
     return gb_open_write(path, err);
+}
+
+/* where a tool that prints a report (attr, disfil, in) writes it. a
+ * report is text, not rsf: no positional is its destination and
+ * gb_open_write does not serve. -o/--output or out= names the file,
+ * resolved by gbcli_output and held to its same-file rule, and *path
+ * is that name, or null for the standard output. with one set the
+ * tool reports on one file, and a second, which could get no answer,
+ * is refused rather than ignored (issue #282). nothing is created
+ * here. */
+int gbcli_report_output(const gb_args *a, int one, const char **path,
+                        gb_error *err)
+{
+    int n = a->npos + (gbcli_has(a, "input") ? 1 : 0);
+
+    *path = NULL;
+    if (one && n > 1)
+        return gb_error_set(err, GB_E_USAGE, "expected one input, got %d: a "
+                            "report is of one file, and output= names where "
+                            "it is written", n);
+    return gbcli_output(a, -1, path, err);
+}
+
+/* the report's file takes the place of the standard output, so the
+ * tool prints as it always did and a child it starts (the python side
+ * of in, for a store) writes there too. called once the tool has its
+ * input, so that a refusal leaves no file behind; a null path is the
+ * standard output and nothing is done. */
+int gbcli_report_begin(const char *path, gb_error *err)
+{
+    int fd, en;
+
+    if (path == NULL) return 0;
+    fflush(stdout);
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0 && dup2(fd, STDOUT_FILENO) >= 0) {
+        if (fd != STDOUT_FILENO) close(fd);
+        return 0;
+    }
+    en = errno;
+    if (fd >= 0) close(fd);
+    return gb_error_set(err, GB_E_IO, "cannot create '%s': %s", path,
+                        strerror(en));
 }
 
 int gbcli_output_named(const gb_args *a, const char *key, const char **path,
@@ -816,6 +1023,7 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
         if (o != NULL && same_file(o, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
+    if (read_by_param(a, v)) goto clash;
     *path = v;
     return 0;
 clash:
@@ -885,6 +1093,19 @@ static const char *stamp_value(const gb_tool *tool, const char *key,
     return val;
 }
 
+/* the binary bytes the writers of this run held back from a terminal
+ * (gb_hold_terminal); gbcli_held_note says them once the tool is done. */
+static int64_t held_bytes = 0;
+
+void gbcli_held_note(const char *prog, int rc)
+{
+    if (rc != 0 || held_bytes <= 0) return;
+    fprintf(stderr, "%s: the output is a terminal, so the header alone is "
+            "written and %lld bytes of binary are held back: redirect it "
+            "(> out.rsf) or name the output (out=out.rsf) to keep them\n",
+            prog, (long long)held_bytes);
+}
+
 int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
                 int ninput, gb_error *err)
 {
@@ -895,6 +1116,10 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
 
     if (gb_open_note(out) != NULL)
         fprintf(stderr, "%s: %s\n", a->prog, gb_open_note(out));
+    /* an output that is a terminal keeps its header and no binary;
+     * the count comes back here, for the line the launcher prints
+     * when the tool returns (issue #266). */
+    gb_hold_terminal(out, &held_bytes);
 
     if (sb_put(&b, "# ", 0) != 0)                                goto done;
     if (sb_put(&b, tool != NULL ? tool->name : a->prog, 1) != 0) goto done;
@@ -934,10 +1159,50 @@ done:
     return gb_error_set(err, GB_E_NOMEM, "cannot compose the history line");
 }
 
-int gbcli_wants_usage(const gb_args *a, int argc)
+static int wants_usage(const gb_args *a, int argc)
 {
     if (a->help) return 1;
     return argc <= 1 && isatty(fileno(stdin));
+}
+
+/* whether a call that names no input reads the standard input, by
+ * the registry: the tool has one input to name, a row whose count is
+ * one or one or more. a row with an = in its name is a parameter's
+ * file and is not counted; a generator has none, math may have none,
+ * and a tool that wants two (convolve, correlate, interleave) refuses
+ * such a call before it reads anything. */
+static int reads_stdin_unnamed(const gb_tool *tool)
+{
+    int i, need = 0;
+
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (strchr(in->name, '=') != NULL) continue;
+        if (strcmp(in->count, "one") == 0 ||
+            strcmp(in->count, "one or more") == 0) need += 1;
+        else if (strcmp(in->count, "two or more") == 0) need += 2;
+    }
+    return need == 1;
+}
+
+/* a call with parameters is not asking for the usage, and with no
+ * input named and a terminal on standard input it used to read the
+ * keyboard without a word. one line says where the input is looked
+ * for, and the read goes on as before, for whoever does type a
+ * header (issue #266). the line is printed here, before the tool
+ * checks its parameters, so it claims no read: a refusal may follow. */
+int gbcli_wants_usage(const gb_args *a, int argc)
+{
+    if (wants_usage(a, argc)) return 1;
+    if (a->npos == 0 && !gbcli_has(a, "input") && !a->describe &&
+        !a->version && reads_stdin_unnamed(gb_tool_find(a->prog)) &&
+        isatty(fileno(stdin)))
+        fprintf(stderr, "%s: no input is named and the standard input is "
+                "a terminal: name an rsf file or pipe one in, or type it "
+                "here\n", a->prog);
+    return 0;
 }
 
 static void json_str(const char *s)
@@ -958,16 +1223,59 @@ static void json_str(const char *s)
     fputc('"', stdout);
 }
 
+/* a comma list of the registry as json strings, nothing for NULL. */
+static void json_list(const char *s)
+{
+    while (s != NULL && *s != '\0') {
+        const char *c = strchr(s, ',');
+        size_t      n = (c != NULL) ? (size_t)(c - s) : strlen(s);
+        char        buf[128];
+
+        snprintf(buf, sizeof buf, "%.*s", (int)n, s);
+        json_str(buf);
+        s += n;
+        if (c != NULL) {
+            fputc(',', stdout);
+            s++;
+        }
+    }
+}
+
 /* the schema is stable and versioned because the flow engine parses
  * it. adding a field is safe; changing the meaning of one is not, and
  * would need the schema version raised. */
-void gbcli_describe(const gb_tool *tool)
+const char *(*gbcli_build_hash)(const char *name) = NULL;
+
+/* 1 when the tool declares a parameter of this name itself: its own
+ * row is the one that governs (grey's out= is the picture, not the
+ * universal alias of output=), so the universal row is not listed
+ * beside it (issue #256). */
+static int tool_declares(const gb_tool *tool, const char *name)
 {
     int i;
 
+    if (tool == NULL) return 0;
+    for (i = 0; i < tool->nparams; i++)
+        if (tool->params[i].name != NULL &&
+            strcmp(tool->params[i].name, name) == 0) return 1;
+    return 0;
+}
+
+void gbcli_describe(const gb_tool *tool)
+{
+    int i, first;
+
     printf("{\"schema\":\"" GB_SCHEMA("tool") "\",\"name\":");
     json_str(tool != NULL ? tool->name : "");
-    printf(",\"version\":\"%s\",\"summary\":", GB_VERSION);
+    printf(",\"version\":\"%s\"", GB_VERSION);
+    /* what the tool was built from, hashed by the build; the flow
+     * engine's identity of the tool (ADR 0076). */
+    if (tool != NULL && gbcli_build_hash != NULL) {
+        const char *h = gbcli_build_hash(tool->name);
+
+        if (h != NULL) printf(",\"build_hash\":\"%s\"", h);
+    }
+    fputs(",\"summary\":", stdout);
     json_str(tool != NULL ? tool->summary : "");
     /* an open-parameter tool takes keys nobody declared (put, math);
      * the flow engine's plan-time validation defers those keys to the
@@ -1024,7 +1332,10 @@ void gbcli_describe(const gb_tool *tool)
         fputs("{\"title\":", stdout);  json_str(e->title);
         fputs(",\"cmd\":", stdout);    json_str(e->cmd);
         fputs(",\"expect\":", stdout); json_str(e->expect);
-        printf(",\"refuses\":%s}", e->refuses ? "true" : "false");
+        printf(",\"refuses\":%s", e->refuses ? "true" : "false");
+        fputs(",\"needs\":[", stdout);
+        json_list(e->needs);
+        fputs("]}", stdout);
     }
     fputs("],\"references\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nreferences; i++) {
@@ -1077,8 +1388,10 @@ void gbcli_describe(const gb_tool *tool)
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
-    for (i = 0; i < gb_universal_count; i++) {
-        if (i > 0) fputc(',', stdout);
+    for (i = 0, first = 1; i < gb_universal_count; i++) {
+        if (tool_declares(tool, gb_universal_params[i].name)) continue;
+        if (!first) fputc(',', stdout);
+        first = 0;
         fputs("{\"name\":", stdout);
         json_str(gb_universal_params[i].name);
         fputs(",\"type\":", stdout);
@@ -1150,6 +1463,36 @@ static void row_head(char *head, size_t sz, const gb_param *p,
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
+int gbcli_param_row(const struct gb_tool *tool, int i, char *head,
+                    size_t hsz, char *doc, size_t dsz)
+{
+    const gb_param *p = tool->params;
+    const char     *da, *dz;
+    int             run, pos;
+    size_t          k = 0;
+
+    run = fam_run(p, tool->nparams, i, &pos);
+    if (run > 1)
+        snprintf(head, hsz, "%.*s[%c-%c]%s", pos, p[i].name,
+                 p[i].name[pos], (char)(p[i].name[pos] + run - 1),
+                 p[i].name + pos + 1);
+    else
+        snprintf(head, hsz, "%s", p[i].name);
+    /* the doc of the first member, the varying digit widened to the
+     * family's range, as usage_rows prints it. */
+    da = p[i].doc;
+    dz = p[i + run - 1].doc;
+    for (; *da != '\0' && k + 4 < dsz; da++, dz++) {
+        if (*da != *dz) {
+            doc[k++] = *da;
+            doc[k++] = '-';
+        }
+        doc[k++] = *dz;
+    }
+    if (dsz > 0) doc[k < dsz ? k : dsz - 1] = '\0';
+    return run;
+}
+
 static void usage_rows(FILE *fp, const gb_param *params, int nparams)
 {
     int i, run, pos;
@@ -1214,6 +1557,9 @@ static void usage_body(FILE *fp, const gb_tool *tool)
 /* the parameter reference and the universal options, to fp. */
 static void usage_tail(FILE *fp, const gb_tool *tool)
 {
+    gb_param uni[64];
+    int      i, nuni = 0;
+
     if (tool->nparams > 0 && tool->params[0].name != NULL) {
         fprintf(fp, "\nparameters:\n");
         usage_rows(fp, tool->params, tool->nparams);
@@ -1221,18 +1567,51 @@ static void usage_tail(FILE *fp, const gb_tool *tool)
     if (tool->open_params)
         fprintf(fp, "\nany other key is accepted; the text above "
                 "says what they mean here.\n");
+    for (i = 0; i < gb_universal_count && nuni < 64; i++)
+        if (!tool_declares(tool, gb_universal_params[i].name))
+            uni[nuni++] = gb_universal_params[i];
     fprintf(fp, "\nuniversal options:\n");
-    usage_rows(fp, gb_universal_params, gb_universal_count);
-    fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
-            "is it as json.\n", GB_CLI_PREFIX, tool->name,
-            GB_CLI_PREFIX, tool->name);
+    usage_rows(fp, uni, nuni);
+    fprintf(fp, "\n`%s%s --help` and `%s doc %s` print this text; "
+            "`%s%s --describe` is it as json.\n", GB_CLI_PREFIX,
+            tool->name, GB_CLI_PREFIX, tool->name, GB_CLI_PREFIX,
+            tool->name);
 }
 
+/* a help that was asked for is output: the text of gb doc, on stdout,
+ * so that it pipes and pages (issue #257). the short usage answers a
+ * slip, a bare call at a terminal, and stays on stderr. */
 void gbcli_usage(const gb_tool *tool, int full)
 {
     if (tool == NULL) return;
+    if (full) {
+        gbcli_doc(tool);
+        return;
+    }
     usage_body(stderr, tool);
-    if (full) usage_tail(stderr, tool);
+}
+
+/* an example's command after the prompt, one line of it per line: a
+ * line after the first is set under the first, six spaces in, unless
+ * the line before ends a word in a backslash (a value list broken
+ * mid-word), where a space would split the word when pasted. */
+static void doc_cmd(const char *cmd)
+{
+    const char *s    = cmd;
+    int         glue = 0;
+
+    fputs("    $ ", stdout);
+    for (;;) {
+        const char *nl = strchr(s, '\n');
+        size_t      n  = (nl != NULL) ? (size_t)(nl - s) : strlen(s);
+
+        if (s != cmd && !glue) fputs("      ", stdout);
+        fwrite(s, 1, n, stdout);
+        fputc('\n', stdout);
+        if (nl == NULL) break;
+        glue = n >= 2 && s[n - 1] == '\\' && s[n - 2] != ' ';
+        s    = nl + 1;
+    }
 }
 
 void gbcli_doc(const gb_tool *tool)
@@ -1240,15 +1619,20 @@ void gbcli_doc(const gb_tool *tool)
     int i;
 
     if (tool == NULL) return;
-    /* the same renderer as --help, on stdout: one text, two doors. */
+    /* what --help prints too, on stdout: one text, two doors. */
     usage_body(stdout, tool);
     usage_tail(stdout, tool);
     if (tool->nexamples > 0) {
-        printf("\nexamples (each one runs in ci and prints what it says):\n");
+        printf("\nexamples (each one runs in ci with GB_DATAPATH set, and "
+               "prints what it says):\n");
         for (i = 0; i < tool->nexamples; i++) {
             const gb_example *e = &tool->examples[i];
 
-            printf("\n  %s\n    $ %s\n    %s %s\n", e->title, e->cmd,
+            printf("\n  %s\n", e->title);
+            if (e->needs_doc != NULL)
+                printf("    needs: %s\n", e->needs_doc);
+            doc_cmd(e->cmd);
+            printf("    %s %s\n",
                    e->refuses ? "refuses:" : "prints:  ", e->expect);
         }
     }
@@ -1294,7 +1678,9 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
         gbcli_free(&a);
         return 0;
     }
-    if (gbcli_wants_usage(&a, argc)) {
+    /* the python side refuses a terminal for an input itself, so the
+     * usage test alone, without the line gbcli_wants_usage adds. */
+    if (wants_usage(&a, argc)) {
         gbcli_usage(gb_tool_find(name), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
@@ -1302,6 +1688,8 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
     }
     gbcli_free(&a);
 
+    /* the launcher names the tool in a refusal it prints (PY_BOOT) */
+    setenv("GB_TOOL", name, 1);
     if (!pass_name)
         return gbcli_exec_python(tail, argc - 1, argv + 1);
 

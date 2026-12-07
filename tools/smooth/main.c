@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -12,12 +12,13 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+#define SEG 4096                /* [samples] the least a long line is cut into */
 
 /* mirror an index into 0..n-1. the fold is about the half-sample
  * outside each end, so -1 maps to 0 and n maps to n-1; the mirrored
@@ -32,22 +33,121 @@ static int reflect(int64_t i, int n)
     return (int)(m < n ? m : p - 1 - m);
 }
 
-/* one triangle pass along the lines that start at base and step by
- * stride, reading from src and writing to dst. the lag is int64_t so
- * a rect near INT_MAX cannot wrap it. */
-static void smooth_line(const float *src, float *dst, int64_t base,
-                        int64_t stride, int n, int r, const double *w)
+/* the sums u[j] + ... + u[j + k - 1] for j = 0..m - k, written over
+ * u[0..m - k]. the samples are cut into blocks of k, and a window is
+ * the end of one block and the start of the next: suf takes a block's
+ * sums from each sample to the block's end, and a second sum runs up
+ * the block after it. these are additions alone, each window from its
+ * own samples, so a sample costs the same for any k and no error is
+ * carried along the line, as it would be by a sum that adds the
+ * sample entering the window and takes off the one leaving it. */
+static void box(double *u, int64_t m, int64_t k, double *suf)
 {
-    int     i;
-    int64_t l;
+    int64_t c, i;
 
-    for (i = 0; i < n; i++) {
+    for (c = 0; c + k <= m; c += k) {
         double acc = 0.0;
 
-        for (l = -((int64_t)r - 1); l <= r - 1; l++)
-            acc += w[l < 0 ? -l : l] *
-                   (double)src[base + (int64_t)reflect(i + l, n) * stride];
-        dst[base + (int64_t)i * stride] = (float)acc;
+        for (i = k - 1; i >= 0; i--) {
+            acc   += u[c + i];
+            suf[i] = acc;
+        }
+        u[c] = suf[0];
+        acc  = 0.0;
+        for (i = 1; i < k && c + i + k <= m; i++) {
+            acc     += u[c + k + i - 1];
+            u[c + i] = suf[i] + acc;
+        }
+    }
+}
+
+/* the doubles smooth_line needs for a line of n samples and a rect
+ * of r: a segment with rm - 1 samples beyond each end, a block's
+ * sums, and the samples kept for the next segment. */
+static int64_t line_scratch(int n, int r)
+{
+    const int64_t h   = r % (2 * (int64_t)n) - 1;
+    const int64_t seg = h > SEG ? h : SEG;
+
+    return h < 1 ? 0 : (n < seg ? n : seg) + 4 * h + 1;
+}
+
+/* a count of bytes as gigabytes for a message, at three significant
+ * digits and with no exponent at any size. up rounds it up, else
+ * down: the need printed, typed as mem=, is then enough. */
+static void fmt_gb(char *buf, size_t cap, double bytes, int up)
+{
+    const double gb  = bytes / 1073741824.0;
+    double       p   = 100.0;
+    int          dec = 2;
+    double       v;
+
+    while (dec > 0 && gb * p >= 1000.0) { p /= 10.0; dec--; }
+    while (dec < 12 && gb > 0.0 && gb * p < 100.0) { p *= 10.0; dec++; }
+    v = (double)(int64_t)(gb * p);
+    if (up && v < gb * p) v += 1.0;
+    snprintf(buf, cap, "%.*f", dec, v / p);
+}
+
+/* one triangle pass along the line that starts at base and steps by
+ * stride, in place. the triangle of r is two boxes of r in a row over
+ * the mirrored line, which repeats with period 2n: the whole periods
+ * in r add the period's sum q (r + rm) times (wrap), and box() sums
+ * the rm = r mod 2n samples left over. the line goes through in
+ * segments, so the scratch stays small beside a long line: ext is a
+ * segment in double with rm - 1 samples beyond each end, and halo
+ * keeps the last rm - 1 input samples of a segment for the next one,
+ * whose output has replaced them by then. a segment is at least
+ * rm - 1 long, so the mirror at the far end reaches no further back
+ * than the halo. */
+static void smooth_line(float *data, int64_t base, int64_t stride, int n,
+                        int r, double *scr)
+{
+    const int64_t p    = 2 * (int64_t)n;
+    const int64_t q    = r / p;
+    const int64_t rm   = r % p;
+    const int64_t h    = rm - 1;
+    const int64_t seg  = h > SEG ? h : SEG;
+    const double  norm = (double)r * (double)r;
+    double        wrap = 0.0;
+    double       *ext, *suf, *halo;
+    int64_t       s, i;
+
+    if (q > 0) {
+        double sum = 0.0;
+
+        for (i = 0; i < n; i++) sum += (double)data[base + i * stride];
+        wrap = (double)(q * (r + rm)) * 2.0 * sum;
+    }
+    if (h < 1) {
+        for (i = 0; i < n; i++) {
+            float *d = data + base + i * stride;
+
+            *d = (float)((wrap + (rm == 1 ? (double)*d : 0.0)) / norm);
+        }
+        return;
+    }
+
+    ext  = scr;
+    suf  = ext + (n < seg ? n : seg) + 2 * h;
+    halo = suf + rm;
+    for (s = 0; s < n; s += seg) {
+        const int64_t len = n - s < seg ? n - s : seg;
+        const int64_t m   = len + 2 * h;
+
+        for (i = 0; i < m; i++) {
+            const int64_t e  = s - h + i;
+            const int64_t at = (e >= 0 && e < n) ? e : reflect(e, n);
+
+            ext[i] = at < s ? halo[at - s + h]
+                            : (double)data[base + at * stride];
+        }
+        for (i = 0; i < h; i++) halo[i] = ext[len + i];
+
+        box(ext, m, rm, suf);
+        box(ext, m - h, rm, suf);
+        for (i = 0; i < len; i++)
+            data[base + (s + i) * stride] = (float)((wrap + ext[i]) / norm);
     }
 }
 
@@ -58,12 +158,11 @@ int gb_tool_smooth(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
-    float    *work = NULL;
-    double   *w    = NULL;
+    double   *scr  = NULL;
     int       rect[GB_MAX_DIM + 1];
     int       n[GB_MAX_DIM + 1];
-    int       nd, ax, rep, repeat, maxrect;
-    int64_t   total;
+    int       nd, ax, rep, repeat;
+    int64_t   total, budget, nscr, held;
     ssize_t   got;
     int       rc = 0;
 
@@ -89,13 +188,16 @@ int gb_tool_smooth(int argc, char **argv)
         return rc;
     }
 
+    budget = gbcli_mem_budget(&a, "smooth");
+    if (budget < 0) { gbcli_free(&a); return 1; }
+
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("smooth", &e); goto done; }
 
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "smooth: float data only; run dd first\n");
+        gb_refuse_type("smooth", in, NULL, "float data only");
         rc = 1;
         goto done;
     }
@@ -113,7 +215,6 @@ int gb_tool_smooth(int argc, char **argv)
         }
     }
 
-    maxrect = 1;
     for (ax = 1; ax <= nd; ax++) {
         char key[16];
 
@@ -126,7 +227,6 @@ int gb_tool_smooth(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (rect[ax] > maxrect) maxrect = rect[ax];
     }
     repeat = gbcli_int(&a, "repeat", 1);
     if (repeat < 1) {
@@ -141,10 +241,31 @@ int gb_tool_smooth(int argc, char **argv)
         rc = 1;
         goto done;
     }
+
+    /* what is held at once: the input, and the scratch of the line
+     * that needs the most. */
+    nscr = 0;
+    for (ax = 1; ax <= nd; ax++) {
+        const int64_t want = rect[ax] > 1 ? line_scratch(n[ax], rect[ax]) : 0;
+
+        if (want > nscr) nscr = want;
+    }
+    held = nscr * (int64_t)sizeof(double);
+    if (held > budget ||
+        total > (budget - held) / (int64_t)sizeof(float)) {
+        char need[32], have[32];
+
+        fmt_gb(need, sizeof need,
+               (double)total * (double)sizeof(float) + (double)held, 1);
+        fmt_gb(have, sizeof have, (double)budget, 0);
+        fprintf(stderr, "smooth: the input needs about %s GB, more than "
+                "the %s GB budget; raise mem=\n", need, have);
+        rc = 1;
+        goto done;
+    }
     data = malloc((size_t)total * sizeof *data);
-    work = malloc((size_t)total * sizeof *work);
-    w    = malloc((size_t)maxrect * sizeof *w);
-    if (data == NULL || work == NULL || w == NULL) {
+    scr  = malloc((size_t)(nscr > 0 ? nscr : 1) * sizeof *scr);
+    if (data == NULL || scr == NULL) {
         fprintf(stderr, "smooth: out of memory\n");
         rc = 1;
         goto done;
@@ -166,9 +287,6 @@ int gb_tool_smooth(int argc, char **argv)
 
             if (r == 1) continue;
 
-            for (l = 0; l < r; l++)
-                w[l] = (double)(r - l) / ((double)r * (double)r);
-
             stride = 1;
             for (l = 1; l < ax; l++) stride *= n[l];
             nlines = total / n[ax];
@@ -180,9 +298,8 @@ int gb_tool_smooth(int argc, char **argv)
                 int64_t base = (line / stride) * stride * n[ax]
                              + (line % stride);
 
-                smooth_line(data, work, base, stride, n[ax], r, w);
+                smooth_line(data, base, stride, n[ax], r, scr);
             }
-            memcpy(data, work, (size_t)total * sizeof *data);
         }
     }
 
@@ -203,8 +320,7 @@ int gb_tool_smooth(int argc, char **argv)
 
 done:
     free(data);
-    free(work);
-    free(w);
+    free(scr);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("smooth", &e);

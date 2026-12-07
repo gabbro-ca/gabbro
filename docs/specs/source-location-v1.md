@@ -1,6 +1,145 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 14:33 MST
+Updated 2026-12-06 01:25 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `pairasym` and `backproject` now read the only block of a
+volume of one block and one name, whatever the name. Several blocks
+with no ZZ are refused as before, in a line that now ends with the
+values to give. The refusal of issue #368 stays, and a `block=` that
+is given behaves as before (sect. 2; ADR 0072, the amendment of
+2026-12-05). S3 and S6 hold it.
+
+**Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
+blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). `pairasym` and `backproject` read the block
+through `pickdisp`'s rule and have no kernel, so for them the
+change is the second: a volume whose list holds another count of
+names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). S3 and S6 hold it.
+
+**Changed 2026-12-03 23:19 MST, issue #271: D14 no longer reaches
+`pickdisp`'s `ref=`.** D14 kept a `recs=` of one axis and an even
+count readable as pairs, and `pickdisp` took the same rule for `ref=`
+because it reads both by one function. `pickpanel` writes its curve
+on one axis, a velocity per frequency bin, and the pickdisp manual
+pointed to it for the reference, so a rising curve of an even count
+was read as (velocity, velocity) points at exit 0. The maintainer's
+ruling of 2026-12-03: `ref=` must have $n_1 = 2$, as in `ftan` and
+`eikonal`, and one axis is refused in a line that names the file and
+its count. `recs=` keeps D14 as ruled. D14 has the amendment and S15
+the test.
+
+**Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
+output.** `pairasym` read a double volume and wrote its table as
+float32, so float64 work was narrowed at its write. It now writes
+`native_double` when the volume is double, computed in double
+throughout as before; a float or int volume gives the float table,
+the same to the byte. `recs=` is a table of the stations and does
+not decide the type (sect. 2). S22 is the test, and S17's double
+case now expects double. `srclocate` does the same for a double
+table, its cost map, `vout=` and `bestout=` (2026-12-03 14:26 MST); S23 is its
+test.
+`backproject` does the same for a double volume, its maps and
+`peakout=`, and holds the kept envelopes in double for it, in
+float32 for a float volume as before (2026-12-03 14:39 MST); S24 is its test.
+Sect. 2 now gives `bestout=` and `peakout=` the type of their input
+where it said float only (2026-12-03 17:54 MST).
+
+**Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
+velocities as given.** The key was written with python's `g` format,
+six significant digits, so `vels=1234.5678,666.66667,1000` gave maps
+whose key said "1234.57,666.667,1000". The maintainer's ruling of
+2026-12-02: a velocity is written as before wherever the six digits
+read back as it, and with every digit it needs otherwise, so that no
+key that held its velocities exactly moves (sect. 2). D20 has the
+cases and S21 is the test.
+
+**Changed 2026-12-02 14:57 MST, issue #133: `srclocate` checks its table on
+both sides.** The table was read with one check, that no master is
+negative: a receiver of $-1$ passed and python took it as the last
+station, an index that was NaN was cast to an integer the platform
+chose (0 on arm64), one NaN peak lag among the pairs fitted made every
+cost NaN and the grid's first node was named the best source at exit
+0, and a table of no rows ended in a python traceback. The
+maintainer's ruling of 2026-12-02 refuses the NaN peak lag and checks
+an index before the cast. Now a row whose master or receiver is not a
+station of `recs=` is refused, both sides alike, in one line that
+names the row; an index that is not finite is refused before the
+cast; a NaN peak lag of a pair fitted is refused; and a table of no
+rows is refused in one line (sect. 2). A sound table gives what it
+gave, to the bit. D19 has the cases and S20 is the test.
+
+**Changed 2026-12-02 14:54 MST, issue #132: a negative `seed=` is refused where
+a subset is drawn.** `seed=` was not checked. With every pair used it
+was not read and the tools ran; once `nsub=` was below the number of
+pairs it reached numpy's `default_rng`, which takes no negative seed,
+and the run ended in a python traceback. The maintainer's ruling of
+2026-12-02: a negative seed is refused in one line where the tool
+draws with it, and where no draw is made it is not used and not
+refused, as before (sect. 3 items 6 and 7). Nothing a seed of zero or
+more gives moves. D18 has the cases and S19 is the test.
+
+**Changed 2026-12-02 14:51 MST, issue #131: a velocity, grid step or margin
+that is not finite is refused.** The checks of these parameters were
+comparisons, which NaN passes, and an infinity passed them too:
+`backproject` with `vels=nan` or `vels=inf` and `srclocate` with
+`vmax=inf` wrote maps and a best source that meant nothing at exit 0,
+and a NaN `dx=`, `dy=` or `margin=`, or `margin=inf`, ended in a
+python traceback. The maintainer's ruling of 2026-12-02: each of
+`vels=`, `vmin=`, `vmax=`, `dx=`, `dy=` and `margin=` that is not
+finite is refused in one line that names it, while `dmax=inf` and
+`pairasym`'s `vhi=inf`, which give right answers, keep working
+(sect. 2). Finite values are checked as before. D17 has the cases and
+S18 is the test.
+
+**Changed 2026-12-02 14:47 MST, issue #130: complex data is refused.** The
+manuals said "Float data only." and the tools read whatever format
+they were given as numbers: a complex volume was measured on its real
+part, its imaginary part dropped with numpy's `ComplexWarning` as the
+only notice, at exit 0, and a complex `recs=` or table the same. The
+maintainer's ruling of 2026-12-02: a complex volume, `recs=` or table
+is refused in one line that names the file, int and double files keep
+being read as numbers, since they give right answers, and the manuals
+say "real data (float, double or int); complex is refused" (sect. 2).
+No real file moves. D16 has the cases and S17 is the test.
+
+**Changed 2026-12-02 14:42 MST, issue #127: a station that is not at a finite
+place.** A coordinate of `recs=` that was NaN or infinite reached the
+grid builder of `srclocate` and `backproject`, which ended in a python
+traceback from `np.arange`, and `pairasym` lost that station's pairs:
+for a NaN in silence, since a NaN distance fails `dmin=`, and for an
+infinity under the count of pairs whose window holds no lag. The
+maintainer's ruling of 2026-12-02: `srclocate` and `backproject`
+refuse such a station in one line that names it, and `pairasym` drops
+its pairs and counts them on a line of their own (sect. 3, the pairs).
+A table whose coordinates are all finite gives what it gave, to the
+bit. D15 has the cases and S16 is the test.
+
+**Changed 2026-12-02 14:39 MST, issue #124: a `recs=` of two axes must have
+$n_1 = 2$.** The three tools read `recs=` as a flat list of $x$, $y$
+pairs whatever its axes, so a station table of $n_1 = 3$ ($x$, $y$,
+depth) was read across its columns: `srclocate` fitted a source to the
+scrambled coordinates at exit 0, `pairasym` ended in a python traceback
+where the count of values was odd, and took a table of $n_1 = 3$,
+$n_2 = 4$ as six stations. The maintainer's ruling of 2026-12-02: a
+table of two axes or more must have $n_1 = 2$, else it is refused in
+one line that names the file and its $n_1$; one axis of an even count
+is read as pairs in order, as before (sect. 2). `pickdisp` takes the
+same rule for its `recs=` and `ref=`. Every table that was read before
+and has $n_1 = 2$, or one axis, is read as before, to the bit. D14 has
+the cases and S15 is the test.
 
 **Changed 2026-12-01 14:33 MST, issue #137: `srclocate`'s summary says how many pairs
 are one-sided and how many of them are fitted.** When `nsub=` made the
@@ -136,14 +275,26 @@ question (sect. 5).
 `xcorr domain=time` writes, lag on axis 1 ($o_1 < 0$, $d_1 > 0$),
 receivers on axis 2, masters on axis 3, blocks on axis 4, every
 station a master ($n_3 = n_2$), `block=` by the name in
-`xcorr_blocks=` (default `ZZ`) or by index: `pickdisp`'s reading,
-unchanged. `recs=`: float, $n_1 = 2$ ($x$, $y$ in metres),
-$n_2$ = receivers. Pairs are $(m, r)$ with $r > m$, in that order,
-as `pickdisp` writes them.
+`xcorr_blocks=` or by index, and with no `block=` `ZZ` where the
+list names it, the only block of a volume of one block whatever its
+name (`xcorr` names the block of one component `self`), or block 0
+where the header has no list: `pickdisp`'s reading,
+unchanged, which refuses a list with another count of names than
+the volume has blocks, as a window of axis 4 leaves (issue #368),
+and, with no `block=`, several blocks with no `ZZ`, in a line that
+ends with the values to give (issue #270). `recs=`: real, $n_1 = 2$ ($x$, $y$ in metres),
+$n_2$ = receivers; a table of two axes or more with another $n_1$ is
+refused, and one axis of an even count is read as $x$, $y$ pairs in
+order, trailing axes of one sample not counted (D14). Pairs are
+$(m, r)$ with $r > m$, in that order, as `pickdisp` writes them.
+Every input of the three tools, the volume, `recs=` and the table, is
+real data (float, double or int), read as numbers; a complex one is
+refused in one line that names the file, or stdin (D16).
 
 **`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
 given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
-(2 s), `nnoise=` (10). Output: float, $n_1 = 9$ (master, receiver,
+(2 s), `nnoise=` (10). Output: float, double when the volume is
+double (issue #195; `recs=` does not decide), $n_1 = 9$ (master, receiver,
 distance in m, asymmetry, peak lag in s, apparent velocity in m/s,
 signal-to-noise ratio, causal energy, acausal energy), $n_2$ = kept
 pairs.
@@ -152,26 +303,43 @@ pairs.
 given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
 `margin=` (0 m), `nv=` (17), `amin=` (0.5), `smin=` (3), `nsub=`
 (40000), `seed=` (1), `sign=` (`1`; `-1`, `both`), `refx=`, `refy=`
-(off). Output: the cost map, float, $n_1$ = $x$, $n_2$ = $y$ at the
+(off). Output: the cost map, float, double when the table is double
+(issue #195; `recs=` does not decide, nor does it for `vout=` and
+`bestout=`), $n_1$ = $x$, $n_2$ = $y$ at the
 grid nodes, the median absolute lag residual in s. `vout=`: the
 signed velocity of each node's minimum, the map's axes.
-`bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
-diffuse residual, reference residual, pairs used).
+`bestout=`: float, double when the table is double, $n_1 = 8$ ($x$,
+$y$, velocity, sign, residual,
+diffuse residual, reference residual, pairs used). The table must
+hold a row; the master and the receiver of every row must be finite
+and name stations of `recs=`, and the peak lag of every pair fitted
+must be a number. A table that breaks one of these is refused in one
+line that names the row (D19).
 
 **`backproject`**: `flo=`, `fhi=`, `vlo=`, `vels=` (a comma list in
 m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
 `nnoise=` as `pairasym`; `smin=` (3), `nsub=` (400000), `seed=` (2),
-`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float,
+`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float, double
+when the volume is double (issue #195; neither `recs=` nor `vels=`
+decides, nor for `peakout=`),
 $n_1$ = $x$, $n_2$ = $y$, $n_3$ = velocity (an index axis, the
-values in the header key `backproject_vels=`), $n_4$ = sign (one
-or two, $+1$ first), the mean normalised envelope. `peakout=`:
-float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
+values in the header key `backproject_vels=`, each with six
+significant digits where they read back as the velocity given, and
+with every digit it needs otherwise, D20), $n_4$ = sign (one or two,
+$+1$ first), the mean normalised envelope. `peakout=`:
+float, double when the volume is double, $n_1 = 6$ (velocity, sign,
+$x$, $y$, peak, peak over the
 map's median), one column per map.
 
 The two grid tools share one grid: nodes at
-$x_{\min} - $ `margin=` $+ i\thinspace$`dx=` while below
-$x_{\max} + $ `margin=`, the same in $y$, with $x_{\min}$ and
+$x_{\min} -$ `margin=` $+ i\thinspace$`dx=` while below
+$x_{\max} +$ `margin=`, the same in $y$, with $x_{\min}$ and
 $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
+The grid's `dx=`, `dy=` and `margin=`, `srclocate`'s `vmin=` and
+`vmax=` and every velocity of `backproject`'s `vels=` must be finite
+numbers; one that is not is refused in one line that names it. An
+infinite `dmax=`, or `pairasym`'s `vhi=`, is a right answer and is
+taken (D17).
 
 ## 3. Definitions, pinned
 
@@ -179,7 +347,11 @@ Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
 $d_{\min} \le d \le d_{\max}$ and $d > 0$, the trace $c(\tau_l)$,
 $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$; a pair of
 stations at one point, $d = 0$, is dropped and counted on stderr by
-`pairasym` and by `backproject` (D10):
+`pairasym` and by `backproject` (D10). A station of `recs=` whose
+$x$ or $y$ is not finite has no distance: `pairasym` drops its pairs
+and counts them on their own line, and `srclocate` and `backproject`,
+whose grid spans the stations, refuse it in one line that names it
+(D15):
 
 1. **The band.** $N$ is the smallest power of two not below
    $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\thinspace W)$ truncated
@@ -240,6 +412,9 @@ stations at one point, $d = 0$, is dropped and counted on stderr by
    `nsub=` of them are drawn without replacement by numpy's
    `default_rng(seed)`, and the summary on stderr gives both counts,
    the pairs fitted and the one-sided pairs they are drawn from (D13).
+   The generator takes a seed of zero or more: a negative `seed=` is
+   refused in one line when a draw is made, and is not used, nor
+   refused, when none is (D18).
    The velocities are `nv=` values evenly from
    `vmin=` to `vmax=`. At each node, the cost is the minimum over
    $(\sigma, v)$ of $\operatorname{median}\nolimits_k \lvert \tau_k^* - \hat\tau_k\rvert$;
@@ -352,6 +527,88 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   fitted of 15 one-sided, of 15" and column 8 of `bestout=` is 4; with
   `nsub=` at its default it reads "15 one-sided pairs of 15", as
   before, and column 8 is 15.
+- **S15, the shape of `recs=`** (#124): six stations and the wavelets
+  and table of a source on a grid node. A `recs=` of $n_1 = 3$ ($x$,
+  $y$, depth) and one of eleven values on one axis are refused by each
+  of the three tools in one line that names the file, and the first
+  names $n_1 = 3$; `pairasym` refuses $n_1 = 3$, $n_2 = 4$, twelve
+  values that were read as six stations. The same coordinates as one
+  axis of twelve values, and as $n_1 = 12$, $n_2 = 1$, give each
+  tool's output of the table of $n_1 = 2$ to the bit. `pickdisp`
+  refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
+  file and $n_1$, reads `recs=` on one axis to the curve of the
+  table, to the bit, and refuses `ref=` on one axis of an even count
+  and no unit in a line that names the file and its count (#271; with
+  `unit1=Hz` it is a curve on its frequency axis, #358,
+  docs/specs/two-station-v1.md T4).
+- **S16, a station that is not at a finite place** (#127): the
+  stations, wavelets and table of S15 with $x$ of station 2 NaN, then
+  $+\infty$, and its $y$ $-\infty$. `pairasym` counts the five pairs of
+  station 2 as dropped on a line of their own and writes the other ten
+  as the rows of the sound table, to the bit; `srclocate` and
+  `backproject` each refuse the table in one line that names station
+  2.
+- **S17, real data** (#130): the stations, wavelets and table of S15.
+  A complex volume, from a file and on stdin, a complex `recs=` and,
+  for `srclocate`, a complex table are each refused in one line that
+  names the file, or stdin, and no output is written. Double and int
+  files holding the values of the float ones (the volume made whole
+  numbers for the int file) give the float ones' outputs, to the bit:
+  the volume and `recs=` of `pairasym` and `backproject`, and the
+  `recs=` and the double table of `srclocate`. Since issue #195 a
+  double volume gives `pairasym` a double table, and a double table
+  gives `srclocate` a double cost map, whose narrowing to float is
+  the float one's to the bit; `backproject`'s double maps, whose
+  envelopes are not narrowed, are its float ones to float32
+  rounding.
+- **S18, parameters that are not finite** (#131): the stations,
+  wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
+  `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
+  `vmax=nan`, and `backproject` with `dx=nan`, `dy=inf`, `margin=nan`,
+  `margin=inf`, `vels=nan`, `vels=inf`, `vels=1000,nan` and
+  `vels=-inf,1000`, are each refused in one line that names the
+  parameter and the value. `pairasym` with `vhi=inf` writes the table
+  of `vhi=1e300`, and `dmax=inf` gives `pairasym`'s and
+  `backproject`'s outputs at the default, to the bit.
+- **S19, a negative `seed=`** (#132): the stations, wavelets and table
+  of S15. With `nsub=3`, so that a subset is drawn, `seed=-1` is
+  refused by `srclocate` and by `backproject` in one line that names
+  it; with every pair used, `seed=-1` gives the outputs and stderr of
+  the default seed, to the bit; `seed=0` draws.
+- **S20, `srclocate`'s table** (#133): the stations and table of S15.
+  A receiver of $-1$, a master of $-1$, a receiver of 6, a master
+  that is NaN, a receiver that is infinite, and a NaN peak lag of a
+  one-sided pair are each refused in one line that names the row, and
+  no cost map is written; a table of no rows is refused in one line
+  that names it. A NaN peak lag in a pair below `amin=` is not read:
+  the map is that of the same table with the lag a number, to the bit.
+- **S21, the key `backproject_vels=`** (#135): the stations and
+  wavelets of S15. `vels=1234.5678,666.66667,1000` writes that key to
+  the last digit, and `vels=1000,2000.0000000001,3333.3333333333335`
+  the same; `vels=750,1e3,1250.5,0.5e4` writes
+  "750,1000,1250.5,5000", as before. Each key reads back as the
+  velocities given.
+- **S22, double through** (#195): the stations and volume of S1, the
+  volume written as `native_double`, its values ones float32 cannot
+  hold. `pairasym` writes `native_double`, and its table equals the
+  numpy evaluation of sect. 3 in float64 to a relative $10^{-12}$. A
+  float volume with a double `recs=` writes the S1 table, float, to
+  the bit [control].
+- **S23, double through for `srclocate`** (#195): the stations of S4
+  as a double `recs=` and a double table of their lags plus noise,
+  every pair one-sided, the lags ones float32 cannot hold. The cost
+  map, `vout=` and `bestout=` are `native_double`, the cost map
+  equals the brute force of sect. 3 item 6 in float64 to a relative
+  $10^{-12}$, and so does the best residual. The float table of S5
+  with its stations in a double `recs=` writes the S5 map, float, to
+  the bit [control].
+- **S24, double through for `backproject`** (#195): the volume of S6
+  as `native_double`, its values ones float32 cannot hold, and its
+  stations as a double `recs=`. The maps and `peakout=` are
+  `native_double`, and the maps equal the numpy evaluation of sect. 3
+  item 7 in float64 to a relative $10^{-12}$. The float volume of S6
+  with its stations in a double `recs=` writes the S6 maps, float,
+  to the bit [control].
 
 ## 5. Out of scope, on purpose
 
@@ -600,3 +857,162 @@ no Madagascar API, no licence text; they were read in full.
   keeps its old words, so that nothing a run without a draw prints
   moves; of the runs of S1 to S11 one draws a subset, S5's, and its
   summary is the one line of stderr that changes.
+- **D14, the shape of `recs=`** (#124, 2026-12-02 14:39 MST; ruled by
+  the maintainer 2026-12-02 14:18 MST). The reader took the values of
+  `recs=` in file order, two at a time, and looked at no axis. On the
+  six stations of the issue's script, written as $n_1 = 3$ ($x$, $y$,
+  depth, the form `ttfield` and `hypoloc` take): before, `srclocate`
+  put the source at (2000, 2500) m and 1400 m/s with a residual of
+  0.446 s at exit 0, where the table of $n_1 = 2$ gives the planted
+  (3000, 2500) m and 1000 m/s; `pairasym` on five such stations, 15
+  values, ended in a python traceback; and $n_1 = 3$, $n_2 = 4$, twelve
+  values, passed for six stations at exit 0. Now each is refused in one
+  line, "recs=recs3.rsf has n1=3, where a table of two axes takes
+  n1 = 2, one pair per column". The ruling keeps one axis readable: a
+  list of an even count is $x_0, y_0, x_1, y_1, \dots$, as it was read
+  before, and an odd count, which ended in a traceback, is refused in
+  one line. Axes are counted as the file has them less any trailing
+  axes of one sample, so $n_1 = 12$, $n_2 = 1$ is one axis, as it is
+  to every reader of the format, while $n_1 = 1$, $n_2 = 12$ is a
+  table and is refused. `pickdisp` reads `recs=` and `ref=` by the same
+  function. **Amended 2026-12-03 23:19 MST** (#271; ruled by the
+  maintainer 2026-12-03): the one-axis reading is for `recs=` alone.
+  The ruling of 2026-12-02 was made on station tables; it reached
+  `ref=` through the shared function, and `pickpanel`'s curve, one
+  axis of one velocity per frequency bin, was then read as pairs
+  without a word. `pickdisp` now refuses a `ref=` that is not
+  $n_1 = 2$, as `ftan` and `eikonal` do. **Amended 2026-12-06 01:25 MST**
+  (#358): a `ref=` of one axis whose `unit1` is `Hz` is no list of
+  pairs but a curve on its frequency axis, and the three tools now
+  read it as that curve (docs/specs/two-station-v1.md D9); one axis
+  with another unit or none is refused as this amendment has it, in
+  a line that says what to add, and `recs=` keeps D14 as ruled.
+  Nothing that was read before and keeps being read moves:
+  the outputs of S1 to S14, of the four tools' manual examples, of the
+  closed review scripts that run them and of 53 further runs on
+  tables of $n_1 = 2$ and of one axis are the same to the byte, and so
+  is their stderr.
+- **D15, a station that is not at a finite place** (#127, 2026-12-02
+  14:42 MST; ruled by the maintainer 2026-12-02 14:16 MST). The values
+  of `recs=` were not looked at. On the six stations of the issue's
+  script with $x$ of station 2 NaN: before, `pairasym` wrote ten of the
+  15 pairs at exit 0 and said nothing of the other five, which left in
+  `pair_list` since a NaN distance is not at least `dmin=`;
+  `srclocate` and `backproject` ended in a python traceback, "arange:
+  cannot compute length". With $x = +\infty$, `pairasym` counted the
+  five under "whose window holds no lag of the volume", and the two
+  grid tools ended in "Maximum allowed size exceeded". Now `pairasym`
+  says "5 pair(s) of station 2, whose coordinates are not finite,
+  dropped", for NaN and for an infinity alike, and the other kinds of
+  drop no longer count them; the ten rows it writes are those it wrote
+  before, to the bit. `srclocate` and `backproject` say "station 2 of
+  recs=recs_bad.rsf is at (nan, 3500), not a finite place", and how
+  many more stations are not, since the grid of sect. 2 runs over the
+  stations' extent. The test is $x$ and $y$ finite, before any
+  distance is taken. Where every coordinate is finite nothing moves:
+  the outputs and stderr of S1 to S14, of the manuals' examples, of
+  the closed review scripts and of the 53 runs of D14 are the same to
+  the byte.
+- **D16, complex data** (#130, 2026-12-02 14:47 MST; ruled by the
+  maintainer 2026-12-02 14:16 MST). The tools took the array of each
+  file and cast it to float64 without a look at `data_format=`. On the
+  four stations of the issue's script, whose complex volume holds the
+  planted source in its real part and a ten times stronger field of
+  another source in its imaginary part: before, `pairasym` wrote the
+  table of the real part alone, bit for bit, at exit 0, with numpy's
+  `ComplexWarning` on stderr, and `backproject` stacked the real part
+  and named 1000 m/s the sharpest map. Now each says "c_complex.rsf
+  holds complex data; the tool reads real data (float, double or
+  int)", the same for a volume on stdin under the name stdin, for a
+  complex `recs=` under its `recs=` name, and for `srclocate`'s
+  table. The test is the format, before any value is read. The ruling
+  keeps int and double files: they are read as numbers, as before,
+  and the manuals' "Float data only." is now "Real data (float, double
+  or int); complex is refused.", their input's format "float, double
+  or int" and `recs=` "real". Every real file is read as before: the
+  outputs and stderr of S1 to S14, of the manuals' examples, of the
+  closed review scripts and of the 53 runs of D14, which hold double
+  and int volumes and `recs=` and a double table, are the same to the
+  byte.
+- **D17, parameters that are not finite** (#131, 2026-12-02 14:51 MST;
+  ruled by the maintainer 2026-12-02 14:16 MST). Each check was a
+  comparison, `vels <= 0`, `0 < vmin <= vmax`, `dx <= 0`,
+  `margin < 0`, false for NaN and passed by an infinity of the right
+  sign. On the four stations of the issue's scripts: before,
+  `backproject` with `vels=nan` named "nan m/s" the sharpest map, peak
+  at the grid's first node, and wrote `backproject_vels=nan`; with
+  `vels=inf` it did the same for "inf m/s"; `srclocate` with
+  `vmax=inf` scanned the velocities `np.linspace` gives, NaN and then
+  infinities, and named the grid's first node the best source at "nan
+  m/s" with a residual of infinity, its cost map holding no finite
+  value; a NaN `dx=`, `dy=` or
+  `margin=` ended in "arange: cannot compute length" and `margin=inf`
+  in "Maximum allowed size exceeded", both python tracebacks. Now each
+  is refused in one line, "srclocate: vmax=inf is not a finite number",
+  "backproject: vels=1000,nan holds nan, which is not a finite
+  velocity". The ruling refuses by parameter, since infinity is a
+  right answer elsewhere: `dmax=inf` is the default of both tools, and
+  `pairasym`'s `vhi=inf` opens its window at zero lag, as `vhi=1e300`
+  does. The test, `np.isfinite`, runs before the tools' own checks, so
+  a finite value meets them as before: the outputs and stderr of S1 to
+  S14, of the manuals' examples, of the closed review scripts and of
+  the 53 runs of D14, `vhi=inf` and `dmax=inf` among them, are the
+  same to the byte.
+- **D18, a negative `seed=`** (#132, 2026-12-02 14:54 MST; ruled by the
+  maintainer 2026-12-02 14:16 MST). The seed reaches `default_rng`
+  only on the branch that draws a subset. On the six stations of the
+  issue's script: before, `srclocate` and `backproject` with
+  `seed=-1` ran at exit 0 with every pair used and ended in a python
+  traceback, "expected non-negative integer", with `nsub=3`. The issue
+  asked for `seed=-1` refused whatever the number of pairs; the ruling
+  refuses it only where a draw is made, since with no draw the seed is
+  not used and the run is right. Now with `nsub=3` each says
+  "seed=-1 is negative, where the draw of 3 pairs of 15 takes a seed
+  of zero or more" (of 5, for `backproject`, the pairs that pass its
+  gate), and with no draw nothing changes. The manuals' `seed=` says
+  "zero or more; used only when a subset is drawn". The test is made
+  just before the draw, so a seed of zero or more meets it as before:
+  the outputs and stderr of S1 to S14, of the manuals' examples, of
+  the closed review scripts and of the 53 runs of D14, `seed=-1` with
+  no draw and `seed=0` with one among them, are the same to the byte.
+- **D19, `srclocate`'s table** (#133, 2026-12-02 14:57 MST; ruled by
+  the maintainer 2026-12-02 14:16 MST). The table was checked for a
+  negative master and for an index past the last station, and for
+  nothing else. On the six stations and exact table of the issue's
+  script: before, a receiver of $-1$ in row 0 ran at exit 0 as the
+  sound table did, python reading it as the last station; a NaN peak
+  lag in row 3 made every cost NaN, and the tool named the grid's
+  first node, (-1000, -1000) m at 500 m/s, the best source with a
+  residual of infinity at exit 0; and a table of no rows ended in a
+  python traceback, "zero-size array to reduction operation minimum".
+  Now the receiver gets the line the master got, with the row and the
+  values, "the table names stations beyond the 6 of recs=: row 0 has
+  master 0 and receiver -1"; the NaN lag gets "the peak lag of row 3
+  of tab_nan.rsf, a one-sided pair, is not a number", since the cost
+  of sect. 3 item 6 is a median over the pairs fitted and has no value
+  at any node then; and the empty table gets "tab_empty.rsf holds no
+  pair". An index that is not finite is refused before it is cast to
+  an integer, whose value for a NaN depends on the platform (0 on
+  arm64), "row 4 of t.rsf names master nan and receiver 5, which are
+  not both station indices". The range is checked on the integers, as
+  before, so a finite index the tool took before it takes now, and a
+  NaN lag in a pair that is not fitted is not read, as before. A
+  sound table meets the checks as before: the outputs and stderr of S1
+  to S14, of the manuals' examples, of the closed review scripts and of
+  the 53 runs of D14 are the same to the byte.
+- **D20, the key `backproject_vels=`** (#135, 2026-12-02 15:00 MST;
+  ruled by the maintainer 2026-12-02 14:16 MST). The velocities of
+  `vels=` are axis 3 of the maps as an index, and the key is where
+  their values are; it was written `f'{v:g}'`. On the issue's script,
+  `vels=1234.5678,666.66667,1000`: before, the key was
+  "1234.57,666.667,1000" while the history line of the same header
+  held the velocities as given; now it is "1234.5678,666.66667,1000".
+  Each velocity is written `f'{v:g}'` where that reads back as $v$ and
+  `repr(float(v))`, the shortest text that reads back as $v$, where it
+  does not, so a key of velocities that six digits hold is what it
+  was: S6's "800,1000,1200" and "750,1000,1250.5,5000" from
+  `vels=750,1e3,1250.5,0.5e4` are unchanged, and so are the outputs
+  and stderr of S1 to S14, of the manuals' examples, of the closed
+  review scripts and of the 53 runs of D14, to the byte. The lines on
+  stderr are not changed: they keep `g` for velocities and
+  coordinates.

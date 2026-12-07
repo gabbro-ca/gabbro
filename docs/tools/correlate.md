@@ -17,33 +17,39 @@ pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's
 interval, centred so that o1 = oa - ob - maxlag d: the axis
 carries the true time lag, origins included, and the
 autocorrelation of a file with itself peaks at lag zero. maxlag=
-is in samples and covers the full overlap of the two lengths
-unless said; one past any overlap is refused. The intervals must
-match exactly. Both inputs are held whole in memory, and the
-output beside them. Float data only; run dd first for anything
-else.
+is in samples and is the longer length less one unless said,
+every lag at which the two lengths overlap; one past any overlap
+is refused. The intervals must match exactly. Both inputs are
+held whole in memory, and the output beside them. Float or double
+data; run dd first for anything else. The sums are double either
+way; two float inputs give a float output, and a double input, or
+one of each, gives a double output (native_double), the float one
+widened exactly.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `a.rsf` | one | float | the traces along axis 1; - names stdin |
-| `b.rsf` | one | float | one trace, or the first input's shape exactly; its d1 must match |
+| `a.rsf` | one | float or double | the traces along axis 1; - names stdin |
+| `b.rsf` | one | float or double | one trace, or the first input's shape exactly; its d1 must match |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `maxlag=` | int | the full overlap | largest lag in samples; the lag axis holds 2 maxlag + 1 of them |
+| `maxlag=` | int | the longer length less one | largest lag in samples; the lag axis holds 2 maxlag + 1 of them |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two deltas one sample apart correlate to a spike at lag one**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=5 d1=1 k1=2 | gbcorrelate a.rsf - maxlag=2 | gbdisfil
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=5 d1=1 k1=2 |
+gbcorrelate a.rsf - maxlag=2 |
+gbdisfil
 ```
 
 prints:
@@ -55,7 +61,9 @@ prints:
 **A lag past any overlap is refused**
 
 ```sh
-gbspike n1=3 d1=1 > a.rsf; gbspike n1=3 d1=1 | gbcorrelate a.rsf - maxlag=5
+gbspike n1=3 d1=1 > a.rsf
+gbspike n1=3 d1=1 |
+gbcorrelate a.rsf - maxlag=5
 ```
 
 refuses with:

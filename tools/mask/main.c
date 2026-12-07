@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -15,6 +15,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -26,7 +27,7 @@ int gb_tool_mask(int argc, char **argv)
     gb_error  e;
     gb_file  *in  = NULL;
     gb_file  *out = NULL;
-    float    *buf = NULL;
+    double   *buf = NULL;
     int32_t  *msk = NULL;
     double    lo, hi;
     int       has_lo, has_hi;
@@ -69,10 +70,8 @@ int gb_tool_mask(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("mask", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "mask: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("mask", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
@@ -107,7 +106,7 @@ int gb_tool_mask(int argc, char **argv)
     while (left > 0) {
         size_t want = left > CHUNK ? CHUNK : (size_t)left;
 
-        got = gb_read_floats(in, buf, want, &e);
+        got = gb_read_reals(in, buf, want, &e);
         if (got < 0) { rc = gbcli_fail("mask", &e); goto done; }
         if ((size_t)got < want) {
             fprintf(stderr, "mask: the input ended early\n");
@@ -115,7 +114,7 @@ int gb_tool_mask(int argc, char **argv)
             goto done;
         }
         for (i = 0; i < got; i++) {
-            double v = (double)buf[i];
+            double v = buf[i];
 
             msk[i] = (!has_lo || v >= lo) && (!has_hi || v <= hi);
         }
@@ -125,7 +124,7 @@ int gb_tool_mask(int argc, char **argv)
         }
         left -= got;
     }
-    got = gb_read_floats(in, buf, 1, &e);
+    got = gb_read_reals(in, buf, 1, &e);
     if (got < 0) { rc = gbcli_fail("mask", &e); goto done; }
     if (got > 0) {
         fprintf(stderr, "mask: the input holds more than the header declares\n");

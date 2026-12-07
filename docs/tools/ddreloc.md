@@ -22,17 +22,34 @@ the difference of the two picks, weighed by one over the root sum of
 squares of their uncertainties. Each of niter= iterations solves for
 every event's change of position and origin shift by damped least
 squares (damp= times the median weight) through the normal
-equations, with four rows of wcon= times the median weight tying the
-mean change of the events in the system to zero, so the cluster stays
-near where the absolute locations put it: the tie is a weighted row,
-not an exact constraint, and a larger wcon= holds it harder. The first iterations, below
+equations, with four rows of wcon= times the median weight for each
+connected cluster of events, tying the mean change of the cluster to
+zero, so each cluster stays near where the absolute locations put it:
+the tie is a weighted row, not an exact constraint, and a larger wcon=
+holds it harder. A cluster is the events in the system that the rows
+in use of an iteration join. Where the pairs make several clusters
+with no pair between two of them, as two swarms of more than maxngh=
+events each do at any maxsep=, each has its own tie and is written as
+it is when run alone, and the summary line on stderr counts them,
+those of the last iteration. An event in the system with no row to
+another event in it is a cluster of one: it stays where hypo= gives it
+and is written as relocated. The
+first iterations, below
 iterc6=, keep the rows whose residual is at most cut= seconds; then
 Tukey's biweight about the median weighted residual, with a cutoff of
 c6= normalised median absolute deviations (floored at madfloor=) until
 iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
-capped at maxstep= metres and kept below= metres under the ground, as
-in hypoloc. The equations are solved dense up to densemax= unknowns
+capped at maxstep= metres, cut at a face of the grid of the fields and
+kept below= metres under the ground, as in hypoloc, so no event in the
+system leaves the grid. An event relocated onto a face of the grid or
+onto the ground limit is held there: it is written as relocated, and
+the summary line on stderr counts the events held on a face and those
+held on the ground limit. An event that hypo= gives off the grid, or
+over a column of ground= with no ground, is left out of the system: it
+is in no pair and takes no neighbour's place, it is written as given,
+not relocated, and the summary line counts it. The equations
+are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
 weight), one column per event; the header's ddreloc_rms= is the
@@ -41,13 +58,15 @@ ddreloc_pairs= the pairs. No value written is nan or inf: an event
 that ends at a depth that is not finite stops the run. verbose=y
 prints each iteration on stderr. Runs in the python package (numpy
 only), the fields read as a memory map; the output is a named file.
-Float data only.
+Float or double data: double picks, ttp=, tts= or hypo= give the
+output and pairsout= as double (native_double), computed in double;
+ground=, pairhypo= and pairs= are tables and do not decide the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `picks.rsf` | one | float | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
 
 ## Parameters
 
@@ -57,7 +76,7 @@ Float data only.
 | `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
-| `hypo=` | string | `-` | the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given |
+| `hypo=` | string | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |
 | `minlnk=` | int | 8 | the station-phase picks two events must share to be paired |
@@ -67,24 +86,44 @@ Float data only.
 | `iterc4=` | int | 7 | the first iteration reweighted with cutoff c4= |
 | `c6=` | float | 6 | the biweight's first cutoff in normalised median absolute deviations |
 | `c4=` | float | 4 | the biweight's later cutoff in normalised median absolute deviations |
-| `wcon=` | float | 100 | the weight of the four rows that hold the mean change at zero, in median row weights |
+| `wcon=` | float | 100 | the weight of the four rows that hold the mean change of each cluster at zero, in median row weights |
 | `damp=` | float | 0.01 | the damping, in median row weights |
 | `mindt=` | int | 8 | an event with fewer weighted rows leaves the system and keeps its absolute position |
 | `densemax=` | int | 6000 | unknowns (four an event) up to which the normal equations are solved dense; conjugate gradients above |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit; refused when deeper than the fields under every column |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |
+| `boot=` | int | `-` | a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5) |
+| `pairhypo=` | string | `-` | an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap |
+| `pairs=` | string | `-` | the rows as given in place of finding them: float or double, a table that does not decide the type, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused |
+| `pairsout=` | string | `-` | where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs= |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; gbttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; gbspike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; gbspike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; gbddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && gbwindow n1=1 f1=2 < dd.rsf | gbmath result="floor(input+0.5)" | gbdisfil
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+gbttfield stations=sta.rsf vel.rsf ttp.rsf
+gbspike n1=5 n2=10 nsp=33 \
+    k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,\
+0.05,0.05,0.05,0.05 > picks.rsf
+gbspike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 \
+    mag=500,500,530,500,500,370 > abs.rsf
+gbddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf \
+    dd.rsf &&
+gbwindow n1=1 f1=2 < dd.rsf |
+gbmath result="floor(input+0.5)" |
+gbdisfil
 ```
 
 prints:
@@ -96,7 +135,8 @@ prints:
 **The start must be given**
 
 ```sh
-gbspike n1=5 n2=1 > picks.rsf; gbddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf
+gbspike n1=5 n2=1 > picks.rsf
+gbddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf
 ```
 
 refuses with:

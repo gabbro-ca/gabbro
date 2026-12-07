@@ -14,20 +14,27 @@ The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1
 coordinate and x the axis-2 coordinate; v0= is the same line said
 as a velocity, slope = 1/v0, and the two spellings do not mix.
 The default zeroes every sample before the line (an outer mute; a
-sample exactly on it survives), inner=y zeroes every sample after
+sample exactly on it is kept), inner=y zeroes every sample after
 it. tlen= widens the cut into a linear taper over that much of
 the time axis, from zero on the line to one tlen past it. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
 is an input without an axis 2 to carry offsets, and so is a t0=,
 x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
-is held in memory. Float data only; run dd first for anything
-else.
+is held in memory. Float or double data; run dd first for
+anything else. The weights are double either way, and the output
+keeps the input's type: double in, double out.
+
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -42,7 +49,7 @@ else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The line t = x on a constant gather of ones**
 

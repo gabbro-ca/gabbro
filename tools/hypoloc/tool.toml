@@ -59,7 +59,8 @@ step is cut at a face of the grid of the fields, a step that would end
 over a column with no ground is halved up to five times and then not
 taken, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
-above the ground less below= metres. An event has converged when its
+above the ground less below= metres, or the fields' last node if
+higher. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
 begun; the run stops at maxiter= iterations. An event whose picks put
 it past a face of the grid is written on the face, not converged: its
@@ -86,7 +87,7 @@ grid, is found to one or two metres where a deeper one is found to
 centimetres: a smaller h=, a smaller steptol=, or both find it, each
 at a cost (see h= and steptol= below, and D13 of the spec). Runs in
 the python package (numpy only), the fields read as a memory map; the
-outputs are named files. Float data only.
+outputs are named files. Float or double data.
 """
 
 references = [
@@ -97,17 +98,33 @@ references = [
 [[input]]
 name   = "picks.rsf"
 count  = "one"
-format = "float"
-doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin"
+format = "float or double"
+doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type"
 
 [[example]]
 title   = "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre"
-cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; {gb}spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; {gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; {gb}hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && {gb}window n1=3 < hypo.rsf | {gb}math result=\"floor(input+0.5)\" | {gb}disfil"
+cmd     = '''
+{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+{gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+{gb}ttfield stations=sta.rsf vel.rsf ttp.rsf
+{gb}spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05 > picks.rsf
+{gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf
+{gb}hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf &&
+{gb}window n1=3 < hypo.rsf |
+{gb}math result="floor(input+0.5)" |
+{gb}disfil'''
 expect  = "0:           500          500          500"
 
 [[example]]
 title   = "The P fields must be given"
-cmd     = "{gb}spike n1=5 n2=1 > picks.rsf; {gb}spike n1=3 n2=1 > start.rsf; {gb}hypoloc hypo=start.rsf picks.rsf hypo.rsf"
+cmd     = '''
+{gb}spike n1=5 n2=1 > picks.rsf
+{gb}spike n1=3 n2=1 > start.rsf
+{gb}hypoloc hypo=start.rsf picks.rsf hypo.rsf'''
 expect  = "hypoloc: ttp= must be given, the P travel-time fields of ttfield"
 refuses = true
 
@@ -135,7 +152,7 @@ doc  = "the velocity cube the fields were made from, for its ground surface; mus
 [[param]]
 name = "hypo"
 type = "string"
-doc  = "the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given"
+doc  = "the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given"
 
 [[param]]
 name    = "zstarts"
@@ -189,7 +206,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m; finite"
+doc     = "the least depth below the ground surface an event may take, m; finite; where the fields end above that depth their last node is the limit, and an event on it is held at the ground and not converged; refused when deeper than the fields under every column"
 
 [[param]]
 name    = "maxstep"
@@ -213,3 +230,8 @@ doc     = "a node of ground= whose velocity is at most this, or not finite, is a
 name = "residout"
 type = "string"
 doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"
+
+[[param]]
+name = "boot"
+type = "int"
+doc  = "a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9)"

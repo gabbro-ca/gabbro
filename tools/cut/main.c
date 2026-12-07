@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,6 +16,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -26,9 +27,10 @@ int gb_tool_cut(int argc, char **argv)
     gb_file  *in  = NULL;
     gb_file  *out = NULL;
     float    *tr  = NULL;
+    double   *dtr = NULL;       /* a double input's trace */
     gb_win    w[GB_MAX_DIM + 1];
     int       nin[GB_MAX_DIM + 1];
-    int       nd, ax, i;
+    int       nd, ax, i, dbl;
     int64_t   ntr, t;
     ssize_t   got;
     int       rc = 0;
@@ -58,13 +60,12 @@ int gb_tool_cut(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("cut", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "cut: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("cut", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nd = gb_ndim(in);
     for (ax = nd + 1; ax <= GB_MAX_DIM; ax++) {
@@ -103,8 +104,9 @@ int gb_tool_cut(int argc, char **argv)
         goto done;
     }
 
-    tr = malloc((size_t)nin[1] * sizeof *tr);
-    if (tr == NULL) {
+    if (dbl) dtr = malloc((size_t)nin[1] * sizeof *dtr);
+    else     tr  = malloc((size_t)nin[1] * sizeof *tr);
+    if (tr == NULL && dtr == NULL) {
         fprintf(stderr, "cut: out of memory\n");
         rc = 1;
         goto done;
@@ -125,7 +127,8 @@ int gb_tool_cut(int argc, char **argv)
                 hit = 0;
         }
 
-        got = gb_read_floats(in, tr, (size_t)nin[1], &e);
+        got = dbl ? gb_read_reals(in, dtr, (size_t)nin[1], &e)
+                  : gb_read_floats(in, tr, (size_t)nin[1], &e);
         if (got < 0) { rc = gbcli_fail("cut", &e); goto done; }
         if (got < (ssize_t)nin[1]) {
             fprintf(stderr, "cut: the input ended early\n");
@@ -133,9 +136,12 @@ int gb_tool_cut(int argc, char **argv)
             goto done;
         }
         if (hit)
-            for (i = 0; i < w[1].n; i++)
-                tr[w[1].f + i * w[1].j] = 0.0f;
-        if (gb_write_floats(out, tr, (size_t)nin[1], &e) < 0) {
+            for (i = 0; i < w[1].n; i++) {
+                if (dbl) dtr[w[1].f + i * w[1].j] = 0.0;
+                else     tr[w[1].f + i * w[1].j]  = 0.0f;
+            }
+        if ((dbl ? gb_write_reals(out, dtr, (size_t)nin[1], &e)
+                 : gb_write_floats(out, tr, (size_t)nin[1], &e)) < 0) {
             rc = gbcli_fail("cut", &e);
             goto done;
         }
@@ -143,6 +149,7 @@ int gb_tool_cut(int argc, char **argv)
 
 done:
     free(tr);
+    free(dtr);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("cut", &e);

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -38,13 +38,13 @@ third_party/seislib). tier=auto tries the ridge and
 falls back; tier=1 and tier=2 force one. The input
 is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
 on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
-station as a master (n3 = n2) and takes block= by the name in
-xcorr_blocks= (default ZZ) or by index, with kernel= (ADR
+station as a master (n3 = n2) and takes block= by name (default
+ZZ, or the only block) or by index, with kernel= (ADR
 0072). recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
-velocity in m/s), n2 = points, and must be given: pickpanel on a
-dispersion panel of the virtual-shot gather makes one. There is
+velocity in m/s), n2 = points, and must be given: pickpanel
+writes one from a dispersion panel (examples). There is
 no default on purpose. A two-station phase measurement is
 ambiguous by whole cycles and the reference is what chooses the
 branch, so a reference from the wrong setting does not fail
@@ -119,13 +119,74 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "A pulse one second out at one kilometre: one pair kept, its geometry written"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | {gb}bandpass fhi=8 | {gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && {gb}disfil pairs.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+{gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+{gb}bandpass fhi=8 |
+{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 \
+    out=curves.rsf pairout=pairs.rsf &&
+{gb}disfil pairs.rsf'''
+expect  = "0:             0            1            0            0         1000"
+
+[[example]]
+title   = "The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out and counted"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}math n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+{gb}pickpanel qmin=0.2 > curve.rsf
+{gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+{gb}bandpass fhi=8 |
+{gb}pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    df=1 out=curves.rsf pairout=pairs.rsf &&
+{gb}disfil pairs.rsf'''
+expect  = "0:             0            1            0            0         1000"
+
+[[example]]
+title   = "One axis that is not in Hz cannot be told from pairs written in a row, and is refused"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}math n1=20 d1=0.25 o1=1 result="900+20*x1" > curve.rsf
+{gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |
+{gb}pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    out=curves.rsf'''
+expect  = "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz; ref=curve.rsf has one axis of 20 values and unit1=s, so give it unit1=Hz with put if o1 and d1 place its bins in Hz"
+refuses = true
+
+[[example]]
+title   = "The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref="
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}math n1=28 d1=0.25 o1=0.5 n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+{gb}pickpanel qmin=0.2 refout=ref.rsf > curve.rsf
+{gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |
+{gb}bandpass fhi=8 |
+{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    df=1 out=curves.rsf pairout=pairs.rsf &&
+{gb}disfil pairs.rsf'''
 expect  = "0:             0            1            0            0         1000"
 
 [[example]]
 title   = "The reference curve must be given"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | {gb}pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |
+{gb}pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000'''
 expect  = "pickdisp: ref= must be given"
+refuses = true
+
+[[example]]
+title   = "A block given by index meets the kernel of its name"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+{gb}spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 |
+{gb}put xcorr_blocks=ZZ,RR |
+{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \
+    block=1 out=curves.rsf'''
+expect  = "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0"
 refuses = true
 
 [[param]]
@@ -136,7 +197,7 @@ doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; mus
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given, every velocity positive"
+doc  = "the reference curve: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 = points, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; must be given, every velocity positive"
 
 [[param]]
 name = "fmin"
@@ -251,7 +312,7 @@ name = "kernel"
 type = "enum"
 choices = ["j0", "dj1"]
 default = "j0"
-doc  = "the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; dj1, J0 - J2, for RR and TT, the form of their Love and radial Rayleigh waves (Kastle and others 2016), whose far-field phase is J0's, so tier 1 reads them as it reads ZZ and tier 2 matches the crossings to the zeros of J0 - J2. The other wave type adds J0 + J2, a tenth of the signal at 1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from tier 1, and stderr says so below it. A block named in xcorr_blocks= must match its kernel: ZR and RZ (J1) are refused, their sign following the Rayleigh wave's ellipticity, which both tiers need, and RT, TR, ZT and TZ vanish in a diffuse field; a block given by index is the user's to match. The curves' header records pickdisp_kernel="
+doc  = "the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; dj1, J0 - J2, for RR and TT, the form of their Love and radial Rayleigh waves (Kastle and others 2016), whose far-field phase is J0's, so tier 1 reads them as it reads ZZ and tier 2 matches the crossings to the zeros of J0 - J2. The other wave type adds J0 + J2, a tenth of the signal at 1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from tier 1, and stderr says so below it. A block named in xcorr_blocks= must match its kernel: ZR and RZ (J1) are refused, their sign following the Rayleigh wave's ellipticity, which both tiers need, and RT, TR, ZT and TZ vanish in a diffuse field; a block given by index meets the rule of its name in the list, and one the list does not name (self, an unrotated block, or no list) is the user's to match. The curves' header records pickdisp_kernel="
 
 [[param]]
 name = "tier"
@@ -287,7 +348,7 @@ doc  = "a pair with fewer picks is dropped"
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block picked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block, meets the kernel of its name in the list; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "qout"

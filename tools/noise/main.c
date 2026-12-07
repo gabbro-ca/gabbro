@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -21,6 +21,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -73,7 +74,7 @@ int gb_tool_noise(int argc, char **argv)
     gb_error    e;
     gb_file    *in  = NULL;
     gb_file    *out = NULL;
-    float      *buf = NULL;
+    double     *buf = NULL;
     rng         r;
     const char *type;
     double      mean, sdev, range;
@@ -140,10 +141,8 @@ int gb_tool_noise(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("noise", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "noise: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("noise", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
@@ -173,7 +172,7 @@ int gb_tool_noise(int argc, char **argv)
     while (left > 0) {
         size_t want = left > CHUNK ? CHUNK : (size_t)left;
 
-        got = gb_read_floats(in, buf, want, &e);
+        got = gb_read_reals(in, buf, want, &e);
         if (got < 0) { rc = gbcli_fail("noise", &e); goto done; }
         if ((size_t)got < want) {
             fprintf(stderr, "noise: the input ended early\n");
@@ -185,15 +184,15 @@ int gb_tool_noise(int argc, char **argv)
                        ? sdev * next_normal(&r)
                        : range * (2.0 * next_unit(&r.s) - 1.0));
 
-            buf[i] = (float)(rep ? n : (double)buf[i] + n);
+            buf[i] = rep ? n : buf[i] + n;
         }
-        if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+        if (gb_write_reals(out, buf, (size_t)got, &e) < 0) {
             rc = gbcli_fail("noise", &e);
             goto done;
         }
         left -= got;
     }
-    got = gb_read_floats(in, buf, 1, &e);
+    got = gb_read_reals(in, buf, 1, &e);
     if (got < 0) { rc = gbcli_fail("noise", &e); goto done; }
     if (got > 0) {
         fprintf(stderr, "noise: the input holds more than the header declares\n");

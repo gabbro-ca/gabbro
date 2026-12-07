@@ -20,13 +20,15 @@ quadrature trace H(x) instead, the input rotated ninety degrees
 in phase with no lag and no filter length to choose. The
 construction is the trace's own discrete transform, circular in
 time; taper first when edge wrap matters. The whole input is
-held in memory. Float data only; run dd first for anything else.
+held in memory. Float or double data; run dd first for anything
+else. The transform is double either way, and the output keeps
+the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named |
 
 ## Parameters
 
@@ -36,7 +38,7 @@ held in memory. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The envelope of a cosine is one, everywhere**
 
@@ -53,7 +55,10 @@ prints:
 **The quadrature of that cosine is the sine**
 
 ```sh
-gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbenvelope hilbert=y | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" |
+gbenvelope hilbert=y |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

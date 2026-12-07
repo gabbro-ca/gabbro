@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -89,7 +89,11 @@ expect  = "0:             0            0            0   0.70710677            0"
 
 [[example]]
 title   = "back=local brings a lone tone down to its empty neighbourhood"
-cmd     = "{gb}math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" | {gb}deburst domain=freq back=local rect=3 ratio=2 | {gb}threshold value=1e-6 | {gb}disfil"
+cmd     = '''
+{gb}math n1=16 d1=1 result="cos(2*pi*x1/4)" |
+{gb}deburst domain=freq back=local rect=3 ratio=2 |
+{gb}threshold value=1e-6 |
+{gb}disfil'''
 expect  = "0:             0            0            0            0            0"
 
 [[example]]

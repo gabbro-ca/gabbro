@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -15,16 +15,94 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
 
 #define TARGET_READ ((int64_t)4 << 20)      /* [bytes] a read worth a seek */
+#define GROUP       4                       /* slices gathered at a time   */
 
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "transp: %s\n", msg);
     return 1;
+}
+
+/* 1 for a row name key<k> (digits, no leading zero), else 0. */
+static int row_key(const char *key)
+{
+    int k;
+
+    return strncmp(key, "key", 3) == 0 && key[3] >= '1' && key[3] <= '9' &&
+           gb_parse_int(key + 3, &k);
+}
+
+/* gb_copy_meta with the keys bound to an axis by number moved as to
+ * says (issue #367), less the row names key1..keyN when drop is set
+ * and the header has them: they name the rows of axis 1, which a swap
+ * moves away (issue #155). the other keys keep their order. */
+static int copy_meta(const gb_file *in, gb_file *out, int drop,
+                     const int *to, int nto, gb_error *e)
+{
+    int k, named = 0;
+
+    for (k = 0; drop && k < gb_key_count(in) && !named; k++)
+        named = row_key(gb_key_at(in, k));
+    if (!named) return gb_copy_meta_moved(in, out, to, nto, NULL, e);
+    if (gb_copy_meta_moved(in, out, to, nto, "key", e) != 0) return -1;
+    for (k = 0; k < gb_key_count(in); k++) {
+        const char *key = gb_key_at(in, k);
+        const char *val;
+
+        if (strncmp(key, "key", 3) != 0 || row_key(key)) continue;
+        if (gb_get_string(in, key, &val) && gb_put_string(out, key, val, e) != 0)
+            return -1;
+    }
+    return 0;
+}
+
+#define PIECES(W)                                                         \
+    for (c = 0; c < ncol; c++) {                                          \
+        const unsigned char *s = src + (size_t)c * sstep;                 \
+        unsigned char       *d = dst + (size_t)c * (W);                   \
+                                                                          \
+        for (j = 0; j < g; j++)                                           \
+            memcpy(d + (size_t)j * dstep, s + (size_t)j * (W), (W));      \
+    }
+
+/* 1 for a piece that a group of rows moves as one load and one store. */
+static int fixed_width(size_t w)
+{
+    return w == 1 || w == 2 || w == 4 || w == 8 || w == 16;
+}
+
+/* g rows of ncol pieces of w bytes each, out of a tile: piece c of
+ * row j goes from src + c * sstep + j * w to dst + j * dstep + c * w.
+ * one row is the loop this tool always had, a memcpy per piece. in a
+ * group the g pieces of one c lie together in the tile, so one pass
+ * over it serves g rows, where a row gathered alone meets a new line
+ * of the cache at every piece, and the widths of fixed_width() move
+ * as a load and a store each. */
+static void gather(unsigned char *dst, size_t dstep,
+                   const unsigned char *src, size_t sstep,
+                   int64_t g, int64_t ncol, size_t w)
+{
+    int64_t c, j;
+
+    if (g == 1) {
+        for (c = 0; c < ncol; c++)
+            memcpy(dst + (size_t)c * w, src + (size_t)c * sstep, w);
+        return;
+    }
+    switch (w) {
+    case 1:  PIECES(1)  break;
+    case 2:  PIECES(2)  break;
+    case 4:  PIECES(4)  break;
+    case 8:  PIECES(8)  break;
+    case 16: PIECES(16) break;
+    default: PIECES(w)  break;
+    }
 }
 
 /* the swap of axes a < b, seen from the memory: an element sits at
@@ -41,7 +119,13 @@ static int fail_msg(const char *msg)
  * that leaves would be short (a small run under a large upper axis)
  * and the output can seek too, k grows to make each read worth its
  * seek and kb shrinks to fit, so both sides move in pieces of about
- * TARGET_READ. */
+ * TARGET_READ. a write is one (ia, im) of the tile, in that order;
+ * where a piece (run elements) has one of the widths of fixed_width()
+ * and the budget has room past the tile, the writes of up to GROUP
+ * consecutive ia are gathered in one pass and then written, the same
+ * writes in the same order. a group is at most a quarter of the ia
+ * of the tile, so what the tool holds grows by no more than a quarter
+ * of the tile, and never past the budget. */
 int gb_tool_transp(int argc, char **argv)
 {
     gb_args        a;
@@ -52,10 +136,12 @@ int gb_tool_transp(int argc, char **argv)
     unsigned char *slc = NULL;
     gb_axis        oax[GB_MAX_DIM + 1];
     int64_t        n[GB_MAX_DIM + 1];
+    int            to[GB_MAX_DIM];
     int            plane, pa, pb, nd, ax, ascii, fits, oseek;
     size_t         esize;
     int64_t        run, na, mid, nb, outer, unit, budget, k, kb;
-    int64_t        io, ia, ib, im, a0, b0;
+    int64_t        io, ia, ib, im, a0, b0, g, m, i, j;
+    size_t         w;
     ssize_t        got;
     int            rc = 0;
 
@@ -111,8 +197,11 @@ int gb_tool_transp(int argc, char **argv)
             oax[ax].label = NULL;
             oax[ax].unit  = NULL;
         }
-        n[ax] = oax[ax].n;
+        n[ax]      = oax[ax].n;
+        to[ax - 1] = ax;
     }
+    to[pa - 1] = pb;
+    to[pb - 1] = pa;
 
     ascii = gb_format_get(in) == GB_ASCII_FLOAT;
     esize = ascii ? sizeof(float) : gb_esize(in);
@@ -154,7 +243,7 @@ int gb_tool_transp(int argc, char **argv)
         rc = gbcli_fail("transp", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    if (copy_meta(in, out, pa == 1, to, nd, &e) != 0) {
         rc = gbcli_fail("transp", &e);
         goto done;
     }
@@ -191,8 +280,22 @@ int gb_tool_transp(int argc, char **argv)
             if (kb > nb) kb = nb;
         }
     }
+    /* the writes gathered at a time: those of g consecutive ia, every
+     * im of each, when the pieces are of a fixed width, g is no more
+     * than a quarter of the ia of the tile, and the budget holds the
+     * tile and g * mid rows; one write, as it always was, otherwise. */
+    w = (size_t)run * esize;
+    g = 1;
+    if (fixed_width(w)) {
+        const int64_t room = budget - k * kb * unit;
+
+        g = k / 4 < GROUP ? k / 4 : GROUP;
+        if (g > room / (kb * unit)) g = room / (kb * unit);
+        if (g < 2) g = 1;
+    }
+    m   = g > 1 ? mid : 1;
     buf = malloc((size_t)(k * kb * unit));
-    slc = malloc((size_t)(kb * run) * esize);
+    slc = malloc((size_t)(g * m * kb) * w);
     if (buf == NULL || slc == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -239,34 +342,45 @@ int gb_tool_transp(int argc, char **argv)
 
                 /* the tile out: for every (ia, im) the runs over ib,
                  * at their place when the tile is not the whole
-                 * upper axis. */
-                for (ia = a0; ia < a0 + kk; ia++) {
-                    for (im = 0; im < mid; im++) {
-                        for (ib = b0; ib < b0 + kbb; ib++) {
-                            const unsigned char *src = buf +
-                                (size_t)((((ib - b0) * mid + im) * kk +
-                                          ia - a0) * run) * esize;
+                 * upper axis. row j * m + i of slc is (ia + j, im + i),
+                 * the piece of ib at ((ib - b0) * mid + im + i) * kk +
+                 * ia + j - a0 pieces into the tile. */
+                for (ia = a0; ia < a0 + kk; ia += g) {
+                    const int64_t gg = a0 + kk - ia < g ? a0 + kk - ia : g;
 
-                            memcpy(slc + (size_t)((ib - b0) * run) * esize,
-                                   src, (size_t)run * esize);
-                        }
-                        if (kb < nb) {
-                            const int64_t at = run * (b0 + nb *
-                                (im + mid * (ia + na * io)));
+                    for (im = 0; im < mid; im += m) {
+                        for (i = 0; i < m; i++)
+                            gather(slc + (size_t)(i * kbb) * w,
+                                   (size_t)(m * kbb) * w,
+                                   buf + (size_t)((im + i) * kk + ia - a0) * w,
+                                   (size_t)(mid * kk) * w, gg, kbb, w);
+                        for (j = 0; j < gg; j++) {
+                            for (i = 0; i < m; i++) {
+                                const unsigned char *row = slc +
+                                    (size_t)((j * m + i) * kbb) * w;
 
-                            if (gb_seek(out, at, GB_SEEK_SET, &e) != 0) {
-                                rc = gbcli_fail("transp", &e);
-                                goto done;
+                                if (kb < nb) {
+                                    const int64_t at = run * (b0 + nb *
+                                        (im + i + mid * (ia + j + na * io)));
+
+                                    if (gb_seek(out, at, GB_SEEK_SET, &e) != 0) {
+                                        rc = gbcli_fail("transp", &e);
+                                        goto done;
+                                    }
+                                }
+                                if (ascii)
+                                    got = gb_write_floats(out,
+                                        (const float *)(const void *)row,
+                                        (size_t)(kbb * run), &e);
+                                else
+                                    got = gb_write_raw(out, row,
+                                        (size_t)(kbb * run) * esize, &e);
+                                if (got < 0) {
+                                    rc = gbcli_fail("transp", &e);
+                                    goto done;
+                                }
                             }
                         }
-                        if (ascii)
-                            got = gb_write_floats(out,
-                                                  (const float *)(const void *)slc,
-                                                  (size_t)(kbb * run), &e);
-                        else
-                            got = gb_write_raw(out, slc,
-                                               (size_t)(kbb * run) * esize, &e);
-                        if (got < 0) { rc = gbcli_fail("transp", &e); goto done; }
                     }
                 }
             }

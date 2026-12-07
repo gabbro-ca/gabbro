@@ -54,7 +54,7 @@ streams one row of axis 1 at a time.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Pad one zero before and two after**
 

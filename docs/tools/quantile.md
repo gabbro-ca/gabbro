@@ -16,7 +16,12 @@ the value between two order statistics is linearly interpolated,
 as numpy.percentile does by default. abs=y takes the percentiles
 of |x| instead, which is how a clip for the loudest one percent
 is found: quantile pct=99 abs=y, then clip. The output is one
-float per requested percentile on a bare index axis. A value
+value per requested percentile on a bare index axis, in the
+input's type: float for a float input, and double
+(native_double) for a double one, which is held, sorted and
+interpolated in double, in numpy's form (from the lower value
+below the midpoint, from the upper one above it), so a run of
+tied values gives the tied value exactly. A value
 that is nan or inf is not an order statistic: every such value
 is left out before the sort, how many were left out is said on
 stderr, and the percentiles are those of the finite values.
@@ -25,14 +30,16 @@ because a QC flow sets a clip or a threshold from it, and a
 level of nan is no level at all, where the finite statistics
 with the count are what that flow needs. A percentile outside 0
 to 100 (nan included) is refused, and so is an input with no
-finite value. The whole input is held in memory and sorted in
-place. Float data only; run dd first for anything else.
+finite value. The whole input is held in memory, in its own
+type, and sorted in place. Float or double data; run dd first
+for anything else. pct= is a parameter, not a data input: its
+numbers are read in double for either type of input.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. every axis is flattened |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. every axis is flattened |
 
 ## Parameters
 
@@ -43,12 +50,15 @@ place. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The median and the ends of the ramp 0 1 2 3 4**
 
 ```sh
-gbspike n1=5 d1=1 o1=0 | gbgain tpow=1 | gbquantile pct=0,50,100 | gbdisfil
+gbspike n1=5 d1=1 o1=0 |
+gbgain tpow=1 |
+gbquantile pct=0,50,100 |
+gbdisfil
 ```
 
 prints:

@@ -10,18 +10,27 @@ gbcat [axis=...] a.rsf b.rsf ... > out.rsf
 ... | gbcat axis=2 - b.rsf > out.rsf
 ```
 
-Every other axis must agree across the inputs, and so must
-the data format; the output takes its header from the first
-input. A created axis gets d=1 and o=0. The standard input
-joins only where a '-' names it. The output is the standard
-output or -o; positionals are all inputs. Each input streams
-block by block; nothing is held whole.
+Every other axis must agree across the inputs in n and in its
+sampling d, and so must the data format. An origin o that
+differs there is joined and said in one line on stderr, so that
+windows cut from one trace at different start times join onto a
+new axis. An axis one input lacks is not compared, nor is d on
+an axis of one sample. The output takes its header from the
+first input: on the joined axis n is the sum and d and o are the
+first input's, and a d that differs there is said in one line.
+A created axis gets d=1 and o=0. The standard input
+joins only where a '-' names it: without one, a pipe or a file
+on the standard input is not read, and one line on stderr says
+so. The output is the standard output or -o; positionals are
+all inputs, and a file -i (input=) names is read first, before
+them. Each input streams block by block; nothing is held
+whole.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `a.rsf b.rsf ...` | one or more | any, all one format | the files to join; every axis but the one named must agree. stdin joins only where a - names it |
+| `a.rsf b.rsf ...` | one or more | any, all one format | the files to join; every axis but the one named must agree in n and d. stdin joins only where a - names it |
 
 ## Parameters
 
@@ -31,12 +40,15 @@ block by block; nothing is held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Join two traces side by side on a new axis**
 
 ```sh
-gbspike n1=3 > a.rsf; gbspike n1=3 mag=2 > b.rsf; gbcat axis=2 a.rsf b.rsf | gbin
+gbspike n1=3 > a.rsf
+gbspike n1=3 mag=2 > b.rsf
+gbcat axis=2 a.rsf b.rsf |
+gbin
 ```
 
 prints:
@@ -48,7 +60,10 @@ n2=2           d2=1           o2=0
 **A pipe joins where - names it**
 
 ```sh
-gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbcat axis=1 - b.rsf | gbdisfil
+gbspike n1=3 mag=2 > b.rsf
+gbspike n1=3 |
+gbcat axis=1 - b.rsf |
+gbdisfil
 ```
 
 prints:

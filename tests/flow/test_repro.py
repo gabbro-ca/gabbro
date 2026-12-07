@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -26,6 +26,7 @@ exercised each time; the flows drive real tools from the build.
     tests/flow/test_repro.py --build build-make
 '''
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -35,11 +36,27 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+
+def tidy(path):
+    '''at exit, remove a folder this run made; leave it and say where
+    when a check failed or the run ended in a traceback (#207).'''
+    if hasattr(sys, 'last_value') or fails:
+        print(f'flow_repro: left in {path}')
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
 
 ## where split-layout outputs put their binaries during this run
 GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+atexit.register(tidy, GB_DATAPATH_DIR)
+
+## the package itself, for the mirror's rule; the tools are run by path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'python'))
+from gabbro.flow.cache import settled
 
 fails  = []
 checks = 0
@@ -175,11 +192,18 @@ def build(f):
                output='copy.rsf'))
 '''
 
+## a rebuilt tool reports another build hash (ADR 0076), which the
+## wrappers stand in for by rewriting the one the tool reports.
+REBUILT   = ('if [ "$1" = "--describe" ]; then "{build}/gbscale" --describe | '
+             'sed \'s/"build_hash":"[0-9a-f]*"/"build_hash":"'
+             '0123456789abcdef0123456789abcdef"/\'; exit; fi\n')
 WRAP_SAME = '#!/bin/sh\nexec "{build}/gbscale" "$@"\n'
-WRAP_NOTE = '#!/bin/sh\n# rebuilt, same behaviour\nexec "{build}/gbscale" "$@"\n'
+WRAP_NOTE = ('#!/bin/sh\n# rebuilt, same behaviour\n' + REBUILT
+             + 'exec "{build}/gbscale" "$@"\n')
 WRAP_MOVE = '''\
 #!/bin/sh
 ## rebuilt, and now it scales by three whatever it is asked
+''' + REBUILT + '''\
 for a in "$@"; do
     shift
     case "$a" in dscale=*) a=dscale=3 ;; esac
@@ -381,6 +405,61 @@ def build(f):
                action=leaky))
 '''
 
+## a filesystem that keeps whole seconds, simulated on any: the action
+## gives each file it writes the whole second it wrote it in, as HFS+
+## does. the log no output or parameter names is rewritten at its own
+## size with that second in it; the side output a parameter names gets
+## its own bytes again.
+WHOLEFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def note(inputs, output, params):
+    ## a write in a file's second keeps that second, as a filesystem
+    ## that keeps whole seconds gives it: the log's own, else the clock's
+    log = Path('runs.txt')
+    sec = (log.stat().st_mtime_ns if log.exists() else time.time_ns()) // 10**9
+    n   = int(log.read_text().split()[1]) if log.exists() else 0
+    for path, text in (('runs.txt', f'run {n + 1} {sec}\\n'),
+                       (params['side'], 'side\\n'), (output, 'done\\n')):
+        Path(path).write_text(text)
+        os.utime(path, ns=(sec * 10**9, sec * 10**9))
+
+def build(f):
+    f.add(Task(name='note', tool='py', inputs=[], output='note.txt',
+               params={'side': 'side.txt'}, action=note))
+'''
+
+## an action that waits out two and a half seconds when the flow
+## directory holds slow.txt, so a rerun can outlast the two seconds in
+## which a whole-second time is one a later write could share.
+SLOWFLOW = '''\
+import os
+import time
+from pathlib import Path
+from gabbro.flow import Task
+from gabbro.flow.cache import settled
+
+def mk(inputs, output, params):
+    slow = Path('slow.txt')
+    if slow.exists():
+        began = time.time_ns()
+        ## wait until the time of slow.txt has settled, so the census
+        ## after the rerun may keep it; the stamp says when
+        while not settled(slow.stat().st_mtime_ns, time.time_ns()):
+            time.sleep(0.05)
+        stamp = os.environ.get('GB_TEST_SLOW_STAMP')
+        if stamp:
+            Path(stamp).write_text(f'{began} {time.time_ns()}\\n')
+    Path(output).write_text('done\\n')
+
+def build(f):
+    f.add(Task(name='slow', tool='py', inputs=[], output='slow_out.txt',
+               action=mk))
+'''
+
 
 def seed_rsf(path, values=range(1, 7)):
     '''a 3x2 float file of the given values, no writer involved.'''
@@ -432,14 +511,11 @@ def changed(a, b):
 
 
 def mirror_dir(d):
-    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out.'''
-    import pwd
-    home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
-    d    = Path(d).resolve()
-    try:
-        sub = Path('myhome') / d.relative_to(home)
-    except ValueError:
-        sub = Path(*d.parts[1:])
+    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out:
+    the writer's own rule (gabbro.datapath.place, which the recovery
+    suite holds to the C writer's table) with the passwd home.'''
+    from gabbro import datapath
+    sub = datapath.place(Path(d).resolve(), datapath.home())
     return Path(GB_DATAPATH_DIR).resolve() / sub
 
 
@@ -470,6 +546,12 @@ def main():
     auto = args.workdir is None
     if auto:
         args.workdir = tempfile.mkdtemp(prefix='gb-flowrepro-')
+        atexit.register(tidy, args.workdir)
+    else:
+        ## a work directory's outputs read their binaries from the
+        ## datapath, so a run given one keeps that as well (#207)
+        atexit.unregister(tidy)
+        print(f'flow_repro: keeps the datapath {GB_DATAPATH_DIR}')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -811,13 +893,14 @@ def main():
     check('tool: a rebuilt binary with the same bytes out reproduces, and '
           'says the key moved',
           'the bytes agree although the key moved' in ln
-          and 'tool_hash' in ln and 'scale binary changed' in ln, p.stdout)
+          and 'tool_hash' in ln and 'scale build' in ln, p.stdout)
     wrap.write_text(WRAP_MOVE.format(build=build))
     p = repro(tool, expect=1)
     ln = line(p.stdout, 'differs', 'scale')
     check('tool: a rebuilt binary that moves the bytes is the named cause',
-          'tool_hash' in ln and 'the scale binary changed since the record'
-          in ln and 'nondeterministic' not in ln, p.stdout)
+          'tool_hash' in ln and 'the scale build (its source, compiler or '
+          'flags) changed since the record' in ln
+          and 'nondeterministic' not in ln, p.stdout)
     check('tool: its consumer points upstream',
           'upstream scale differed first' in line(p.stdout, 'differs', 'copy'),
           p.stdout)
@@ -990,10 +1073,124 @@ def main():
     if r is not None:
         shutil.rmtree(r)
 
-    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
+    ## ---- a filesystem that keeps whole seconds (issue #221) ------------
+    ## a gb repro run in the second of gb run, on a filesystem that keeps
+    ## whole seconds. the record's files are given a whole second ahead
+    ## of the clock, which cache.settled holds unsettled however long gb
+    ## repro takes to start (issue #409), and the rerun writes the log in
+    ## the log's own second, as such a filesystem gives a write in a
+    ## file's second: the log keeps size, time and inode and is told by
+    ## its content, the side output's copy keeps all of those and its
+    ## bytes, and is told by the time gb repro gave it.
+    wd  = flowdir('whole', WHOLEFLOW, seed=False)
+    ran = subprocess.run([str(gb), 'run'], cwd=wd, env=env,
+                         capture_output=True, text=True)
+    sec = time.time_ns() // 10**9 + 60
+    for n in ('runs.txt', 'side.txt'):
+        if (wd / n).exists():
+            os.utime(wd / n, ns=(sec * 10**9, sec * 10**9))
+    before = snapshot(wd)
+    p      = subprocess.run([str(gb), 'repro'], cwd=wd, env=env,
+                            capture_output=True, text=True)
+    done   = time.time_ns()
+    moved  = changed(before, snapshot(wd))
+    r      = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    log = (wd / 'runs.txt').read_text().split() if (
+        wd / 'runs.txt').exists() else []
+    check('whole: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] whole: the time of the record was not settled when gb '
+          'repro ended, so neither census could keep it',
+          not settled(sec * 10**9, done), f'{sec} at {done}')
+    check('[control] whole: the rerun rewrote the log in the second its '
+          'record was given', log[2:] == [str(sec)], f'{log} for {sec}')
+    when = (wd / 'runs.txt').stat().st_mtime_ns if log else None
+    check('[control] whole: the log keeps a whole-second time',
+          when is not None and when % 10**9 == 0, str(when))
+    check('whole: gb repro exits 1', p.returncode == 1,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    check('whole: the log rewritten at its size in its second is named',
+          'changed while the rerun ran: runs.txt' in p.stderr, p.stderr)
+    check('whole: that file and nothing else moved', moved == ['runs.txt'],
+          repr(moved))
+    note = [ln for ln in p.stdout.splitlines() if ln.startswith('side outputs:')]
+    check('whole: the side output written with its own bytes in its '
+          'second is named', len(note) == 1 and 'side.txt' in note[0],
+          p.stdout)
+
+    ## ---- a rerun longer than the two seconds (issue #221) --------------
+    ## a file whose time a later write could share when the rerun starts
+    ## is held by its content before the rerun and after it, however
+    ## long the rerun lasts. slow.txt is given a whole second ahead of
+    ## the clock, by a margin of three times what gb run took here, so
+    ## the census before the rerun cannot keep its time however slowly
+    ## gb repro starts on a loaded machine (issue #408), and the rerun
+    ## waits until that time has settled, so the census after it can.
+    ## the rerun stamps when it began and ended, and the controls hold
+    ## the stamps to that time with cache.settled itself. a census that
+    ## held slow.txt by its lstat alone after the rerun would compare
+    ## its digest with nothing and name it.
+    slow  = flowdir('slow', SLOWFLOW, seed=False)
+    t0    = time.time_ns()
+    ran   = subprocess.run([str(gb), 'run'], cwd=slow, env=env,
+                           capture_output=True, text=True)
+    ahead = min(30, max(4, -(-3 * (time.time_ns() - t0) // 10**9)))  # [s]
+    sec   = (time.time_ns() // 10**9 + ahead) * 10**9
+    (slow / 'slow.txt').write_text('wait\n')
+    os.utime(slow / 'slow.txt', ns=(sec, sec))
+    stamp = work / 'slow.stamp'
+    before = snapshot(slow)
+    p      = subprocess.run([str(gb), 'repro'], cwd=slow,
+                            env=dict(env, GB_TEST_SLOW_STAMP=str(stamp)),
+                            capture_output=True, text=True)
+    moved  = changed(before, snapshot(slow))
+    r      = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    began, ended = ([int(x) for x in stamp.read_text().split()]
+                    if stamp.exists() else (None, None))
+    check('slow: gb run exits 0', ran.returncode == 0, ran.stderr.strip())
+    check('[control] slow: the rerun began while the time of slow.txt was '
+          'not settled, so the census before it held the file by its content',
+          began is not None and not settled(sec, began),
+          f'began {(began - sec) / 1e9:.2f} s after the time slow.txt was '
+          f'given' if began else 'no stamp')
+    check('[control] slow: the rerun ended once that time had settled, so '
+          'the census after it could keep it',
+          ended is not None and settled(sec, ended),
+          f'ended {(ended - sec) / 1e9:.2f} s after that time' if ended
+          else 'no stamp')
+    check('slow: gb repro exits 0', p.returncode == 0,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    check('slow: a file left alone through a rerun longer than two '
+          'seconds is not named',
+          'changed while the rerun ran' not in p.stderr, p.stderr)
+    check('slow: nothing under the flow directory moved', moved == [],
+          repr(moved))
+
+    ## ---- the census holds a link by its target (issue #221) ------------
+    ## a link retargeted to a name of the same length keeps its size, and
+    ## its inode where the filesystem gives the number back, so while its
+    ## time could be shared the census holds it by its target too. where
+    ## a new link gets a new inode (APFS, HFS+) no case run through gb
+    ## can tell the target was read, so the census is asked directly.
+    from gabbro.flow import repro as rp
+    cen = work / 'census'
+    cen.mkdir()
+    sec = time.time_ns() // 10**9 * 10**9
+    for name, when in (('fresh', sec), ('old', sec - 10 * 10**9)):
+        os.symlink('aaaa', cen / name)
+        os.utime(cen / name, ns=(when, when), follow_symlinks=False)
+    held = rp._census(str(cen), set())
+    check('census: a link whose time a later write could share is held '
+          'by its target', held.get(str(cen / 'fresh'), ())[3:] == ('aaaa',),
+          repr(held))
+    check('[control] census: a link whose time is settled is held by its '
+          'lstat alone', held.get(str(cen / 'old'), ())[3:] == (None,),
+          repr(held))
+
     print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
-    if auto and not fails:
-        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

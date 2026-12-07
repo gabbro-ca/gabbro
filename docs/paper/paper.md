@@ -16,16 +16,24 @@ authors:
   - name: Jeffrey Shragge
     orcid: 0000-0002-1986-0399
     affiliation: 2
+  - name: Ahmed M. Ahmed
+    orcid: 0009-0007-4462-8173
+    affiliation: 1
+  - name: Daniel R. H. O'Connell
+    orcid: 0000-0001-6189-2274
+    affiliation: 3
 affiliations:
   - name: Center for Wave Phenomena, Colorado School of Mines
     index: 1
   - name: Colorado School of Mines
     index: 2
+  - name: Retired
+    index: 3
 date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-11-30 12:17 MST. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-11-30 23:13 MST. A draft for the maintainers; see README.md. -->
 
 # Summary
 
@@ -69,7 +77,7 @@ def build(f):
 
 A task runs when its key is absent from the cache, or when the output recorded under it is missing or no longer hashes to the record. The key is
 $$\mathrm{key} = H\left(\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \thinspace\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output}\right),$$
-where $H$ is a 128-bit content digest, the tool includes a digest of its binary, parameters include resolved defaults, and the environment is an allowlist, empty by default. Hashing a 200 GB input on every plan is not affordable, so a stat fingerprint is trusted while it matches and content is rehashed when it misses or under `--verify hash`. `gb why` names the cause, for example `param rect1 changed (3 -> 5)`. Beside every output a JSON sidecar records each stage's tool and binary digest, the parameters, input and output digests, and timings. The same file runs locally, as SLURM batch jobs and arrays, or as steps in an allocation. We note that the decision to build was close: an existing task runner already offered tiered hashing, so it rests on zero runtime dependencies and control of the key's semantics.
+where $H$ is a 128-bit content digest, the tool includes a hash of what it is built from (its own source, the shared C code, the compiler and its flags), parameters include resolved defaults, and the environment is an allowlist, empty by default. Hashing a 200 GB input on every plan is not affordable, so a stat fingerprint is trusted while it matches and content is rehashed when it misses or under `--verify hash`. `gb why` names the cause, for example `param rect1 changed (3 -> 5)`. Beside every output a JSON sidecar records each stage's tool and build hash, the parameters, input and output digests, and timings. The same file runs locally, as SLURM batch jobs and arrays, or as steps in an allocation. We note that the decision to build was close: an existing task runner already offered tiered hashing, so it rests on zero runtime dependencies and control of the key's semantics.
 
 ## Reproduction as a command
 

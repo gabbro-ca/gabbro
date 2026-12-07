@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-06 00:31 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -9,7 +9,7 @@ interface is generated from, then its C source, run the generator,
 build, run the examples the manual promises, pass the documentation
 gate, and hold the tool to an independent numpy reference. Axis
 ordering appears here a second time, from the C side: the loop order
-that matches axis 1 varying fastest. It takes about thirty minutes.
+that matches axis 1 varying fastest. It takes about forty-five minutes.
 
 The rules for a contribution are in `CONTRIBUTING.md` (sect. 3, how
 to add a tool) and `CLEANROOM.md`, and both bind; this tutorial walks
@@ -24,7 +24,10 @@ output shown is pasted from a real run.
 
 We work at the root of a built checkout, on a branch of our own
 (`git switch -c my-first-tool`), with the tools and the package set
-up as in the other tutorials:
+up as in the other tutorials. The project's scripts, the generator
+among them, need python 3.11 or newer, as the package does: the venv
+of `docs/getting-started.md` has it, and an older `python3` stops
+them with `ModuleNotFoundError: No module named 'tomllib'`.
 
 <!-- run -->
 ```sh
@@ -35,10 +38,19 @@ gb list | wc -l
 
 <!-- output -->
 ```text
-67
+90
 ```
 
-That is the number of tools before ours.
+That is the number of tools before ours. Yours is larger if tools
+have been added since this page was written, and each count below is
+then larger by as much.
+
+The scripts this tutorial runs (`scripts/stamp_headers.py`,
+`scripts/codegen.py`, `scripts/test_examples.py`,
+`scripts/check_docs.py`) need python 3.11 or newer, as the package
+does: they read toml with the standard library's `tomllib`. A
+`python3` older than that (3.9 is the system's on macOS and on Rocky
+9) stops each with one sentence that names both versions.
 
 ## Provenance first
 
@@ -178,7 +190,7 @@ int gb_tool_runsum(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "runsum: float data only; run dd first\n");
+        gb_refuse_type("runsum", in, NULL, "float data only");
         rc = 1;
         goto done;
     }
@@ -241,7 +253,7 @@ else to say about the header.
 The loop nest is where the convention of tutorial 1 becomes code.
 The binary holds the $n_1$ samples of the first trace, then the $n_1$
 samples of the second, and so on, so for a cube of three axes the
-sample at indices $(i_1, i_2, i_3)$, counted from zero, sits at
+sample at indices $(i_1, i_2, i_3)$, counted from zero, is at
 element
 
 $$k = i_1 + n_1\thinspace(i_2 + n_2\thinspace i_3).$$
@@ -294,6 +306,9 @@ stamped 2 of 2 files
 <!-- REUSE-IgnoreEnd -->
 
 The stamp keeps our first line below the header as the file's banner.
+A python file's purpose is read from the first sentence of its
+docstring instead, and a comment line above the docstring stays as
+written, unless it is that same sentence, which then goes.
 The attribution names us, the author of a new file, from git's
 `user.name` (or `--author`), in the form the maintainer's ruling of
 2026-09-04 gives every file (`scripts/gbheader.py`); a file that
@@ -327,8 +342,9 @@ wrote src/cli/tools.cmake
 wrote docs/tools/index.md
 wrote python/gabbro/tools/__init__.py
 wrote completions/gb.bash
+wrote docs/tools/tools.json
 wrote docs/tools/runsum.md
-ok: generated files are current (68 tools, 9 universal params).
+ok: generated files are current (91 tools, 9 universal params).
 ```
 <!-- expect: wrote docs/tools/runsum.md -->
 <!-- expect: ok: generated files are current -->
@@ -393,7 +409,7 @@ python3 scripts/check_docs.py
 <!-- output -->
 ```text
 examples: 2 run, 0 failed
-ok: 68 tools documented: summary, description, usage, inputs, examples, every parameter.
+ok: 91 tools documented: summary, description, usage, inputs, examples, every parameter.
 ```
 <!-- expect: examples: 2 run, 0 failed -->
 <!-- expect: tools documented: summary, description, usage, inputs, examples, every parameter. -->
@@ -409,6 +425,23 @@ gbspike n1=3 | gbdd type=int | gbrunsum
 <!-- expect -->
 ```text
 runsum: float data only; run dd first
+```
+
+We wrote only the first half of that line. `gb_refuse_type`
+(`src/cli/gbutil.h`) prints the tool's name, the types it takes as we
+gave them, and then the advice that fits the type the file holds, as
+every tool in the tree does. For a complex file the advice is not
+"run dd first", because `gbdd type=float` would keep only the real
+part of each sample:
+
+<!-- run: refuses -->
+```sh
+gbspike n1=4 | gbfft1 | gbrunsum
+```
+
+<!-- expect -->
+```text
+runsum: float data only; complex data is not taken, and gbdd type=float would keep only the real part
 ```
 
 ## The test suite counts the tools
@@ -476,7 +509,9 @@ back an array in numpy order, so `axes=[6, 4, 2]` is an array of shape
 `0` it is a different computation that happens to have the same shape.
 In the tree, this check becomes a function in
 `tests/tools/test_reference.py`, called from its `main()`, which is
-where `make reference` and ci find it.
+where `make reference` and ci find it. While it is being written,
+`python3 tests/tools/test_reference.py --build build-make --only runsum`
+runs that function alone, and every `test_runsum_*` beside it.
 
 ## Use it from a flow
 
@@ -511,9 +546,25 @@ The tool is two files we wrote, `tools/runsum/tool.toml` and
 `tools/runsum/main.c`, and the files `codegen.py` regenerated. With
 the reference test added to
 `tests/tools/test_reference.py` and a few hand-checkable lines in
-`src/cli/tests/tools_smoke.sh`, that is the commit series
-`CONTRIBUTING.md` sect. 3 describes, and its PR checklist (sign-off,
-headers, the declaration about prior exposure) applies from there.
+`src/cli/tests/tools_smoke.sh`, and the tool's own line in
+`PROVENANCE.md`, which `make checkcite` asks for and names when it is
+missing, that is the commit series `CONTRIBUTING.md` sect. 3
+describes, and its PR checklist (sign-off, headers, the declaration
+about prior exposure) applies from there.
+
+One thing to know before running the project's gate in this
+checkout: while `runsum` is in the tree, `make tutorials`, and so
+`make check`, fails at this tutorial's own generator block, which
+expects to add the tool and finds it there.
+`docs/guide/writing-a-tool.md` shows how to take a tool out of the
+tree again.
+
+- `docs/guide/writing-a-tool.md` goes on from here: a tool for our
+  own use without the gates, one kept outside the checkout, a second
+  input or output, and a tool whose work is done in python.
+- `docs/api/cli.md` lists the calls a tool is written with
+  (`gbcli_parse`, `gbcli_int`, `gbcli_open_output`, `gb_copy_meta`
+  and the rest), each as its header declares it.
 
 - `docs/guide/axis-ordering.md` has the convention from all three
   sides again, with the bugs each side invites.

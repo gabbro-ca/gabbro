@@ -23,15 +23,17 @@ raise it. ensemble=y designs one filter from the summed
 autocorrelation of every trace and applies it to all, for data
 whose wavelet is shared. A dead trace stays dead. The filter is
 applied causally with zeros before the trace starts, so the
-output sits on the input's own grid. The whole input is held in
-memory, and the output beside it. Float data only; run dd first
-for anything else.
+output is on the input's own grid. The whole input is held in
+memory, and the output beside it. Float or double data; run dd
+first for anything else. The autocorrelation, the solve and the
+filter are double either way, and the output keeps the input's
+type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named |
 
 ## Parameters
 
@@ -44,7 +46,7 @@ for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A one-tap filter on the wavelet (1, 0.5): p = r1/r0 = 0.4**
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -80,6 +80,10 @@ EXEMPT = {
         'a broadband arrival peaks at its own lag in every band, so the band moves neither the lag nor the velocity',
     ('pickdisp', 'A pulse one second out at one kilometre: one pair kept, its geometry written'):
         'the pair geometry it prints does not depend on the band',
+    ('pickdisp', 'The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref='):
+        'the pair geometry it prints does not depend on the band; the example shows that ref= takes the pairs pickpanel refout= writes',
+    ('pickdisp', 'The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out and counted'):
+        'the pair geometry it prints does not depend on the band; the example shows that ref= takes the curve pickpanel writes',
     ('spike', 'One spike of height 3 at sample 2'):
         'the expect is the whole output at n1=5; a longer axis adds lines after it, and the gate matches lines, not the whole output',
     ('winselect', 'stat=stalta judges each window against its neighbours'):

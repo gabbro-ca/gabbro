@@ -13,7 +13,9 @@ gbattr < file
 For complex data the scalar statistics are taken over
 amplitude, and the extremes are reported separately for the
 real and the imaginary part. The input streams block by
-block; nothing is held whole.
+block; nothing is held whole. The report is text on the
+standard output, or in the file output= (out=, -o) names. It
+is of one file: a second is refused.
 
 ## Inputs
 
@@ -30,7 +32,7 @@ block; nothing is held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Statistics of a cube with one spike**
 
@@ -54,6 +56,34 @@ prints:
 
 ```
 0.4082483
+```
+
+**The report in a file, with output= (out= and -o do the same)**
+
+```sh
+gbspike n1=6 k1=3 mag=2 pack=y > a.rsf
+gbattr a.rsf output=report.txt
+cat report.txt
+```
+
+prints:
+
+```
+max = 2 at 3
+```
+
+**A second file is refused: a report is of one file**
+
+```sh
+gbspike n1=6 pack=y > a.rsf
+gbspike n1=6 pack=y > b.rsf
+gbattr a.rsf b.rsf
+```
+
+refuses with:
+
+```
+attr: expected one input, got 2: a report is of one file, and output= names where it is written
 ```
 
 ## References

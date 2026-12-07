@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,10 +16,11 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
-#define CHUNK 65536     /* floats held at a time */
+#define CHUNK 65536     /* samples held at a time */
 
 int gb_tool_clip(int argc, char **argv)
 {
@@ -28,9 +29,10 @@ int gb_tool_clip(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *buf  = NULL;
+    double   *dbuf = NULL;      /* a double input's samples */
     double    clip, lower, upper;
     float     lo, hi;
-    int       have_clip, have_lo, have_hi;
+    int       have_clip, have_lo, have_hi, dbl;
     int64_t   total, left, i;
     ssize_t   got;
     int       rc = 0;
@@ -99,13 +101,12 @@ int gb_tool_clip(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("clip", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "clip: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("clip", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
@@ -113,8 +114,9 @@ int gb_tool_clip(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    buf = malloc(CHUNK * sizeof *buf);
-    if (buf == NULL) {
+    if (dbl) dbuf = malloc(CHUNK * sizeof *dbuf);
+    else     buf  = malloc(CHUNK * sizeof *buf);
+    if (buf == NULL && dbuf == NULL) {
         fprintf(stderr, "clip: out of memory\n");
         rc = 1;
         goto done;
@@ -138,18 +140,28 @@ int gb_tool_clip(int argc, char **argv)
     while (left > 0) {
         size_t want = left > CHUNK ? CHUNK : (size_t)left;
 
-        got = gb_read_floats(in, buf, want, &e);
+        got = dbl ? gb_read_reals(in, dbuf, want, &e)
+                  : gb_read_floats(in, buf, want, &e);
         if (got < 0) { rc = gbcli_fail("clip", &e); goto done; }
         if ((size_t)got < want) {
             fprintf(stderr, "clip: the input ended early\n");
             rc = 1;
             goto done;
         }
-        for (i = 0; i < got; i++) {
-            if (have_lo && buf[i] < lo) buf[i] = lo;
-            if (have_hi && buf[i] > hi) buf[i] = hi;
-        }
-        if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+        /* a double input is clipped at the bounds as given, a float
+         * one at the bounds narrowed to float, as it always was. */
+        if (dbl)
+            for (i = 0; i < got; i++) {
+                if (have_lo && dbuf[i] < lower) dbuf[i] = lower;
+                if (have_hi && dbuf[i] > upper) dbuf[i] = upper;
+            }
+        else
+            for (i = 0; i < got; i++) {
+                if (have_lo && buf[i] < lo) buf[i] = lo;
+                if (have_hi && buf[i] > hi) buf[i] = hi;
+            }
+        if ((dbl ? gb_write_reals(out, dbuf, (size_t)got, &e)
+                 : gb_write_floats(out, buf, (size_t)got, &e)) < 0) {
             rc = gbcli_fail("clip", &e);
             goto done;
         }
@@ -158,6 +170,7 @@ int gb_tool_clip(int argc, char **argv)
 
 done:
     free(buf);
+    free(dbuf);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("clip", &e);

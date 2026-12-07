@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-18 21:30 MDT (proposed), 2026-09-25 12:39 MDT (accepted)
-**Updated:** 2026-10-20 19:35 MDT
+**Updated:** 2026-12-05 21:52 MST
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5 (`LocalExecutor`, `Resources`),
 ADR 0012 (the srun budget), ADR 0018 (the thread count), ADR 0019
@@ -55,6 +55,12 @@ line, was removed on 2026-10-20 (`a4d9285`, the outside review of
 2026-10-15, N8), since nothing in the package ran it; the cli's
 `DispatchExecutor` is the local pool and keeps the default this
 decision gives it.*
+
+*Amended 2026-12-05 21:52 MST: `DispatchExecutor` moved from the cli into the
+engine on 2026-12-05 (issue #241, `6f1ab37a`); it is the public
+`gabbro.flow.DispatchExecutor` and the default executor of `f.run()`,
+which builds it with one cpu unless `jobs=` says more, as `f.run()`
+with no executor always ran; `gb run` keeps this decision's default.*
 
 ## Consequences
 

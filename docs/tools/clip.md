@@ -15,15 +15,17 @@ lower= and upper= do the same one side at a time, for an
 asymmetric range or a one-sided one; either alone leaves the
 other side untouched. One grammar per call: clip= with lower= or
 upper= is refused, as is a lower above the upper, and a call with
-neither says nothing and is refused. Float data only; run dd
-first for anything else. The input streams through 65536
-samples at a time, so it may be larger than memory.
+neither says nothing and is refused. Float or double data; run
+dd first for anything else. The output keeps the input's type,
+and a double input is clipped at the bounds as given. The input
+streams through 65536 samples at a time, so it may be larger
+than memory.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
@@ -35,7 +37,7 @@ samples at a time, so it may be larger than memory.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp of 0 1 2 3 clipped at 2**
 

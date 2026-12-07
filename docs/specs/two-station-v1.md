@@ -1,6 +1,75 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-06 07:33 MST
+
+**Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
+read as the curve on its frequency axis.** `pickpanel` writes its
+curve on one axis, a velocity per frequency bin, and since issue #271
+that file was refused as `ref=` and had to be made into pairs first,
+by `refout=` or by hand. `pickdisp` now reads a `ref=` of one axis
+whose `unit1` is `Hz` as that curve, and `ftan` and `eikonal` read it
+the same way (docs/specs/ftan-eikonal-v1.md sect. 2): bin $k$ is the
+point at frequency $o_1 + k\thinspace d_1$, held in the file's type
+as `refout=` writes it, with the bin's sample as its velocity, and a
+bin of zero, which is what `pickpanel` writes outside the curve, is
+left out and counted on stderr. Every output is that of the same
+curve given as pairs, to the bit. One axis with another unit or none
+stays refused, since nothing in the file tells it from pairs written
+in a row (#271), in a line that now says what to add, and every
+`ref=` of $n_1 = 2$ on two axes is read as before (sect. 2). D9 has
+the choices and T4 the test.
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `pickdisp` now reads the only block of a volume of one
+block and one name, whatever the name, and holds it to the kernel of
+its name as it holds a block given by index: `self` stays the user's
+to match, and a lone RR or TT reads with `kernel=dj1`. Several blocks
+with no ZZ are refused as before, in a line that now ends with the
+values to give. Both refusals of issue #368 stay, and a `block=` that
+is given behaves as before (sect. 2; ADR 0072, the amendment of
+2026-12-05). K6 holds it.
+
+**Changed 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
+2026-12-05: `pickpanel refout=` writes the reference.** Sect. 2
+named `pickpanel` as the way to make `ref=` and gave three commands
+that turn its one-axis curve into pairs, which held only while every
+bin had a pick: a bin outside the curve is a zero there, and `ref=`
+refuses a velocity of zero. `pickpanel` now writes the pairs itself
+with `refout=`, a bin outside the curve left out
+(docs/specs/surface-wave-v1.md sect. 3), and sect. 2 and D9 name that
+route. `pickdisp` reads `ref=` as before, so nothing it reads moves.
+
+**Changed 2026-12-04 00:11 MST, issue #368: a block by index takes the kernel of
+its name, and a list that no longer matches its blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). A numeric `block=` that the list names now meets
+the rule of its name, and a volume whose list holds another count
+of names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). A volume with no list, `self`, or
+an unrotated block reads by index as before, with the same bytes.
+K5 and K6 are the tests.
+
+**Changed 2026-12-03 23:19 MST, issue #271: a `ref=` of one axis is
+refused.** The reader of `ref=` took one axis of an even count as
+(frequency, velocity) pairs in order, the rule D14 of the
+source-location spec made for station lists. `pickpanel` writes its
+curve on one axis, a velocity per frequency bin, and this spec named
+it as one way to make the reference, so a curve whose velocities rise
+was read as points such as 920 m/s at 920 Hz, at exit 0. The
+maintainer's ruling of 2026-12-03: `ref=` must have $n_1 = 2$, as in
+`ftan` and `eikonal`, and one axis is refused in one line, in their
+words, with the file and its count (sect. 2). Every `ref=` of
+$n_1 = 2$ is read as before. D9 has the case and T4 the test.
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -189,14 +258,26 @@ Inputs:
   the zero lag at index $-o_1/d_1$), `n2` = receivers, `n3` =
   masters, `n4` = blocks (one for a single component; `block=`
   names the block by the header's `xcorr_blocks=` list or by
-  index, default `ZZ` when named blocks exist, else 0). v1 requires
+  index; with no `block=` it is `ZZ` where the list names it, the
+  only block of a volume of one block whatever its name, and block 0
+  where the header has no list, and several blocks with no `ZZ` are
+  refused with the values to give; a block given by index, or read
+  as the only block, meets the kernel of its name in the list, and a
+  list with another count of names than the volume has blocks, as a
+  window of axis 4 leaves, is refused: ADR 0072 item 5 and its
+  amendments of 2026-12-04 and 2026-12-05). v1 requires
   `n3 = n2` (every station a master) and refuses otherwise.
 - `recs=`: float, `n1 = 2` (x, y in metres), `n2` = receivers, as
   `xcorr` and `beamsteer` take it.
 - `ref=`: float, `n1 = 2` (frequency in Hz, phase velocity in m/s),
-  `n2` = points, frequency strictly increasing. Required in v1
-  (D2); `pickpanel` on a `dispersion` panel of the virtual-shot
-  gather is one way to make it.
+  `n2` = points, frequency strictly increasing; or one axis whose
+  `unit1` is `Hz`, a velocity per frequency bin, read as the points
+  $(o_1 + k\thinspace d_1, v_k)$ of the bins that are not zero (D9,
+  issue #358). Required in v1 (D2); `pickpanel` on a `dispersion`
+  panel of the virtual-shot gather writes both: `refout=` the pairs,
+  a bin outside the curve left out, and its main output the curve on
+  one axis, zero in such a bin. One axis with another unit or none
+  is refused, with what to add (D9).
 
 Parameters: `dmin=`, `dmax=` (metres, default 0 and unbounded),
 `minlam=` (the shortest distance kept at each frequency, in
@@ -259,16 +340,16 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
 
-   $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+    $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
 
-   on `nv=` velocities from `vmin=` to `vmax=` and the frequency
-   grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
-   or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
-   first review's 3.1) undoes the far-field phase of the causal
-   branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
-   at $c(f)$ is a ridge of value one at $c(f)$ and not
-   $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
-   beside it, one cycle apart in $1/c$.
+    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
+    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
+    or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
+    first review's 3.1) undoes the far-field phase of the causal
+    branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
+    at $c(f)$ is a ridge of value one at $c(f)$ and not
+    $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
+    beside it, one cycle apart in $1/c$.
 4. **The cycle jump** at $(f, v)$:
    $\Delta v = \big|v - 1/(1/(r f) + 1/v)\big|$, the velocity
    difference of one cycle in $r f / c$.
@@ -324,38 +405,38 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
 
-   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+    $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
 
-   over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
-   folded trace's length, so the window spans nine independent
-   frequencies, along the reference's shape through the pick. It
-   lies in $[-1, 1]$ and is near one on a ridge. The image at the
-   pick's own frequency is one by construction, for noise too, so
-   no statistic of one column separates the two; away from it
-   noise's phase is random, the image there has mean zero and
-   variance one half, and $q$ for noise sits near $1/9$ with a
-   spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
-   the columns of six noise-only pairs, the columns being
-   correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
-   percent of its peak). A floor on $q$ is D6's and stays deferred.
-   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
-   `qfloor=`, set by the user and off by default; a tier 1 pair whose
-   mean* $q$ *over its picks is under it is dropped and named (D6).*
+    over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
+    folded trace's length, so the window spans nine independent
+    frequencies, along the reference's shape through the pick. It
+    lies in $[-1, 1]$ and is near one on a ridge. The image at the
+    pick's own frequency is one by construction, for noise too, so
+    no statistic of one column separates the two; away from it
+    noise's phase is random, the image there has mean zero and
+    variance one half, and $q$ for noise sits near $1/9$ with a
+    spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
+    the columns of six noise-only pairs, the columns being
+    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
+    percent of its peak). A floor on $q$ is D6's and stays deferred.
+    *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
+    `qfloor=`, set by the user and off by default; a tier 1 pair whose
+    mean* $q$ *over its picks is under it is dropped and named (D6).*
 9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
 
-   $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+    $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
 
-   with $c_\mathrm{ref}$ linear between the points of `ref=` and held
-   beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
-   the fold holds, $(n_s - 1)\thinspace d_1$ with
-   $n_s = \min(i_0 + 1,\thinspace n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
-   on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
-   column there is zeroed, so the ridge never picks it, and both
-   tiers' curves are cut there as `minlam=` cuts (D7); a tier left
-   with fewer than `minpicks=` columns is not tried. The count per
-   pair is said on stderr.
+    with $c_\mathrm{ref}$ linear between the points of `ref=` and held
+    beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
+    the fold holds, $(n_s - 1)\thinspace d_1$ with
+    $n_s = \min(i_0 + 1,\thinspace n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+    on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
+    column there is zeroed, so the ridge never picks it, and both
+    tiers' curves are cut there as `minlam=` cuts (D7); a tier left
+    with fewer than `minpicks=` columns is not tried. The count per
+    pair is said on stderr.
 
 ## 3b. Tier 2, pinned
 
@@ -462,7 +543,7 @@ arithmetic the reference repeats, exact where it moves values:
   alias), so nobody mistakes v1 for v2.
 - **T3, the zero crossings**: on a synthetic
   $\mathrm{Re}\thinspace S_s = J_0(2\pi f r / c_0)$ built from a numpy
-  series, the crossings sit at the Bessel zeros within one
+  series, the crossings lie at the Bessel zeros within one
   transform bin, the branch-0 velocities equal $c_0$ within one
   percent, and the zeros of $J_0$ agree with scipy's when scipy is
   importable (skipped out loud otherwise).
@@ -491,7 +572,7 @@ arithmetic the reference repeats, exact where it moves values:
   18): on the same 10.5 km volume, under `tier=1 sigmin=10` and under
   `tier=2`, no column above 4.38 Hz, where the arrival passes the 8 s
   of lag, is kept, and stderr says the 43 unpicked; the columns tier
-  1 keeps sit within one percent of $c(f)$. Added 2026-09-27 11:04 MDT
+  1 keeps lie within one percent of $c(f)$. Added 2026-09-27 11:04 MDT
   (rulings 33 and 34): under `tier=2 repick=y` the same pair keeps 38
   columns within one percent of $c(f)$ and stderr says the curve
   moved four branches slower; on an image whose ridge drifts 0.3 of
@@ -500,11 +581,23 @@ arithmetic the reference repeats, exact where it moves values:
   one percent of $c_0$; a curve five branches fast moves back onto
   the reference exactly, and one within a cycle is left as picked;
   without `repick=` every output is as before, byte for byte on
-  wa_dnr's 192 windows.
+  wa_dnr's 192 windows. Added 2026-12-03 23:19 MST (#271): a `ref=`
+  of one axis, twenty velocities rising, twenty falling and nineteen,
+  is refused in one line that names the file and its count, and
+  $n_1 = 2$ with a trailing axis of one is still read as a curve.
+  Amended 2026-12-06 01:25 MST (#358): those three files carry no unit,
+  and the line says what to add; on T1's volume, with a reference
+  bowed about $c_0$ so that the quality of the picks moves with it,
+  a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\thinspace J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
-  delayed pulse is not one, its cosine zeros sit an eighth of a
+  delayed pulse is not one, its cosine zeros lie an eighth of a
   cycle off the Bessel zeros) through `tier=2` with a reference 5 percent
   off: the curve is within 2 percent of $c(f)$ wherever picked and
   covers at least a third of the band (the picker's early exit
@@ -524,7 +617,7 @@ arithmetic the reference repeats, exact where it moves values:
   numpy-2 shim for its `np.in1d`); skipped out loud otherwise. The
   velocity filter is not compared, since the taper is ours by
   design.
-- **K1 to K5, the horizontal kernel** (ADR 0072, added
+- **K1 to K6, the horizontal kernel** (ADR 0072, added
   2026-11-15): the azimuthal averages of plane waves, by quadrature,
   are $J_0$, $\tfrac12(J_0 - J_2)$ for in-line motion and
   $\tfrac12(J_0 + J_2)$ across it (K1); the zeros of $J_0 - J_2$
@@ -536,7 +629,18 @@ arithmetic the reference repeats, exact where it moves values:
   $c(f)$ within one image sample through tier 1 and within two
   percent through tier 2, and the header records the kernel (K4);
   a named block that does not match its kernel, `kernel=j1`, ZR
-  and RT are refused (K5).
+  and RT are refused, ZR and RT by index too (K5); RR by index
+  under `kernel=j0` is refused, RR by name, by index and by index
+  on a volume with no list give the same bytes under `kernel=dj1`,
+  and a list of two names over one block, as `window n4=1` leaves
+  it, is refused for the default block and for `block=RR` (K6,
+  issue #368, added 2026-12-04); a volume whose only block is
+  `self` reads with no `block=` in the bytes of `block=self` and
+  `block=0`, `block=ZZ` is refused there as before, two blocks named
+  NN and EE are refused with no `block=` in a line that ends with
+  the values to give, and a lone RR block with no `block=` is
+  refused under `kernel=j0` and read under `kernel=dj1` (K6,
+  issue #270, added 2026-12-05).
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through
@@ -884,3 +988,65 @@ sweeps are the maintainer's own.
   the floor together: both are set in the wa_dnr flow's configuration
   only, `repick=y` and `minlam=0.383`, and neither default changes;
   D7's "off by default" stands (ADR 0066).
+- **D9, a `ref=` of one axis** (#271, 2026-12-03 23:19 MST; ruled by
+  the maintainer 2026-12-03). The issue's script picks a panel whose
+  ridge rises from 920 to 1010 m/s over 1 to 5.75 Hz with
+  `pickpanel`, which writes twenty velocities on one axis of
+  frequency. Before, `pickdisp` read them as ten points, 920 m/s at
+  920 Hz, 930 m/s at 930 Hz and so on, at exit 0 and without a word;
+  nineteen velocities, an odd count, were refused, and twenty falling
+  were refused for a frequency that does not increase. `ftan` refused
+  all three in one line. Now `pickdisp` refuses all three in `ftan`'s
+  words: "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity
+  in m/s), n2 >= 2 points; ref=curve.rsf has one axis of 20 values".
+  The curve becomes pairs by `math result=x1`, `cat axis=2` and
+  `transp` (sect. 2). **Amended 2026-12-05 17:57 MST** (#269; ruled by the
+  maintainer on 2026-12-05): `pickpanel refout=` writes the pairs
+  itself, a bin outside the curve left out, where the three commands
+  broke on a bin with no pick (sect. 2).
+  **Flagged for a later version**: a one-axis
+  `ref=` holds a curve on its frequency axis, so it could be read as
+  that curve, the frequency of bin $i$ being $o_1 + i\thinspace d_1$, which is
+  what someone passing `pickpanel`'s output means. That reading would
+  have to come to `ftan` and `eikonal` at the same time, so that the
+  three tools take the same files; it is issue #358.
+  **Amended 2026-12-06 01:25 MST** (#358, milestone 1.1): that reading is
+  made, in `pickdisp`, `ftan` and `eikonal` alike. The issue left
+  three points to the change; each is taken so that nothing that ran
+  before is refused or moves, and nothing is guessed.
+  *Which files.* One axis, trailing axes of one sample not counted,
+  whose `unit1` is `Hz` to the letter, as `dispersion` writes it
+  for a gather whose time axis is in `s`, and `pickpanel` after it.
+  One axis with another unit or none cannot be told from pairs
+  written in a row, the reading #271 came from, and stays refused,
+  the curve of a gather that carried no time unit among them, in one
+  line that says what to add:
+  "ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in
+  m/s), n2 >= 2 points, or one axis of a velocity per frequency bin,
+  unit1=Hz; ref=curve.rsf has one axis of 20 values and no unit1, so
+  give it unit1=Hz with put if o1 and d1 place its bins in Hz"
+  (a unit that is not `Hz` is named in place of "no unit1", as
+  "unit1=s" for the axis `math` and `spike` make by default). A file
+  of $n_1 = 2$ on two axes is pairs as before, whatever its `unit1`;
+  one axis of two values in Hz, which was refused as a single pair,
+  is a curve of two bins.
+  *The frequencies.* Bin $k$ is at $o_1 + k\thinspace d_1$, computed
+  in double with the product rounded before the sum, then held in
+  the file's type, float for a float file: the number `refout=`
+  writes and `math result=x1` gives, so the curve and its pairs are
+  the same numbers and the outputs the same bytes.
+  *Bins with no pick.* `pickpanel` writes zero outside the curve. A
+  bin of zero is left out, as `refout=` leaves it out, and stderr
+  counts them: "ref=curve.rsf: 13 of its 28 frequency bins are zero,
+  outside the curve, and left out". A curve with fewer than two bins
+  left is refused in one line, and what remains meets the checks each
+  tool makes of pairs, in the same words: a $d_1$ that is not
+  positive is a frequency that does not increase, and a negative
+  velocity is refused as it is in pairs.
+  **Amended 2026-12-06 07:33 MST** (#358): in `pickdisp` a point of
+  pairs or a bin of a curve whose frequency or velocity is not finite
+  is left out as a bin of zero is, with a count of its own on stderr
+  ("ref=ref.rsf: 1 of its 3 points are not finite and left out"),
+  where a NaN passed the check of the velocities and could give picks
+  on another branch at exit 0; `ftan` and `eikonal` refuse such a
+  reference.

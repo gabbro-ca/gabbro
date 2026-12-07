@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,7 +23,14 @@ import re
 import shutil
 import sys
 import tempfile
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
@@ -40,6 +47,7 @@ allow_files = {
     'CONTRIBUTING.md',         # phase 0: not yet templated
     'CLEANROOM.md',            # phase 0: not yet templated
     'PROVENANCE.md',           # phase 0: not yet templated
+    'third_party/sem3d_bridge/MANIFEST.toml',  # quotes its author, who names the project
     'GOVERNANCE.md',           # policy file at the root (ADR 0071)
     'SECURITY.md',             # policy file at the root (ADR 0071)
     'TRADEMARK.md',            # the name itself is its subject (ADR 0071)

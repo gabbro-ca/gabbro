@@ -1,12 +1,12 @@
 # ADR 0014: Phase 7 repos: three siblings, a core pin, and core as the tooling's single home
 
-**Status:** accepted
+**Status:** accepted, amended 2026-12-01 (issues #72 and #189, below)
 **Date:** 2026-09-13
 **Deciders:** aaronjgirard
 **Related:** ADR 0002 (package naming), `docs/phase-7-handoff.md`
 sect. 2, `docs/design/passive-suite.md` sect. 3, PLAN.md sect. 5.4
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-02 14:35 MST
 
 ## Context
 
@@ -71,3 +71,27 @@ fourth repo and a second version axis per sibling.
   fixes until bumped.
 - The org-level self-hosted runners serve the sibling repos' ci
   as-is; jobs pin by the same labels core's ci uses.
+
+## Amendment, 2026-12-02 14:35 MST: when a sibling moves its pin (issue #189)
+
+Ruled by the maintainer 2026-12-01 12:31 MST on issue #189, after
+the outside review of that day found that a fix in libgb reaches a
+sibling's tools only when its pin moves.
+
+- The pin stays the way a sibling takes the core. It can be looked
+  at again with the result of the Rust trial (issue #188).
+- Every sibling moves its pin at each core release, and at once for
+  a security fix.
+- A check in each sibling's ci says when its pin is behind the
+  core's latest release: `scripts/check_pin.py --root .`, run from
+  the core at the pin, like the other gates. The latest release is
+  the highest tag `vX.Y.Z`, and the pin is behind when that release
+  is not among the pin's ancestors in the core checkout, which the
+  sibling's ci fetches with its whole history. Behind is said as a
+  warning in the log and the job stays green (`--strict` fails it).
+  A sibling whose pin predates the script skips the step out loud.
+
+First moved under the rule 2026-12-02: the four siblings to
+`pin-2026-12-02` (the core's merge of #196, which closed four holes
+in libgb and the launcher). Of the four, gabbro-passive is the one
+that compiles the core's code; the others run its gates.

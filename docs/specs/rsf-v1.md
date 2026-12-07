@@ -1,6 +1,27 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-06 06:49 MST
+
+**Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
+not a number still reads as its default, and each reader now says
+so.** A decimal comma (`d1=0,004`) or a unit glued on (`d1=4e-3s`)
+read as `d1=1` at exit 0 without a word, and every tool after it
+computed with a sampling 250 times too coarse for a 4 ms trace. The
+value read, the exit status and what `gbin` shows are as they were,
+and nothing is refused: the reader adds one line on stderr that names
+the file, the key, the raw token and the default used (the two readers
+on hostile headers, below). A header whose `d<i>` and `o<i>` are
+numbers gives the same bytes and the same silence as before.
+
+**Changed 2026-12-04 00:12 MST, issue #367: `transp` moves
+`epoch<i>`, `coord<i>` and the axis `coord_<name>_axis` names with
+their axes, as the interchange section asks, and so do `spray` and
+`window`'s squeeze.** The three copied every free key unchanged, so
+after a swap, an inserted axis or a squeeze the keys stayed on the old
+axis number: an epoch then read as the absolute time of the other axis
+without a word when that axis was also in seconds (lag by time), and
+was dropped with a warning otherwise. A file without these keys gives
+the same bytes as before.
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -263,6 +284,22 @@ directory.
 This is strictly more permissive than the reference implementation: it
 reads files that the reference rejects, and reads no file differently.
 
+The python reader resolves a relative `in=` against the header's own
+directory, or against the directory its caller gives (`base=` of
+`rsf.open`). A python-backed tool reads stdin by writing it to a
+temporary file (`rsf.spool_stdin`) and gives the reader the directory
+of the file behind stdin, recovered the same two ways
+(`rsf.stdin_folder`), so a file redirected in reads as it reads when
+named. A relative `coord<i>` or `coord_<name>` path resolves against
+the same directory. The python reader takes no step 3: a binary that
+is not in that directory is not found, as for a named file, and a
+relative `in=` on a pipe, which has no directory, is refused in one
+line. A packed stream and an absolute `in=` read as before. Added
+2026-12-02 21:39 MST (issue #129): the python-backed tools looked for
+the binary of a redirected header in the temporary directory they had
+written it to, so `pairasym ... < c.rsf` failed where
+`pairasym ... c.rsf` read the file.
+
 ## Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
 
 The corpus contains no string value carrying a quote or a backslash.
@@ -382,6 +419,11 @@ tool sees a header that describes no shape it could act on.
   `n1=+3`, `n1=3.0`, `n1=3000000000`) is refused, and so is a negative
   count (`n1=-20`); no axis reads as its default because its token
   failed to parse.
+  Added 2026-12-06 04:05 MST (part of issue #373): the range is of the
+  count, not of the token, so leading zeros change nothing and
+  `n1=0000000000003` is three samples in both readers; the python
+  reader held the token to ten digits and refused that one as not
+  fitting 32 bits.
 - The dimension count is the highest `i` with an `n<i>` bound. An
   axis inside that count whose `n<i>` is absent (`n2=5` with no
   `n1=`) reads as one sample, `n<i>=1`, with `d<i>=1` and `o<i>=0`
@@ -394,6 +436,37 @@ tool sees a header that describes no shape it could act on.
   no byte, so it is read as permissively as a foreign header's other
   keys rather than refused; a tool that rewrites the header writes
   the default (the outside review of 2026-10-15, N5).
+  **Changed 2026-12-06 00:09 MST (issue #373; ruled by the maintainer
+  2026-12-05 22:43 MST): the read stays, and each reader says so.**
+  A sampling value moves no byte, but it moves every physical quantity
+  a tool computes from the axis, and two slips a hand makes read this
+  way: a decimal comma (`d1=0,004`) and a unit glued to the number
+  (`d1=4e-3s`). For each such key inside the dimension count a reader
+  gives one line on stderr that names the file, the key, the raw
+  token and the default used. A C tool prints it under its own name,
+  `window: note: 'h.rsf' has d1=0,004, which is not a number, so it
+  reads as the default, d1=1; a number is written like 0.004 or 4e-3,
+  with no comma and no unit`, naming the file behind a redirected
+  standard input and `stdin` for a pipe; the python reader gives a
+  warning in the same words, `h.rsf: d1=0,004 is not a number, so it
+  reads as the default, d1=1; ...`. The value read and the exit status
+  are unchanged and nothing is refused. Since a tool that rewrites the
+  header writes the default, a pipeline says it once, at the stage
+  that read the key. The C library prints nothing: it keeps the lines
+  on the handle (`gb_open_note`), and the command-line layer prints
+  them for every tool.
+  Added 2026-12-06 04:05 MST (part of issue #373): which tokens are a
+  number, beyond the decimal and exponent forms shown here and `inf`
+  and `nan`, we haven't clarified yet, and the two readers differ on
+  six: a hexadecimal token (`d1=0x10`) and `nan(1)`, which the C
+  reader reads and the python reader does not; an underscore between
+  digits (`d1=1_0`), a digit that is not ASCII and a no-break space
+  beside the number, which the python reader reads and the C reader
+  does not; and a magnitude past a double (`d1=1e400`), which the C
+  reader refuses at open and the python reader reads as `inf`.
+  `tests/io/crosscheck.py` now holds the two readers to the same `d`
+  and `o` on every axis of every hostile header, and reports these
+  six, without failing, until a ruling says which reader moves.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused. For a format of fixed width, so is a shape whose
   byte count, that product times the element size, overflows it;
@@ -406,6 +479,14 @@ tool sees a header that describes no shape it could act on.
   **Ruled 2026-12-01 14:26 MST by the maintainer (issue #71): refusing
   stays.** It is the side a raw copy needs (the 2026-09-26 review,
   3.9).
+  Added 2026-12-06 05:20 MST (part of issue #373): an integer here is an
+  optional minus sign and decimal digits, of any length, and leading
+  zeros change nothing: `esize=99999999999` is an integer that
+  disagrees and both readers refuse it, and `esize=04` is four. The C
+  reader took an integer outside 32 bits for a value that is not an
+  integer and read the file, and the python reader ended one of more
+  than 4300 digits in a bare `ValueError`; a long one is now named by
+  its first twenty characters and its count of digits.
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
 - The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A
@@ -416,11 +497,71 @@ tool sees a header that describes no shape it could act on.
   declares, neither fewer nor more. An `ascii_float` body cannot be
   measured at open; the read that meets its end before the header's
   element count fails, so a copy never propagates a short body.
+- The binary `in=` names is a file. A name that holds a directory is
+  refused whatever the format and the directory's size, and one that
+  holds a device is refused where the header declares bytes of a
+  fixed width, by every reader in the same words: `h.rsf: in= names a
+  directory, not a file (<path>)`, with `a device` for a device. A
+  header of no samples whose `in=` names a device, and an
+  `ascii_float` header there, read as before. Added 2026-12-06 05:28 MST
+  (part of issue #373): both readers already ended in one line, but
+  it gave the directory's own size as the binary's (`binary holds 64
+  bytes, header declares 24`) and said of `/dev/zero` that it holds 0
+  bytes; a directory of exactly the size declared, and any directory
+  under `ascii_float`, failed at the first read in the C tools, passed
+  `gbin` without a word, and ended the python reader in a bare
+  `IsADirectoryError`.
+  Added 2026-12-06 05:34 MST (part of issue #373): a named pipe is as a
+  device here, `in= names a named pipe, not a file`, and no reader
+  opens it to find that out. The C tools opened it, which waits for a
+  writer, so `gbattr`, `gbwindow` and `gbcp` waited without a word on
+  a pipe nothing wrote to, and refused it for its size (0 bytes) once
+  something did; `gbin` and the python reader, which only measure,
+  refused it at once in those words. Whether an `ascii_float` binary,
+  or any binary, may come through a named pipe `in=` names we haven't
+  clarified yet: the C tools read an `ascii_float` one from it today,
+  and that is unchanged.
+- A shape with an axis of zero samples declares zero bytes, and both
+  readers read such a file as one of no samples, split with an empty
+  binary or packed; the python reader gives an empty array of the
+  shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
+  reader raised from its map of an empty binary.
 - The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
 - The python writer refuses `data_format="ascii_float"` by name; only
   the C tools write it.
+- The python writer writes in place, under the target's own names
+  from the first byte, as the C writer does. Where a reader of the
+  same process still reads the target (an open `rsf.open` reader of
+  it, or an array mapped from it), the reader keeps the bytes it
+  opened: the writer maps such a reader's binary if it has not yet,
+  unlinks the old file and makes the new one under the same name. A
+  file nothing in the process reads is emptied in place, as before.
+  Added 2026-12-02 10:00 MST (issue #157): the writer emptied the
+  file under its reader, so rewriting a file from its own reader
+  wrote zeros.
+- A write that fails removes what the writer made and nothing else,
+  in both writers: a header or a binary that was there before the
+  write is emptied and keeps its name, and a link to a file stays a
+  link, the file it names emptied (`remove_output` in
+  `src/libgb/file.c`, `_take_back` in the python writer). Added
+  2026-12-06 05:24 MST (part of issue #266): the python writer unlinked
+  a file that was there before it, and removed a link and left the
+  file it names holding a healthy header. Where the caller of a failed
+  `with rsf.create(...)` block still holds its array, those bytes stay
+  with the array and an empty file takes the name. A link to nothing
+  given as the output is a name that was there as well: both writers
+  keep the link and empty the file the write made through it. Added
+  2026-12-06 06:40 MST for the python writer and 2026-12-06 06:49 MST
+  for the C writer (part of issue #266): each removed the link and
+  left that file, python with a healthy header over zeros, which a
+  reader takes for data, C with whatever it had written.
+- The python writer writes an integer value of any integral type,
+  python's or numpy's, as its digits: `numpy.int64(12345678901234567)`
+  is written `12345678901234567`. Added 2026-12-02 10:12 MST (issue
+  #158): a numpy integer went through a double, and one past $2^{53}$
+  lost its last digits.
 
 ## Interchange conventions (gabbro convention, 2026-11-05)
 
@@ -432,8 +573,11 @@ readers, the python writer and the tools that convert (`dd`, `convert`);
 `epoch<i>`, `coord<i>` and `coord_<name>` in the python reader
 (`RsfFile.epochs`, `coords`, `extra_coords`), tested in
 `tests/io/test_interchange.py` with files DASCore wrote
-(`tests/io/dascore/`). Not yet: the C reader's view of the three keys,
-and `transp` and `reverse` moving or dropping them.
+(`tests/io/dascore/`). Since 2026-12-04 (issue #367) `transp`,
+`spray` and `window` (its squeeze) move them with their axes, through
+`gb_copy_meta_moved` (`src/cli/gbutil.h`). Not yet: the C reader's view
+of the three keys, `reverse` dropping or reversing `coord<i>`, and
+`segment` moving `epoch1` (issue #337).
 
 ### Two more data formats
 
@@ -471,11 +615,20 @@ and `numpy.datetime64` count it, without leap seconds.
 - Keeping $o_i$ relative is what lets a tool that knows nothing of
   epochs stay correct: a window or a shift updates `o<i>` and carries
   `epoch<i>` forward as one of its input's free keys.
-- A tool that moves axes (`transp`) must move `epoch<i>` with the
-  axis keys. A reader honours `epoch<i>` only when `unit<i>` is
-  `"s"` and ignores it, with a warning, otherwise, which catches an
-  epoch left behind on an axis that is no longer time and one that a
-  transform to frequency made meaningless.
+- A tool that moves axes (`transp`, `segment`) must move `epoch<i>`
+  with the axis keys. `segment` turns the record's time into the
+  window starts on axis 2, so the input's `epoch1` becomes `epoch2`
+  and axis 1, the time within a window, carries none. A reader
+  honours `epoch<i>` only when `unit<i>` is `"s"` and ignores it,
+  with a warning, otherwise, which catches an epoch left behind on
+  an axis that is no longer time and one that a transform to
+  frequency made meaningless. It cannot catch one left on another
+  axis in seconds. Amended 2026-12-04 00:12 MST (issue #367):
+  `transp` kept every free key where it was, so after `plane=12` on
+  a lag by time file the lag axis read as absolute time; it now
+  moves `epoch<i>`, `coord<i>` and the value of `coord_<name>_axis`
+  with their axes, as `spray` does for the axes it shifts up and
+  `window` for the axes its squeeze moves.
 - `o<i>` is never an epoch: the reference writer formats header
   floats at six significant digits (the third pass above), which
   would round a present-day epoch to tens of seconds.
@@ -507,6 +660,13 @@ does. The coordinate file may itself be packed.
 - A coordinate that is not an axis (a latitude along a distance axis)
   is `coord_<name>="<path>"` with `coord_<name>_axis=<i>`, under the
   same rules.
+  Added 2026-12-06 06:35 MST (part of issue #373): a `coord_<name>_axis`
+  that is absent, is not an integer or names no axis of the file leaves
+  `coord_<name>` ignored, with a warning. An integer here is what it
+  is for `esize`, an optional minus sign and decimal digits of any
+  length, and leading zeros change nothing: the python reader ended
+  one of more than 4300 digits in a bare `ValueError`, and now warns
+  of it by its first twenty characters and its count of digits.
 - A gap between recordings is not an irregular coordinate: two
   recordings are two files.
 

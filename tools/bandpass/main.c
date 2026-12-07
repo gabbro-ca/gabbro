@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -23,6 +23,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -112,18 +113,22 @@ static void scale_half(double *hc, const double *h, int n)
 
 /* one trace filtered in place: zero-padded to nfft (nfft = nin when
  * pad=n), transformed, the bins scaled, transformed back, and the
- * first nin samples kept. hc is this thread's scratch. */
-static int filter_trace(float *trace, const double *h, double *hc,
-                        rfft_plan plan, int nin, int nfft)
+ * first nin samples kept. the trace is ft for a float input and dt
+ * for a double one (the other is NULL); hc is this thread's scratch. */
+static int filter_trace(float *ft, double *dt, const double *h,
+                        double *hc, rfft_plan plan, int nin, int nfft)
 {
     int i;
 
-    for (i = 0; i < nin; i++)  hc[i] = trace[i];
+    for (i = 0; i < nin; i++)  hc[i] = dt ? dt[i] : (double)ft[i];
     for (i = nin; i < nfft; i++) hc[i] = 0.0;
     if (rfft_forward(plan, hc, 1.0) != 0) return -1;
     scale_half(hc, h, nfft);
     if (rfft_backward(plan, hc, 1.0 / (double)nfft) != 0) return -1;
-    for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
+    for (i = 0; i < nin; i++) {
+        if (dt) dt[i] = hc[i];
+        else    ft[i] = (float)hc[i];
+    }
     return 0;
 }
 
@@ -134,12 +139,13 @@ int gb_tool_bandpass(int argc, char **argv)
     gb_file   *in   = NULL;
     gb_file   *out  = NULL;
     float     *data = NULL;
+    double    *ddat = NULL;      /* a double input's block */
     double    *hc   = NULL;
     double    *h    = NULL;
     rfft_plan *plan = NULL;
     gb_axis    ax1;
     double     flo, fhi, nyq;
-    int        nlo, nhi, nin, nfft, nc, k, nthr, nblk, t, pad;
+    int        nlo, nhi, nin, nfft, nc, k, nthr, nblk, t, pad, dbl;
     int64_t    total, ntr, tr;
     ssize_t    got;
     int        rc = 0;
@@ -199,13 +205,13 @@ int gb_tool_bandpass(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first (a complex "
-                      "spectrum already has fft1's axis to window)");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        fprintf(stderr, "bandpass: " GB_REAL_TAKES "; %s (a complex spectrum "
+                "already has fft1's axis to window)\n", gb_dd_advice(in));
+        rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     nin = ax1.n;
@@ -262,11 +268,13 @@ int gb_tool_bandpass(int argc, char **argv)
 #endif
     nblk = 4 * nthr;
     if (nblk > ntr) nblk = (int)ntr;
-    data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+    if (dbl) ddat = malloc((size_t)nblk * (size_t)nin * sizeof *ddat);
+    else     data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
     hc   = malloc((size_t)nthr * (size_t)nfft * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
     plan = calloc((size_t)nthr, sizeof *plan);
-    if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
+    if ((data == NULL && ddat == NULL) || hc == NULL || h == NULL ||
+        plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -295,7 +303,8 @@ int gb_tool_bandpass(int argc, char **argv)
         int       bad = 0;
         int       b;
 
-        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
+        got = dbl ? gb_read_reals(in, ddat, (size_t)nb * (size_t)nin, &e)
+                  : gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("bandpass", &e); goto done; }
         if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
@@ -305,13 +314,14 @@ int gb_tool_bandpass(int argc, char **argv)
 #pragma omp parallel for schedule(static)
 #endif
         for (b = 0; b < nb; b++) {
-            int th = 0;
+            size_t at = (size_t)b * (size_t)nin;
+            int    th = 0;
 
 #ifdef _OPENMP
             th = omp_get_thread_num();
 #endif
-            if (filter_trace(data + (size_t)b * (size_t)nin, h,
-                             hc + (size_t)th * (size_t)nfft, plan[th],
+            if (filter_trace(dbl ? NULL : data + at, dbl ? ddat + at : NULL,
+                             h, hc + (size_t)th * (size_t)nfft, plan[th],
                              nin, nfft) != 0)
                 bad = 1;
         }
@@ -319,7 +329,9 @@ int gb_tool_bandpass(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
+        got = dbl ? gb_write_reals(out, ddat, (size_t)nb * (size_t)nin, &e)
+                  : gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e);
+        if (got < 0) {
             rc = gbcli_fail("bandpass", &e);
             goto done;
         }
@@ -327,6 +339,7 @@ int gb_tool_bandpass(int argc, char **argv)
 
 done:
     free(data);
+    free(ddat);
     free(hc);
     free(h);
     if (plan) {

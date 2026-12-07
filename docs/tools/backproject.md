@@ -14,7 +14,7 @@ Locating a noise source by stacking the correlations themselves
 (docs/specs/source-location-v1.md). The input is what xcorr
 domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,
 masters on axis 3, blocks on axis 4, every station a master (n3 =
-n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
+n2), block= by name (default ZZ, or the only block) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
 and dmax= (a pair of stations at one point, whose lag is zero for
@@ -40,22 +40,26 @@ key backproject_vels=), the signs on axis 4 (+1 first), the mean
 normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,
 peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
-kept envelopes are held whole, pairs times lags in float32, and the
-stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Float data only.
+kept envelopes are held whole, pairs times lags in float32 (float64
+for a double volume), and the stack visits every node once per map,
+with a progress line on a terminal; the outputs are named files.
+Real data (float, double or int); complex is refused. A double
+volume gives the maps and peakout= as double (native_double),
+computed in double throughout; any other gives float, as before.
+recs= is a table and vels= a parameter: neither decides the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float, double or int | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | `-` | the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `block=` | string | `-` | the block stacked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |
 | `vlo=` | float | none | the slowest velocity of interest, m/s: the gate and the normalisation look within d/vlo of zero lag; must be given |
@@ -70,18 +74,23 @@ terminal; the outputs are named files. Float data only.
 | `nnoise=` | int | 10 | the fewest noise samples for a ratio; fewer give a ratio of zero |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a pair kept |
 | `nsub=` | int | 400000 | the most pairs stacked; more are subsampled without replacement |
-| `seed=` | int | 2 | the seed of the subsample's generator |
+| `seed=` | int | 2 | the seed of the subsample's generator, zero or more; used only when a subset is drawn |
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
-| `peakout=` | string | `-` | where to write each map's peak: float, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps |
+| `peakout=` | string | `-` | where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && gbwindow n1=4 < peaks.rsf | gbdisfil
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |
+gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \
+    margin=500 peakout=peaks.rsf out=maps.rsf &&
+gbwindow n1=4 < peaks.rsf |
+gbdisfil
 ```
 
 prints:
@@ -93,7 +102,9 @@ prints:
 **The velocities must be said**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |
+gbbackproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf
 ```
 
 refuses with:

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,10 +18,11 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
-#define CHUNK 65536     /* floats held at a time */
+#define CHUNK 65536     /* samples held at a time */
 
 /* a number for a message, through the header formatter: positional,
  * never an exponent. */
@@ -48,7 +49,7 @@ int gb_tool_gain(int argc, char **argv)
     gb_error  e;
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
-    float    *buf  = NULL;
+    double   *buf  = NULL;
     double   *fac  = NULL;
     gb_axis   ax1;
     double    tpow, epow, gpow;
@@ -96,10 +97,8 @@ int gb_tool_gain(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("gain", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "gain: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("gain", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
@@ -113,7 +112,7 @@ int gb_tool_gain(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(double)) {
         fprintf(stderr, "gain: the input holds nothing to gain\n");
         rc = 1;
         goto done;
@@ -154,7 +153,7 @@ int gb_tool_gain(int argc, char **argv)
     while (left > 0) {
         size_t want = left > CHUNK ? CHUNK : (size_t)left;
 
-        got = gb_read_floats(in, buf, want, &e);
+        got = gb_read_reals(in, buf, want, &e);
         if (got < 0) { rc = gbcli_fail("gain", &e); goto done; }
         if ((size_t)got < want) {
             fprintf(stderr, "gain: the input ended early\n");
@@ -162,16 +161,16 @@ int gb_tool_gain(int argc, char **argv)
             goto done;
         }
         for (k = 0; k < got; k++) {
-            double v = (double)buf[k] * fac[i];
+            double v = buf[k] * fac[i];
 
             if (gpow != 1.0)
                 v = v > 0.0 ?  pow( v, gpow)
                   : v < 0.0 ? -pow(-v, gpow)
                   : 0.0;
-            buf[k] = (float)v;
+            buf[k] = v;
             if (++i == n1) i = 0;
         }
-        if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+        if (gb_write_reals(out, buf, (size_t)got, &e) < 0) {
             rc = gbcli_fail("gain", &e);
             goto done;
         }

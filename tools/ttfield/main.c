@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -33,6 +34,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 #include "ttfield_core.h"
@@ -41,6 +43,13 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "ttfield: %s\n", msg);
     return 1;
+}
+
+/* coordinate k of stations= held as float (f) or as double (d), the
+ * other NULL: a float widens exactly. */
+static double sta_at(const float *f, const double *d, int k)
+{
+    return d != NULL ? d[k] : (double)f[k];
 }
 
 /* the near field of one station, docs/specs/earthquake-location-v1.md
@@ -289,7 +298,8 @@ int gb_tool_ttfield(int argc, char **argv)
     gb_args        a;
     gb_error       e;
     gb_file       *in = NULL, *sf = NULL, *out = NULL;
-    float         *vel = NULL, *sta = NULL, *res = NULL;
+    float         *sta = NULL, *res = NULL;
+    double        *dsta = NULL, *dres = NULL;      /* stations= and the fields, double */
     double        *spd1 = NULL, *slo = NULL;
     unsigned char *gnd = NULL;
     tf_work       *ws = NULL;
@@ -302,7 +312,7 @@ int gb_tool_ttfield(int argc, char **argv)
     double         air, t0;
     int64_t        n, q, nfill_all = 0, nout, budget, shared, per;
     long           nfall_all = 0;
-    int            nsta, step, m1, m2, m3, s, k, nthr = 1, nthr_max = 1, rc = 0, ndone = 0, tty;
+    int            nsta, step, m1, m2, m3, s, k, nthr = 1, nthr_max = 1, rc = 0, ndone = 0, tty, dbl = 0;
 
     memset(&g, 0, sizeof g);
     gb_error_clear(&e);
@@ -355,9 +365,8 @@ int gb_tool_ttfield(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("ttfield", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     for (k = 0; k < 3; k++) ax[k] = gb_axis_get(in, k + 1);
@@ -380,24 +389,51 @@ int gb_tool_ttfield(int argc, char **argv)
 
     sf = gb_open_read(spath, &e);
     if (sf == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
-    if (gb_format_get(sf) != GB_NATIVE_FLOAT && gb_format_get(sf) != GB_XDR_FLOAT &&
-        gb_format_get(sf) != GB_ASCII_FLOAT) {
-        rc = fail_msg("stations= is not float data; run dd first");
+    if (gb_real_kind(sf) == GB_REAL_NONE) {
+        rc = gb_refuse_type("ttfield", sf, NULL,
+                            "stations= is not float or double data");
         goto done;
     }
+    /* the fields are double when the cube or stations= is */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE || gb_real_kind(sf) == GB_REAL_DOUBLE;
     if (gb_axis_get(sf, 1).n != 3 || gb_size(sf) < 3 || gb_size(sf) % 3 != 0 || gb_size(sf) / 3 > INT_MAX) {
         rc = fail_msg("stations= must be n1=3 (x, y, depth) by n2=stations");
         goto done;
     }
+    /* the third column is depth, positive down, where datavec recs=
+     * reads elevation, positive up: the key vertical= says which one a
+     * table holds. the other quantity is refused, and a table that
+     * says nothing is read as before and said (issue #371, ruled
+     * 2026-12-05). */
+    {
+        const char *vert = NULL;
+
+        if (!gb_get_string(sf, "vertical", &vert) || vert[0] == '\0') {
+            fprintf(stderr, "ttfield: stations= does not say whether its third column is elevation or depth "
+                    "(no vertical= in its header) and is taken for depth, positive down\n");
+        } else if (strcmp(vert, "elevation") == 0) {
+            rc = fail_msg("stations= holds elevation, positive up (vertical=\"elevation\" in its header), and "
+                          "ttfield reads depth, positive down; give the stations' depths under "
+                          "vertical=\"depth\"");
+            goto done;
+        } else if (strcmp(vert, "depth") != 0) {
+            fprintf(stderr, "ttfield: stations= says vertical=\"%s\", which is neither \"elevation\" nor "
+                    "\"depth\"\n", vert);
+            rc = 1;
+            goto done;
+        }
+    }
     nsta = (int)(gb_size(sf) / 3);
-    sta  = malloc((size_t)nsta * 3 * sizeof *sta);
-    if (sta == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (gb_read_floats(sf, sta, (size_t)nsta * 3, &e) < 3 * (ssize_t)nsta) {
+    if (gb_real_kind(sf) == GB_REAL_DOUBLE) dsta = malloc((size_t)nsta * 3 * sizeof *dsta);
+    else                                    sta  = malloc((size_t)nsta * 3 * sizeof *sta);
+    if (sta == NULL && dsta == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if ((dsta != NULL ? gb_read_reals(sf, dsta, (size_t)nsta * 3, &e)
+                      : gb_read_floats(sf, sta, (size_t)nsta * 3, &e)) < 3 * (ssize_t)nsta) {
         rc = fail_msg("stations= ended early");
         goto done;
     }
     for (s = 0; s < 3 * nsta; s++)
-        if (!isfinite(sta[s])) {
+        if (!isfinite(sta_at(sta, dsta, s))) {
             fprintf(stderr, "ttfield: stations= holds a coordinate that is nan or inf at station %d\n", s / 3);
             rc = 1;
             goto done;
@@ -422,7 +458,7 @@ int gb_tool_ttfield(int argc, char **argv)
     nout   = (int64_t)m1 * m2 * m3;
     budget = gbcli_mem_budget(&a, "ttfield");
     if (budget < 0) { rc = 1; goto done; }
-    shared = n * (int64_t)(4 + 8 + 8 + 1) + nout * nsta * 4;
+    shared = n * (int64_t)(4 + 8 + 8 + 1) + nout * nsta * (dbl ? 8 : 4);
     per    = n * (int64_t)(8 + 8 + 1 + 4 + 4);
     if (p.fine > 0) per += (int64_t)(p.boxup + p.boxdown + 1) * (2 * p.boxh + 1) * (2 * p.boxh + 1) * (int64_t)(8 * 5 + 1 + 1 + 8);
 #ifdef _OPENMP
@@ -435,20 +471,24 @@ int gb_tool_ttfield(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    nthr = (int)((budget - shared) / per);
-    if (nthr > nthr_max) nthr = nthr_max;
+    /* the quotient is held to the threads there are before it is an
+     * int: cast first, a budget past 2^31 threads wrapped (issue #218) */
+    nthr = nthr_max;
+    if (nthr > (budget - shared) / per) nthr = (int)((budget - shared) / per);
     if (nthr < 1) nthr = 1;
 
-    vel  = malloc((size_t)n * sizeof *vel);
+    /* the cube is read into spd1, a float sample widened as the speed
+     * always took it */
     spd1 = malloc((size_t)n * sizeof *spd1);
     slo  = malloc((size_t)n * sizeof *slo);
     gnd  = malloc((size_t)n);
-    res  = malloc((size_t)nout * (size_t)nsta * sizeof *res);
+    if (dbl) dres = malloc((size_t)nout * (size_t)nsta * sizeof *dres);
+    else     res  = malloc((size_t)nout * (size_t)nsta * sizeof *res);
     code = calloc((size_t)nsta, sizeof *code);
     ws   = calloc((size_t)nthr, sizeof *ws);
     fs   = calloc((size_t)nthr, sizeof *fs);
-    if (!vel || !spd1 || !slo || !gnd || !res || !code || !ws || !fs) { rc = fail_msg("out of memory"); goto done; }
-    if (gb_read_floats(in, vel, (size_t)n, &e) < (ssize_t)n) {
+    if (!spd1 || !slo || !gnd || (!res && !dres) || !code || !ws || !fs) { rc = fail_msg("out of memory"); goto done; }
+    if (gb_read_reals(in, spd1, (size_t)n, &e) < (ssize_t)n) {
         rc = gb_error_ok(&e) ? fail_msg("the input ended early") : gbcli_fail("ttfield", &e);
         goto done;
     }
@@ -456,13 +496,12 @@ int gb_tool_ttfield(int argc, char **argv)
         int64_t ng = 0;
 
         for (q = 0; q < n; q++) {
-            gnd[q]  = isfinite(vel[q]) && vel[q] > air;
-            spd1[q] = gnd[q] ? (double)vel[q] : 1.0;
+            gnd[q]  = isfinite(spd1[q]) && spd1[q] > air;
+            spd1[q] = gnd[q] ? spd1[q] : 1.0;
             ng     += gnd[q];
         }
         if (ng == 0) { rc = fail_msg("every node is air: no velocity above air="); goto done; }
     }
-    free(vel); vel = NULL;
     if (tf_slowness_filled(&g, spd1, gnd, slo) != 0) { rc = fail_msg("out of memory"); goto done; }
     for (k = 0; k < nthr; k++) {
         if (work_alloc(&ws[k], n) != 0) { rc = fail_msg("out of memory"); goto done; }
@@ -472,7 +511,8 @@ int gb_tool_ttfield(int argc, char **argv)
     /* the output opens before the work, so a refusal there costs nothing */
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
-    if (gbcli_stamp(out, gb_tool_find("ttfield"), &a, 1, &e) != 0 || gb_copy_meta(in, out, &e) != 0) {
+    if (gbcli_stamp(out, gb_tool_find("ttfield"), &a, 1, &e) != 0 || gb_copy_meta(in, out, &e) != 0 ||
+        (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0)) {
         rc = gbcli_fail("ttfield", &e);
         goto done;
     }
@@ -503,22 +543,26 @@ int gb_tool_ttfield(int argc, char **argv)
     for (s = 0; s < nsta; s++) {
         int      th = 0, kk, ii, jj;
         tf_work *w;
-        float   *dst;
+        size_t   o;
 
 #ifdef _OPENMP
         th = omp_get_thread_num();
 #endif
         w = &ws[th];
         code[s] = station_field(&g, w, &fs[th], spd1, slo, gnd, &p,
-                                (double)sta[3 * s], (double)sta[3 * s + 1], (double)sta[3 * s + 2]);
+                                sta_at(sta, dsta, 3 * s), sta_at(sta, dsta, 3 * s + 1), sta_at(sta, dsta, 3 * s + 2));
         nfall_all += w->nfall + fs[th].w.nfall;
         if (code[s] == 0) {
             nfill_all += tf_fill_air(&g, w->t, spd1, gnd);
-            dst = res + (size_t)s * (size_t)nout;
+            o = (size_t)s * (size_t)nout;
             for (jj = 0; jj < g.n3; jj += step)
                 for (ii = 0; ii < g.n2; ii += step)
-                    for (kk = 0; kk < g.n1; kk += step)
-                        *dst++ = (float)w->t[(int64_t)kk + (int64_t)g.n1 * ((int64_t)ii + (int64_t)g.n2 * jj)];
+                    for (kk = 0; kk < g.n1; kk += step) {
+                        double t = w->t[(int64_t)kk + (int64_t)g.n1 * ((int64_t)ii + (int64_t)g.n2 * jj)];
+
+                        if (dres != NULL) dres[o++] = t;
+                        else              res[o++]  = (float)t;
+                    }
         }
         if (a.verbose || tty) {
 #ifdef _OPENMP
@@ -538,7 +582,8 @@ int gb_tool_ttfield(int argc, char **argv)
         }
     if (rc != 0) goto done;
 
-    if (gb_write_floats(out, res, (size_t)nout * (size_t)nsta, &e) < 0) {
+    if ((dres != NULL ? gb_write_reals(out, dres, (size_t)nout * (size_t)nsta, &e)
+                      : gb_write_floats(out, res, (size_t)nout * (size_t)nsta, &e)) < 0) {
         rc = gbcli_fail("ttfield", &e);
         goto done;
     }
@@ -552,7 +597,7 @@ done:
     if (ws != NULL) for (k = 0; k < nthr; k++) work_free(&ws[k]);
     if (fs != NULL && p.fine > 0) for (k = 0; k < nthr; k++) fine_free(&fs[k]);
     free(ws); free(fs); free(code);
-    free(vel); free(spd1); free(slo); free(gnd); free(res); free(sta);
+    free(spd1); free(slo); free(gnd); free(res); free(dres); free(sta); free(dsta);
     free(g.cz); free(g.cx); free(g.cy);
     gb_close(in, &e);
     gb_close(sf, &e);

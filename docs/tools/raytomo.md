@@ -16,8 +16,9 @@ per pair on axis 2, phase velocity in m/s, zero where a pair has
 no pick; pairs= is its pairout=, n1 = 6 (master, receiver, master
 x, y, receiver x, y in metres). The map is nx= by ny= cells of
 dx= by dy= metres from the edges ox=, oy= (defaults: the stations'
-bounding box with a one-cell margin), a station outside the grid
-refusing the run. Per frequency, every pair with a pick becomes a
+bounding box with a one-cell margin, so an nx= or ny= of 1 or 2
+needs its d or o given), a station outside the grid refusing the
+run. Per frequency, every pair with a pick becomes a
 straight ray between its stations with traveltime distance over
 velocity. A straight ray is also an infinitely thin one, which
 holds only where the Fresnel zone, about sqrt(lambda r / 2), is
@@ -66,21 +67,22 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `curves.rsf` | one | float | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
+| `curves.rsf` | one | float or double | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given |
-| `nx=` | int | none | cells along x; must be given |
-| `ny=` | int | none | cells along y; must be given |
+| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given |
+| `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
+| `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |
 | `dy=` | float | the box over ny-2 | cell height, metres |
 | `ox=` | float | one cell below the box | the left edge of cell 0, metres |
@@ -107,12 +109,16 @@ named files. Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 | gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 |
+gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \
+    out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -124,7 +130,9 @@ prints:
 **The grid must be said**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 | gbraytomo pairs=pairs.rsf out=map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 |
+gbraytomo pairs=pairs.rsf out=map.rsf
 ```
 
 refuses with:

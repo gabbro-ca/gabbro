@@ -23,15 +23,17 @@ aliases rather than erring loudly, as Fomel's construction it
 follows. The last trace of each panel has no right neighbour to
 predict and is written as zero. Axes beyond the second index
 panels. The whole input is held in memory, with the output and
-any dip= field beside it. Float data only; run dd first for
-anything else.
+any dip= field beside it. Float or double data; run dd first for
+anything else. The output is double (native_double) when the
+input or dip= is double, a float one promoted, and float when
+both are float, as it always was.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | time on axis 1, trace on axis 2; stdin when no file is named |
-| `dip=dip.rsf` | one or none | float | grid slope in samples per trace, the input's exact shape and axes; or give one p= |
+| `in.rsf` | one | float or double | time on axis 1, trace on axis 2; stdin when no file is named |
+| `dip=dip.rsf` | one or none | float or double | grid slope in samples per trace, the input's exact shape and axes; or give one p= |
 
 ## Parameters
 
@@ -42,12 +44,15 @@ anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A dipping ramp at its own slope is destroyed exactly**
 
 ```sh
-gbmath n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbpwd p=0.5 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbpwd p=0.5 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

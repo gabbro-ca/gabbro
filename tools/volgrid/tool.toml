@@ -1,0 +1,178 @@
+# the volgrid tool: a field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+# Updated December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV2
+#             c18_volumes/c18_volumes.py, a maintainer's program; the
+#             thin-plate spline after Duchon (1977), Constructive Theory
+#             of Functions of Several Variables, Springer, 85-100,
+#             doi:10.1007/BFb0086566, with smoothing after Wahba (1990),
+#             Spline Models for Observational Data, SIAM,
+#             doi:10.1137/1.9781611970128.
+
+name    = "volgrid"
+summary = "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation."
+
+usage = [
+    "{gb}volgrid top=top.rsf dem=dem.rsf x0=... y0=... dx=... nx=... ny=... [ztop=1300 zbot=-4000 dz=25] [rbf=1 sig=300 maskr=600] [hang=cells] [log=y] [fillout=f.rsf] [surfout=s.rsf] field.rsf vol.rsf",
+    "{gb}volgrid top=top.rsf dem=dem25.rsf x0=-6250 y0=-6850 dx=100 nx=135 ny=135 vs.rsf vs_vol.rsf",
+]
+
+description = """
+The volumes of a joint shear-velocity inversion on a regular grid
+(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were
+made for its maps, sections and block medians. The input is a field of
+jointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior
+deviation), a cell holding it where it is finite and above zero; top=
+is jointvs's layer tops (topout=), which give each cell's surface and
+the layers' depths below it; dem= the ground's elevation in metres on
+an x and y grid of the same frame (nodata= in its header, default
+-9999, filled with the median of the other samples; a node beyond the
+DEM takes its nearest edge; one line on stderr counts the samples
+filled and one the nodes beyond it, and a DEM with no finite sample
+under the grid is refused). Each finite layer is carried onto the
+grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with
+smoothing rbf= (of the natural log when log=y), a gaussian of sig=
+metres (edges held), and left empty beyond maskr= of the nearest cell.
+The grid's columns hang from the ground: the DEM after a gaussian of
+demsig= metres, plus with hang=cells the cells' surface less the DEM
+there, carried by the spline at rawrbf= (so the columns hang where the
+inversion hung its cells), with the median depths of the cells' layers
+(the last finite layer reaching the bottom); each sample of elevation
+from ztop= to zbot= at dz= takes the layer that holds it, empty above
+the ground. Output: float, x and y on axes 1 and 2, elevation on axis
+3 (descending), zero where empty; fillout= 1 on a cell's node, 2
+interpolated, 0 empty; surfout= the ground the columns hang from.
+numpy only.
+"""
+
+references = [
+    "Duchon, J., 1977, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, in Constructive Theory of Functions of Several Variables: Springer, 85-100, doi:10.1007/BFb0086566.",
+    "Wahba, G., 1990, Spline Models for Observational Data: SIAM, doi:10.1137/1.9781611970128.",
+]
+
+[[input]]
+name   = "field.rsf"
+count  = "one"
+format = "float"
+doc    = "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin"
+
+[[example]]
+title   = "The layer tops must be given"
+cmd     = '''
+{gb}spike n1=2 n2=3 n3=3 > v.rsf
+{gb}volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf'''
+expect  = "volgrid: top= must be given"
+refuses = true
+
+[[param]]
+name = "top"
+type = "string"
+doc  = "jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given"
+
+[[param]]
+name = "dem"
+type = "string"
+doc  = "the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given"
+
+[[param]]
+name = "x0"
+type = "float"
+doc  = "the first grid node's x, metres; must be given"
+
+[[param]]
+name = "y0"
+type = "float"
+doc  = "the first grid node's y, metres; must be given"
+
+[[param]]
+name = "dx"
+type = "float"
+doc  = "the grid step in x and y, metres; must be given"
+
+[[param]]
+name = "nx"
+type = "int"
+doc  = "the grid's nodes in x; must be given"
+
+[[param]]
+name = "ny"
+type = "int"
+doc  = "the grid's nodes in y; must be given"
+
+[[param]]
+name    = "ztop"
+type    = "float"
+default = "1300"
+doc     = "the highest sample of elevation, metres"
+
+[[param]]
+name    = "zbot"
+type    = "float"
+default = "-4000"
+doc     = "the lowest sample of elevation, metres"
+
+[[param]]
+name    = "dz"
+type    = "float"
+default = "25"
+doc     = "the step of elevation, metres"
+
+[[param]]
+name    = "rbf"
+type    = "float"
+default = "1"
+doc     = "the thin-plate spline's smoothing"
+
+[[param]]
+name    = "sig"
+type    = "float"
+default = "300"
+doc     = "the gaussian after the spline, metres (0: none)"
+
+[[param]]
+name    = "maskr"
+type    = "float"
+default = "600"
+doc     = "a node farther than this from a cell is left empty, metres"
+
+[[param]]
+name    = "demsig"
+type    = "float"
+default = "100"
+doc     = "the gaussian of the DEM before it is read on the grid, metres"
+
+[[param]]
+name    = "rawrbf"
+type    = "float"
+default = "0.05"
+doc     = "hang=cells: the smoothing of the spline of the cells' surface less the DEM"
+
+[[param]]
+name    = "hang"
+type    = "string"
+default = "cells"
+doc     = "cells: the DEM corrected to the cells' surfaces; dem: the DEM itself"
+
+[[param]]
+name    = "log"
+type    = "bool"
+default = "y"
+doc     = "the spline of the natural log of the field (a positive field)"
+
+[[param]]
+name = "fillout"
+type = "string"
+doc  = "where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty"
+
+[[param]]
+name = "surfout"
+type = "string"
+doc  = "where to write the ground the columns hang from, metres"

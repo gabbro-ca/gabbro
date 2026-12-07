@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,16 +25,27 @@ recovered. The array rows follow, the P refraction at psig= and the
 grouped first-mode rows at m1sig= times the square root of their
 group's size. Writes the table and the cells jointvs reads, the
 agreement per station and band, and the table as text. numpy only.
+
+run() is the tool: typed arguments in, the table, the cells and the
+agreement out as stores held in memory and the text form as a string,
+by output name (ADR 0046, the amendment of 2026-12-01). main(argv) is
+its command line, which the C shim (tools/datavec) execs after
+validating the call against the registry: it parses, calls run() and
+writes what was asked for. What the command line prints on stderr,
+run() reports on the logger gabbro.tool.datavec.
 '''
+import os
 import sys
 
 import numpy as np
 
-from .. import cliargs
+from .. import ToolError, cliargs
 from ..io import rsf
+from ..io import store
 
-PROG  = 'datavec'
-TYPES = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
+PROG    = 'datavec'
+TYPES   = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
+OUTPUTS = ('cellsout', 'agreeout', 'textout')
 
 ## the defaults: the program's PAR, run3's rows (run5's rules off)
 PAR = {
@@ -57,17 +69,15 @@ PAR = {
 
 
 def fail(msg):
-    raise rsf.RsfError(msg)
-
-
-def say(msg):
-    print(f'{PROG}: {msg}', file=sys.stderr, flush=True)
+    raise ToolError(PROG, msg)
 
 
 ## ---------------------------------------------------------------- reading
 
 def open_rsf(path, what):
-    '''an rsf file, the refusal naming the parameter'''
+    '''an rsf file, the refusal naming the parameter, or a store as it is'''
+    if not isinstance(path, (str, os.PathLike)):
+        return store.as_store(path)
     try:
         return rsf.open(path)
     except (OSError, rsf.RsfError) as e:
@@ -75,10 +85,11 @@ def open_rsf(path, what):
 
 
 def freqs_of(f):
-    '''the frequency of every band on axis 3: coord3 when bound, else o3 + i d3'''
-    if f.ndim < 3:
+    '''the frequency of every band on axis 3: coord3 when bound (an rsf
+    file), else o3 + i d3'''
+    if len(f.axes) < 3:
         return np.array([float(f.header.get('o3', 0.0))])
-    c = f.coords[2]
+    c = f.coords[2] if hasattr(f, 'coords') else None
     if c is not None:
         return np.asarray(c, float)
     a = f.axes[2]
@@ -93,12 +104,13 @@ def read_map(path, what):
         (array, RsfFile, array): values [band, y, x] float64, the file,
                                  the band frequencies [Hz]
     '''
-    f = open_rsf(path, what)
-    if f.ndim > 3:
-        fail(f'{what} has {f.ndim} axes; a map holds x, y and band')
+    f  = open_rsf(path, what)
+    nd = len(f.axes)
+    if nd > 3:
+        fail(f'{what} has {nd} axes; a map holds x, y and band')
     n1 = f.axes[0].n
-    n2 = f.axes[1].n if f.ndim > 1 else 1
-    n3 = f.axes[2].n if f.ndim > 2 else 1
+    n2 = f.axes[1].n if nd > 1 else 1
+    n3 = f.axes[2].n if nd > 2 else 1
     a  = np.asarray(f.array, dtype='=f8').reshape(n3, n2, n1)
     return a, f, freqs_of(f)
 
@@ -106,8 +118,8 @@ def read_map(path, what):
 def same_grid(f, g, what, ref='eik='):
     '''refuse a map whose x and y axes are not the reference's'''
     for k in range(2):
-        a = f.axes[k] if f.ndim > k else rsf.Axis(1)
-        b = g.axes[k] if g.ndim > k else rsf.Axis(1)
+        a = f.axes[k] if len(f.axes) > k else rsf.Axis(1)
+        b = g.axes[k] if len(g.axes) > k else rsf.Axis(1)
         span = max(abs(a.d) * a.n, 1.0)
         if a.n != b.n or abs(a.o - b.o) > 1e-6 * span or abs(a.d - b.d) > 1e-6 * abs(a.d):
             fail(f'{what} is not on {ref}\'s grid: axis {k + 1} n={b.n} o={b.o:g} d={b.d:g} '
@@ -120,6 +132,28 @@ def read_table(path, ncol, what):
     if f.axes[0].n != ncol:
         fail(f'{what} has n1={f.axes[0].n}; it holds n1 = {ncol}')
     return np.asarray(f.array, dtype='=f8').reshape(-1, ncol)
+
+
+def read_stations(path, what):
+    '''
+    the station table: x, y and elevation [m], positive up, float64
+    [stations, 3]. The header key vertical= says what the third column
+    holds: a table of depths ("depth", what ttfield stations= reads) is
+    refused, and one that says nothing is read as elevation, as before,
+    and said on the logger (issue #371).
+    '''
+    f    = open_rsf(path, what)
+    recs = read_table(f, 3, what)
+    vert = str(f.header.get('vertical', '')).strip('"')
+    if vert == 'depth':
+        fail(f'{what} holds depth, positive down (vertical="depth" in its header), and datavec reads elevation, '
+             f'positive up; give the stations\' elevations under vertical="elevation"')
+    if vert not in ('', 'elevation'):
+        fail(f'{what} says vertical="{vert}", which is neither "elevation" nor "depth"')
+    if not vert:
+        cliargs.notes(PROG).info(f'{what} does not say whether its third column is elevation or depth '
+                                 f'(no vertical= in its header) and is taken for elevation, positive up')
+    return recs
 
 
 ## ---------------------------------------------------------------- bands
@@ -393,19 +427,43 @@ def text_line(r, cells):
     return '%-8.3f %8s %6s   %-15s %d   %-10s %-6s # %s' % (f, vs, ss, TYPES[t], m, cid, ds, src)
 
 
-def write_text(path, rows, cells, line):
-    with open(path, 'w') as o:
-        o.write('## datavec: the data vector, %d rows over %d cells\n' % (len(rows), len(cells)))
-        o.write('## %s\n' % line.lstrip('# '))
-        o.write('## f[Hz]   value   sigma_rel   type            mode   cell        depth_m\n')
-        for r in rows:
-            o.write(text_line(r, cells) + '\n')
+def text_of(rows, cells, line):
+    '''the table in the program's text form, under the history line line'''
+    return ''.join(['## datavec: the data vector, %d rows over %d cells\n' % (len(rows), len(cells)),
+                    '## %s\n' % line.lstrip('# '),
+                    '## f[Hz]   value   sigma_rel   type            mode   cell        depth_m\n']
+                   + [text_line(r, cells) + '\n' for r in rows])
+
+
+def restamp(text, line):
+    '''a text form with its history line, the second, replaced by line'''
+    first, _, rest = text.partition('\n')
+    return '%s\n## %s\n%s' % (first, line.lstrip('# '), rest.partition('\n')[2])
+
+
+def text_store(text, keys, line):
+    '''the text form as a store of its bytes: native_uchar, one axis'''
+    raw = np.frombuffer(text.encode('utf-8'), dtype=np.uint8).copy()
+    return store.MemoryStore(raw, [rsf.Axis(len(raw), 1.0, 0.0, 'text', None)], header=keys, history=[line])
+
+
+def text_from(st):
+    '''
+    The text form a text store holds.
+
+    Args:
+        st (Store): the textout store run() returns
+
+    Returns:
+        (str): the table in the program's text form
+    '''
+    return np.asarray(st[:], dtype=np.uint8).tobytes().decode('utf-8')
 
 
 ## ---------------------------------------------------------------- the tool
 
 def parse_args(argv):
-    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__)
+    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__, outputs=OUTPUTS)
 
 
 def getf(opt, name, default):
@@ -462,21 +520,48 @@ def get_pairs(opt, name):
     return out
 
 
-def par_from(opt):
-    '''the constants from the command line'''
+def args_of(opt):
+    '''the parameters of the command line that were given, typed, in
+    the order it always read them'''
+    kw = {}
+    if 'phase' in opt:
+        kw['phase'] = getlist(opt, 'phase', None)
+    if 'group' in opt:
+        kw['group'] = getlist(opt, 'group', [])
+    if 'tomoerr' in opt:
+        kw['tomoerr'] = get_pairs(opt, 'tomoerr')
+    if 'tomodrop' in opt:
+        kw['tomodrop'] = getlist(opt, 'tomodrop', [])
+    if 'onephase' in opt:
+        kw['onephase'] = getbool(opt, 'onephase', PAR['one_phase'])
+    for name in ('floorc', 'flooru', 'floorh', 'floorh2', 'agreek', 'chkmin', 'bandtol'):
+        if name in opt:
+            kw[name] = getf(opt, name, None)
+    for name in ('nmin', 'nnz'):
+        if name in opt:
+            kw[name] = geti(opt, name, None)
+    for name in ('psig', 'm1sig'):
+        if name in opt:
+            kw[name] = getf(opt, name, None)
+    return kw
+
+
+def par_of(phase, group, tomoerr, tomodrop, onephase, floorc, flooru, floorh, floorh2, agreek, nmin,
+           chkmin, nnz, psig, m1sig, bandtol):
+    '''the constants, typed; one that could never work is refused'''
     p = dict(PAR)
-    p['phase']     = getlist(opt, 'phase', None)
-    p['group']     = getlist(opt, 'group', [])
-    p['tomo_err']  = get_pairs(opt, 'tomoerr')
-    p['tomo_drop'] = getlist(opt, 'tomodrop', [])
-    p['one_phase'] = getbool(opt, 'onephase', PAR['one_phase'])
-    for key, name in (('floor_c', 'floorc'), ('floor_u', 'flooru'), ('floor_h', 'floorh'), ('floor_h2', 'floorh2'),
-                      ('agree_k', 'agreek'), ('chk_min', 'chkmin'), ('band_tol', 'bandtol')):
-        p[key] = getf(opt, name, PAR[key])
-    p['nmin']   = geti(opt, 'nmin', PAR['nmin'])
-    p['nnz']    = geti(opt, 'nnz', PAR['nnz'])
-    p['p_sig']  = getf(opt, 'psig', None)
-    p['m1_sig'] = getf(opt, 'm1sig', None)
+    p['phase']     = None if phase is None else [float(v) for v in np.atleast_1d(phase)]
+    p['group']     = [float(v) for v in np.atleast_1d(group)]
+    p['tomo_err']  = {float(b): float(e) for b, e in dict(tomoerr or {}).items()}
+    p['tomo_drop'] = [float(v) for v in np.atleast_1d(tomodrop)]
+    p['one_phase'] = bool(onephase)
+    for key, val in (('floor_c', floorc), ('floor_u', flooru), ('floor_h', floorh), ('floor_h2', floorh2),
+                     ('agree_k', agreek), ('chk_min', chkmin), ('band_tol', bandtol)):
+        p[key] = float(val)
+    p['nmin']   = int(nmin)
+    p['nnz']    = int(nnz)
+    p['p_sig']  = None if psig is None else float(psig)
+    p['m1_sig'] = None if m1sig is None else float(m1sig)
     for key, name in (('floor_c', 'floorc'), ('floor_u', 'flooru'), ('floor_h', 'floorh'), ('floor_h2', 'floorh2'),
                       ('p_sig', 'psig'), ('m1_sig', 'm1sig')):
         if p[key] is not None and not p[key] > 0:
@@ -514,12 +599,12 @@ def load(opt, par):
         fail('tomoerr= needs tomo=, the tomography')
     if maps['tomo'] is not None and not par['tomo_err']:
         fail('tomo= needs tomoerr=, the bands where the tomography is compared and its error there')
-    ax, ay = fe.axes[0], (fe.axes[1] if fe.ndim > 1 else rsf.Axis(1))
+    ax, ay = fe.axes[0], (fe.axes[1] if len(fe.axes) > 1 else rsf.Axis(1))
     if not (ax.d > 0 and ay.d > 0):
         fail('eik=\'s grid needs d1 > 0 and d2 > 0')
     maps.update(nx=ax.n, ny=ay.n, dx=ax.d, dy=ay.d, ex=ax.o - 0.5 * ax.d, ey=ay.o - 0.5 * ay.d)
 
-    recs = read_table(opt['recs'], 3, 'recs=')
+    recs = read_stations(opt['recs'], 'recs=')
     hv   = None
     if opt.get('hv'):
         hv = read_table(opt['hv'], 2, 'hv=')
@@ -540,7 +625,7 @@ def load(opt, par):
         if z.shape[0] != 1:
             fail('dem= is one plane: x on axis 1, y on axis 2')
         a1 = fd.axes[0]
-        a2 = fd.axes[1] if fd.ndim > 1 else rsf.Axis(1)
+        a2 = fd.axes[1] if len(fd.axes) > 1 else rsf.Axis(1)
         dem = (a1.o + a1.d * np.arange(a1.n), a2.o + a2.d * np.arange(a2.n), z[0])
     arr = None
     if opt.get('array'):
@@ -568,6 +653,103 @@ def load(opt, par):
     return maps, recs, hv, holes, dem, arr, mode1, lines
 
 
+INPUTS = ('eik', 'eikscat', 'eikhits', 'eikgroup', 'tomo', 'checker', 'holes', 'recs', 'hv', 'dem', 'array',
+          'mode1', 'lines')
+
+
+def run(*, eik=None, eikscat=None, eikhits=None, eikgroup=None, tomo=None, checker=None, holes=None,
+        recs=None, hv=None, dem=None, array=None, mode1=None, lines=None, phase=None, group=(),
+        tomoerr=None, tomodrop=(), onephase=False, floorc=0.05, flooru=0.08, floorh=0.10, floorh2=0.20,
+        agreek=1.0, nmin=10, chkmin=0.5, nnz=3, psig=None, m1sig=None, bandtol=0.006):
+    '''
+    The data vector of the joint inversion: eikonal and tomography
+    phase agreed cell by cell, H/V peaks and array rows.
+
+    Args:
+        eik      (str or Store): the eikonal phase velocity [m/s], zero where none: x, y, band [Hz] on axes 1 to 3
+        eikscat  (str or Store): the scatter of the phase slowness over the sources, a fraction, on eik's grid
+        eikhits  (str or Store): the sources per cell, on eik's grid
+        eikgroup (str or Store): the eikonal group velocity [m/s] on eik's grid; needed by group
+        tomo     (str or Store): the path-tomography phase velocity [m/s], non-positive where none, on eik's grid; needs tomoerr
+        checker  (str or Store): the checkerboard recovery of each cell, on eik's grid; needed by holes
+        holes    (str or Store): one plane of eik's grid, 1 where a cell without a station may enter on the tomography alone
+        recs     (str or Store): the stations: n1 = 3 (x, y, elevation [m], positive up), n2 = stations; its header key vertical says "elevation", a table that says "depth" is refused, and one without the key is taken for elevation and said
+        hv       (str or Store): per station, in recs' order: n1 = 2 (site peak [Hz], nan where none; 1 inside the reference set, 0 outside)
+        dem      (str or Store): the surface elevation [m], x on axis 1 and y on axis 2, any spacing, nan where none
+        array    (str or Store): array-scale rows in the table's form: n1 = 7, cell -1
+        mode1    (str or Store): grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group); needs lines
+        lines    (str or Store): the cells of each group: n1 = 3 (group, ix, iy)
+        phase    (list):         the bands where the eikonal phase enters [Hz]; every band of eik when None
+        group    (list):         the bands where the eikonal group enters [Hz]
+        tomoerr  (dict):         band [Hz] to the tomography's relative error there, the bands where it is compared, in order
+        tomodrop (list):         the bands whose tomography row is withheld [Hz]
+        onephase (bool):         one phase row per agreed cell and band, the tomography's
+        floorc   (float):        the relative error floor of a phase row
+        flooru   (float):        the relative error of a group row
+        floorh   (float):        the relative error of an H/V row with a station in the reference set
+        floorh2  (float):        the same without one
+        agreek   (float):        the agreement factor on the quadrature sum of the two errors
+        nmin     (int):          the sources an eikonal cell needs
+        chkmin   (float):        the checker recovery a hole cell's band needs
+        nnz      (int):          the nearest stations whose mean elevation a hole cell takes where the DEM has no value
+        psig     (float):        the relative error of a P refraction row of array; as given when None
+        m1sig    (float):        the error of a mode1 row before the square root of its group's size; the row's own when None
+        bandtol  (float):        within this two band frequencies are one band [Hz]
+
+    Returns:
+        (dict): out, the table, float64, n1 = 7 (f, value, sigma, type, mode, cell, depth), rows on axis 2; cellsout, the cells, n1 = 5 (ix, iy, x, y, surface), n2 = 0 when the vector holds array rows only; agreeout, per station and band n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted); textout, the table in the program's text form as a store of its bytes (native_uchar, n1 = its length), which text_from() turns back into the text
+
+    Raises:
+        ToolError: the refusal the command line prints
+    '''
+    notes = cliargs.notes(PROG)
+    ins   = dict(eik=eik, eikscat=eikscat, eikhits=eikhits, eikgroup=eikgroup, tomo=tomo, checker=checker,
+                 holes=holes, recs=recs, hv=hv, dem=dem, array=array, mode1=mode1, lines=lines)
+    par   = par_of(phase, group, tomoerr, tomodrop, onephase, floorc, flooru, floorh, floorh2, agreek, nmin,
+                   chkmin, nnz, psig, m1sig, bandtol)
+    maps, xyz, hvp, hol, dz, arr, m1, lin = load(ins, par)
+    res   = assemble(maps, xyz, hvp, hol, dz, arr, m1, lin, par)
+    rows, cells, cnt = res['rows'], res['cells'], res['counts']
+    if not rows:
+        fail('no row: no cell and band carries a datum')
+    call  = {k: None if v is None else cliargs.name_of(v) for k, v in ins.items()}
+    call.update(phase=par['phase'], group=par['group'] or None,
+                tomoerr=','.join(f'{cliargs.spell(b)}:{cliargs.spell(e)}'
+                                 for b, e in par['tomo_err'].items()) or None,
+                tomodrop=par['tomo_drop'] or None, onephase=par['one_phase'], floorc=par['floor_c'],
+                flooru=par['floor_u'], floorh=par['floor_h'], floorh2=par['floor_h2'], agreek=par['agree_k'],
+                nmin=par['nmin'], chkmin=par['chk_min'], nnz=par['nnz'], psig=par['p_sig'],
+                m1sig=par['m1_sig'], bandtol=par['band_tol'])
+    line  = cliargs.stamp_call(PROG, call)
+    for msg in res['log']:
+        notes.info(msg)
+    notes.info('rows: %d: tomography phase %d at station cells and %d at hole cells, eikonal phase %d, group %d, '
+               'H/V %d, array %d, grouped %d' % (len(rows), cnt['tomo'], cnt['hole'], cnt['eik'], cnt['group'],
+                                                 cnt['hvsr'], cnt['array'], cnt['mode1']))
+    notes.info('removed: tomodrop= withheld %d tomography rows at station cells and %d at hole cells; onephase= '
+               'left out %d eikonal rows' % (cnt['drop_tomo'], cnt['drop_hole'], cnt['one_phase']))
+    n_used = len({r[5] for r in rows if r[5] >= 0})
+    notes.info('the vector: %d rows over %d cells, of which %d carry rows' % (len(rows), len(cells), n_used))
+    keys = {'datavec_rows': str(len(rows)), 'datavec_cells': str(len(cells))}
+    a    = res['agree']
+    fr   = maps['freqs']
+    ak   = dict(keys, datavec_bands=','.join('%g' % v for v in fr))
+    return {
+        'out': store.MemoryStore(np.array([r[:7] for r in rows], float),
+                                 [rsf.Axis(7, 1.0, 0.0, 'f, value, sigma, type, mode, cell, depth', None),
+                                  rsf.Axis(len(rows), 1.0, 0.0, 'row', None)], header=keys, history=[line]),
+        'cellsout': store.MemoryStore(np.array(cells, float).reshape(-1, 5),
+                                      [rsf.Axis(5, 1.0, 0.0, 'ix, iy, x, y, surface', None),
+                                       rsf.Axis(len(cells), 1.0, 0.0, 'cell', None)], header=keys, history=[line]),
+        'agreeout': store.MemoryStore(a, [rsf.Axis(8, 1.0, 0.0, 'c_e, s, n, c_t, checker, ratio, spread, admitted',
+                                                   None),
+                                          rsf.Axis(len(fr), fr[1] - fr[0] if len(fr) > 1 else 1.0, fr[0], 'band',
+                                                   'Hz'),
+                                          rsf.Axis(len(a), 1.0, 0.0, 'station', None)], header=ak, history=[line]),
+        'textout': text_store(text_of(rows, cells, line), keys, line),
+    }
+
+
 def main(argv):
     try:
         opt, pos = parse_args(argv)
@@ -579,48 +761,23 @@ def main(argv):
             fail('takes no positional input: the maps and tables are named (eik=, recs=, ...)')
         if out in (None, '-', ''):
             fail('the table is written to a named file: out=table.rsf or a positional')
-        par = par_from(opt)
-        maps, recs, hv, holes, dem, arr, mode1, lines = load(opt, par)
-        res  = assemble(maps, recs, hv, holes, dem, arr, mode1, lines, par)
-        rows, cells, cnt = res['rows'], res['cells'], res['counts']
-        if not rows:
-            fail('no row: no cell and band carries a datum')
+        kw = args_of(opt)
+        kw.update({k: opt[k] for k in INPUTS if k in opt})
+        with cliargs.notes_on_stderr(PROG):
+            res = run(**kw)
         line = cliargs.stamp(PROG, opt, [])
-        for l in res['log']:
-            say(l)
-        say('rows: %d: tomography phase %d at station cells and %d at hole cells, eikonal phase %d, group %d, '
-            'H/V %d, array %d, grouped %d' % (len(rows), cnt['tomo'], cnt['hole'], cnt['eik'], cnt['group'],
-                                              cnt['hvsr'], cnt['array'], cnt['mode1']))
-        say('removed: tomodrop= withheld %d tomography rows at station cells and %d at hole cells; onephase= left '
-            'out %d eikonal rows' % (cnt['drop_tomo'], cnt['drop_hole'], cnt['one_phase']))
-        n_used = len({r[5] for r in rows if r[5] >= 0})
-        say('the vector: %d rows over %d cells, of which %d carry rows' % (len(rows), len(cells), n_used))
-        tab  = np.array([r[:7] for r in rows], float)
-        keys = {'datavec_rows': str(len(rows)), 'datavec_cells': str(len(cells))}
-        with rsf.create(out, [rsf.Axis(7, 1.0, 0.0, 'f, value, sigma, type, mode, cell, depth', None),
-                              rsf.Axis(len(rows), 1.0, 0.0, 'row', None)],
-                        data_format='native_double', history=line, keys=keys, pack=pack) as w:
-            w.array[:] = tab
+        store.write(out, res['out'], history=line, pack=pack)
         if opt.get('cellsout'):
-            if not cells:
+            if not res['cellsout'].axes[1].n:
                 fail('cellsout=: no cell, the vector holds array rows only')
-            with rsf.create(opt['cellsout'], [rsf.Axis(5, 1.0, 0.0, 'ix, iy, x, y, surface', None),
-                                              rsf.Axis(len(cells), 1.0, 0.0, 'cell', None)],
-                            data_format='native_double', history=line, keys=keys, pack=pack) as w:
-                w.array[:] = np.array(cells, float)
+            store.write(opt['cellsout'], res['cellsout'], history=line, pack=pack)
         if opt.get('agreeout'):
-            a  = res['agree']
-            fr = maps['freqs']
-            ak = dict(keys, datavec_bands=','.join('%g' % v for v in fr))
-            with rsf.create(opt['agreeout'], [rsf.Axis(8, 1.0, 0.0, 'c_e, s, n, c_t, checker, ratio, spread, admitted', None),
-                                              rsf.Axis(len(fr), fr[1] - fr[0] if len(fr) > 1 else 1.0, fr[0], 'band', 'Hz'),
-                                              rsf.Axis(len(a), 1.0, 0.0, 'station', None)],
-                            data_format='native_double', history=line, keys=ak, pack=pack) as w:
-                w.array[:] = a
+            store.write(opt['agreeout'], res['agreeout'], history=line, pack=pack)
         if opt.get('textout'):
-            write_text(opt['textout'], rows, cells, line)
+            with open(opt['textout'], 'w') as o:
+                o.write(restamp(text_from(res['textout']), line))
         return 0
-    except rsf.RsfError as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

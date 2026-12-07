@@ -15,7 +15,7 @@ response and transformed back, so the filter is zero phase and
 moves no event. flo= cuts below itself, |H| =
 1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts
 above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is
-a high-pass or low-pass, both are a bandpass, and a corner sits
+a high-pass or low-pass, both are a bandpass, and a corner is
 where the response is 1/sqrt(2). nlo= and nhi= are the orders,
 4 unless said, and steeper is closer to a wall. A call with
 neither corner, a corner at or past the Nyquist 1/(2 d1), or
@@ -31,39 +31,44 @@ zero-pads each trace to a fast length at least n plus the filter's
 effective length L and trims back, so the product is the linear
 convolution. L is the time the slowest corner's envelope,
 exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the
-magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real
+magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real
 axis), and at least n for an odd nlo=, whose |f|^n kink at zero
 frequency leaves a tail falling only as a power of t. The linear
 convolution of a trace that starts or ends away from zero still has
 an edge transient from that truncation; detrend or taper first for
 that. pad=n, the default, keeps the circular product. Traces
 stream through block by block, so the input may be larger than
-memory. Float data only; run dd first for anything else.
+memory. Float or double data; run dd first for anything else.
+The transform is double either way, and the output keeps the
+input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `flo=` | float | none | low corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut below it; the response is 1/sqrt(2) there |
-| `fhi=` | float | none | high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must sit below the Nyquist 1/(2 d1) |
+| `fhi=` | float | none | high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must be below the Nyquist 1/(2 d1) |
 | `nlo=` | int | 4 | order of the low cut; steeper is closer to a wall |
 | `nhi=` | int | 4 | order of the high cut |
 | `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A cosine exactly at the high corner drops to 1/sqrt(2)**
 
 ```sh
-gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbbandpass fhi=0.25 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" |
+gbbandpass fhi=0.25 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

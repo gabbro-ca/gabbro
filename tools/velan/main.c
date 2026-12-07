@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -47,6 +48,57 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* sample k of a buffer held as float (fv) or as double (dv, the other
+ * NULL), read as a double. */
+static double get(const float *fv, const double *dv, int64_t k)
+{
+    return dv != NULL ? dv[k] : (double)fv[k];
+}
+
+/* and written: a float buffer takes the value narrowed by a cast, the
+ * narrowing the tool has always written. */
+static void put(float *fv, double *dv, int64_t k, double x)
+{
+    if (dv != NULL) dv[k] = x;
+    else            fv[k] = (float)x;
+}
+
+/* running sums of stk^2 (hx, tx) and of nrg (hy, ty) inside blocks of
+ * w samples: h* forward from each block's start, t* back from its end,
+ * the axis end closing the last block. */
+static void block_sums(const double *stk, const double *nrg, int n1,
+                       int64_t w, double *hx, double *hy, double *tx,
+                       double *ty)
+{
+    int64_t b, e, i;
+
+    for (b = 0; b < n1; b = e) {
+        e     = b + w < n1 ? b + w : n1;
+        hx[b] = stk[b] * stk[b];
+        hy[b] = nrg[b];
+        for (i = b + 1; i < e; i++) {
+            hx[i] = hx[i - 1] + stk[i] * stk[i];
+            hy[i] = hy[i - 1] + nrg[i];
+        }
+        tx[e - 1] = stk[e - 1] * stk[e - 1];
+        ty[e - 1] = nrg[e - 1];
+        for (i = e - 2; i >= b; i--) {
+            tx[i] = tx[i + 1] + stk[i] * stk[i];
+            ty[i] = ty[i + 1] + nrg[i];
+        }
+    }
+}
+
+/* the sum over [lo, hi], at most w samples, from those samples' terms
+ * alone: the tail of one block and the head of the next, or inside
+ * one block a head from its start or a tail to the axis end. */
+static double win_sum(const double *h, const double *t, int64_t lo,
+                      int64_t hi, int64_t w)
+{
+    if (lo / w != hi / w) return t[lo] + h[hi];
+    return lo % w == 0 ? h[hi] : t[lo];
+}
+
 int gb_tool_velan(int argc, char **argv)
 {
     gb_args   a;
@@ -55,15 +107,19 @@ int gb_tool_velan(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double gather's samples */
+    double   *dres = NULL;      /* its panel */
     double   *stk  = NULL;
     double   *nrg  = NULL;
     double   *pfx  = NULL;
     double   *pfy  = NULL;
+    double   *tlx  = NULL;      /* a double gather's block tails */
+    double   *tly  = NULL;
     gb_axis   ax1, ax2, vax;
     char      unit_buf[128];
     double    v0, dv;
-    int       nv, rect, n1, n2, i, j, k;
-    int64_t   total, nrest, rest;
+    int       nv, rect, n1, n2, i, j, k, dbl;
+    int64_t   total, nrest, rest, w;
     ssize_t   got;
     int       rc = 0;
 
@@ -116,12 +172,11 @@ int gb_tool_velan(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("velan", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("velan", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to carry offsets");
         goto done;
@@ -156,30 +211,42 @@ int gb_tool_velan(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof *ddat : sizeof *data)) {
         rc = fail_msg("the input holds nothing to scan");
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dres = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *dres);
+        tlx  = malloc((size_t)n1 * sizeof *tlx);
+        tly  = malloc((size_t)n1 * sizeof *tly);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        res  = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
+    }
     stk   = malloc((size_t)n1 * sizeof *stk);
     nrg   = malloc((size_t)n1 * sizeof *nrg);
     pfx   = malloc(((size_t)n1 + 1) * sizeof *pfx);
     pfy   = malloc(((size_t)n1 + 1) * sizeof *pfy);
-    if (data == NULL || res == NULL || stk == NULL || nrg == NULL ||
-        pfx == NULL || pfy == NULL) {
+    if ((dbl ? ddat == NULL || dres == NULL || tlx == NULL || tly == NULL
+             : data == NULL || res == NULL) ||
+        stk == NULL || nrg == NULL || pfx == NULL || pfy == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("velan", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
         goto done;
     }
+    gbcli_warn_trace_axis(in, "velan");
 
+    w = 2 * (int64_t)rect - 1;
     for (rest = 0; rest < nrest; rest++) {
         for (k = 0; k < nv; k++) {
             double v = v0 + (double)k * dv;
@@ -191,8 +258,8 @@ int gb_tool_velan(int argc, char **argv)
                 nrg[i] = 0.0;
             }
             for (j = 0; j < n2; j++) {
-                const float *src = data + (rest * n2 + j) * n1;
-                double       x   = ax2.o + (double)j * ax2.d;
+                const int64_t at = (rest * n2 + j) * n1;
+                double        x  = ax2.o + (double)j * ax2.d;
 
                 for (i = 0; i < n1; i++) {
                     double t0 = ax1.o + (double)i * ax1.d;
@@ -207,19 +274,27 @@ int gb_tool_velan(int argc, char **argv)
                     m = (int)p;
                     if (m > n1 - 2) m = n1 - 2;
                     f = p - (double)m;
-                    s = (1.0 - f) * (double)src[m]
-                      + f         * (double)src[m + 1];
+                    s = (1.0 - f) * get(data, ddat, at + m)
+                      + f         * get(data, ddat, at + m + 1);
                     stk[i] += s;
                     nrg[i] += s * s;
                 }
             }
 
-            /* windowed semblance via prefix sums, the window clipped
-             * at the ends of the axis. */
-            pfx[0] = pfy[0] = 0.0;
-            for (i = 0; i < n1; i++) {
-                pfx[i + 1] = pfx[i] + stk[i] * stk[i];
-                pfy[i + 1] = pfy[i] + nrg[i];
+            /* windowed semblance, the window clipped at the ends of
+             * the axis. A float gather's window sums are differences
+             * of prefix sums, as they always were. A double gather's
+             * add the window's own terms only, through running sums
+             * inside blocks of the window's length, so a quiet window
+             * after a loud one keeps double accuracy. */
+            if (dbl) {
+                block_sums(stk, nrg, n1, w, pfx, pfy, tlx, tly);
+            } else {
+                pfx[0] = pfy[0] = 0.0;
+                for (i = 0; i < n1; i++) {
+                    pfx[i + 1] = pfx[i] + stk[i] * stk[i];
+                    pfy[i + 1] = pfy[i] + nrg[i];
+                }
             }
             for (i = 0; i < n1; i++) {
                 int64_t lo  = (int64_t)i - rect + 1;
@@ -228,10 +303,15 @@ int gb_tool_velan(int argc, char **argv)
 
                 if (lo < 0)      lo = 0;
                 if (hi > n1 - 1) hi = n1 - 1;
-                ssq   = pfx[hi + 1] - pfx[lo];
-                nrg_w = (double)n2 * (pfy[hi + 1] - pfy[lo]);
-                res[(rest * nv + k) * n1 + i] =
-                    nrg_w > 0.0 ? (float)(ssq / nrg_w) : 0.0f;
+                if (dbl) {
+                    ssq   = win_sum(pfx, tlx, lo, hi, w);
+                    nrg_w = (double)n2 * win_sum(pfy, tly, lo, hi, w);
+                } else {
+                    ssq   = pfx[hi + 1] - pfx[lo];
+                    nrg_w = (double)n2 * (pfy[hi + 1] - pfy[lo]);
+                }
+                put(res, dres, (rest * nv + k) * n1 + i,
+                    nrg_w > 0.0 ? ssq / nrg_w : 0.0);
             }
         }
     }
@@ -260,9 +340,11 @@ int gb_tool_velan(int argc, char **argv)
         rc = gbcli_fail("velan", &e);
         goto done;
     }
-    if (gb_write_floats(out, res,
-                        (size_t)nrest * (size_t)n1 * (size_t)nv,
-                        &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres,
+                              (size_t)nrest * (size_t)n1 * (size_t)nv, &e)
+             : gb_write_floats(out, res,
+                               (size_t)nrest * (size_t)n1 * (size_t)nv,
+                               &e)) < 0) {
         rc = gbcli_fail("velan", &e);
         goto done;
     }
@@ -270,10 +352,14 @@ int gb_tool_velan(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     free(stk);
     free(nrg);
     free(pfx);
     free(pfy);
+    free(tlx);
+    free(tly);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("velan", &e);

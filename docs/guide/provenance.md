@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-05 21:15 MST
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -31,8 +31,8 @@ same blocks run against the stubbed scheduler of
 Most of the page uses one small flow, a quality-control step on
 windowed data. Eight windows of a signal whose amplitude grows from
 one window to the next are raw data the flow reads; `winselect` keeps
-the quieter half and writes which windows survived to a side output
-through `keepout=`, `stack` sums the survivors into a split output,
+the quieter half and writes which windows it kept to a side output
+through `keepout=`, `stack` sums the kept windows into a split output,
 and a python action counts them:
 
 <!-- run -->
@@ -84,7 +84,7 @@ The normative table of its keys is `docs/specs/gabbro-prov-1.md`, and
 tutorial 5 reads one field by field; here we say why it has the shape
 it has.
 
-- **It sits beside the output, not in the cache.** `.gabbro/cache.db`
+- **It is beside the output, not in the cache.** `.gabbro/cache.db`
   is the engine's working memory for one flow directory; the sidecar
   goes wherever the output goes. `gb lineage` and `gb repro` read
   sidecars and never the cache, so a directory of results carries its
@@ -92,8 +92,10 @@ it has.
   recording, and the sidecars, with no outputs and no cache.
 - **It holds the parts of the key, not only the key.** A key says that
   something changed; its parts say what. Each tool is recorded by
-  name and version (`tool_id`) and by the digest of what ran
-  (`tool_hash`), per stage for a pipeline; the parameters are the
+  name and version (`tool_id`) and by the digest of what it was built
+  from (`tool_hash`, `build-` and the build hash its `--describe`
+  reports; the digest of its binary for a tool that reports none),
+  per stage for a pipeline; the parameters are the
   canonical ones, every default filled in, so a default changed later
   cannot change what an old record means; and each input is recorded
   by path and digest. That is what lets `gb repro` name a parameter,
@@ -126,7 +128,13 @@ out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb
   `elapsed_s`, and `host`, and on a cluster `slurm_job` and
   `max_rss_mb`, say where and when, are in no key, and are never
   compared by `gb repro`: a result made on a cluster reproduces on a
-  laptop.
+  laptop of the same kind of processor. Across kinds it may not, bit
+  for bit: a compiler for arm64 (an Apple-silicon Mac) fuses a
+  multiply and an add into one rounding where one for x86-64 (most
+  clusters) rounds twice, so the numerical tools can write outputs
+  that differ in their last bits, and `gb repro` then reports them as
+  differing. The difference is in the rounding, not in the method,
+  and the values agree to that.
 - **It describes the bytes beside it and nothing else.** A task that
   fails removes its output, its binary, and its sidecar together, and
   `gb clean` removes all three, so a sidecar never describes a result
@@ -141,7 +149,7 @@ out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb
 Every tool also writes one line into the header of what it writes,
 `# tool version params < inputs`, after the lines of its input
 (`docs/guide/data-model.md` has the grammar). The line travels inside
-the file, so it survives the copy that loses a sidecar, and it carries
+the file, so it is still there after the copy that loses a sidecar, and it carries
 no clock, user, or directory, so the same command writes the same
 bytes. It exists for the day the sidecar is gone: it still says which
 tools made the file, with which parameters, from which named inputs.
@@ -159,10 +167,10 @@ mv ../aside/*.prov.json out/
 
 <!-- expect -->
 ```text
-# math 0.1.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
-# noise 0.1.0 seed:3 var:0.1 < -
-# winselect 0.1.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
-# stack 0.1.0 axis:3 < out/kept.rsf
+# math 1.0.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
+# noise 1.0.0 seed:3 var:0.1 < -
+# winselect 1.0.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
+# stack 1.0.0 axis:3 < out/kept.rsf
 data/windows.rsf  math|noise           header history, no sidecar
 out/kept.rsf      winselect            sidecar: task kept
 out/stack.rsf     math|noise|winselect|stack header history, no sidecar
@@ -266,7 +274,8 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-ids=$(python3 -c "import json; print(','.join(json.load(open('.gabbro/slurm_jobs.json'))['jobs'].values()))")
+ids=$(python3 -c "import json; print(','.join(
+    json.load(open('.gabbro/slurm_jobs.json'))['jobs'].values()))")
 while squeue -h -j "$ids" 2>/dev/null | grep -q .; do sleep 5; done
 gb plan
 ```
@@ -274,7 +283,7 @@ gb plan
 <!-- output -->
 ```text
 submitted 2 job(s): raw=159 smooth=160
-logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ok    raw
 ok    smooth
 0 of 2 task(s) would run
@@ -324,7 +333,7 @@ print({k: prov.get(k) for k in ('host', 'slurm_job', 'max_rss_mb')})
 ```
 
 None of the three is in the key or compared by `gb repro`, so the
-cluster's results reproduce on the machine we are sitting at, under
+cluster's results reproduce on the machine in front of us, under
 the local pool:
 
 <!-- run -->
@@ -432,7 +441,7 @@ for a different reason: a parameter names it. A file a parameter
 names inside the flow directory, and that is not a declared output,
 is copied into the scratch tree rather than linked, since a tool may
 read it (a table, `fold=`) or write it (`keepout=`), and a copy serves
-both: a read finds the same bytes, and a write lands in the copy, not
+both: a read finds the same bytes, and a write goes to the copy, not
 in the original.
 
 ### Side outputs and split outputs
@@ -448,7 +457,8 @@ between the flow directory and the scratch tree:
 
 <!-- run -->
 ```sh
-grep -h '^in=' out/stack.rsf .gabbro/repro-*/out/stack.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+grep -h '^in=' out/stack.rsf .gabbro/repro-*/out/stack.rsf |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
 ```
 
 <!-- output -->
@@ -468,7 +478,8 @@ orphans` finds them:
 <!-- run -->
 ```sh
 rm -rf .gabbro/repro-*
-gb orphans | grep -A1 '/.gabbro/repro-' | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
+gb orphans | grep -A1 '/.gabbro/repro-' |
+    sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
 ```
 
 <!-- output -->
@@ -499,7 +510,9 @@ refusal is one sentence, exit 2, with no scratch tree left behind:
 
 <!-- run -->
 ```sh
-sed -i.bak "s|keepout='out/kept-index.rsf'|keepout=str(Path('out/kept-index.rsf').absolute())|" flow.py
+old="keepout='out/kept-index.rsf'"
+new="keepout=str(Path('out/kept-index.rsf').absolute())"
+sed -i.bak "s|$old|$new|" flow.py
 gb repro || echo "exit $?"
 mv flow.py.bak flow.py
 mkdir -p ../busy && touch ../busy/x
@@ -726,13 +739,16 @@ short:
 
 A different build of the tools is in the record, as `tool_hash`, and
 does not by itself fail a reproduction: the verdict follows the bytes,
-and the moved digest is a note. We checked by holding tutorial 5's
-result to a copy of `gb` that differs from the one that made it by one
-appended byte (not a block the runner repeats; one line of the
+and the moved hash is a note. A tool's `tool_hash` is its build hash
+(ADR 0076), which moves with its own source, the shared C code, the
+compiler and the flags, and not with the bytes of `gb` alone. We
+checked by running a flow of two tasks (`spike`, then `window`) with
+one build of the tools and holding it to a build of the same tree made
+with `CFLAGS=-O1` (not a block the runner repeats; one line of the
 report):
 
 ```text
-reproduced    figure    the bytes agree although the key moved: stage 1 (grey): tool_hash 499ff4dab255 -> 4ba87eade733: the grey binary changed since the record
+reproduced    win  the bytes agree although the key moved: stage 1 (window): tool_hash build-e86c69 -> build-383971: the window build (its source, compiler or flags) changed since the record
 ```
 
 That is why the core version belongs in a citation beside the flow

@@ -1,6 +1,62 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-06 07:02 MST
+
+**Change of 2026-12-06 01:36 MST, issue #70, ruled by the maintainer on
+2026-12-03: `nfac=`, a floor in units of the panel's noise floor.**
+`pickpanel` ended a curve only where the pick fell below `qmin=` times
+the panel's global maximum, a floor that scales down with a weak
+panel (D7). `qmin=` keeps its meaning, and `nfac=` beside it ends the
+curve where the pick falls below `nfac=` times $1/\sqrt{m}$, the
+noise floor of a coherence panel of $m$ live traces (sect. 3); the
+larger of the two floors decides. Its default is 0, no floor, so a
+call without it writes what it wrote. The floor belongs to a
+coherence: `nfac=` is refused on a panel made with `norm=n` or with
+`fnorm=y`, and on one whose header gives no $m$. So that `pickpanel`
+can tell, `dispersion` now writes `dispersion_norm=` and
+`dispersion_fnorm=` beside `dispersion_live=` (sect. 2), two header
+keys more on every panel and nothing else changed in it. S2 has the
+test.
+
+**Change of 2026-12-05 23:54 MST, issue #372, ruled by the maintainer on
+2026-12-05: an axis 2 with no unit is read as offsets, and said.**
+Without `x=`, `dispersion` took the offsets from `o2` and `d2` and
+looked at nothing else, so one master of a `noisecorr` volume, whose
+axis 2 counts receivers (`label2="Receiver"`, `d2=1`, no unit), was
+imaged at offsets of 0, 1, 2 with nothing said, every velocity too
+small by the station spacing. Such an axis is still read as the
+offsets, and the run and its output are what they were; one line on
+stderr now names the axis as it is and says to give the offsets with
+`x=` (sect. 2). An axis 2 that carries a unit says nothing, as before.
+S1 has the test.
+
+**Change of 2026-12-05 17:57 MST, issue #269, ruled by the maintainer on
+2026-12-05: `refout=`, the curve as `ref=` reads it.** `pickpanel`
+wrote its curve on the panel's frequency axis, one velocity per bin,
+and `pickdisp`, `ftan` and `eikonal` read a reference as (frequency,
+velocity) pairs, $n_1 = 2$, so the curve picked here reached `ref=`
+only through a conversion of the user's own, which broke where a bin
+had no pick. `refout=` now writes the same curve as those pairs (sect.
+3): a bin outside the curve is left out, and each frequency is its
+bin's on axis 1. Pairs carry one curve, so `refout=` takes one panel
+and refuses an input of more. The main output is the same to the byte
+with `refout=` and without, but for the history line that names it,
+and a run without it writes what it wrote before; S2 has the test.
+
+**Change of 2026-12-04 17:54 MST, issue #195: `dispersion` takes
+double.** Its gather and `x=` may be float or double (sect. 2). A
+double gather is held, its offsets and panel kept, and `fnorm=`
+divided, in double, and the output is double; a float gather keeps
+its float panel, as before, and writes the same bytes. `x=` is a
+table of offsets: a double one is held as double, and its type
+does not set the output's.
+
+**Change of 2026-12-04 17:50 MST, issue #195: `beamsteer` takes
+double.** Its input and `recs=` may be float or double (sect. 4).
+A double input is held, and its panels summed, in double, and the
+output is double; a float input sums float panels under `stack=y`,
+as before, and writes the same bytes. `recs=` is a table of
+coordinates, so its type does not set the output's.
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -84,15 +140,24 @@ Magrini and others 2022) is handoff item 5, not this one.
 
 ## 2. `dispersion`, the phase-shift transform
 
-Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
+Input: a gather, float or double, `n1` = time ($\Delta t = d_1$), `n2` =
 traces at offsets $x_j$. Time runs from the source: a gather whose
 axis 1 starts before zero ($o_1 < 0$, a two-sided lag gather) is
 refused, naming `window min1=0` (added 2026-09-26, the first
 review's 3.10); `offsets=` (D1; `side=` is its alias) picks
 offsets by sign, not a correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
-when `x=` names a float file of `n1` = `n2` values, from that file,
+when `x=` names a float or double file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
-`offset_gather` line needs no resampling. Offsets are taken as
+`offset_gather` line needs no resampling. Without `x=`, an axis 2 that
+carries no unit is not known to hold offsets: a correlation volume's
+`Receiver` and `Master` axes and the `Trace` axis of a SEG-Y read
+count traces, with `d2=1` and no unit. It is read as the offsets all
+the same, never refused, and one line on stderr names the file and the
+axis as it is (`label2`, `o2`, `d2`) and says to give one offset per
+trace with `x=`; exit status and output are those of a run without the
+line. An axis 2 that carries a unit is taken for offsets in that unit
+whatever its label, and `x=` given, nothing is said (added 2026-12-05,
+issue #372, ruled by the maintainer the same day). Offsets are taken as
 $|x_j|$: a wave that left the (virtual) source arrives at $|x|/c$
 whichever side it is on, and the acausal side of a virtual-shot
 gather, once the flow has windowed the lags it wants, is the same
@@ -111,7 +176,10 @@ $n_2$, dead traces included), so a mode travelling at $c$ has its
 per-trace phase ramps undone and sums to one over the traces
 present, and everything else sums to less. The fewest $m(\omega)$
 over the band is written to the output header as
-`dispersion_live=`. With the
+`dispersion_live=`, and beside it `dispersion_norm=` and
+`dispersion_fnorm=`, each `y` or `n` as `norm=` and `fnorm=` were
+used (added 2026-12-06 01:36 MST, issue #70), so that a reader of the panel knows
+whether it is a coherence. With the
 forward transform's $e^{-i\omega t}$ sign, a delay of $|x|/c$
 carries $e^{-i\omega |x|/c}$ and the compensating factor is
 $e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
@@ -131,7 +199,9 @@ band), `vmin=`, `vmax=`, `nv=` (required, the phase-velocity axis,
 uniform in velocity, `o2 = vmin`, `d2 = (vmax - vmin)/(nv - 1)`,
 label `Velocity`, unit copied from the offset unit per second,
 `km/s` when the offsets are in `km` and axis 1 in `s`). Output:
-float, `n1` = frequency bins in the band (`o1`, `d1` from the FFT,
+the gather's type, not `x=`'s (float or double; a double gather's
+panel is kept and `fnorm=` divided in double, added 2026-12-04,
+issue #195), `n1` = frequency bins in the band (`o1`, `d1` from the FFT,
 label `Frequency`, unit `Hz`), `n2` = phase velocity. The FFT
 length is `n1` of the input; `pad=` zero-pads to a longer length
 for a finer frequency axis. The tool never gains, mutes, or
@@ -149,18 +219,68 @@ bin in each direction at which the maximum within the corridor
 falls below `qmin=` (default 0, a fraction of the panel's global
 maximum) ends the curve on that side. Outside the curve the pick
 is written as zero. `vmin=`/`vmax=` narrow the search band further
-than the panel. Output: float, `n1` = the panel's frequency axis,
+than the panel.
+
+`nfac=` (default 0; added 2026-12-06 01:36 MST, issue #70, D7) is a second floor
+beside `qmin=`, in units of the panel's own noise floor. A panel made
+with `norm=y` and without `fnorm=` is a coherence in $[0, 1]$, and
+the sum of $m$ whitened traces with unrelated phases has a magnitude
+near $1/\sqrt{m}$ after the division by $m$, so that is where noise
+lies whatever the panel's maximum is. With `nfac=` above zero the
+curve also ends at the first bin whose corridor maximum is below
+$\mathrm{nfac}/\sqrt{m}$, $m$ being `dispersion_live=` of the panel's
+header, the fewest live traces at any frequency, which gives the
+highest floor of the band. The cut is the larger of the two floors,
+
+$$q_\mathrm{cut} = \max\left(\mathrm{qmin}\cdot\max P,\thinspace \frac{\mathrm{nfac}}{\sqrt{m}}\right),$$
+
+and the seed must clear it, as it must clear `qmin=`. `nfac=0` sets no
+floor and reads no key, so a call without it is unchanged. What each
+normalization does:
+
+- `norm=y`, `fnorm=n` (`dispersion_norm=y`, `dispersion_fnorm=n`): the
+  floor is $1/\sqrt{m}$, and `nfac=` applies.
+- `norm=n` (`dispersion_norm=n`): the panel is in the data's units.
+  Its noise level is the root mean square amplitude of the traces
+  over $\sqrt{m}$, which the panel does not carry, so $1/\sqrt{m}$
+  has no meaning there and `nfac=` is refused in one line, which names
+  `qmin=`.
+- `fnorm=y` (`dispersion_fnorm=y`): every frequency row is divided by
+  its own maximum, so the floor of each row is $1/\sqrt{m}$ over a
+  maximum the panel no longer holds, and `nfac=` is refused in one
+  line.
+- No `dispersion_live=`, or one below 1: there is no $m$, and `nfac=`
+  is refused in one line that names the key and `put`.
+- `dispersion_live=` and no `dispersion_norm=` (a panel written before
+  the key existed): the panel is read as `norm=y`, and one line on
+  stderr says so. A `dispersion_fnorm=` that is absent is read as `n`.
+
+`nfac=` belongs to `method=guided` and is refused under
+`method=ridge`, which ends on `bfac=` and `bmin=`.
+
+Output: float, `n1` = the panel's frequency axis,
 one velocity per bin; `qout=` writes the panel value at the pick,
-the curve's quality, same axis. This is the guided-maximum picker
-of every MASW practice, MASWaves included, made automatic by the
-corridor; it is not a Viterbi path and claims no optimality
-(sect. 9, D3).
+the curve's quality, same axis. `refout=` writes the same curve,
+under either method, as the (frequency, velocity) pairs `ref=` of
+`pickdisp`, `ftan` and `eikonal` reads: float, $n_1 = 2$, $n_2$ the
+bins on the curve, a bin outside it left out, and the frequency of bin
+$k$ that of the panel's axis 1, $o_1 + k\thinspace d_1$. Pairs carry
+one curve, so with `refout=` the input is one panel, and one of more
+panels is refused in one line (issue #269). The main output of one
+panel is itself read as `ref=` by the three, a curve on its frequency
+axis in Hz with the zeros left out, to the bytes the pairs give
+(added 2026-12-06 01:25 MST, issue #358; docs/specs/two-station-v1.md
+D9). This is the
+guided-maximum picker of every MASW practice, MASWaves included,
+made automatic by the corridor; it is not a Viterbi path and claims
+no optimality (sect. 9, D3).
 
 ## 4. `beamsteer`, the plane-wave dip spectrum
 
 Input: the windowed volume of the QC chain, `n1` = time, `n2` =
-receivers, `n3` = windows, plus `recs=` as the correlator takes it
-(float, `n1 = 2`, x then y in metres, `n2` = receivers). A plane
+receivers, `n3` = windows, float or double, plus `recs=` laid out
+as the correlator takes it (`n1 = 2`, x then y in metres, `n2` =
+receivers), float or double. A plane
 wave with horizontal slowness $\vec p = (p_x, p_y)$, in the
 direction it travels, reaches receiver $j$ at
 $t_0 + \vec p\cdot(\vec x_j - \vec x_0)$, with $\vec x_0$ the
@@ -186,6 +306,9 @@ Cartesian slowness grid $p_x, p_y \in [-p_{\max}, p_{\max}]$;
 output `n1` = $p_x$, `n2` = $p_y$ (label `Slowness`, unit `s/m`),
 `n3` = windows, or `stack=y` sums the semblance over the windows
 into one panel (the thesis's cumulative PWDS of an hour). The
+output takes the input's type, not `recs=`'s: a double input's
+panels are summed in double, a float input's in float (added
+2026-12-04, issue #195). The
 polar picture, apparent velocity $1/|\vec p|$ and backazimuth
 (the direction the wave comes from, $\vec p$ reversed), is the
 plot's, not this tool's; the pinned convention is that $\vec p$
@@ -217,10 +340,37 @@ examples, in ci with the first commit:
   2026-09-26 (the 2026-09-26 review's 4.3): a time-domain Ricker
   plane wave at 300 m/s on 24 traces with 12 or 20 of them dead
   peaks at one at 300 m/s, and `dispersion_live=` reads 12 or 4.
+  Added 2026-12-05 (issue #372), `test_dispersion_axis2`: one master
+  of a `noisecorr` volume of three stations 300 m apart, cut by
+  `window`, runs at exit 0 with the one line naming
+  `label2="Receiver"` and `x=`, and its panel is the numpy
+  construction at offsets 0, 1 and 2; with `x=` the same master says
+  nothing and its velocity axis is in m/s; an axis 2 with a unit says
+  nothing, and one with neither label nor unit is named as it is.
 - **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero
-  outside the curve and `qout=` are checked.
+  outside the curve and `qout=` are checked. `nfac=` (issue #70,
+  `test_pickpanel_nfac`, added 2026-12-06 01:36 MST): on D7's own example, a panel of
+  131 live traces whose global maximum is 0.25 and whose ridge passes
+  through two bins at 0.08, `qmin=0.3` alone keeps those bins (its
+  cut is 0.075, the noise floor 0.0874) and `nfac=1`, alone or beside
+  it, ends the curve before them; `nfac=0.9` keeps them; the larger
+  floor decides in both directions; a seed under the floor gives no
+  curve; `nfac=0` and a panel with no keys give the picks they gave; a
+  panel with the count and no `dispersion_norm=` is picked with the
+  one line; each refusal of sect. 3 is one line and leaves no file;
+  and `dispersion` writes the two keys under each normalization, its
+  default panel picked with `nfac=2` and its `norm=n` and `fnorm=y`
+  panels refused. `refout=` (issue #269,
+  `test_pickpanel_refout`): under both methods the pairs are the main
+  output read back by numpy, its zeros dropped and each frequency
+  $o_1 + k\thinspace d_1$, to the bit; the main output and `qout=` are
+  the same with it and without, but for the history line; a curve
+  with no bin on it writes $n_2 = 0$; two panels are refused with it
+  and picked without it; and the pairs, as `ref=` of `pickdisp` and
+  `ftan`, give the bytes the same pairs written by numpy give, and
+  so does the main output given as `ref=` (issue #358).
 - **S3, `beamsteer` on a plane wave**: 16 receivers on a 4 by 4
   grid at 50 m, a band-limited plane wave at known $\vec p$
   synthesised by the same frequency-domain delay, zero-padded so
@@ -444,7 +594,7 @@ maintainers are the authors of the usage papers.
   that is picked and plotted in velocity. Harmonising them would
   make one of the two worse.
 - **D6, record the convention in the output header. Suggested
-  2026-09-24, not decided; the maintainer likes it.** Conventions
+  2026-09-24; ruled 2026-12-03: adopted, for 1.1.** Conventions
   that live only in a description are conventions a downstream
   consumer can misread in silence, and this project has already
   paid for one: the WA DNR comparison found the reference naming
@@ -469,8 +619,17 @@ maintainers are the authors of the usage papers.
   WA DNR comparison found differing between gabbro and the
   reference, and for ZZ that difference does not show.
 
+  **Ruled 2026-12-03 14:56 MST, the maintainer (issue #69): adopted, for
+  1.1.** A tool whose output depends on a directional convention
+  writes it into the header as a key. The key names, the tools that
+  carry them and what a consumer does with an older file that lacks
+  the key are fixed in the pull request that adds them. A new key is
+  a minor by `docs/versioning.md` sect. 3, so nothing changes in
+  1.0.0 and nothing written against 1.0.0 breaks.
+
 - **D7, `qmin=` is a fraction of the panel maximum, not a
-  coherence. Raised 2026-09-25, not decided.** `pickpanel` ends a
+  coherence. Raised 2026-09-25; ruled 2026-12-03: `qmin=` stays, and
+  a second parameter is added beside it in 1.1.** `pickpanel` ends a
   curve where the corridor maximum falls below `qmin=` times the
   panel's *global* maximum. That is self-scaling, which sounds
   safe and is not: on a uniformly weak panel the floor scales down
@@ -496,7 +655,28 @@ maintainers are the authors of the usage papers.
   2), so the floor is $1/\sqrt{m}$ for the live count $m$, which
   `dispersion_live=` gives; the WA DNR numbers above were read on
   the old scale and want measuring again. The decision itself is
-  unchanged and still open.
+  unchanged and not yet made.
+
+  **Ruled 2026-12-03 14:56 MST, the maintainer (issue #70): `qmin=` keeps
+  its meaning, and a second parameter beside it gives the floor in
+  units of the panel's own noise floor, in 1.1.** Replacing `qmin=`
+  after 1.0.0 would change what a parameter means, a major by
+  `docs/versioning.md` sect. 3; a new parameter whose default keeps
+  today's behaviour is a minor. Its name, its default multiple of
+  the noise floor and what a panel with `norm=n` does are fixed in
+  the pull request that adds it.
+
+  **Added 2026-12-06 01:36 MST (issue #70): the parameter is `nfac=`.** The three
+  things the ruling left to the change, as it makes them. The name is
+  `nfac=`, a multiple as `bfac=` and `cfac=` of `method=ridge` are
+  multiples, of the noise floor. The default is 0, no floor, so
+  nothing written against 1.0.0 changes; no multiple is recommended
+  here, since the WA DNR numbers above want measuring again first. A
+  panel with `norm=n` has no floor of this kind, and neither has one
+  with `fnorm=y`, so `nfac=` is refused on both, and to let `pickpanel`
+  tell them `dispersion` writes `dispersion_norm=` and
+  `dispersion_fnorm=` into the panel's header. Sect. 3 has the rule
+  for each case, the panel written before those keys included.
 
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.

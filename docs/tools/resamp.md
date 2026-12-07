@@ -23,14 +23,15 @@ filters first, and whenever the output samples coarser than the
 input stderr says so and names the remedy: run bandpass fhi= at or
 below the new Nyquist, 1/(2 d1), before resampling. The whole
 input is held in memory, and the
-output beside it. Float data only; run dd first for anything
-else.
+output beside it. Float or double data; run dd first for
+anything else. The interpolation is double either way, and the
+output keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
 
 ## Parameters
 
@@ -42,7 +43,7 @@ else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp 0 1 2 at twice the sampling**
 

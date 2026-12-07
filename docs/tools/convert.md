@@ -32,7 +32,11 @@ dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
 writes big-endian rev 1 unless the segy_ keys say otherwise, with
 float samples as IEEE (format 5, exact) unless the cube was read
-from SEG-Y as IBM (format 1) or format= asks for another. The
+from SEG-Y as IBM (format 1) or format= asks for another. Each
+row of a table given with hdr= goes to its bytes by its name
+(key<k>), whatever the order of the rows; a table with no names
+is taken in the fixed order of the specification, in one line
+that says so, and one with some names missing is refused. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
@@ -61,12 +65,15 @@ samples are converted.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A cube goes to SEG-Y (IEEE floats, the default) and comes back exact**
 
 ```sh
-gbspike n1=4 n2=3 mag=2.5 pack=y > line.rsf && gbconvert from=rsf to=segy line.rsf line.sgy && gbconvert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && gbdisfil < back.rsf
+gbspike n1=4 n2=3 mag=2.5 pack=y > line.rsf &&
+gbconvert from=rsf to=segy line.rsf line.sgy &&
+gbconvert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y &&
+gbdisfil < back.rsf
 ```
 
 prints:
@@ -78,7 +85,11 @@ prints:
 **SU is the same traces with no reel header, native endian**
 
 ```sh
-gbspike n1=4 n2=3 mag=1.5 pack=y > s.rsf && gbconvert from=rsf to=su s.rsf s.su && gbconvert from=su to=rsf s.su sb.rsf hdr=none pack=y && gbdisfil < sb.rsf | head -1
+gbspike n1=4 n2=3 mag=1.5 pack=y > s.rsf &&
+gbconvert from=rsf to=su s.rsf s.su &&
+gbconvert from=su to=rsf s.su sb.rsf hdr=none pack=y &&
+gbdisfil < sb.rsf |
+head -1
 ```
 
 prints:
@@ -89,8 +100,14 @@ prints:
 
 **A zarr store carries the cube, its keys, and its history**
 
+Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
+
 ```sh
-gbspike n1=6 n2=2 mag=3 pack=y > z.rsf && gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y && gbdisfil < zb.rsf | head -1
+gbspike n1=6 n2=2 mag=3 pack=y > z.rsf &&
+gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&
+gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y &&
+gbdisfil < zb.rsf |
+head -1
 ```
 
 prints:
@@ -102,7 +119,9 @@ prints:
 **Dropping trace headers is a choice, not an accident**
 
 ```sh
-gbspike n1=4 n2=3 pack=y > line2.rsf && gbconvert from=rsf to=segy line2.rsf line2.sgy && gbconvert from=segy to=rsf line2.sgy back2.rsf
+gbspike n1=4 n2=3 pack=y > line2.rsf &&
+gbconvert from=rsf to=segy line2.rsf line2.sgy &&
+gbconvert from=segy to=rsf line2.sgy back2.rsf
 ```
 
 refuses with:

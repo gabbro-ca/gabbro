@@ -14,10 +14,18 @@ With no file arguments the header is read from stdin. A named
 input may also be a zarr chunkstore (a directory holding one
 converted cube; docs/specs/chunkstore-v1.md): the report then
 adds the chunk grid, the codecs, and the bytes actually stored,
-in the same layout, and --json carries the keys and the history.
+in the same layout. The report of an rsf file lists its free
+keys (any key that is not an axis or the storage, such as one set
+with put or segy_format= left by a SEG-Y read) after the axes, one
+per line and each as its last binding, the one a reader takes: a
+number bare, anything else quoted. For either, --json also carries
+the free keys under "keys" and the history lines under "history".
 Describing a store needs a python3 with numpy and zarr on PATH;
 rsf files need nothing. Only the header is read; the binary is
-measured, never loaded.
+measured, never loaded. Every file named is reported on, in
+order, the one -i (input=) names first when it is given beside
+others, as text on the standard output, or in the file output=
+(out=, -o) names.
 
 ## Inputs
 
@@ -33,7 +41,7 @@ measured, never loaded.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Describe a file**
 
@@ -47,10 +55,40 @@ prints:
 n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
 ```
 
-**A chunkstore answers the same question in the same shape**
+**A key set with put is listed after the axes**
 
 ```sh
-gbspike n1=6 n2=4 pack=y > c.rsf && gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && gbin c.zarr
+gbspike n1=100 | gbput shot=7 note=field | gbin
+```
+
+prints:
+
+```
+note="field"
+```
+
+**The report in a file, with -o (output= and out= do the same)**
+
+```sh
+gbspike n1=100 d1=0.004 pack=y > a.rsf
+gbin a.rsf -o report.txt
+cat report.txt
+```
+
+prints:
+
+```
+n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
+```
+
+**A chunkstore answers the same question in the same shape**
+
+Needs zarr (pip install zarr, or the zarr extra: pip install gabbro[zarr]).
+
+```sh
+gbspike n1=6 n2=4 pack=y > c.rsf &&
+gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&
+gbin c.zarr
 ```
 
 prints:

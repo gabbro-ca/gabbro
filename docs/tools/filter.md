@@ -33,14 +33,15 @@ result is the linear convolution to a residue under a thousandth
 of the output's rms. A trace that starts or ends away from zero still has an
 edge transient from its truncation; detrend or taper first for
 that. pad=n, the default, keeps the circular product. The whole
-input is held in memory. Float data only; run dd first for
-anything else.
+input is held in memory. Float or double data; run dd first for
+anything else. The transform is double either way, and the
+output keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
 
 ## Parameters
 
@@ -52,12 +53,15 @@ anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp response through one leaves a cosine at that frequency alone**
 
 ```sh
-gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbfilter f=0,0.5 a=0,2 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" |
+gbfilter f=0,0.5 a=0,2 |
+gbthreshold value=1e-6 |
+gbdisfil
 ```
 
 prints:

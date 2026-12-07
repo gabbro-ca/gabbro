@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -19,6 +19,68 @@
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* the row a header key names: k for key<k> (digits, no leading zero),
+ * 0 for any other key, "keyword" included. */
+static int row_key(const char *key)
+{
+    int k;
+
+    if (strncmp(key, "key", 3) != 0 || key[3] < '1' || key[3] > '9')
+        return 0;
+    return gb_parse_int(key + 3, &k) ? k : 0;
+}
+
+/* the free keys gb_copy_meta_skip left behind that are not row names
+ * go back in their order; then, when named, the rows kept are named
+ * key1..keym in output order, from rname for rows= or else from the
+ * names of the rows f + m j, found by walking the header's keys
+ * (issue #155). returns 0, -1 on a header error in e, or -2 when
+ * memory ran out, said on stderr. */
+static int put_keys(const gb_file *in, gb_file *out, gb_win w1,
+                    char **rname, int nrows, int named, gb_error *e)
+{
+    const char **name = NULL;
+    char         key[32];
+    int          k, m, rc = 0;
+
+    for (k = 0; k < gb_key_count(in); k++) {
+        const char *ik = gb_key_at(in, k);
+        const char *val;
+
+        if (strncmp(ik, "key", 3) != 0 || row_key(ik) > 0) continue;
+        if (gb_get_string(in, ik, &val) && gb_put_string(out, ik, val, e) != 0)
+            return -1;
+    }
+    if (!named || w1.n <= 0) return 0;
+    if (nrows > 0) {
+        for (m = 0; m < nrows; m++) {
+            snprintf(key, sizeof key, "key%d", m + 1);
+            if (gb_put_string(out, key, rname[m], e) != 0) return -1;
+        }
+        return 0;
+    }
+    name = calloc((size_t)w1.n, sizeof *name);
+    if (name == NULL) {
+        fprintf(stderr, "window: out of memory\n");
+        return -2;
+    }
+    for (k = 0; k < gb_key_count(in); k++) {
+        const char *ik  = gb_key_at(in, k);
+        int         off = row_key(ik) - 1 - w1.f;
+
+        if (row_key(ik) < 1 || off < 0 || off % w1.j != 0 ||
+            off / w1.j >= w1.n) continue;
+        if (!gb_get_string(in, ik, &name[off / w1.j])) name[off / w1.j] = NULL;
+    }
+    for (m = 0; m < w1.n && rc == 0; m++) {
+        if (name[m] == NULL) continue;
+        snprintf(key, sizeof key, "key%d", m + 1);
+        rc = gb_put_string(out, key, name[m], e);
+    }
+    free(name);
+    return rc;
+}
 
 int gb_tool_window(int argc, char **argv)
 {
@@ -40,6 +102,8 @@ int gb_tool_window(int argc, char **argv)
     char         **rname = NULL;  /* selected row names, in given order */
     int           *ridx  = NULL;  /* their 0-based axis-1 indices       */
     int            nrows = 0;
+    int            squeeze, named, moved, cut, k;
+    int            to[GB_MAX_DIM];
     int            rc = 0;
 
     gb_error_clear(&e);
@@ -111,23 +175,25 @@ int gb_tool_window(int argc, char **argv)
         }
         strcpy(rbuf, rows);
 
+        /* the lowest row whose key<k> holds the name, found by walking
+         * the header's keys rather than every row of axis 1. */
         for (tok = strtok(rbuf, ","); tok; tok = strtok(NULL, ",")) {
-            int k, hit = 0;
+            int hit = 0;
 
-            for (k = 1; k <= iax1.n; k++) {
-                char        key[32];
+            for (k = 0; k < gb_key_count(in); k++) {
+                const char *key = gb_key_at(in, k);
                 const char *val;
+                int         r   = row_key(key);
 
-                snprintf(key, sizeof key, "key%d", k);
-                if (gb_get_string(in, key, &val) && strcmp(val, tok) == 0) {
-                    rname[nrows] = tok;
-                    ridx[nrows]  = k - 1;
-                    nrows++;
-                    hit = 1;
-                    break;
-                }
+                if (r < 1 || r > iax1.n || (hit > 0 && r >= hit)) continue;
+                if (gb_get_string(in, key, &val) && strcmp(val, tok) == 0)
+                    hit = r;
             }
-            if (!hit) {
+            if (hit > 0) {
+                rname[nrows] = tok;
+                ridx[nrows]  = hit - 1;
+                nrows++;
+            } else {
                 fprintf(stderr,
                         "window: rows= names \"%s\" but no key1=..key%d= "
                         "holds it\n", tok, iax1.n);
@@ -158,8 +224,13 @@ int gb_tool_window(int argc, char **argv)
         }
         oax[ax]    = iax;
         oax[ax].n  = w[ax].n;
-        oax[ax].o  = gb_snap(iax.o + (double)w[ax].f * iax.d);
-        oax[ax].d  = gb_snap(iax.d * (double)w[ax].j);
+        /* what the window does not change is written as it was read
+         * (issue #294); what it derives is snapped, and an origin
+         * that cancels is zero (issue #268). */
+        if (w[ax].f != 0)
+            oax[ax].o = gb_snap_sum(iax.o, (double)w[ax].f * iax.d);
+        if (w[ax].j != 1)
+            oax[ax].d = gb_snap(iax.d * (double)w[ax].j);
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -168,25 +239,38 @@ int gb_tool_window(int argc, char **argv)
         rc = gbcli_fail("window", &e);
         goto done;
     }
-    /* a gather leaves the stale row names behind and renames the
+    /* the names key1..keyN belong to the rows of axis 1. a gather by
+     * rows=, or a window of axis 1 by f1, j1, n1 on a header that
+     * names its rows, leaves the stale names behind and names the
      * kept rows key1..keym, so the output is a header table whose
-     * names are true again. */
-    if (nrows > 0) {
-        if (gb_format_set(out, gb_format_get(in), &e) != 0 ||
-            gb_copy_meta_skip(in, out, "key", &e) != 0) {
-            rc = gbcli_fail("window", &e);
+     * names are true again; where squeeze moves a single kept row
+     * behind the other axes, axis 1 holds no rows and no name is
+     * written. any other header keeps every key as it was. */
+    squeeze = gbcli_bool(&a, "squeeze", 1);
+    moved   = 0;
+    if (squeeze && nd >= 1 && oax[1].n == 1)
+        for (ax = 2; ax <= nd; ax++) if (oax[ax].n != 1) moved = 1;
+    cut   = nd >= 1 && (nrows > 0 || w[1].f != 0 || w[1].j != 1 ||
+                        w[1].n != nin[1]);
+    named = nrows > 0;
+    for (k = 0; k < gb_key_count(in) && !named; k++)
+        named = row_key(gb_key_at(in, k)) > 0;
+    /* where each axis goes under the squeeze below, so the keys bound
+     * to an axis by number follow it (issue #367). */
+    nu = 0;
+    for (ax = 1; ax <= nd; ax++)
+        to[ax - 1] = (!squeeze || oax[ax].n != 1) ? ++nu : 0;
+    for (ax = 1; ax <= nd; ax++)
+        if (to[ax - 1] == 0) to[ax - 1] = nu > 0 ? ++nu : ax;
+    if (named && (cut || moved)) {
+        int pk = 0;
+
+        if (gb_copy_meta_moved(in, out, to, nd, "key", &e) != 0 ||
+            (pk = put_keys(in, out, w[1], rname, nrows, !moved, &e)) != 0) {
+            rc = pk == -2 ? 1 : gbcli_fail("window", &e);
             goto done;
         }
-        for (i = 0; i < nrows; i++) {
-            char key[32];
-
-            snprintf(key, sizeof key, "key%d", i + 1);
-            if (gb_put_string(out, key, rname[i], &e) != 0) {
-                rc = gbcli_fail("window", &e);
-                goto done;
-            }
-        }
-    } else if (gb_copy_meta(in, out, &e) != 0) {
+    } else if (gb_copy_meta_moved(in, out, to, nd, NULL, &e) != 0) {
         rc = gbcli_fail("window", &e);
         goto done;
     }
@@ -197,7 +281,7 @@ int gb_tool_window(int argc, char **argv)
      * empty axis (n = 0) is not length 1 and keeps its place, so the
      * header still declares the zero elements the binary holds. */
     nu = 0;
-    if (gbcli_bool(&a, "squeeze", 1)) {
+    if (squeeze) {
         int fell_back = 0;
 
         for (ax = 1; ax <= nd; ax++)

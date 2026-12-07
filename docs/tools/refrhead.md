@@ -58,13 +58,16 @@ fit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,
 refraction; zero for a value that does not exist. stackout= writes
 S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =
 frequency). stderr says the measurement and why a depth is missing.
-Runs in the python package (numpy only). Float data only.
+Runs in the python package (numpy only). Float or double: a double
+gather or split= gives every output as double (native_double),
+computed in double throughout; fold=, splitfold= and column= are
+tables and do not decide the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -95,12 +98,17 @@ Runs in the python package (numpy only). Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && gbwindow n1=1 < r.rsf | gbdisfil
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 \
+    result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' |
+gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 \
+    nbootc=5 out=r.rsf &&
+gbwindow n1=1 < r.rsf |
+gbdisfil
 ```
 
 prints:
@@ -112,7 +120,8 @@ prints:
 **The velocity window must be said**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' |
+gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
 ```
 
 refuses with:

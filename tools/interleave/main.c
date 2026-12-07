@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -56,6 +56,7 @@ int gb_tool_interleave(int argc, char **argv)
         return rc;
     }
 
+    gbcli_stdin_unread(&a, "interleave");
     nin = gbcli_ninput(&a);
     if (nin < 2 || nin > MAXIN) {
         fprintf(stderr, "interleave: between 2 and %d inputs\n", MAXIN);

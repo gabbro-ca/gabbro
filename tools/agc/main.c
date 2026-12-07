@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -17,10 +17,11 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
-#define CHUNK 65536     /* floats a block of traces fills, at least one trace */
+#define CHUNK 65536     /* samples a block of traces fills, at least one trace */
 
 /* replace the values along one line by their clipped box sums: out[i]
  * is the sum over max(0,i-r+1)..min(n-1,i+r-1), via a prefix sum. */
@@ -67,10 +68,11 @@ static void box_block(double *v, const int *n, const int *rect, int top,
 }
 
 /* one sample scaled to level over the rms of its box; zero where the
- * box holds only zeros. */
-static float agc_of(float x, double ss, double cnt, double level)
+ * box holds only zeros. the samples are held as double whatever the
+ * input; a float output narrows them as it is written. */
+static double agc_of(double x, double ss, double cnt, double level)
 {
-    return ss > 0.0 ? (float)((double)x * level / sqrt(ss / cnt)) : 0.0f;
+    return ss > 0.0 ? x * level / sqrt(ss / cnt) : 0.0;
 }
 
 static int ended_early(void)
@@ -81,7 +83,7 @@ static int ended_early(void)
 
 /* a window on axis 1 alone: every trace on its own, a block of traces
  * at a time; cnt is the box's sample count, the same on every trace. */
-static int agc_traces(gb_file *in, gb_file *out, float *data, double *ss,
+static int agc_traces(gb_file *in, gb_file *out, double *data, double *ss,
                       const double *cnt, double *pfx, const int *n,
                       const int *rect, int64_t ntr, int nblk, double level,
                       gb_error *e)
@@ -94,17 +96,17 @@ static int agc_traces(gb_file *in, gb_file *out, float *data, double *ss,
         const int nb = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
         int       b, i;
 
-        got = gb_read_floats(in, data, (size_t)nb * (size_t)n1, e);
+        got = gb_read_reals(in, data, (size_t)nb * (size_t)n1, e);
         if (got < 0)                  return gbcli_fail("agc", e);
         if (got < (ssize_t)nb * n1)   return ended_early();
         for (b = 0; b < nb; b++) {
-            float *x = data + (size_t)b * (size_t)n1;
+            double *x = data + (size_t)b * (size_t)n1;
 
-            for (i = 0; i < n1; i++) ss[i] = (double)x[i] * (double)x[i];
+            for (i = 0; i < n1; i++) ss[i] = x[i] * x[i];
             box_block(ss, n, rect, 1, n1, pfx);
             for (i = 0; i < n1; i++) x[i] = agc_of(x[i], ss[i], cnt[i], level);
         }
-        if (gb_write_floats(out, data, (size_t)nb * (size_t)n1, e) < 0)
+        if (gb_write_reals(out, data, (size_t)nb * (size_t)n1, e) < 0)
             return gbcli_fail("agc", e);
     }
     return 0;
@@ -113,13 +115,13 @@ static int agc_traces(gb_file *in, gb_file *out, float *data, double *ss,
 /* write slab jo of a line along axis top: its box sums are the prefix
  * at hi + 1 less the prefix at lo, its count the slab's own count
  * times the window's length on axis top (whole numbers, so exact). */
-static int agc_emit(gb_file *out, float *xs, const double *ps,
+static int agc_emit(gb_file *out, double *xs, const double *ps,
                     const double *cs, int64_t jo, int64_t nk, int64_t r,
                     int64_t slab, double level, gb_error *e)
 {
     const int64_t lo = jo - r + 1 < 0      ? 0      : jo - r + 1;
     const int64_t hi = jo + r - 1 > nk - 1 ? nk - 1 : jo + r - 1;
-    float        *x  = xs + (size_t)(jo % r) * (size_t)slab;
+    double       *x  = xs + (size_t)(jo % r) * (size_t)slab;
     const double *up = ps + (size_t)((hi + 1) % (2 * r)) * (size_t)slab;
     const double *dn = ps + (size_t)(lo % (2 * r)) * (size_t)slab;
     const double  w  = (double)(hi - lo + 1);
@@ -127,7 +129,7 @@ static int agc_emit(gb_file *out, float *xs, const double *ps,
 
     for (p = 0; p < slab; p++)
         x[p] = agc_of(x[p], up[p] - dn[p], cs[p] * w, level);
-    if (gb_write_floats(out, x, (size_t)slab, e) < 0)
+    if (gb_write_reals(out, x, (size_t)slab, e) < 0)
         return gbcli_fail("agc", e);
     return 0;
 }
@@ -138,7 +140,7 @@ static int agc_emit(gb_file *out, float *xs, const double *ps,
  * the last 2r prefix slabs are held, and slab jo is written once the
  * prefix has reached r - 1 slabs past it: the sums the whole line
  * gives, added in the same order. */
-static int agc_slide(gb_file *in, gb_file *out, float *xs, double *ps,
+static int agc_slide(gb_file *in, gb_file *out, double *xs, double *ps,
                      const double *cs, double *pfx, const int *n,
                      const int *rect, int top, int64_t slab, int64_t nouter,
                      double level, gb_error *e)
@@ -151,14 +153,14 @@ static int agc_slide(gb_file *in, gb_file *out, float *xs, double *ps,
     for (outer = 0; outer < nouter; outer++) {
         for (p = 0; p < slab; p++) ps[p] = 0.0;
         for (j = 0; j < nk; j++) {
-            float  *x    = xs + (size_t)(j % r) * (size_t)slab;
+            double *x    = xs + (size_t)(j % r) * (size_t)slab;
             double *prev = ps + (size_t)(j % (2 * r)) * (size_t)slab;
             double *next = ps + (size_t)((j + 1) % (2 * r)) * (size_t)slab;
 
-            got = gb_read_floats(in, x, (size_t)slab, e);
+            got = gb_read_reals(in, x, (size_t)slab, e);
             if (got < 0)                return gbcli_fail("agc", e);
             if (got < (ssize_t)slab)    return ended_early();
-            for (p = 0; p < slab; p++) next[p] = (double)x[p] * (double)x[p];
+            for (p = 0; p < slab; p++) next[p] = x[p] * x[p];
             box_block(next, n, rect, top - 1, slab, pfx);
             for (p = 0; p < slab; p++) next[p] = prev[p] + next[p];
             if (j >= r - 1 &&
@@ -178,7 +180,7 @@ int gb_tool_agc(int argc, char **argv)
     gb_error  e;
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
-    float    *data = NULL;
+    double   *data = NULL;
     double   *ss   = NULL;
     double   *cnt  = NULL;
     double   *pfx  = NULL;
@@ -216,10 +218,8 @@ int gb_tool_agc(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("agc", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "agc: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("agc", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
@@ -297,7 +297,7 @@ int gb_tool_agc(int argc, char **argv)
         nsum  = 1;
     }
     if ((uint64_t)slab > SIZE_MAX / sizeof(double) / (uint64_t)nsum ||
-        (uint64_t)slab > SIZE_MAX / sizeof(float)  / (uint64_t)nkeep) {
+        (uint64_t)slab > SIZE_MAX / sizeof(double) / (uint64_t)nkeep) {
         fprintf(stderr, "agc: out of memory\n");
         rc = 1;
         goto done;

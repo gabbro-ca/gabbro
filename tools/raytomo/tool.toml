@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -36,8 +36,9 @@ per pair on axis 2, phase velocity in m/s, zero where a pair has
 no pick; pairs= is its pairout=, n1 = 6 (master, receiver, master
 x, y, receiver x, y in metres). The map is nx= by ny= cells of
 dx= by dy= metres from the edges ox=, oy= (defaults: the stations'
-bounding box with a one-cell margin), a station outside the grid
-refusing the run. Per frequency, every pair with a pick becomes a
+bounding box with a one-cell margin, so an nx= or ny= of 1 or 2
+needs its d or o given), a station outside the grid refusing the
+run. Per frequency, every pair with a pick becomes a
 straight ray between its stations with traveltime distance over
 velocity. A straight ray is also an infinitely thin one, which
 holds only where the Fresnel zone, about sqrt(lambda r / 2), is
@@ -86,7 +87,8 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 """
 
 references = [
@@ -100,36 +102,44 @@ references = [
 [[input]]
 name   = "curves.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named"
 
 [[example]]
 title   = "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000"
-cmd     = "{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; {gb}spike n1=1 n2=1 mag=1000 d1=1 o1=1 | {gb}raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
+cmd     = '''
+{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+{gb}spike n1=1 n2=1 mag=1000 d1=1 o1=1 |
+{gb}raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \
+    out=map.rsf &&
+{gb}disfil map.rsf'''
 expect  = "0:          1000         1000"
 
 [[example]]
 title   = "The grid must be said"
-cmd     = "{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; {gb}spike n1=1 n2=1 mag=1000 | {gb}raytomo pairs=pairs.rsf out=map.rsf"
+cmd     = '''
+{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+{gb}spike n1=1 n2=1 mag=1000 |
+{gb}raytomo pairs=pairs.rsf out=map.rsf'''
 expect  = "raytomo: nx= must be given"
 refuses = true
 
 [[param]]
 name = "pairs"
 type = "string"
-doc  = "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given"
+doc  = "the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given"
 
 [[param]]
 name = "nx"
 type = "int"
 default = "none"
-doc  = "cells along x; must be given"
+doc  = "cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three"
 
 [[param]]
 name = "ny"
 type = "int"
 default = "none"
-doc  = "cells along y; must be given"
+doc  = "cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three"
 
 [[param]]
 name = "dx"

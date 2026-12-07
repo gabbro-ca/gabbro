@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,9 +29,11 @@ zero, not inf. At least one rect must be 2 or more; a window
 wider than its axis is refused. The input streams. With rect1
 alone it is held a block of traces at a time; a window on a
 higher axis k holds rectk blocks of axes 1..k-1, each sample
-with two running sums in double, twenty bytes a sample, so
-memory grows with rectk and not with the length of axis k.
-Float data only; run dd first for anything else.
+held in double with two running sums in double, twenty-four
+bytes a sample, so memory grows with rectk and not with the
+length of axis k. Float or double data; run dd first for
+anything else. The arithmetic is double either way, and the
+output keeps the input's type: double in, double out.
 """
 
 references = [
@@ -41,7 +43,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]

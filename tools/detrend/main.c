@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -27,6 +27,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -372,8 +373,9 @@ struct setup {
 
 /* one trace: the trend estimated and removed npass times, the
  * residual (or the trend) into res, the trend into tres when asked.
- * res may be the trace itself. */
-static int detrend_trace(const float *trace, float *res, float *tres,
+ * res may be the trace itself. the samples are held as double
+ * whatever the input; a float output narrows them as it is written. */
+static int detrend_trace(const double *trace, double *res, double *tres,
                          const struct setup *s, struct scratch *sc)
 {
     double *work = sc->work, *trend = sc->trend, *total = sc->total;
@@ -420,9 +422,9 @@ static int detrend_trace(const float *trace, float *res, float *tres,
         if (s->conv > 0.0 && drms > 0.0 && trms / drms < s->conv) break;
     }
     for (i = 0; i < s->nin; i++)
-        res[i] = (float)(s->subtract ? work[i] : total[i]);
+        res[i] = s->subtract ? work[i] : total[i];
     if (tres != NULL)
-        for (i = 0; i < s->nin; i++) tres[i] = (float)total[i];
+        for (i = 0; i < s->nin; i++) tres[i] = total[i];
     return 0;
 }
 
@@ -431,7 +433,7 @@ int gb_tool_detrend(int argc, char **argv)
     gb_args         a;
     gb_error        e;
     gb_file        *in = NULL, *out = NULL, *tf = NULL;
-    float          *data = NULL, *tout = NULL;
+    double         *data = NULL, *tout = NULL;
     double         *kx = NULL, *kxe = NULL;
     struct ktab    *tab = NULL;
     struct scratch *scr = NULL;
@@ -523,10 +525,8 @@ int gb_tool_detrend(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("detrend", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("detrend", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     ax1 = gb_axis_get(in, 1);
@@ -699,7 +699,7 @@ int gb_tool_detrend(int argc, char **argv)
         int       bad = 0;
         int       b;
 
-        if (gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e) <
+        if (gb_read_reals(in, data, (size_t)nb * (size_t)nin, &e) <
             (ssize_t)nb * nin) {
             rc = gb_error_ok(&e) ? fail_msg("the input ended early") : gbcli_fail("detrend", &e);
             goto done;
@@ -708,8 +708,8 @@ int gb_tool_detrend(int argc, char **argv)
 #pragma omp parallel for schedule(static) num_threads(nthr)
 #endif
         for (b = 0; b < nb; b++) {
-            float *row = data + (size_t)b * (size_t)nin;
-            int    th  = 0;
+            double *row = data + (size_t)b * (size_t)nin;
+            int     th  = 0;
 
 #ifdef _OPENMP
             th = omp_get_thread_num();
@@ -723,12 +723,12 @@ int gb_tool_detrend(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
+        if (gb_write_reals(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
             rc = gbcli_fail("detrend", &e);
             goto done;
         }
         if (tf != NULL &&
-            gb_write_floats(tf, tout, (size_t)nb * (size_t)nin, &e) < 0) {
+            gb_write_reals(tf, tout, (size_t)nb * (size_t)nin, &e) < 0) {
             rc = gbcli_fail("detrend", &e);
             goto done;
         }

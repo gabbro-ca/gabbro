@@ -2,6 +2,7 @@
 
 **Status:** superseded by ADR 0008 (2026-08-25)
 **Date:** 2026-07-10
+**Updated:** 2026-12-05 21:52 MST
 **Deciders:** aaronjgirard
 **Related:** ADR 0001 (project name), ADR 0002 (package naming)
 
@@ -19,6 +20,11 @@
 > 2026-10-20 (`a4d9285`, the outside review of 2026-10-15, N8); the
 > cli's `DispatchExecutor` is the local pool. The body is left as it
 > was.*
+>
+> *Amended 2026-12-05 21:52 MST: `DispatchExecutor` moved from the cli into
+> the engine on 2026-12-05 (issue #241, `6f1ab37a`); it is the public
+> `gabbro.flow.DispatchExecutor` and the default executor of `f.run()`,
+> and `gabbro.flow.cli` still names it.*
 
 ## Context
 

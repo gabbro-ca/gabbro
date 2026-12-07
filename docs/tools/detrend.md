@@ -35,13 +35,15 @@ windows as one series, put the windows onto axis 1 first, which is
 a relabel when they are contiguous. Traces stream through, so the
 input may be larger than memory, and are detrended in parallel, as
 many at once as mem= allows, the same bytes at any thread count.
-Float data only; run dd first for anything else.
+Float or double data; run dd first for anything else. The trend
+is double either way, and the output and trendout= keep the
+input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named |
 
 ## Parameters
 
@@ -59,7 +61,7 @@ Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A line is its own spline through any knots, so the residual is zero**
 

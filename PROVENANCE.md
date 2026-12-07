@@ -8,6 +8,9 @@ Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
 Updated 2026-12-02 21:44 MST
+Updated 2026-12-03 14:56 MST
+Updated 2026-12-04 21:56 MST
+Updated 2026-12-05 00:32 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -647,7 +650,7 @@ have their line here too.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
-- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974).
+- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program; solver=fe, the finite-element pencil after Lysmer (1970), Bulletin of the Seismological Society of America 60(1):89-104, doi:10.1785/BSSA0600010089, and Girard (2026), Kilauea_ambient REV3 r3_frame fe_rayleigh.py, a maintainer's program, its root by Brent's method after Brent (1973), Algorithms for Minimization without Derivatives, Prentice-Hall, ch. 4.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974); Lysmer (1970); Brent (1973).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
 - `tools/recovery/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e scripts d1_common.py and d1_metrics.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/refrhead/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c15_refr/c15_headwave.py and c15_caldera.py, a maintainer's programs; the slant stack after Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; the intercept-time depth of a refractor after Telford, Geldart and Sheriff (1990), Applied Geophysics, 2nd edition, sect. 4.3; the bootstrap after Efron and Tibshirani (1993), An Introduction to the Bootstrap; the band after Butterworth (1930), Experimental Wireless and the Wireless Engineer 7:536-541.`; its tool.toml cites Park et al. (1998); Telford et al. (1990); Efron and Tibshirani (1993); Butterworth (1930).
@@ -670,6 +673,8 @@ have their line here too.
 - `tools/ttfield/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py and make_tt.py, a maintainer's program; fast marching after Sethian (1996), Proceedings of the National Academy of Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with the second-order stencil of Sethian (1999), Level Set Methods and Fast Marching Methods, Cambridge University Press, as scikit-fmm (BSD-3) computes it, observed as a black box.`; its tool.toml cites Sethian (1996); Sethian (1999); Rawlinson and Sambridge (2004).
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/velbody/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_models.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
+- `tools/vsgate/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c17_joint/c17_gates.py and REV3 run5/code/run5_gates.py, a maintainer's programs; the Pearson correlation of the lateral anomaly, the median ratio and the share within a band.`; its tool.toml cites Pearson (1895).
+- `tools/volgrid/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c18_volumes/c18_volumes.py, a maintainer's program; the thin-plate spline after Duchon (1977), Constructive Theory of Functions of Several Variables, Springer, 85-100, doi:10.1007/BFb0086566, with smoothing after Wahba (1990), Spline Models for Observational Data, SIAM, doi:10.1137/1.9781611970128.`; its tool.toml cites Duchon (1977); Wahba (1990).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -742,8 +747,8 @@ have their line here too.
              the textbook form loses precision.
 - consulted: 2026-10-20
 - by:        aaronjgirard, through an agentic session
-- what:      the update $\bar{x}_k = \bar{x}_{k-1} + (x_k - \bar{x}_{k-1})/k$,
-             $M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)$, and the
+- what:      the update $\bar x_k = \bar x_{k-1} + (x_k - \bar x_{k-1})/k$,
+             $M_k = M_{k-1} + (x_k - \bar x_{k-1})(x_k - \bar x_k)$, and the
              variance $M_n / (n - 1)$, in place of the sum of squares
              less $n\bar{x}^2$, which reported zero for 4000 values of
              $10^7 + (0, 1, 2, 3)$ (the response to the outside review of
@@ -977,7 +982,11 @@ have their line here too.
              Aaron J. Girard, September 2026", "License: GNU GPL v2
              (Madagascar standard)", his by his statement of
              2026-11-15 (audit rule 4; the Kilauea_ambient section of
-             docs/design/cwp-cteam-audit.md), read in full; for the
+             docs/design/cwp-cteam-audit.md), and licensed again by
+             him, as its author, under Apache-2.0 on 2026-11-17 ("Yes,
+             relicense.", the same section of the audit), so the GPL
+             line of that header does not bind this port (noted
+             2026-12-03 14:56 MST, issue #185); read in full; for the
              delivered parameters, `DELIVERABLES/SConstruct` and
              `par.txt`; for a check by hand, his libgb build of the same
              program, `DELIVERABLES/src/bessel_disp.c` on his
@@ -1052,7 +1061,7 @@ have their line here too.
              with its flag, and the elevation reading its own tool.
 ## 2026-11-16: the Rayleigh kernel of the Kilauea joint inversion
 
-### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py
+### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py, python/gabbro/passive/ferayleigh.py
 - source:    Thomson (1950), Haskell (1953), Dunkin (1965) and Aki and
              Richards (2002, ch. 7), the full citations in the tool's
              tool.toml: the motion-stress vector of a P-SV wave in a
@@ -1086,6 +1095,32 @@ have their line here too.
              no disba source was opened, and disba is not imported by
              anything under python/ (ADR 0001 of gabbro-inversion,
              decision 3).
+- source:    for solver=fe (`ferayleigh.py`, added 2026-11-30): the
+             maintainer's program `REV3/r3_frame/code/fe_rayleigh.py`
+             (r3_frame_fe_rayleigh 1.0, the independent code of the
+             program's F1 kernel check) in
+             github.com/aaronjgirard/Kilauea_ambient, python with numpy
+             and SciPy's sparse eigensolver and root finder, no licence
+             text, his own (audit rule 4), read in full; the pencil of
+             the Rayleigh mode in finite elements after Lysmer (1970);
+             Brent's method after Brent (1973, ch. 4)
+- consulted: 2026-11-30; Brent (1973) 2026-12-04
+- by:        aaronjgirard, through an agentic session
+- what:      the quadratic elements, the pencil, the bracket and Brent
+             root of the fundamental, the variational group velocity
+             and kernels, ported with its constants unchanged. On
+             2026-12-04, by the ruling of 2026-12-03 that the tool
+             imports no SciPy (ADR 0074; pull request #120), the sparse
+             shift-invert eigensolver gave way to the pencil reduced
+             through the Cholesky factor of the mass matrix and solved
+             by numpy's dense eigvalsh and eigh, and the root finder to
+             Brent's method written out from Brent (1973)
+- copied?:   no. The program's routines are ported, as above; Brent's
+             method is written from his book. SciPy's root finder
+             (BSD-3-Clause) was run as a black box in the session's
+             scratch on test functions, to compare roots and counts of
+             evaluations; no SciPy source was opened, and nothing of
+             the tool imports SciPy (test K9 of the spec).
 
 ## 2026-11-16: the Kilauea joint shear-velocity inversion
 
@@ -1132,6 +1167,54 @@ have their line here too.
              installed, outside make check.
 
 ## 2026-11-16: the Kilauea refraction measurement
+
+### tools/vsgate/, python/gabbro/passive/vsgate.py
+- source:    the maintainer's programs `REV2/c17_joint/c17_gates.py` and
+             `REV3/run5/code/run5_gates.py` (md5 676ccb52239ce20f70a3b0a4b422aa79,
+             the copy that made the gates of the record), in
+             github.com/aaronjgirard/Kilauea_ambient at `84dba76`: python and
+             numpy, no licence text, his own (audit rule 4), read in full;
+             Pearson (1895)
+- consulted: 2026-11-29
+- by:        aaronjgirard, through an agentic session
+- what:      the comparison of two volumes cell by cell at fixed
+             elevations on the cells both hold: the layer read at an
+             elevation (the deepest top at or above it, the top layer
+             above the surface), the lateral anomaly ln(v / median), its
+             correlation, the median ratio, the share within a band, and
+             the correlation over the cells at or above the sensitivity
+             floor when more than ten
+- copied?:   ported, as rule 4 allows for the maintainer's own code: the
+             statistics follow the program statement for statement, on
+             jointvs's cubes (layer, x, y) and its layer-top cube in place
+             of the program's cell npz files
+
+### tools/volgrid/, python/gabbro/passive/volgrid.py
+- source:    the maintainer's program `REV2/c18_volumes/c18_volumes.py`
+             (md5 20164d2e95caa6900339f4ae79e4881b, the copy that made the volumes of the model
+             of record, `REV3/run5g/vol_g`), in github.com/aaronjgirard/Kilauea_ambient
+             at `84dba76`: python, numpy and scipy, no licence text, his own
+             (audit rule 4), read in full; Duchon (1977) and Wahba (1990);
+             SciPy's `RBFInterpolator` (thin-plate kernel, smoothing on the
+             diagonal, the degree-1 polynomial on coordinates shifted and
+             scaled to [-1, 1], the whole system solved by LAPACK gesv),
+             `ndimage.gaussian_filter` (truncate 4, modes nearest and
+             reflect) and `map_coordinates` (order 1, mode nearest),
+             BSD-3-Clause, their documentation and the call structure of
+             `_rbfinterp_np._build_and_solve_system` read 2026-11-29; no SciPy
+             code copied, and SciPy is not imported by the tool
+- consulted: 2026-11-29
+- by:        aaronjgirard, through an agentic session
+- what:      the gridding of a field of the cells layer by layer (the
+             spline of the log, the gaussian, the distance mask), the
+             DEM smoothed and corrected to the cells' surfaces as the
+             ground of the grid's columns, the median layer depths, the
+             hanging of the columns on samples of elevation, the fill
+             classes; the program's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code; the
+             SciPy routines the program called are rewritten in numpy to
+             their documented definitions (the parity: the volumes of the
+             record within one float32 rounding, sect. 6 of the spec)
 
 ### tools/refrhead/, python/gabbro/passive/refrhead.py
 - source:    the maintainer's programs `REV2/c15_refr/c15_headwave.py`
@@ -1387,6 +1470,127 @@ have their line here too.
              maps on the eikonal grid in place of the station tables,
              the hole region an input, rsf outputs. No compiled
              program and no third-party code is involved.
+
+## The SPECFEM3D survey mode (2026-12-02)
+
+### python/gabbro/bridge/specfem3d_survey.py, python/gabbro/bridge/specfem3d.py (the names and one refusal), tests/bridge/test_specfem3d_survey.py, tests/bridge/data/make_sf3d_survey.py, third_party/sem3d_bridge/, docs/specs/specfem3d-bridge-v1.md (sect. 11)
+- source:    Ahmed M. Ahmed's `sem3d_bridge`, tarball
+             `sem3d_bridge_2026-12-02.tgz` (sha256
+             `79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`,
+             its `MANIFEST.md5` verified 17 of 17), Apache-2.0,
+             Copyright 2026 Ahmed Ahmed (its `LICENSE` and `NOTICE`),
+             its author's own code by his statement of 2026-12-02
+             08:32 MST (quoted in `third_party/sem3d_bridge/MANIFEST.toml`).
+             Read in full: `README.md`, `NOTICE`, `bridge/README.md`,
+             `bridge/sfspecfem3d.py`, `bridge/sem3_deck.py`,
+             `bridge/sem3_io.py`, `bridge/selftest.py`,
+             `example/make_model.py`, `example/run.sh`,
+             `example/from_arrays.py`, `build_specfem3d.sh`; the
+             2026-11-29 version (sha256
+             `6013c827aea187031f85c7cbaf7fab5ce107030db13b20972157b92527eddb33`)
+             was read the same way on 2026-12-01 for the port's plan.
+             Of `bridge/templates/Par_file` and `Mesh_Par_file`
+             (SPECFEM3D's own files, GPL-3.0-or-later by the package's
+             `NOTICE`) only the key lines, by a grep of the lines that
+             are not comments, to learn the key names. Never opened:
+             `bridge/rsf_io.py` (by `bridge/README.md` its author's
+             earlier RSF reader, verbatim from another of his
+             packages) and
+             `bridge/sem3_bridge.py` (another wave code's command).
+             The package was run as a black box in a scratch folder
+             outside this repository, with `DATAPATH`, `PYTHONPATH`,
+             `RSFROOT`, `RSFSRC`, `SPECFEM_BIN` and `SEM3_TEMPLATES`
+             unset: its self-test (46 of 46), its example, and its RSF
+             command on the five stored surveys, program output
+             (CLEANROOM.md sect. 2). Komatitsch and Tromp (1999) as
+             the spec cites it.
+- consulted: 2026-12-01 and 2026-12-02
+- by:        aaronjgirard, at whose word the port was made; the
+             derived files name Ahmed M. Ahmed as their writer, as the
+             maintainer ruled on 2026-12-02
+- what:      the RSF command's model reading (the axis rule, the
+             marine or land decision by the shear speed, one water
+             layer, the sea floor from `bathy` or the staircase, the
+             ground from `topo` and `zref`, the fill of water and air
+             samples), the writer (the element and the margins, the
+             C-PML's margins and its note, the MPI slices, the surface
+             grid held constant into the margins, the solver's own
+             bilinear sea floor and ground, the element rows, the
+             Courant step and the even sub-steps, the source's factor
+             and its integrated or resampled time function, the
+             sea-floor station pairs, the tomography cover,
+             `clean_until`, the keys set in the two parameter files,
+             the material and region rows), the reader (one file per
+             station and channel, binary or ASCII, the pair
+             extrapolation, `vz` flipped, the two clocks), and the
+             self-test's checks; ported onto `gabbro.io.rsf`,
+             `specfem3d.py`'s template patching, numbers and
+             tomography writer, and `specfem2d.py`'s readers and
+             wavelet resampling. Changed: every refusal collected in
+             one `Specfem3dError`; every input checked finite; the
+             axis rule, the clock, the aspect ratio, the default peak
+             frequency, constant water, `bathy` against the cube, and
+             a point outside the model, as the maintainer ruled
+             (the spec's sect. 11.9); the caller's templates in place
+             of the package's.
+- copied?:   yes, under Apache-2.0: the package's logic and its
+             messages, re-expressed on gabbro's I/O; its LICENSE and
+             NOTICE verbatim in `third_party/sem3d_bridge/`, named in
+             `NOTICE`. No SPECFEM3D text: the headers read
+             `Provenance: derived from sem3d_bridge (Ahmed M. Ahmed, sem3d_bridge_2026-12-02), Apache-2.0, see third_party/sem3d_bridge/MANIFEST.toml`.
+
+### tests/bridge/data/sf3d_survey_templates/, tests/bridge/data/sf3d_survey/
+- source:    `sf3d_survey_templates/` written for the suite from the
+             key names the survey mode sets (no installation's and no
+             package's template text); `sf3d_survey/` written by
+             `make_sf3d_survey.py` from runs of the package's RSF
+             command (above) on the suite's own inputs: the files it
+             wrote, its `Par_file` and `Mesh_Par_file` reduced to the
+             key lines it sets and its material and region rows (the
+             rest of those two files is SPECFEM3D's text and is not
+             kept), and numbers of its `deck.json`.
+- consulted: 2026-12-02
+- by:        aaronjgirard
+- what:      nothing external beyond the entry above.
+- copied?:   no.
+
+### docs/m8r-differences.md ("Parameters with another name"), docs/migrating/from-madagascar.md (the table of names and the jobs with no tool)
+- source:    the `--help` output (the text each program prints when run
+             with no arguments on a terminal) of the Madagascar 4.2
+             binaries installed on the maintainer's Mac, read only, as
+             CLEANROOM.md sect. 2 allows and as the maintainer ruled
+             for this use on 2026-12-03. The binaries read: `sfadd`, `sfagc`, `sfattr`, `sfbandpass`,
+             `sfcat`, `sfclip`, `sfconvolve`, `sfcp`,
+             `sfcut`, `sfdd`, `sfdip`, `sfdisfil`, `sfdix`,
+             `sfenvelope`, `sffft1`, `sffft3`,
+             `sfheadermath`, `sfhistogram`, `sfin`,
+             `sfinmo`, `sfinterleave`, `sfmask`, `sfmath`,
+             `sfmutter`, `sfnmo`, `sfnoise`, `sfpad`,
+             `sfput`, `sfpwd`, `sfpwsmooth`, `sfquantile`,
+             `sfresamp`, `sfreverse`, `sfrotate`, `sfscale`,
+             `sfslant`, `sfsmooth`, `sfsort`, `sfspike`,
+             `sfspray`, `sfstack`, `sfstretch`,
+             `sfthreshold`, `sftransp`, `sfvelan`,
+             `sfwindow`, `sfgrey`, `sfwiggle`, `sfgraph`.
+             No source, selfdoc HTML, wiki or reference manual was
+             opened. Five names of the migration table were looked up
+             and are not installed there: `sfcorrelate`, `sfdeco`,
+             `sffilter`, `sfgain`, `sfwavelet`. The names of the
+             programs in the table of jobs with no tool were looked up
+             on the path only (`command -v`), not read.
+- consulted: 2026-12-03
+- by:        aaronjgirard
+- what:      each program's parameter names and defaults, compared
+             with the parameters of its gabbro tool; and, for the
+             parameters that decide a counterpart (`sfbandpass` nplo,
+             nphi, phase; `sfnmo` and `sfinmo` velocity, half, offset;
+             `sfmutter` slope0, slopep, tp, half, hyper, abs;
+             `sfheadermath` output, key, segy; `sfdd` format, line, ibm;
+             `sfdisfil` col; `sfenvelope` hilb, phase; `sffft1` sym;
+             `sfslant` adj, p0, dp, np; `sfsort` ascmode; `sfhistogram`
+             o1, d1; `sfquantile` pclip), what each one does.
+- copied?:   no. the pages name the parameters and say in our own words
+             what each corresponds to here; no help text is quoted.
 
 ## 2026-12-02: the SPECFEM2D bridge after the review of m8r_specfem2d pull request 8
 

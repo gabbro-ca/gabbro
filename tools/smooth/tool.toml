@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -21,9 +21,12 @@ usage = [
 description = """
 rect=r averages with the weights (r-|lag|)/r^2 over lags
 -(r-1)..r-1, one axis at a time. The edges mirror, so a
-constant stays exactly constant. The whole input is held in
-memory, and a working copy beside it. Float data only; run dd
-first for anything else.
+constant stays exactly constant. The triangle is two boxes of
+r in a row, each a running sum made by additions alone, so the
+time does not grow with rect and no rounding is carried along
+a line. The whole input is held in memory, once, and smoothed
+in place; an input that does not fit mem= is refused before it
+is read. Float data only; run dd first for anything else.
 """
 
 references = [
@@ -100,3 +103,9 @@ name = "repeat"
 type = "int"
 default = "1"
 doc  = "apply the whole smoothing this many times"
+
+[[param]]
+name    = "mem"
+type    = "float"
+default = "70 percent of the memory limit"
+doc     = "gigabytes the tool may hold at once: the input, 4 bytes a sample, and a scratch of at most 40 bytes for each sample of the widest rect plus 33 kilobytes; an input past it is refused. the default is 70 percent of the tightest of the cgroup, SLURM, and node limits"

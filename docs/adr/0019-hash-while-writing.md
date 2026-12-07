@@ -8,6 +8,8 @@ ADR 0011 and ADR 0012 (the worker and the step), ADR 0013 (where a
 binary goes), ADR 0020 (the local budget), `tests/flow/test_pipeline.py`,
 `tests/flow/test_slurm.py`, `docs/design/wa-dnr-reproduction.md`
 
+Updated 2026-12-06 01:35 MST
+
 ## Context
 
 After every task the engine read its whole output back to record
@@ -42,7 +44,9 @@ task's tool writes its own named output, and may seek in it
   `{'output_hash': digest}` and `Flow._record` records that instead
   of reading the file, seeding the stat fingerprint through
   `Cache.remember` so the next plan hits the stat tier exactly as
-  it would after a read.
+  it would after a read (on a filesystem that keeps whole seconds,
+  once the output's time is two seconds old: see the amendment
+  below).
 - **The digest is what a read would compute.** `file_digest` of a
   packed file is `content_hash` of the file alone (no binary to
   fold in), and `content_hash` is the same blake2b over the same
@@ -84,8 +88,10 @@ task's tool writes its own named output, and may seek in it
 
 ## Consequences
 
-- The driver never reads a packed pipeline output twice. On the
-  chain above that is the twenty minutes.
+- Where file times have a fraction of a second, the driver never
+  reads a packed pipeline output twice. On the chain above that was
+  the twenty minutes; BeeGFS keeps whole seconds, and there they come
+  back (amendment below).
 - The loop is bounded by python's blake2b. Measured against a
   page-cached 4 GB fixture through `cat` on an Apple M-series core:
   `cat > file` 4.2 GB/s, the loop copying alone 3.6 to 3.9 GB/s,
@@ -111,3 +117,53 @@ task's tool writes its own named output, and may seek in it
   fingerprint carried in the record, so the driver could trust a
   worker's digest at the stat tier and skip its own read of a 60 GB
   sbatch output, is a possible follow-up and is not done here.
+
+## Amended 2026-12-03 13:03 MST: whole-second file times (issue #221)
+
+Ruled on #221, 2026-12-03 07:29 MST: on a filesystem that keeps
+whole seconds, a rewrite in place at the same size in the second of
+a file's time is a false-negative rebuild under ADR 0008. The
+fingerprint `Cache.remember` takes in the second the copy loop wrote
+the output would be kept through such a rewrite, so `remember` now
+stores it without its time until the clock is two seconds past that
+time (`cache.settled`), as `content_hash` does after a read;
+adversarial a40 holds it. A time with a fraction of a second is
+stored at once, and nothing changes where times have one. On a
+filesystem that keeps whole seconds the read this ADR saves comes
+back, and more than once: a task that reads the output in the same
+run reads it (its time is less than two seconds old), and so does
+every later look until the first one two seconds after that time,
+which keeps the fingerprint. BeeGFS keeps whole seconds (the rocky9
+leg of ci printed it for its temp root on wendian on 2026-12-03), so
+on the chain above the twenty minutes come back on the critical path,
+and the first `gb plan` after a run reads each output once more. How
+to win them back without the false negative is something we haven't
+clarified yet.
+
+## Amended 2026-12-06 01:35 MST: the wait before a large read (issue #336)
+
+The follow-up the ruling on #221 of 2026-12-03 21:26 MST asked for.
+On a filesystem that keeps whole seconds, `Cache.content_hash` now
+waits before it reads a file of 512 MiB or more (`SETTLE_BYTES` in
+`python/gabbro/flow/cache.py`) whose time the clock has not passed by
+two seconds: at most two seconds, after which it stats the file, reads
+it, and keeps the fingerprint with its time (`cache.await_settled`).
+Of the reads the amendment above counts, such an output keeps one:
+the first look at it reads it, after the wait, which on the chain
+above is the task that reads it in the same run, and no later look
+does, so the first `gb plan` after a run reads nothing. An output
+under 512 MiB is read as the amendment above says, since reading it
+again costs less than the wait; the line is a constant, placed where
+a read at 250 MB/s lasts as long as the longest wait.
+
+`Cache.remember` does not wait, and still stores a fresh whole-second
+fingerprint without its time. The digest it is handed was taken as
+the file was written, before any wait could end, so a rewrite during
+the wait, in the second of the file's time, would be kept under the
+digest of the bytes it replaced: the false negative of #221. One read
+of each output of that size is therefore what remains of the cost on
+such a filesystem, on the critical path as before. The time rule is
+unchanged (a time is kept only from a stat taken with the clock two
+seconds past it, and the read follows that stat), adversarial a38 to
+a40 pass as before, and `tests/flow/test_pipeline.py` counts the
+reads.

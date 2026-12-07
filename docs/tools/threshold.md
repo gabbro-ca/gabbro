@@ -11,35 +11,40 @@ gbthreshold value=0.1 mode=soft < in.rsf > out.rsf
 ```
 
 mode=hard zeroes every value with |x| below value= and keeps the
-rest as they are; a sample exactly at the threshold survives.
-mode=soft also shrinks what survives toward zero by the
+rest as they are; a sample exactly at the threshold is kept.
+mode=soft also shrinks what is kept toward zero by the
 threshold, out = sgn(x) (|x| - value), which is the estimator of
 Donoho's de-noising. value= must be given, finite, and not
 negative; value=0 changes nothing under either mode and is
 refused, and so is a nan or inf value. The whole input is held
-in memory. Float data only; run dd first for anything else.
+in memory. Float or double data; run dd first for anything
+else. The output keeps the input's type, and a double input is
+held to the threshold as given.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `value=` | float | none | the threshold, in data units; &#124;x&#124; below it goes to zero. must be given and positive |
-| `mode=` | enum | hard | hard keeps survivors as they are; soft shrinks them by the threshold |
+| `mode=` | enum | hard | hard leaves the values it keeps as they are; soft shrinks them by the threshold |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
-**Hard keeps the survivors whole, soft shrinks them**
+**Hard leaves what it keeps whole, soft shrinks it**
 
 ```sh
-gbspike n1=4 d1=1 o1=0 | gbgain tpow=1 | gbthreshold value=2 mode=soft | gbdisfil
+gbspike n1=4 d1=1 o1=0 |
+gbgain tpow=1 |
+gbthreshold value=2 mode=soft |
+gbdisfil
 ```
 
 prints:

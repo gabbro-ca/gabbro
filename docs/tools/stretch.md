@@ -27,14 +27,15 @@ default to pow and 2 as the forward's do, so say them whenever
 the forward did. An inverse whose parameters contradict the
 recorded ones is refused. Interpolation is linear both ways, so a
 round trip is close, not bit-exact. The whole input is held in
-memory, and the output beside it. Float data only; run dd first
-for anything else.
+memory, and the output beside it. Float or double data; run dd
+first for anything else. The interpolation is double either way,
+and the output keeps the input's type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1 |
 
 ## Parameters
 
@@ -47,7 +48,7 @@ for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp t on t = 1..4 under t^2: samples at s = 1 6 11 16**
 

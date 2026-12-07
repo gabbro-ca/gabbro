@@ -90,8 +90,10 @@
 | [gbttfield](ttfield.md) | First-arrival travel-time fields from each station through a 3D velocity cube with topography. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |
 | [gbvelbody](velbody.md) | A gridded velocity field edited inside a disk: the true models of a recovery test. |
+| [gbvolgrid](volgrid.md) | A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation. |
+| [gbvsgate](vsgate.md) | Two shear-velocity volumes compared at elevations: the gates of a joint inversion. |
 | [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
 | [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |
-| [gbwinselect](winselect.md) | Keep the windows whose rms sits below a global threshold. |
+| [gbwinselect](winselect.md) | Keep the windows whose rms is below a global threshold. |
 | [gbzerocross](zerocross.md) | Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel. |

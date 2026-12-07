@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-06 07:00 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -37,7 +37,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 0.1.0 n1:4 n2:2 k1:2 mag:3
+# spike 1.0.0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -56,7 +56,7 @@ in="stdin"
 The keys, in the order a reader needs them:
 
 - `n1` to `n9` are the axis lengths; `d#` the sampling interval, `o#`
-  the origin, so sample $i$ of axis $k$ sits at $o_k + i\thinspace d_k$;
+  the origin, so sample $i$ of axis $k$ is at $o_k + i\thinspace d_k$;
   `label#` and `unit#` name it. A missing axis has length 1.
 - `data_format` names the element type and byte order; `esize` is the
   bytes per element, and must agree with it.
@@ -135,7 +135,9 @@ header with `@` appended, and records its absolute path in `in=`:
 ```sh
 gbspike n1=4 n2=2 k1=2 mag=3 > split.rsf
 wc -c < split.rsf
-grep '^in=' split.rsf | sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
+export dp=$(cd "$GB_DATAPATH" && pwd -P)  # the spellings the writer records:
+export here=$(pwd -P)                     # resolved, where a link is on the way
+grep '^in=' split.rsf | sed "s|$dp|\$GB_DATAPATH|; s|$here|\$PWD|"
 ```
 
 <!-- output -->
@@ -147,16 +149,26 @@ in="$GB_DATAPATH$PWD/split.rsf@"
 
 The header is a few hundred bytes of text on backed-up storage, and
 the samples went to scratch. The mirror path spells out where the
-header is: here `$GB_DATAPATH` followed by the header's absolute
-directory, because this ran outside the home directory; a header
-under the home directory maps to `$GB_DATAPATH/myhome/` and its path
-below home. The mapping runs backwards exactly, which is what lets
+header is. Under the home directory, where the setup block above puts
+us, a header maps to `$GB_DATAPATH/myhome/` and its path below home,
+so a reader sees `in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"`.
+The output above is the one the project's checks print: they run this
+page in a temporary directory outside the home, and there the mirror
+is `$GB_DATAPATH` followed by the header's absolute directory. The
+home is the one the password file names, not `$HOME`, so setting
+`HOME` does not move it. A top-level `myhome`, `myhome_` and so on
+outside the home takes one underscore more, so the two never meet.
+Where the home or `GB_DATAPATH` is reached through a symbolic link,
+the path is written as it resolves, which is why the `sed` lines above
+resolve theirs first. The mapping runs
+backwards exactly, which is what lets
 `gb orphans` find binaries whose header is gone:
 
 <!-- run -->
 ```sh
 rm split.rsf
-gb orphans | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
+gb orphans | sed -e "s|$dp|\$GB_DATAPATH|g" \
+    -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
 ```
 
 <!-- output -->
@@ -167,6 +179,89 @@ orphan          32B  $GB_DATAPATH$PWD/split.rsf@
 gb orphans --remove lists what would go, and --remove --yes deletes it
 ```
 <!-- expect: header gone: -->
+
+Before `gb orphans --remove` lists anything it reads every header
+under the current directory for its `in=` and keeps a binary one of
+them names, because a header that was moved still reads its binary.
+It reads no other directory. After a project is moved, every binary
+of it reads as an orphan, and from a directory that does not hold the
+moved project they are all listed to go. The listing names the
+directory it read and says what that leaves out:
+
+<!-- run -->
+```sh
+mkdir -p proj other
+gbspike n1=4 n2=2 > proj/shot.rsf
+mv proj proj_moved
+(cd other && gb orphans --remove) | sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+would go        32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+a header moved outside the directory read ($PWD/other) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+2 stale binaries would be removed (64B); gb orphans --remove --yes removes them
+```
+<!-- expect: still needs its binary -->
+
+`split.rsf@` is an orphan in fact, since we removed its header, but
+`proj_moved/shot.rsf` still reads `proj/shot.rsf@`, and `gb orphans
+--remove --yes` run from `other` would delete both. `--read DIR` has
+the headers under `DIR` read as well, and is given once for each
+directory, so naming the moved project keeps its binary:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --read ../proj_moved) |
+    sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+read 1 header(s) under $PWD/proj_moved for their in=
+kept            32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+                     named by:         $PWD/proj_moved/shot.rsf
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+1 stale binaries would be removed (32B); gb orphans --remove --yes removes them
+```
+<!-- expect: named by: -->
+
+So after a project is moved, run `gb orphans --remove` from a
+directory that holds it, or name it with `--read`, and add `--yes`
+only once the listing names every place a header may have gone.
+
+A script reads the listing with `--json`: one record for each binary
+of the mirror on stdout, with its `binary`, `header`, `status` and
+`bytes`. With `--remove`, `--json` does what `--remove` does and each
+record says it in one more key, `action`: `would go` in the dry run
+and `removed` under `--yes` for a stale binary no header read names,
+`kept` for every other binary, and `failed`, with a `reason` beside
+it, for one that could not be removed. The lines that are not about
+one binary (the totals, the directories read, the sentence about a
+moved header) then go to stderr, so stdout is the list alone:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --json --read ../proj_moved 2> /dev/null) |
+    python3 -c "
+import json, sys
+for r in json.load(sys.stdin):
+    print(r['action'].ljust(9), r['binary'].rsplit('/', 1)[1])" | sort
+```
+
+<!-- expect -->
+```text
+kept      shot.rsf@
+would go  split.rsf@
+```
 
 Which layout a writer picks is one rule shared by every tool, by
 `rsf.create` in python, and by the flow engine: a pipe always packs;
@@ -186,7 +281,7 @@ grep '^in=' beside.rsf
 
 <!-- expect -->
 ```text
-spike: binary=beside: the binary will sit next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
+spike: binary=beside: the binary will be written next to the header as a second file; a packed file (pack=y) is one file and cannot be orphaned
 beside.rsf
 beside.rsf@
 in="beside.rsf@"
@@ -206,7 +301,9 @@ file:
 
 <!-- run: refuses -->
 ```sh
-python3 -c "b = open('spikes.rsf', 'rb').read(); open('short.rsf', 'wb').write(b[:-4])"
+python3 -c "
+b = open('spikes.rsf', 'rb').read()
+open('short.rsf', 'wb').write(b[:-4])"
 gbattr short.rsf
 ```
 
@@ -236,10 +333,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 0.1.0 n1:6
-# window 0.1.0 n1:4 < -
-# scale 0.1.0 dscale:2 < -
-['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 < -', '# scale 0.1.0 dscale:2 < -']
+# spike 1.0.0 n1:6
+# window 1.0.0 n1:4 < -
+# scale 1.0.0 dscale:2 < -
+['# spike 1.0.0 n1:6', '# window 1.0.0 n1:4 < -', '# scale 1.0.0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
@@ -257,7 +354,7 @@ tokens, is kept verbatim and binds nothing
 
 A flow output also gets a sidecar, `<output>.prov.json`, written by
 the engine beside it: schema `gabbro.prov/1`, the task and its key,
-each tool (per stage, for a pipeline) with its version, binary digest,
+each tool (per stage, for a pipeline) with its version, build hash,
 and parameters with defaults filled in, the digest of every input and
 of the output, the allowlisted environment, the start time, the wall
 time, and the host. We make one with a one-task flow:
@@ -290,7 +387,7 @@ local pool: 1 cpus (--jobs)
 ```
 
 The two records are complementary. The history lines travel inside
-the file and survive a copy anywhere, but carry no digests; the
+the file and go with it through any copy, but carry no digests; the
 sidecar carries the digests and the key, and describes the bytes
 currently beside it (a task that fails removes output and sidecar
 together). `gb lineage` draws a file's ancestry from its sidecars, and

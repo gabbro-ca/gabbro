@@ -12,10 +12,11 @@ gbzerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=
 
 The zero-crossing candidates of the 2023 Kilauea chain
 (docs/specs/crossing-heatmap-v1.md sect. 9), ported from the
-maintainer's Mbessel_disp.c, for pickheatmap. The input is what
-xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3
-(every station a master), blocks on axis 4, block= by the name in
-xcorr_blocks= (default ZZ) or by index; recs= is the station
+maintainer's own unpublished program for that chain (the program,
+below), for pickheatmap. The input is what xcorr writes: lag on
+axis 1, receivers on axis 2, masters on axis 3 (every station a
+master), blocks on axis 4, block= by name (default ZZ, or the
+only block) or by index; recs= is the station
 coordinates (n1 = 2, x and y in metres). Every pair between dmin= and
 dmax= metres is taken in the program's order, master i3 and the
 receivers i2 below it. Its trace is folded about zero lag (fold=even,
@@ -58,7 +59,7 @@ correlations are held at a time.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | ZZ when the blocks are named, else 0 | the block, by its name in xcorr_blocks= or by index; RT, TR, ZT and TZ are refused, having no diffuse-field kernel |
+| `block=` | string | ZZ where the list names it, the only block of a volume of one block, else 0 | the block, by its name in xcorr_blocks= or by index; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block (xcorr names the block of one component self), takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `kernel=` | enum | j0 | the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a named block decides it, and another kernel= is refused there |
 | `fold=` | enum | even | the fold about zero lag: half the sum of the two sides (even), half their difference (odd), or the causal side alone (none); when not given, the kernel's parity, odd for j1; stderr says when the fold does not match the kernel, which cancels the signal |
 | `fmin=` | float | 0.05 | the lowest crossing frequency, Hz |
@@ -83,7 +84,7 @@ correlations are held at a time.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The stations are required**
 
@@ -100,13 +101,32 @@ zerocross: recs= must be given
 **A block that vanishes in a diffuse field has no kernel**
 
 ```sh
-gbspike n1=2 n2=2 > r.rsf; gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | gbput xcorr_blocks=ZZ,RT | gbzerocross recs=r.rsf block=RT
+gbspike n1=2 n2=2 > r.rsf
+gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+gbput xcorr_blocks=ZZ,RT |
+gbzerocross recs=r.rsf block=RT
 ```
 
 refuses with:
 
 ```
 zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)
+```
+
+**A window of axis 4 that kept every block name is refused**
+
+```sh
+gbspike n1=2 n2=2 > r.rsf
+gbspike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+gbput xcorr_blocks=ZZ,RR |
+gbwindow n4=1 f4=1 |
+gbzerocross recs=r.rsf
+```
+
+refuses with:
+
+```
+zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept
 ```
 
 ## References

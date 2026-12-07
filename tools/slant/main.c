@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -26,6 +26,15 @@
 #define KEY_D     "slant_d2"
 #define KEY_LABEL "slant_label2"
 #define KEY_UNIT  "slant_unit2"
+
+/* no multiply and add may fuse: a slope p0 + k dp or a weight that
+ * rounds one way on arm64 and another on x86-64 moves the panel by a
+ * bit wherever a sum lies on a float midpoint, so the two builds
+ * would print different panels; clang on arm64 fuses them by
+ * default, and gcc does not without an fma target. */
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#endif
 
 static int fail_msg(const char *msg)
 {
@@ -53,6 +62,75 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* whether the line from time sample i, shifted by sh samples,
+ * crosses the trace at q = i + sh less than one sample outside the
+ * data: -1 < q < n1. the trace is zero beyond either end, so such a
+ * crossing still shares with the end sample, by a weight that falls
+ * to zero as the line leaves: the panel is continuous in the slope,
+ * with no knife edge at the last sample. */
+static int near_trace(int i, double sh, int n1)
+{
+    double q = (double)i + sh;
+
+    return q > -1.0 && q < (double)n1;
+}
+
+/* the samples i, from *lo up to *hi, that near_trace takes for a
+ * line of shift sh: one run, since q grows with i, found from a
+ * guess that the test itself moves to the run's edges. the stack and
+ * its adjoint both ask here. */
+static void reach(double sh, int n1, int *lo, int *hi)
+{
+    double a = -1.0 - sh;
+    double b = (double)n1 - sh;
+    int    i0, i1;
+
+    i0 = !(a > 0.0) ? 0 : a < (double)n1 ? (int)a : n1;
+    i1 = !(b > 0.0) ? 0 : b < (double)n1 ? (int)b : n1;
+    while (i0 > 0  &&  near_trace(i0 - 1, sh, n1)) i0--;
+    while (i0 < n1 && !near_trace(i0, sh, n1))     i0++;
+    if (i1 < i0) i1 = i0;
+    while (i1 < n1 &&  near_trace(i1, sh, n1))     i1++;
+    while (i1 > i0 && !near_trace(i1 - 1, sh, n1)) i1--;
+    *lo = i0;
+    *hi = i1;
+}
+
+/* where the line crosses, q in samples: the sample m at or before
+ * it, from -1 to n1 - 1, and the fraction f past m. */
+static void crossing(double q, int *m, double *f)
+{
+    *m = q < 0.0 ? -1 : (int)q;
+    *f = q - (double)*m;
+}
+
+/* the kernels index samples -1 and n1 of a trace, the zeros beyond
+ * its ends: nt traces of n1 samples, read end to end, are spread to
+ * a stride of n1 + 2 with a zero at each end, the last trace first
+ * so that none is overwritten before it moves. */
+static void pad_traces(float *buf, size_t nt, size_t n1)
+{
+    size_t t = nt;
+
+    while (t-- > 0) {
+        float *tr = buf + t * (n1 + 2);
+
+        memmove(tr + 1, buf + t * n1, n1 * sizeof *buf);
+        tr[0]      = 0.0f;
+        tr[n1 + 1] = 0.0f;
+    }
+}
+
+/* the adjoint's way back: nt traces of stride n1 + 2 closed up to
+ * n1 samples end to end, the first trace first, the ends dropped. */
+static void unpad_traces(float *buf, size_t nt, size_t n1)
+{
+    size_t t;
+
+    for (t = 0; t < nt; t++)
+        memmove(buf + t * n1, buf + t * (n1 + 2) + 1, n1 * sizeof *buf);
+}
+
 int gb_tool_slant(int argc, char **argv)
 {
     gb_args   a;
@@ -65,8 +143,9 @@ int gb_tool_slant(int argc, char **argv)
     const char *s;
     char      unit_buf[128];
     double    p0, dp, x0, dx, dval;
-    int       np, nx, inverse, n1, n2, nout, i, j, k, ival;
+    int       np, nx, inverse, n1, n2, nout, i, j, k, ival, lo, hi;
     int64_t   total, nrest, rest;
+    size_t    ntr, dlen, rlen;
     ssize_t   got;
     int       rc = 0;
 
@@ -132,7 +211,7 @@ int gb_tool_slant(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("slant", in, NULL, "float data only");
         goto done;
     }
     if (gb_ndim(in) < 2) {
@@ -228,10 +307,16 @@ int gb_tool_slant(int argc, char **argv)
         rc = fail_msg("the input holds nothing to stack");
         goto done;
     }
+    /* the traces the kernels index, the forward's input or the
+     * adjoint's output, are held with a zero at each end. */
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = calloc((size_t)nrest * (size_t)n1 * (size_t)nout,
-                   sizeof *res);
+    ntr   = (size_t)nrest * (size_t)(inverse ? nout : n2);
+    dlen  = (size_t)total + (inverse ? 0 : 2 * ntr);
+    rlen  = (size_t)nrest * (size_t)n1 * (size_t)nout
+          + (inverse ? 2 * ntr : 0);
+    data  = dlen <= SIZE_MAX / sizeof *data
+          ? malloc(dlen * sizeof *data) : NULL;
+    res   = calloc(rlen, sizeof *res);
     if (data == NULL || res == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -243,6 +328,10 @@ int gb_tool_slant(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    /* the forward reads offsets from axis 2; the adjoint's axis 2
+     * holds slopes, and its offsets come from keys or parameters. */
+    if (!inverse) gbcli_warn_trace_axis(in, "slant");
+    if (!inverse) pad_traces(data, ntr, (size_t)n1);
 
     for (rest = 0; rest < nrest; rest++) {
         if (!inverse) {
@@ -253,19 +342,16 @@ int gb_tool_slant(int argc, char **argv)
                 double  p   = p0 + (double)k * dp;
 
                 for (j = 0; j < n2; j++) {
-                    const float *src = data + (rest * n2 + j) * n1;
+                    const float *src = data + (rest * n2 + j) * (n1 + 2) + 1;
                     double       x   = ax2.o + (double)j * ax2.d;
                     double       sh  = p * x / ax1.d;
 
-                    for (i = 0; i < n1; i++) {
-                        double q = (double)i + sh;
+                    reach(sh, n1, &lo, &hi);
+                    for (i = lo; i < hi; i++) {
                         int    m;
                         double f;
 
-                        if (q < 0.0 || q > (double)(n1 - 1)) continue;
-                        m = (int)q;
-                        if (m > n1 - 2) m = n1 - 2;
-                        f = q - (double)m;
+                        crossing((double)i + sh, &m, &f);
                         dst[i] += (float)((1.0 - f) * (double)src[m]
                                         + f         * (double)src[m + 1]);
                     }
@@ -279,19 +365,16 @@ int gb_tool_slant(int argc, char **argv)
                 double       p   = ax2.o + (double)k * ax2.d;
 
                 for (j = 0; j < nx; j++) {
-                    float  *dst = res + (rest * nx + j) * n1;
+                    float  *dst = res + (rest * nx + j) * (n1 + 2) + 1;
                     double  x   = x0 + (double)j * dx;
                     double  sh  = p * x / ax1.d;
 
-                    for (i = 0; i < n1; i++) {
-                        double q = (double)i + sh;
+                    reach(sh, n1, &lo, &hi);
+                    for (i = lo; i < hi; i++) {
                         int    m;
                         double f;
 
-                        if (q < 0.0 || q > (double)(n1 - 1)) continue;
-                        m = (int)q;
-                        if (m > n1 - 2) m = n1 - 2;
-                        f = q - (double)m;
+                        crossing((double)i + sh, &m, &f);
                         dst[m]     += (float)((1.0 - f) * (double)src[i]);
                         dst[m + 1] += (float)(f         * (double)src[i]);
                     }
@@ -299,6 +382,7 @@ int gb_tool_slant(int argc, char **argv)
             }
         }
     }
+    if (inverse) unpad_traces(res, ntr, (size_t)n1);
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("slant", &e); goto done; }

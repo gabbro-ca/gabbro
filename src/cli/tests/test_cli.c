@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -10,11 +10,14 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "gbcli.h"
 #include "gbtest.h"
+#include "gbutil.h"
 #include "tools.h"
 
 static gb_error e;
@@ -65,6 +68,25 @@ static const gb_tool alias_tool = {
     NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
 };
 
+/* an example written over several lines: a command per line, an
+ * argument list broken after a space, a value list broken mid-word. */
+static const gb_example doc_examples[] = {
+    { "several lines",
+      "gbspike n1=3 > a.rsf\n"
+      "gbspike n1=4 \\\n"
+      "    k1=1,\\\n"
+      "2,3 |\n"
+      "gbdisfil",
+      "0:   1", 0, NULL, NULL },
+};
+
+static const gb_tool doc_tool = {
+    "t", "a tool with a multi-line example that exists only in this test",
+    "a description\n", test_usage, 1,
+    alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
+    NULL, 0, doc_examples, 1, NULL, 0, 0, NULL, NULL
+};
+
 static void parse(gb_args *a, int argc, char **argv)
 {
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
@@ -77,6 +99,37 @@ static const char *output_of(const gb_args *a, int pos_idx)
     const char *path = "unset";
 
     CHECK_INT(gbcli_output(a, pos_idx, &path, &e), 0);
+    return path;
+}
+
+/* the destination as output_of gives it, with what gbcli_output said
+ * on stderr in msg: the line for a positional no input reads. a
+ * refusal is "refused". no check runs inside the redirect window. */
+static const char *output_said(const gb_args *a, int pos_idx, char *msg,
+                               size_t cap)
+{
+    const char *path = "unset";
+    FILE       *tmp  = tmpfile();
+    int         rc, saved;
+    size_t      n;
+
+    msg[0] = '\0';
+    if (tmp == NULL) return "no tmpfile";
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    rc = gbcli_output(a, pos_idx, &path, &e);
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    if (rc != 0) {
+        gb_error_clear(&e);
+        return "refused";
+    }
     return path;
 }
 
@@ -145,6 +198,77 @@ static int select_with(const char *kv, gb_device_probe probe,
     fclose(tmp);
     gbcli_free(&a);
     return rc;
+}
+
+/* a stand-in with the one parameter of a memory budget, declared as
+ * transp, detrend, ttfield and winselect declare it. */
+static const gb_param mem_params[] = {
+    { "mem", "float", NULL, "gigabytes", NULL },
+};
+
+static const gb_tool mem_tool = {
+    "t", "a tool with a memory budget that exists only in this test",
+    "a description\n", test_usage, 1,
+    mem_params, (int)(sizeof mem_params / sizeof mem_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
+/* gbcli_mem_budget for one mem= value, or none when kv is null, with
+ * stderr captured as select_with captures it, so a refusal's sentence
+ * is testable. */
+static int64_t budget_with(const char *kv, char *msg, size_t cap)
+{
+    gb_args  a;
+    gb_error err;
+    char    *argv[2];
+    int      argc = (kv != NULL) ? 2 : 1;
+    int      saved;
+    int64_t  got;
+    size_t   n;
+    FILE    *tmp = tmpfile();
+
+    argv[0] = (char *)"t";
+    argv[1] = (char *)kv;
+    msg[0]  = '\0';
+    if (tmp == NULL) return -99;
+    if (gbcli_parse(&a, &mem_tool, argc, argv, &err) != 0) {
+        fclose(tmp);
+        return -98;
+    }
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    got = gbcli_mem_budget(&a, "t");
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    gbcli_free(&a);
+    return got;
+}
+
+/* the variables the budget reads for a SLURM limit, in the order
+ * slurm_env takes them. */
+static const char *const slurm_names[3] = {
+    "SLURM_MEM_PER_NODE", "SLURM_MEM_PER_CPU", "SLURM_CPUS_ON_NODE"
+};
+
+/* set each of the three to its value, or unset it when that is null. */
+static void slurm_env(const char *node, const char *cpu, const char *ncpu)
+{
+    const char *val[3];
+    int         i;
+
+    val[0] = node;
+    val[1] = cpu;
+    val[2] = ncpu;
+    for (i = 0; i < 3; i++) {
+        if (val[i] != NULL) setenv(slurm_names[i], val[i], 1);
+        else                unsetenv(slurm_names[i]);
+    }
 }
 
 int main(void)
@@ -260,6 +384,83 @@ int main(void)
         gbcli_free(&a);
     }
 
+    /* `tool -i in.rsf out.rsf`: with the input named, the one
+     * positional is the destination, in either spelling; with two,
+     * the last is, as it always was (the flow engine writes a plain
+     * task so), and a third is one too many. */
+    {
+        char *v[] = { "t", "-i", "in.rsf", "out.rsf" };
+
+        parse(&a, 4, v);
+        CHECK_STR(gbcli_input(&a, 0), "in.rsf");
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+    }
+    {
+        char       *v[] = { "t", "out.rsf", "input=in.rsf" };
+        char       *w[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf" };
+        char       *z[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf", "extra.rsf" };
+        const char *path;
+
+        parse(&a, 3, v);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 6, z);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+    }
+
+    /* a file a parameter names is an input where the registry has an
+     * input row for it (nmo's vel=vrms.rsf): it is no destination and
+     * no side output (found with issue #282). no tool of the tree has
+     * both such a row and an output a parameter names, so the side
+     * output is a key bound here by hand. a parameter with no row
+     * (winselect's drop=, issue #306) is not looked at, and math's
+     * bound files reach the rule through gbcli_open_output_reads. */
+    {
+        char       *v[] = { "nmo", "vel=v.rsf", "in.rsf", "v.rsf" };
+        char       *w[] = { "nmo", "vel=v.rsf", "in.rsf", "out.rsf" };
+        char       *x[] = { "winselect", "drop=v.rsf", "in.rsf", "v.rsf" };
+        char       *y[] = { "math", "in.rsf", "v.rsf" };
+        const char *reads[] = { "u.rsf", "v.rsf" };
+        const char *path;
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, v, &e), 0);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, w, &e), 0);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        CHECK_INT(gb_dict_set(&a.opt, "side", "v.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "side='v.rsf' is also an input or "
+                                       "the output; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(gb_dict_set(&a.opt, "side", "s.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), 0);
+        CHECK_STR(path, "s.rsf");
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("winselect"), 4, x, &e), 0);
+        CHECK_STR(output_of(&a, 1), "v.rsf");
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("math"), 3, y, &e), 0);
+        CHECK_NULL(gbcli_open_output_reads(&a, 1, reads, 2, &e));
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(access("v.rsf", F_OK), -1);
+        gbcli_free(&a);
+    }
+
     /* a dash in the destination slot is the standard stream, not a
      * file named "-". this is what makes `tool a.rsf - | tool -` work. */
     {
@@ -277,6 +478,50 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(output_of(&a, 1), "opt.rsf");
+        gbcli_free(&a);
+    }
+
+    /* and it says so: the positional it wins over is read by nothing,
+     * and one line on stderr names it, for a tool of one input, of
+     * none and of two, with -i counted. a tool of two inputs keeps
+     * both beside -o, the destination named again in its own place is
+     * no other file, and a negative pos_idx counts no inputs: nothing
+     * is said of those. the call is never refused for it. */
+    {
+        char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+        char *w[] = { "t", "-i", "in.rsf", "pos.rsf", "out=opt.rsf" };
+        char *x[] = { "t", "in.rsf", "f.rsf", "pos.rsf", "output=opt.rsf" };
+        char *y[] = { "t", "in.rsf", "f.rsf", "-o", "opt.rsf" };
+        char *z[] = { "t", "in.rsf", "opt.rsf", "-o", "opt.rsf" };
+        char  msg[512];
+
+        parse(&a, 5, v);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads one input\n");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads one input, named by -i or input=\n");
+        CHECK_STR(output_said(&a, 0, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads no input\n");
+        gbcli_free(&a);
+        parse(&a, 5, x);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads two inputs\n");
+        gbcli_free(&a);
+        parse(&a, 5, y);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        CHECK_STR(output_said(&a, -1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        gbcli_free(&a);
+        parse(&a, 5, z);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
         gbcli_free(&a);
     }
 
@@ -649,6 +894,165 @@ int main(void)
         CHECK_STR(msg, "t: device=cpu (not a cuda build)\n");
     }
 
+    /* mem= is gigabytes, the budget bytes. a budget past what int64_t
+     * holds (2^33 GB is 2^63 bytes, and inf) is no limit, the largest
+     * count: the conversion was undefined, arm64 saturated and x86-64
+     * gave INT64_MIN, which its tool took for a refusal and left
+     * without a word (issue #174). 2^33 - 1 GB still converts, exactly.
+     * nan, zero and a negative are refused in a sentence, as before. */
+    {
+        char msg[256];
+
+        CHECK_INT(budget_with("mem=1", msg, sizeof msg), (int64_t)1 << 30);
+        CHECK_INT(budget_with("mem=0.5", msg, sizeof msg), (int64_t)1 << 29);
+        CHECK_INT(budget_with("mem=8589934591", msg, sizeof msg),
+                  (int64_t)8589934591 << 30);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=8589934592", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=1e30", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=inf", msg, sizeof msg), INT64_MAX);
+        CHECK_STR(msg, "");
+        CHECK_INT(budget_with("mem=nan", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=nan must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=0", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=0 must be positive, in gigabytes\n");
+        CHECK_INT(budget_with("mem=-1", msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: mem=-1 must be positive, in gigabytes\n");
+    }
+
+    /* with no mem=, SLURM's limit is one of those the budget takes the
+     * tightest of, in megabytes: SLURM_MEM_PER_NODE, or SLURM_MEM_PER_CPU
+     * times SLURM_CPUS_ON_NODE. one of 2^63 bytes or more (2^43 MB,
+     * inf, a product past a double) reads as none, as an unset one
+     * does, and the machine's own governs: its conversion to bytes was
+     * undefined, as mem='s was (issue #174). arm64 saturated and
+     * x86-64 gave a negative count, which the budget passed over, so
+     * only a sanitizer build shows the difference, by halting. 100 MB,
+     * under any machine's limit, governs [control]. the three are put
+     * back. */
+    {
+        char    msg[256];
+        char   *keep[3];
+        int64_t mach;
+        int     i;
+
+        for (i = 0; i < 3; i++) {
+            const char *v = getenv(slurm_names[i]);
+
+            keep[i] = (v != NULL) ? strdup(v) : NULL;
+        }
+        slurm_env(NULL, NULL, NULL);
+        mach = budget_with(NULL, msg, sizeof msg);
+        CHECK(mach >= (int64_t)64 << 20);
+        slurm_env("1e30", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("inf", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("8796093022208", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env(NULL, "1e300", "1e10");
+        CHECK_INT(budget_with(NULL, msg, sizeof msg), mach);
+        CHECK_STR(msg, "");
+        slurm_env("100", NULL, NULL);
+        CHECK_INT(budget_with(NULL, msg, sizeof msg),
+                  (int64_t)(104857600.0 * 0.7));
+        slurm_env(NULL, "50", "2");
+        CHECK_INT(budget_with(NULL, msg, sizeof msg),
+                  (int64_t)(104857600.0 * 0.7));
+        CHECK_STR(msg, "");
+        slurm_env(keep[0], keep[1], keep[2]);
+        for (i = 0; i < 3; i++) free(keep[i]);
+    }
+
+    /* gb_copy_meta_moved (issue #367): to = {0, 3, 2} drops axis 1 and
+     * swaps axes 2 and 3. epoch<i> and coord<i> are renamed with their
+     * axis, coord_<name>_axis renumbered, the keys of the dropped axis
+     * left behind (coord_lon with its axis key), and a key on an axis
+     * past nto, one whose axis is no number and every other key stay
+     * as they were, in their order. the output is packed, so no
+     * GB_DATAPATH is needed. */
+    {
+        static const char *const want[][2] = {
+            { "coord3", "c2.rsf" }, { "epoch2", "2017-09-18T00:00:00Z" },
+            { "coord_lat", "lat.rsf" }, { "coord_lat_axis", "3" },
+            { "coord_bad_axis", "abc" }, { "epoch9", "x" },
+            { "note", "kept" },
+        };
+        char        dir[]  = "/tmp/gbt_movedXXXXXX";
+        char        hpath[64], bpath[64], opath[64];
+        const char *val;
+        int         to[3] = { 0, 3, 2 };
+        gb_layout   was   = gb_layout_get();
+        gb_file    *in, *out;
+        FILE       *fp;
+        int         k, nfree = 0;
+
+        CHECK_NOT_NULL(mkdtemp(dir));
+        snprintf(hpath, sizeof hpath, "%s/in.rsf", dir);
+        snprintf(bpath, sizeof bpath, "%s/in.rsf@", dir);
+        snprintf(opath, sizeof opath, "%s/out.rsf", dir);
+        fp = fopen(bpath, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            static const float zero[24];
+
+            CHECK_INT(fwrite(zero, sizeof zero[0], 24, fp), 24);
+            fclose(fp);
+        }
+        fp = fopen(hpath, "w");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            fprintf(fp, "epoch1=\"2017-01-01T00:00:00Z\"\ncoord2=\"c2.rsf\"\n"
+                    "epoch3=\"2017-09-18T00:00:00Z\"\ncoord_lat=\"lat.rsf\"\n"
+                    "coord_lat_axis=2\ncoord_lon=\"lon.rsf\"\n"
+                    "coord_lon_axis=1\ncoord_bad_axis=abc\nepoch9=x\n"
+                    "note=kept\nn1=2 n2=3 n3=4 esize=4\n"
+                    "data_format=\"native_float\" in=\"%s\"\n", bpath);
+            fclose(fp);
+        }
+        gb_layout_set(GB_LAYOUT_PACKED);
+        in  = gb_open_read(hpath, &e);
+        out = gb_open_write(opath, &e);
+        CHECK_NOT_NULL(in);
+        CHECK_NOT_NULL(out);
+        if (in != NULL && out != NULL) {
+            CHECK_INT(gb_copy_meta_moved(in, out, to, 3, NULL, &e), 0);
+            for (k = 0; k < gb_key_count(out); k++) {
+                const char *key = gb_key_at(out, k);
+
+                if (strcmp(key, "in") == 0 || strcmp(key, "esize") == 0 ||
+                    strcmp(key, "data_format") == 0 ||
+                    ((key[0] == 'n' || key[0] == 'd' || key[0] == 'o') &&
+                     key[1] >= '1' && key[1] <= '9' && key[2] == '\0'))
+                    continue;
+                if (nfree < (int)(sizeof want / sizeof want[0])) {
+                    CHECK_STR(key, want[nfree][0]);
+                    CHECK(gb_get_string(out, key, &val) &&
+                          strcmp(val, want[nfree][1]) == 0);
+                }
+                nfree++;
+            }
+            CHECK_INT(nfree, (int)(sizeof want / sizeof want[0]));
+            CHECK_INT(gb_get_string(out, "epoch1", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon_axis", &val), 0);
+        }
+        gb_close(in, &e);
+        gb_discard(out);
+        gb_close(out, &e);
+        gb_layout_set(was);
+        gb_error_clear(&e);
+        unlink(hpath);
+        unlink(bpath);
+        unlink(opath);
+        rmdir(dir);
+    }
+
     /* a cpu-only tool carries no device declaration; the whole
      * registry is cpu-only until the first device-capable tool. */
     CHECK_NULL(gb_tool_find("window")->device);
@@ -693,6 +1097,36 @@ int main(void)
         CHECK_NOT_NULL(strstr(out,
             "{\"name\":\"side\",\"type\":\"enum\",\"default\":null,"
             "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
+    }
+
+    /* gb doc sets each line of a multi-line example under the first,
+     * past the prompt, and a line that continues a word mid-word at
+     * the margin, so the text pasted runs as the example does. */
+    {
+        char  out[16384];
+        int   saved;
+        size_t n;
+        FILE *tmp = tmpfile();
+
+        CHECK_NOT_NULL(tmp);
+        fflush(stdout);
+        saved = dup(fileno(stdout));
+        dup2(fileno(tmp), fileno(stdout));
+        gbcli_doc(&doc_tool);
+        fflush(stdout);
+        dup2(saved, fileno(stdout));
+        close(saved);
+        fseek(tmp, 0, SEEK_SET);
+        n = fread(out, 1, sizeof out - 1, tmp);
+        out[n] = '\0';
+        fclose(tmp);
+        CHECK_NOT_NULL(strstr(out,
+            "\n    $ gbspike n1=3 > a.rsf\n"
+            "      gbspike n1=4 \\\n"
+            "          k1=1,\\\n"
+            "2,3 |\n"
+            "      gbdisfil\n"
+            "    prints:   0:   1\n"));
     }
 
     /* every registered tool resolves to its own row, in codegen's

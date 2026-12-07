@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-01 14:26 MST
+Updated 2026-12-05 23:20 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -62,8 +62,24 @@ gbwindow rows=year,day,hour,minute hdr.rsf ymdh.rsf
 ```
 
 The kept rows come out in the order asked and are renamed
-`key1..key4`, so the result is itself a header table. Expressions
-go by the same names:
+`key1..key4`, so the result is itself a header table. A window of
+axis 1 by position (`f1=`, `j1=`, `n1=`) renames the same way: the
+names of the rows kept become `key1..keym` in their new order, and
+the names of the rows left out go. Where the default squeeze moves
+a single kept row behind the other axes, axis 1 no longer holds
+rows and no `key<k>` name is written. Only names of the form
+`key<k>` are rewritten; any other key, `keyword=` included, is
+carried as it was. (Added 2026-12-02 14:37 MST, issue #155: a
+window by `f1=`, `j1=`, `n1=` kept every name, so `rows=year`
+after `f1=2` returned the row that was `hour`; `rows=` dropped every
+key starting with "key" and wrote `key1` behind a squeezed row.)
+`gbtransp` with a plane that moves axis 1 (`plane=12`, `plane=13`,
+...) and `gbstack axis=1` leave axis 1 holding no rows of the table,
+so they drop the `key<k>` names and carry every other key; a
+`gbtransp` that leaves axis 1 in place and a `gbstack` along another
+axis keep them. (Added 2026-12-02 15:02 MST, issue #155: both kept
+`key1..keyN`, which then named rows axis 1 no longer held.)
+Expressions go by the same names:
 
 ```sh
 gbheadermath expr="hour*60+minute" hdr.rsf mins.rsf
@@ -71,7 +87,8 @@ gbheadermath expr="hour*60+minute" hdr.rsf mins.rsf
 
 The header number column below still matters as the fixed row
 order every SEG-Y read produces (`year` is row 60: `f1=59 n1=4`
-selects the same block by position), and as the byte-location
+selects the same block by position), as the order in which the
+writer takes a table that carries no names, and as the byte-location
 lookup when debugging a foreign file.
 
 ## The trace header, 240 bytes
@@ -375,8 +392,22 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   exactly, the coarsest of 0, -10, -100, -1000, -10000 under which
   the millisecond count is whole; an origin none of them carries is
   a refusal, never a rounding). Rows are written back
-  to their bytes by name; a table row whose name is not in the
-  table above is a refusal. The `ns` and `dt` rows of a table given
+  to their bytes by name: the writer places row k of the table it
+  is given on the bytes of the row that its `keyk=` names, so a
+  table whose named rows are in another order than the fixed one is
+  written correctly. A table row whose name is not in the table
+  above is a refusal, and so is a name that two rows carry. A table
+  that carries no `key<k>` name at all (one written from python
+  without `keys=`, for example) is taken in the fixed order of the
+  table above, row k as header number k, and the writer says so in
+  one line on stderr. A table in which some rows are named and
+  others are not is refused, in one sentence that names the rows
+  without a name. (Added 2026-12-05 23:20 MST, issue #288: the writer
+  took the rows by position and only compared the names it found
+  with the fixed order, so a named table in another order was
+  refused, and a table with no names, or with some of them
+  missing, was written by position without a word.) The `ns` and
+  `dt` rows of a table given
   to the writer are derived as the reel's `hns` and `hdt` are, and
   the data wins: a row that states nothing (zero) or the value
   written is kept byte for byte, and a row that states another

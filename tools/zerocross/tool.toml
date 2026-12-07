@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -26,10 +27,11 @@ usage = [
 description = """
 The zero-crossing candidates of the 2023 Kilauea chain
 (docs/specs/crossing-heatmap-v1.md sect. 9), ported from the
-maintainer's Mbessel_disp.c, for pickheatmap. The input is what
-xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3
-(every station a master), blocks on axis 4, block= by the name in
-xcorr_blocks= (default ZZ) or by index; recs= is the station
+maintainer's own unpublished program for that chain (the program,
+below), for pickheatmap. The input is what xcorr writes: lag on
+axis 1, receivers on axis 2, masters on axis 3 (every station a
+master), blocks on axis 4, block= by name (default ZZ, or the
+only block) or by index; recs= is the station
 coordinates (n1 = 2, x and y in metres). Every pair between dmin= and
 dmax= metres is taken in the program's order, master i3 and the
 receivers i2 below it. Its trace is folded about zero lag (fold=even,
@@ -81,8 +83,23 @@ refuses = true
 
 [[example]]
 title   = "A block that vanishes in a diffuse field has no kernel"
-cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | {gb}put xcorr_blocks=ZZ,RT | {gb}zerocross recs=r.rsf block=RT"
+cmd     = '''
+{gb}spike n1=2 n2=2 > r.rsf
+{gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+{gb}put xcorr_blocks=ZZ,RT |
+{gb}zerocross recs=r.rsf block=RT'''
 expect  = "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
+refuses = true
+
+[[example]]
+title   = "A window of axis 4 that kept every block name is refused"
+cmd     = '''
+{gb}spike n1=2 n2=2 > r.rsf
+{gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |
+{gb}put xcorr_blocks=ZZ,RR |
+{gb}window n4=1 f4=1 |
+{gb}zerocross recs=r.rsf'''
+expect  = "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept"
 refuses = true
 
 [[param]]
@@ -93,8 +110,8 @@ doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; mus
 [[param]]
 name = "block"
 type = "string"
-default = "ZZ when the blocks are named, else 0"
-doc  = "the block, by its name in xcorr_blocks= or by index; RT, TR, ZT and TZ are refused, having no diffuse-field kernel"
+default = "ZZ where the list names it, the only block of a volume of one block, else 0"
+doc  = "the block, by its name in xcorr_blocks= or by index; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block (xcorr names the block of one component self), takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "kernel"

@@ -21,6 +21,8 @@
 #include "gb/file.h"
 #include "gbtest.h"
 #include "hdr.h"
+#include "mirror.h"
+#include "note.h"
 
 #define NX 7
 #define NY 5
@@ -695,9 +697,11 @@ static void check_shape_wins(void)
 
 /* ---- where a named output's binary goes ------------------------------ */
 
-/* the mirror the writer must produce for a header at `path`: the
- * root, the user, home/<user> or the absolute directory, the name. an
- * independent statement of the rule, so a change to either side shows. */
+/* the mirror the writer must produce for a header at `path`. the
+ * root, the directory and the home are found here, by realpath and
+ * the passwd entry, so a writer that gathers them wrongly shows; the
+ * rule is gb_mirror_path's, which check_mirror_rule holds to its
+ * table, so the rule is stated once in C (ADR 0013). */
 static char *expect_mirror(const char *root, const char *path)
 {
     struct passwd *pw    = getpwuid(getuid());
@@ -705,7 +709,6 @@ static char *expect_mirror(const char *root, const char *path)
     char           dirbuf[1024];
     const char    *slash = strrchr(path, '/');
     char          *rdir, *rhome, *out;
-    size_t         hlen;
 
     if (pw == NULL || rroot == NULL) return NULL;
     if (slash == NULL) snprintf(dirbuf, sizeof dirbuf, ".");
@@ -713,15 +716,70 @@ static char *expect_mirror(const char *root, const char *path)
     rdir  = realpath(dirbuf, NULL);
     rhome = realpath(pw->pw_dir, NULL);
     if (rdir == NULL || rhome == NULL) return NULL;
-    out  = malloc(4096);
-    hlen = strlen(rhome);
-    if (strncmp(rdir, rhome, hlen) == 0 && (rdir[hlen] == '\0' || rdir[hlen] == '/'))
-        snprintf(out, 4096, "%s/myhome%s/%s@", rroot, rdir + hlen,
-                 slash ? slash + 1 : path);
-    else
-        snprintf(out, 4096, "%s%s/%s@", rroot, rdir, slash ? slash + 1 : path);
+    out = gb_mirror_path(rroot, strlen(rroot), rhome, rdir,
+                         slash ? slash + 1 : path);
     free(rroot); free(rdir); free(rhome);
     return out;
+}
+
+/* the mirror's rule on paths no machine need hold, with a home the
+ * test sets (ADR 0013 and its amendments of 2026-12-02 and 2026-12-03,
+ * issue #174): the root /dp, a header a.rsf. tests/flow/test_recovery.py
+ * holds the python writer to this same table, so C and python give one
+ * answer. a home of / holds only / itself, since a directory under the
+ * home has a slash after it; a home of "" stands for none (no passwd
+ * entry). */
+static const char *const mirror_rows[][3] = {
+    /* home         directory            the binary of a.rsf          */
+    { "/home/u",   "/home/u",           "/dp/myhome/a.rsf@"          },
+    { "/home/u",   "/home/u/x",         "/dp/myhome/x/a.rsf@"        },
+    { "/home/u",   "/home/u/myhome/x",  "/dp/myhome/myhome/x/a.rsf@" },
+    { "/home/u",   "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/home/u",   "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+    { "/home/u",   "/myhome_/x",        "/dp/myhome__/x/a.rsf@"      },
+    { "/home/u",   "/myhome__",         "/dp/myhome___/a.rsf@"       },
+    { "/home/u",   "/myhomework/x",     "/dp/myhomework/x/a.rsf@"    },
+    { "/home/u",   "/myhome_x/y",       "/dp/myhome_x/y/a.rsf@"      },
+    { "/home/u",   "/data/myhome/x",    "/dp/data/myhome/x/a.rsf@"   },
+    { "/home/u",   "/home/u2/x",        "/dp/home/u2/x/a.rsf@"       },
+    { "/home/u",   "/",                 "/dp/a.rsf@"                 },
+    { "/myhome/u", "/myhome/u/x",       "/dp/myhome/x/a.rsf@"        },
+    { "/myhome/u", "/myhome/v",         "/dp/myhome_/v/a.rsf@"       },
+    { "/myhome/u", "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/",                 "/dp/myhome/a.rsf@"          },
+    { "/",         "/x",                "/dp/x/a.rsf@"               },
+    { "/",         "/myhome",           "/dp/myhome_/a.rsf@"         },
+    { "/",         "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+    { "",          "/home/u/x",         "/dp/home/u/x/a.rsf@"        },
+    { "",          "/myhome/x",         "/dp/myhome_/x/a.rsf@"       },
+};
+
+#define NMIRROR (sizeof mirror_rows / sizeof mirror_rows[0])
+
+/* every row maps where the table says, and no two directories under
+ * one home share a place: before the amendment $HOME/x and a real
+ * top-level /myhome/x both went to <root>/myhome/x. */
+static void check_mirror_rule(void)
+{
+    char  *got[NMIRROR];
+    size_t i, j;
+
+    for (i = 0; i < NMIRROR; i++) {
+        const char *home = mirror_rows[i][0][0] ? mirror_rows[i][0] : NULL;
+
+        got[i] = gb_mirror_path("/dp/", 3, home, mirror_rows[i][1], "a.rsf");
+        CHECK_NOT_NULL(got[i]);
+        if (got[i] != NULL) CHECK_STR(got[i], mirror_rows[i][2]);
+    }
+    for (i = 0; i < NMIRROR; i++)
+        for (j = i + 1; j < NMIRROR; j++)
+            if (got[i] != NULL && got[j] != NULL &&
+                strcmp(mirror_rows[i][0], mirror_rows[j][0]) == 0 &&
+                strcmp(got[i], got[j]) == 0)
+                GBT_LOG("%s and %s share the place %s", mirror_rows[i][1],
+                        mirror_rows[j][1], got[i]);
+    gbt_checks++;
+    for (i = 0; i < NMIRROR; i++) free(got[i]);
 }
 
 static void read_expect(const char *path, const char *in_expect,
@@ -820,6 +878,28 @@ static void check_layouts(const float *src)
     }
     read_expect(scratch("pk.rsf"), "stdin", src);
 
+    /* gb_hold_terminal on a stream that is no terminal: it answers 0,
+     * leaves the caller's count alone, and the file is written whole.
+     * the terminal itself is held to by the smoke suite and by
+     * tests/io/crosscheck.py, each on a pseudo-terminal. */
+    {
+        int64_t held = 7;
+
+        f = gb_open_write(scratch("nt.rsf"), &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_hold_terminal(f, &held), 0);
+            CHECK_INT(gb_hold_terminal(f, NULL), 0);
+            gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
+            gb_axis_set(f, 2, mkaxis(NY, 1.0, 0.0, NULL, NULL), &e);
+            CHECK_INT(gb_write_floats(f, src, NELEM, &e), NELEM);
+            CHECK_INT(gb_close(f, &e), 0);
+        }
+        CHECK_INT(gb_hold_terminal(NULL, &held), 0);
+        CHECK(held == 7);
+        read_expect(scratch("nt.rsf"), "stdin", src);
+    }
+
     /* BESIDE: <path>@ with a bare relative in=. */
     gb_layout_set(GB_LAYOUT_BESIDE);
     write_floats(scratch("bs.rsf"), GB_NATIVE_FLOAT, src);
@@ -888,6 +968,49 @@ static void check_layouts(const float *src)
     f = gb_open_write(scratch("no.rsf"), &e);
     CHECK_NULL(f);
     CHECK_INT(e.code, GB_E_USAGE);
+
+    /* a GB_DATAPATH that cannot be written, as the root itself and as
+     * a root whose own directories cannot be made: the refusal names
+     * the variable, its value, the output and pack=y (issue #249), not
+     * only a directory below the root. the root is held to mode 555,
+     * which binds no one running as root, so the checks are then
+     * skipped out loud. */
+    {
+        char ro[2048], deep[2100], cwd[1024];
+
+        if (work[0] == '/' || getcwd(cwd, sizeof cwd) == NULL)
+            snprintf(ro, sizeof ro, "%s/datapath_ro", work);
+        else
+            snprintf(ro, sizeof ro, "%s/%s/datapath_ro", cwd, work);
+        mkdir(ro, 0777);
+        chmod(ro, 0555);
+        snprintf(deep, sizeof deep, "%s/sub/dir", ro);
+        if (access(ro, W_OK) == 0) {
+            printf("  SKIP an unwritable GB_DATAPATH: this user writes "
+                   "every directory\n");
+        } else {
+            char want_ro[5120], want_deep[5120];
+
+            snprintf(want_ro, sizeof want_ro, "under GB_DATAPATH=%s for "
+                     "the binary of '%s'", ro, scratch("ro.rsf"));
+            setenv("GB_DATAPATH", ro, 1);
+            f = gb_open_write(scratch("ro.rsf"), &e);
+            CHECK_NULL(f);
+            CHECK_INT(e.code, GB_E_IO);
+            CHECK(strstr(gb_error_msg(&e), want_ro) != NULL);
+            CHECK(strstr(gb_error_msg(&e), "or pack=y") != NULL);
+
+            snprintf(want_deep, sizeof want_deep, "cannot create "
+                     "directory '%s/sub' of GB_DATAPATH=%s for the binary "
+                     "of '%s'", ro, deep, scratch("ro.rsf"));
+            setenv("GB_DATAPATH", deep, 1);
+            f = gb_open_write(scratch("ro.rsf"), &e);
+            CHECK_NULL(f);
+            CHECK_INT(e.code, GB_E_IO);
+            CHECK(strstr(gb_error_msg(&e), want_deep) != NULL);
+        }
+        chmod(ro, 0755);
+    }
 
     unsetenv("GB_DATAPATH");
     gb_layout_set(GB_LAYOUT_BESIDE);
@@ -1130,6 +1253,104 @@ static void check_open_guards(void)
                  "n1=4\nesize=8\ndata_format=\"native_float\"\nin=\"x@\"\n");
     write_text(path, text, (size_t)n);
     refuse_both(path, "esize=8 disagrees with native_float");
+
+    /* an integer past an int is an integer still, and no width: it
+     * read as "not an integer" and was ignored. one of 5000 digits is
+     * shown by its first twenty. zeros before a width change nothing,
+     * and a token that is no integer is ignored as before. */
+    n = snprintf(text, sizeof text, "n1=4\nesize=99999999999\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=99999999999 disagrees with native_float");
+    n = snprintf(text, sizeof text, "n1=4\nesize=-2147483649\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=-2147483649 disagrees with native_float");
+    {
+        static char big[5200];
+        int         k;
+
+        k = snprintf(big, sizeof big, "n1=4\nesize=");
+        memset(big + k, '9', 5000);
+        k += 5000;
+        k += snprintf(big + k, sizeof big - (size_t)k,
+                      "\ndata_format=\"native_float\"\nin=\"x@\"\n");
+        write_text(path, big, (size_t)k);
+        refuse_both(path, "esize=99999999999999999999... (5000 digits) "
+                          "disagrees with native_float");
+    }
+    n = snprintf(text, sizeof text, "n1=4\nesize=00000000000000000004\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_esize(f), 4);
+        gb_close(f, &e);
+    }
+    n = snprintf(text, sizeof text, "n1=4\nesize=4.0e99\n"
+                 "data_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_esize(f), 4);
+        gb_close(f, &e);
+    }
+
+    /* an in= that names a directory is said to name one, whatever
+     * the directory's size is: it was measured like a file ("binary
+     * holds 64 bytes, header declares 24"), and one of the size
+     * declared opened and failed at its first read. a header-only
+     * open still describes the file. */
+    {
+        struct stat st;
+
+        CHECK_INT(mkdir(bin, 0700), 0);
+        CHECK_INT(stat(bin, &st), 0);
+        n = snprintf(text, sizeof text, "n1=3\nn2=2\n%s", tail);
+        write_text(path, text, (size_t)n);
+        f = gb_open_read(path, &e);
+        CHECK_NULL(f);
+        CHECK_INT(e.code, GB_E_FORMAT);
+        CHECK(strstr(gb_error_msg(&e), "in= names a directory, not a file "
+                                       "(") != NULL);
+        if (f != NULL) gb_close(f, &e);
+        n = snprintf(text, sizeof text, "n1=%lld\nesize=1\n"
+                     "data_format=\"native_uchar\"\nin=\"x@\"\n",
+                     (long long)st.st_size);
+        write_text(path, text, (size_t)n);
+        f = gb_open_read(path, &e);
+        CHECK_NULL(f);
+        CHECK(strstr(gb_error_msg(&e), "in= names a directory, not a file "
+                                       "(") != NULL);
+        if (f != NULL) gb_close(f, &e);
+        gb_error_clear(&e);
+        f = gb_open_header(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) gb_close(f, &e);
+        CHECK_INT(rmdir(bin), 0);
+    }
+
+    /* an in= that names a named pipe nothing writes to: the open
+     * waited for a writer, and refused the pipe for its size once one
+     * came. it is refused from its stat, at once, and a header-only
+     * open still describes the file. were the open to wait again,
+     * this check would not return. */
+    CHECK_INT(mkfifo(bin, 0600), 0);
+    n = snprintf(text, sizeof text, "n1=3\nn2=2\n%s", tail);
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    CHECK(strstr(gb_error_msg(&e), "in= names a named pipe, not a file "
+                                   "(") != NULL);
+    if (f != NULL) gb_close(f, &e);
+    gb_error_clear(&e);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) gb_close(f, &e);
+    CHECK_INT(unlink(bin), 0);
 
     /* a NUL byte would end the value before it. */
     n = snprintf(text, sizeof text, "n1=3\n%s", tail);
@@ -1533,6 +1754,56 @@ static void check_discard(const float *src)
     }
 }
 
+/* ---- a link to nothing is a name that was there ------------------------- */
+
+static void check_discard_link_to_nothing(const float *src)
+{
+    char        lnk[640];
+    char        made[640];
+    char        side[648];
+    gb_error    e;
+    gb_file    *f;
+    struct stat st;
+    int         packed;
+
+    gb_error_clear(&e);
+    snprintf(lnk, sizeof lnk, "%s", scratch("nothing.rsf"));
+    snprintf(made, sizeof made, "%s", scratch("through.rsf"));
+    snprintf(side, sizeof side, "%s@", lnk);
+
+    /* the output name is a link to a file that is not there: the open
+     * makes that file through the link, and a discard keeps the link
+     * and empties the file, as it does under a link to a file. the
+     * handle had counted the name as made, removed the link and left
+     * the file with what it had written. the binary beside the link
+     * is the handle's own and goes. */
+    for (packed = 0; packed < 2; packed++) {
+        unlink(lnk);
+        unlink(made);
+        unlink(side);
+        CHECK_INT(symlink("through.rsf", lnk), 0);
+        gb_layout_set(packed ? GB_LAYOUT_PACKED : GB_LAYOUT_BESIDE);
+        f = gb_open_write(lnk, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+            CHECK_INT(gb_write_floats(f, src, NELEM / 2, &e), NELEM / 2);
+            CHECK_INT(stat(made, &st), 0);
+            gb_discard(f);
+            CHECK_INT(gb_close(f, &e), 0);
+            CHECK_INT(e.code, GB_OK);
+        }
+        CHECK_INT(lstat(lnk, &st), 0);
+        CHECK(S_ISLNK(st.st_mode));
+        CHECK_INT(stat(made, &st), 0);
+        CHECK_INT(st.st_size, 0);
+        CHECK(stat(side, &st) != 0);
+    }
+    gb_layout_set(GB_LAYOUT_BESIDE);
+    unlink(lnk);
+    unlink(made);
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -1760,6 +2031,94 @@ static void check_history(const float *src)
     }
 }
 
+/* ---- a d or o that is not a number reads as its default, and says so -- */
+
+static int  told;
+static char told_last[512];
+
+static void tell(const char *line)
+{
+    told++;
+    snprintf(told_last, sizeof told_last, "%s", line);
+}
+
+static void check_number_notes(void)
+{
+    static const char tail[] =
+        "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
+    const char *path = scratch("number.rsf");
+    char        text[512];
+    char        want[768];
+    const char *raw;
+    const char *note;
+    gb_error    e;
+    gb_file    *f;
+    int         n;
+
+    gb_error_clear(&e);
+    gb_note_sink_set(tell);
+
+    /* a decimal comma and a unit glued on (issue #373): the values
+     * read are the defaults, as before, the raw tokens stay, and the
+     * handle names the file, each key, its token and its default. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nd1=0,004\no1=4e-3s\nn2=2\nd2=0.5\no2=-3\n%s", tail);
+    write_text(path, text, (size_t)n);
+    told = 0;
+    f    = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_DBL(gb_axis_get(f, 1).d, 1.0);
+        CHECK_DBL(gb_axis_get(f, 1).o, 0.0);
+        CHECK_DBL(gb_axis_get(f, 2).d, 0.5);
+        CHECK_DBL(gb_axis_get(f, 2).o, -3.0);
+        CHECK(gb_get_string(f, "d1", &raw) && strcmp(raw, "0,004") == 0);
+        note = gb_open_note(f);
+        CHECK_NOT_NULL(note);
+        if (note != NULL) {
+            snprintf(want, sizeof want, "note: '%s' has d1=0,004, which is "
+                     "not a number, so it reads as the default, d1=1;", path);
+            CHECK(strncmp(note, want, strlen(want)) == 0);
+            snprintf(want, sizeof want, "\nnote: '%s' has o1=4e-3s, which "
+                     "is not a number, so it reads as the default, o1=0;",
+                     path);
+            CHECK(strstr(note, want) != NULL);
+            CHECK(strchr(note, '\n') == strrchr(note, '\n'));
+            CHECK(strstr(note, "d2=") == NULL && strstr(note, "o2=") == NULL);
+        }
+        CHECK_INT(told, 2);
+        CHECK(strstr(told_last, "has o1=4e-3s") != NULL &&
+              strchr(told_last, '\n') == NULL);
+        gb_close(f, &e);
+    }
+
+    /* [control] numbers, a key past the dimension count and an absent
+     * key say nothing; with no sink the note is still on the handle. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nd1=4e-3\no1= 0.5\nd2=abc\n%s", tail);
+    write_text(path, text, (size_t)n);
+    told = 0;
+    f    = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_DBL(gb_axis_get(f, 1).d, 0.004);
+        CHECK_NULL(gb_open_note(f));
+        gb_close(f, &e);
+    }
+    CHECK_INT(told, 0);
+
+    gb_note_sink_set(NULL);
+    n = snprintf(text, sizeof text, "n1=4\nd1=0,004\n%s", tail);
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_NOT_NULL(gb_open_note(f));
+        gb_close(f, &e);
+    }
+    CHECK_INT(told, 0);
+}
+
 int main(int argc, char **argv)
 {
     float src[NELEM];
@@ -1791,12 +2150,15 @@ int main(int argc, char **argv)
     check_seek_and_raw(src);
     check_shape_wins();
     check_errors();
+    check_mirror_rule();
     check_layouts(src);
     check_binary_size_guard(src);
     check_open_guards();
+    check_number_notes();
     check_writer_cap();
     check_binary_creation_failure();
     check_discard(src);
+    check_discard_link_to_nothing(src);
     check_stream_path_recovery();
     check_packed_entered_partway();
     check_open_header(src);

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -47,6 +48,21 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* sample k of a buffer held as float (fv) or as double (dv, the other
+ * NULL), read as a double. */
+static double get(const float *fv, const double *dv, int64_t k)
+{
+    return dv != NULL ? dv[k] : (double)fv[k];
+}
+
+/* and written: a float buffer takes the value narrowed by a cast, the
+ * narrowing the tool has always written. */
+static void put(float *fv, double *dv, int64_t k, double x)
+{
+    if (dv != NULL) dv[k] = x;
+    else            fv[k] = (float)x;
+}
+
 int gb_tool_inmo(int argc, char **argv)
 {
     gb_args   a;
@@ -56,12 +72,15 @@ int gb_tool_inmo(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double gather's samples */
+    double   *dres = NULL;      /* the output, when it is double */
     double   *vel  = NULL;
     double   *tmap = NULL;
     gb_axis   ax1, ax2;
     double    vconst;
     int       have_v, have_vel, n1, n2, i, j;
     int64_t   total, nrest, rest;
+    int       dbl_in, dbl;
     ssize_t   got;
     int       rc = 0;
 
@@ -113,12 +132,12 @@ int gb_tool_inmo(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("inmo", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("inmo", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    dbl_in = gb_real_kind(in) == GB_REAL_DOUBLE;
+    dbl    = dbl_in;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to carry offsets");
         goto done;
@@ -161,16 +180,17 @@ int gb_tool_inmo(int argc, char **argv)
 
     if (have_vel) {
         gb_axis vax;
-        float  *vtr = NULL;
 
         vf = gb_open_read(gbcli_str(&a, "vel", NULL), &e);
         if (vf == NULL) { rc = gbcli_fail("inmo", &e); goto done; }
-        if (gb_format_get(vf) != GB_NATIVE_FLOAT &&
-            gb_format_get(vf) != GB_XDR_FLOAT &&
-            gb_format_get(vf) != GB_ASCII_FLOAT) {
-            rc = fail_msg("the velocity file must be float");
+        if (gb_real_kind(vf) == GB_REAL_NONE) {
+            rc = gb_refuse_type("inmo", vf, NULL,
+                                "the velocity file must be float or double");
             goto done;
         }
+        /* a double velocity makes the output double, whatever the
+         * gather holds: the moveout is double either way. */
+        if (gb_real_kind(vf) == GB_REAL_DOUBLE) dbl = 1;
         vax = gb_axis_get(vf, 1);
         if (gb_size(vf) != (int64_t)vax.n || vax.n != n1 ||
             vax.d != ax1.d || vax.o != ax1.o) {
@@ -178,51 +198,50 @@ int gb_tool_inmo(int argc, char **argv)
                           "input's exact time axis (same n1, d1, o1)");
             goto done;
         }
-        vtr = malloc((size_t)n1 * sizeof *vtr);
-        if (vtr == NULL) { rc = fail_msg("out of memory"); goto done; }
-        got = gb_read_floats(vf, vtr, (size_t)n1, &e);
+        got = gb_read_reals(vf, vel, (size_t)n1, &e);
         if (got < (ssize_t)n1) {
-            free(vtr);
             rc = got < 0 ? gbcli_fail("inmo", &e)
                          : fail_msg("the velocity file ended early");
             goto done;
         }
         for (i = 0; i < n1; i++) {
-            if (!(vtr[i] > 0.0f)) {
+            if (!(vel[i] > 0.0)) {
                 char b1[GB_NUM_MAX];
 
                 fprintf(stderr, "inmo: vel= holds %s at sample %d, "
-                        "not a velocity\n", num(b1, vtr[i]), i + 1);
-                free(vtr);
+                        "not a velocity\n", num(b1, vel[i]), i + 1);
                 rc = 1;
                 goto done;
             }
-            vel[i] = vtr[i];
         }
-        free(vtr);
     } else {
         for (i = 0; i < n1; i++) vel[i] = vconst;
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof *ddat : sizeof *data)) {
         rc = fail_msg("the input holds nothing to restore");
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    res   = malloc((size_t)total * sizeof *res);
-    if (data == NULL || res == NULL) {
+    if (dbl_in) ddat = malloc((size_t)total * sizeof *ddat);
+    else        data = malloc((size_t)total * sizeof *data);
+    if (dbl)    dres = malloc((size_t)total * sizeof *dres);
+    else        res  = malloc((size_t)total * sizeof *res);
+    if ((data == NULL && ddat == NULL) || (res == NULL && dres == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl_in ? gb_read_reals(in, ddat, (size_t)total, &e)
+                 : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("inmo", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
         goto done;
     }
+    gbcli_warn_trace_axis(in, "inmo");
 
     for (j = 0; j < n2; j++) {
         double x = ax2.o + (double)j * ax2.d;
@@ -247,8 +266,7 @@ int gb_tool_inmo(int argc, char **argv)
         }
 
         for (rest = 0; rest < nrest; rest++) {
-            const float *src = data + (rest * n2 + j) * n1;
-            float       *dst = res  + (rest * n2 + j) * n1;
+            const int64_t at = (rest * n2 + j) * n1;
 
             lo = 0;
             for (i = 0; i < n1; i++) {
@@ -257,7 +275,7 @@ int gb_tool_inmo(int argc, char **argv)
                 int    k;
 
                 if (t < tmap[0] || t > tmap[n1 - 1]) {
-                    dst[i] = 0.0f;
+                    put(res, dres, at + i, 0.0);
                     continue;
                 }
                 while (lo < n1 - 2 && tmap[lo + 1] < t) lo++;
@@ -269,8 +287,9 @@ int gb_tool_inmo(int argc, char **argv)
                 k = (int)p;
                 if (k > n1 - 2) k = n1 - 2;
                 f = p - (double)k;
-                dst[i] = (float)((1.0 - f) * (double)src[k]
-                               + f         * (double)src[k + 1]);
+                put(res, dres, at + i,
+                    (1.0 - f) * get(data, ddat, at + k)
+                  + f         * get(data, ddat, at + k + 1));
             }
         }
     }
@@ -285,7 +304,14 @@ int gb_tool_inmo(int argc, char **argv)
         rc = gbcli_fail("inmo", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+    /* the output is double when the gather or vel= is: copy_meta
+     * gave it the gather's type, so a float gather's is set here. */
+    if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
+        rc = gbcli_fail("inmo", &e);
+        goto done;
+    }
+    if ((dbl ? gb_write_reals(out, dres, (size_t)total, &e)
+             : gb_write_floats(out, res, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("inmo", &e);
         goto done;
     }
@@ -293,6 +319,8 @@ int gb_tool_inmo(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     free(vel);
     free(tmap);
     gb_close(in, &e);

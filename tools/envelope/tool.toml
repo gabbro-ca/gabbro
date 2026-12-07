@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,7 +29,9 @@ quadrature trace H(x) instead, the input rotated ninety degrees
 in phase with no lag and no filter length to choose. The
 construction is the trace's own discrete transform, circular in
 time; taper first when edge wrap matters. The whole input is
-held in memory. Float data only; run dd first for anything else.
+held in memory. Float or double data; run dd first for anything
+else. The transform is double either way, and the output keeps
+the input's type: double in, double out.
 """
 
 references = [
@@ -39,7 +41,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named"
 
 [[example]]
@@ -49,7 +51,11 @@ expect  = "0:             1            1            1            1            1"
 
 [[example]]
 title   = "The quadrature of that cosine is the sine"
-cmd     = "{gb}math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | {gb}envelope hilbert=y | {gb}threshold value=1e-6 | {gb}disfil"
+cmd     = '''
+{gb}math n1=8 d1=1 result="cos(2*pi*x1/4)" |
+{gb}envelope hilbert=y |
+{gb}threshold value=1e-6 |
+{gb}disfil'''
 expect  = "0:             0            1            0           -1            0"
 
 [[param]]

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,6 +23,16 @@ header bytes by either implementation (U20). Standard library only:
 the flow engine's rule (ADR 0008) holds for anything a tool imports
 before numpy.
 
+The C front end's same-file rule is bound here too (gbcli_output in
+src/cli/gbcli.c): parse_args refuses a destination that is also an
+input, in the C tools' sentence, before a tool opens anything. A
+python tool used to read its input whole and write over it at exit
+0, where every C tool refused. Bound here, the rule holds for
+gb<tool>, gb <tool> and python -m alike. A tool with side outputs
+hands parse_args its OUTPUTS (ADR 0046), and each file one of those
+parameters names is held to the rule the C tools have for theirs
+(gbcli_output_named): it may be no input and not the output.
+
     from gabbro import cliargs
     opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail,
                                   doc=__doc__)
@@ -31,9 +41,21 @@ before numpy.
 Run as a module, a tool has no manual page of its own, so --help
 and -h print the module's docstring and exit (review 2026-10-10,
 P15); the launcher renders the manual for `gb <tool> --help`.
+
+A python-backed tool is a function first (ADR 0046, the amendment of
+2026-12-01): run() does the work on typed arguments and main(argv) is
+the command line over it. Two things here serve that split. What a
+tool used to print on stderr, its function reports on notes(prog), a
+standard logger, and main wraps its call in notes_on_stderr(prog), so
+the command line prints the same lines and a python caller hears
+nothing it did not ask for. stamp_call() writes the history line of a
+call made from python, in the form stamp() writes for a command line.
 '''
+import contextlib
 import os
 import re
+import stat
+import sys
 
 ## the options every tool honours (gabbro-tool-1.md); the bools among
 ## them never take the next token.
@@ -56,7 +78,90 @@ def _fail(msg):
     raise ValueError(msg)
 
 
-def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
+def _same_file(x, y):
+    '''the same file, by name or after resolving links, as same_file
+    of gbcli.c has it: a file that is not there is no clash.'''
+    if x == y:
+        return True
+    try:
+        return (os.path.realpath(x, strict=True)
+                == os.path.realpath(y, strict=True))
+    except (OSError, ValueError):
+        return False
+
+
+def _same_as_stdin(path):
+    '''the file on standard input, by device and inode, when stdin is
+    a file at all: `tool out=x.rsf < x.rsf` names the input nowhere
+    the positionals can see (same_as_stdin of gbcli.c).'''
+    try:
+        si = os.fstat(0)
+        sp = os.stat(path)
+    except (OSError, ValueError):
+        return False
+    return (stat.S_ISREG(si.st_mode)
+            and (sp.st_dev, sp.st_ino) == (si.st_dev, si.st_ino))
+
+
+def output_clash(opt, pos):
+    '''the destination of a call that is also one of its inputs, or
+    None: the C front end's rule (gbcli_output) under the python
+    tools' reading of a command line. the destination is output= or
+    out=, or the last positional when two or more files are named;
+    the inputs are input= and the other positionals, and the file on
+    standard input. a - is the standard output and clashes with
+    nothing. a file a parameter names (recs=, coord=) is not looked
+    at, as the C tools do not look at theirs.
+
+    Args:
+        opt: the options parse_args bound
+        pos: the positionals parse_args kept
+
+    Returns:
+        the destination as the call spelled it, or None
+    '''
+    files = ([opt['input']] if opt.get('input') else []) + list(pos)
+    dsts  = [opt[k] for k in ('output', 'out') if opt.get(k)]
+    if not dsts and len(files) > 1:
+        dsts = [files.pop()]
+    for dst in dsts:
+        if dst == '-':
+            continue
+        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+            return dst
+    return None
+
+
+def side_clash(opt, pos, outputs):
+    '''the first side output of a call that is also one of its inputs
+    or its output, or None: the C front end's rule for an output a
+    parameter names (gbcli_output_named). the file may be no
+    positional (the inputs and the primary output alike), not input=,
+    output= or out=, and not the file on standard input. a - is no
+    file and clashes with nothing. `hypoloc picks.rsf hypo.rsf
+    residout=picks.rsf` ran at exit 0 and left the residuals where
+    the picks were (found with issue #282).
+
+    Args:
+        opt:     the options parse_args bound
+        pos:     the positionals parse_args kept
+        outputs: the tool's parameters that name a side output, its
+                 OUTPUTS (ADR 0046)
+
+    Returns:
+        (the parameter, its value as the call spelled it), or None
+    '''
+    files = [opt[k] for k in ('input', 'output', 'out') if opt.get(k)] + list(pos)
+    for key in outputs:
+        dst = opt.get(key)
+        if not dst or dst == '-':
+            continue
+        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+            return key, dst
+    return None
+
+
+def parse_args(argv, bools=(), known=None, fail=_fail, doc=None, outputs=()):
     '''(options dict, positionals) from argv under the C grammar.
 
     Args:
@@ -67,10 +172,14 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
         known: the tool's other parameter names, when an unknown
                --key should be refused here (the C front end refuses
                it first for a launched tool); None binds anything
-        fail:  called with the message on a refusal
+        fail:  called with the message on a refusal: a malformed
+               option, or a destination that is also an input
+               (output_clash), which no tool may write over
         doc:   the text --help and -h print before exiting 0, as the
                C front end accepts them; None refuses them like any
                unknown option
+        outputs: the tool's parameters that name a side output, its
+               OUTPUTS; the file of each is held to side_clash
 
     Returns:
         opt: name to value, the last binding winning; a bare --key
@@ -111,6 +220,17 @@ def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
             else:
                 pos.append(tok)
         k += 1
+    ## a tool cannot read and overwrite one file: the C tools' rule and
+    ## their sentence, here before a python tool opens anything
+    dst = output_clash(opt, pos)
+    if dst is not None:
+        fail(f"output '{dst}' is also an input; a tool cannot read and "
+             f"overwrite one file. write to another name, then mv")
+    side = side_clash(opt, pos, outputs)
+    if side is not None:
+        fail(f"{side[0]}='{side[1]}' is also an input or the output; a tool "
+             f"cannot read and overwrite one file, or write one file twice. "
+             f"write to another name, then mv")
     return opt, pos
 
 
@@ -133,3 +253,86 @@ def stamp(prog, opt, inputs):
         parts.append('<')
         parts += [str(p) for p in inputs]
     return ' '.join(parts)
+
+
+def notes(prog):
+    '''the logger a tool's function reports on: the lines its
+    command line prints on stderr beside the result (a count, a
+    caution). a python caller attaches a handler to gabbro.tool.<prog>,
+    or to gabbro.tool for every tool, to hear them.'''
+    import logging
+    return logging.getLogger(f'{__package__}.tool.{prog}')
+
+
+@contextlib.contextmanager
+def notes_on_stderr(prog):
+    '''within the block, what the tool's function reports is printed
+    on stderr as "<prog>: <line>", the lines the command line always
+    printed. main(argv) wraps its call of run() in this.'''
+    import logging
+
+    class _Lines(logging.Handler):
+        def emit(self, record):
+            print(f'{prog}: {record.getMessage()}', file=sys.stderr)
+
+    log   = notes(prog)
+    lines = _Lines(level=logging.INFO)
+    was   = (log.level, log.propagate)
+    log.addHandler(lines)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    try:
+        yield log
+    finally:
+        log.removeHandler(lines)
+        log.setLevel(was[0])
+        log.propagate = was[1]
+
+
+def spell(val):
+    '''a typed value as a command line spells it: a bool as y or n,
+    a sequence joined by commas, a float by its shortest digits with
+    an integral one bare, anything else by str().'''
+    if isinstance(val, bool):
+        return 'y' if val else 'n'
+    if isinstance(val, (list, tuple)):
+        return ','.join(spell(v) for v in val)
+    if isinstance(val, float):
+        f = float(val)
+        if f == f and abs(f) < 1e16 and f == int(f):
+            return str(int(f))
+        return repr(f)
+    return str(val)
+
+
+def stamp_call(prog, values, inputs=()):
+    '''the history line of a tool called as a function: stamp() over
+    the typed arguments that were given (None is not given), in the
+    order of the mapping. an input is named by its path, a store by
+    the path it was read from, and one held in memory as (memory).'''
+    opt = {k: spell(v) for k, v in values.items() if v is not None}
+    return stamp(prog, opt, [name_of(i) for i in inputs])
+
+
+def os_line(exc):
+    '''an OSError as the sentence a tool prints after its name: the
+    file and the reason (issue #395). a missing file, a folder and a
+    file we may not read are said in words, anything else as the
+    system names it.'''
+    if isinstance(exc, FileNotFoundError):
+        why = 'no such file'
+    elif isinstance(exc, IsADirectoryError):
+        why = 'is a folder'
+    elif isinstance(exc, PermissionError):
+        why = 'permission denied'
+    else:
+        why = exc.strerror or str(exc)
+    return f'{exc.filename}: {why}' if exc.filename is not None else why
+
+
+def name_of(src):
+    '''how a stamp names an input or a file-valued argument.'''
+    if isinstance(src, (str, os.PathLike)):
+        return str(src)
+    path = getattr(src, 'path', None)
+    return str(path) if path is not None else '(memory)'

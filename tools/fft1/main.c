@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -12,6 +12,7 @@
  */
 /* the fft1 tool: the real-to-complex fourier transform along axis 1, and its inverse.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +44,8 @@
 enum { NORM_BACKWARD, NORM_ORTHO, NORM_FORWARD };
 
 /* the next length at or above n with no prime factor beyond 11: the
- * ones pocketfft has a codelet for. */
+ * ones pocketfft has a codelet for. -1 when no such length fits in an
+ * int, which is any n past 2146636800 (issue #174). */
 static int good_size(int n)
 {
     for (;;) {
@@ -53,7 +55,8 @@ static int good_size(int n)
 
         for (p = 0; p < 5; p++)
             while (m % primes[p] == 0) m /= primes[p];
-        if (m == 1) return n;
+        if (m == 1)       return n;
+        if (n == INT_MAX) return -1;
         n++;
     }
 }
@@ -206,8 +209,9 @@ int gb_tool_fft1(int argc, char **argv)
         }
     } else if (fmt != GB_NATIVE_FLOAT && fmt != GB_XDR_FLOAT &&
                fmt != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first (inv=y takes a "
-                      "complex spectrum back)");
+        fprintf(stderr, "fft1: float data only; %s (inv=y takes a complex "
+                "spectrum back)\n", gb_dd_advice(in));
+        rc = 1;
         goto done;
     }
 
@@ -232,12 +236,32 @@ int gb_tool_fft1(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (opt) nfft = good_size(nfft);
+        if (opt) {
+            int good = good_size(nfft);
+
+            if (good < 0) {
+                fprintf(stderr, "fft1: opt=y finds no length at or above "
+                        "%d with no prime factor beyond 11 that an int "
+                        "holds\n", nfft);
+                rc = 1;
+                goto done;
+            }
+            nfft = good;
+        }
         nc = nfft / 2 + 1;
     } else {
         int recorded = 0;
 
         nc = nin;
+        /* past 2^30 bins both real lengths, 2 nc - 2 and 2 nc - 1, are
+         * past INT_MAX, so no n1= can match (issue #174) */
+        if (nc > INT_MAX / 2 + 1) {
+            fprintf(stderr, "fft1: a half spectrum of %d bins has no real "
+                    "length an int holds (%lld or %lld would)\n", nc,
+                    2 * (long long)nc - 2, 2 * (long long)nc - 1);
+            rc = 1;
+            goto done;
+        }
         if (gbcli_has(&a, "n1"))
             nfft = gbcli_int(&a, "n1", 0);
         else if (gb_get_int(in, KEY_N, &recorded))
@@ -247,7 +271,7 @@ int gb_tool_fft1(int argc, char **argv)
         if (nfft < 1 || nfft / 2 + 1 != nc) {
             fprintf(stderr, "fft1: a real length of %d does not match a "
                     "half spectrum of %d bins (%d or %d would)\n",
-                    nfft, nc, 2 * (nc - 1), 2 * nc - 1);
+                    nfft, nc, 2 * (nc - 1), 2 * (nc - 1) + 1);
             rc = 1;
             goto done;
         }

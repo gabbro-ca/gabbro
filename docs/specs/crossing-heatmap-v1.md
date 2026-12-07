@@ -1,6 +1,48 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-12-05 23:26 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `zerocross` now reads the only block of a volume of one
+block and one name, whatever the name, and takes the kernel of its
+name as it does for a block given by index (D14): a lone RR reads
+with `dj1` unless `kernel=` says otherwise, which is refused, and
+`self` reads with `j0` or the `kernel=` given. Several blocks with no
+ZZ are refused as before, in a line that now ends with the values to
+give. Both refusals of issue #368 stay, and a `block=` that is given
+behaves as before (ADR 0072, the amendment of 2026-12-05). Z10 holds
+it.
+
+**Changed 2026-12-04 00:11 MST, issue #368: `zerocross` takes the kernel of a
+block given by index from its name, and refuses a list that no longer
+matches its blocks.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). A numeric `block=` that the list names now
+takes the kernel of its name as the name does (D14): RR by index
+reads with `dj1` unless `kernel=` says otherwise, which is
+refused, and RT, TR, ZT and TZ by index are refused. A volume whose
+list holds another count of names than it has blocks is refused in
+one line that names the file and both counts. Z10 is the test.
+
+**Changed 2026-12-04 00:07 MST, issue #369: `ref=` refuses three
+layouts it used to read as rows.** It picked rows by their count
+alone, so the picks that `pickdisp`, `ftan` and this tool write (pairs
+on axis 2) had pairs 3 and 4 blended as an HVSR envelope's median and
+95th percentile, and a reference built for `pickdisp` (n1 = 2, the
+frequency and velocity of each point) became a curve on two samples of
+a bare index axis, both at exit 0. A `ref=` of two or more rows on an
+axis 2 labelled `Pair`, one with $n_1 = 2$ whose axis 1 is not in Hz,
+and one of exactly two rows are now refused (sect. 2, D18).
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -90,7 +132,10 @@ more the third and fourth (an HVSR envelope's median and 95th
 percentile) blended with weight `p95wt=` times
 $1 - (f - f_{min})/(f_{max} - f_{min})$, clipped to $[0, 1]$, on the fourth. A
 curve whose largest value is below 50 is read as km/s, and stderr
-says so (D9).
+says so (D9). Refused before any output opens (D18): two or more
+rows on an axis 2 labelled `Pair`, the picks of `pickdisp`, `ftan`
+and this tool; $n_1 = 2$ with axis 1 not in Hz, the points of a
+`pickdisp` or `ftan` reference; and exactly two rows.
 
 **Outputs**: the picks, phase velocity in m/s, frequency on axis 1
 ($n_f$ from `fmin=` to `fmax=`), pairs on axis 2, zero where there
@@ -223,7 +268,10 @@ the comb's slowest 716 m/s.
   and `ref=`; dots that are not complex; a pair table of other than
   three or six rows; `curves=` of other branches than the dots;
   `nf=` below 2; `vmin=` not positive; `pairout=` from three rows
-  without `recs=`; an unknown `pick=`. A refusal leaves nothing.
+  without `recs=`; an unknown `pick=`; and, from D18, a `ref=` of the
+  picks of `pickdisp` and of this tool, one built for `pickdisp`, and
+  one of two rows, while one, three and four rows pick as before. A
+  refusal leaves nothing.
 
 By hand, the maintainer's REV1 port `c1_common.py`, which reproduced
 the delivered `pw_tobs_A` entry by entry (`report/FINDINGS.md` sect.
@@ -360,7 +408,10 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
 - **D14, the kernel from a named block.** ZZ is read with `j0`, RR and
   TT with `dj1`, ZR and RZ with `j1` (the delivered build's map), and
   another `kernel=` for a named block is refused; RT, TR, ZT and TZ
-  are refused, as `pickdisp` refuses them (ADR 0072). ZR and RZ come
+  are refused, as `pickdisp` refuses them (ADR 0072). A block given
+  by index that the list names is held to the same map, and a list
+  with another count of names than the volume has blocks is refused
+  (issue #368, ADR 0072 as amended 2026-12-04). ZR and RZ come
   in here, where `pickdisp` defers them: every crossing is matched to
   every zero, so the sign of $J_1$ never enters (ADR 0072 decision 6,
   ADR 0073).
@@ -384,6 +435,26 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   dots are the primary output. The mask is written as float.
   `slopemax=0`, the default, admits no rising step, as the program's
   code does; its documentation called zero "disabled".
+- **D18, the layouts `ref=` refuses** (2026-12-04, issue #369). The
+  rows of `ref=` are told apart by their count alone, as the program
+  did, and no gabbro tool writes the HVSR envelope of three or more
+  rows they serve (`hvsr_env` is deferred, gabbro-passive
+  `hvsr-v1.md` D3); so the header decides what is not an envelope.
+  The picks of `pickdisp`, `ftan` and this tool, and `qout=`, label
+  axis 2 `Pair`: rows that are pairs are never an envelope's
+  statistics, so two or more of them are refused, and one is still
+  read as the curve it is. A reference built for `pickdisp` or `ftan`
+  is $n_1 = 2$ (frequency, velocity) on an axis no tool labels in Hz,
+  and every curve on frequency that a gabbro tool writes carries
+  `unit1=Hz`; so $n_1 = 2$ is refused unless axis 1 is in Hz, and a
+  hand-made curve on two frequencies passes once `put unit1=Hz` says
+  what it is. Exactly two rows were read as the first and named in
+  no layout; no tool writes them, and taking the first would drop the
+  second unseen, so they are refused rather than documented. A curve
+  of one row, and an envelope of three or more rows whose axis 2 is
+  not `Pair`, are read as before, to the byte. A stack of `pickpanel`
+  curves (axis 2 the panels' axis, under its own label) is not caught
+  by this.
 
 ## 9. The dots producer, `zerocross`, pinned
 
@@ -471,6 +542,18 @@ $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
 - **Z9**: the fold warning, and the refusals: no `recs=`; block RT;
   `kernel=dj1` for a block named ZZ; `fmax=` past Nyquist; `ncross=`
   above 256; `fmin=` above `fmax=`.
+- **Z10** (issue #368, added 2026-12-04): `block=1` where the list
+  names RT is refused, and `block=1` where it names RR is refused
+  under `kernel=j0`; RR by name, by index, and by index with
+  `kernel=dj1` on a volume with no list give Z5's bytes; a list of
+  two names over one block, as `window n4=1` leaves it, is refused
+  for the default block and for `block=RR`. Added 2026-12-05,
+  issue #270: a volume whose only block is `self` reads with no
+  `block=` in the bytes of `block=self` and `block=0`, and
+  `block=ZZ` is refused there as before; two blocks named NN and EE
+  are refused with no `block=` in a line that ends with the values
+  to give; a lone RR block with no `block=` gives Z5's bytes, and
+  `kernel=j0` is refused for it.
 
 By hand, the program itself: the maintainer's repository carries
 `DELIVERABLES/src/bessel_disp.c`, the same program moved onto libgb

@@ -30,7 +30,7 @@ Locating a noise source by stacking the correlations themselves
 (docs/specs/source-location-v1.md). The input is what xcorr
 domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,
 masters on axis 3, blocks on axis 4, every station a master (n3 =
-n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
+n2), block= by name (default ZZ, or the only block) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
 and dmax= (a pair of stations at one point, whose lag is zero for
@@ -56,9 +56,13 @@ key backproject_vels=), the signs on axis 4 (+1 first), the mean
 normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,
 peak, peak over the map's median) per map, and stderr says each and
 which is sharpest. Runs in the python package (numpy only); the
-kept envelopes are held whole, pairs times lags in float32, and the
-stack visits every node once per map, with a progress line on a
-terminal; the outputs are named files. Float data only.
+kept envelopes are held whole, pairs times lags in float32 (float64
+for a double volume), and the stack visits every node once per map,
+with a progress line on a terminal; the outputs are named files.
+Real data (float, double or int); complex is refused. A double
+volume gives the maps and peakout= as double (native_double),
+computed in double throughout; any other gives float, as before.
+recs= is a table and vels= a parameter: neither decides the type.
 """
 
 references = [
@@ -69,29 +73,38 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float, double or int"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
 [[example]]
 title   = "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && {gb}window n1=4 < peaks.rsf | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |
+{gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \
+    margin=500 peakout=peaks.rsf out=maps.rsf &&
+{gb}window n1=4 < peaks.rsf |
+{gb}disfil'''
 expect  = "0:          1000            1            0            0"
 
 [[example]]
 title   = "The velocities must be said"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |
+{gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf'''
 expect  = "backproject: vels= must be given"
 refuses = true
 
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block stacked, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "flo"
@@ -180,7 +193,7 @@ doc  = "the most pairs stacked; more are subsampled without replacement"
 name = "seed"
 type = "int"
 default = "2"
-doc  = "the seed of the subsample's generator"
+doc  = "the seed of the subsample's generator, zero or more; used only when a subset is drawn"
 
 [[param]]
 name = "sign"
@@ -192,4 +205,4 @@ doc  = "1 is xcorr's lag convention, energy reaching the master later at positiv
 [[param]]
 name = "peakout"
 type = "string"
-doc  = "where to write each map's peak: float, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"
+doc  = "where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"

@@ -1,14 +1,14 @@
 # Versioning
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-06 06:44 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
 follows Semantic Versioning 2.0.0 (<https://semver.org>): a version
 is MAJOR.MINOR.PATCH, and the public surface of sect. 2 changes only
-as sect. 3 allows. A 0.x release promises nothing; the first public
-release is 0.1.0, and sect. 8 says how a release before 1.0.0 is
-numbered and what 1.0.0 waits on.
+as sect. 3 allows. The first public release is 1.0.0, so the promise
+holds from it; sect. 8 records how that was ruled, and what a reader
+of 1.0.0 should know.
 
 Ruled by the maintainer on 2026-11-06 (one version number, the core
 only, and the recommendations of the phase 10 plan); this page is the
@@ -25,7 +25,8 @@ C program compares at compile time; `CMakeLists.txt` and
 `scripts/check_version.py` fails ci when a copy or one of the three
 numbers drifts. `gb --version` and `gabbro.__version__` print it. The
 cmake build makes a shared `libgb` beside the static one, and its
-soname carries the major, as `src/libgb/CMakeLists.txt` sets it.
+soname carries the major, as `src/libgb/CMakeLists.txt` sets it;
+`cmake --install` places it, `make install` does not.
 
 The formats keep numbers of their own: the tool schema
 `gabbro.tool/1`, the provenance sidecar `gabbro.prov/1`, and the RSF
@@ -48,13 +49,18 @@ Four surfaces are covered. Anything not named here is not (sect. 7).
   `--version`, `--describe` and the rest).
 - The `gb` verbs and their arguments: `list`, `doc`, `find`, and the
   flow verbs `plan`, `why`, `run`, `clean`, `status`, `cancel`,
-  `resources`, `lineage`, `orphans` and `repro`.
+  `resources`, `lineage`, `orphans` and `repro`. An option of a flow
+  verb is its full name: the start of one (`--rem` for `--remove`) is
+  refused, so that an option added later cannot change what a call
+  already written means.
 - Whether a call succeeds or fails, as its exit status reports it.
 
 ### 2.2 The python API
 
 - `gabbro`: the names in its `__all__` (`open`, `create`, `Axis`,
-  `RsfError`, `__version__`).
+  `RsfError`, `ToolError`, `__version__`). `ToolError`, the exception
+  the tools' functions raise, is kept even though those functions are
+  provisional (sect. 7).
 - `gabbro.io`: the modules in its `__all__`, and in each the names the
   python API page documents (`docs/api/python.md`).
 - `gabbro.flow`: the names in its `__all__`.
@@ -168,8 +174,14 @@ Nothing on the public surface is removed without a release of warning.
   exit status instead.
 - **Python names not listed in sect. 2.2**: any name with a leading
   underscore, and any module not named there, `gabbro.passive` among
-  them (the python half of the passive tools, which are reached
-  through their command lines).
+  them. `run()` of each python-backed tool, which [the python
+  API](api/python.md) documents under "Tools as functions", is
+  provisional with it. A python-backed tool is a function first since
+  ADR 0046's amendment of 2026-12-01, and the arguments of its `run()`
+  follow the tool's page, but what `run()` returns, one store or the
+  outputs by name, may still change, as `rayleigh`'s did when it
+  gained `kernelout=`. A later release covers these functions; until
+  then a release keeps each tool's command line (sect. 2.1).
 - **The other repositories.** This page covers the core.
   `gabbro-passive` and the phase 11 siblings adopt it by reference
   when they reach their own 1.0.
@@ -181,34 +193,48 @@ Nothing on the public surface is removed without a release of warning.
   aarch64, macOS arm64). Building elsewhere may work and is not
   promised; dropping one of the three needs a major.
 
-## 8. Before 1.0.0
+*Ruled 2026-12-05 by the maintainer (recorded 2026-12-05 17:41 MST),
+issue #307: `run()` of the python-backed tools of `gabbro.passive` is
+provisional and not part of the promise of 1.0.0, for the reason the
+second item above gives; sect. 2.2 lists `ToolError` with the other
+names of the package's `__all__`.*
 
-Ruled by the maintainer on 2026-11-29: the first public release is
-0.1.0, on 2026-12-01. On the day of the ruling 20 of the 88 tools
-were two weeks old, the first audit of one family of tools had found
-four that gave wrong numbers, and rulings were pending that change
-what a parameter means. Each of those, once 1.0.0 is out, is a major
-by sect. 3 and sect. 4.
+## 8. The first public release is 1.0.0
 
-Until 1.0.0 nothing on this page is promised, and the number is kept
-informative all the same:
+Ruled by the maintainer on 2026-12-03: the first public release is
+1.0.0, and this page's promise holds from it.
 
-- a change that sect. 3 or sect. 4 would call a major raises the
-  middle number (0.1.z to 0.2.0), and the release's entry in
-  `HISTORY.md` names it first;
-- anything else, a fix or an addition, raises the last number (0.1.0
-  to 0.1.1).
+He had ruled on 2026-11-29 that it would be 0.1.0, a release that
+promised nothing, with 1.0.0 to follow on five conditions (issue #99
+keeps them): every tool family audited once and every finding of a
+wrong result closed; the rulings that change a tool's behaviour made
+and merged; three people outside the project through a real workflow
+from a public release; two public releases in a row with no breaking
+change; and the Kilauea workflow rerun end to end on a tagged
+release. On that day 20 of the 88 tools were two weeks old, and the
+first audit of one family of tools had found four that gave wrong
+numbers.
 
-The warning of sect. 6 is not owed before 1.0.0: a release that
-breaks something says so at the top of its notes.
+Two things on this page are why he ruled again:
 
-1.0.0 follows when five conditions are met (issue #99 keeps them):
+- By sect. 3 and sect. 4, a fix that brings a tool's output to its
+  documented behaviour is a patch, even when the numbers move. What
+  the audits still find is therefore fixed in a 1.0.z, and no major
+  is spent on it.
+- A deliberate change to a default, or to what a tool computes, is a
+  major, and so is a tool, a parameter or a function of `libgb`
+  removed or renamed. He is ready to make one when it is needed, and
+  a new core written in Rust (issue #188) is ruled to be the work of
+  2.0.
 
-1. every tool family has been audited once, and every finding of a
-   wrong result is closed;
-2. the rulings that change a tool's behaviour are made, and what
-   they change is merged;
-3. three people outside the project have run a real workflow from a
-   public release, and what stopped them is fixed;
-4. two public releases in a row have needed no breaking change;
-5. the Kilauea workflow reruns end to end on a tagged release.
+The conditions were not all met on the day, and a reader of 1.0.0
+should know which:
+
+- the audit of the tool families (issue #79) was not finished, so a
+  tool that no audit has reached may still hold a wrong result;
+- no one outside the project had yet run a workflow from a public
+  release;
+- the Kilauea workflow did not yet rerun end to end.
+
+The entry of each release in `HISTORY.md` names the defects known and
+not fixed on its day.
