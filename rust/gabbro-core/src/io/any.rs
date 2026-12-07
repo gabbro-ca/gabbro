@@ -170,7 +170,7 @@ impl Writer {
     /// The output at `path` (stdout for None) as `container`, refused when
     /// it would overwrite one of `inputs`. Without a container, a named
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
-    /// stdout is an arrow stream unless an RSF layout or `--format rsf`
+    /// stdout is an arrow stream unless an RSF layout or `--format=rsf`
     /// asks for RSF. Only RSF has
     /// layouts, and a store can't go to stdout. RSF also refuses a cube
     /// it can't hold (see [`check_writable`]), before anything is created.

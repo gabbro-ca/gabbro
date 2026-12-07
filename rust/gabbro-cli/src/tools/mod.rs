@@ -23,6 +23,16 @@ pub struct Tool {
     pub step: Option<fn(&ArgMatches) -> Result<Step>>,
 }
 
+impl Tool {
+    /// The tool's command line. Every long option that takes a value takes
+    /// it after an `=` (`--rect=1=5`, `--out=x.rsf`), never as the next
+    /// word, as the C tools' `key=value` has it. A short one (`-o x.rsf`)
+    /// takes either.
+    pub fn cli(&self) -> Command {
+        (self.command)().mut_args(|a| if a.get_long().is_some() && a.get_action().takes_values() { a.require_equals(true) } else { a })
+    }
+}
+
 /// The tool registered as `name`.
 pub fn find(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.name == name)

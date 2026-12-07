@@ -12,7 +12,7 @@ frequency axis, ``window`` new origins and intervals, ``bandpass`` reads
 >>> spec = gr.fft1(gr.bandpass(gr.open("shots.rsf"), flo=5, fhi=60))
 >>> spec.write("spec.rsf")
 
-does what ``gb bandpass --flo 5 --fhi 60 shots.rsf | gb fft1 > spec.rsf``
+does what ``gb bandpass --flo=5 --fhi=60 shots.rsf | gb fft1 > spec.rsf``
 does, without a subprocess or an intermediate file.
 
 ``Cube`` and ``Axis`` are Rust types (the core's ``Meta`` and ``Axis``),
@@ -55,8 +55,8 @@ def _tool(name):
     run.__module__ = __name__
     run.__doc__ = (
         f"{name}(src, /, *, out=None, reldatapath=None, absdatapath=None, d=None, o=None, **options)\n\n"
-        f"``gb {name}`` in process. Each option is a keyword: ``--flo 5`` is ``flo=5``, a flag is\n"
-        "``flag=True``, a per-axis ``--n 1=256`` is ``n={1: 256}`` (or a sequence by axis, None\n"
+        f"``gb {name}`` in process. Each option is a keyword: ``--flo=5`` is ``flo=5``, a flag is\n"
+        "``flag=True``, a per-axis ``--n=1=256`` is ``n={1: 256}`` (or a sequence by axis, None\n"
         "leaving an axis alone), and a hyphen is an underscore. ``src`` is a path, a cube or a\n"
         "plain array (whose axes ``d`` and ``o`` give, per axis). With ``out`` the result is\n"
         "written there and None returned; otherwise it comes back as a cube, or a plain array\n"

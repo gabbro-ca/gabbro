@@ -43,7 +43,7 @@ def translate(tool, args):
         if key == 'pack':
             pass                    # packed is the rust default
         elif key == 'out':
-            out += ['--out', val]
+            out.append(f'--out={val}')
         elif key == 'binary':
             out.append('--rsf-reldatapath' if val == 'beside' else f'--binary={val}')
         elif key == 'verbose':
@@ -67,7 +67,7 @@ def translate(tool, args):
 def named_output(args):
     '''does the call name its output (every ported tool reads one input):
     --out, a second positional, or a redirect to a file?'''
-    if '--out' in args:
+    if any(a.startswith('--out=') for a in args):
         return True
     files = [a for a in args if not a.startswith('-')]
     if len(files) >= 2:
@@ -97,7 +97,7 @@ def main():
         laid = any(a.startswith('--rsf-') for a in args)
         if root and not packed and not laid and named_output(args):
             args.append(f'--rsf-absdatapath={root}')
-        os.execv(RUST, [RUST, tool] + args + ['--format', 'rsf'])
+        os.execv(RUST, [RUST, tool] + args + ['--format=rsf'])
     os.execv(C, [C] + argv)
 
 

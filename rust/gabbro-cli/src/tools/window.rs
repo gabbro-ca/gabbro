@@ -16,8 +16,8 @@ use crate::cli;
 #[command(
     name = "window",
     allow_negative_numbers = true,
-    long_about = "Each option takes AXIS=VALUE, axes counted from 1, and repeats for more axes: --n 1=256 \
-                  --j 2=3 keeps 256 samples of axis 1 and every third trace. Each output axis starts at o+f*d \
+    long_about = "Each option takes AXIS=VALUE, axes counted from 1, and repeats for more axes: --n=1=256 \
+                  --j=2=3 keeps 256 samples of axis 1 and every third trace. Each output axis starts at o+f*d \
                   and is sampled at j*d. An explicit f or n wins over min or max. A window that selects nothing, \
                   or reaches outside the input, is refused before the output exists. --rows keeps axis-1 rows of \
                   a header table by the names key1=, key2=, ... give them, renamed key1..keym in the output."

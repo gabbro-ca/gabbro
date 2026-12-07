@@ -20,7 +20,7 @@ use crate::tools::find;
 #[command(
     name = "chain",
     allow_negative_numbers = true,
-    long_about = "gb chain in.rsf out.rsf -- bandpass --flo 5 --fhi 60 : window --n 1=256 : fft1 does what the three \
+    long_about = "gb chain in.rsf out.rsf -- bandpass --flo=5 --fhi=60 : window --n=1=256 : fft1 does what the three \
                   tools piped together do, in one pass: each block of traces is read once and goes through every \
                   step that works on whole traces (bandpass, fft1, window, smooth along axis 1) before it is \
                   written, so no intermediate file or pipe exists. A step that needs the whole cube (transp, smooth \
@@ -46,6 +46,7 @@ pub struct Args {
 const CHAIN_OPTIONS: &[(&str, &str)] = &[
     ("files", "the files are the chain's"),
     ("out", "--out is the chain's"),
+    ("o", "-o is the chain's"),
     ("format", "--format is the chain's"),
     ("rsf_reldatapath", "--rsf-reldatapath is the chain's"),
     ("rsf_absdatapath", "--rsf-absdatapath is the chain's"),
@@ -65,7 +66,7 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
         let Some(&name) = seg.first() else { bail!("an empty step (two ':' in a row, or one at an end)") };
         let tool = find(name).ok_or_else(|| Error::new(format!("no tool named '{name}'")))?;
         let Some(step_of) = tool.step else { bail!("{name} cannot be a step") };
-        let m = (tool.command)().try_get_matches_from(seg).map_err(|e| Error::new(format!("{name}: {e}")))?;
+        let m = tool.cli().try_get_matches_from(seg).map_err(|e| Error::new(format!("{name}: {e}")))?;
         let given = |id: &str| m.try_contains_id(id).unwrap_or(false) && m.value_source(id) == Some(ValueSource::CommandLine);
         if let Some((_, what)) = CHAIN_OPTIONS.iter().find(|(id, _)| given(id)) {
             bail!("{name}: {what}, given before the --, not a step's");

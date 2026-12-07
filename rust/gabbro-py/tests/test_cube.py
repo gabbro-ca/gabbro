@@ -123,7 +123,7 @@ def test_fft1_matches_gb(work):
 
 
 def test_fft1_opt_matches_gb(work):
-    gb("fft1", "--n1", "510", "--opt", "in.rsf", "ref.rsf")
+    gb("fft1", "--n1=510", "--opt", "in.rsf", "ref.rsf")
     same(gr.fft1("in.rsf", n1=510, opt=True), "ref.rsf")
 
 
@@ -139,27 +139,27 @@ def test_ifft1_restores_the_time_axis(work):
 
 
 def test_bandpass_reads_d1_from_the_axes(work):
-    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "ref.rsf")
+    gb("bandpass", "--flo=5", "--fhi=60", "in.rsf", "ref.rsf")
     same(gr.bandpass("in.rsf", flo=5, fhi=60), "ref.rsf")
 
 
 def test_window_by_coordinate_matches_gb(work):
-    gb("window", "--min", "1=0.5", "--max", "1=1.2", "--f", "2=4", "--j", "2=3", "--n", "3=1", "in.rsf", "ref.rsf")
+    gb("window", "--min=1=0.5", "--max=1=1.2", "--f=2=4", "--j=2=3", "--n=3=1", "in.rsf", "ref.rsf")
     w = gr.window("in.rsf", min={1: 0.5}, max={1: 1.2}, f={2: 4}, j={2: 3}, n={3: 1})
     same(w, "ref.rsf")
     assert w.axes[0].o == pytest.approx(0.5) and w.axes[1].d == 75.0
 
 
 def test_transp_and_smooth_match_gb(work):
-    gb("transp", "--plane", "13", "in.rsf", "ref.rsf")
+    gb("transp", "--plane=13", "in.rsf", "ref.rsf")
     same(gr.transp("in.rsf", plane=13), "ref.rsf")
-    gb("smooth", "--rect", "1=5", "--rect", "2=2", "in.rsf", "ref.rsf")
+    gb("smooth", "--rect=1=5", "--rect=2=2", "in.rsf", "ref.rsf")
     same(gr.smooth("in.rsf", rect={1: 5, 2: 2}), "ref.rsf")
 
 
 def test_a_chain_matches_a_pipeline(work):
-    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
-    gb("window", "--n", "1=256", "a.rsf", "b.rsf")
+    gb("bandpass", "--flo=5", "--fhi=60", "in.rsf", "a.rsf")
+    gb("window", "--n=1=256", "a.rsf", "b.rsf")
     gb("fft1", "b.rsf", "ref.rsf")
     same(gr.fft1(gr.window(gr.bandpass("in.rsf", flo=5, fhi=60), n={1: 256})), "ref.rsf")
 
@@ -244,12 +244,12 @@ def test_keys_set_in_python_are_written_like_gb_writes_them(work):
     assert "line=7\n" in text and 'survey="north"' in text
 
 
-CHAIN = ["bandpass --flo 5 --fhi 60", "window --n 1=256 --j 2=2", "fft1"]
+CHAIN = ["bandpass --flo=5 --fhi=60", "window --n=1=256 --j=2=2", "fft1"]
 
 
 def test_chain_matches_the_piped_tools(work):
-    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
-    gb("window", "--n", "1=256", "--j", "2=2", "a.rsf", "b.rsf")
+    gb("bandpass", "--flo=5", "--fhi=60", "in.rsf", "a.rsf")
+    gb("window", "--n=1=256", "--j=2=2", "a.rsf", "b.rsf")
     gb("fft1", "b.rsf", "ref.rsf")
     same(gr.chain("in.rsf", *CHAIN), "ref.rsf")            # from a path, read by rust
     same(gr.chain(gr.open("in.rsf"), *CHAIN), "ref.rsf")   # from a cube
@@ -262,18 +262,18 @@ def test_chain_matches_the_piped_tools(work):
 def test_chain_matches_gb_chain_and_takes_word_lists(work):
     words = " : ".join(CHAIN).split()
     subprocess.run([GB, "chain", "in.rsf", "ref.rsf", "--", *words], check=True)
-    same(gr.chain("in.rsf", ["bandpass", "--flo", "5", "--fhi", "60"], "window --n 1=256 --j 2=2", "fft1"), "ref.rsf")
+    same(gr.chain("in.rsf", ["bandpass", "--flo=5", "--fhi=60"], "window --n=1=256 --j=2=2", "fft1"), "ref.rsf")
 
 
 def test_chain_through_a_whole_cube_step(work):
-    steps = ["smooth --rect 1=5 --rect 2=3", "transp --plane 13", "window --n 2=2", "fft1"]
+    steps = ["smooth --rect=1=5 --rect=2=3", "transp --plane=13", "window --n=2=2", "fft1"]
     gb("chain", "in.rsf", "ref.rsf", "--", *" : ".join(steps).split())
     same(gr.chain("in.rsf", *steps), "ref.rsf")
 
 
 def test_chain_of_a_plain_array_stays_plain():
     a = np.random.default_rng(3).standard_normal((4, 64)).astype("f4")
-    out = gr.chain(a, "smooth --rect 1=3", "window --n 1=32")
+    out = gr.chain(a, "smooth --rect=1=3", "window --n=1=32")
     assert isinstance(out, np.ndarray) and out.shape == (4, 32)
     np.testing.assert_array_equal(out, gr.window(gr.smooth(a, rect={1: 3}), n={1: 32}))
 
@@ -282,22 +282,22 @@ def test_chain_refusals_name_the_step(work):
     with pytest.raises(ValueError, match="no tool named 'nope'"):
         gr.chain("in.rsf", "nope")
     with pytest.raises(ValueError, match="bandpass: .*Nyquist"):
-        gr.chain("in.rsf", "bandpass --fhi 400")
+        gr.chain("in.rsf", "bandpass --fhi=400")
     with pytest.raises(ValueError, match="the files are the chain's"):
-        gr.chain("in.rsf", "window --n 1=3 other.rsf")
+        gr.chain("in.rsf", "window --n=1=3 other.rsf")
 
 
 def test_never_overwrites_its_own_input(work):
     before = Path("in.rsf").read_bytes()
     with pytest.raises(ValueError, match="also an input"):
-        gr.chain("in.rsf", "window --n 1=50", out="in.rsf")
+        gr.chain("in.rsf", "window --n=1=50", out="in.rsf")
     with pytest.raises(ValueError, match="also an input"):
-        gr.chain("in.rsf", "window --n 1=50", out="in.rsf")
+        gr.chain("in.rsf", "window --n=1=50", out="in.rsf")
     c = gr.open("in.rsf")
     with pytest.raises(ValueError, match="also an input"):
         c.write("in.rsf")  # its samples are mapped from this file's binary
     with pytest.raises(ValueError, match="also an input"):
-        gr.chain(c, "window --n 1=50", out="in.rsf")
+        gr.chain(c, "window --n=1=50", out="in.rsf")
     assert Path("in.rsf").read_bytes() == before
     np.testing.assert_array_equal(gr.open("in.rsf").data, c.data)
 
@@ -313,7 +313,7 @@ def test_a_refusing_step_leaves_an_existing_output_alone(work):
 
 def test_zero_dimensional_input_is_refused_not_a_panic():
     for call in (lambda: gr.window(np.float32(1)), lambda: gr.chain(np.float32(1), "window"),
-                 lambda: gr.chain(np.float32(1), "smooth --rect 1=3")):
+                 lambda: gr.chain(np.float32(1), "smooth --rect=1=3")):
         with pytest.raises(ValueError):
             call()
 
@@ -395,8 +395,8 @@ def test_a_store_holds_big_endian_and_complex_data_native(work):
 
 def test_chain_reads_and_writes_stores(work):
     gb("window", "in.rsf", "in.zarr")
-    gr.chain("in.zarr", "bandpass --flo 5 --fhi 60", "transp", out="out.zarr")
-    gb("bandpass", "--flo", "5", "--fhi", "60", "in.rsf", "a.rsf")
+    gr.chain("in.zarr", "bandpass --flo=5 --fhi=60", "transp", out="out.zarr")
+    gb("bandpass", "--flo=5", "--fhi=60", "in.rsf", "a.rsf")
     gb("transp", "a.rsf", "ref.rsf")
     same(gr.open("out.zarr"), "ref.rsf")
 
@@ -404,7 +404,7 @@ def test_chain_reads_and_writes_stores(work):
 def test_python_history_is_the_cli_stamp(work):
     w = gr.window("in.rsf", n={1: 256}, j={2: 2}, max={1: 1.5})
     assert w.history[-1] == f"# window {gr.__version__} n:1:256 j:2:2 max:1:1.5 < in.rsf"
-    gb("window", "--n", "1=256", "--j", "2=2", "--max", "1=1.5", "in.rsf", "ref.rsf")
+    gb("window", "--n=1=256", "--j=2=2", "--max=1=1.5", "in.rsf", "ref.rsf")
     assert gr.open("ref.rsf").history[-1] == w.history[-1]
     assert gr.smooth("in.rsf", rect=(5, 3)).history[-1] == f"# smooth {gr.__version__} rect:1:5,2:3 < in.rsf"
 

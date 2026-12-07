@@ -15,7 +15,7 @@ use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
-const ROUTING: &[&str] = &["files", "out", "format", "rsf_reldatapath", "rsf_absdatapath", "verbose"];
+const ROUTING: &[&str] = &["files", "out", "o", "format", "rsf_reldatapath", "rsf_absdatapath", "verbose"];
 
 /// What an output is written as (`--format`).
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,8 +35,12 @@ pub struct Common {
     #[arg(value_name = "FILE")]
     pub files: Vec<PathBuf>,
     /// write to this file instead of the last positional or stdout
-    #[arg(short, long, value_name = "FILE", help_heading = "Output")]
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
     pub out: Option<PathBuf>,
+    /// --out=FILE, as -o FILE (the one option whose value may follow as the
+    /// next word, as -o has it everywhere)
+    #[arg(short = 'o', value_name = "FILE", conflicts_with = "out", help_heading = "Output")]
+    pub o: Option<PathBuf>,
     /// the output's format, whatever its name says (the only way to pick
     /// one for '-'). Without it: a store, unless the name ends in .rsf or
     /// .arrows, and on stdout an arrow stream
@@ -88,7 +92,8 @@ impl Common {
     /// taking the output's place. None stands for stdin or stdout.
     pub fn files(&self, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
         let pos = &self.files;
-        let max = if self.out.is_some() { n } else { n + 1 };
+        let out = self.out.as_ref().or(self.o.as_ref());
+        let max = if out.is_some() { n } else { n + 1 };
         if pos.len() > max {
             bail!("expected at most {max} files, got {}", pos.len());
         }
@@ -99,7 +104,7 @@ impl Common {
         if n == 1 && pos.is_empty() {
             inputs = vec![None];
         }
-        let output = match &self.out {
+        let output = match out {
             Some(o) => dash(o),
             None => pos.get(n).and_then(|p| dash(p)),
         };
@@ -123,7 +128,7 @@ pub fn parse<T: FromArgMatches>(m: &ArgMatches) -> Result<T> {
 }
 
 /// A per-axis value, `AXIS=VALUE` with AXIS counted from 1 (window's
-/// `--n 1=256`, smooth's `--rect 2=5`): clap's value parser for it.
+/// `--n=1=256`, smooth's `--rect=2=5`): clap's value parser for it.
 pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, T), String> {
     let (ax, v) = s.split_once('=').ok_or_else(|| format!("'{s}' is not AXIS=VALUE (e.g. 1=256)"))?;
     let ax: usize = ax.trim().parse().map_err(|_| format!("'{ax}' is not an axis number"))?;
@@ -205,7 +210,7 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
 /// Bytes a tool may hold from --mem in gigabytes, if given.
 pub fn mem_bytes(mem: Option<f64>) -> Result<Option<u64>> {
     match mem {
-        Some(gb) if gb.is_nan() || gb <= 0.0 => bail!("--mem {gb} must be positive, in gigabytes"),
+        Some(gb) if gb.is_nan() || gb <= 0.0 => bail!("--mem={gb} must be positive, in gigabytes"),
         Some(gb) => Ok(Some((gb * 1073741824.0) as u64)),
         None => Ok(None),
     }

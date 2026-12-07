@@ -13,7 +13,7 @@ fn main() {
         .about("Multidimensional seismic data processing on RSF files (rust spike)")
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .subcommands(tools::TOOLS.iter().map(|t| (t.command)()));
+        .subcommands(tools::TOOLS.iter().map(|t| t.cli()));
     let m = cmd.get_matches();
     let (name, sub) = m.subcommand().expect("subcommand_required");
     let tool = tools::TOOLS.iter().find(|t| t.name == name).expect("registered");

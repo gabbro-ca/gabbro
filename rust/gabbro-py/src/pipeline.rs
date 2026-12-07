@@ -24,7 +24,7 @@ use crate::io::{dtype_from, numpy_dtype};
 use crate::err;
 
 /// The words of `gb chain`: each step a string in the tool's own options
-/// ("bandpass --flo 5 --fhi 60", split as a shell would) or a list of
+/// ("bandpass --flo=5 --fhi=60", split as a shell would) or a list of
 /// words, with ':' between steps.
 fn words(py: Python<'_>, steps: &[Bound<'_, PyAny>]) -> PyResult<Vec<String>> {
     if steps.is_empty() {
@@ -75,7 +75,7 @@ pub(crate) fn layout(reldatapath: Option<&Bound<'_, PyAny>>, absdatapath: Option
 ///
 /// Run several tools as one pipeline, as `gb chain` does: each step is a
 /// tool and its options in the tool's own command-line form, e.g.
-/// `chain("shots.rsf", "bandpass --flo 5 --fhi 60", "window --n 1=256",
+/// `chain("shots.rsf", "bandpass --flo=5 --fhi=60", "window --n=1=256",
 /// "fft1")`. Steps that work on whole traces are fused, a block of
 /// traces at a time, so no intermediate exists whole. `src` is a path (read
 /// by the core, never through numpy), a cube or a plain array. With `out`
@@ -153,7 +153,7 @@ pub(crate) fn tool_names() -> Vec<&'static str> {
 #[pyfunction]
 pub(crate) fn tool_help(name: &str) -> PyResult<String> {
     let tool = step_tool(name)?;
-    Ok((tool.command)().render_long_help().to_string())
+    Ok(tool.cli().render_long_help().to_string())
 }
 
 fn step_tool(name: &str) -> PyResult<&'static Tool> {
@@ -208,7 +208,7 @@ fn word(key: &str, v: &Bound<'_, PyAny>) -> PyResult<String> {
 /// The tool's command-line words for these keywords, each found among the
 /// tool's own clap arguments (an underscore standing for a hyphen).
 fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<String>> {
-    let cmd = (step_tool(name)?.command)();
+    let cmd = step_tool(name)?.cli();
     let mut w = vec![name.to_string()];
     let Some(options) = options else { return Ok(w) };
     for (k, v) in options.iter() {

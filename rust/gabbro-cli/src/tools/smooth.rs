@@ -16,7 +16,7 @@ use crate::cli;
     name = "smooth",
     allow_negative_numbers = true,
     long_about = "--rect K=r averages axis K with the weights (r-|lag|)/r^2 over lags -(r-1)..r-1, one axis at a \
-                  time, and repeats for more axes (--rect 1=5 --rect 2=3). The edges mirror, so a constant stays \
+                  time, and repeats for more axes (--rect=1=5 --rect=2=3). The edges mirror, so a constant stays \
                   exactly constant. The whole input is held in memory, and a working copy beside it. Float or \
                   double data."
 )]

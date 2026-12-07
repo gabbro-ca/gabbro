@@ -97,7 +97,7 @@ def test_out_takes_only_a_path(tmp_path):
         with pytest.raises(TypeError, match=f"not an? {type(target).__name__} .*comes back"):
             g.smooth(a, rect={1: 3}, out=target)
         with pytest.raises(TypeError, match="out is the path"):
-            g.chain(a, "smooth --rect 1=3", out=target)
+            g.chain(a, "smooth --rect=1=3", out=target)
 
 
 def test_every_registered_tool_is_a_function_with_the_cli_help():

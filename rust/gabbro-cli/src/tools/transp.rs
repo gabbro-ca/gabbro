@@ -22,7 +22,7 @@ const CHUNK_MAX: usize = 64 << 20;
     name = "transp",
     allow_negative_numbers = true,
     long_about = "The axes trade places whole: n, d, o, label, and unit move together. Naming an axis past the \
-                  input's last treats it as length one, so --plane 13 on a 2-D file makes a 3-D one. An RSF file \
+                  input's last treats it as length one, so --plane=13 on a 2-D file makes a 3-D one. An RSF file \
                   input is memory-mapped and the output written in order, in pieces within --mem. Anything else \
                   (a pipe, a zarr store, an arrow stream) is read in order, one slab of the axes up to the higher \
                   swapped one at a time, and refused when that slab does not fit --mem."
