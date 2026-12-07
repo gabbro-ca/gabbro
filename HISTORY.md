@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d29dd45a` (2026-12-06) Merge fix-441-create-axis-keys into f-batch-12: rsf.create does not write an axis key given in keys= beside the line of axes=, and a warning names each that said another value (closes #441); HISTORY kept newest first
 - `b5087aa3` (2026-12-06) rsf.create: an axis key given in keys= is not written beside the line of axes=, and a warning names each that said another value
 - `129a2d11` (2026-12-06) codegen: the comment of gen_fileparams names the package's cliargs without the project's name
 - `c794f6a6` (2026-12-06) codegen: the registry and the pages of eikonal and ftan as scripts/codegen.py writes them after the merge of f-batch-10
