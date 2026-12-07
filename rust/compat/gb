@@ -41,12 +41,11 @@ def translate(tool, args):
         key, val = m.groups()
         on = val.lower() in TRUE
         if key == 'pack':
-            if on:
-                out += ['--rsf-binary', 'packed']
+            pass                    # packed is the rust default
         elif key == 'out':
             out += ['--out', val]
         elif key == 'binary':
-            out += ['--rsf-binary', val]
+            out.append('--rsf-reldatapath' if val == 'beside' else f'--binary={val}')
         elif key == 'verbose':
             if on:
                 out.append('--verbose')
@@ -94,8 +93,10 @@ def main():
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')
-        if root and '--rsf-binary' not in args and named_output(args):
-            args += ['--rsf-datapath', root]
+        packed = any(a.lower() in {f'pack={t}' for t in TRUE} for a in argv[1:])
+        laid = any(a.startswith('--rsf-') for a in args)
+        if root and not packed and not laid and named_output(args):
+            args.append(f'--rsf-absdatapath={root}')
         os.execv(RUST, [RUST, tool] + args + ['--format', 'rsf'])
     os.execv(C, [C] + argv)
 

@@ -15,7 +15,7 @@ use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
-const ROUTING: &[&str] = &["files", "out", "format", "rsf_binary", "rsf_datapath", "verbose"];
+const ROUTING: &[&str] = &["files", "out", "format", "rsf_reldatapath", "rsf_absdatapath", "verbose"];
 
 /// What an output is written as (`--format`).
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,19 +26,6 @@ pub enum OutFormat {
     Arrow,
     /// an RSF header and its binary
     Rsf,
-}
-
-/// Where an RSF output puts its samples (`--rsf-binary`).
-#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RsfBinary {
-    /// split into a mirror of the header's directory under a scratch
-    /// directory: --rsf-datapath, else gabbro/rsf in the user's cache
-    /// directory
-    Datapath,
-    /// next to the header, as <name>@
-    Beside,
-    /// in the same file, after the header
-    Packed,
 }
 
 /// The options every tool takes (flattened into each tool's arguments).
@@ -55,31 +42,31 @@ pub struct Common {
     /// .arrows, and on stdout an arrow stream
     #[arg(long, value_enum, value_name = "FORMAT", help_heading = "Output")]
     pub format: Option<OutFormat>,
-    /// where an RSF output's samples go (RSF only; on stdout it means RSF).
-    /// Without it: packed, after the header in the same file
-    #[arg(long, value_enum, value_name = "WHERE", help_heading = "Output")]
-    pub rsf_binary: Option<RsfBinary>,
-    /// the scratch directory a split RSF binary goes under, mirroring the
-    /// header's directory (implies --rsf-binary datapath)
-    #[arg(long, value_name = "DIR", help_heading = "Output")]
-    pub rsf_datapath: Option<PathBuf>,
+    /// an RSF output's samples in a file of their own at DIR/<name>@, DIR
+    /// relative to the header (beside it when no DIR is given), and in= that
+    /// relative path, so the two move together. Without this or
+    /// --rsf-absdatapath an RSF output is packed: the samples follow the
+    /// header in the same file
+    #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, default_missing_value = ".",
+          conflicts_with = "rsf_absdatapath", help_heading = "Output")]
+    pub rsf_reldatapath: Option<PathBuf>,
+    /// an RSF output's samples in a file of their own under DIR, in a mirror
+    /// of the header's directory, and in= its absolute path. Without a DIR:
+    /// gabbro/rsf in the user's cache directory
+    #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, help_heading = "Output")]
+    pub rsf_absdatapath: Option<Option<PathBuf>>,
     /// say more
     #[arg(short, long)]
     pub verbose: bool,
 }
 
 impl Common {
-    pub fn layout(&self) -> Result<Layout> {
-        Ok(match (self.rsf_binary, &self.rsf_datapath) {
+    pub fn layout(&self) -> Layout {
+        match (&self.rsf_reldatapath, &self.rsf_absdatapath) {
+            (Some(dir), _) => Layout::Relative(dir.clone()),
+            (None, Some(root)) => Layout::Absolute(root.clone()),
             (None, None) => Layout::Auto,
-            (None | Some(RsfBinary::Datapath), root) => Layout::Split(root.clone()),
-            (Some(b), Some(_)) => bail!(
-                "--rsf-datapath names where a split binary goes, and --rsf-binary {} puts it elsewhere; give one",
-                if b == RsfBinary::Beside { "beside" } else { "packed" }
-            ),
-            (Some(RsfBinary::Beside), None) => Layout::Beside,
-            (Some(RsfBinary::Packed), None) => Layout::Packed,
-        })
+        }
     }
 
     /// The container `--format` names, if any.
@@ -94,7 +81,7 @@ impl Common {
     /// The output `path` (stdout for None) for a cube `meta` describes
     /// with samples of `dtype`, as these options say.
     pub fn writer(&self, path: Option<&Path>, meta: &Meta, dtype: Dtype, inputs: &[PathBuf]) -> Result<Writer> {
-        Writer::create_as(path, meta, dtype, self.container(), self.layout()?, inputs)
+        Writer::create_as(path, meta, dtype, self.container(), self.layout(), inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`

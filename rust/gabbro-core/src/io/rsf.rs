@@ -990,11 +990,14 @@ pub enum Layout {
     Auto,
     /// One self-contained file: header, separator, binary.
     Packed,
-    /// Split into a mirror of the header's directory under this scratch
-    /// root, or under [`default_scratch`] for None; a pipe is refused.
-    Split(Option<PathBuf>),
-    /// `<header>@` beside the header.
-    Beside,
+    /// A relative datapath: the binary at `DIR/<name>@`, `DIR` relative to
+    /// the header's directory (`.` is beside it), and `in=` relative too,
+    /// so the two move together. A pipe is refused.
+    Relative(PathBuf),
+    /// An absolute datapath: the binary in a mirror of the header's
+    /// directory under this root, or under [`default_scratch`] for None,
+    /// and `in=` absolute. A pipe is refused.
+    Absolute(Option<PathBuf>),
 }
 
 /// The scratch root of a split binary when none is named: `gabbro/rsf`
@@ -1101,8 +1104,8 @@ impl RsfOut {
                     (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
                 }
                 None => {
-                    if matches!(layout, Layout::Split(_)) {
-                        bail!("a pipe has no name to place a split binary by; name the output, or pack it");
+                    if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
+                        bail!("a pipe has no name to place a binary file by; name the output, or leave it packed");
                     }
                     (None, Binary::Packed, stream(io::stdout()))
                 }
@@ -1263,29 +1266,25 @@ fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-/// Where `path`'s binary goes by `layout`: after the header, beside it,
-/// or in the mirror of its directory under the scratch root (made here),
-/// with a note when the header itself is under that root.
+/// Where `path`'s binary goes by `layout`: after the header, at a path
+/// relative to it, or in the mirror of its directory under an absolute
+/// root (made here), with a note when the header itself is under that root.
 fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Result<Binary> {
     let base = path.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default();
     let root = match layout {
         Layout::Auto | Layout::Packed => return Ok(Binary::Packed),
-        Layout::Beside => {
-            let mut bin = path.as_os_str().to_owned();
-            bin.push("@");
-            return Ok(Binary::File { path: PathBuf::from(bin), in_val: format!("{base}@"), mirror_root: None });
-        }
-        Layout::Split(Some(root)) => root.clone(),
-        Layout::Split(None) => default_scratch().ok_or_else(|| {
+        Layout::Relative(dir) => return relative_binary(path, dir, &base),
+        Layout::Absolute(Some(root)) => root.clone(),
+        Layout::Absolute(None) => default_scratch().ok_or_else(|| {
             Error::new(format!(
-                "this system names no cache directory to split '{}' into; name a scratch directory for the binary, \
-                 or leave the output packed",
+                "this system names no cache directory to put the binary of '{}' under; name a directory for the \
+                 absolute datapath, or leave the output packed",
                 path.display()
             ))
         })?,
     };
     fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", root.display())))?;
-    let rroot = resolve(&root).map_err(|e| Error::io(format!("cannot resolve scratch directory '{}': {e}", root.display())))?;
+    let rroot = resolve(&root).map_err(|e| Error::io(format!("cannot resolve directory '{}': {e}", root.display())))?;
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => std::env::current_dir()?,
@@ -1294,8 +1293,8 @@ fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Resul
         .map_err(|e| Error::io(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display())))?;
     if rdir.starts_with(&rroot) {
         *note = Some(format!(
-            "note: '{}' is under the scratch directory '{}', where binaries live and work does not; keep headers \
-             and scripts in a backed-up directory",
+            "note: '{}' is under '{}', where binaries live and work does not; keep headers and scripts in a \
+             backed-up directory",
             path.display(),
             rroot.display()
         ));
@@ -1306,6 +1305,38 @@ fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Resul
     let bin = PathBuf::from(bin);
     mkdir_parents(&bin)?;
     Ok(Binary::File { in_val: bin.to_string_lossy().into_owned(), path: bin, mirror_root: Some(rroot) })
+}
+
+/// The binary at `dir/<base>@` next to the header `path`, with `in=` the
+/// same relative path. `dir` may climb with `..`, but an absolute one is
+/// refused: that is what an absolute datapath is for. The directories
+/// made for it are the only ones a discarded output removes again.
+fn relative_binary(path: &Path, dir: &Path, base: &str) -> Result<Binary> {
+    if dir.has_root() || dir.components().any(|c| matches!(c, Component::Prefix(_))) {
+        bail!(
+            "the relative datapath '{}' is an absolute path; give it as an absolute datapath, or as a path \
+             relative to the header",
+            dir.display()
+        );
+    }
+    let rel: PathBuf = dir.components().filter(|c| !matches!(c, Component::CurDir)).collect();
+    let in_val = rel.join(format!("{base}@"));
+    let hdir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let bin = hdir.join(&in_val);
+    // the deepest directory there already: everything made below it is ours
+    let mut kept = bin.parent().unwrap_or(Path::new("."));
+    while !kept.as_os_str().is_empty() && !kept.is_dir() {
+        kept = kept.parent().unwrap_or(Path::new("."));
+    }
+    let kept = if kept.as_os_str().is_empty() { Path::new(".") } else { kept };
+    let made_root = if kept == bin.parent().unwrap_or(kept) { None } else { Some(resolve(kept)?) };
+    mkdir_parents(&bin)?;
+    let bin = match &made_root {
+        // the cleanup compares resolved paths, so the binary's is resolved too
+        Some(_) => resolve(bin.parent().unwrap_or(Path::new(".")))?.join(format!("{base}@")),
+        None => bin,
+    };
+    Ok(Binary::File { path: bin, in_val: in_val.to_string_lossy().into_owned(), mirror_root: made_root })
 }
 
 #[cfg(test)]

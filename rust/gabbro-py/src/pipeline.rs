@@ -42,30 +42,36 @@ fn words(py: Python<'_>, steps: &[Bound<'_, PyAny>]) -> PyResult<Vec<String>> {
     Ok(out)
 }
 
-/// Where an RSF output's binary goes, from the python keywords: `binary`
-/// is "packed" (the default), "beside" or "datapath", and `datapath` names
-/// the scratch directory a split binary goes under (implying "datapath";
-/// without it, gabbro/rsf in the user's cache directory).
-pub(crate) fn layout(binary: Option<&str>, datapath: Option<PathBuf>) -> PyResult<Layout> {
-    Ok(match (binary, datapath) {
+/// Where an RSF output's binary goes, from the python keywords, as the
+/// tools' --rsf-reldatapath and --rsf-absdatapath say it: `reldatapath` is
+/// a directory relative to the header (True for beside it), and
+/// `absdatapath` a directory to mirror the header's under (True for
+/// gabbro/rsf in the user's cache directory). Neither is packed.
+pub(crate) fn layout(reldatapath: Option<&Bound<'_, PyAny>>, absdatapath: Option<&Bound<'_, PyAny>>) -> PyResult<Layout> {
+    // None and False ask for nothing, True for the default directory
+    let dir = |v: Option<&Bound<'_, PyAny>>, what: &str| -> PyResult<Option<Option<PathBuf>>> {
+        let Some(v) = v.filter(|v| !v.is_none()) else { return Ok(None) };
+        if let Ok(b) = v.cast::<PyBool>() {
+            return Ok(b.is_true().then_some(None));
+        }
+        if v.is_instance_of::<PyString>() || v.hasattr("__fspath__")? {
+            return Ok(Some(Some(v.extract()?)));
+        }
+        Err(PyTypeError::new_err(format!("{what} is a directory (a str or os.PathLike) or True")))
+    };
+    Ok(match (dir(reldatapath, "reldatapath")?, dir(absdatapath, "absdatapath")?) {
+        (Some(_), Some(_)) => {
+            return Err(PyValueError::new_err(
+                "reldatapath and absdatapath put the binary in two different places; give one",
+            ))
+        }
+        (Some(d), None) => Layout::Relative(d.unwrap_or_else(|| PathBuf::from("."))),
+        (None, Some(root)) => Layout::Absolute(root),
         (None, None) => Layout::Auto,
-        (None | Some("datapath"), root) => Layout::Split(root),
-        (Some("packed"), None) => Layout::Packed,
-        (Some("beside"), None) => Layout::Beside,
-        (Some(b @ ("packed" | "beside")), Some(_)) => {
-            return Err(PyValueError::new_err(format!(
-                "datapath names where a split binary goes, and binary=\"{b}\" puts it elsewhere; give one"
-            )))
-        }
-        (Some(b), _) => {
-            return Err(PyValueError::new_err(format!(
-                "binary is \"packed\", \"beside\" or \"datapath\", not \"{b}\""
-            )))
-        }
     })
 }
 
-/// chain(src, *steps, out=None, binary=None, datapath=None)
+/// chain(src, *steps, out=None, reldatapath=None, absdatapath=None)
 ///
 /// Run several tools as one pipeline, as `gb chain` does: each step is a
 /// tool and its options in the tool's own command-line form, e.g.
@@ -77,19 +83,19 @@ pub(crate) fn layout(binary: Option<&str>, datapath: Option<PathBuf>) -> PyResul
 /// otherwise it comes back as a cube (or a plain array, for one), in the
 /// formats the tools would have written. The GIL is released throughout.
 #[pyfunction]
-#[pyo3(signature = (src, *steps, out=None, binary=None, datapath=None))]
+#[pyo3(signature = (src, *steps, out=None, reldatapath=None, absdatapath=None))]
 pub(crate) fn chain<'py>(
     py: Python<'py>,
     src: &Bound<'py, PyAny>,
     steps: Vec<Bound<'py, PyAny>>,
     out: Option<&Bound<'py, PyAny>>,
-    binary: Option<&str>,
-    datapath: Option<PathBuf>,
+    reldatapath: Option<&Bound<'py, PyAny>>,
+    absdatapath: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    run(py, src, &words(py, &steps)?, out_path(out)?, layout(binary, datapath)?, None, None)
+    run(py, src, &words(py, &steps)?, out_path(out)?, layout(reldatapath, absdatapath)?, None, None)
 }
 
-/// run_tool(name, src, /, *, out=None, binary=None, datapath=None, d=None, o=None, **options)
+/// run_tool(name, src, /, *, out=None, reldatapath=None, absdatapath=None, d=None, o=None, **options)
 ///
 /// One tool, its options given as keywords and turned into the tool's own
 /// command-line words, parsed by the tool's clap parser and run through
@@ -98,15 +104,15 @@ pub(crate) fn chain<'py>(
 /// list is a comma list. `d` and `o` give a plain array's axes, the same
 /// way per axis (defaults 1 and 0). gabbro_rs.window and the rest are this.
 #[pyfunction]
-#[pyo3(signature = (name, src, /, *, out=None, binary=None, datapath=None, d=None, o=None, **options))]
+#[pyo3(signature = (name, src, /, *, out=None, reldatapath=None, absdatapath=None, d=None, o=None, **options))]
 #[allow(clippy::too_many_arguments, reason = "the python call's keywords")]
 pub(crate) fn run_tool<'py>(
     py: Python<'py>,
     name: &str,
     src: &Bound<'py, PyAny>,
     out: Option<&Bound<'py, PyAny>>,
-    binary: Option<&str>,
-    datapath: Option<PathBuf>,
+    reldatapath: Option<&Bound<'py, PyAny>>,
+    absdatapath: Option<&Bound<'py, PyAny>>,
     d: Option<&Bound<'py, PyAny>>,
     o: Option<&Bound<'py, PyAny>>,
     options: Option<&Bound<'py, PyDict>>,
@@ -116,7 +122,7 @@ pub(crate) fn run_tool<'py>(
         v.map(|v| axis_items(what, v)?.into_iter().map(|(ax, x)| Ok((ax, x.extract::<f64>()?))).collect()).transpose().map(Option::unwrap_or_default)
     };
     let (d, o) = (axes("d", d)?, axes("o", o)?);
-    run(py, src, &words, out_path(out)?, layout(binary, datapath)?, Some(&d), Some(&o))
+    run(py, src, &words, out_path(out)?, layout(reldatapath, absdatapath)?, Some(&d), Some(&o))
 }
 
 /// `out` is where to write the result, so a path (a str or os.PathLike).

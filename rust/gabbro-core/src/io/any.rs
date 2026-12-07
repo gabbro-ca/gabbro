@@ -186,8 +186,8 @@ impl Writer {
         if layout != Layout::Auto && kind != Container::Rsf {
             let what = kind.what();
             match (container, path) {
-                (None, Some(p)) => bail!("{} is {what}, which has no packed or split layout; name it .rsf for one", p.display()),
-                _ => bail!("{what} has no packed or split layout; only RSF does"),
+                (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
+                _ => bail!("{what} has no RSF datapath; only RSF does"),
             }
         }
         let refuse_input = |p: &Path| -> Result<()> {

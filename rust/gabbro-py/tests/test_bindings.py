@@ -91,7 +91,7 @@ def test_out_writes_a_file_as_gb_would(tmp_path):
 
 def test_out_takes_only_a_path(tmp_path):
     a = A.astype("f4")
-    g.smooth(a, rect={1: 3}, out=str(tmp_path / "s.rsf"), binary="packed")
+    g.smooth(a, rect={1: 3}, out=str(tmp_path / "s.rsf"))
     cube = g.open(tmp_path / "s.rsf")
     for target in (cube, np.empty_like(a)):
         with pytest.raises(TypeError, match=f"not an? {type(target).__name__} .*comes back"):
