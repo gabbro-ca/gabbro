@@ -5,7 +5,7 @@
 // Provenance: port of tools/window/main.c and gbcli_axis_window in
 // src/cli/gbcli.c.
 
-use crate::axis::{snap, Axis};
+use crate::axis::{snap, snap_sum, Axis};
 use crate::{bail, Meta, Result};
 
 /// How close to a sample, in samples, a coordinate counts as on it, at
@@ -196,8 +196,11 @@ pub fn window_axes(axes: &[Axis], wins: &[Win]) -> Vec<Axis> {
         .zip(wins)
         .map(|(a, w)| Axis {
             n: w.n,
-            o: snap(a.o + w.f as f64 * a.d),
-            d: snap(a.d * w.j as f64),
+            // what the window does not change is written as it was read
+            // (issue #294), and a derived origin is the decimal it names
+            // (issue #268)
+            o: if w.f == 0 { a.o } else { snap_sum(a.o, w.f as f64 * a.d) },
+            d: if w.j == 1 { a.d } else { snap(a.d * w.j as f64) },
             ..a.clone()
         })
         .collect()
