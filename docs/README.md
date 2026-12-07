@@ -1,6 +1,6 @@
 # What to read, and what to skip
 
-Updated 2026-12-03 21:48 MST
+Updated 2026-12-06 23:13 MST
 
 The tree holds 311 Markdown files: this map, and 310 others in three
 piles, the pages a user reads, the pages a contributor reads, and the
@@ -34,7 +34,7 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | who decides and how, reporting a vulnerability, the use of the name and the artwork | [GOVERNANCE.md](../GOVERNANCE.md), [SECURITY.md](../SECURITY.md), [TRADEMARK.md](../TRADEMARK.md) | 3 |
 | what a release promises: the public surface, and what each part of the version number means | [versioning.md](versioning.md) | 1 |
 | the maintainer's routine: each pull request, each week and month, each release, what a red check means | [maintaining.md](maintaining.md) | 1 |
-| the one-time path to the public 1.0 release, and who does each step | [release-checklist.md](release-checklist.md) | 1 |
+| the one-time path to the first public release, 0.1.0, and who does each step | [release-checklist.md](release-checklist.md) | 1 |
 | the pull-request and bug-report templates GitHub offers a contributor | [.github/](../.github/pull_request_template.md) | 2 |
 | the complete design, legal reasoning, and roadmap | [PLAN.md](../PLAN.md) | 1 |
 | where every piece of the tree came from | [PROVENANCE.md](../PROVENANCE.md) | 1 |

@@ -20,7 +20,7 @@ CLAUDE.md is in the tree (PLAN.md phase 10); and HISTORY.md's
 Releases section has the tag's entry, whose text is the release's
 notes (docs/versioning.md sect. 6 puts deprecations there).
 
-    scripts/release_check.py --tag v1.0.0 [--notes FILE] [--main REF]
+    scripts/release_check.py --tag v0.1.0 [--notes FILE] [--main REF]
     scripts/release_check.py --self-test
 '''
 import argparse

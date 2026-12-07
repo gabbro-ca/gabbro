@@ -21,7 +21,7 @@ Newest entries appear at the top of each section.
 
 <!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
 
-- v1.0.0 (YYYY-MM-DD): the first public release. It holds the C core (`libgb`) and the `gb` command with 90 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer and numpy. The license is Apache-2.0. The authors are Aaron J. Girard, Jeffrey Shragge, Ahmed M. Ahmed and Daniel R. H. O'Connell, as `CITATION.cff` names them.
+- v0.1.0 (YYYY-MM-DD): the first public release. It holds the C core (`libgb`) and the `gb` command with 90 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer and numpy. The license is Apache-2.0. The authors are Aaron J. Girard, Jeffrey Shragge, Ahmed M. Ahmed and Daniel R. H. O'Connell, as `CITATION.cff` names them.
 
   **What it holds**
 
@@ -33,7 +33,7 @@ Newest entries appear at the top of each section.
 
   **What the number means**
 
-  From 1.0.0 on, gabbro follows Semantic Versioning 2.0.0, and `docs/versioning.md` says what it promises: the public surface of its sect. 2 changes only as its sect. 3 allows. A fix that brings a tool's output to its documented behavior is a patch, even when the numbers move; a change of a default or of what a tool computes, and a tool, a parameter or a function of `libgb` removed or renamed, is a major. Its sect. 8 records the ruling of 2026-12-03 that made the first public release 1.0.0, and which of the five conditions set on 2026-11-29 were not met when it was ruled: the audit of the tool families (issue #79) is not finished, so a tool no audit has reached may still hold a wrong result; no one outside the project has yet run a workflow from a public release; and the Kilauea workflow does not yet rerun end to end.
+  The number is 0.1.0 by the maintainer's ruling of 2026-12-06, which `docs/versioning.md` sect. 8 records with the two rulings before it. gabbro follows Semantic Versioning 2.0.0, and that page says what a number promises. From 1.0.0 on, the public surface of its sect. 2 changes only as its sect. 3 allows: a change of a default or of what a tool computes, and a tool, a parameter or a function of `libgb` removed or renamed, is a major. Until 1.0.0 a minor release (0.2.0, 0.3.0) may make such a change, and the entry of that release here names each one. A fix that brings a tool's output to its documented behavior is a patch, even when the numbers move. 1.0 is the release of the Seismica paper, with the Rust core and the redesign of the tools. Sect. 8 also keeps the five conditions set on 2026-11-29, and which of them were not met on 2026-12-03: the audit of the tool families (issue #79) is not finished, so a tool no audit has reached may still hold a wrong result; no one outside the project has yet run a workflow from a public release; and the Kilauea workflow does not yet rerun end to end.
 
   **Known limits**
 

@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-06 13:05 MST
+Updated 2026-12-06 23:13 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1074,6 +1074,8 @@ gabbro 1.0 is a passive and continuous processing framework. It does not promise
 *Amended 2026-11-29 23:18 MST, the maintainer's ruling of 2026-11-29: the first public release is 0.1.0, on 2026-12-01, and not 1.0.0. The deliverables of this phase are done and ship with it. 1.0.0, with the promise of `docs/versioning.md`, follows on the five conditions of that page's sect. 8 (issue #99). Where this plan says 1.0, it means that later release.*
 
 *Amended 2026-12-03 14:31 MST, the maintainer's ruling of 2026-12-03: the first public release is 1.0.0, and not 0.1.0, once the issues that can be fixed are fixed. The five conditions of the amendment above no longer gate it; `docs/versioning.md` sect. 8 says why, and issue #99 records where each stood on the day. Where this plan says 1.0, it means the first public release again.*
+
+*Amended 2026-12-06 23:13 MST, the maintainer's ruling of 2026-12-06, shortly after 23:00 MST ("set release number to 0.1"): the first public release is 0.1.0, and not 1.0.0, which replaces the amendment of 2026-12-03 above. The deliverables of this phase ship with it. 1.0 is the release of the Seismica paper, with the Rust core and the redesign of the tools, and the promise of `docs/versioning.md` holds from it; sect. 8 of that page records the three rulings. Where this plan says 1.0, it means that later release, as in the amendment of 2026-11-29.*
 
 ### Phase 11: Wave modeling and imaging
 

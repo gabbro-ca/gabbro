@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 14:41 MST
+Updated 2026-12-06 23:13 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -512,7 +512,7 @@ tools, 0 in a generator (the line then has no `<`), 2 in `correlate`,
 Run as `gbprobe opos=1 n=4 x=1e-3 s="a=b" < a.rsf`, `probe` wrote
 
 ```text
-# probe 1.0.0 opos:1 n:4 x:0.001 s:a:b < -
+# probe 0.1.0 opos:1 n:4 x:0.001 s:a:b < -
 ```
 
 The parameters are in the order they were typed, each `=` is a `:`,

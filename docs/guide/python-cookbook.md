@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-05 23:03 MST
+Updated 2026-12-06 23:13 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -53,8 +53,8 @@ print('trace 3:', data[2, 48:53], 'at', time[48:53], 's')
 ```text
 <RsfFile gather.rsf shape=(8, 100) native_float>
 n1 '100' shot '7'
-# spike 1.0.0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
-# put 1.0.0 shot:7 < -
+# spike 0.1.0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
+# put 0.1.0 shot:7 < -
 Axis(n=100, d=0.004, o=0.0, label='Time', unit='s')
 Axis(n=8, d=0.05, o=0.0, label='Offset', unit='km')
 shape (8, 100) float32
@@ -279,8 +279,8 @@ gbattr gained.rsf | grep max
 local pool: 1 cpus (--jobs)
 tgain: ['raw.rsf'] -> gained.rsf {'power': 2}
 3 task(s) ran, 0 up to date
-# spike 1.0.0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
-# smooth 1.0.0 rect1:5 < -
+# spike 0.1.0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
+# smooth 0.1.0 rect1:5 < -
 # tgain power:2
       max = 0.008 at 51 1
 ```
