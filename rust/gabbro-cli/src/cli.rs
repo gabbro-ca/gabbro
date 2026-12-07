@@ -231,13 +231,15 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
         pipeline.budget(bytes);
     }
     let mut inp = Reader::open(inputs[0].as_deref())?;
+    // said by the step that read it, which in a chain is the first
+    let reader = pipeline.first_name().unwrap_or(tool);
     for note in inp.notes() {
-        eprintln!("gb {tool}: {note}");
+        eprintln!("{reader}: {note}");
     }
     let (out_meta, out_dtype) = pipeline.header(&inp.meta(), inp.dtype())?;
     let mut out = common.writer(output.as_deref(), &out_meta, out_dtype, &inp.files())?;
     if let Some(note) = out.note() {
-        eprintln!("gb {tool}: {note}");
+        eprintln!("{tool}: {note}");
     }
     pipeline::run_files(&pipeline, &mut inp, &mut out)?;
     out.finish()

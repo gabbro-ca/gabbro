@@ -55,7 +55,7 @@ pub struct Args {
 pub fn step(m: &ArgMatches) -> Result<Step> {
     let a: Args = cli::parse(m)?;
     if a.inv && a.opt {
-        eprintln!("gb fft1: --opt means nothing on the inverse; ignored");
+        eprintln!("fft1: --opt means nothing on the inverse; ignored");
     }
     let dir = if a.inv { Fft1::Inverse { n1: a.n1 } } else { Fft1::Forward { n1: a.n1, opt: a.opt } };
     Ok(steps::fft1(dir, a.norm))

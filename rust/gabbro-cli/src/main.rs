@@ -18,7 +18,7 @@ fn main() {
     let (name, sub) = m.subcommand().expect("subcommand_required");
     let tool = tools::TOOLS.iter().find(|t| t.name == name).expect("registered");
     if let Err(e) = (tool.run)(sub) {
-        eprintln!("gb {name}: {e}");
+        eprintln!("{name}: {e}");
         std::process::exit(1);
     }
 }

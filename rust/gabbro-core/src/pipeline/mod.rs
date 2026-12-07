@@ -252,6 +252,11 @@ impl Pipeline {
         self
     }
 
+    /// The first step's name: the one that reads the input.
+    pub fn first_name(&self) -> Option<&str> {
+        self.entries.first().map(|e| e.name.as_str())
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

@@ -594,9 +594,13 @@ fn a_d_or_o_that_is_not_a_number_reads_as_its_default_and_says_so() {
         fs::write(dir.join("in.rsf"), format!("n1=8 {key}={tok} {other} {fmt}\n")).unwrap();
         let o = ok(gb(&dir, &["window", "--n=1=4", "in.rsf", "out.rsf"]).output().unwrap());
         let err = String::from_utf8_lossy(&o.stderr).to_string();
-        let said = format!("note: 'in.rsf' has {key}={tok}, which is not a number, so it reads as the default, {key}={dflt};");
+        let said = format!("window: note: 'in.rsf' has {key}={tok}, which is not a number, so it reads as the default, {key}={dflt};");
         assert_eq!(err.lines().count(), 1, "{err}");
-        assert!(err.contains(&said), "{err}");
+        assert!(err.starts_with(&said), "{err}");
+        // in a chain, the step that read it says it
+        let o = ok(gb(&dir, &["chain", "in.rsf", "c.rsf", "--", "smooth", "--rect=1=2", ":", "window", "--n=1=4"]).output().unwrap());
+        let err = String::from_utf8_lossy(&o.stderr).to_string();
+        assert!(err.starts_with(&said.replace("window:", "smooth:")) && err.lines().count() == 1, "{err}");
         let hdr = String::from_utf8_lossy(&fs::read(dir.join("out.rsf")).unwrap()).to_string();
         assert!(hdr.contains(&format!("{key}={dflt}")) && hdr.contains(other), "{hdr}");
         // what was written holds the default, so the next tool says nothing

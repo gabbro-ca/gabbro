@@ -67,7 +67,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let (inputs, output) = a.common.files(1)?;
     let mut inp = Reader::open(inputs[0].as_deref())?;
     for note in inp.notes() {
-        eprintln!("gb transp: {note}");
+        eprintln!("transp: {note}");
     }
     let (meta, dtype) = (inp.meta(), inp.dtype());
     // an axis named past the input's last is a unit one
@@ -96,7 +96,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     out_meta.history.push(cli::stamp("transp", m, &inputs));
     let mut out = a.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
     if let Some(note) = out.note() {
-        eprintln!("gb transp: {note}");
+        eprintln!("transp: {note}");
     }
     out.start(&out_meta, dtype)?;
     let mut emit = |c: &[u8]| out.write(c);
