@@ -32,7 +32,8 @@ pub fn bandpass(params: Bandpass) -> Result<Step> {
 impl StepSpec for BandpassSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            bail!("bandpass filters real samples (float or double), and this input is {}", dtype.name());
+            let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to window)" } else { "" };
+            bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
         // settles every refusal on the axis before the output exists
@@ -365,5 +366,20 @@ impl WholeRun for TranspRun {
         let mut out = b.zeroed_like();
         Plan::new(&self.counts, self.a, self.b).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Axis;
+
+    #[test]
+    fn bandpass_says_what_to_do_with_a_complex_input() {
+        let step = bandpass(Bandpass { flo: Some(0.1), ..Bandpass::default() }).unwrap();
+        let m = Meta { axes: vec![Axis::new(64, 1.0, 0.0)], ..Meta::default() };
+        let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
+        assert!(err(Dtype::I32).ends_with("is int32"), "{}", err(Dtype::I32));
     }
 }
