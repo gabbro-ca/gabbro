@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5acf7b4d` (2026-12-06) tests: the gpu overlap check of test_resources waits for its overlap
 - `47aa4eb5` (2026-12-06) packaging: the python distribution says it is a beta on pypi
 - `a54a078c` (2026-12-06) versioning: the first public release is 0.1.0, and the promise holds from 1.0.0
 - `0428cc6e` (2026-12-06) docs: the release after the first is 0.2.0 where the pages said 1.1
