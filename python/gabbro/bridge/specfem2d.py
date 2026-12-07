@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml
+# Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a and its pull requests 8 and 11), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml
 # Algorithm:  after Ahmed (2026), m8r_specfem2d (sem_deck.py, sem_io.py,
 #             its model readers, mfd_inputs.py), the author's own program;
 #             the GLL spacing after Komatitsch and Tromp (1999),
@@ -67,7 +67,7 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -179,7 +179,8 @@ class Settings:
                                wav= the spectral peak when not given
         hx            (float): [m] element width, dividing the model
         rows          (list) : element rows per layer, water first;
-                               None for roughly square elements
+                               None for about one per hx of each
+                               layer's largest thickness (build)
         pad           (float): [m] the absorbing pad; the solver's
                                pad is 2 ceil(pad / hx) elements
         pad_sem       (float): [m] the solver's pad, overriding that
@@ -246,6 +247,8 @@ def _check_settings(settings):
     the rows are counts, so a fraction is refused rather than cut. A
     negative pad is refused with or without a C-PML: without one it
     used to build a box inside the model, a crop nobody asked for.
+    Beside pad_sem, which sets the box, pad is not read, so it only
+    has to be finite (deck.json records it).
     '''
     s   = settings
     fin = math.isfinite
@@ -264,19 +267,22 @@ def _check_settings(settings):
 
     def count(v):
         return whole(v) and v >= 0
-    rules = (('nt',        two, 'the number of output samples must be a whole number, at '
-                                'least 2'),
-             ('dt',        pos, 'the output sample interval [s] must be finite and above zero'),
-             ('fpeak',     pos, 'the peak frequency [Hz] must be finite and above zero'),
-             ('hx',        pos, 'the element width [m] must be finite and above zero'),
-             ('courant',   pos, 'the Courant number must be finite and above zero'),
-             ('pad',       nonneg, 'the absorbing pad [m] must be finite and not negative '
-                                   '(a negative pad crops the model)'),
-             ('pad_sem',   nonneg, 'the solver\'s pad [m] must be finite and not negative '
-                                   '(a negative pad crops the model)'),
-             ('zbot',      fin, 'the depth of the flat bottom [m] must be finite'),
-             ('pml_elems', count, 'the C-PML thickness in elements must be a whole number, '
-                                  'not negative'))
+    crop = '(a negative pad crops the model)'
+    if s.pad_sem is None:
+        pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
+    else:
+        pad, padded = fin,    'the absorbing pad [m] must be finite (pad_sem sets the box)'
+    rules = (('nt',        two,    'the number of output samples must be a whole number, at '
+                                   'least 2'),
+             ('dt',        pos,    'the output sample interval [s] must be finite and above zero'),
+             ('fpeak',     pos,    'the peak frequency [Hz] must be finite and above zero'),
+             ('hx',        pos,    'the element width [m] must be finite and above zero'),
+             ('courant',   pos,    'the Courant number must be finite and above zero'),
+             ('pad',       pad,    padded),
+             ('pad_sem',   nonneg, f'the solver\'s pad [m] must be finite and not negative {crop}'),
+             ('zbot',      fin,    'the depth of the flat bottom [m] must be finite'),
+             ('pml_elems', count,  'the C-PML thickness in elements must be a whole number, '
+                                   'not negative'))
     unread = {'pad_sem': s.pad_sem is None, 'zbot': s.zbot is None,
               'pml_elems': s.pml_elems is None or not s.pml}
     for name, ok, must in rules:
@@ -316,8 +322,9 @@ def bond_rotate(c6, tilt):
     '''
     A (c11, c13, c15, c33, c35, c55) tensor rotated about the
     out-of-plane axis. In SPECFEM2D's frame, z up, where this bridge
-    writes it, a positive tilt is a bed deepening with x. A code whose
-    z points down holds the same medium as bond_rotate(c6, -tilt):
+    writes it, a positive tilt is a bed deepening with x. For a c6
+    with c15 = c35 = 0, as voigt_vti_thomsen gives, a code whose z
+    points down holds the same medium as bond_rotate(c6, -tilt):
     c15 and c35 change sign and the other four do not.
 
     Args:
@@ -374,10 +381,20 @@ def _rsf(src, what):
                        'label': _unq(a[3]), 'unit': _unq(a[4])})
         arr  = np.asarray(arr, dtype=np.float64)
         want = tuple(a['n'] for a in reversed(ax))
-        if [n for n in arr.shape if n != 1] != [n for n in want if n != 1]:
+        big  = [n for n in arr.shape if n != 1]
+        ns   = [a['n'] for a in ax]
+        ## a flat array, one axis longer than 1, is read in order, n1
+        ## fastest, when its size is the axes'; an array of two or more
+        ## such axes must have their shape. a transposed array whose n1
+        ## equals its n2 has that shape, and nothing here can tell
+        if len(big) <= 1 and arr.size != math.prod(want):
+            raise Specfem2dError(f'{what} (array): {arr.size} values, but its axes '
+                                 f'(n = {ns}) need {math.prod(want)}: the array and its '
+                                 f'axes disagree')
+        if len(big) > 1 and big != [n for n in want if n != 1]:
             raise Specfem2dError(f'{what} (array): shape {arr.shape}, but its axes '
-                                 f'(n = {[a["n"] for a in ax]}) need {want} in numpy order, '
-                                 f'the last index n1: the array and its axes disagree')
+                                 f'(n = {ns}) need {want} in numpy order, the last '
+                                 f'index n1: the array and its axes disagree')
         return arr.reshape([a['n'] for a in reversed(ax)]), ax, {}
     from ..header import RsfError
     from ..io import rsf
@@ -803,8 +820,8 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         ## dimension: say so, since hx alone does not show it
         tall  = h_hi > max(hx, h_lo)
         where = ', its tallest, where the layer is thickest' if tall else ''
-        size  = f', element {h_eff:g} m{where}'               if tall else ''
-        cure  = 'give the layer more rows' if h_hi > hx else 'refine hx'
+        size  = f', element {h_eff:g} m{where}'              if tall else ''
+        cure  = 'give the layer more rows'                   if h_hi > hx else 'refine hx'
         if ppw < s.ppw_refuse:
             refuse.append(f'{tag}: {ppw:.2f} GLL points per minimum wavelength (vmin '
                           f'{vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
@@ -857,6 +874,62 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         for r in refuse:
             log(f'warning, resolution (not refused, resolution=False): {r}')
     return rep
+
+
+def _rows_by_hx(layers, key, bottom, hx):
+    '''
+    About one element row per hx of each layer's thickness.
+
+    Args:
+        layers (list) : analyse_layers' list
+        key    (str)  : 'thick_max' or 'thick_min'
+        bottom (float): [m] the bottom layer's thickness, down to zbot
+        hx     (float): [m] element width
+
+    Returns:
+        list: the rows, water first, each at least 1
+    '''
+    return [max(1, int(round((ly[key] if ly[key] is not None else bottom) / hx)))
+            for ly in layers]
+
+
+def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cg, courant, dt):
+    '''
+    The element heights a choice of rows gives and the time step they
+    set. The mesher spreads a layer's rows over its thickness at every
+    x: its smallest element height (hz) sets the step, its largest
+    (hz_max) the resolution; the bottom layer ends at the flat zbot.
+
+    Returns:
+        tuple: hz, hz_max and vmax (dicts per layer, and 'slab'), the
+               layer (or 'slab') whose Courant step binds DT, that
+               step, and m, the solver steps per output sample
+    '''
+    hz, hz_max = {}, {}
+    for k, ly in enumerate(layers):
+        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
+        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
+        hz[k]     = th / rows[k]
+        hz_max[k] = tx / rows[k]
+    vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
+    if slab_rows:
+        hz['slab']   = zslab / slab_rows
+        vmax['slab'] = layers[-1]['vmax']
+    dt_k = {k: courant * GLL_GAP * min(hx, hz[k]) / vmax[k] for k in hz}
+    k_dt = min(dt_k, key=dt_k.get)                  # the layer (or the slab) that binds DT
+    m    = int(math.ceil(dt / dt_k[k_dt] - 1e-9))
+    return hz, hz_max, vmax, k_dt, dt_k[k_dt], m
+
+
+def _refusals(layers, rows, slab_rows, hx, zbot, cg, fpeak, dt, settings):
+    '''the refusals resolution_report would make for a choice of rows,
+    with nothing logged and nothing raised.'''
+    hz, hz_max, vmax, kb, _, m = _time_step(layers, rows, slab_rows, slab_rows * hx, hx,
+                                            zbot, cg, settings.courant, dt)
+    rep = resolution_report(layers, hz, hx, fpeak, m, replace(settings, resolution=False),
+                            log=lambda msg: None, hz_max=hz_max,
+                            dt_bind={'layer': kb, 'h': min(hx, hz[kb]), 'vmax': vmax[kb]})
+    return rep['refusals']
 
 
 ## ---------------------------------------------------------------- deck files
@@ -934,7 +1007,9 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     so its elements are thick_min / rows to thick_max / rows tall:
     the Courant rule takes the smallest height (hz), the resolution
     check the largest (resolution_report). Rows not given are about
-    one per hx of each layer's largest thickness.
+    one per hx of each layer's largest thickness; where those would
+    be refused and one per hx of its smallest thickness would not,
+    the latter are used, with a warning.
 
     Args:
         sem_dir     (str)     : the deck folder
@@ -1024,7 +1099,8 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             raise Specfem2dError(f'a C-PML of {pml_elems} elements does not fit the '
                                  f'{n_pad}-element pad')
         if pml_elems < 1:
-            raise Specfem2dError(f'pml needs a pad: pad={s.pad:g} m gives {pml_elems} '
+            given = f'pad={s.pad:g}' if s.pad_sem is None else f'pad_sem={s.pad_sem:g}'
+            raise Specfem2dError(f'pml needs a pad: {given} m gives {pml_elems} '
                                  f'C-PML elements')
     else:
         pml_elems = 0
@@ -1033,11 +1109,21 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     if rows is None:
         ## about one row per hx where each layer is thickest: the guard
         ## judges a layer on its tallest elements (#140), so rows taken
-        ## where it is thinnest refused most models with relief
-        rows = []
-        for ly in layers:
-            th = ly['thick_max'] if ly['thick_max'] is not None else (zbot - cg[-1].min())
-            rows.append(max(1, int(round(th / hx))))
+        ## where it is thinnest refused most models with relief. where
+        ## those would be refused (elements far flatter than wide, or
+        ## too many solver steps per sample) and the thinnest point's
+        ## would not, the thinnest point's are kept: that deck built
+        ## before, and it still builds, with a warning
+        rows = _rows_by_hx(layers, 'thick_max', zbot - float(cg[-1].min()), hx)
+        thin = _rows_by_hx(layers, 'thick_min', zbot - float(cg[-1].max()), hx)
+        if thin != rows:
+            new = _refusals(layers, rows, pml_elems, hx, zbot, cg, fpeak, dt, s)
+            if new and not _refusals(layers, thin, pml_elems, hx, zbot, cg, fpeak, dt, s):
+                log(f'warning, rows: rows={rows}, one per hx of each layer\'s largest '
+                    f'thickness, would be refused ({new[0]}); the deck is built with '
+                    f'rows={thin}, one per hx of its smallest thickness, which are '
+                    f'not. Settings.rows chooses them by hand')
+                rows = thin
     rows = [int(r) for r in rows]
     if len(rows) != nk + 1:
         raise Specfem2dError(f'rows has {len(rows)} entries; the model has {nk + 1} '
@@ -1240,21 +1326,8 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     ## the mesher spreads a layer's rows over its thickness at every x:
     ## its smallest element height (hz) sets the step, its largest
     ## (hz_max) the resolution. the bottom layer ends at the flat zbot
-    hz, hz_max = {}, {}
-    for k, ly in enumerate(layers):
-        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
-        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
-        hz[k]     = th / rows[k]
-        hz_max[k] = tx / rows[k]
-    if slab_rows:
-        hz['slab'] = zslab / slab_rows
-    vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
-    if slab_rows:
-        vmax['slab'] = layers[-1]['vmax']
-    dt_k    = {k: s.courant * GLL_GAP * min(hx, hz[k]) / vmax[k] for k in hz}
-    k_dt    = min(dt_k, key=dt_k.get)              # the layer (or the slab) that binds DT
-    dt_sugg = dt_k[k_dt]
-    m       = int(math.ceil(dt / dt_sugg - 1e-9))
+    hz, hz_max, vmax, k_dt, dt_sugg, m = _time_step(layers, rows, slab_rows, zslab, hx, zbot,
+                                                    cg, s.courant, dt)
     big_dt  = dt / m
     nstep   = nt * m
     res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max,

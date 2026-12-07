@@ -22,7 +22,7 @@
 name         = "m8r_specfem2d"
 description  = "Ahmed M. Ahmed's SPECFEM2D bridge: RSF models to a SPECFEM2D deck, the run, and the seismograms back as RSF"
 url          = "https://github.com/aaronjgirard/CWP_CTEAM/tree/826b28a/m8r_specfem2d"
-commit       = "826b28a (CWP_CTEAM main, 2026-11-16): the code as landed at dc49f6d and 6811150, the licence added at 173af88 (pull request 6, commit 9774ab6) and the NOTICE at 826b28a (pull request 7); the fixes of its review, pull request 11 (merged on 2026-12-02), ported on 2026-12-02, see PROVENANCE.md"
+commit       = "826b28a (CWP_CTEAM main, 2026-11-16): the code as landed at dc49f6d and 6811150, the licence added at 173af88 (pull request 6, commit 9774ab6) and the NOTICE at 826b28a (pull request 7); the fixes of the review of its pull request 8 (a17fcfad), made in pull request 11 (8f1db1ae, merged on 2026-12-02), ported on 2026-12-02, see since and PROVENANCE.md"
 license      = "Apache-2.0"
 license_file = "LICENSE"
 copyright    = "2026 Ahmed Ahmed"
@@ -30,6 +30,19 @@ author       = "Ahmed M. Ahmed"
 fetched      = "2026-11-16"
 by           = "Ahmed M. Ahmed"
 modified     = true
+
+since = """
+Added 2026-12-06 21:18 MST: the upstream after 826b28a. CWP_CTEAM
+pull request 8 (merged 2026-12-02 07:20 MST, a17fcfad) took into
+m8r_specfem2d the four fixes this port made after its author's audit
+of the 2-D bridge (issues #140, #144, #147, #149). CWP_CTEAM pull
+request 11 (merged 2026-12-02 21:35 MST, 8f1db1ae) chooses about one
+row per hx of a layer's thickest point where rows are not given; this
+port took the same rule on 2026-12-02 from that pull request's branch
+(m8r/sem_deck.py and Mspecfem2d.py, its author's own code under
+Apache-2.0), read for the behaviour; see PROVENANCE.md. Neither pull
+request changes the LICENSE or the NOTICE carried here.
+"""
 
 why = """
 docs/design/cwp-cteam-audit.md, the m8r_specfem2d/ section: every

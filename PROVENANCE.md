@@ -11,6 +11,7 @@ Updated 2026-12-02 21:44 MST
 Updated 2026-12-03 14:56 MST
 Updated 2026-12-04 21:56 MST
 Updated 2026-12-05 00:32 MST
+Updated 2026-12-06 21:18 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1605,18 +1606,28 @@ have their line here too.
              its main on 2026-12-02): `m8r/sem_deck.py` and
              `Mspecfem2d.py` as its branch held them, read
              for the behaviour, Apache-2.0, its author's own code, as
-             for the port of 2026-11-16 above. No SPECFEM2D and no
-             Madagascar file was opened.
-- consulted: 2026-12-02
+             for the port of 2026-11-16 above. Then Aaron Girard's
+             review of this change, gabbro pull request 209 (his
+             comment of 2026-12-03 11:44 MST): the default rows that
+             refused decks that built before, the negative pad
+             refused beside pad_sem, the flat arrays refused, ten
+             points of text, and a `since` note for
+             `third_party/m8r_specfem2d/MANIFEST.toml`. No SPECFEM2D
+             and no Madagascar file was opened.
+- consulted: 2026-12-02; 2026-12-06 (the review of #209)
 - by:        Ahmed M. Ahmed, through an agentic session at his
              instruction
-- what:      the default rows from each layer's largest thickness; pad
-             and pad_sem refused when negative, with or without a
-             C-PML; nt, rows and pml_elems refused when fractional, and
+- what:      the default rows from each layer's largest thickness,
+             and the rows from its smallest kept, with a warning,
+             where the former would be refused and the latter would
+             not; pad_sem refused when negative, and pad when pad_sem
+             is not given, with or without a C-PML; nt, rows and
+             pml_elems refused when fractional, and
              pml_elems written as an integer; the origin and sampling
              of every axis whose coordinates are used checked finite
              where it is read, and an (array, axes) pair's shape
-             checked before it is reshaped; the layer that binds DT
+             checked before it is reshaped (a flat array by its size
+             only, as before); the layer that binds DT
              named by the sub-step refusal; the warning's cure (rows,
              or hx) taken from the element's coarser side; a layer's
              thickness checked on the mesher's own curve samples. The
@@ -1631,4 +1642,7 @@ have their line here too.
              dict that carries it to the report) and a few words of
              its messages ("a negative pad crops the model", "binds").
              Its LICENSE and NOTICE are already in
-             `third_party/m8r_specfem2d/`.
+             `third_party/m8r_specfem2d/`. The `since` note of
+             `MANIFEST.toml` is Aaron Girard's text from his review
+             of #209, with the sentence on how this port took the
+             rows rule in its author's own words.

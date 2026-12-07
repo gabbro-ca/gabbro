@@ -452,6 +452,28 @@ def test_axes(tmp):
     ## reshaping them would scramble the model without a word
     refused(lambda: sf.read_model((vp.T, (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)), log=quiet),
             'a transposed (array, axes) pair', 'vp (array): shape (76, 41)', 'need (41, 76)')
+    ## a flat array of the axes' size is read in order, n1 fastest, as
+    ## it always was: a flat vp, flat receivers and two flat horizons
+    ## each build the deck of the 2-D pairs, byte for byte, and a flat
+    ## vp a value short is refused (Aaron Girard's review of gabbro
+    ## pull request 209). a transposed array whose n1 equals its n2
+    ## has the right shape, and no check can see it
+    ins = {}
+    for nm in ('vp', 'vs', 'rho', 'sou', 'rec', 'horizons'):
+        a, ax, _ = read(d / f'{nm}.rsf')
+        ins[nm]  = (np.asarray(a, float), tuple((b.o, b.d, b.n, b.label, b.unit) for b in ax))
+
+    def pairs(out, flat=None):
+        p = {k: (v[0].reshape(-1), v[1]) if k == flat else v for k, v in ins.items()}
+        sf.write_deck(tmp / out, p['vp'], p['vs'], p['rho'], p['sou'], p['rec'], settings(),
+                      PAR, SRC, interfaces=p['horizons'], log=quiet)
+        return data_files(tmp / out)
+    two = pairs('pairs_2d')
+    for nm in ('vp', 'rec', 'horizons'):
+        check(pairs(f'pairs_flat_{nm}', nm) == two, f'a flat {nm} of its axes\' size built another deck')
+    refused(lambda: sf.read_model((vp.reshape(-1)[:-1], (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)),
+                                  log=quiet),
+            'a flat vp a value short', f'vp (array): {NZ * NX - 1} values', f'need {NZ * NX}')
     ## the wavelet's time axis: a NaN o1 passed its check that o1 is 0
     write(d / 'wavn.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
           [rsf.Axis(NT, DTS, nan, 't', 's')])
@@ -492,6 +514,18 @@ def test_settings(tmp, base):
             'Settings.pad = -20.0: ', 'crops the model')
     refused(lambda: deck_of(d, sett=settings(pad=0.0, pad_sem=-200.0, pml=False)),
             'pad_sem = -200 under Stacey', 'Settings.pad_sem = -200.0: ')
+    ## beside pad_sem, which sets the box, pad is not read: a negative
+    ## pad there builds the deck of the pad that gives the same box,
+    ## under Stacey and under a C-PML, and it only has to be finite
+    ## (Aaron Girard's review of gabbro pull request 209)
+    deck_of(d, out='sem_st', sett=settings(pad=-20.0, pad_sem=800.0, pml=False))
+    deck_of(d, out='pad_st', sett=settings(pml=False))
+    deck_of(d, out='sem_pml', sett=settings(pad=-20.0, pad_sem=800.0))
+    check(data_files(d / 'sem_st') == data_files(d / 'pad_st')
+          and data_files(d / 'sem_pml') == data_files(base / 'deck'),
+          'a negative pad beside pad_sem = 800 built another box')
+    refused(lambda: deck_of(d, sett=settings(pad=nan, pad_sem=800.0)), 'pad = nan beside pad_sem',
+            'Settings.pad = nan: ', 'must be finite')
     ## the controls: values that work are not refused. no pad at all
     ## under Stacey, with a pml_elems it does not read, builds; nt and
     ## rows as whole floats, zbot at the model's last depth and limits
@@ -505,8 +539,9 @@ def test_settings(tmp, base):
            for ln in open(d / 'pml10' / 'DATA' / 'Par_file')
            if ln.split('=', 1)[0].strip() == 'NELEM_PML_THICKNESS']
     check(nel == ['10'], f'pml_elems = 10.0 written as {nel}')
-    deck_of(d, out='same', sett=settings(nt=float(NT), zbot=(NZ - 1) * DZ, ppw_refuse=0.0,
-                                         aspect_refuse=inf, msub_refuse=inf))
+    rows = [float(r) for r in json.loads((base / 'deck' / 'deck.json').read_text())['rows']]
+    deck_of(d, out='same', sett=settings(nt=float(NT), rows=rows, zbot=(NZ - 1) * DZ,
+                                         ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf))
     check(data_files(d / 'same') == data_files(base / 'deck'),
           '[control] settings that work built another deck')
 
@@ -638,8 +673,31 @@ def test_relief(tmp):
     deck = deck_of(r, out='deck_auto', sett=sf.Settings(**kw), aniso=False, log=log)[0]
     wat  = deck['resolution']['layers'][0]
     check(deck['rows'][0] == 30 and abs(wat['hz_max'] - 20.0) < 1e-9 and abs(wat['hz'] - 2.0) < 1e-9
-          and abs(wat['ppw'] - 12.0) < 1e-9,
+          and abs(wat['ppw'] - 12.0) < 1e-9 and not log.has('warning, rows'),
           f'the default rows under relief: {deck["rows"]}, {wat}')
+    ## where those rows would be refused and the thinnest point's would
+    ## not, the thinnest point's are kept, with a warning, and the deck
+    ## is the one they build by hand: 5 m to 300 m of water at 1 Hz and
+    ## dt 0.002 s, whose 15 rows are 0.33 m (60:1) at the shallow end,
+    ## and the slope above at 2 Hz and dt 0.025 s, whose 30 rows take
+    ## 218 solver steps per sample (Aaron Girard's review of gabbro pull
+    ## request 209)
+    for nm, top, bot, fp, dts, want, why in (
+            ('a', 5.0, 300.0, 1.0, 0.002, [1, 35], 'aspect ratio 60:1'),
+            ('b', 60.0, 600.0, 2.0, 0.025, [3, 20], '218 solver steps')):
+        k    = tmp / f'relief_keep_{nm}'
+        kk   = dict(sloping(k, top=top, bot=bot), fpeak=fp, dt=dts)
+        log  = Log()
+        deck = deck_of(k, sett=sf.Settings(**kk), aniso=False, log=log)[0]
+        deck_of(k, out='by_hand', sett=sf.Settings(**kk, rows=want), aniso=False)
+        check(deck['rows'] == want and log.has('warning, rows: rows=') and log.has(why)
+              and data_files(k / 'deck') == data_files(k / 'by_hand'),
+              f'rows kept where the new ones are refused ({nm}): {deck["rows"]}, {log.lines}')
+    ## the control: refused under both rules, the deck is refused with
+    ## the new rows, whose 2 m elements bind the step
+    refuses(lambda: deck_of(r, out='deck_both', sett=sf.Settings(**kw, msub_refuse=1),
+                            aniso=False),
+            'refused under both rules', 'Courant length 2 m')
     ## the control: the same rows over a flat sea floor at 60 m are 20 m
     ## elements at 12 points, one height, and build
     c    = tmp / 'relief_flat'

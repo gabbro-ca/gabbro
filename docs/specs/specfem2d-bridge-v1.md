@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-02 21:44 MST
+Updated 2026-12-06 21:18 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -46,8 +46,11 @@ audit's verdict C): the user's own templates are patched instead
 Each path may also be an `(array, axes)` pair, the array in numpy
 order and the axes `(o, d, n[, label, unit])`, axis 1 first, as the
 SPECFEM3D bridge takes them. The array's shape is the axes' $n$ in
-reverse order (axes of length 1 aside); another shape, a flat array
-of the right size included, is refused.
+reverse order (axes of length 1 aside) when two or more of them are
+longer than 1, and it is refused otherwise; a flat array, one axis
+longer than 1, is read in order, $n_1$ fastest, when its size is the
+product of the $n$, and refused otherwise. A transposed array whose
+$n_1$ equals its $n_2$ has the right shape, and no check can see it.
 
 The anisotropic stiffnesses are the 2-D P-SV Voigt entries of a VTI
 medium,
@@ -84,13 +87,18 @@ $Z_{\rm top}$ the box bottom plus the slab.
 horizons, held constant into the pads at the curves' own $x$
 sampling, plus the flat bottom, the slab's top and the surface;
 `Settings.rows` gives the element rows per layer, water first, or
-rows are chosen for roughly square elements. The mesher spreads a
+rows are chosen as below. The mesher spreads a
 layer's $n$ rows over its thickness $t$ at every $x$, so between
 interfaces with relief its elements run from
 $h_z^{\rm lo} = t_{\min} / n$ tall at its thinnest point to
 $h_z^{\rm hi} = t_{\max} / n$ at its thickest (the bottom layer's
 thickness is measured down to `zbot`); rows chosen for it are about
 one per $h_x$ of $t_{\max}$, square elements where it is thickest.
+Where those rows would be refused (sect. 4: an element far flatter
+than wide where the layer is thinnest, or too many solver steps per
+output sample) and one per $h_x$ of $t_{\min}$ would not, the deck
+is built with the latter, the rows chosen before 2026-12-02, and a
+warning names both and the refusal.
 
 **The materials.** The water, the tomography material when a layer is
 tomographic, the homogeneous layers top-down, then, for each
@@ -181,8 +189,9 @@ read as before.
 A `Settings` value that cannot work is refused in one sentence that
 names it, before any file of the deck is written: `nt` not finite or
 under 2; `dt`, `fpeak`, `hx` or `courant` not finite or not above
-zero; `pad` or `pad_sem` not finite, or negative (with or without a
-C-PML);
+zero; `pad_sem` not finite or negative, and `pad` the same when
+`pad_sem` is not given (with or without a C-PML; beside `pad_sem`,
+which sets the box, `pad` is not read and only has to be finite);
 `zbot` not finite; `pml_elems` (under a C-PML) or an entry of `rows`
 not a whole number, and `pml_elems` negative; `nt` not a whole
 number; and a wavelet whose $d_1$ is not finite or not above zero,
@@ -223,11 +232,22 @@ here as its author closed them in that package (CWP_CTEAM pull request
   more solver steps per output sample. A deck near `msub_refuse` can
   now be refused: that model at 2 Hz and `dt` 0.025 s built with 44
   steps per sample and is refused at 218; at `dt` 0.008 s it builds
-  with 70, not 14. `rows` given by hand keeps the old rows.
+  with 70, not 14. `rows` given by hand keeps the old rows. *Added
+  2026-12-06 21:18 MST (Aaron Girard's review of gabbro pull request
+  209):* such a deck keeps building. Where the new rows would be
+  refused and the old ones would not, the old ones are used, with a
+  warning: that model at 2 Hz and `dt` 0.025 s builds with 3 and 20
+  rows and 44 steps per sample, and 5 m to 300 m of water at `hx`
+  20, 1 Hz and `dt` 0.002 s, whose 15 new rows of water are 60:1
+  at the shallow end, builds with 1 row and its 15:1 warning, each
+  the deck it was.
 - Without a C-PML a negative `pad` (or `pad_sem`) built a box inside
   the model: $-200$ m on a model 0 to 1200 m built $x$ 400 to 800. It
   is refused, so the sentence that ends the paragraph above no longer
-  holds.
+  holds. Beside `pad_sem`, which sets the box, `pad` is not read: a
+  negative one there builds the box of `pad_sem`, as it did
+  (corrected 2026-12-06 21:18 MST, Aaron Girard's review of gabbro pull
+  request 209: it was refused too).
 - `nt`, `rows` and `pml_elems` could be fractions: `nt = 500.5` was
   cut to 500 without a word and `rows` to whole numbers, and a
   fractional `pml_elems` ended in an internal error. Each is refused.
@@ -237,9 +257,13 @@ here as its author closed them in that package (CWP_CTEAM pull request
   it is read, naming the input and the axis; so is a NaN $o_1$ in the
   wavelet, which passed the check that $o_1$ is 0. An `(array, axes)`
   pair whose array has another shape than its axes ended in a
-  ValueError, or built a scrambled model when only the order of its
-  axes differed; it is refused in one sentence, as is a flat array of
-  the right size, which was reshaped. A whole `pml_elems`
+  ValueError, or, when only the order of its axes differed, was
+  reshaped into a scrambled model, which built or was refused for
+  another reason. An array with two or more axes longer than 1 whose
+  shape is not its axes', and a flat array whose size is not theirs,
+  are refused in one sentence; a flat array of the right size is
+  read as it was, and a transposed array whose $n_1$ equals its $n_2$
+  cannot be seen (sect. 2). A whole `pml_elems`
   given as a float (10.0) was written as `10.0`; it is written as an
   integer.
 - The sub-step refusal named the layer with the worst aspect, not the
@@ -367,7 +391,22 @@ works build; the
 resolution guard's warning, refusal, override and its byte-identical
 `DATA/` on a good deck; a sea floor with relief, refused on its tallest elements
 while its shortest set the time step, with the control that the same
-rows over a flat sea floor build; a $(z, x)$ model building the same
+rows over a flat sea floor build; the rows left out, one per `hx`
+of each layer's largest thickness, and the old rows kept, with a
+warning and the deck they build by hand, where the new ones would
+be refused (60:1 elements; 218 steps per sample), with the control
+that a deck refused under both rules is refused with the new rows;
+an axis whose origin or sampling is not finite in a model field,
+the interfaces and the wavelet, refused naming the axis, with the
+control that one on the receivers' index axis builds; an `(array,
+axes)` pair whose shape is not its axes', refused, with the controls
+that well-shaped pairs are read and that a flat `vp`, receivers and
+horizons of the right size build the 2-D pairs' deck byte for byte;
+a negative `pad` or `pad_sem` refused, with the control that a
+negative `pad` beside `pad_sem` builds the box of `pad_sem`; a
+layer that pinches out between the grid's columns; the sub-step
+refusal naming the layer whose Courant step binds `DT`, and the
+warning's cure, rows or `hx`; a $(z, x)$ model building the same
 deck, with the control
 that the same bytes unlabelled do not; `wav`; two shots; the
 installation refused three ways; a run through stand-in programs and
