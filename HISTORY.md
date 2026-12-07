@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0428cc6e` (2026-12-06) docs: the release after the first is 0.2.0 where the pages said 1.1
 - `7adafb5c` (2026-12-06) release: the version is 0.1.0, by the ruling of 2026-12-06
 - `c794f6a6` (2026-12-06) codegen: the registry and the pages of eikonal and ftan as scripts/codegen.py writes them after the merge of f-batch-10
 - `83daef66` (2026-12-06) tools: the 67 files a tool reads whole through a parameter carry file = "in", so a call that names one as its output is refused
