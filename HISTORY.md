@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `906248f9` (2026-12-07) HISTORY and CITATION.cff: v0.1.0 dated 2026-12-07, the day the repositories went public and the first run on GitHub runners started
 - `18420450` (2026-12-07) tests: the check that bandpass holds a float block as float takes its two peaks on one thread
 - `91ebfa28` (2026-12-07) tests: the check that ttfield holds a float run's fields as float takes its two peaks on one thread
 - `2e6243b8` (2026-12-07) tests: a closed review script has 1800 s, so the coverage run no longer fails on e20 under a slow build
