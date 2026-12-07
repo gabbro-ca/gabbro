@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2e6243b8` (2026-12-07) tests: a closed review script has 1800 s, so the coverage run no longer fails on e20 under a slow build
 - `95952202` (2026-12-07) ci: on a runner of github's the site build's time limit warns and does not fail the job
 - `2200b88d` (2026-12-07) release: the entry, the versioning page and the checklist as they stand before the day's date
 - `7ddcb1f4` (2026-12-06) Merge release-number-0.1.0 into f-batch-12: the version is 0.1.0 by the ruling of 2026-12-06, the release after the first is 0.2.0 where the pages said 1.1, the promise of versioning.md holds from 1.0.0, the python distribution says it is a beta, and the gpu overlap check of test_resources waits for its overlap; HISTORY kept newest first
