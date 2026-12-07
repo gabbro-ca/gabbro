@@ -135,6 +135,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ddcb1f4` (2026-12-06) Merge release-number-0.1.0 into f-batch-12: the version is 0.1.0 by the ruling of 2026-12-06, the release after the first is 0.2.0 where the pages said 1.1, the promise of versioning.md holds from 1.0.0, the python distribution says it is a beta, and the gpu overlap check of test_resources waits for its overlap; HISTORY kept newest first
 - `d29dd45a` (2026-12-06) Merge fix-441-create-axis-keys into f-batch-12: rsf.create does not write an axis key given in keys= beside the line of axes=, and a warning names each that said another value (closes #441); HISTORY kept newest first
 - `b5087aa3` (2026-12-06) rsf.create: an axis key given in keys= is not written beside the line of axes=, and a warning names each that said another value
 - `5acf7b4d` (2026-12-06) tests: the gpu overlap check of test_resources waits for its overlap
