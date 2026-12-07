@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-06 07:00 MST
+Updated 2026-12-06 23:37 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -405,7 +405,9 @@ read-only and without a copy; `header` holds the free keys, `axes` the
 axes in header order, `shape` numpy's order, `history` the lines
 above. `rsf.create` writes, by the same layout rule as the tools
 (`pack=True`, the `GB_DATAPATH` mirror otherwise, `binary='beside'`),
-and takes its axes in header order:
+and takes its axes in header order. The sampling of an axis goes in
+`axes=`, as `rsf.Axis(n, d, o)`: a `d1` given in `keys=` is not
+written, and a warning names it when its value is not the axis's.
 
 <!-- run -->
 ```python
